@@ -202,8 +202,8 @@ impl StopCause {
                 },
             },
             Self::QuotaUsedUp { resets_at } => AiState::QuotaUsedUp { resets_at: resets_at.clone() },
-            Self::Refused { category, explanation } => {
-                AiState::Refused { explanation: explanation.clone().or_else(|| category.clone()).unwrap_or_default() }
+            Self::Refused { explanation, .. } => {
+                AiState::Refused { explanation: explanation.clone().unwrap_or_default(), text: self.explain() }
             }
             Self::NotSignedIn { .. } => AiState::NotSignedIn,
             Self::Offline { .. } => AiState::Offline,

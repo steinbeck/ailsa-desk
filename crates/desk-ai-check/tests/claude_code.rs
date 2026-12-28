@@ -184,14 +184,16 @@ fn every_failure_has_its_own_ending() {
         { "result": error(Some(429), "usage_limit_reached", "You've hit your 5-hour limit") }
     ]]);
     let at = Some("2026-12-28T13:09:41Z".to_owned());
+    let flagged =
+        StopCause::Refused { category: Some("bio".into()), explanation: Some("This request was flagged.".into()) };
     let busy = StopCause::Unavailable { status: Some(529) };
     let unknown = StopCause::NoSuchModel { model: MODEL.into() };
     let cases: Vec<(&str, Value, StopCause, AiState)> = vec![
         (
             "refusal",
             refused,
-            StopCause::Refused { category: Some("bio".into()), explanation: Some("This request was flagged.".into()) },
-            AiState::Refused { explanation: "This request was flagged.".into() },
+            flagged.clone(),
+            AiState::Refused { explanation: "This request was flagged.".into(), text: flagged.explain() },
         ),
         (
             "plan used up",

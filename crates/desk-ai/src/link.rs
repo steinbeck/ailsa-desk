@@ -386,7 +386,7 @@ impl Link {
     fn over_limit(&self) -> Option<Limit> {
         let inner = self.inner();
         let cost = inner.limit_usd.is_some_and(|most| inner.usage.cost_usd.is_some_and(|c| c >= most));
-        let tokens = inner.limit_tokens.is_some_and(|most| counted(&inner.usage) >= most);
+        let tokens = inner.limit_tokens.is_some_and(|most| inner.usage.counted() >= most);
         cost.then_some(Limit::Cost).or(tokens.then_some(Limit::Tokens))
     }
 
@@ -769,12 +769,6 @@ impl Link {
         let said = self.foreign(text);
         self.notice(text!("The service says: {}", "Der Dienst meldet: {}"; said));
     }
-}
-
-/// Tokens that count against a limit: everything the model had to process anew. Repeated reading from the cache costs
-/// almost nothing and would make the number useless.
-pub(crate) fn counted(usage: &Usage) -> u64 {
-    usage.input_tokens + usage.cache_write_tokens + usage.output_tokens
 }
 
 #[cfg(test)]

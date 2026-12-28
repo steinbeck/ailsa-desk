@@ -33,7 +33,11 @@ pub enum AiState {
         resets_at: Option<String>,
     },
     Refused {
+        /// The words of the service, if it gave any.
         explanation: String,
+        /// What it means and what can be done.
+        #[serde(default)]
+        text: Text,
     },
     NotSignedIn,
     Offline,
@@ -133,6 +137,14 @@ pub struct Usage {
     #[serde(default)]
     pub basis: CostBasis,
     pub requests: u32,
+}
+
+impl Usage {
+    /// Tokens that count against a limit and are shown: everything that was read anew or written. Reading the same again
+    /// from the cache costs almost nothing and would make the number useless.
+    pub fn counted(&self) -> u64 {
+        self.input_tokens + self.cache_write_tokens + self.output_tokens
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]

@@ -969,3 +969,62 @@ fn the_question_says_what_would_change_and_why() {
     desk.ask("ai.decide", json!({ "agree": true })).unwrap();
     desk.end(&id);
 }
+
+fn started(desk: &Desk, params: Value) -> Id {
+    serde_json::from_value(desk.ask("ai.start", params).unwrap()["run"].clone()).unwrap()
+}
+
+#[test]
+fn a_limit_can_be_raised_and_the_run_goes_on() {
+    let many = (0..6).map(|_| Reply::Calls(vec![note("One more.")]));
+    let service = Service::start(Options::default(), many);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let id = started(&desk, json!({ "service": "claude_api", "limits": { "usd": null, "tokens": 10 } }));
+    let run = desk.end(&id);
+    assert_eq!(run.state, AiState::LimitReached { what: "tokens".into() });
+    let asked = service.asked().len();
+    // Going on without a higher limit would end at once; the app says so instead of trying.
+    let refused = desk.ask("ai.resume", json!({ "run": id })).unwrap_err();
+    assert_eq!(refused.code, "limit");
+    assert!(refused.text.de.contains("erhöhe"), "{}", refused.text.de);
+    assert_eq!(service.asked().len(), asked);
+    desk.ask("ai.resume", json!({ "run": id, "limits": { "usd": null, "tokens": 50_000_000 } })).unwrap();
+    let run = desk.end(&id);
+    assert_eq!((run.state, run.limit_tokens), (AiState::Finished, Some(50_000_000)));
+}
+
+/// A program on this computer can be a gateway to a paid service. Without a price it is not called free, and a limit in
+/// dollars would never be reached.
+#[test]
+fn without_a_known_price_nothing_is_called_free_and_tokens_are_limited() {
+    let service = Service::start(Options::default(), []);
+    let desk = desk(None);
+    let keep = |profile: &str, name: &str| {
+        let way = json!({ "by": "open_ai", "profile": profile, "address": format!("{}/v1", service.address) });
+        let kept = desk.ask("ai.service.set", json!({ "service": { "name": name, "way": way, "model": "m" } }));
+        kept.unwrap()["id"].as_str().unwrap().to_owned()
+    };
+    let (gateway, local) = (keep("other", "Gateway"), keep("ollama", "Ollama"));
+    desk.agree(&gateway);
+    let run = desk.end(&started(&desk, json!({ "service": gateway })));
+    assert_eq!((run.usage.basis, run.usage.cost_usd), (CostBasis::Unknown, None));
+    assert_eq!((run.limit_usd, run.limit_tokens), (None, Some(1_000_000)));
+    let run = desk.end(&started(&desk, json!({ "service": local })));
+    assert_eq!((run.usage.basis, run.limit_tokens), (CostBasis::Free, None));
+    let offers = desk.ask("ai.services", json!({})).unwrap();
+    let limits = |name: &str| offers.as_array().unwrap().iter().find(|o| o["name"] == name).unwrap()["limits"].clone();
+    assert_eq!(limits("Gateway"), json!({ "usd": null, "tokens": 1_000_000 }));
+    assert_eq!(limits("Claude API"), json!({ "usd": 5.0, "tokens": null }));
+    assert_eq!(limits("Ollama"), json!({ "usd": null, "tokens": null }));
+}
+
+#[test]
+fn a_refusal_is_explained_in_both_languages_with_what_can_be_done() {
+    let service = Service::start(Options::default(), [Reply::Refusal { said_before: "Let me see." }]);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let AiState::Refused { text, .. } = desk.end(&desk.start()).state else { panic!("not refused") };
+    assert!(text.en.contains("natural products") && text.en.contains("another model"), "{}", text.en);
+    assert!(text.de.contains("Naturstoffen") && text.de.contains("von Hand"), "{}", text.de);
+}
