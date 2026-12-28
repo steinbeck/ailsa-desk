@@ -5,9 +5,9 @@
 //!
 //! What the reader takes care of:
 //!
-//! - All ordinate forms, with verification of the check values that differences carry ([`table`]).
+//! - All ordinate forms, with verification of the check values that differences carry (`table.rs`).
 //! - The abscissa from `FIRSTX` and `LASTX`, compared with the abscissae at the beginning of each table line.
-//! - The different zero points of frequency axes ([`axis`]).
+//! - The different zero points of frequency axes (`axis.rs`).
 //! - The private parameters of Bruker files (`$OFFSET`, `$SF`, `$GRPDLY`, ...), which come once per dimension, the direct
 //!   one first.
 //! - Files with a decimal comma.
@@ -19,7 +19,7 @@ mod axis;
 mod record;
 mod table;
 
-use crate::bytes::{check_points, file_name, text};
+use crate::bytes::{check_points, file_name, join, parent, text};
 use crate::classify::{Clues, classify, nucleus, nucleus_at, proton_mhz};
 use crate::data::{Axis, Block as Values, Dataset, Domain, Encoding2D, Unit};
 use crate::error::{Error, ErrorKind, Result};
@@ -49,10 +49,11 @@ pub fn scan(source: &dyn Source) -> Vec<Find> {
 
 pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
     let content = text(&source.read(&find.path)?);
-    let spectra = spectra(&content);
     let number = find.part.strip_prefix("block ").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
-    let spectrum =
-        number.checked_sub(1).and_then(|n| spectra.get(n)).ok_or_else(|| no_spectrum(&find.path, &content))?;
+    let spectrum = &number
+        .checked_sub(1)
+        .and_then(|n| spectra(&content).nth(n))
+        .ok_or_else(|| no_spectrum(&find.path, &content))?;
     let decimal_comma = spectrum.block.has_decimal_comma();
     Reader { source, path: &find.path, spectrum, decimal_comma, remarks: Vec::new() }.read()
 }
@@ -61,6 +62,11 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
 fn is_jcamp(source: &dyn Source, path: &str) -> bool {
     let name = file_name(path).to_ascii_lowercase();
     let has_extension = name.rsplit_once('.').is_some_and(|(_, e)| EXTENSIONS.contains(&e));
+    // Files of a Bruker measurement are known, and there may be many of them.
+    let beside = |name: &str| source.exists(&join(parent(path), name));
+    if !has_extension && (beside("acqus") || beside("procs")) {
+        return false;
+    }
     let Ok(head) = source.head(path, 2048) else { return has_extension };
     if head.contains(&0) || !head.windows(2).any(|w| w == b"##") {
         return false;
@@ -105,8 +111,8 @@ enum Technique {
     Other,
 }
 
-fn spectra(content: &str) -> Vec<Spectrum<'_>> {
-    record::blocks(content).into_iter().filter_map(Spectrum::new).collect()
+fn spectra(content: &str) -> impl Iterator<Item = Spectrum<'_>> {
+    record::blocks(content).into_iter().filter_map(Spectrum::new)
 }
 
 impl<'a> Spectrum<'a> {
@@ -235,7 +241,7 @@ impl<'a> Spectrum<'a> {
 }
 
 fn describe_all(path: &str, content: &str) -> Vec<Find> {
-    let spectra = spectra(content);
+    let spectra: Vec<_> = spectra(content).collect();
     if spectra.is_empty() {
         // A file of its own kind that holds only structures or assignments is no spectrum and no error.
         let other =

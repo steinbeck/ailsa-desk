@@ -1,6 +1,6 @@
 //! One module per file format.
 //!
-//! Every module offers the same two functions and is entered in the table in [`crate::scan`]:
+//! Every module offers the same two functions and is entered in the table in `scan.rs`:
 //!
 //! ```ignore
 //! /// Everything of this format in the source. Never fails: damaged data are reported as `FindStatus::Damaged`.
