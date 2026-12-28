@@ -7,6 +7,7 @@ import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
+import { UpdateNews, UpdateWindow } from "./around/Update";
 import { ConditionsWindow } from "./conditions/ConditionsWindow";
 import { useFollowConditions } from "./conditions/data";
 import { act, keyHint } from "./core/actionList";
@@ -27,6 +28,7 @@ import { openHelp } from "./help/state";
 import { language, said, tr, useLanguage, useT } from "./i18n";
 import { useFollowIdea } from "./insight/idea";
 import { LookupWindow } from "./lookup/Lookup";
+import { VisitorQuestion } from "./outside/Question";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
@@ -79,6 +81,7 @@ export function App() {
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
+      <UpdateWindow />
       <ConcludeWindow />
       <ConditionsWindow />
       <AiStartWindow />
@@ -95,8 +98,8 @@ function Workplace() {
   const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
   useFollowChecks();
-  useFollowIdea();
   useFollowConditions();
+  useFollowIdea();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -110,6 +113,7 @@ function Workplace() {
     >
       <div className="head" data-help="question">
         <TopBar />
+        <VisitorQuestion />
         <Tour />
       </div>
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
@@ -163,9 +167,10 @@ function Workplace() {
         </Safe>
       </aside>
       {damage ? (
-        <p className="notice alarm" role="alert">
-          {t("damaged.text")}
-        </p>
+        <div className="notice alarm" role="alert">
+          <p>{said(damage)}</p>
+          <Button onPress={() => void saveAs()}>{t("save.as")}</Button>
+        </div>
       ) : null}
     </div>
   );
@@ -226,6 +231,7 @@ function TopBar() {
       <AiButton />
       <SaveState />
       <span className="bar-end">
+        <UpdateNews />
         <SideButton side="left" />
         <SideButton side="right" />
         <Button

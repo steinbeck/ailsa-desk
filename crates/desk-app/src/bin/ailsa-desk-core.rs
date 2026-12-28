@@ -67,6 +67,8 @@ fn answer(app: &Arc<App>, request: Request, out: &Sender<Frame>) {
         Err(error) => json_frame(&Response::Problem { id, error }),
     };
     // If the interface is gone, the main loop ends as well.
+    // Whoever gets the answer has already heard of everything that happened before it.
+    app.settle();
     let _ = out.send(frame);
 }
 
@@ -117,10 +119,17 @@ fn serve(arguments: &[String]) -> ExitCode {
         app.lookup.offer_instead(offer);
     }
     app.keep_saving();
+    if let Err(refusal) = app.ai_open_door() {
+        app.problems.note("mcp", &refusal.code, &refusal.text.en);
+    }
     {
         let out = out.clone();
         std::thread::spawn(move || {
             for event in events {
+                if let Event::Mark(done) = event {
+                    let _ = done.send(());
+                    continue;
+                }
                 if out.send(json_frame(&event)).is_err() {
                     return;
                 }

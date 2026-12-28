@@ -5,6 +5,7 @@
 //! are text from outside.
 
 pub mod access;
+mod blind;
 pub mod consent;
 pub mod describe;
 pub mod methods;
@@ -12,6 +13,7 @@ pub mod runs;
 pub mod services;
 pub mod strategy;
 pub mod tools;
+pub mod visitors;
 
 use crate::app::{Places, lock};
 use desk_ai::mcp::Front;
@@ -44,11 +46,18 @@ pub struct Ai {
     engine: Mutex<Option<Arc<Engine>>>,
     front: Mutex<Option<Arc<Front>>>,
     runs: runs::Runs,
+    pub(crate) visitors: visitors::Visitors,
 }
 
 impl Ai {
     pub fn new(equipment: Equipment) -> Self {
-        Self { equipment, engine: Mutex::default(), front: Mutex::default(), runs: runs::Runs::default() }
+        Self {
+            equipment,
+            engine: Mutex::default(),
+            front: Mutex::default(),
+            runs: runs::Runs::default(),
+            visitors: visitors::Visitors::default(),
+        }
     }
 
     /// Started with the first run: most sessions have none.

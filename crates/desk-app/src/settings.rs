@@ -101,17 +101,11 @@ pub struct Tour {
     pub finished: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Updates {
-    /// Look for a new version when the app starts. Nothing is installed without a question.
-    pub check: bool,
-}
-
-impl Default for Updates {
-    fn default() -> Self {
-        Self { check: true }
-    }
+    /// Look for a new version once a day. None: not asked yet, so the app keeps off the network and asks.
+    pub check: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -300,6 +294,9 @@ pub fn set(app: &Arc<App>, patch: &Value) -> Result<Settings, Refusal> {
     let (before, now) = app.settings.change(patch)?;
     if before.live != now.live {
         app.live.settle(app, &now.live);
+    }
+    if now.ai.visitors && !before.ai.visitors {
+        app.ai_open_door()?;
     }
     Ok(now)
 }

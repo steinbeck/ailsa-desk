@@ -7,6 +7,7 @@ import { Choice, NumberLine, OnOff } from "../parts/fields";
 import { Window } from "../parts/Window";
 import { AiAccess } from "./AiAccess";
 import { KeysPage } from "./KeysPage";
+import { UpdateSettings } from "./Update";
 
 const PAGES = ["general", "search", "keys", "ai", "updates"] as const;
 
@@ -41,7 +42,7 @@ export function SettingsWindow() {
           <AiAccess />
         </TabPanel>
         <TabPanel id="updates" className="settings-page">
-          <Updates />
+          <UpdateSettings />
         </TabPanel>
       </Tabs>
     </Window>
@@ -142,18 +143,5 @@ function Search() {
         onChange={combinations => void setPreferences({ search: { combinations } })}
       />
     </>
-  );
-}
-
-function Updates() {
-  const t = useT();
-  const check = usePreferences(s => s.updates.check);
-  return (
-    <OnOff
-      label={t("settings.updatesCheck")}
-      hint={t("settings.updatesHint")}
-      value={check}
-      onChange={value => void setPreferences({ updates: { check: value } })}
-    />
   );
 }

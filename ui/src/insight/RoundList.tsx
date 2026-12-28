@@ -46,7 +46,7 @@ export function RoundList() {
         <Button
           small
           isDisabled={searching || rounds.some(r => r.current && r.long_range === 0)}
-          onPress={() => act("search.record")}
+          onPress={() => act("search.start")}
         >
           {t(searching ? "remains.searching" : "rounds.record")}
         </Button>

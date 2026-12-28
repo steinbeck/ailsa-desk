@@ -145,7 +145,23 @@ pub fn draw(m: &Molecule) -> Drawing {
 
     // Names: where they hide the least, the most crowded atoms first.
     let mut taken: Vec<Box4> = symbols.iter().zip(&points).filter_map(|(s, q)| Some(s.as_ref()?.area(*q))).collect();
-    let lines: Vec<(Point, Point)> = bonds.iter().map(|b| (points[b.a], points[b.b])).collect();
+    let mut lines: Vec<(Point, Point)> = Vec::new();
+    for b in &bonds {
+        let (p, q) = (points[b.a], points[b.b]);
+        lines.push((p, q));
+        // The second line of a double bond hides names as well.
+        let whole = length(p, q).max(1e-6);
+        let sides: &[f64] = match (b.order, ring_side(b, &points, &near)) {
+            (2, 0.0) => &[1.9, -1.9],
+            (2, side) if side > 0.0 => &[3.9],
+            (2, _) => &[-3.9],
+            _ => &[],
+        };
+        for side in sides {
+            let (dx, dy) = (-(q.1 - p.1) / whole * side, (q.0 - p.0) / whole * side);
+            lines.push(((p.0 + dx, p.1 + dy), (q.0 + dx, q.1 + dy)));
+        }
+    }
     let crowd = |i: usize| points.iter().filter(|q| length(**q, points[i]) < m.bond * 1.9).count();
     let mut order: Vec<usize> =
         (0..n).filter(|i| m.atoms[*i].name.is_some() || m.atoms[*i].deviation.is_some()).collect();
@@ -161,7 +177,7 @@ pub fn draw(m: &Molecule) -> Drawing {
             for k in 0..24 {
                 let angle = f64::from(k) * std::f64::consts::PI / 12.0;
                 let (dx, dy) = (angle.cos(), angle.sin());
-                let free = if symbols[i].is_some() { 9.0 } else { 4.0 } + f64::from(ring) * 3.5;
+                let free = if atom.outside || symbols[i].is_some() { 10.0 } else { 4.0 } + f64::from(ring) * 3.5;
                 // The box touches a circle around the atom with the side that faces it.
                 let (cx, cy) = (points[i].0 + dx * (free + w / 2.0), points[i].1 + dy * (free + h / 2.0));
                 let b = [cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0];
@@ -242,6 +258,22 @@ pub fn draw(m: &Molecule) -> Drawing {
     Drawing { svg: svg.finish(), width, height, remarks }
 }
 
+/// Side of the second line of a double bond, 1 or -1: where the neighbours are, inside a ring. 0 if it stands in the
+/// middle, at the end of a chain and where both sides are alike.
+fn ring_side(bond: &Bond, points: &[Point], near: &[Vec<usize>]) -> f64 {
+    let (p, q) = (points[bond.a], points[bond.b]);
+    if near[bond.a].len() == 1 || near[bond.b].len() == 1 {
+        return 0.0;
+    }
+    let mut side = 0.0;
+    for (centre, other) in [(bond.a, bond.b), (bond.b, bond.a)] {
+        for j in near[centre].iter().filter(|j| **j != other) {
+            side += ((points[*j].1 - p.1) * (q.0 - p.0) - (points[*j].0 - p.0) * (q.1 - p.1)).signum();
+        }
+    }
+    if side == 0.0 { 0.0 } else { side.signum() }
+}
+
 fn bond_path(
     bond: &Bond,
     points: &[Point],
@@ -265,19 +297,13 @@ fn bond_path(
     match bond.order {
         3 => [0.0, 3.2, -3.2].into_iter().for_each(|side| line(side, 0.0)),
         2 => {
-            // The second line lies on the side where the neighbours are: inside a ring.
-            let mut side = 0.0;
-            for (centre, other) in [(bond.a, bond.b), (bond.b, bond.a)] {
-                for j in near[centre].iter().filter(|j| **j != other) {
-                    side += (-(points[*j].0 - p.0) * uy + (points[*j].1 - p.1) * ux).signum();
-                }
-            }
-            if side == 0.0 || near[bond.a].len() == 1 || near[bond.b].len() == 1 {
+            let side = ring_side(bond, points, near);
+            if side == 0.0 {
                 line(1.9, 0.0);
                 line(-1.9, 0.0);
             } else {
                 line(0.0, 0.0);
-                line(side.signum() * 3.9, 3.4);
+                line(side * 3.9, 3.4);
             }
         }
         _ => line(0.0, 0.0),

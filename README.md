@@ -61,9 +61,9 @@ The pictures show the supplied example, measured by Miguel Gilabert, National Un
 
 | | |
 |---|---|
-| **Works on the main branch** | Reading Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML; mass (mzML), IR and UV spectra as hints; formulas from an exact mass; processing raw data; peaks, integrals, multiplets; atoms and correlations; search with LSD and exact check of each structure; ranking, comparison, what-if; record, undo, project file; separate search for known compounds; tour through the example and help, English and German |
+| **Works on the main branch** | Reading Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML; mass (mzML), IR and UV spectra as hints; formulas from an exact mass; processing raw data; peaks, integrals, multiplets; atoms and correlations; search with LSD or Surge and exact check of each structure; rules, known bonds, the LSD input line by line; ranking, comparison, what-if; record, undo, project file; separate search for known compounds; tour through the example and help, English and German |
 | **Just added, hardly tried yet** | AI runs with Claude Code, the Claude API, services with the interface of OpenAI and local models; packages for all three systems |
-| **In the works** | report, export of structures and tables, NMReDATA, test of a structure of your own, drawing fragments, editing the LSD input, Surge as second engine, updates |
+| **In the works** | report, export of structures and tables, NMReDATA, test of a structure of your own, drawing fragments, updates |
 | **Not planned for now** | stereochemistry, reconstruction of non-uniformly sampled data, Macs with Intel processor, Windows on ARM |
 
 [`features.json`](features.json) lists every behaviour the first version must show, with the way to check it. An entry counts as done

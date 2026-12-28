@@ -38,6 +38,10 @@ pub struct Places {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
+    /// Not told to anybody: whoever passes events on answers here when everything before it is on its way.
+    #[serde(skip)]
+    #[ts(skip)]
+    Mark(Sender<()>),
     /// A step was committed. The changes are exactly those of the journal entry.
     Committed {
         entry: Box<desk_core::journal::Entry>,
@@ -67,6 +71,10 @@ pub enum Event {
     /// News of the database of known compounds.
     Lookup {
         status: Box<crate::lookup::LookupStatus>,
+    },
+    /// A program from outside knocks, or its question is answered.
+    Visitor {
+        visitor: Box<crate::ai::visitors::Visitor>,
     },
     /// Whether the user's file holds everything done so far.
     Saved {
@@ -127,6 +135,10 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
             "This project was written by a newer version of Ailsa-Desk. Please update the app to open it.",
             "Dieses Projekt stammt aus einer neueren Fassung von Ailsa-Desk. Bitte zum Öffnen die App aktualisieren."
         ),
+        StoreError::Old { .. } => text!(
+            "This project was written by an older version of Ailsa-Desk and could not be upgraded.",
+            "Dieses Projekt stammt aus einer älteren Fassung von Ailsa-Desk und ließ sich nicht umstellen."
+        ),
         StoreError::Damaged(what) => text!(
             "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
         ),
@@ -168,6 +180,14 @@ impl App {
             bench: crate::preview::Bench::default(),
             ai: crate::ai::Ai::new(equipment),
         })
+    }
+
+    /// Waits until everything told so far has been passed on. Only for a program that answers [`Event::Mark`].
+    pub fn settle(&self) {
+        let (done, passed) = std::sync::mpsc::channel();
+        self.tell(Event::Mark(done));
+        // If nobody passes events on any more there is nothing to wait for.
+        let _ = passed.recv_timeout(std::time::Duration::from_secs(5));
     }
 
     pub fn tell(&self, event: Event) {
@@ -214,6 +234,7 @@ impl App {
 
     pub fn close(&self) {
         self.ai_leave();
+        self.ai.visitors.forget_answers();
         for (_, (_, cancel)) in lock(&self.jobs).drain() {
             cancel.cancel();
         }

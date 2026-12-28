@@ -5,9 +5,11 @@ import "./core/appActions";
 import { openPaths } from "./core/actions";
 import { connect } from "./core/project";
 import { shell } from "./core/transport";
+import { followUpdates } from "./core/updates";
 import { noteFault, Safe } from "./parts/Safe";
 import "./theme.css";
 import "./around/around.css";
+import "./around/update.css";
 import "./help/help.css";
 import "./molecule/molecule.css";
 import "./panels/panels.css";
@@ -31,4 +33,7 @@ if (root) {
   );
 }
 // What was handed to the app from outside is opened as soon as the core has said what is open already.
-void connect().then(() => shell.onOpen?.(paths => void openPaths(paths)));
+void connect().then(() => {
+  shell.onOpen?.(paths => void openPaths(paths));
+  followUpdates();
+});

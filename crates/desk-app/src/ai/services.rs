@@ -1,19 +1,16 @@
 //! The connections to AI services a person has set up, as they are kept in the settings. Keys are not part of them.
 
-use super::Ai;
 use crate::app::App;
-use desk_ai::mcp::{Client, Decision, Front, Reception};
 use desk_ai::prices::Price;
 use desk_ai::provider::anthropic::{self, Anthropic};
 use desk_ai::provider::claude_code::{self, ClaudeCode};
 use desk_ai::provider::openai::{self, OpenAi, Profile};
 use desk_ai::provider::{address_of, is_loopback};
 use desk_ai::secret::KeyStoreError;
-use desk_ai::{Call, Provider, Secret, ToolOutput, ToolSpec, Tools};
+use desk_ai::{Provider, Secret};
 use desk_core::exec::Refusal;
 use desk_core::text;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -107,6 +104,8 @@ pub struct AiSettings {
     pub services: BTreeMap<String, Service>,
     /// The service offered first.
     pub usual: String,
+    /// Programs from outside may ask to use the tools.
+    pub visitors: bool,
     /// Limits a run starts with. The one on money is used where the price is known.
     pub limits: Limits,
 }
@@ -126,6 +125,7 @@ impl Default for AiSettings {
                 ("claude_api".into(), claude("Claude API", Way::ClaudeApi { address: None })),
             ]),
             usual: "claude_code".into(),
+            visitors: false,
             limits: Limits { usd: Some(5.0), tokens: None },
         }
     }
@@ -271,7 +271,7 @@ pub fn open_ai(app: &App, id: &str, service: &Service) -> Result<Option<OpenAi>,
 }
 
 /// A connection as `desk-ai` needs it, with the key from the key store.
-pub fn provider(app: &App, id: &str, service: &Service) -> Result<Arc<dyn Provider>, Refusal> {
+pub fn provider(app: &Arc<App>, id: &str, service: &Service) -> Result<Arc<dyn Provider>, Refusal> {
     if let Some(connection) = open_ai(app, id, service)? {
         return Ok(Arc::new(connection));
     }
@@ -290,39 +290,4 @@ pub fn provider(app: &App, id: &str, service: &Service) -> Result<Arc<dyn Provid
         settings.base = address.trim_end_matches('/').to_owned();
     }
     Ok(Arc::new(Anthropic::new(settings)))
-}
-
-/// Programs from outside are not let in yet.
-struct Closed;
-
-impl Tools for Closed {
-    fn list(&self) -> Vec<ToolSpec> {
-        Vec::new()
-    }
-    fn call(&self, _: &str, _: Value, _: &Call) -> ToolOutput {
-        ToolOutput::error("Ailsa-Desk does not accept calls from outside.")
-    }
-}
-
-impl Reception for Closed {
-    fn tools(&self, _: &Client) -> Arc<dyn Tools> {
-        Arc::new(Self)
-    }
-    fn admit(&self, _: &Client, decision: Decision) {
-        decision.deny();
-    }
-}
-
-impl Ai {
-    /// The door through which Claude Code reaches the tools; opened when it is first needed.
-    fn front(&self, app: &App) -> Result<Arc<Front>, Refusal> {
-        let engine = self.engine()?;
-        let mut front = crate::app::lock(&self.front);
-        if let Some(front) = &*front {
-            return Ok(Arc::clone(front));
-        }
-        let open = Front::open(&engine, &app.places.data, Arc::new(Closed)).map_err(|e| cannot(&e))?;
-        *front = Some(Arc::clone(&open));
-        Ok(open)
-    }
 }
