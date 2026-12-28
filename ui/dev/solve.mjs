@@ -23,7 +23,7 @@ const press = async name => {
   await say();
 };
 const t0 = Date.now();
-await page.goto("http://127.0.0.1:5199/");
+await page.goto(process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/");
 await page.getByRole("button", { name: "Try the example" }).click();
 await page.waitForSelector(".chip");
 await say();
@@ -46,8 +46,8 @@ for (
   await press(/is impurity/);
 await press("Propose atoms");
 await shot("atoms");
-await press(/Propose links from COSY/);
-await press(/Propose links from HMBC/);
+await press(/Propose correlations from COSY/);
+await press(/Propose correlations from HMBC/);
 await page.waitForTimeout(2500);
 await say();
 await shot("hmbc");
@@ -59,7 +59,7 @@ if (
 )
   await press(/Yes, bond it/);
 await page.waitForTimeout(2500);
-await page.getByRole("tab", { name: "Links" }).click();
+await page.getByRole("tab", { name: "Correlations" }).click();
 await say();
 await shot("links");
 await page.getByRole("tab", { name: "Compare" }).click();

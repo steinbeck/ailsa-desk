@@ -28,5 +28,6 @@ pub mod mzml;
 pub mod nmredata;
 pub mod nmrml;
 pub mod nmrpipe;
+mod quadrants;
 pub mod varian;
 pub mod vendor;

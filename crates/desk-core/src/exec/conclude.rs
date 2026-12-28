@@ -87,7 +87,7 @@ pub fn declare(
     if needs_key && support.iter().all(|s| s.refs.is_empty()) {
         return Err(Refusal::invalid(text!(
             "A proposal has to point to what supports it: name peaks, links or runs.",
-            "Ein Vorschlag muss auf seine Stützen verweisen: Signale, Verknüpfungen oder Läufe nennen."
+            "Ein Vorschlag muss auf seine Stützen verweisen: Signale, Korrelationen oder Läufe nennen."
         )));
     }
     // Only one conclusion is current; earlier ones stay in the record as withdrawn.

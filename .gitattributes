@@ -1,0 +1,6 @@
+# Sample files are compared byte by byte, on every system.
+crates/spectro-io/tests/data/** -text
+tests/engines/lsd/*.lsd -text
+tests/engines/expected/*.smi text eol=lf
+tools/engines/* text eol=lf
+third_party/** text eol=lf

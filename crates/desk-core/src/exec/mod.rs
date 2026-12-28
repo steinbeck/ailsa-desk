@@ -116,8 +116,8 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::LinksRemove { links } => misc::remove::<crate::model::Link>(
             tx,
             links,
-            &text!("link", "Verknüpfung"),
-            &text!("links", "Verknüpfungen"),
+            &text!("correlation", "Korrelation"),
+            &text!("correlations", "Korrelationen"),
         ),
 
         Command::BondsAdd { a, b } => rules::bond_add(tx, cx, a, b),

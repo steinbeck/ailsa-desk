@@ -105,11 +105,11 @@ fn one_dimensional(clues: &Clues, key: &str, shown: &str) -> Verdict {
             (None, ..) => other("DEPT, but the file does not say with which angle"),
         };
     }
-    if key == "apt" || starts(key, &["apt", "gapt", "jmod", "pendant"]) {
+    if starts(key, &["apt", "gapt", "attapt", "jmod", "pendant", "attached_proton"]) {
         return verdict(Apt, "");
     }
     // Water suppression by a NOESY sequence gives an ordinary proton spectrum.
-    if nucleus == "1H" && has(key, &["noesy"]) && has(key, &["pr1d", "tnnoesy"]) {
+    if nucleus == "1H" && has(key, &["noesy"]) && has(key, &["pr1d", "tnnoesy", "metnoesy", "wetnoesy"]) {
         return verdict(Proton, "proton spectrum with water suppression");
     }
     if has(key, &["seldigp", "selml", "selditp", "tocsy", "mlev", "dipsi"]) {
@@ -140,7 +140,7 @@ fn one_dimensional(clues: &Clues, key: &str, shown: &str) -> Verdict {
     if has(key, &["t1ir", "invrec", "cpmg", "satrec", "inversion"]) {
         return other("relaxation measurement or filter, intensities are altered");
     }
-    if has(key, &["ledbp", "stebp", "dosy", "diff"]) {
+    if has(key, &["ledbp", "stebp", "dosy", "diff", "bppste", "gcste", "oneshot", "pgste"]) {
         return other("diffusion measurement, intensities are altered");
     }
     if starts(key, &["cp", "hpdec", "mas"]) && nucleus != "1H" {
@@ -256,22 +256,23 @@ fn correlation(key: &str) -> Option<(ExperimentKind, &'static str)> {
     if is(&["hmqc"]) {
         return Some((Hmqc, ""));
     }
-    if is(&["adeq"]) {
-        return Some((Other2d, "ADEQUATE, carbon-carbon correlations seen from protons"));
-    }
+    // Before ADEQUATE, whose name it contains.
     if is(&["inad"]) {
         return Some((Inadequate, ""));
     }
-    if is(&["jres", "homo2dj", "hetero2dj", "jspectrum"]) {
+    if is(&["adeq"]) {
+        return Some((Other2d, "ADEQUATE, carbon-carbon correlations seen from protons"));
+    }
+    if is(&["jres", "j_res", "homo2dj", "homo_2dj", "hetero2dj", "hetero_2dj", "hom2dj", "het2dj", "jspectrum"]) {
         return Some((Other2d, J_RESOLVED));
     }
-    if is(&["dosy", "ledbp", "stebp", "dstebp", "diffusion", "dbppste", "bpp_led"]) {
+    if is(&["dosy", "ledbp", "stebp", "diffusion", "bppste", "bpp_", "gcste", "oneshot", "pgste"]) {
         return Some((Other2d, DIFFUSION));
     }
     if is(&["hoesy"]) {
         return Some((Other2d, "HOESY, heteronuclear NOE"));
     }
-    if starts(key, &["hxco", "hetcor", "coloc", "hxdept", "hxinep"]) {
+    if starts(key, &["hxco", "coloc", "hxdept", "hxinep"]) || is(&["hetcor"]) {
         return Some((Other2d, "carbon-detected correlation"));
     }
     if is(&["roesy", "rosy"]) {
@@ -447,6 +448,13 @@ mod tests {
             ("proton.jxp", "1H", Proton),
             ("inad1d", "13C", Other1d),
             ("my_own", "1H", Proton),
+            ("metnoesy", "1H", Proton),
+            ("ATTAPT", "13C", Apt),
+            ("NOESY1D", "1H", Other1d),
+            ("Doneshot", "1H", Other1d),
+            ("single_pulse_dec.jxp", "13C", Carbon),
+            ("carbon_auto.jxp", "13C", Carbon),
+            ("dept135_auto.jxp", "13C", Dept135),
             ("zg", "", Unknown),
         ] {
             assert_eq!(kind(name, (nucleus, ""), 1).0, expected, "{name} {nucleus}");
@@ -506,6 +514,29 @@ mod tests {
             ("cosygpqf", hc, Other2d, None),
             ("hsqcetgp", hh, Other2d, None),
             ("something", hh, Other2d, None),
+            // Varian and Agilent
+            ("gDQCOSY", hh, Cosy, None),
+            ("ROESYAD", hh, Roesy, None),
+            ("bsgHSQCAD", hc, Hsqc, None),
+            ("gc2h_hsqcse", hc, Hsqc, None),
+            ("gHMBC", hc, Hmbc, None),
+            ("CIGARAD", hc, Hmbc, None),
+            ("HMQCTOXY", hc, HsqcTocsy, None),
+            ("gHSQCTOXY", hc, HsqcTocsy, None),
+            ("HETCOR", ("13C", "1H"), Other2d, None),
+            ("HOMO2DJ", hh, Other2d, None),
+            ("Dbppste", hh, Other2d, None),
+            // JEOL
+            ("cosy_pfg.jxp", hh, Cosy, None),
+            ("dqf_cosy_phase.ex2", hh, Cosy, None),
+            ("t_roesy_phase.ex2", hh, Roesy, None),
+            ("mlev_phase.ex2", hh, Tocsy, None),
+            ("hsqcad_auto.jxp", hc, Hsqc, None),
+            ("edited_hsqc_pn.ex2", hc, Hsqc, Some(true)),
+            ("hmqc_pfg_pn.ex2", hc, Hmqc, None),
+            ("ghmbcad_auto.jxp", hc, Hmbc, None),
+            ("inadequate_2d_pfg.ex2", ("13C", "13C"), Inadequate, None),
+            ("adeq11etgp", hc, Other2d, None),
         ] {
             assert_eq!(kind(name, nuclei, 2), (expected, edited), "{name} {nuclei:?}");
         }

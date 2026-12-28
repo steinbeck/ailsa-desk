@@ -27,10 +27,13 @@ function headline(state: LiveState | null): { key: Key; values?: Record<string, 
       return n > 0
         ? { key: "remains.time", values: { n, s }, tone: "attention" }
         : { key: "remains.timeNone", values: { s }, tone: "attention" };
+    // Incomplete stays incomplete, whatever number is left after the check.
     case "solution_limit":
-      return { key: "remains.limit", values: { n }, tone: "attention" };
+      return n > 0
+        ? { key: "remains.limit", values: { n }, tone: "attention", more: "remains.incomplete" }
+        : { key: "remains.limitNone", tone: "attention", more: "remains.incomplete" };
     case "combination_limit":
-      return { key: "remains.combinations", values: { n }, tone: "attention" };
+      return { key: "remains.combinations", values: { n }, tone: "attention", more: "remains.incomplete" };
     case "refused":
       return { key: "remains.refused", tone: "alarm" };
     case "not_run":
