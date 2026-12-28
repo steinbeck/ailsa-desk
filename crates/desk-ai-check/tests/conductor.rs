@@ -96,6 +96,22 @@ fn taking_over_and_handing_back_starts_another_turn_if_the_model_had_finished() 
 }
 
 #[test]
+fn handing_back_while_the_model_is_still_speaking_is_not_missed() {
+    let slow = Reply::Slow { pieces: 20, pause: Duration::from_millis(30) };
+    let service = Service::start(Options::default(), [slow, Reply::Text("Now I agree.")]);
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    stage.wait_until("text", |e| e.iter().any(|e| matches!(e, RunEvent::Text { .. })));
+    run.take_over();
+    *stage.news.lock().unwrap() = Some("C-9 is now CH.".into());
+    run.hand_back(None);
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    assert_eq!(service.asked().len(), 2, "it goes on after its answer");
+    let said = service.asked()[1].body["messages"][2]["content"][0]["text"].as_str().unwrap().to_owned();
+    assert!(said.contains("hands it back") && said.contains("C-9 is now CH."), "{said}");
+}
+
+#[test]
 fn stopping_stops_the_tool_under_way() {
     let service = Service::start(Options::default(), [Reply::Calls(vec![("engine_run", r#"{"ms":60000}"#.into())])]);
     let stage = Stage::default();
