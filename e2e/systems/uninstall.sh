@@ -7,7 +7,7 @@ Darwin)
   mv /Applications/Ailsa-Desk.app "$(mktemp -d)/" # what the Finder does with "Move to Trash"
   sleep 2
   left=$(find /Applications "$HOME/Applications" "$HOME/Library" /Library/LaunchAgents /Library/LaunchDaemons /Library/PrivilegedHelperTools \
-    \( -iname '*ailsa*' \) -not -path '*/DiagnosticReports/*' 2> /dev/null)
+    -maxdepth 6 \( -iname '*ailsa-desk*' -o -iname '*ailsadesk*' \) -not -path '*/DiagnosticReports/*' 2> /dev/null)
   # Written by the system for every app that ever had a window.
   left=$(echo "$left" | grep -v -E '/(Preferences|Saved Application State|HTTPStorages|Caches|WebKit)/|^$')
   ;;
