@@ -483,23 +483,25 @@ impl<'a> Reader<'a> {
         }
         candidates.retain(|g| g.first.is_finite() && g.step.is_finite() && g.step != 0.0 && g.last().is_finite());
 
+        // Delta counts the lines from the right edge of the spectrum while the header gives frequencies.
+        let from_edge = |grid: &Grid| {
+            let low = grid.first.min(grid.first + intervals * grid.step);
+            let relative = ends.is_some_and(|(a, b)| {
+                [a, b].iter().all(|l| (l.x * factor + low - grid.at(l.index as f64)).abs() <= 2.0 * grid.step.abs())
+            });
+            if relative { low } else { 0.0 }
+        };
+        let distance =
+            |grid: &Grid, line: &Line| (line.x * factor + from_edge(grid) - grid.at(line.index as f64)).abs();
         let off = |grid: &Grid| {
-            let is_off = |line: &&Line| {
-                let tolerance = 1.5 * grid.step.abs() + 0.6 * (line.resolution * factor).abs();
-                (line.x * factor - grid.at(line.index as f64)).abs() > tolerance
-            };
-            lines.iter().filter(is_off).count()
+            let tolerance = |line: &Line| 1.5 * grid.step.abs() + 0.6 * (line.resolution * factor).abs();
+            lines.iter().filter(|line| distance(grid, line) > tolerance(line)).count()
         };
-        let agrees = |grid: &&Grid| {
-            ends.is_none_or(|(a, b)| {
-                off(&Grid { ..**grid }) * 2 <= lines.len() || {
-                    let ok =
-                        |line: &Line| (line.x * factor - grid.at(line.index as f64)).abs() <= 2.0 * grid.step.abs();
-                    ok(a) && ok(b)
-                }
-            })
+        let agrees = |grid: &Grid| {
+            let ends_fit = |(a, b)| distance(grid, a).max(distance(grid, b)) <= 2.0 * grid.step.abs();
+            off(grid) * 2 < lines.len() || ends.is_none_or(ends_fit)
         };
-        let chosen = candidates.iter().position(|g| agrees(&g)).unwrap_or(0);
+        let chosen = candidates.iter().position(agrees).unwrap_or(0);
         let Some(grid) = candidates.get(chosen).copied() else {
             return Err(self.missing("the horizontal axis (FIRSTX, LASTX)"));
         };

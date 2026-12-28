@@ -49,11 +49,13 @@ pub struct Find {
     pub format: Format,
     /// Folder or file inside the source; empty if the source itself is the folder.
     pub path: String,
-    /// Which part of it: `pdata/1`, `fid`, `block 2`, `scan 17`; empty if there is only one.
+    /// Which part of it: `pdata/1`, `fid`, `block 2`; empty if there is only one. Of a mass spectrometry run only the
+    /// overviews are listed; any single spectrum can be read as `spectrum 17` ([`crate::formats::mzml::Run::part`]).
     pub part: String,
     /// Finds with the same group are versions of the same measurement (raw data, processed data 1, 2, ...).
     pub group: String,
     pub domain: Domain,
+    /// Zero if there are no points to show: records of assignments (NMReDATA) and files that are only recognised.
     pub dimensions: u8,
     pub experiment: Experiment,
     pub status: FindStatus,

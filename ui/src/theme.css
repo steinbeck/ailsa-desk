@@ -49,11 +49,16 @@
   -webkit-font-smoothing: antialiased;
 }
 
-:root[data-appearance="light"] {
+/* On the whole page, or only on the area of the spectra. */
+[data-appearance="light"] {
   color-scheme: light;
 }
-:root[data-appearance="dark"] {
+[data-appearance="dark"] {
   color-scheme: dark;
+}
+.view[data-appearance] {
+  background: var(--chart);
+  color: var(--ink);
 }
 
 * {
@@ -199,18 +204,8 @@ ol {
 /* Frame */
 .frame {
   display: grid;
-  grid-template-columns: minmax(236px, 17.5%) minmax(360px, 1fr) minmax(268px, 21%);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
-}
-.frame[data-left="closed"] {
-  grid-template-columns: 0 minmax(360px, 1fr) minmax(268px, 21%);
-}
-.frame[data-right="closed"] {
-  grid-template-columns: minmax(236px, 17.5%) minmax(360px, 1fr) 0;
-}
-.frame[data-left="closed"][data-right="closed"] {
-  grid-template-columns: 0 minmax(0, 1fr) 0;
 }
 .bar {
   grid-column: 1 / -1;
@@ -221,14 +216,51 @@ ol {
   padding: 6px 12px;
   border-bottom: 1px solid var(--rule);
 }
+.bar-end {
+  display: flex;
+  margin-inline-start: auto;
+}
 .side {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
+.side[hidden] {
+  display: none;
+}
+.splitter {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.splitter[data-side="left"] {
+  right: 0;
+}
+.splitter[data-side="right"] {
+  left: 0;
+}
+.splitter:hover::after,
+.splitter:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  background: var(--sea);
+}
+.splitter[data-side="left"]::after {
+  right: 0;
+}
+.splitter:focus-visible {
+  outline-offset: -2px;
+}
 .stage {
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -237,6 +269,7 @@ ol {
   background: var(--chart);
 }
 .section {
+  flex: var(--grow, 1);
   display: flex;
   flex-direction: column;
   min-height: 0;

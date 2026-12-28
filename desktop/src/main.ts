@@ -198,7 +198,7 @@ function connect(): void {
   on("frame", (frame: unknown) => {
     if (frame instanceof Uint8Array) core?.send(frame);
   });
-  on("again", () => window?.webContents.reload());
+  on("restart", () => window?.webContents.reload());
   on("ready-to-open", () => arrivals.give(paths => window?.webContents.send("open", paths)));
   on("set-menu", (model: MenuModel) => showMenu(model));
   on("appearance", (mode: unknown) => {

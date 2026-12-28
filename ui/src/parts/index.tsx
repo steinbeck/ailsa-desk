@@ -1,5 +1,5 @@
 /** Small parts used everywhere, on top of React Aria so that keyboard and screen readers work. */
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   Button as AriaButton,
   type ButtonProps,
@@ -69,7 +69,7 @@ export function Section({
   grow?: number;
 }) {
   return (
-    <section className="section" style={{ flex: grow }}>
+    <section className="section" style={{ "--grow": grow } as CSSProperties}>
       <header>
         <h2>{title}</h2>
         {end ? <div className="end">{end}</div> : null}

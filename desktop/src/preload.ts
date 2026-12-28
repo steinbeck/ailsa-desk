@@ -15,7 +15,7 @@ const shell: Shell = {
     ipcRenderer.send("listening");
   },
   onClosed: listener => listen("closed", () => listener()),
-  again: () => ipcRenderer.send("again"),
+  restart: () => ipcRenderer.send("restart"),
   pickData: folders => ipcRenderer.invoke("pick-data", folders),
   pickProject: () => ipcRenderer.invoke("pick-project"),
   saveAs: (suggested, extensions) => ipcRenderer.invoke("save-as", suggested, extensions),

@@ -13,15 +13,6 @@ on:
         type: string
         default: "yes"
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: &paths
-      - "python/**"
-      - "tools/python-runtime/**"
-      - "tools/chem-evaluation/**"
-      - ".github/workflows/python-runtime.yml"
-  pull_request:
-    paths: *paths
 
 permissions:
   contents: read

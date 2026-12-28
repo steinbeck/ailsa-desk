@@ -134,6 +134,8 @@ impl Plan {
         let (direct_axis, direct_recipe) = (&data.axes[dimensions - 1], &recipe.dims[dimensions - 1]);
         let sampling = match (&data.block.im, direct_axis.encoding) {
             (Some(_), _) => Sampling::Complex,
+            // the positions would be a guess
+            (None, Some(Encoding2D::Qf)) => return Err(Error::SingleDetector),
             (None, Some(Encoding2D::Tppi)) => Sampling::Real,
             (None, _) => Sampling::RealUnsigned,
         };

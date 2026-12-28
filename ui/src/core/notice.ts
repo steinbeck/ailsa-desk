@@ -11,6 +11,11 @@ export function tell(text: string): void {
   useNotice.setState({ text, news: true });
 }
 
+/** Says that something did not work, for reasons the core does not know. */
+export function complain(text: string): void {
+  useNotice.setState({ text, news: false });
+}
+
 /** Runs something the user asked for and shows the reason if the core refuses. */
 export async function attempt<T>(work: Promise<T>): Promise<T | null> {
   try {

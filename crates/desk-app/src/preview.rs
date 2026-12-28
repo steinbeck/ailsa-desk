@@ -75,7 +75,7 @@ fn find(app: &App, id: &Id) -> Result<Spectrum, Refusal> {
     app.state()?.get::<Spectrum>(id).cloned().ok_or_else(|| Refusal::not_found(id))
 }
 
-fn raw_of(app: &App, spectrum: &Spectrum) -> Result<(String, Arc<Dataset>), Refusal> {
+pub(crate) fn raw_of(app: &App, spectrum: &Spectrum) -> Result<(String, Arc<Dataset>), Refusal> {
     let name = format!("{} {}", spectrum.source, spectrum.path);
     let mut kept = lock(&app.bench.raw);
     if let Some((n, raw)) = kept.as_ref()

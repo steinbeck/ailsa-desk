@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
 import type { Change } from "../generated/Change";
+import type { Conclusion } from "../generated/Conclusion";
 import type { EngineRun } from "../generated/EngineRun";
 import type { Entity } from "../generated/Entity";
 import type { Event as CoreEvent } from "../generated/Event";
@@ -138,6 +139,7 @@ export async function connect(): Promise<void> {
 interface ByKind {
   atom: Atom;
   link: Link;
+  outcome: Conclusion;
   bond: Bond;
   rule: NeighbourRule;
   fragment: Fragment;

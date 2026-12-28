@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -119,6 +119,14 @@ test("only known places are opened in the browser", () => {
     "",
   ])
     assert.ok(!mayOpen(bad), bad);
+});
+
+test("every address in the interface may be opened", () => {
+  const page = join(import.meta.dirname, "..", "..", "ui", "src");
+  const files = readdirSync(page, { recursive: true, encoding: "utf8" }).filter(f => /\.tsx?$/.test(f));
+  const found = files.flatMap(f => [...readFileSync(join(page, f), "utf8").matchAll(/["'`](https:\/\/[^"'`]+)/g)]);
+  assert.ok(found.length > 3);
+  for (const [, address = ""] of found) assert.ok(mayOpen(address.replaceAll(/\$\{[^}]*\}/g, "x")), address);
 });
 
 test("the command line hands over what exists, without switches", () => {

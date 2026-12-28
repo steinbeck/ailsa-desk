@@ -38,7 +38,7 @@ function StepRow({ step }: { step: Step }) {
   const undone = useProject(s =>
     s.steps.some(x => (x.kind.kind === "undo" || x.kind.kind === "withdraw") && x.kind.of === step.step),
   );
-  const who = step.actor.who === "human" ? null : step.actor.who === "ai" ? "AI" : "";
+  const who = step.actor.who === "human" ? null : step.actor.who === "ai" ? t("record.ai") : "";
   return (
     <li className="step" data-who={step.actor.who} data-undone={undone || undefined}>
       <button

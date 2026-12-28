@@ -130,6 +130,23 @@ every client, 60 seconds until the first answer).
 **D-30 Asynchronous code stays inside `desk-ai`.** Stopping has to close a connection at once, which needs it; the app calls plain
 functions.
 
+## Known compounds
+
+**D-31 Looking up known compounds is no part of elucidation, and the project says when somebody looked.** The search is not a
+command, no AI can call it, attempts are refused and recorded, and nothing found is written into the project, because an AI
+reads the project. *Why:* an elucidation is worth something only if it was not steered by a known answer; and whoever looked
+first should be able to say so, not have to remember it. *Rejected:* forbidding the search while a project is open, which people would
+get around in a browser, without a trace.
+
+**D-32 The database is downloaded in the one version the app was tested with.** Address, size and checksum are compiled in. *Why:* what
+is unpacked is known in advance, and no service is asked what is new. *Price:* a new version of the database needs a new version
+of the app. *Rejected:* asking figshare for the newest file and its checksum, as AILSA does: whoever answers could then give both.
+
+**D-33 Order of the results as in AILSA, but size is no excuse without a formula.** With a formula the results are those of
+`ailsa dereplicate`, line by line. Without one, AILSA's allowance for coinciding signals puts the largest molecules first, so every
+distinct shift counts. *Evidence:* four spectra derived from known compounds: with the allowance the example of the tour was answered
+with a molecule of 83 carbon atoms, without it each of the four came first among 1.1 million (`docs/dev/lookup.md`).
+
 ## Data and rules
 
 **D-20 Repository data are CC0 or CC-BY only.** Test files under the MIT licence may be downloaded by script with a fixed

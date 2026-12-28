@@ -1,6 +1,6 @@
 //! Searches, candidates and what was concluded.
 
-use super::{Id, Origin, SearchSettings};
+use super::{Actor, Id, Origin, SearchSettings};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -193,4 +193,33 @@ pub struct Review {
     pub verdict: ReviewVerdict,
     pub findings: Vec<Statement>,
     pub origin: Origin,
+}
+
+/// Somebody compared the signals with a database of known compounds, or an AI tried to.
+///
+/// Looking up is not elucidation: it changes nothing in the project but leaves this note, so that a report can say
+/// whether a conclusion was drawn without knowing what is in the database. What was found is left out on purpose. A
+/// project is read by AI runs, and names or structures in it would turn elucidation into recall.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Lookup {
+    pub id: Id,
+    pub by: Actor,
+    /// `false`: an AI asked, was refused and learned nothing.
+    pub allowed: bool,
+    /// Number of 13C signals compared.
+    pub signals: u32,
+    pub formula: Option<String>,
+    /// ppm; none for the usual one, which depends on the shift.
+    pub tolerance: Option<f64>,
+    /// Name and version of the database.
+    pub database: String,
+    /// The conclusion that stood at that moment.
+    pub conclusion: Option<Id>,
+}
+
+impl Lookup {
+    /// Whether whoever drew this conclusion could already know what the database holds.
+    pub fn came_before(&self, conclusion: &Id) -> bool {
+        self.allowed && self.conclusion.as_ref() != Some(conclusion)
+    }
 }

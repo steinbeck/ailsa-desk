@@ -19,6 +19,8 @@ const PLACES: readonly { host: string; path?: string }[] = [
   { host: "code.claude.com" },
   { host: "platform.claude.com" },
   { host: "creativecommons.org" },
+  { host: "coconut.naturalproducts.net" },
+  { host: "nmrshiftdb.nmr.uni-koeln.de" },
 ];
 
 export function mayOpen(address: string): boolean {

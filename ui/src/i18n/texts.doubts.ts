@@ -70,4 +70,36 @@ export const doubtTexts = define({
     en: "No correlation is held back at the moment.",
     de: "Zurzeit ist keine Korrelation zurückgehalten.",
   },
+
+  "conclude.open": { en: "Conclude…", de: "Schluss ziehen…" },
+  "conclude.title": { en: "What can be said?", de: "Was lässt sich sagen?" },
+  "conclude.proposal": { en: "This structure fits best", de: "Diese Struktur passt am besten" },
+  "conclude.undecided": {
+    en: "Several structures fit, the data do not decide",
+    de: "Mehrere Strukturen passen, die Daten entscheiden nicht",
+  },
+  "conclude.nothing_fits": {
+    en: "No structure found fits the data",
+    de: "Keine gefundene Struktur passt zu den Daten",
+  },
+  "conclude.not_enough_data": { en: "The data are not enough", de: "Die Daten reichen nicht aus" },
+  "conclude.which": { en: "Structure", de: "Struktur" },
+  "conclude.candidate": { en: "{n}. {mean} ppm  {smiles}", de: "{n}. {mean} ppm  {smiles}" },
+  "conclude.support": { en: "It rests on", de: "Das stützt sich auf" },
+  "conclude.still": { en: "Still open", de: "Offen bleibt" },
+  "conclude.needed": {
+    en: "Objections and the strongest rival are always part of the conclusion.",
+    de: "Einwände und der stärkste Rivale gehören immer zum Schluss.",
+  },
+  "conclude.own": { en: "In your own words (optional)", de: "In eigenen Worten (freiwillig)" },
+  "conclude.declare": { en: "Record conclusion", de: "Schluss festhalten" },
+  "conclude.searching": { en: "Searching once more for the record…", de: "Sucht noch einmal fürs Protokoll…" },
+  "conclude.noRanking": {
+    en: "The candidates could not be ranked, so no conclusion can refer to them.",
+    de: "Die Kandidaten ließen sich nicht ordnen, deshalb kann kein Schluss auf sie verweisen.",
+  },
+  "conclude.now": { en: "Your conclusion", de: "Dein Schluss" },
+  "conclude.byAi": { en: "Conclusion of the AI", de: "Schluss der KI" },
+  "conclude.withdraw": { en: "Withdraw", de: "Zurückziehen" },
+  "conclude.proposed": { en: "Proposed", de: "Vorgeschlagen" },
 });
