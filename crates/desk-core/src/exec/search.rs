@@ -57,12 +57,12 @@ pub fn set(tx: &mut Transaction<'_>, command: &Command) -> Result {
     if let Some(n) = *long_range {
         if n > 9 {
             return Err(Refusal::invalid(text!(
-                "At most 9 links may span more bonds than usual.",
-                "Höchstens 9 Verknüpfungen dürfen über mehr Bindungen reichen als üblich."
+                "At most 9 correlations may span more bonds than usual.",
+                "Höchstens 9 Korrelationen dürfen über mehr Bindungen reichen als üblich."
             )));
         }
         settings.long_range = n;
-        said.push(text!("{} link(s) may be long-range", "{} Verknüpfung(en) dürfen weiter reichen"; n));
+        said.push(text!("{} correlation(s) may be long-range", "{} Korrelation(en) dürfen weiter reichen"; n));
     }
     if let Some(rings) = forbidden_rings {
         if rings.iter().any(|r| !(3..=8).contains(r)) {

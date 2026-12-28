@@ -228,6 +228,17 @@ fn a_proton_of_either_of_two_carbons() {
 }
 
 #[test]
+fn a_list_of_exactly_the_allowed_length_is_complete() {
+    let Some(lsd) = lsd() else { return };
+    for (allowed, expected) in [(172, Outcome::Solutions), (171, Outcome::SolutionLimit)] {
+        let limits = Limits { time: Duration::from_secs(60), solutions: allowed, combinations: 24, parallel: 2 };
+        let folder = tempfile::tempdir().unwrap();
+        let found = search(&round1(), &lsd, folder.path(), limits, &Cancel::default(), &|_| {});
+        assert_eq!(found.outcome, expected, "{allowed}");
+    }
+}
+
+#[test]
 fn endings_are_told_apart() {
     let Some(lsd) = lsd() else { return };
     let limits = Limits { time: Duration::from_secs(60), solutions: 10, combinations: 24, parallel: 2 };

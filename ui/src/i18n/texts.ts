@@ -91,7 +91,12 @@ export const texts = define({
     de: "Mehr als {n} Strukturen; nach {s} s beendet",
   },
   "remains.timeNone": { en: "Nothing found yet; stopped after {s} s", de: "Noch nichts gefunden; nach {s} s beendet" },
-  "remains.limit": { en: "More than {n} structures", de: "Mehr als {n} Strukturen" },
+  "remains.limit": { en: "At least {n} structures", de: "Mindestens {n} Strukturen" },
+  "remains.limitNone": { en: "Nothing found so far", de: "Bisher nichts gefunden" },
+  "remains.incomplete": {
+    en: "The search was cut short, so this says nothing about what else fits. More entries make it complete.",
+    de: "Die Suche wurde vorzeitig beendet und sagt nichts darüber, was sonst noch passt. Mehr Einträge machen sie vollständig.",
+  },
   "remains.combinations": {
     en: "{n} structures so far; not every combination was searched",
     de: "Bisher {n} Strukturen; nicht jede Kombination durchsucht",
@@ -145,7 +150,7 @@ export const texts = define({
   "record.you": { en: "You", de: "Du" },
 
   "stage.spectra": { en: "Spectra", de: "Spektren" },
-  "stage.links": { en: "Links", de: "Verknüpfungen" },
+  "stage.links": { en: "Correlations", de: "Korrelationen" },
   "stage.compare": { en: "Compare", de: "Vergleich" },
   "stage.report": { en: "Report", de: "Bericht" },
   "stage.views": { en: "Views", de: "Ansichten" },
@@ -165,8 +170,8 @@ export const texts = define({
   "peak.snr": { en: "{n} × noise", de: "{n} × Rauschen" },
 
   "links.none": {
-    en: "Links appear here once atoms and cross-peaks are there. Rows are carbons, columns are protons.",
-    de: "Hier erscheinen die Verknüpfungen, sobald Atome und Kreuzsignale da sind. Zeilen sind Kohlenstoffe, Spalten Protonen.",
+    en: "Correlations appear here once atoms and cross-peaks are there. Rows are carbons, columns are protons.",
+    de: "Hier erscheinen die Korrelationen, sobald Atome und Kreuzsignale da sind. Zeilen sind Kohlenstoffe, Spalten Protonen.",
   },
   "links.used": { en: "used", de: "verwendet" },
   "links.held": { en: "held back", de: "zurückgehalten" },
@@ -178,10 +183,10 @@ export const texts = define({
   "links.reject": { en: "Reject", de: "Verwerfen" },
   "links.reachFour": { en: "Allow four bonds", de: "Vier Bindungen zulassen" },
   "links.reachUsual": { en: "Usual reach", de: "Übliche Reichweite" },
-  "links.add": { en: "Add HMBC link", de: "HMBC-Verknüpfung hinzufügen" },
+  "links.add": { en: "Add HMBC correlation", de: "HMBC-Korrelation hinzufügen" },
   "links.tableLabel": {
-    en: "Links between carbons and protons",
-    de: "Verknüpfungen zwischen Kohlenstoffen und Protonen",
+    en: "Correlations between carbons and protons",
+    de: "Korrelationen zwischen Kohlenstoffen und Protonen",
   },
 
   "guide.title": { en: "Next question", de: "Nächste Frage" },
@@ -227,7 +232,7 @@ export const texts = define({
     en: "Weak ones are held back, satellites are struck out. You can change each of them.",
     de: "Schwache werden zurückgehalten, Satelliten gestrichen. Du kannst jede einzelne ändern.",
   },
-  "guide.linksDo": { en: "Propose links from {spectrum}", de: "Verknüpfungen aus {spectrum} vorschlagen" },
+  "guide.linksDo": { en: "Propose correlations from {spectrum}", de: "Korrelationen aus {spectrum} vorschlagen" },
   "guide.carbonyl": { en: "Is {shift} ppm a C=O?", de: "Ist {shift} ppm ein C=O?" },
   "guide.carbonylWhy": {
     en: "The search does not know shifts. Said once, this often removes most of the candidates.",
