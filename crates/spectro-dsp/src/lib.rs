@@ -35,6 +35,7 @@ mod linalg;
 pub mod multiplets;
 pub mod noise;
 pub mod peaks;
+mod phasing;
 pub mod process;
 pub mod recipe;
 pub mod reference;

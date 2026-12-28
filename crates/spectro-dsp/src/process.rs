@@ -282,7 +282,7 @@ impl Indirect {
 }
 
 /// One number from the four parts of a point.
-fn combine(r: C64, q: C64, magnitude1: bool, magnitude2: bool, single: bool) -> f64 {
+pub(crate) fn combine(r: C64, q: C64, magnitude1: bool, magnitude2: bool, single: bool) -> f64 {
     if single {
         return if magnitude1 || magnitude2 { r.norm() } else { r.re };
     }
