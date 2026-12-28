@@ -145,6 +145,9 @@ export class Updates {
 
   /** After a successful start nothing loaded is needed any more. */
   async tidy(): Promise<void> {
-    for (const name of await readdir(this.folder).catch(() => [])) await rm(join(this.folder, name), { force: true });
+    for (const name of await readdir(this.folder).catch(() => [])) {
+      // On Windows the installer may still be at its last words; then the next start removes it.
+      await rm(join(this.folder, name), { force: true }).catch(() => {});
+    }
   }
 }

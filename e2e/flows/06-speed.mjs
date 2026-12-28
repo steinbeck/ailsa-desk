@@ -1,0 +1,256 @@
+/**
+ * How fast the app is: until it can be used, until a spectrum is visible, how evenly a large 2D spectrum moves, and whether
+ * anything blocks the window. The figures are in `speed.json` and in docs/dev/performance.md.
+ *
+ * The goals are those of the feature list. Machines without a graphics card or with two slow cores miss some of them without
+ * the app being at fault; there the flow only fails when a goal is missed by far.
+ */
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { cpus } from "node:os";
+import { join } from "node:path";
+import { sleep, until } from "../lib/app.mjs";
+
+export const title = "Speed";
+
+const GOAL = { usable: 2000, line: 200, block: 100, frame: 1000 / 60 };
+/** Rented computers share their processors with others. */
+const PATIENCE = process.env.CI ? 3 : 1;
+
+const median = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
+const round = x => Math.round(x * 10) / 10;
+
+export default async function flow({ start, step, shot, folder }) {
+  const app = await start();
+  const { page } = app;
+  const figures = {
+    computer: `${process.platform} ${process.arch}, ${cpus()[0]?.model.trim()}, ${cpus().length} threads`,
+  };
+
+  /** Blocks since the last question: how long, and which script the browser holds responsible. */
+  const blocks = () =>
+    page.evaluate(() => {
+      const list = window.blocks.splice(0);
+      return list.map(b => ({ ms: Math.round(b.ms), by: b.by }));
+    });
+  const guide = page.locator(".guide");
+  const press = async name => {
+    await guide.getByRole("button", { name }).first().click();
+    await sleep(500);
+  };
+  const offered = name => guide.getByRole("button", { name }).count();
+  const left = async () => (await page.locator(".remains-number").textContent())?.trim() ?? "";
+  const settled = () =>
+    until("the search that follows every change", async () =>
+      /^[\d\s.,]+\s?(structures?|Struktur(en)?)$/.test(await left()),
+    );
+
+  await step("the window can be used", async () => {
+    const page_ = await page.evaluate(() => ({
+      origin: performance.timeOrigin,
+      usable: performance.getEntriesByName("usable")[0]?.startTime,
+    }));
+    assert.ok(page_.usable, "the page does not say when it was ready");
+    figures.usable = Math.round(page_.origin + page_.usable - (app.began ?? page_.origin));
+    figures.page = Math.round(page_.usable);
+    assert.ok(figures.usable < GOAL.usable * PATIENCE, `${figures.usable} ms`);
+    return `${figures.usable} ms after the start, ${figures.page} ms of them in the page`;
+  });
+
+  await page.evaluate(() => {
+    window.blocks = [];
+    new PerformanceObserver(list => {
+      for (const e of list.getEntries()) {
+        const longest = [...(e.scripts ?? [])].sort((a, b) => b.duration - a.duration)[0];
+        window.blocks.push({
+          ms: e.blockingDuration + 50,
+          by: longest
+            ? `${longest.invoker || longest.name} ${longest.sourceFunctionName} ${Math.round(longest.duration)} ms`
+            : "layout",
+          at: e.startTime,
+        });
+      }
+    }).observe({ type: "long-animation-frame" });
+  });
+  const work = {};
+  /** Keeps the longest block of a part of the work. */
+  const worst = async part => {
+    await sleep(120);
+    const list = await blocks();
+    const top = list.sort((a, b) => b.ms - a.ms)[0];
+    if (top && top.ms > (work[part]?.ms ?? 0)) work[part] = top;
+    return top ? `longest block ${top.ms} ms (${top.by})` : "nothing over 50 ms";
+  };
+
+  await step("opening the example", async () => {
+    const began = Date.now();
+    await page.getByRole("button", { name: /Try the example|Beispiel ausprobieren/ }).click();
+    await page.locator(".chip").first().waitFor({ timeout: 60_000 });
+    figures.import = Date.now() - began;
+    await page.getByRole("button", { name: /Leave the tour|Tour verlassen/ }).click();
+    await sleep(500);
+    return `${figures.import} ms, ${await worst("import")}`;
+  });
+
+  /** From the click on its name until the lines are on the screen. */
+  const show = name =>
+    page.evaluate(async name => {
+      const chip = [...document.querySelectorAll(".chip")].find(c => c.textContent === name);
+      const id = chip.dataset.spectrum;
+      const began = performance.now();
+      chip.click();
+      const drawn = () => performance.getEntriesByName(`drawn ${id}`).find(m => m.startTime >= began);
+      while (!drawn()) {
+        if (performance.now() - began > 20_000) throw new Error(`${name} is not drawn`);
+        await new Promise(requestAnimationFrame);
+      }
+      // The picture of this frame reaches the screen with the next one.
+      const at = await new Promise(requestAnimationFrame);
+      return Math.max(at, drawn().startTime) - began;
+    }, name);
+
+  await step("spectra are visible", async () => {
+    figures.first = {};
+    figures.again = {};
+    for (const name of ["1H", "DEPT-135", "13C", "COSY", "HSQC", "HMBC"]) {
+      figures.first[name] = Math.round(await show(name));
+      await sleep(250);
+    }
+    for (const name of ["1H", "DEPT-135", "13C", "COSY", "HSQC", "HMBC"]) {
+      figures.again[name] = Math.round(await show(name));
+      await sleep(150);
+    }
+    const lines = ["1H", "DEPT-135", "13C"].map(n => figures.first[n]);
+    const said = `first time ${JSON.stringify(figures.first)}, again ${JSON.stringify(figures.again)} ms; ${await worst("spectra")}`;
+    assert.ok(Math.max(...lines) < GOAL.line * PATIENCE, said);
+    return said;
+  });
+
+  await step("solving the example", async () => {
+    await page.locator(".formula").click();
+    await page.locator(".formula").fill("C14H18O2");
+    await page.keyboard.press("Enter");
+    await until("the question about the lines", async () => (await offered(/8 × (noise|Rauschen)/)) === 1);
+    await worst("formula");
+    await press(/8 × (noise|Rauschen)/);
+    await worst("picking");
+    for (let i = 0; i < 5 && (await offered(/impurity|Verunreinigung/)) > 0; i++)
+      await press(/impurity|Verunreinigung/);
+    await press(/Propose atoms|Atome vorschlagen/);
+    await until("sixteen atoms", async () => (await page.locator(".atom-row").count()) === 16);
+    await worst("atoms");
+    await press(/COSY/);
+    await press(/HMBC/);
+    await settled();
+    await page.locator(".candidate strong").first().waitFor({ timeout: 120_000 });
+    await worst("correlations and candidates");
+    if ((await offered(/Yes, bond it|Ja, mit/)) > 0) await press(/Yes, bond it|Ja, mit/);
+    await settled();
+    for (const view of [
+      /^(Correlations|Korrelationen)$/,
+      /Doubts|Zweifel/,
+      /^(Compare|Vergleich)$/,
+      /^(Spectra|Spektren)$/,
+    ]) {
+      await page.getByRole("tab", { name: view }).first().click();
+      await sleep(700);
+      await worst(`view ${view.source.match(/[A-Z]\w+/)[0]}`);
+    }
+    await page.getByRole("button", { name: /Conclude…|Schluss ziehen…/ }).click();
+    await sleep(600);
+    await page.getByRole("button", { name: /Record conclusion|Schluss festhalten/ }).click();
+    await page.locator(".conclusion").waitFor({ timeout: 60_000 });
+    await worst("conclusion");
+    return (
+      Object.entries(work)
+        .map(([part, b]) => `${part} ${b.ms} ms`)
+        .join(", ") || "nothing over 50 ms"
+    );
+  });
+
+  await step("a map of 2048 × 2048 points moves", async () => {
+    await page.locator(".chip", { hasText: /^HMBC$/ }).click();
+    await page.getByRole("button", { name: /^(Details|Einzelheiten)$/ }).click();
+    await page.getByRole("tab", { name: /^(Processing|Verarbeitung)$/ }).click();
+    const panel = page.locator(".workbench");
+    for (const dimension of [/F2/, /F1/]) {
+      await panel
+        .getByRole("radio", { name: dimension })
+        .or(panel.getByRole("button", { name: dimension }))
+        .first()
+        .click();
+      await panel.locator(".row button[aria-haspopup=listbox]").last().click();
+      await page.getByRole("option", { name: /^2[\s.,]?048$/ }).click();
+      await sleep(200);
+    }
+    const began = await page.evaluate(() => performance.now());
+    await panel.getByRole("button", { name: /^(Apply|Übernehmen)$/ }).click();
+    await until("the new map", () =>
+      page.evaluate(b => {
+        const id = [...document.querySelectorAll(".chip")].find(c => c.textContent === "HMBC").dataset.spectrum;
+        return performance.getEntriesByName(`drawn ${id}`).some(m => m.startTime > b);
+      }, began),
+    );
+    await sleep(1200);
+    figures.processing2048 = await worst("processing 2048 × 2048");
+    await page.getByRole("button", { name: /^(Details|Einzelheiten)$/ }).click();
+    await sleep(400);
+    // One turn of the wheel or one glide of the trackpad in every frame, for two seconds each.
+    const moved = await page.evaluate(async () => {
+      const area = document.querySelector(".plot-area");
+      const box = area.getBoundingClientRect();
+      const at = {
+        clientX: box.x + box.width * 0.55,
+        clientY: box.y + box.height * 0.45,
+        bubbles: true,
+        cancelable: true,
+      };
+      const run = async (n, event) => {
+        const times = [];
+        for (let i = 0; i < n; i++) {
+          area.dispatchEvent(new WheelEvent("wheel", { ...at, ...event(i) }));
+          times.push(await new Promise(requestAnimationFrame));
+        }
+        return times.slice(1).map((t, i) => t - times[i]);
+      };
+      const zoom = await run(121, i => ({ deltaY: i < 60 ? -14 : 14, ctrlKey: true }));
+      const pan = await run(121, i => ({ deltaX: i < 60 ? 6 : -6, deltaY: 3 }));
+      const level = await run(121, i => ({ deltaY: i < 60 ? -9 : 9, altKey: true }));
+      return { zoom, pan, level, pixels: [area.querySelector("canvas").width, area.querySelector("canvas").height] };
+    });
+    figures.map = { pixels: moved.pixels.join(" × ") };
+    for (const how of ["zoom", "pan", "level"]) {
+      const list = moved[how];
+      const mean = list.reduce((s, x) => s + x, 0) / list.length;
+      figures.map[how] = {
+        fps: round(1000 / mean),
+        median: round(median(list)),
+        longest: round(Math.max(...list)),
+        late: list.filter(x => x > GOAL.frame * 1.6).length,
+        of: list.length,
+      };
+    }
+    await worst("moving the map");
+    await shot(page, "map");
+    return JSON.stringify(figures.map);
+  });
+
+  await step("nothing blocks the window", async () => {
+    figures.blocks = Object.fromEntries(Object.entries(work).map(([part, b]) => [part, b]));
+    figures.renderer = await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "unknown";
+    });
+    if (folder) writeFileSync(join(folder, "speed.json"), `${JSON.stringify(figures, null, 1)}\n`);
+    else console.log(JSON.stringify(figures, null, 1));
+    const top = Object.entries(work).sort((a, b) => b[1].ms - a[1].ms)[0];
+    assert.ok(!top || top[1].ms <= GOAL.block * PATIENCE, `${top?.[0]}: ${top?.[1].ms} ms, ${top?.[1].by}`);
+    return top ? `longest: ${top[0]}, ${top[1].ms} ms` : "nothing over 50 ms";
+  });
+
+  await step("closing the window ends everything in order", async () => {
+    assert.equal(await app.close(), 0);
+    assert.deepEqual(app.problems, []);
+  });
+}

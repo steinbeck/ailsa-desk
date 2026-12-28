@@ -51,7 +51,10 @@ export function RemainsPanel() {
             </Button>
           </p>
         ) : null}
-        {state?.is === "done" && state.message ? <p className="small soft selectable">{state.message}</p> : null}
+        {/* What the program says in its own words, unless the sentence above says it better. */}
+        {state?.is === "done" && state.message && !state.message.startsWith("no combination of") ? (
+          <p className="small soft selectable">{state.message}</p>
+        ) : null}
       </div>
       <ConclusionNow />
       <Objections />
