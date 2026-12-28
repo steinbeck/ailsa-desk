@@ -190,7 +190,7 @@ pub fn from_dsp(recipe: &spectro_dsp::Recipe) -> Recipe {
 }
 
 /// Usual settings for raw data, phased automatically where the spectrum is phase-sensitive.
-fn usual_recipe(raw: &Dataset) -> Result<spectro_dsp::Recipe, spectro_dsp::Error> {
+pub(crate) fn usual_recipe(raw: &Dataset) -> Result<spectro_dsp::Recipe, spectro_dsp::Error> {
     let mut recipe = spectro_dsp::Recipe::suggest(raw)?;
     if recipe.dims.iter().any(|d| !d.magnitude) {
         let unphased = spectro_dsp::Unphased::new(raw, &recipe)?;
@@ -410,6 +410,54 @@ pub struct Loaded {
     pub layers: Vec<spectro_dsp::view::Layer>,
 }
 
+impl Loaded {
+    pub fn new(data: Dataset) -> Self {
+        let noise = spectro_dsp::noise::overall(&data).unwrap_or_default();
+        let layers = match data.shape().as_slice() {
+            [rows, columns] => spectro_dsp::view::pyramid(&data.block.re, *rows, *columns, 1),
+            _ => Vec::new(),
+        };
+        Self { data, noise, layers }
+    }
+
+    /// Axes and noise as JSON; numbers as f32, little endian, in 2D followed by the reduced copies.
+    pub fn describe(&self, id: &Id) -> (Value, Vec<u8>) {
+        let data = &self.data;
+        let axes: Vec<Value> = data
+            .axes
+            .iter()
+            .map(|a| {
+                json!({
+                    "size": a.size, "first": a.first, "step": a.step, "nucleus": a.nucleus, "unit": unit_name(a.unit),
+                    "mhz": a.reference_mhz, "time": a.domain == Domain::Time,
+                })
+            })
+            .collect();
+        let extra: usize = self.layers.iter().map(|l| l.values.len()).sum();
+        let mut bytes = Vec::with_capacity((data.block.re.len() + extra) * 4);
+        #[allow(clippy::cast_possible_truncation)] // drawing needs no more than single precision
+        bytes.extend(data.block.re.iter().flat_map(|v| (*v as f32).to_le_bytes()));
+        let mut levels = Vec::new();
+        if let [rows, columns] = data.shape().as_slice() {
+            levels.push([*columns, *rows]);
+            for layer in &self.layers {
+                levels.push([layer.columns, layer.rows]);
+                bytes.extend(layer.values.iter().flat_map(|v| v.to_le_bytes()));
+            }
+        }
+        let (mut low, mut high) = (0.0f64, 0.0f64);
+        for v in data.block.re.iter().filter(|v| v.is_finite()) {
+            low = low.min(*v);
+            high = high.max(*v);
+        }
+        let head = json!({
+            "spectrum": id, "axes": axes, "levels": levels, "noise": self.noise.sigma, "offset": self.noise.offset,
+            "low": low, "high": high, "x": data.x,
+        });
+        (head, bytes)
+    }
+}
+
 type Kept = (String, Arc<Loaded>);
 
 /// The spectra looked at last. A 2D matrix takes some ten megabytes, so only a few are kept.
@@ -426,7 +474,7 @@ impl SpectrumCache {
     }
 }
 
-fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Refusal {
+pub(crate) fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Refusal {
     Refusal {
         code: "not_readable".into(),
         text: text!("{} cannot be read: {}.", "{} lässt sich nicht lesen: {}."; spectrum.label, why),
@@ -492,12 +540,7 @@ impl App {
         for (axis, offset) in data.axes.iter_mut().zip(&spectrum.reference) {
             axis.first += offset;
         }
-        let noise = spectro_dsp::noise::overall(&data).unwrap_or_default();
-        let layers = match data.shape().as_slice() {
-            [rows, columns] => spectro_dsp::view::pyramid(&data.block.re, *rows, *columns, 1),
-            _ => Vec::new(),
-        };
-        let loaded = Arc::new(Loaded { data, noise, layers });
+        let loaded = Arc::new(Loaded::new(data));
         let mut kept = lock(&self.spectra.kept);
         kept.push((name, Arc::clone(&loaded)));
         if kept.len() > KEPT {
@@ -506,42 +549,10 @@ impl App {
         Ok((spectrum, loaded))
     }
 
-    /// Axes, noise and numbers (f32, little endian; in 2D followed by the reduced copies) of the version shown.
+    /// Axes, noise and numbers of the version shown, see [`Loaded::describe`].
     pub fn spectrum_data(&self, id: &Id) -> Result<(Value, Vec<u8>), Refusal> {
         let (spectrum, loaded) = self.loaded(id)?;
-        let data = &loaded.data;
-        let axes: Vec<Value> = data
-            .axes
-            .iter()
-            .map(|a| {
-                json!({
-                    "size": a.size, "first": a.first, "step": a.step, "nucleus": a.nucleus, "unit": unit_name(a.unit),
-                    "mhz": a.reference_mhz, "time": a.domain == Domain::Time,
-                })
-            })
-            .collect();
-        let extra: usize = loaded.layers.iter().map(|l| l.values.len()).sum();
-        let mut bytes = Vec::with_capacity((data.block.re.len() + extra) * 4);
-        #[allow(clippy::cast_possible_truncation)] // drawing needs no more than single precision
-        bytes.extend(data.block.re.iter().flat_map(|v| (*v as f32).to_le_bytes()));
-        let mut levels = Vec::new();
-        if let [rows, columns] = data.shape().as_slice() {
-            levels.push([*columns, *rows]);
-            for layer in &loaded.layers {
-                levels.push([layer.columns, layer.rows]);
-                bytes.extend(layer.values.iter().flat_map(|v| v.to_le_bytes()));
-            }
-        }
-        let (mut low, mut high) = (0.0f64, 0.0f64);
-        for v in data.block.re.iter().filter(|v| v.is_finite()) {
-            low = low.min(*v);
-            high = high.max(*v);
-        }
-        let head = json!({
-            "spectrum": spectrum.id, "axes": axes, "levels": levels, "noise": loaded.noise.sigma,
-            "offset": loaded.noise.offset, "low": low, "high": high, "x": data.x,
-        });
-        Ok((head, bytes))
+        Ok(loaded.describe(&spectrum.id))
     }
 
     pub fn import_report(&self, source: &Id) -> Result<ImportReport, Refusal> {

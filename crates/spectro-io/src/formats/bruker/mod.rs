@@ -309,8 +309,9 @@ impl<'a> Measurement<'a> {
     fn title(&self, part: &str) -> Option<String> {
         let path = locate(self.source, &join(&self.folder, part), "title")?;
         let title = text(&self.source.head(&path, 4096).ok()?);
-        let title = title.trim_matches(|c: char| c.is_whitespace() || c == '\0');
-        (!title.is_empty()).then(|| title.to_owned())
+        let title =
+            title.trim_matches(|c: char| c.is_whitespace() || c == '\0').replace("\r\n", "\n").replace('\r', "\n");
+        (!title.is_empty()).then_some(title)
     }
 
     fn malformed(&self, file: &str, message: impl Into<String>) -> Error {
@@ -393,7 +394,7 @@ impl Numbers {
             Some(other) => return Err(format!("numbers of the unknown type {other} ({kind})")),
         };
         // Beyond this no real spectrum lies, and the result stays finite.
-        let exponent = exponent.and_then(|e| i32::try_from(e).ok()).filter(|e| e.abs() <= 200).unwrap_or(0);
+        let exponent = exponent.and_then(|e| i32::try_from(e).ok()).filter(|e| (-200..=200).contains(e)).unwrap_or(0);
         Ok(Self { endian, double, scale: 2f64.powi(exponent) })
     }
 
@@ -432,6 +433,14 @@ mod tests {
         assert_eq!(iso_date(1_218_658_833).as_deref(), Some("2008-08-13T20:20:33Z"));
         assert_eq!(iso_date(951_782_400).as_deref(), Some("2000-02-29T00:00:00Z"));
         assert_eq!(iso_date(i64::MAX), None);
+    }
+
+    #[test]
+    fn absurd_exponents_are_ignored() {
+        for exponent in [i64::from(i32::MIN), i64::MIN, 201, i64::MAX] {
+            let numbers = Numbers::new(&Params::default(), "BYTORDA", "DTYPA", Some(exponent)).unwrap();
+            assert!((numbers.scale - 1.0).abs() < f64::EPSILON);
+        }
     }
 
     #[test]

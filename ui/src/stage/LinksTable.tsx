@@ -3,6 +3,7 @@
  * place where a cross-peak would lie, so what is missing can be seen as well as what is there.
  */
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
+import { actionForKey, keyHint } from "../core/actionList";
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
 import { inOrder, useAll } from "../core/project";
@@ -99,15 +100,16 @@ export function LinksTable() {
       move(...step);
       return;
     }
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const link = cells.get(`${rows[r]?.id} ${columns[c]?.id}`)?.hmbc;
     if ((e.key === "Enter" || e.key === " ") && link) {
       e.preventDefault();
       pick(link.id);
       return;
     }
-    const status: Record<string, LinkStatus> = { u: "used", h: "held", x: "rejected" };
-    const wanted = status[e.key.toLowerCase()];
+    // The keys of the actions for the picked correlation, here for the cell with the focus.
+    const wanted = actionForKey(e, "correlation")?.id.match(/^link\.(used|held|rejected)$/)?.[1] as
+      | LinkStatus
+      | undefined;
     if (wanted && link) {
       e.preventDefault();
       void attempt(run("links.set", { links: [link.id], status: wanted }));
@@ -287,13 +289,18 @@ function LinkBar({ link }: { link: Link | null }) {
       <span>{describeLink(link)}</span>
       {said(link.basis) ? <span className="soft small">{said(link.basis)}</span> : null}
       <span className="link-actions">
-        <Button small isDisabled={link.status === "used"} onPress={() => set("used")} hint="U">
+        <Button small isDisabled={link.status === "used"} onPress={() => set("used")} hint={keyHint("link.used")}>
           {t("links.use")}
         </Button>
-        <Button small isDisabled={link.status === "held"} onPress={() => set("held")} hint="H">
+        <Button small isDisabled={link.status === "held"} onPress={() => set("held")} hint={keyHint("link.held")}>
           {t("links.hold")}
         </Button>
-        <Button small isDisabled={link.status === "rejected"} onPress={() => set("rejected")} hint="X">
+        <Button
+          small
+          isDisabled={link.status === "rejected"}
+          onPress={() => set("rejected")}
+          hint={keyHint("link.rejected")}
+        >
           {t("links.reject")}
         </Button>
         <Button

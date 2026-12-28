@@ -149,8 +149,13 @@ fn known_troublemakers_are_harmless() {
     }
 }
 
+/// `PROPTEST_CASES` sets the number of trials for longer runs.
+fn trials() -> u32 {
+    std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(1500)
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 1500, max_shrink_iters: 200, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: trials(), max_shrink_iters: 200, ..ProptestConfig::default() })]
 
     #[test]
     fn damaged_samples_never_crash(
