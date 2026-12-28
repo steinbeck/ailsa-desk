@@ -212,6 +212,7 @@ async function askWhere(suggested: string, extensions: string[]): Promise<string
   if (!window) return null;
   const name = extensions[0] === "ailsadesk" ? word("projects", language) : (extensions[0]?.toUpperCase() ?? "");
   const { canceled, filePath } = await dialog.showSaveDialog(window, {
+    title: word("save", language),
     defaultPath: join(app.getPath("documents"), basename(suggested)),
     filters: extensions.length ? [{ name, extensions }] : [],
   });

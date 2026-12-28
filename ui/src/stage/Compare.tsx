@@ -109,27 +109,29 @@ export function Compare() {
               <LinkTable compared={compared} names={names} />
             </>
           ) : null}
-          <table className="compare-table">
-            <thead>
-              <tr>
-                <th scope="col">{t("compare.observed")}</th>
-                {picked.map(c => (
-                  <th scope="col" key={`${c.key} ${c.smiles}`}>
-                    {t("compare.predicted")}
-                  </th>
+          {picked.length > 0 ? (
+            <table className="compare-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("compare.observed")}</th>
+                  {picked.map(c => (
+                    <th scope="col" key={`${c.key} ${c.smiles}`}>
+                      {t("compare.predicted")}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(atom => (
+                  <CompareRow
+                    key={atom.id}
+                    atom={atom}
+                    cells={picked.map(c => ({ key: `${c.key} ${c.smiles}`, atom: of(c, atom) }))}
+                  />
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(atom => (
-                <CompareRow
-                  key={atom.id}
-                  atom={atom}
-                  cells={picked.map(c => ({ key: `${c.key} ${c.smiles}`, atom: of(c, atom) }))}
-                />
-              ))}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          ) : null}
           {picked.length > 1 ? <p className="small soft compare-note">{t("compare.differs")}</p> : null}
         </>
       ) : null}

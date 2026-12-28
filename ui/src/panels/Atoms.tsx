@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Input, Label, TextField, ToggleButton, ToggleButtonGroup } from "react-aria-components";
 import { run } from "../core/client";
-import { balance, doubleBondEquivalents, hydrogensName, parseFormula, prettyFormula } from "../core/formula";
+import { balance, doubleBondEquivalents, hydrogensName, parseFormula, prettyFormula, subscript } from "../core/formula";
 import { attempt } from "../core/notice";
 import { inOrder, useAll, useSample } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
@@ -65,26 +65,79 @@ function SampleLine() {
     setText(null);
   };
   return (
-    <TextField
-      className="sample"
-      value={text ?? prettyFormula(formula)}
-      onChange={setText}
-      onFocus={() => setText(formula)}
-      onBlur={commit}
-      onKeyDown={e => {
-        if (e.key === "Enter") commit();
-        if (e.key === "Escape") setText(null);
-      }}
-    >
-      <Label className="visually-hidden">{t("sample.formula")}</Label>
-      <Input
-        className="field formula"
-        placeholder={`${t("sample.formula")}, ${t("sample.formulaHint")}`}
-        spellCheck={false}
-      />
-    </TextField>
+    <div className="sample">
+      <TextField
+        value={text ?? prettyFormula(formula)}
+        onChange={setText}
+        onFocus={() => setText(formula)}
+        onBlur={commit}
+        onKeyDown={e => {
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape") setText(null);
+        }}
+      >
+        <Label className="visually-hidden">{t("sample.formula")}</Label>
+        <Input className="field formula" placeholder={t("sample.formulaHint")} spellCheck={false} />
+      </TextField>
+      <Solvent />
+    </div>
   );
 }
+
+const SOLVENTS = ["CDCl3", "CD3OD", "DMSO-d6", "Acetone-d6", "C6D6", "CD3CN", "D2O", "Pyridine-d5", "CD2Cl2", "THF-d8"];
+
+/** The solvent decides which lines are left out and how shifts are predicted, so it is always in sight. */
+function Solvent() {
+  const t = useT();
+  const solvent = useSample()?.solvent ?? "";
+  const spectra = useAll("spectrum");
+  const [other, setOther] = useState("");
+  const named = (name: string) =>
+    name === "Acetone-d6" ? t("sample.acetone") : name === "Pyridine-d5" ? t("sample.pyridine") : subscripts(name);
+  if (spectra.length === 0 && !solvent) return null;
+  const shown = solvent ? t("sample.in", { solvent: named(solvent) }) : t("sample.noSolvent");
+  const set = async (name: string, close: () => void) => {
+    if (await attempt(run("sample.set", { solvent: name }))) close();
+  };
+  return (
+    <Disclose
+      label={t("sample.solvent")}
+      button={
+        <Button look="quiet" small className="solvent" aria-label={t("sample.solventChange", { shown })}>
+          {shown}
+        </Button>
+      }
+    >
+      {close => (
+        <form
+          className="form"
+          onSubmit={e => {
+            e.preventDefault();
+            if (other.trim()) void set(other.trim(), close);
+          }}
+        >
+          <h3>{t("sample.solvent")}</h3>
+          <div className="choices">
+            {SOLVENTS.map(s => (
+              <Button key={s} small look={s === solvent ? "primary" : "plain"} onPress={() => void set(s, close)}>
+                {named(s)}
+              </Button>
+            ))}
+          </div>
+          <TextField className="line" value={other} onChange={setOther}>
+            <Label className="line-label">{t("sample.solventOther")}</Label>
+            <Input className="field" />
+          </TextField>
+          <p className="small soft">{t("sample.solventHint")}</p>
+        </form>
+      )}
+    </Disclose>
+  );
+}
+
+/** `CDCl3` as CDCl₃; the 6 of `DMSO-d6` stays a letter's size, as it is written. */
+const subscripts = (name: string) =>
+  name.replace(/(?<=[A-Za-z])\d+/g, n => (name.includes("-d") ? n : subscript(Number(n))));
 
 function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) {
   const t = useT();

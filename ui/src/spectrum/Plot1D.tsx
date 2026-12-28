@@ -1,6 +1,7 @@
 /** A 1D spectrum with everything that is marked in it. */
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { run } from "../core/client";
+import { moment } from "../core/measure";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
 import { pick } from "../core/selection";
@@ -135,6 +136,7 @@ export function Plot1D({
       });
       context.strokeStyle = colours.sea;
       draw(data, height, place);
+      moment(`drawn ${id}`);
     });
     return () => cancelAnimationFrame(frame);
   });

@@ -265,6 +265,8 @@ function Reading({
 }) {
   const t = useT();
   if (!left) return <td className="soft">…</td>;
+  // Nothing found by a search that did not end says nothing at all.
+  if (!left.complete && left.structures === 0) return <td className="soft">–</td>;
   const number = left.complete ? left.structures.toLocaleString() : t("doubts.atLeast", { n: left.structures });
   const reading = bonds === null ? t("doubts.notUsed") : bonds > 3 ? t("doubts.upTo", { n: bonds }) : t("doubts.usual");
   if (now) {

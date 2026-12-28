@@ -159,3 +159,21 @@ fn the_number_of_structures_follows_each_step() {
     let left = std::fs::read_dir(s.folder.path().join("scratch")).map_or(0, Iterator::count);
     assert!(left <= 1, "{left} folders left behind");
 }
+
+/// Counts that cannot add up are no failed search: the app says what is wrong instead of asking for a higher limit.
+#[test]
+fn contradicting_counts_are_named_as_such() {
+    let Some(lsd) = lsd() else { return };
+    let s = session(lsd);
+    s.app.new_project().unwrap();
+    s.run(Command::SampleSet { formula: Some("CH4".into()), charge: None, solvent: None, exact_mass: None });
+    s.atom("C", Some(-2.3), 2, Hybrid::Sp3);
+    assert_eq!(s.settled(), (SearchOutcome::Refused, 0));
+    let desk_app::rpc::Reply::Json(checks) = desk_app::rpc::handle(&s.app, "checks", serde_json::json!({})).unwrap()
+    else {
+        panic!("no list")
+    };
+    let said = checks.to_string();
+    assert!(said.contains("contradict each other before anything is searched"), "{said}");
+    assert!(!said.contains("did not run properly") && !said.contains("raise the limit"), "{said}");
+}

@@ -1,5 +1,6 @@
 /** The contours of one 2D spectrum in a part of the plane; several can lie on top of each other. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { moment } from "../core/measure";
 import { useColours } from "./colours";
 import { Contours } from "./contours";
 import type { Layer } from "./layers";
@@ -53,7 +54,7 @@ export function Map2D({
   }, [contours, data]);
 
   useLayoutEffect(() => {
-    if (!contours || width === 0) return;
+    if (!contours || width === 0 || !data.matrix) return;
     const frame = requestAnimationFrame(() => {
       contours.draw(
         {
@@ -74,6 +75,7 @@ export function Map2D({
         height,
         ratio,
       );
+      moment(`drawn ${spectrum.id}`);
     });
     return () => cancelAnimationFrame(frame);
   });
