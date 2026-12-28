@@ -740,8 +740,15 @@ fn a_program_from_outside_works_on_a_project_only_after_agreement() {
     let (mut outsider, no, again) = calling.join().unwrap();
     assert!(no.0 && no.1.contains("does not want you to work"), "{}", no.1);
     assert_eq!(no, again, "it is not asked twice");
+    // The no was meant for that project.
+    desk.app.new_project().unwrap();
+    let calling = std::thread::spawn(move || {
+        let done = outsider.call("notes_add", &json!({ "text": "Wrong project." }));
+        (outsider, done)
+    });
+    wait_until("the question", || knocks(&desk).is_some());
     desk.ask("run", json!({ "command": { "cmd": "consent.give", "args": args } })).unwrap();
-    let (refused, text) = outsider.call("notes_add", &json!({ "text": "Wrong project." }));
+    let (mut outsider, (refused, text)) = calling.join().unwrap();
     assert!(refused && text.contains("Another project is open"), "{text}");
     assert!(!outsider.call("notes_add", &json!({ "text": "Now I know." })).0);
 

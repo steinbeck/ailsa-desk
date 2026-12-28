@@ -109,3 +109,5 @@ each request, wait for `stopped` beside everything else, and give each failure i
   through the bridge.
 - `mcp.rs`: the bridge as a program. `tools/check-mcp.py` compares its messages with the official schemas.
 - `examples/live.rs`: a small task for a real service.
+- `ui/dev/ai-live.mjs`, `ui/dev/visit-live.mjs`: the whole core with the installed Claude Code on made-up data, as solver, as
+  reviewer and as a program from outside. `ui/dev/access.mjs` and `ui/dev/outside.mjs` take pictures of the interface.
