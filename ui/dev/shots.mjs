@@ -16,7 +16,7 @@ for (const [name, colorScheme, locale] of [
   });
   page.on("console", m => m.type() === "error" && console.log(name, m.text()));
   page.on("pageerror", e => console.log(name, String(e)));
-  await page.goto("http://127.0.0.1:5199/");
+  await page.goto(process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/");
   await page.waitForSelector(".start");
   await page.screenshot({ path: `${out}/${name}-start.png` });
   await page.getByRole("button", { name: /Start without|Ohne Spektren/ }).click();
