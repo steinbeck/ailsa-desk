@@ -27,6 +27,7 @@ import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
+import { Tour } from "./tour/Tour";
 
 export function App() {
   const t = useT();
@@ -81,7 +82,10 @@ function Workplace() {
       onDragOver={e => e.preventDefault()}
       onDrop={onDrop}
     >
-      <TopBar />
+      <div className="head">
+        <TopBar />
+        <Tour />
+      </div>
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
         <Safe>
           <AtomsPanel />

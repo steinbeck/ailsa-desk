@@ -37,10 +37,12 @@ export function useFollowCandidates(): void {
   // Shifts and solvent change the ranking without changing the search.
   const done = live?.state.is === "done" && live.state.structures > 0;
   const problem = live?.problem ?? null;
+  const searching = live?.state.is === "searching";
   // biome-ignore lint/correctness/useExhaustiveDependencies: `entities` stands for shifts and solvent
   useEffect(() => {
     if (!done || !problem) {
-      if (live?.state.is !== "searching") useCandidates.setState({ list: null, problem: null, loading: false });
+      // A search that ends without a structure leaves none on the screen; while it runs the old ones stay for a moment.
+      if (!searching) useCandidates.setState({ list: null, problem: null, loading: false });
       return;
     }
     let current = true;
@@ -65,5 +67,5 @@ export function useFollowCandidates(): void {
     return () => {
       current = false;
     };
-  }, [done, problem, entities]);
+  }, [done, searching, problem, entities]);
 }

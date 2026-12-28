@@ -10,6 +10,7 @@ import "./molecule/molecule.css";
 import "./panels/panels.css";
 import "./spectrum/spectrum.css";
 import "./stage/stage.css";
+import "./tour/tour.css";
 
 window.addEventListener("error", e => noteFault(e.error ?? e.message));
 window.addEventListener("unhandledrejection", e => noteFault(e.reason));

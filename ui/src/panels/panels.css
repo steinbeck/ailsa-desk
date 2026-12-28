@@ -51,6 +51,10 @@
 .atom-partners {
   font-size: var(--small);
 }
+.atom-hybrid {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .atom-partners {
   text-align: end;
 }
@@ -72,6 +76,15 @@
 .atom-row:hover .atom-edit,
 .atom-row:focus-within .atom-edit {
   visibility: visible;
+}
+.bond-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--rule);
+  background: var(--mark-soft);
 }
 .balance {
   display: flex;

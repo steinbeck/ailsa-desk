@@ -3,6 +3,8 @@
 import { columnsNow, toggleSide } from "../around/layout";
 import type { LinkStatus } from "../generated/LinkStatus";
 import { said, tr } from "../i18n";
+import { joinName, joinPicked, pickedPair } from "../panels/Bonds";
+import { beginTour, resumeTour } from "../tour/state";
 import { type Action, provideActions } from "./actionList";
 import { openExample, openProject, openSpectra, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
@@ -219,6 +221,14 @@ const work: Action[] = [
     can: () => isOpen() && atoms().length === 0,
     act: () => attempt(run("atoms.propose", {})),
   },
+  {
+    id: "bond.join",
+    group: "case",
+    name: joinName,
+    also: ["bond", "Bindung", "connect", "BOND", "verbinden"],
+    can: () => pickedPair() !== null,
+    act: joinPicked,
+  },
   setLink("used", "U", ["accept", "benutzen"]),
   setLink("held", "H", ["doubt", "Zweifel", "ignore", "zurückstellen"]),
   setLink("rejected", "X", ["artefact", "Artefakt", "delete", "löschen"]),
@@ -241,6 +251,21 @@ const work: Action[] = [
 ];
 
 const help: Action[] = [
+  {
+    id: "tour.start",
+    group: "help",
+    name: () => tr("tour.start"),
+    also: ["tutorial", "introduction", "Einführung", "learn", "first steps", "erste Schritte"],
+    act: beginTour,
+  },
+  {
+    id: "tour.resume",
+    group: "help",
+    name: () => tr("tour.resume"),
+    also: ["tutorial"],
+    can: () => usePreferences.getState().tour.step !== null,
+    act: resumeTour,
+  },
   {
     id: "actions.search",
     group: "help",

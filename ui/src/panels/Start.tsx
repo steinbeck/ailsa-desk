@@ -1,14 +1,17 @@
 import { Interrupted, RecentList } from "../around/RecentList";
-import { onDrop, openExample, openProject, openSpectra } from "../core/actions";
+import { onDrop, openProject, openSpectra } from "../core/actions";
 import { request } from "../core/client";
 import { attempt, useNotice } from "../core/notice";
+import { usePreferences } from "../core/preferences";
 import { useT } from "../i18n";
 import { Button } from "../parts";
+import { beginTour, resumeTour } from "../tour/state";
 
 /** What is there before a project is: the way in. */
 export function Start() {
   const t = useT();
   const notice = useNotice(s => s.text);
+  const going = usePreferences(s => s.tour.step !== null);
   return (
     <main className="start" onDragOver={e => e.preventDefault()} onDrop={onDrop}>
       <Island />
@@ -26,7 +29,11 @@ export function Start() {
           </Button>
         </div>
         <p className="start-example">
-          <Button onPress={() => void openExample()}>{t("start.example")}</Button>
+          {going ? (
+            <Button onPress={() => void resumeTour()}>{t("tour.resume")}</Button>
+          ) : (
+            <Button onPress={() => void beginTour()}>{t("start.example")}</Button>
+          )}
           <span className="small soft">{t("start.exampleText")}</span>
         </p>
         <RecentList />

@@ -3,6 +3,7 @@ const paths = {
   undo: "M3.5 6.5h6a3.5 3.5 0 0 1 0 7H7M3.5 6.5l3-3M3.5 6.5l3 3",
   redo: "M12.5 6.5h-6a3.5 3.5 0 0 0 0 7H9M12.5 6.5l-3-3M12.5 6.5l-3 3",
   add: "M8 3.5v9M3.5 8h9",
+  check: "M3.5 8.5l3 3 6-7",
   close: "M4.5 4.5l7 7M11.5 4.5l-7 7",
   columnLeft: "M2.5 3.5h11v9h-11zM6.5 3.5v9M4 6h1M4 8h1",
   columnRight: "M2.5 3.5h11v9h-11zM9.5 3.5v9M11 6h1M11 8h1",

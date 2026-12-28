@@ -12,21 +12,21 @@ import { Icon } from "../parts/icons";
 export function RecordPanel() {
   const t = useT();
   const steps = useProject(s => s.steps);
-  const end = useRef<HTMLLIElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow the newest step
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    // Only this list, not the column it may be part of.
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [steps.length]);
   return (
     <Section title={t("record.title")} grow={2}>
       {steps.length === 0 ? (
         <p className="empty soft">{t("record.none")}</p>
       ) : (
-        <ol className="scroll record">
+        <ol className="scroll record" ref={list}>
           {steps.slice(-300).map(step => (
             <StepRow key={step.step} step={step} />
           ))}
-          <li ref={end} aria-hidden="true" />
         </ol>
       )}
     </Section>

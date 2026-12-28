@@ -28,6 +28,9 @@ export const around = define({
   "action.liveSearch": { en: "Search after every change", de: "Nach jeder Änderung suchen" },
   "action.searchNow": { en: "Search now", de: "Jetzt suchen" },
 
+  "bond.add": { en: "Bond the two atoms", de: "Beide Atome verbinden" },
+  "bond.remove": { en: "Remove this bond", de: "Diese Bindung entfernen" },
+
   "search.title": { en: "Search actions", de: "Handlungen suchen" },
   "search.field": { en: "What do you want to do?", de: "Was möchtest Du tun?" },
   "search.none": {

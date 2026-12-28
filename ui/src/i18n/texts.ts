@@ -1,6 +1,7 @@
 /** Every visible text. Larger areas have a file of their own; a key belongs to exactly one of them. */
 import { define } from "./define";
 import { around } from "./texts.around";
+import { tour } from "./texts.tour";
 
 const main = define({
   "save.as": { en: "Save as…", de: "Sichern als…" },
@@ -250,4 +251,4 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...around };
+export const texts = { ...main, ...around, ...tour };
