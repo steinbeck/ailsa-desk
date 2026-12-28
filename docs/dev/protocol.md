@@ -98,6 +98,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
+| `idea` | `text`: SMILES or InChI, or `mol`: atoms and bonds | `Idea`: whether this structure satisfies the entries, its place among the candidates, what excludes it, its deviation from the shifts |
 | `lsd.input` | | the input for LSD with the origin of each line, combinations of open alternatives |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |

@@ -245,6 +245,26 @@ const QUESTIONS: &[Question] = &[
         },
     },
     Question {
+        name: "hypothesis",
+        text: "Tests a structure of your own against the entries as they are now, whether or not it is among the candidates: does it satisfy them, on which place does it stand, and if not, which entries exclude it and how many bonds each of these correlations spans in it. Also gives its deviation from the 13C shifts. Changes nothing. That a structure is excluded says that it or an entry is wrong, not which of the two.",
+        input: || {
+            json!({ "type": "object", "required": ["structure"], "properties": {
+            "structure": { "type": "string", "description": "SMILES, with the hydrogens and charges of the formula." } } })
+        },
+        answer: |t, input, _| {
+            #[derive(Deserialize)]
+            struct P {
+                structure: String,
+            }
+            let p: P = take(input)?;
+            // With the search switched off there would be no list to look it up in.
+            t.app.live.once(&t.app);
+            let state = t.app.state()?;
+            let idea = crate::idea::test(&t.app, &state, &crate::idea::Drawn::Text(p.structure))?;
+            Ok(ToolOutput::text(describe::idea(&state, &idea)))
+        },
+    },
+    Question {
         name: "record.look",
         text: "Steps taken so far, with who took them and why.",
         input: || {

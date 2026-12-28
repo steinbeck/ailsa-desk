@@ -2,11 +2,20 @@
 title: Comparing candidates
 order: 8
 places: compare
-words: deviation, prediction, shift, MAE, ranking, shiftpred, HOSE, assignment
+words: deviation, prediction, shift, MAE, ranking, shiftpred, HOSE, assignment, idea, hypothesis, SMILES, InChI
 ---
 Choose two or three candidates on the right with **Compare**. Without a choice the first two are shown.
 
 The table puts the carbons first in which the candidates differ most. There lies the question that decides between them. A row picked here is marked in all spectra.
+
+## Test an idea of your own
+
+Do you already have a structure in mind? Write it into the field at the top as SMILES or InChI and choose **Test**. The app then says
+
+- on which place it stands among the candidates, or
+- which entries exclude it, how many bonds each of these correlations would span in it, and where the signal is.
+
+Its deviation from the ¹³C shifts is shown in either case. If it fits the shifts better than every candidate and a single weak correlation stands against it, look at that signal first: it may be a coupling over four bonds.
 
 ## What the deviation means
 

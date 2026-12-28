@@ -8,6 +8,7 @@ pub mod chem;
 pub mod conclude;
 pub mod diagnostics;
 pub mod hints;
+pub mod idea;
 pub mod insight;
 pub mod lookup;
 pub mod marks;

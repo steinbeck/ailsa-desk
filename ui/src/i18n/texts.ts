@@ -3,6 +3,7 @@ import { define } from "./define";
 import { aiTexts } from "./texts.ai";
 import { around } from "./texts.around";
 import { doubtTexts } from "./texts.doubts";
+import { insightTexts } from "./texts.insight";
 import { lookup } from "./texts.lookup";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
@@ -258,4 +259,13 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...doubtTexts, ...aiTexts, ...spectraTexts, ...around, ...lookup, ...tour };
+export const texts = {
+  ...main,
+  ...doubtTexts,
+  ...insightTexts,
+  ...aiTexts,
+  ...spectraTexts,
+  ...around,
+  ...lookup,
+  ...tour,
+};

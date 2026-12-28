@@ -23,6 +23,7 @@ import { articleFor } from "./help/articles";
 import { Help } from "./help/Help";
 import { openHelp } from "./help/state";
 import { language, said, tr, useLanguage, useT } from "./i18n";
+import { useFollowIdea } from "./insight/idea";
 import { LookupWindow } from "./lookup/Lookup";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
@@ -91,6 +92,7 @@ function Workplace() {
   const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
   useFollowChecks();
+  useFollowIdea();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div

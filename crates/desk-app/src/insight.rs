@@ -70,7 +70,10 @@ fn count(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-fn with_lab<T>(app: &App, work: impl FnOnce(&Lab<'_>) -> Result<T, insight::InsightError>) -> Result<T, Refusal> {
+pub(crate) fn with_lab<T>(
+    app: &App,
+    work: impl FnOnce(&Lab<'_>) -> Result<T, insight::InsightError>,
+) -> Result<T, Refusal> {
     let lsd = Lsd::new(app.places.lsd.as_deref().ok_or_else(no_engine)?);
     let trouble = |e: &dyn std::fmt::Display| Refusal {
         code: "engine".into(),
@@ -149,7 +152,7 @@ pub fn name_of_link(state: &State, link: &Link) -> String {
     format!("{kind} H-{} – {}{at}", names(&link.b), names(&link.a))
 }
 
-fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Culprit {
+pub(crate) fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Culprit {
     let label = |atom: usize| {
         posed.atoms.get(atom).and_then(|id| state.get::<Atom>(id)).map_or_else(String::new, |a| a.label.clone())
     };

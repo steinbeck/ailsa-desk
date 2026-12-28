@@ -2,6 +2,7 @@
 
 use crate::candidates::{Candidate, CandidateList};
 use crate::checks::Check;
+use crate::idea::{Idea, IdeaVerdict};
 use crate::insight::name_of_link;
 use desk_core::command::Command;
 use desk_core::exec::in_order;
@@ -316,6 +317,62 @@ pub fn candidate(state: &State, c: &Candidate) -> String {
         let mark = if a.outside { "  OUTSIDE the usual range" } else { "" };
         let unknown = if a.uncertain { "  no similar surroundings known" } else { "" };
         let _ = writeln!(out, "{}  {seen:.1}  {expected:.1}  {off:+.1}{mark}{unknown}", name(i));
+    }
+    out
+}
+
+/// What came of testing a structure.
+pub fn idea(state: &State, idea: &Idea) -> String {
+    let s = &idea.structure;
+    let mut out = match idea.verdict {
+        IdeaVerdict::Among if s.rank > 0 => {
+            format!("It satisfies all entries and stands on place {} of {} candidates.\n", s.rank, idea.total)
+        }
+        IdeaVerdict::Among => format!("It satisfies all entries and is one of {} candidates.\n", idea.total),
+        IdeaVerdict::Fits => {
+            "It satisfies all entries. There is no complete list of candidates to look it up in.\n".into()
+        }
+        IdeaVerdict::Excluded => "The entries exclude it.\n".into(),
+        IdeaVerdict::OtherAtoms => "It is made of other atoms than the entries say.\n".into(),
+        IdeaVerdict::Unknown => "The time was not enough to try every assignment of its atoms.\n".into(),
+    };
+    for difference in &idea.differences {
+        out.push_str(&format!("- {}\n", difference.en));
+    }
+    for (i, group) in idea.against.iter().enumerate() {
+        out.push_str(if i == 0 {
+            "In the assignment that fits best it violates:\n"
+        } else {
+            "Or, assigned in another way:\n"
+        });
+        for a in group {
+            let id = a.id.as_ref().map_or("", |i| i.as_str());
+            let how = match (a.bonds, a.reach) {
+                (Some(n), Some([from, to])) => format!(": spans {n} bonds, allowed are {from} to {to}"),
+                (None, Some(_)) => ": no atom there carries the proton".into(),
+                _ => String::new(),
+            };
+            out.push_str(&format!("- {id} {}{how}\n", a.text.en));
+        }
+    }
+    if idea.verdict == IdeaVerdict::Excluded && !idea.complete {
+        out.push_str(&format!(
+            "At least {} entries stand against it; the list above may not be the shortest.\n",
+            idea.at_least
+        ));
+    }
+    if let Some(mean) = s.mean {
+        let usual = idea
+            .usual_mean
+            .map_or_else(String::new, |u| format!(" (right structures of this size usually below {u:.1})"));
+        let first = idea.first_mean.map_or_else(String::new, |f| format!("; the first candidate has {f:.1}"));
+        out.push_str(&format!("Mean deviation from the 13C shifts {mean:.1} ppm{usual}{first}.\n"));
+        for a in s.atoms.iter().filter(|a| a.outside) {
+            let label = a.id.as_ref().and_then(|id| state.get::<Atom>(id)).map_or("?", |a| a.label.as_str());
+            if let (Some(seen), Some(expected)) = (a.observed, a.predicted) {
+                out.push_str(&format!("- {label}: measured {seen:.1}, predicted {expected:.1}\n"));
+            }
+        }
     }
     out
 }
