@@ -592,6 +592,7 @@ fn a_connection_is_set_up_checked_and_removed() {
     let other = Service::start(Options::default(), []);
     let mut moved = setting(&desk, "claude_api");
     moved["way"]["address"] = json!(other.address);
+    moved["key_for"] = json!(other.address.trim_start_matches("http://"));
     desk.ask("ai.service.set", json!({ "id": "claude_api", "service": moved })).unwrap();
     assert!(said(&checked("claude_api")).contains("Enter a key"));
     assert!(other.seen().is_empty());
