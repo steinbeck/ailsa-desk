@@ -698,6 +698,12 @@ impl Tools for CaseTools {
                     "Not done (outdated): the user changed the project since you last looked. Read the news, think about what follows and decide again.",
                 );
             }
+            // What a reader says about a file may quote it.
+            if refusal.code == "not_readable" {
+                return ToolOutput::error(
+                    "Not done (not_readable): the data of this spectrum cannot be read. The user sees why; you can go on with the others.",
+                );
+            }
             ToolOutput::error(format!("Not done ({}): {}", refusal.code, refusal.text.en))
         })
     }

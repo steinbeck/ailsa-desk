@@ -15,6 +15,7 @@ pub mod services;
 pub mod strategy;
 pub mod tools;
 pub mod visitors;
+pub(crate) mod words;
 
 use crate::app::{Places, lock};
 use desk_ai::mcp::Front;
