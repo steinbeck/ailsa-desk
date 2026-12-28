@@ -73,6 +73,8 @@ export async function startApp({ program, data = newData(), files = [], switches
     child.kill("SIGKILL");
     throw e;
   }
+  // Playwright pretends a light system unless told otherwise; here the real one counts.
+  await page.emulateMedia({ colorScheme: null });
   const log = join(data, "logs", "desktop.log");
   return {
     page,

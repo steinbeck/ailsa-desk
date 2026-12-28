@@ -205,6 +205,23 @@ and brings a theme that would have to be undone first. *Price:* about 300 lines 
 **D-51 No scripts, fonts or counters from elsewhere on the website.** *Why:* what the app promises about privacy has to hold for its site.
 A content policy in every page enforces it.
 
+**D-80 Updates are signed with a key of our own and checked by code of our own.** A small signed file names version, size and SHA-512
+of each package; the app knows the key in use and a reserve. *Why:* it works on all three systems without a certificate. Tried: the
+usual way (Squirrel.Mac) refuses an app without a lasting signature, and electron-updater believes an unsigned description of
+the package. *Evidence:* `e2e/flows/09-update.mjs` updates the untouched app in every run and offers it a changed package first.
+*Rejected:* a self-signed certificate; Squirrel accepts it, but macOS asks for the login password after an update all the same.
+
+**D-81 The network is a question.** The app asks once whether it may look for new versions and stays off the network until then.
+*Why:* unpublished compounds are the normal case; whoever measures the traffic of the app should find none.
+
+**D-82 What is tested is what people get.** The end-to-end tests install the package on a fresh machine and operate it as it is, with a
+debugging port opened on the command line. There is no build for tests. *Price:* the fuses of Electron are closed, so nothing of
+the shell itself can be reached from a test; what it does is read from its log and its effects.
+
+**D-83 FFmpeg is the one library under the LGPL that is shipped.** Electron does not start without it. It is a file of its own,
+unchanged and replaceable, its licence text is part of every package, and `desktop/chromium-licences.txt` names its source. The app
+plays no sound and no film. *Rejected:* building Electron without it, which would mean maintaining a browser.
+
 ## Review of the plan
 
 A reviewer who knew only the assignment and the plan raised 8 severe and 15 further objections on 2026-12-28. Taken over:
