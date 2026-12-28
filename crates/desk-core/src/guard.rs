@@ -215,6 +215,11 @@ impl Guard {
         self.seen.remove(run);
     }
 
+    /// The AI is at work on this project.
+    pub fn knows(&self, run: &str) -> bool {
+        self.seen.contains_key(run)
+    }
+
     pub fn seen(&self, run: &str) -> u64 {
         self.seen.get(run).copied().unwrap_or(0)
     }

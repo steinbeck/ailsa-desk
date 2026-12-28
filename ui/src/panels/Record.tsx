@@ -38,7 +38,10 @@ function StepRow({ step }: { step: Step }) {
   const undone = useProject(s =>
     s.steps.some(x => (x.kind.kind === "undo" || x.kind.kind === "withdraw") && x.kind.of === step.step),
   );
-  const who = step.actor.who === "human" ? null : step.actor.who === "ai" ? t("record.ai") : "";
+  const { actor } = step;
+  // Programs from outside have names of their own; see `crates/desk-app/src/ai/visitors.rs`.
+  const outside = actor.who === "ai" && actor.run.startsWith("mcp:") ? actor.run.slice(4) : null;
+  const who = outside ? t("outside.who", { name: outside }) : actor.who === "ai" ? t("record.ai") : null;
   return (
     <li className="step" data-who={step.actor.who} data-undone={undone || undefined}>
       <button

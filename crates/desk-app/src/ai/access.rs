@@ -176,7 +176,7 @@ fn no_key(service: &Service) -> Text {
 
 impl App {
     /// Whether a connection works: installed, signed in, reachable. Takes some seconds.
-    pub fn ai_check(&self, id: &str) -> Result<Checked, Refusal> {
+    pub fn ai_check(self: &Arc<Self>, id: &str) -> Result<Checked, Refusal> {
         let service = services::find(self, id)?;
         let prices_of = match service.way {
             Way::OpenAi { .. } => String::new(),

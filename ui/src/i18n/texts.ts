@@ -4,6 +4,7 @@ import { accessTexts } from "./texts.ai-settings";
 import { around } from "./texts.around";
 import { doubtTexts } from "./texts.doubts";
 import { lookup } from "./texts.lookup";
+import { outsideTexts } from "./texts.outside";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
 
@@ -258,4 +259,13 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...accessTexts, ...doubtTexts, ...spectraTexts, ...around, ...lookup, ...tour };
+export const texts = {
+  ...main,
+  ...accessTexts,
+  ...outsideTexts,
+  ...doubtTexts,
+  ...spectraTexts,
+  ...around,
+  ...lookup,
+  ...tour,
+};

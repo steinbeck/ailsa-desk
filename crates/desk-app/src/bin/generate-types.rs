@@ -44,6 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::ai::access::Kept::export_all(&config)?;
     desk_app::ai::consent::Needs::export_all(&config)?;
     desk_app::ai::runs::Now::export_all(&config)?;
+    desk_app::ai::visitors::Outside::export_all(&config)?;
     desk_app::ai::runs::Said::export_all(&config)?;
     desk_app::resolution::Resolved::export_all(&config)?;
     let commands: Vec<_> = Command::ALL
