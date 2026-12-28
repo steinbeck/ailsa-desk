@@ -171,6 +171,10 @@ export const reportTexts = define({
     en: "{n} bonds in the structure, more than usual",
     de: "{n} Bindungen in der Struktur, mehr als üblich",
   },
+  "evidence.more": {
+    en: "{n} more; they are marked in the spectra and in the table.",
+    de: "{n} weitere; sie sind in den Spektren und in der Tabelle markiert.",
+  },
   "evidence.engine": { en: "In the input of the engine", de: "In der Eingabe der Engine" },
   "evidence.notInEngine": { en: "Not given to the engine", de: "Der Engine nicht mitgeteilt" },
   "evidence.answer": {

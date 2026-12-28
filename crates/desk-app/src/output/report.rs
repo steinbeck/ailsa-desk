@@ -82,7 +82,7 @@ pub struct Report {
     pub outdated: bool,
     pub support: Vec<Claim>,
     pub open: Vec<Claim>,
-    /// Facts about the result that the app itself states, objections first.
+    /// Facts about the result that the app itself states, objections first. Those the conclusion already names are left out.
     pub checks: Vec<Check>,
     /// Mean deviation that right structures of this size usually stay below.
     pub usual_mean: Option<f64>,
@@ -525,6 +525,11 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         }
         _ => Vec::new(),
     };
+    // Whoever drew the conclusion took over most of them as open points, in the language of the moment. Once is enough.
+    let said: Vec<&str> =
+        conclusion.iter().flat_map(|c| c.support.iter().chain(&c.open)).map(|s| s.text.trim()).collect();
+    let checks: Vec<Check> =
+        checks.into_iter().filter(|c| !said.contains(&c.text.en.trim()) && !said.contains(&c.text.de.trim())).collect();
     let correlations = correlations(&case);
     let place = case.chosen.as_ref().zip(case.list.as_ref()).map(|(c, l)| [c.rank, l.total]);
     let steps_of = |id: &Id| {

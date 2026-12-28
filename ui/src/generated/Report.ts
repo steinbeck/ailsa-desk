@@ -48,7 +48,7 @@ along: boolean,
  */
 outdated: boolean, support: Array<Claim>, open: Array<Claim>, 
 /**
- * Facts about the result that the app itself states, objections first.
+ * Facts about the result that the app itself states, objections first. Those the conclusion already names are left out.
  */
 checks: Array<Check>, 
 /**

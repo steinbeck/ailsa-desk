@@ -225,6 +225,10 @@
   font-size: 11.5px;
   line-height: 1.35;
 }
+.evidence-more {
+  align-self: center;
+  min-width: 160px;
+}
 .evidence-hint {
   padding: 7px 14px;
   border-top: 1px solid var(--rule);

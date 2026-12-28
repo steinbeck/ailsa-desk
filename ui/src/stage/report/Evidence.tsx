@@ -13,6 +13,9 @@ import { Icon } from "../../parts/icons";
 import { describeLink } from "../LinksTable";
 import { correlationName } from "./words";
 
+/** Cards at once: each has a picture of its own, and nobody compares forty of them. */
+const MOST = 8;
+
 export interface Shown {
   title: string;
   refs: readonly string[];
@@ -47,11 +50,14 @@ export function Evidence({ shown, report, close }: { shown: Shown; report: Repor
         </Button>
       </header>
       <ul>
-        {shown.refs.map(id => (
+        {shown.refs.slice(0, MOST).map(id => (
           <li key={id}>
             <Card id={id} report={report} engine={engine} />
           </li>
         ))}
+        {shown.refs.length > MOST ? (
+          <li className="small soft evidence-more">{t("evidence.more", { n: shown.refs.length - MOST })}</li>
+        ) : null}
       </ul>
     </section>
   );
