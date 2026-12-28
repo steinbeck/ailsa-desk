@@ -2,9 +2,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use desk_ai::{RunEvent, StopCause};
+use desk_ai::{RunEvent, StopCause, Verdict};
 use desk_ai_check::service::{Options, Reply, Service};
-use desk_ai_check::stage::{Stage, claude_api, plan};
+use desk_ai_check::stage::{Stage, claude_api, human_wish, plan};
 use desk_core::model::AiState;
 use std::time::Duration;
 
@@ -40,7 +40,7 @@ fn a_question_waits_for_the_answer() {
     let service = Service::start(Options::default(), [ask]);
     let stage = Stage::default();
     let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
-    stage.wait_for_state(&AiState::Asking { question: "Is it from a plant?".into() });
+    stage.wait_for_state(&AiState::Asking { question: "Is it from a plant?".into(), wants: None });
     run.say("From sage.");
     assert_eq!(run.wait(LONG), Some(StopCause::Finished));
     assert!(service.asked()[1].raw.contains("The user answers: From sage."));
@@ -118,4 +118,82 @@ fn raising_a_limit_lets_a_paused_run_go_on() {
     run.set_limits(None, None);
     run.go_on();
     assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+}
+
+#[test]
+fn an_answer_begins_only_when_the_news_have_been_sent() {
+    let both = Reply::Calls(vec![("project_state", "{}".into()), ("links_set", r#"{"id":"l1"}"#.into())]);
+    let service = Service::start(Options::default(), [both, Reply::Text("I see.")]);
+    let stage = Stage::default();
+    *stage.news.lock().unwrap() = None;
+    let host = stage.host();
+    // The user changes something while the first of two parallel calls is carried out.
+    let (news, bench) = (stage.news.clone(), stage.bench.clone());
+    let mut changed = host.clone();
+    let give = host.news.clone();
+    changed.news = std::sync::Arc::new(move || {
+        if bench.names() == ["project.state"] {
+            *news.lock().unwrap() = Some("Something changed.".into());
+        }
+        give()
+    });
+    let run = stage.engine.start(claude_api(&service.address), plan("claude-opus-5-6"), changed, "Solve this.");
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    assert_eq!(
+        *stage.order.lock().unwrap(),
+        ["turn", "news", "turn"],
+        "the second call still rests on the old picture"
+    );
+    assert_eq!(stage.bench.names(), ["project.state", "links.set"]);
+}
+
+#[test]
+fn the_app_may_answer_for_a_tool_that_does_not_exist() {
+    let asks = Reply::Calls(vec![("search_database\u{7}", "{}".into()), ("other", "{}".into())]);
+    let service = Service::start(Options::default(), [asks]);
+    let stage = Stage::default();
+    assert_eq!(stage.play(claude_api(&service.address), plan("claude-opus-5-6")), StopCause::Finished);
+    let results = service.asked()[1].body["messages"][2]["content"].clone();
+    assert_eq!(results[0]["content"][0]["text"], "There is no database here.");
+    assert!(results[1]["content"][0]["text"].as_str().unwrap().contains("Available:"));
+    assert_eq!(*stage.bench.calls.lock().unwrap(), [("unknown".to_owned(), "search_database".into())]);
+}
+
+#[test]
+fn what_a_person_decided_is_changed_only_with_their_agreement() {
+    let wants = || Reply::Calls(vec![("links_set", r#"{"id":"human"}"#.into())]);
+    let asking = AiState::Asking { question: "The user decided this.".into(), wants: Some(Box::new(human_wish())) };
+    let service = Service::start(Options::default(), [wants(), wants()]);
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    stage.wait_for_state(&asking);
+    // Something the user writes meanwhile is a message and no agreement.
+    run.say("Yes, the weather is fine.");
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(run.state(), asking);
+    assert!(run.decide(Verdict::Declined(Some("It is real.".into()))));
+    let twice = |s: &[AiState]| s.iter().filter(|s| **s == asking).count() == 2;
+    let begun = std::time::Instant::now();
+    while !twice(&stage.states()) && begun.elapsed() < LONG {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(run.decide(Verdict::Agreed));
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    assert!(!run.decide(Verdict::Agreed), "nothing is asked any more");
+    let asked = service.asked();
+    assert!(asked[1].raw.contains("Not wanted: It is real.") && asked[1].raw.contains("the weather is fine"));
+    assert!(asked[2].raw.contains("Changed as agreed."));
+
+    // A reviewer cannot ask, and a run that is stopped does not wait for an answer.
+    let service = Service::start(Options::default(), [wants()]);
+    let mut silent = plan("claude-opus-5-6");
+    silent.may_ask = false;
+    assert_eq!(Stage::default().play(claude_api(&service.address), silent), StopCause::Finished);
+    assert!(service.asked()[1].raw.contains("Nobody to ask."));
+    let service = Service::start(Options::default(), [wants()]);
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    stage.wait_for_state(&asking);
+    run.stop();
+    assert_eq!(run.wait(Duration::from_secs(3)), Some(StopCause::Stopped));
 }

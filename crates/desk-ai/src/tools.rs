@@ -1,5 +1,6 @@
 //! What an AI may do: the tools the app offers, and how their results look to every provider.
 
+use desk_core::model::Wish;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -20,6 +21,16 @@ pub const MOST_PIXELS: u32 = 2000;
 pub trait Tools: Send + Sync {
     fn list(&self) -> Vec<ToolSpec>;
     fn call(&self, name: &str, input: Value, call: &Call) -> ToolOutput;
+
+    /// Somebody asks for a tool that does not exist. What comes back, if anything, is the answer instead of the usual one.
+    fn unknown(&self, _name: &str) -> Option<ToolOutput> {
+        None
+    }
+}
+
+/// A name as a model or client wrote it, fit to be shown and stored.
+pub(crate) fn plain_name(name: &str) -> String {
+    name.chars().filter(|c| !c.is_control()).take(100).collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -179,6 +190,15 @@ pub struct Progress {
 }
 
 pub(crate) type OnProgress = Arc<dyn Fn(Progress) + Send + Sync>;
+type OnWish = Arc<dyn Fn(Wish) -> Option<Verdict> + Send + Sync>;
+
+/// What the user says to a command that needs their agreement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Verdict {
+    Agreed,
+    /// With their remark, if there is one.
+    Declined(Option<String>),
+}
 
 /// One call of a tool while it runs.
 #[derive(Clone)]
@@ -187,18 +207,29 @@ pub struct Call {
     pub id: String,
     pub cancel: Cancel,
     pub(crate) on_progress: OnProgress,
+    pub(crate) on_wish: OnWish,
 }
 
 impl Call {
     /// A call nobody watches, for tests of the tools themselves.
     pub fn alone() -> Self {
-        Self { id: "alone".into(), cancel: Cancel::default(), on_progress: Arc::new(|_| {}) }
+        Self {
+            id: "alone".into(),
+            cancel: Cancel::default(),
+            on_progress: Arc::new(|_| {}),
+            on_wish: Arc::new(|_| None),
+        }
     }
     pub fn is_cancelled(&self) -> bool {
         self.cancel.is_cancelled()
     }
     pub fn progress(&self, done: f64, total: Option<f64>, text: impl Into<String>) {
         (self.on_progress)(Progress { done, total, text: text.into() });
+    }
+    /// Asks the user to agree to a command that changes what a person decided, and waits. None if nobody can be asked
+    /// or the run ends before the answer.
+    pub fn wish(&self, wish: Wish) -> Option<Verdict> {
+        (self.on_wish)(wish)
     }
 }
 
@@ -228,6 +259,10 @@ impl Catalogue {
     }
     pub fn names(&self) -> Vec<String> {
         self.0.keys().cloned().collect()
+    }
+    /// The beginning of every request, as far as the tools make it up.
+    pub fn text(&self) -> String {
+        self.0.iter().map(|(name, t)| format!("{name}\n{}\n{}\n", t.description, t.input)).collect()
     }
     /// The app's name of a tool.
     pub fn original(&self, wire: &str) -> Option<&str> {
