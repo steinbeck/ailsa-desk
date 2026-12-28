@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod candidates;
+pub mod checks;
 pub mod chem;
 pub mod measure;
 pub mod propose;

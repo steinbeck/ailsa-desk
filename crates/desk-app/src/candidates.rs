@@ -29,6 +29,10 @@ pub struct CandidateList {
     pub solvent: Option<String>,
     /// Why there is no ranking.
     pub unranked: Option<desk_core::text::Text>,
+    /// 95 % of right structures of this size have a smaller mean deviation, in ppm.
+    pub usual_mean: Option<f64>,
+    /// 95 % of right structures of this size have no more carbons outside their usual range.
+    pub usual_outside: Option<u32>,
     pub items: Vec<Candidate>,
 }
 
@@ -49,7 +53,7 @@ pub struct Candidate {
     pub support: Option<f64>,
     /// The shifts do not separate this candidate from the best one.
     pub tied: bool,
-    /// Carbons outside the range in which nine of ten measured shifts lie, and carbons compared.
+    /// Carbons further off than 95 % of the carbons of right structures, and carbons compared. One or two are normal.
     pub outside: u32,
     pub compared: u32,
     pub atoms: Vec<CandidateAtom>,
@@ -69,9 +73,9 @@ pub struct CandidateAtom {
     pub predicted: Option<f64>,
     /// Predicted minus observed.
     pub deviation: Option<f64>,
-    /// Outside the range in which nine of ten measured shifts lie.
+    /// Further off than 95 % of such carbons in right structures.
     pub outside: bool,
-    /// The predictor knows few or no similar surroundings.
+    /// The predictor knows no similar surroundings.
     pub uncertain: bool,
 }
 
@@ -186,7 +190,7 @@ fn make(
         item.assignments = count(candidate.assignments.len());
         items.push(item);
     }
-    Ok(CandidateList { total, predictor: None, solvent, unranked, items })
+    Ok(CandidateList { total, predictor: None, solvent, unranked, usual_mean: None, usual_outside: None, items })
 }
 
 fn ranked(
@@ -240,15 +244,8 @@ fn ranked(
             atom.observed = number(&row, "observed");
             atom.predicted = number(&row, "predicted");
             atom.deviation = number(&row, "error");
-            atom.uncertain = row.get("status").and_then(Value::as_str) != Some("ok");
-            let range: Vec<f64> = row
-                .get("interval90")
-                .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(Value::as_f64).collect())
-                .unwrap_or_default();
-            if let ([low, high], Some(seen)) = (range.as_slice(), atom.observed) {
-                atom.outside = seen < *low || seen > *high;
-            }
+            atom.uncertain = row.get("status").and_then(Value::as_str) == Some("unknown_environment");
+            atom.outside = atom.deviation.zip(number(&row, "usual95")).is_some_and(|(off, usual)| off.abs() > usual);
         }
         item.outside = count(item.atoms.iter().filter(|a| a.outside).count());
         items.push(item);
@@ -259,6 +256,8 @@ fn ranked(
         predictor: Some(format!("{} {}", model("name"), model("version"))),
         solvent: answer.get("solvent").and_then(Value::as_str).map(str::to_owned),
         unranked: None,
+        usual_mean: number(&answer, "usual_mae95"),
+        usual_outside: whole(&answer, "usual_outside95").map(count),
         items,
     })
 }

@@ -1,13 +1,15 @@
 //! The methods the interface can call. See `docs/dev/protocol.md`.
 
 use crate::app::{App, no_project};
-use crate::candidates;
-use crate::search::{CANDIDATES, Live, StoredCandidates};
+use crate::candidates::{self, CandidateList};
+use crate::checks;
+use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
-use desk_core::model::{Actor, Entity, Id};
+use desk_core::model::{Actor, EngineRun, Entity, Id, SearchOutcome};
 use desk_core::problem_of::pose;
+use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
 use serde::de::DeserializeOwned;
@@ -66,6 +68,39 @@ impl From<&Entry> for Step {
             about: e.changes.iter().map(|c| c.id.clone()).collect(),
         }
     }
+}
+
+/// Which result is meant.
+#[derive(Deserialize)]
+struct Which {
+    /// Id of a run; without it the search that follows every change.
+    #[serde(default)]
+    run: Option<Id>,
+    #[serde(default)]
+    most: Option<usize>,
+}
+
+struct Found {
+    state: Arc<State>,
+    outcome: SearchOutcome,
+    stored: Arc<StoredCandidates>,
+    ranked: Arc<CandidateList>,
+}
+
+fn result_of(app: &App, which: Which) -> Result<Found, Refusal> {
+    let state = app.state()?;
+    let most = which.most.unwrap_or(24).min(200);
+    let Some(id) = which.run else {
+        let (live, stored) = app.live.now().ok_or_else(no_result)?;
+        let LiveState::Done { outcome, .. } = live.state else { return Err(no_result()) };
+        let ranked = candidates::list(app, &live.problem, &stored, &state, most)?;
+        return Ok(Found { state, outcome, stored, ranked });
+    };
+    let outcome = state.get::<EngineRun>(&id).ok_or_else(|| Refusal::not_found(&id))?.outcome;
+    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(id.as_str(), CANDIDATES)?))?;
+    let stored: StoredCandidates = serde_json::from_slice(&bytes.ok_or_else(no_result)?).map_err(|_| no_result())?;
+    let ranked = candidates::list(app, id.as_str(), &stored, &state, most)?;
+    Ok(Found { state, outcome, stored: Arc::new(stored), ranked })
 }
 
 fn take<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {
@@ -194,31 +229,11 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.live.switch(app, take::<P>(params)?.on);
             give(Value::Null)
         }
-        "candidates" => {
-            #[derive(Deserialize)]
-            struct P {
-                /// Id of a run; without it the search that follows every change.
-                #[serde(default)]
-                run: Option<Id>,
-                #[serde(default)]
-                most: Option<usize>,
-            }
-            let p: P = take(params)?;
-            let state = app.state()?;
-            let most = p.most.unwrap_or(24).min(200);
-            let list = match p.run {
-                None => {
-                    let (live, stored) = app.live.now().ok_or_else(no_result)?;
-                    candidates::list(app, &live.problem, &stored, &state, most)?
-                }
-                Some(run) => {
-                    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), CANDIDATES)?))?;
-                    let stored: StoredCandidates =
-                        serde_json::from_slice(&bytes.ok_or_else(no_result)?).map_err(|_| no_result())?;
-                    candidates::list(app, run.as_str(), &stored, &state, most)?
-                }
-            };
-            give(&*list)
+        "candidates" => give(&*result_of(app, take(params)?)?.ranked),
+        "checks" => {
+            let found = result_of(app, take(params)?)?;
+            let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
+            give(checks::list(app, &found.state, &result))
         }
         "example.open" => {
             let example = app.places.example.clone().ok_or_else(|| Refusal {
