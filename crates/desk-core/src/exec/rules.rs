@@ -23,7 +23,7 @@ pub fn bond_add(tx: &mut Transaction<'_>, cx: &Context<'_>, a: &Id, b: &Id) -> R
         )));
     }
     let id = tx.new_id(Kind::Bond);
-    tx.put(Bond { id: id.clone(), a: a.clone(), b: b.clone(), basis: cx.why.trim().to_owned(), origin: cx.origin() });
+    tx.put(Bond { id: id.clone(), a: a.clone(), b: b.clone(), basis: Text::same(cx.why.trim()), origin: cx.origin() });
     Ok(Done::with(text!("Bonded {} to {}", "{} mit {} verbunden"; first.label, second.label), vec![id]))
 }
 
@@ -78,7 +78,7 @@ pub fn rule_add(tx: &mut Transaction<'_>, cx: &Context<'_>, atoms: &[Id], count:
         count,
         n,
         of: of.clone(),
-        basis: cx.why.trim().to_owned(),
+        basis: Text::same(cx.why.trim()),
         origin: cx.origin(),
     });
     let how = match count {
@@ -178,7 +178,7 @@ pub fn fragment_add(
         mode,
         atoms: atoms.to_vec(),
         bonds: bonds.to_vec(),
-        basis: cx.why.trim().to_owned(),
+        basis: Text::same(cx.why.trim()),
         origin: cx.origin(),
     });
     Ok(Done::with(text, vec![id]))
@@ -207,7 +207,7 @@ pub fn fragment_set(
         fragment.bonds.clone_from(bonds);
     }
     check_fragment(tx, &fragment.atoms, &fragment.bonds)?;
-    fragment.basis = cx.why.trim().to_owned();
+    fragment.basis = Text::same(cx.why.trim());
     fragment.origin = cx.origin();
     let how = mode_name(fragment.mode);
     let text = Text::new(

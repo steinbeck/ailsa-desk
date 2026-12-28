@@ -1,0 +1,80 @@
+/** Small parts used everywhere, on top of React Aria so that keyboard and screen readers work. */
+import type { ReactNode } from "react";
+import {
+  Button as AriaButton,
+  type ButtonProps,
+  Dialog,
+  DialogTrigger,
+  Popover,
+  Tooltip,
+  TooltipTrigger,
+} from "react-aria-components";
+
+type Look = "plain" | "primary" | "quiet";
+
+export function Button({
+  look = "plain",
+  small = false,
+  hint,
+  ...props
+}: ButtonProps & { look?: Look; small?: boolean; hint?: string | undefined }) {
+  const button = (
+    <AriaButton
+      {...props}
+      className={`button ${look === "plain" ? "" : look} ${small ? "small" : ""} ${typeof props.className === "string" ? props.className : ""}`}
+    />
+  );
+  if (!hint) return button;
+  return (
+    <TooltipTrigger delay={500}>
+      {button}
+      <Tooltip className="popover hint" offset={6}>
+        {hint}
+      </Tooltip>
+    </TooltipTrigger>
+  );
+}
+
+/** A button that opens a small dialog next to it. */
+export function Disclose({
+  label,
+  button,
+  children,
+}: {
+  label: string;
+  button: ReactNode;
+  children: (close: () => void) => ReactNode;
+}) {
+  return (
+    <DialogTrigger>
+      {button}
+      <Popover className="popover" placement="bottom start" offset={4}>
+        <Dialog className="dialog" aria-label={label}>
+          {({ close }) => children(close)}
+        </Dialog>
+      </Popover>
+    </DialogTrigger>
+  );
+}
+
+export function Section({
+  title,
+  end,
+  children,
+  grow = 1,
+}: {
+  title: string;
+  end?: ReactNode;
+  children: ReactNode;
+  grow?: number;
+}) {
+  return (
+    <section className="section" style={{ flex: grow }}>
+      <header>
+        <h2>{title}</h2>
+        {end ? <div className="end">{end}</div> : null}
+      </header>
+      {children}
+    </section>
+  );
+}

@@ -1,11 +1,14 @@
 //! Carrying out commands: from a [`Command`] and a state to a set of changes.
 
-mod atoms;
+pub(crate) mod atoms;
 mod conclude;
 mod links;
 mod misc;
 mod rules;
 mod search;
+
+pub use atoms::next_label;
+pub use misc::{free_label, kind_name};
 
 use crate::command::Command;
 use crate::model::{Actor, Atom, Entity, Id, Origin, Stored};
@@ -57,11 +60,11 @@ pub struct Done {
 }
 
 impl Done {
-    fn new(text: Text) -> Self {
+    pub fn new(text: Text) -> Self {
         Self { text, created: Vec::new() }
     }
 
-    fn with(text: Text, created: Vec<Id>) -> Self {
+    pub fn with(text: Text, created: Vec<Id>) -> Self {
         Self { text, created }
     }
 }
@@ -101,9 +104,10 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::AtomsAdd { element, shift, hydrogens, hybrid, proton_shifts, peak } => {
             atoms::add(tx, cx, element, *shift, hydrogens, hybrid, proton_shifts, peak)
         }
-        Command::AtomsSet { atom, shift, hydrogens, hybrid, charge, proton_shifts } => {
-            atoms::set(tx, cx, atom, *shift, hydrogens, hybrid, *charge, proton_shifts)
+        Command::AtomsSet { atom, shift, hydrogens, hybrid, charge, valence, proton_shifts } => {
+            atoms::set(tx, cx, atom, *shift, hydrogens, hybrid, *charge, *valence, proton_shifts)
         }
+        Command::AtomsRenumber {} => atoms::renumber(tx),
         Command::AtomsSetEquivalents { atom, count } => atoms::set_equivalents(tx, cx, atom, *count),
         Command::AtomsRemove { atoms } => atoms::remove(tx, atoms),
 

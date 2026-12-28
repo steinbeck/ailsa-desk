@@ -6,7 +6,6 @@ use crate::model::{
 };
 use crate::state::Transaction;
 use crate::text;
-use crate::text::Text;
 
 /// SMILES of a candidate that appears in a ranking of this project.
 fn known_candidate(tx: &Transaction<'_>, key: &str) -> Result<(Id, String)> {

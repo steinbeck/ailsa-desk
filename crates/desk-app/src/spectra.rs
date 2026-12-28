@@ -1,0 +1,556 @@
+//! Spectra of the open project: taking them in, reading them again, and handing them to the interface.
+
+use crate::app::{App, lock};
+use desk_core::command::Command;
+use desk_core::desk::Receipt;
+use desk_core::exec::{Done, Refusal, free_label, kind_name};
+use desk_core::model::{
+    Actor, AxisInfo, DimRecipe, Id, Kind, Origin, Recipe, Sample, SourceFiles, Spectrum, SpectrumKind, StoredFile,
+    Version, Window,
+};
+use desk_core::text;
+use desk_core::text::Text;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use spectro_io::source::{Entry, MemorySource};
+use spectro_io::{Dataset, Domain, ExperimentKind, Find, FindStatus, Source, Unit};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use ts_rs::TS;
+
+/// Artefact of a source: the finds of the reader, needed to read its files again.
+const FINDS: &str = "finds.json";
+/// Artefact of a source: what an import did not take in, and why.
+const REPORT: &str = "import.json";
+/// Name of the version processed in this app.
+pub const OWN: &str = "own";
+
+/// What was found but not taken in.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct ImportReport {
+    /// Known formats without a free reader: path and the program that wrote it.
+    pub recognised: Vec<Unread>,
+    pub damaged: Vec<Unread>,
+    /// Files that belong to no spectrum.
+    pub ignored: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Unread {
+    pub path: String,
+    /// Program or reason.
+    pub what: String,
+}
+
+/// A source that remembers which files the readers needed. Looking for formats touches every file and does not count.
+struct Remembering<'a> {
+    inner: &'a dyn Source,
+    looking: std::sync::atomic::AtomicBool,
+    read: Mutex<BTreeSet<String>>,
+}
+
+impl Remembering<'_> {
+    fn note(&self, path: &str) {
+        if !self.looking.load(std::sync::atomic::Ordering::Relaxed) {
+            lock(&self.read).insert(path.to_owned());
+        }
+    }
+}
+
+impl Source for Remembering<'_> {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+    fn entries(&self) -> &[Entry] {
+        self.inner.entries()
+    }
+    fn read(&self, path: &str) -> spectro_io::Result<Vec<u8>> {
+        self.note(path);
+        self.inner.read(path)
+    }
+    fn head(&self, path: &str, max: usize) -> spectro_io::Result<Vec<u8>> {
+        self.note(path);
+        self.inner.head(path, max)
+    }
+    fn limits(&self) -> spectro_io::Limits {
+        self.inner.limits()
+    }
+}
+
+fn kind_of(kind: ExperimentKind) -> SpectrumKind {
+    match kind {
+        ExperimentKind::Proton => SpectrumKind::Proton,
+        ExperimentKind::Carbon => SpectrumKind::Carbon,
+        ExperimentKind::Dept45 => SpectrumKind::Dept45,
+        ExperimentKind::Dept90 => SpectrumKind::Dept90,
+        ExperimentKind::Dept135 => SpectrumKind::Dept135,
+        ExperimentKind::Apt => SpectrumKind::Apt,
+        ExperimentKind::Other1d => SpectrumKind::Other1d,
+        ExperimentKind::Cosy => SpectrumKind::Cosy,
+        ExperimentKind::Tocsy => SpectrumKind::Tocsy,
+        ExperimentKind::Noesy => SpectrumKind::Noesy,
+        ExperimentKind::Roesy => SpectrumKind::Roesy,
+        ExperimentKind::Hsqc => SpectrumKind::Hsqc,
+        ExperimentKind::Hmqc => SpectrumKind::Hmqc,
+        ExperimentKind::Hmbc => SpectrumKind::Hmbc,
+        ExperimentKind::HsqcTocsy => SpectrumKind::HsqcTocsy,
+        ExperimentKind::Inadequate => SpectrumKind::Inadequate,
+        ExperimentKind::Other2d => SpectrumKind::Other2d,
+        ExperimentKind::MassSpectrum => SpectrumKind::MassSpectrum,
+        ExperimentKind::Infrared => SpectrumKind::Infrared,
+        ExperimentKind::UvVis => SpectrumKind::UvVis,
+        ExperimentKind::Unknown => SpectrumKind::Unknown,
+    }
+}
+
+fn unit_name(unit: Unit) -> &'static str {
+    match unit {
+        Unit::Ppm => "ppm",
+        Unit::Hertz => "Hz",
+        Unit::Seconds => "s",
+        Unit::PerCentimetre => "1/cm",
+        Unit::Nanometre => "nm",
+        Unit::MassToCharge => "m/z",
+        Unit::Points => "",
+    }
+}
+
+pub fn axes_of(data: &Dataset) -> Vec<AxisInfo> {
+    data.axes
+        .iter()
+        .map(|a| AxisInfo {
+            nucleus: a.nucleus.clone(),
+            unit: unit_name(a.unit).to_owned(),
+            size: a.size,
+            first: a.value(0.0),
+            last: a.value(a.size.saturating_sub(1) as f64),
+            mhz: a.reference_mhz,
+        })
+        .collect()
+}
+
+pub fn to_dsp(recipe: &Recipe) -> spectro_dsp::Recipe {
+    let window = |w: Window| match w {
+        Window::None => spectro_dsp::Window::None,
+        Window::Exponential { hz } => spectro_dsp::Window::Exponential { hz },
+        Window::Gaussian { lb, gb } => spectro_dsp::Window::Gaussian { lb, gb },
+        Window::Sine { ssb } => spectro_dsp::Window::Sine { ssb },
+        Window::SineSquared { ssb } => spectro_dsp::Window::SineSquared { ssb },
+    };
+    spectro_dsp::Recipe {
+        dims: recipe
+            .dims
+            .iter()
+            .map(|d| spectro_dsp::DimRecipe {
+                window: window(d.window),
+                size: d.size,
+                phase0: d.phase0,
+                phase1: d.phase1,
+                pivot: d.pivot,
+                magnitude: d.magnitude,
+                ..spectro_dsp::DimRecipe::default()
+            })
+            .collect(),
+        baseline: match recipe.baseline {
+            desk_core::model::Baseline::None => spectro_dsp::Baseline::None,
+            desk_core::model::Baseline::Polynomial { order } => spectro_dsp::Baseline::Polynomial { order },
+            desk_core::model::Baseline::Smooth { stiffness } => spectro_dsp::Baseline::Smooth { stiffness },
+        },
+    }
+}
+
+pub fn from_dsp(recipe: &spectro_dsp::Recipe) -> Recipe {
+    let window = |w: spectro_dsp::Window| match w {
+        spectro_dsp::Window::None => Window::None,
+        spectro_dsp::Window::Exponential { hz } => Window::Exponential { hz },
+        spectro_dsp::Window::Gaussian { lb, gb } => Window::Gaussian { lb, gb },
+        spectro_dsp::Window::Sine { ssb } => Window::Sine { ssb },
+        spectro_dsp::Window::SineSquared { ssb } => Window::SineSquared { ssb },
+    };
+    Recipe {
+        dims: recipe
+            .dims
+            .iter()
+            .map(|d| DimRecipe {
+                window: window(d.window),
+                size: d.size,
+                phase0: d.phase0,
+                phase1: d.phase1,
+                pivot: d.pivot,
+                magnitude: d.magnitude,
+            })
+            .collect(),
+        baseline: match recipe.baseline {
+            spectro_dsp::Baseline::None => desk_core::model::Baseline::None,
+            spectro_dsp::Baseline::Polynomial { order } => desk_core::model::Baseline::Polynomial { order },
+            spectro_dsp::Baseline::Smooth { stiffness } => desk_core::model::Baseline::Smooth { stiffness },
+        },
+    }
+}
+
+/// Usual settings for raw data, phased automatically where the spectrum is phase-sensitive.
+fn usual_recipe(raw: &Dataset) -> Result<spectro_dsp::Recipe, spectro_dsp::Error> {
+    let mut recipe = spectro_dsp::Recipe::suggest(raw)?;
+    if recipe.dims.iter().any(|d| !d.magnitude) {
+        let unphased = spectro_dsp::Unphased::new(raw, &recipe)?;
+        spectro_dsp::autophase::find(&unphased, &recipe)?.apply(&mut recipe);
+    }
+    Ok(recipe)
+}
+
+/// One measurement on its way into the project.
+struct Incoming {
+    finds: Vec<Find>,
+    shown: usize,
+    own: Option<Recipe>,
+    axes: Vec<AxisInfo>,
+    noise: Option<f64>,
+    remarks: Vec<String>,
+}
+
+fn no_spectra(name: &str, report: &ImportReport) -> Refusal {
+    let text = if let Some(first) = report.recognised.first() {
+        text!(
+            "“{}” was written by {}. This format is not public, so it cannot be read. Open it there and export it, best as raw data or JCAMP-DX.",
+            "„{}“ stammt aus {}. Dieses Format ist nicht offengelegt und lässt sich deshalb nicht lesen. Bitte dort öffnen und exportieren, am besten als Rohdaten oder JCAMP-DX.";
+            first.path, first.what
+        )
+    } else if let Some(first) = report.damaged.first() {
+        text!(
+            "The spectra in “{}” cannot be read. {}: {}.",
+            "Die Spektren in „{}“ lassen sich nicht lesen. {}: {}.";
+            name, first.path, first.what
+        )
+    } else {
+        text!(
+            "There are no spectra in “{}” that the app knows.",
+            "In „{}“ sind keine Spektren, die die App kennt.";
+            name
+        )
+    };
+    Refusal { code: "no_spectra".into(), text }
+}
+
+/// Takes files or folders into the project. The originals are only read.
+pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt, Refusal> {
+    let mut last = None;
+    for path in paths {
+        last = Some(import_one(app, actor, &PathBuf::from(path))?);
+    }
+    last.ok_or_else(|| Refusal::invalid(text!("Nothing was chosen.", "Es wurde nichts ausgewählt.")))
+}
+
+fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<Receipt, Refusal> {
+    let source = spectro_io::source::open(path).map_err(|e| Refusal {
+        code: "not_readable".into(),
+        text: text!("{} cannot be opened: {}.", "{} lässt sich nicht öffnen: {}."; e.path, e.message),
+    })?;
+    let source = Remembering { inner: source.as_ref(), looking: true.into(), read: Mutex::default() };
+    let scan = spectro_io::scan(&source);
+    source.looking.store(false, std::sync::atomic::Ordering::Relaxed);
+    let mut report =
+        ImportReport { ignored: u32::try_from(scan.ignored.len()).unwrap_or(u32::MAX), ..Default::default() };
+    let mut groups: Vec<(String, Vec<Find>)> = Vec::new();
+    for find in scan.finds {
+        match &find.status {
+            FindStatus::Recognised { product } => {
+                report.recognised.push(Unread { path: find.path.clone(), what: product.clone() });
+            }
+            FindStatus::Damaged { error } => {
+                report.damaged.push(Unread { path: error.path.clone(), what: error.message.clone() });
+            }
+            FindStatus::Readable => match groups.iter_mut().find(|(g, _)| *g == find.group) {
+                Some((_, list)) => list.push(find),
+                None => groups.push((find.group.clone(), vec![find])),
+            },
+        }
+    }
+    let mut incoming = Vec::new();
+    for (_, finds) in groups {
+        match take_in(&source, finds) {
+            Ok(one) => incoming.push(one),
+            Err(problem) => report.damaged.push(problem),
+        }
+    }
+    let name = source.name().to_owned();
+    if incoming.is_empty() {
+        return Err(no_spectra(&name, &report));
+    }
+    let used = lock(&source.read).clone();
+    let mut files = Vec::new();
+    for path in used {
+        let Ok(content) = source.inner.read(&path) else { continue };
+        files.push((path, content));
+    }
+    let finds: Vec<&Find> = incoming.iter().flat_map(|i| &i.finds).collect();
+    let finds = serde_json::to_vec(&finds).unwrap_or_default();
+    // The path on this computer is nobody's business once the project is passed on.
+    let command = Command::DataImport { paths: vec![name.clone()] };
+    app.change(|desk| {
+        let mut stored = Vec::new();
+        for (path, content) in &files {
+            let sha256 = desk.store().put_file(content)?;
+            stored.push(StoredFile { path: path.clone(), bytes: content.len() as u64, sha256 });
+        }
+        let id = desk.next_id(Kind::Source);
+        desk.store().put_artefact(id.as_str(), FINDS, "application/json", &finds)?;
+        desk.store().put_artefact(
+            id.as_str(),
+            REPORT,
+            "application/json",
+            &serde_json::to_vec(&report).unwrap_or_default(),
+        )?;
+        desk.record(actor, command, None, |tx| {
+            let source = tx.new_id(Kind::Source);
+            tx.put(SourceFiles { id: source.clone(), name: name.clone(), files: stored });
+            let count = incoming.len();
+            let mut created = vec![source.clone()];
+            let mut solvents = BTreeSet::new();
+            for one in incoming {
+                let Some(first) = one.finds.first() else { continue };
+                let experiment = first.experiment.clone();
+                let id = tx.new_id(Kind::Spectrum);
+                let kind = kind_of(experiment.kind);
+                let label = free_label(tx, kind_name(kind), &id);
+                let mut versions: Vec<Version> = one
+                    .finds
+                    .iter()
+                    .map(|f| Version { part: f.part.clone(), raw: f.domain == Domain::Time, recipe: None })
+                    .collect();
+                if let Some(recipe) = one.own {
+                    versions.push(Version { part: OWN.into(), raw: false, recipe: Some(recipe) });
+                }
+                if let Some(solvent) = experiment.solvent.clone().filter(|s| !s.trim().is_empty()) {
+                    solvents.insert(solvent);
+                }
+                tx.put(Spectrum {
+                    id: id.clone(),
+                    source: source.clone(),
+                    path: first.path.clone(),
+                    label,
+                    title: experiment.title,
+                    kind,
+                    kind_basis: experiment.basis,
+                    kind_origin: Origin::computed("reader", ""),
+                    solvent: experiment.solvent,
+                    pulse_sequence: experiment.pulse_sequence,
+                    edited: experiment.edited,
+                    non_uniform: experiment.non_uniform,
+                    versions,
+                    shown: u32::try_from(one.shown).unwrap_or(0),
+                    reference: vec![0.0; one.axes.len()],
+                    axes: one.axes,
+                    reference_basis: None,
+                    noise: one.noise,
+                    remarks: one.remarks,
+                });
+                created.push(id);
+            }
+            // One solvent in all spectra: that is the solvent of the sample, unless somebody said otherwise.
+            if let (1, Some(solvent)) = (solvents.len(), solvents.into_iter().next()) {
+                let mut sample = tx.get::<Sample>(&"sample".into()).cloned().unwrap_or_else(|| tx.base().sample());
+                if sample.solvent.is_none() {
+                    sample.solvent = Some(solvent);
+                    tx.put(sample);
+                }
+            }
+            Ok(Done::with(text!("Opened “{}”: {} spectra", "„{}“ geöffnet: {} Spektren"; name, count), created))
+        })
+    })
+}
+
+/// Reads all versions of a measurement and decides which one is shown first: the one the spectroscopist saw.
+fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread> {
+    finds.sort_by_key(|f| f.domain == Domain::Time);
+    let mut remarks = Vec::new();
+    let mut read = Vec::new();
+    let mut problem = None;
+    for find in finds {
+        match spectro_io::read(source, &find) {
+            Ok(data) if data.is_consistent() => read.push((find, data)),
+            Ok(_) => remarks.push(format!("{}: the data do not fit their axes", find.part)),
+            Err(e) => {
+                remarks.push(format!("{}: {}", find.part, e.message));
+                problem = Some(Unread { path: e.path, what: e.message });
+            }
+        }
+    }
+    let Some((_, first)) = read.first() else {
+        return Err(
+            problem.unwrap_or_else(|| Unread { path: String::new(), what: "the data do not fit their axes".into() })
+        );
+    };
+    remarks.extend(first.remarks.iter().cloned());
+    let mut own = None;
+    let mut processed = None;
+    if first.axes.iter().any(|a| a.domain == Domain::Time) && !first.experiment.non_uniform {
+        let made = usual_recipe(first).and_then(|recipe| Ok((spectro_dsp::process(first, &recipe)?, recipe)));
+        match made {
+            Ok((spectrum, recipe)) => {
+                own = Some(from_dsp(&recipe));
+                processed = Some(spectrum);
+            }
+            Err(e) => remarks.push(e.to_string()),
+        }
+    }
+    let shown_data = processed.as_ref().unwrap_or(first);
+    let axes = axes_of(shown_data);
+    let noise = spectro_dsp::noise::overall(shown_data).ok().map(|n| n.sigma);
+    let finds: Vec<Find> = read.into_iter().map(|(find, _)| find).collect();
+    let shown = if own.is_some() { finds.len() } else { 0 };
+    Ok(Incoming { finds, shown, own, axes, noise, remarks })
+}
+
+/// A spectrum in memory, as it is shown: axes with referencing applied.
+pub struct Loaded {
+    pub data: Dataset,
+    pub noise: spectro_dsp::noise::Noise,
+    /// Reduced copies for drawing from far away; empty in 1D.
+    pub layers: Vec<spectro_dsp::view::Layer>,
+}
+
+type Kept = (String, Arc<Loaded>);
+
+/// The spectra looked at last. A 2D matrix takes some ten megabytes, so only a few are kept.
+#[derive(Default)]
+pub struct SpectrumCache {
+    kept: Mutex<Vec<Kept>>,
+}
+
+const KEPT: usize = 24;
+
+impl SpectrumCache {
+    pub fn clear(&self) {
+        lock(&self.kept).clear();
+    }
+}
+
+fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Refusal {
+    Refusal {
+        code: "not_readable".into(),
+        text: text!("{} cannot be read: {}.", "{} lässt sich nicht lesen: {}."; spectrum.label, why),
+    }
+}
+
+impl App {
+    /// The files of a source as they were taken in.
+    fn stored_source(&self, source: &Id) -> Result<(MemorySource, Vec<Find>), Refusal> {
+        let state = self.state()?;
+        let files = state.get::<SourceFiles>(source).cloned().ok_or_else(|| Refusal::not_found(source))?;
+        self.with_desk(|desk| {
+            let mut contents = Vec::new();
+            for file in &files.files {
+                contents.push((file.path.clone(), desk.store().file(&file.sha256)?));
+            }
+            let finds = desk.store().artefact(source.as_str(), FINDS)?.unwrap_or_default();
+            Ok((MemorySource::new(files.name.clone(), contents), serde_json::from_slice(&finds).unwrap_or_default()))
+        })
+    }
+
+    /// A version of a spectrum exactly as the file holds it.
+    pub fn read_version(&self, spectrum: &Spectrum, part: &str) -> Result<Dataset, Refusal> {
+        let (source, finds) = self.stored_source(&spectrum.source)?;
+        let find = finds
+            .iter()
+            .find(|f| f.path == spectrum.path && f.part == part)
+            .ok_or_else(|| unreadable(spectrum, &"this version is missing"))?;
+        spectro_io::read(&source, find).map_err(|e| unreadable(spectrum, &e.message))
+    }
+
+    pub fn raw_version(&self, spectrum: &Spectrum) -> Result<Dataset, Refusal> {
+        let raw = spectrum.versions.iter().find(|v| v.raw).ok_or_else(|| {
+            Refusal::invalid(text!(
+                "{} has no raw data to process.",
+                "Zu {} gibt es keine Rohdaten, die sich verarbeiten ließen.";
+                spectrum.label
+            ))
+        })?;
+        self.read_version(spectrum, &raw.part)
+    }
+
+    /// The version shown at the moment, from memory if possible.
+    pub fn loaded(&self, id: &Id) -> Result<(Spectrum, Arc<Loaded>), Refusal> {
+        let state = self.state()?;
+        let spectrum = state.get::<Spectrum>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
+        let version = spectrum
+            .versions
+            .get(spectrum.shown as usize)
+            .ok_or_else(|| unreadable(&spectrum, &"this version is missing"))?;
+        let recipe = serde_json::to_string(&version.recipe).unwrap_or_default();
+        let name = format!("{} {} {} {recipe} {:?}", spectrum.source, spectrum.path, version.part, spectrum.reference);
+        if let Some((_, loaded)) = lock(&self.spectra.kept).iter().find(|(n, _)| *n == name) {
+            return Ok((spectrum.clone(), Arc::clone(loaded)));
+        }
+        let mut data = match &version.recipe {
+            None => self.read_version(&spectrum, &version.part)?,
+            Some(recipe) => {
+                let raw = self.raw_version(&spectrum)?;
+                spectro_dsp::process(&raw, &to_dsp(recipe)).map_err(|e| unreadable(&spectrum, &e))?
+            }
+        };
+        for (axis, offset) in data.axes.iter_mut().zip(&spectrum.reference) {
+            axis.first += offset;
+        }
+        let noise = spectro_dsp::noise::overall(&data).unwrap_or_default();
+        let layers = match data.shape().as_slice() {
+            [rows, columns] => spectro_dsp::view::pyramid(&data.block.re, *rows, *columns, 1),
+            _ => Vec::new(),
+        };
+        let loaded = Arc::new(Loaded { data, noise, layers });
+        let mut kept = lock(&self.spectra.kept);
+        kept.push((name, Arc::clone(&loaded)));
+        if kept.len() > KEPT {
+            kept.remove(0);
+        }
+        Ok((spectrum, loaded))
+    }
+
+    /// Axes, noise and numbers (f32, little endian; in 2D followed by the reduced copies) of the version shown.
+    pub fn spectrum_data(&self, id: &Id) -> Result<(Value, Vec<u8>), Refusal> {
+        let (spectrum, loaded) = self.loaded(id)?;
+        let data = &loaded.data;
+        let axes: Vec<Value> = data
+            .axes
+            .iter()
+            .map(|a| {
+                json!({
+                    "size": a.size, "first": a.first, "step": a.step, "nucleus": a.nucleus, "unit": unit_name(a.unit),
+                    "mhz": a.reference_mhz, "time": a.domain == Domain::Time,
+                })
+            })
+            .collect();
+        let extra: usize = loaded.layers.iter().map(|l| l.values.len()).sum();
+        let mut bytes = Vec::with_capacity((data.block.re.len() + extra) * 4);
+        #[allow(clippy::cast_possible_truncation)] // drawing needs no more than single precision
+        bytes.extend(data.block.re.iter().flat_map(|v| (*v as f32).to_le_bytes()));
+        let mut levels = Vec::new();
+        if let [rows, columns] = data.shape().as_slice() {
+            levels.push([*columns, *rows]);
+            for layer in &loaded.layers {
+                levels.push([layer.columns, layer.rows]);
+                bytes.extend(layer.values.iter().flat_map(|v| v.to_le_bytes()));
+            }
+        }
+        let (mut low, mut high) = (0.0f64, 0.0f64);
+        for v in data.block.re.iter().filter(|v| v.is_finite()) {
+            low = low.min(*v);
+            high = high.max(*v);
+        }
+        let head = json!({
+            "spectrum": spectrum.id, "axes": axes, "levels": levels, "noise": loaded.noise.sigma,
+            "offset": loaded.noise.offset, "low": low, "high": high, "x": data.x,
+        });
+        Ok((head, bytes))
+    }
+
+    pub fn import_report(&self, source: &Id) -> Result<ImportReport, Refusal> {
+        let bytes = self.with_desk(|desk| Ok(desk.store().artefact(source.as_str(), REPORT)?))?;
+        Ok(bytes.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default())
+    }
+}
+
+/// For messages in both languages.
+pub fn name_of(spectrum: &Spectrum) -> Text {
+    Text::new(spectrum.label.clone(), spectrum.label.clone())
+}

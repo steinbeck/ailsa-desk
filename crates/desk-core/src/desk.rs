@@ -85,6 +85,11 @@ impl Desk {
         &self.store
     }
 
+    /// The id the next entity of a kind will get, for things stored beside the journal before the step is committed.
+    pub fn next_id(&self, kind: crate::model::Kind) -> Id {
+        Transaction::new(&self.state).new_id(kind)
+    }
+
     pub fn damage(&self) -> Option<&str> {
         self.damage.as_deref()
     }
@@ -100,7 +105,26 @@ impl Desk {
         self.commit(actor, EntryKind::Do, command, why, text, created, changes)
     }
 
-    fn admit(&self, actor: &Actor, command: &Command, why: Option<&str>) -> Result<(), Refusal> {
+    /// Records something the app did or observed: a search that starts or ends, an AI run, an upgrade.
+    ///
+    /// Such steps are facts and must not touch entities that undo works on, or undo would trip over them.
+    pub fn record(
+        &mut self,
+        actor: &Actor,
+        command: Command,
+        why: Option<String>,
+        work: impl FnOnce(&mut Transaction<'_>) -> Result<Done, Refusal>,
+    ) -> Result<Receipt, Refusal> {
+        self.admit(actor, &command, why.as_deref())?;
+        let mut tx = Transaction::new(&self.state);
+        let Done { text, created } = work(&mut tx)?;
+        let changes = tx.finish();
+        self.commit(actor, EntryKind::Do, command, why, text, created, changes)
+    }
+
+    /// Whether this actor may give this command now. Asked before anything is read or started, and again when it takes
+    /// effect.
+    pub fn admit(&self, actor: &Actor, command: &Command, why: Option<&str>) -> Result<(), Refusal> {
         if self.damage.is_some() {
             return Err(Refusal::not_allowed(text!(
                 "The project file is damaged and open for reading only. Save a copy to continue working.",

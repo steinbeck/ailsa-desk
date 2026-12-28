@@ -87,6 +87,7 @@ fn command_for(act: &Act, state: &State) -> Option<Command> {
             hydrogens: Some(vec![*h, 1]),
             hybrid: None,
             charge: None,
+            valence: None,
             proton_shifts: None,
         },
         Act::Equivalent(i, n) => Command::AtomsSetEquivalents { atom: atom(i)?, count: *n },

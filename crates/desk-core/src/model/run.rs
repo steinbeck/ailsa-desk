@@ -17,6 +17,8 @@ pub enum SearchOutcome {
     NoSolution,
     /// The search was complete; these are all structures that fit.
     Solutions,
+    /// Not every combination of the open alternatives was searched.
+    CombinationLimit,
     /// Stopped at the largest number of solutions; there are more.
     SolutionLimit,
     /// Stopped by the clock; there may be more.
