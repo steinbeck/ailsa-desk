@@ -1,0 +1,419 @@
+//! Searches: the explicit ones, kept in the project, and the one that follows every change.
+
+use crate::app::{App, Event, JobState, lock};
+use case_engine::check::Violation;
+use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search};
+use desk_core::command::Command;
+use desk_core::desk::Receipt;
+use desk_core::exec::{Done, Refusal};
+use desk_core::model::{
+    Actor, Combination, EngineRun, Id, Kind, Origin, Removed, RunState, SearchOutcome, SearchSettings,
+};
+use desk_core::problem_of::{Posed, pose};
+use desk_core::text;
+use desk_core::text::Text;
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use ts_rs::TS;
+
+/// Structures of a finished run as stored beside the journal.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StoredCandidates {
+    /// Ids of the project's atoms in the order of the nodes of each structure.
+    pub atoms: Vec<Id>,
+    pub candidates: Vec<case_engine::search::Candidate>,
+}
+
+pub const CANDIDATES: &str = "candidates.json";
+
+fn outcome(o: Outcome) -> SearchOutcome {
+    match o {
+        Outcome::NoSolution => SearchOutcome::NoSolution,
+        Outcome::Solutions => SearchOutcome::Solutions,
+        Outcome::CombinationLimit => SearchOutcome::CombinationLimit,
+        Outcome::SolutionLimit => SearchOutcome::SolutionLimit,
+        Outcome::TimeLimit => SearchOutcome::TimeLimit,
+        Outcome::Cancelled => SearchOutcome::Cancelled,
+        Outcome::Refused => SearchOutcome::Refused,
+        Outcome::Failed => SearchOutcome::Failed,
+        Outcome::NotRun => SearchOutcome::NotRun,
+    }
+}
+
+fn count(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+fn reason(v: &Violation) -> String {
+    match v {
+        Violation::Link { id } | Violation::Rule { id } | Violation::Fragment { id } | Violation::Bond { id } => {
+            id.clone()
+        }
+        Violation::TooManyLong => "long_range".into(),
+        Violation::Ring { size } => format!("ring:{size}"),
+    }
+}
+
+fn parallel() -> usize {
+    std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(2).clamp(1, 6))
+}
+
+fn limits(settings: &SearchSettings) -> Limits {
+    Limits {
+        time: Duration::from_secs(u64::from(settings.time_limit_s)),
+        solutions: settings.max_solutions,
+        combinations: settings.max_combinations as usize,
+        parallel: parallel(),
+    }
+}
+
+fn nothing_to_search() -> Refusal {
+    Refusal {
+        code: "invalid".into(),
+        text: text!(
+            "There are no atoms yet. Set the formula and build the atom list first.",
+            "Es gibt noch keine Atome. Bitte zuerst Summenformel und Atomliste anlegen."
+        ),
+    }
+}
+
+/// Starts a search and returns at once; the outcome is recorded when it ends.
+pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Receipt, Refusal> {
+    let state = app.state()?;
+    let settings = state.search();
+    let posed = pose(&state);
+    if posed.atoms.is_empty() {
+        return Err(nothing_to_search());
+    }
+    if settings.engine != "lsd" {
+        return Err(Refusal::not_allowed(text!(
+            "This engine is not available yet.",
+            "Diese Engine steht noch nicht zur Verfügung."
+        )));
+    }
+    let receipt = app.change(|desk| {
+        let of_step = desk.journal().last_step();
+        desk.record(actor, Command::SearchStart {}, why, |tx| {
+            let id = tx.new_id(Kind::Run);
+            tx.put(EngineRun {
+                id: id.clone(),
+                engine: settings.engine.clone(),
+                engine_version: "3.5.3".into(),
+                state: RunState::Running,
+                outcome: SearchOutcome::NotRun,
+                settings: settings.clone(),
+                of_step,
+                problem: posed.fingerprint(),
+                combinations: Vec::new(),
+                combinations_skipped: 0,
+                solutions: 0,
+                structures: 0,
+                removed: Vec::new(),
+                seconds: 0.0,
+                manual_input: settings.manual_lsd.is_some(),
+                unused: Vec::new(),
+                origin: Origin::of(actor),
+            });
+            Ok(Done::with(text!("Started a search", "Suche gestartet"), vec![id]))
+        })
+    })?;
+    let Some(run) = receipt.created.first().cloned() else { return Ok(receipt) };
+    let (job, cancel) = app.begin_job("search", Some(run.clone()));
+    let app = Arc::clone(app);
+    std::thread::spawn(move || {
+        let result = run_engine(&app, &posed, limits(&settings), &cancel, &|p| {
+            app.tell(Event::Job {
+                job,
+                kind: "search".into(),
+                about: Some(run.clone()),
+                state: JobState::Running {
+                    done: p.combinations_done as u64,
+                    total: Some(p.combinations as u64),
+                    text: Some(text!("{} solutions so far", "bisher {} Lösungen"; p.solutions)),
+                },
+            });
+        });
+        let recorded = record_result(&app, &run, &posed, result);
+        let state = match recorded {
+            Ok(()) => JobState::Finished,
+            Err(e) => JobState::Failed { text: e.text },
+        };
+        app.end_job(job, "search", Some(run), state);
+    });
+    Ok(receipt)
+}
+
+fn run_engine(
+    app: &App,
+    posed: &Posed,
+    limits: Limits,
+    cancel: &Cancel,
+    watch: &(dyn Fn(case_engine::search::Progress) + Sync),
+) -> SearchResult {
+    let failed = |outcome, message: String| SearchResult {
+        outcome,
+        combinations: Vec::new(),
+        skipped: 0,
+        uncounted: false,
+        candidates: Vec::new(),
+        removed: Vec::new(),
+        seconds: 0.0,
+        message: Some(message),
+    };
+    let Some(lsd) = &app.places.lsd else { return failed(Outcome::NotRun, "LSD is not installed".into()) };
+    match Scratch::new(app) {
+        Ok(scratch) => search(&posed.problem, lsd, &scratch.0, limits, cancel, watch),
+        Err(e) => failed(Outcome::Failed, format!("no room for the files of the engine: {e}")),
+    }
+}
+
+/// A folder that disappears with the value.
+struct Scratch(std::path::PathBuf);
+
+impl Scratch {
+    fn new(app: &App) -> std::io::Result<Self> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let name = format!("search-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let folder = app.places.scratch.join(name);
+        std::fs::create_dir_all(&folder)?;
+        Ok(Self(folder))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn record_result(app: &Arc<App>, id: &Id, posed: &Posed, result: SearchResult) -> Result<(), Refusal> {
+    let engine_solutions: u32 = result.combinations.iter().map(|c| c.solutions).sum();
+    let structures = result.candidates.len();
+    let said = summary(result.outcome, structures);
+    let inputs: Vec<&case_engine::lsd::Input> = result.combinations.iter().map(|c| &c.input).collect();
+    let inputs = serde_json::to_vec(&inputs).unwrap_or_default();
+    let combinations = result
+        .combinations
+        .iter()
+        .map(|c| Combination {
+            choices: c.choices.clone(),
+            outcome: outcome(c.outcome),
+            solutions: c.solutions,
+            seconds: c.seconds,
+            message: c.message.clone(),
+        })
+        .collect();
+    let removed = result.removed.iter().map(|(v, n)| Removed { count: *n, because: reason(v) }).collect();
+    let stored = StoredCandidates { atoms: posed.atoms.clone(), candidates: result.candidates };
+    let stored = serde_json::to_vec(&stored).unwrap_or_default();
+    app.change(|desk| {
+        // The lists go first: a run marked as done always has them.
+        desk.store().put_artefact(id.as_str(), CANDIDATES, "application/json", &stored)?;
+        desk.store().put_artefact(id.as_str(), "input.json", "application/json", &inputs)?;
+        desk.record(&Actor::App, Command::AppRecord { what: "search".into() }, None, |tx| {
+            let mut run = tx.get::<EngineRun>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
+            run.state = RunState::Done;
+            run.outcome = outcome(result.outcome);
+            run.combinations = combinations;
+            run.combinations_skipped = result.skipped;
+            run.solutions = engine_solutions;
+            run.structures = count(structures);
+            run.removed = removed;
+            run.seconds = result.seconds;
+            tx.put(run);
+            Ok(Done::new(said))
+        })
+    })
+    .map(|_| ())
+}
+
+fn summary(outcome: Outcome, n: usize) -> Text {
+    match outcome {
+        Outcome::Solutions if n == 1 => text!("Search finished: 1 structure fits", "Suche beendet: 1 Struktur passt"),
+        Outcome::Solutions => text!("Search finished: {} structures fit", "Suche beendet: {} Strukturen passen"; n),
+        Outcome::NoSolution => text!("Search finished: no structure fits", "Suche beendet: keine Struktur passt"),
+        Outcome::TimeLimit => text!(
+            "Search stopped by the time limit; {} structures so far, there may be more",
+            "Suche durch die Zeitgrenze beendet; bisher {} Strukturen, es kann mehr geben"; n
+        ),
+        Outcome::SolutionLimit => text!(
+            "Search stopped at the largest number of solutions; {} structures so far, there are more",
+            "Suche bei der größten Lösungszahl beendet; bisher {} Strukturen, es gibt mehr"; n
+        ),
+        Outcome::CombinationLimit => text!(
+            "Not every combination was searched; {} structures so far",
+            "Nicht alle Kombinationen durchsucht; bisher {} Strukturen"; n
+        ),
+        Outcome::Cancelled => text!(
+            "Search cancelled; {} structures until then", "Suche abgebrochen; bis dahin {} Strukturen"; n
+        ),
+        Outcome::Refused => {
+            text!("Search not possible: the input was rejected", "Suche nicht möglich: Eingabe abgelehnt")
+        }
+        Outcome::Failed => text!("Search failed", "Suche fehlgeschlagen"),
+        Outcome::NotRun => text!("The search was not started", "Die Suche wurde nicht gestartet"),
+    }
+}
+
+pub fn cancel(app: &Arc<App>, run: &Id) -> Result<Receipt, Refusal> {
+    let state = app.state()?;
+    let running = state.get::<EngineRun>(run).ok_or_else(|| Refusal::not_found(run))?;
+    if running.state == RunState::Done {
+        return Err(Refusal::invalid(text!("This search has already ended.", "Diese Suche ist schon beendet.")));
+    }
+    app.cancel_about(run);
+    Ok(Receipt {
+        step: None,
+        text: text!("Stopping the search", "Suche wird beendet"),
+        created: vec![],
+        changes: vec![],
+    })
+}
+
+/// Marks runs that were going on when the app ended.
+pub fn settle_interrupted(app: &Arc<App>) {
+    let Ok(state) = app.state() else { return };
+    let open: Vec<Id> =
+        state.all::<EngineRun>().filter(|r| r.state == RunState::Running).map(|r| r.id.clone()).collect();
+    for id in open {
+        let marked = app.change(|desk| {
+            desk.record(&Actor::App, Command::AppRecord { what: "interrupted".into() }, None, |tx| {
+                let mut run = tx.get::<EngineRun>(&id).cloned().ok_or_else(|| Refusal::not_found(&id))?;
+                run.state = RunState::Done;
+                run.outcome = SearchOutcome::Cancelled;
+                tx.put(run);
+                Ok(Done::new(text!(
+                    "The app ended during a search; it has no result",
+                    "Die App wurde während einer Suche beendet; sie hat kein Ergebnis"
+                )))
+            })
+        });
+        // A damaged project is open for reading only; then the run stays as it was.
+        if marked.is_err() {
+            return;
+        }
+    }
+}
+
+/// What the search that follows every change knows at the moment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Live {
+    /// Fingerprint of the problem the numbers belong to.
+    pub problem: String,
+    pub state: LiveState,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum LiveState {
+    /// No atoms yet, or switched off.
+    Idle,
+    Searching,
+    Done {
+        outcome: SearchOutcome,
+        structures: u32,
+        assignments: u32,
+        seconds: f64,
+        message: Option<String>,
+    },
+}
+
+#[derive(Default)]
+pub struct LiveSearch {
+    inner: Mutex<LiveInner>,
+}
+
+#[derive(Default)]
+struct LiveInner {
+    off: bool,
+    /// Problem searched last or at the moment.
+    problem: String,
+    cancel: Option<Cancel>,
+    found: Option<(Live, Arc<StoredCandidates>)>,
+}
+
+/// Limits of the search that follows: short, because the next change is never far.
+const LIVE: Limits = Limits { time: Duration::from_secs(8), solutions: 3000, combinations: 12, parallel: 2 };
+
+impl LiveSearch {
+    pub fn switch(&self, app: &Arc<App>, on: bool) {
+        lock(&self.inner).off = !on;
+        if on {
+            self.follow(app);
+        } else {
+            self.stop();
+        }
+    }
+
+    pub fn stop(&self) {
+        let mut inner = lock(&self.inner);
+        if let Some(cancel) = inner.cancel.take() {
+            cancel.cancel();
+        }
+        inner.problem.clear();
+        inner.found = None;
+    }
+
+    pub fn now(&self) -> Option<(Live, Arc<StoredCandidates>)> {
+        lock(&self.inner).found.clone()
+    }
+
+    /// Looks whether the problem changed and, if so, searches again.
+    pub fn follow(&self, app: &Arc<App>) {
+        let Ok(state) = app.state() else { return };
+        let posed = pose(&state);
+        let manual = state.search().manual_lsd.is_some();
+        let problem = posed.fingerprint();
+        let cancel = {
+            let mut inner = lock(&self.inner);
+            if inner.off || inner.problem == problem {
+                return;
+            }
+            if let Some(old) = inner.cancel.take() {
+                old.cancel();
+            }
+            inner.problem.clone_from(&problem);
+            inner.found = None;
+            if posed.atoms.is_empty() || manual {
+                drop(inner);
+                app.tell(Event::Live { live: Live { problem, state: LiveState::Idle } });
+                return;
+            }
+            let cancel = Cancel::default();
+            inner.cancel = Some(cancel.clone());
+            cancel
+        };
+        app.tell(Event::Live { live: Live { problem: problem.clone(), state: LiveState::Searching } });
+        let app = Arc::clone(app);
+        std::thread::spawn(move || {
+            // Several changes in a row lead to one search.
+            std::thread::sleep(Duration::from_millis(120));
+            if cancel.is_cancelled() {
+                return;
+            }
+            let result = run_engine(&app, &posed, LIVE, &cancel, &|_| {});
+            let live = Live {
+                problem: problem.clone(),
+                state: LiveState::Done {
+                    outcome: outcome(result.outcome),
+                    structures: count(result.candidates.len()),
+                    assignments: count(result.assignments()),
+                    seconds: result.seconds,
+                    message: result.message.clone(),
+                },
+            };
+            let stored = Arc::new(StoredCandidates { atoms: posed.atoms, candidates: result.candidates });
+            {
+                let mut inner = lock(&app.live.inner);
+                // A newer problem has taken over: the numbers are of no interest any more.
+                if inner.problem != problem || cancel.is_cancelled() {
+                    return;
+                }
+                inner.found = Some((live.clone(), stored));
+            }
+            app.tell(Event::Live { live });
+        });
+    }
+}

@@ -74,6 +74,10 @@ couplings, which nobody knows. The app runs 0, 1 and 2 and shows whether the fir
 dichomitol: strict and with one long coupling the wrong structure is first, with two the right one (Elyashberg et al.,
 Molecules 2023, 28, 3796).
 
+**D-23 No ring size is forbidden by default.** Excluding three- and four-membered rings is common practice and cuts the
+example from 45 to 15 structures. It is an assumption about chemistry, wrong for every epoxide and cyclopropane, and a default
+would hide it. The app offers it when there are many solutions, with its effect, and keeps it as an entry like any other.
+
 ## AI
 
 **D-16 The user's own Claude Code, unmodified, as a subprocess**, with only the app's tools. Sign-in stays in Claude Code; the

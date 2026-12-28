@@ -8,6 +8,7 @@ pub mod desk;
 pub mod exec;
 pub mod journal;
 pub mod model;
+pub mod problem_of;
 pub mod refs;
 pub mod state;
 pub mod store;

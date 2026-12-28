@@ -1,0 +1,58 @@
+/** Texts of the interface. Every entry has both languages; the compiler complains if one is missing. */
+import { create } from "zustand";
+import type { Text } from "../generated/Text";
+import { texts } from "./texts";
+
+export type Language = "en" | "de";
+export type Key = keyof typeof texts;
+
+function preferred(): Language {
+  const saved = localStorage.getItem("language");
+  if (saved === "en" || saved === "de") return saved;
+  return navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
+}
+
+export const useLanguage = create<{ language: Language }>(() => ({ language: preferred() }));
+
+export function setLanguage(language: Language): void {
+  localStorage.setItem("language", language);
+  document.documentElement.lang = language;
+  useLanguage.setState({ language });
+}
+
+document.documentElement.lang = useLanguage.getState().language;
+
+function fill(text: string, values: Record<string, string | number> | undefined): string {
+  if (!values) return text;
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    const value = values[name];
+    return value === undefined ? whole : typeof value === "number" ? value.toLocaleString(language()) : value;
+  });
+}
+
+export function language(): Language {
+  return useLanguage.getState().language;
+}
+
+/** The text for a key; `{name}` is replaced by the value given. Entries with `one` choose by the value `n`. */
+export function tr(key: Key, values?: Record<string, string | number>): string {
+  const entry: { en: string; de: string; one?: { en: string; de: string } } = texts[key];
+  const chosen = entry.one && values?.["n"] === 1 ? entry.one : entry;
+  return fill(chosen[language()], values);
+}
+
+/** For components: renders again when the language changes. */
+export function useT(): typeof tr {
+  useLanguage(s => s.language);
+  return tr;
+}
+
+/** A sentence written by the core. */
+export function said(text: Text): string {
+  return text[language()];
+}
+
+/** A shift as people write it: two digits, decimal point in both languages, as in the literature. */
+export function ppm(value: number, digits = 2): string {
+  return value.toFixed(digits);
+}

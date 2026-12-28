@@ -159,7 +159,7 @@ impl Store {
 
     /// Stores a file under its SHA-256 and returns the hash. The same content is kept once.
     pub fn put_file(&self, content: &[u8]) -> Result<String> {
-        let hash = hex(&Sha256::digest(content));
+        let hash = sha256_hex(content);
         let known: Option<i64> =
             self.db.query_row("SELECT 1 FROM files WHERE sha256 = ?1", [&hash], |r| r.get(0)).optional()?;
         if known.is_none() {
@@ -177,7 +177,7 @@ impl Store {
             self.db.query_row("SELECT zstd FROM files WHERE sha256 = ?1", [sha256], |r| r.get(0)).optional()?;
         let packed = packed.ok_or_else(|| StoreError::Damaged("a source file is missing".into()))?;
         let content = zstd::decode_all(packed.as_slice()).map_err(|e| StoreError::Damaged(e.to_string()))?;
-        if hex(&Sha256::digest(&content)) != sha256 {
+        if sha256_hex(&content) != sha256 {
             return Err(StoreError::Damaged("a source file does not match its checksum".into()));
         }
         Ok(content)
@@ -228,6 +228,6 @@ impl Store {
     }
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+pub fn sha256_hex(content: &[u8]) -> String {
+    Sha256::digest(content).iter().map(|b| format!("{b:02x}")).collect()
 }

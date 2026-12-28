@@ -107,6 +107,7 @@ pub fn add(
         hydrogens: Choice { allowed: sorted(hydrogens), basis: basis(cx), origin: origin.clone() },
         hybrid: Choice { allowed: sorted(hybrid), basis: basis(cx), origin: origin.clone() },
         charge: 0,
+        valence: None,
         equivalent: None,
         origin,
     };
@@ -157,6 +158,7 @@ pub fn set(
     hydrogens: &Option<Vec<u8>>,
     hybrid: &Option<Vec<Hybrid>>,
     charge: Option<i8>,
+    valence: Option<u8>,
     proton_shifts: &Option<Vec<f64>>,
 ) -> Result {
     let first = find::<Atom>(tx, id)?;
@@ -200,6 +202,24 @@ pub fn set(
             }
             atom.charge = charge;
             said.push(format!("{charge:+}"));
+        }
+        if let Some(v) = valence {
+            let usual = formula::valence(&atom.element).unwrap_or(0);
+            let special: &[u8] = match atom.element.as_str() {
+                "S" => &[4, 6],
+                "N" | "P" => &[5],
+                _ => &[],
+            };
+            atom.valence = if i32::from(v) == usual {
+                None
+            } else if special.contains(&v) {
+                Some(v)
+            } else {
+                return Err(Refusal::invalid(
+                    text!("{} cannot have {} bonds.", "{} kann keine {} Bindungen haben."; atom.element, v),
+                ));
+            };
+            said.push(format!("{}({v})", atom.element));
         }
         if let Some(list) = proton_shifts {
             for s in list {
@@ -282,6 +302,42 @@ pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, coun
         text!("{} stands for {} equivalent atoms", "{} steht für {} gleichwertige Atome"; name, count),
         created,
     ))
+}
+
+/// Order of the atoms in lists and engine files: carbons by falling shift, then the other elements.
+pub fn in_order(atoms: Vec<&Atom>) -> Vec<&Atom> {
+    let mut atoms = atoms;
+    let rank = |a: &Atom| (a.element != "C", if a.element == "C" { String::new() } else { a.element.clone() });
+    atoms.sort_by(|a, b| {
+        rank(a)
+            .cmp(&rank(b))
+            .then_with(|| b.shift.unwrap_or(f64::MIN).total_cmp(&a.shift.unwrap_or(f64::MIN)))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    atoms
+}
+
+pub fn renumber(tx: &mut Transaction<'_>) -> Result {
+    let atoms: Vec<Atom> = in_order(tx.all::<Atom>()).into_iter().cloned().collect();
+    let mut next: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+    let mut groups: std::collections::BTreeMap<String, (String, usize)> = std::collections::BTreeMap::new();
+    for mut atom in atoms {
+        let fresh = |next: &mut std::collections::BTreeMap<String, u32>, element: &str| {
+            let n = next.entry(element.to_owned()).or_default();
+            *n += 1;
+            format!("{element}{n}")
+        };
+        if let Some(old) = &atom.equivalent {
+            let group = groups.entry(old.clone()).or_insert_with(|| (fresh(&mut next, &atom.element), 0));
+            atom.label = format!("{}{}", group.0, "'".repeat(group.1));
+            group.1 += 1;
+            atom.equivalent = Some(group.0.clone());
+        } else {
+            atom.label = fresh(&mut next, &atom.element);
+        }
+        tx.put(atom);
+    }
+    Ok(Done::new(text!("Numbered the atoms anew", "Atome neu nummeriert")))
 }
 
 pub fn remove(tx: &mut Transaction<'_>, ids: &[Id]) -> Result {
