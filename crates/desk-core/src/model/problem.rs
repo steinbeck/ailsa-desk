@@ -59,6 +59,8 @@ pub struct Atom {
     pub hydrogens: Choice<u8>,
     pub hybrid: Choice<Hybrid>,
     pub charge: i8,
+    /// Deviating valence: 4 or 6 for sulfur (sulfoxide, sulfone), 5 for nitrogen and phosphorus.
+    pub valence: Option<u8>,
     /// Atoms with the same value here are equivalent by symmetry and share their signal.
     pub equivalent: Option<String>,
     pub origin: Origin,

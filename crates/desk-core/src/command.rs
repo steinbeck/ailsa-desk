@@ -114,14 +114,17 @@ commands! {
         element: String, shift: Option<f64>, hydrogens: Vec<u8>, hybrid: Vec<Hybrid>, proton_shifts: Vec<f64>,
         peak: Option<Id>
     } [decision],
-    /// Changes an atom. Fields left out stay as they are; more than one value leaves a question open.
+    /// Changes an atom. Fields left out stay as they are; more than one value leaves a question open. `valence` is only
+    /// needed for sulfur with 4 or 6 bonds and nitrogen or phosphorus with 5; the usual value returns to normal.
     "atoms.set" AtomsSet {
         atom: Id, shift: Option<f64>, hydrogens: Option<Vec<u8>>, hybrid: Option<Vec<Hybrid>>, charge: Option<i8>,
-        proton_shifts: Option<Vec<f64>>
+        valence: Option<u8>, proton_shifts: Option<Vec<f64>>
     } [decision],
     /// Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring).
     /// Copies are created or removed accordingly, with the links they share.
     "atoms.set_equivalents" AtomsSetEquivalents { atom: Id, count: u8 } [decision],
+    /// Numbers the atoms anew: carbons by falling shift, then the other elements.
+    "atoms.renumber" AtomsRenumber {} [step],
     /// Removes atoms and everything that refers to them.
     "atoms.remove" AtomsRemove { atoms: Vec<Id> } [decision],
 
