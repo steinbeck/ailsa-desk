@@ -114,6 +114,10 @@ kbd {
   grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
   min-height: 0;
 }
+/* The focus is on something inside, which shows it itself. */
+.settings[data-focus-visible] {
+  outline: none;
+}
 .settings-pages {
   padding: 10px 8px;
   border-inline-end: 1px solid var(--rule);

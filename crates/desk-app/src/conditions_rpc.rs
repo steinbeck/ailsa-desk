@@ -9,8 +9,17 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::path::PathBuf;
 
-const METHODS: &[&str] =
-    &["engines", "isomers", "conditions", "conditions.try", "engine.input", "lsd.check", "lsd.save"];
+const METHODS: &[&str] = &[
+    "search.settings",
+    "engines",
+    "isomers",
+    "conditions.list",
+    "conditions",
+    "conditions.try",
+    "engine.input",
+    "lsd.check",
+    "lsd.save",
+];
 
 pub fn knows(method: &str) -> bool {
     METHODS.contains(&method)
@@ -19,8 +28,11 @@ pub fn knows(method: &str) -> bool {
 pub fn handle(app: &App, method: &str, params: Value) -> Result<Reply, Refusal> {
     let state = app.state()?;
     match method {
+        // Also those nobody has changed yet.
+        "search.settings" => give(state.search()),
         "engines" => give(engines::list(app, &state)),
         "isomers" => give(engines::isomers(app, &state)?),
+        "conditions.list" => give(conditions::list(&state)),
         "conditions" => give(conditions::carried(app, &state)?),
         "conditions.try" => {
             #[derive(Deserialize)]

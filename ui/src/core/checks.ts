@@ -6,6 +6,7 @@ import type { WhatIf } from "../generated/WhatIf";
 import { useCandidates } from "./candidates";
 import { request } from "./client";
 import { useProject } from "./project";
+import { useShown } from "./shown";
 
 interface ChecksState {
   list: readonly Check[];
@@ -15,20 +16,22 @@ export const useChecks = create<ChecksState>(() => ({ list: [] }));
 
 /** Keeps the list in step with the result. Used once, in the frame. */
 export function useFollowChecks(): void {
-  const live = useProject(s => s.live);
+  const searching = useProject(s => s.live?.state.is === "searching");
+  const shown = useShown();
   const step = useProject(s => s.steps.length);
   const candidates = useCandidates(s => s.list);
-  const done = live?.state.is === "done";
-  const waiting = done && live.state.is === "done" && live.state.structures > 0 && !candidates;
+  const done = shown !== null;
+  const run = shown?.run ?? null;
+  const waiting = done && shown.structures > 0 && !candidates;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `step` and `candidates` stand for everything the list rests on
   useEffect(() => {
     if (!done) {
-      if (live?.state.is !== "searching") useChecks.setState({ list: [] });
+      if (!searching) useChecks.setState({ list: [] });
       return;
     }
     if (waiting) return;
     let current = true;
-    request<Check[]>("checks", {}).then(
+    request<Check[]>("checks", { run }).then(
       list => {
         if (current) useChecks.setState({ list });
       },
@@ -40,7 +43,7 @@ export function useFollowChecks(): void {
     return () => {
       current = false;
     };
-  }, [done, waiting, live?.problem, step, candidates]);
+  }, [done, waiting, shown?.problem, run, step, candidates]);
 }
 
 export function askWhatIf(links: readonly string[]): Promise<WhatIf[]> {

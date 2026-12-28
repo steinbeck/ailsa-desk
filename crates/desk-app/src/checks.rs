@@ -182,24 +182,28 @@ fn basis(view: &View<'_>, list: &mut Vec<Check>) {
     let (links, others) = (entries("links"), entries("bonds") + entries("rules"));
     let mut names = Vec::new();
     if links > 0 {
-        names.push((format!("{links} correlations"), format!("{links} Korrelationen")));
+        let s = if links == 1 { ("", "") } else { ("s", "en") };
+        names.push((format!("{links} correlation{}", s.0), format!("{links} Korrelation{}", s.1)));
     }
     if others > 0 {
-        names.push((format!("{others} bonds and rules"), format!("{others} Bindungen und Regeln")));
+        names.push(if others == 1 {
+            ("1 bond or rule".to_owned(), "1 Bindung oder Regel".to_owned())
+        } else {
+            (format!("{others} bonds and rules"), format!("{others} Bindungen und Regeln"))
+        });
     }
     if names.is_empty() {
         return;
     }
-    let join = |and: &str, side: fn(&(String, String)) -> &String| {
-        names.iter().map(|n| side(n).as_str()).collect::<Vec<_>>().join(and)
-    };
-    let (en, de) = (join(" and ", |n| &n.0), join(" und ", |n| &n.1));
+    let join =
+        |side: fn(&(String, String)) -> &String| names.iter().map(|n| side(n).as_str()).collect::<Vec<_>>().join(", ");
+    let (en, de) = (join(|n| &n.0), join(|n| &n.1));
     list.push(check(
         CheckKind::EntriesNotUsed,
         Weight::Objection,
         text!(
-            "The engine knows only the formula and small rings. {en} were not used, and the app cannot check them either, because these structures do not say which carbon is which.",
-            "Die Engine kennt nur Summenformel und kleine Ringe. {de} wurden nicht benutzt, und auch die App kann sie nicht prüfen, weil diese Strukturen nicht sagen, welcher Kohlenstoff welcher ist."
+            "The engine knows only the formula and small rings. Left aside: {en}. The app cannot check that afterwards either, because these structures do not say which carbon is which.",
+            "Die Engine kennt nur Summenformel und kleine Ringe. Unbenutzt blieb: {de}. Auch die App kann das hinterher nicht prüfen, weil diese Strukturen nicht sagen, welcher Kohlenstoff welcher ist."
         ),
         Some(text!("Search with LSD.", "Suche mit LSD.")),
         vec![],

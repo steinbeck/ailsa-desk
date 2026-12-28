@@ -96,4 +96,6 @@ AILSA_DESK_LSD=/path/to/lsd AILSA_DESK_SURGE=/path/to/surge cargo test -p case-e
 ## Connecting it to the app
 
 Call `search::search_with(&engine, ...)` instead of `search::search`, which is LSD. In the app itself the engine is chosen by name
-in the search settings (`crates/desk-app/src/search.rs`).
+in the search settings; `crates/desk-app/src/engines.rs` holds names, versions and places of the programs, and the window with the
+conditions of the search (`ui/src/conditions/SearchPage.tsx`) shows for each engine what it would leave aside. Questions about
+single entries (`insight`, "what does this condition carry?") are always answered by LSD, because they need named atoms.

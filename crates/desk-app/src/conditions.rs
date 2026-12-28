@@ -54,12 +54,28 @@ fn effect(outcome: case_engine::search::Outcome, structures: usize) -> Effect {
     }
 }
 
+/// A condition by its name, for as long as nobody has searched.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Named {
+    pub id: String,
+    pub text: Text,
+}
+
+fn conditions_of(posed: &Posed) -> Vec<Statement> {
+    posed.problem.statements().into_iter().filter(|s| !matches!(s, Statement::Link { .. })).collect()
+}
+
+pub fn list(state: &State) -> Vec<Named> {
+    let posed = pose(state);
+    let name = |s: &Statement| Named { id: s.to_string(), text: culprit(state, &posed, s).text };
+    conditions_of(&posed).iter().map(name).collect()
+}
+
 /// Searches once more without each condition. The answers come from LSD whatever engine is chosen, because only an engine
 /// that knows which atom is which can answer; an input written by hand has no part in them.
 pub fn carried(app: &App, state: &State) -> Result<Conditions, Refusal> {
     let posed = pose(state);
-    let statements: Vec<Statement> =
-        posed.problem.statements().into_iter().filter(|s| !matches!(s, Statement::Link { .. })).collect();
+    let statements = conditions_of(&posed);
     let (now, items) = with_lab(app, |lab| assumptions(lab, &posed.problem, &statements, &|_| {}))?;
     Ok(Conditions {
         now: effect(now.outcome, now.structures),
@@ -125,7 +141,8 @@ pub struct Outside {
 }
 
 fn outside(reaches: Vec<Reach>) -> Vec<Outside> {
-    reaches.into_iter().map(|r| Outside { command: r.command, path: r.path }).collect()
+    // Places LSD would write to are refused, not listed.
+    reaches.into_iter().filter(|r| !r.writes).map(|r| Outside { command: r.command, path: r.path }).collect()
 }
 
 pub fn input(app: &App, state: &State, combination: usize) -> EngineInput {

@@ -486,8 +486,8 @@
    "title": "LSD input for experts",
    "behaviour": "The LSD input is shown with the origin of each line and can be edited and run directly.",
    "check": "Performed in the app; an edited run is marked as such.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/conditions.rs (origin of lines, text by hand stands apart, refusals); operated with ui/dev/check-conditions.mjs on 2026-12-28: edited, warned, searched, marked in panel, doubts and record, returned"
   },
   {
    "id": "solve-12",
@@ -502,8 +502,8 @@
    "title": "Second engine",
    "behaviour": "Surge enumerates the isomers of a small formula through the same interface.",
    "check": "Counts equal the published numbers; the app says that it does not use 2D correlations.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/case-engine/tests/surge.rs (published numbers), crates/desk-app/tests/conditions.rs (C10H16O: 452,458; correlations named as not used); operated with ui/dev/check-conditions.mjs on 2026-12-28"
   },
   {
    "id": "solve-14",

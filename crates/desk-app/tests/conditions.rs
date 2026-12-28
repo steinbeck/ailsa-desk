@@ -274,7 +274,7 @@ fn surge_searches_and_says_what_it_leaves_aside() {
     assert!(run.unused.contains(links) && !stored.follows_entries() && run.structures > 20);
     let list: Vec<desk_app::checks::Check> = ask(&s, "checks", json!({ "run": run.id })).unwrap();
     let first = &list[0];
-    assert!(first.kind == CheckKind::EntriesNotUsed && first.text.en.contains("1 correlations"), "{first:?}");
+    assert!(first.kind == CheckKind::EntriesNotUsed && first.text.en.contains("aside: 1 correlation."), "{first:?}");
 
     // The number for the formula alone is the published one (doi:10.1186/s13321-022-00604-9 and the manual of Surge).
     formula(&s, "C10H16O");
