@@ -59,7 +59,7 @@ impl History {
                     Some(Entity::Atom(a)) => {
                         if !a.origin.is_decision() {
                             h.atoms.insert(a.id.clone(), a.clone());
-                        } else if own_values(change.before.as_deref()) != own_values(change.after.as_deref()) {
+                        } else if own_values_changed(change.before.as_deref(), a) {
                             h.reasons.insert(a.id.clone(), why.clone());
                         }
                         if !a.hydrogens.origin.is_decision() {
@@ -110,11 +110,14 @@ impl History {
     }
 }
 
-/// What an atom has beside hydrogens and hybridisation, which carry a reason of their own.
-fn own_values(entity: Option<&Entity>) -> Option<(Option<f64>, Vec<f64>, i8, Option<u8>)> {
-    match entity {
-        Some(Entity::Atom(a)) => Some((a.shift, a.proton_shifts.clone(), a.charge, a.valence)),
-        _ => None,
+/// Whether a change touches what an atom has beside hydrogens and hybridisation, which carry a reason of their own.
+fn own_values_changed(before: Option<&Entity>, now: &Atom) -> bool {
+    match before {
+        Some(Entity::Atom(was)) => {
+            (was.shift, was.charge, was.valence) != (now.shift, now.charge, now.valence)
+                || was.proton_shifts != now.proton_shifts
+        }
+        _ => true,
     }
 }
 
