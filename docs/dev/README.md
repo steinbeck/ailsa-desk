@@ -22,6 +22,8 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [interaction.md](interaction.md) | what wheel, drag and keys do, and why |
 | [lookup.md](lookup.md) | search for known compounds, and why it stands apart |
 | [output.md](output.md) | pictures of spectra and structures |
+| [site/README.md](../../site/README.md) | the website |
+| [maintenance.md](maintenance.md) | how issues, updates and releases are looked after; prepared, switched off |
 
 ## What was measured
 

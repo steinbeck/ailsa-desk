@@ -14,11 +14,22 @@ use std::collections::BTreeMap;
 pub struct Posed {
     pub problem: engine::Problem,
     pub atoms: Vec<Id>,
+    /// `lsd` or `surge`.
+    pub engine: String,
+    /// Largest number of solutions in a search started on purpose.
+    pub max_solutions: u32,
+    /// Input written by hand that is searched instead of the problem.
+    pub by_hand: Option<String>,
 }
 
 impl Posed {
     /// Equal for two states exactly if a search would do the same.
     pub fn fingerprint(&self) -> String {
+        let hash = |value: Vec<u8>| crate::store::sha256_hex(&value);
+        if let Some(text) = &self.by_hand {
+            // Nothing else has a say. The atoms are needed to tell which one is which in the structures.
+            return hash(serde_json::to_vec(&("by hand", text, &self.atoms)).unwrap_or_default());
+        }
         let mut imposed = self.problem.clone();
         imposed.links.retain(|l| l.used);
         // Shifts and names do not change what is searched.
@@ -26,8 +37,7 @@ impl Posed {
             atom.shift = None;
             atom.label = String::new();
         }
-        let json = serde_json::to_vec(&(imposed, &self.atoms)).unwrap_or_default();
-        crate::store::sha256_hex(&json)
+        hash(serde_json::to_vec(&(imposed, &self.atoms, &self.engine)).unwrap_or_default())
     }
 }
 
@@ -136,5 +146,11 @@ pub fn pose(state: &State) -> Posed {
         long_range_reach: LONG_RANGE_REACH,
         extra_lsd: settings.extra_lsd,
     };
-    Posed { problem, atoms: atoms.iter().map(|a| a.id.clone()).collect() }
+    Posed {
+        problem,
+        atoms: atoms.iter().map(|a| a.id.clone()).collect(),
+        engine: settings.engine,
+        max_solutions: settings.max_solutions,
+        by_hand: settings.manual_lsd,
+    }
 }

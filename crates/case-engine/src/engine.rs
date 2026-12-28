@@ -17,7 +17,8 @@ use std::time::Instant;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub text: String,
-    /// Id of a link, bond, rule or fragment; `atom:3` for atom 3 of the problem; empty for settings.
+    /// Id of a link, bond, rule or fragment; `atom:3` for atom 3 of the problem; `ring:4`, `bredt`, `long_range`,
+    /// `max_solutions` or `extra` for settings; empty for what is always there.
     pub from: String,
 }
 

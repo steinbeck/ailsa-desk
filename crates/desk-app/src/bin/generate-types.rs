@@ -35,10 +35,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::conclude::Draft::export_all(&config)?;
     desk_app::insight::WhatIf::export_all(&config)?;
     desk_app::insight::Blame::export_all(&config)?;
+    desk_app::conditions::Conditions::export_all(&config)?;
+    desk_app::conditions::Named::export_all(&config)?;
+    desk_app::conditions::EngineInput::export_all(&config)?;
+    desk_app::engines::EngineInfo::export_all(&config)?;
+    desk_app::engines::Isomers::export_all(&config)?;
     desk_app::picture::PictureWish::export_all(&config)?;
     desk_app::settings::Settings::export_all(&config)?;
     desk_app::preview::Suggestion::export_all(&config)?;
     desk_app::solvents::KnownSignal::export_all(&config)?;
+    desk_app::ai::access::Checked::export_all(&config)?;
+    desk_app::ai::access::Tried::export_all(&config)?;
+    desk_app::ai::access::Kept::export_all(&config)?;
     desk_app::ai::consent::Needs::export_all(&config)?;
     desk_app::ai::runs::Now::export_all(&config)?;
     desk_app::ai::runs::Said::export_all(&config)?;

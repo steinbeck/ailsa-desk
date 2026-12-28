@@ -121,6 +121,18 @@ impl Desk {
         self.commit(actor, EntryKind::Do, command, why, text, created, changes)
     }
 
+    /// What a command would make of the project. Nothing is changed or recorded.
+    pub fn rehearse(&self, actor: &Actor, command: &Command) -> Result<State, Refusal> {
+        let mut tx = Transaction::new(&self.state);
+        exec::apply(&mut tx, command, &Context { actor, why: "" })?;
+        let mut next = self.state.clone();
+        next.apply(&tx.finish()).map_err(|m| Refusal {
+            code: "internal".into(),
+            text: text!("Internal error at {}.", "Interner Fehler bei {}."; m.0),
+        })?;
+        Ok(next)
+    }
+
     /// Records something the app did or observed: a search that starts or ends, an AI run, an upgrade.
     ///
     /// Such steps are facts and must not touch entities that undo works on, or undo would trip over them.
