@@ -3,6 +3,7 @@ import type { Id } from "./Id";
 import type { LinkKind } from "./LinkKind";
 import type { LinkStatus } from "./LinkStatus";
 import type { Origin } from "./Origin";
+import type { Text } from "./Text";
 
 /**
  * A correlation between two atoms, taken from a cross-peak or stated by hand.
@@ -25,4 +26,4 @@ reach: [number, number] | null,
 /**
  * Why the status is what it is.
  */
-basis: string, origin: Origin, };
+basis: Text, origin: Origin, };

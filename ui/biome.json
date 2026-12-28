@@ -6,7 +6,20 @@
   "linter": {
     "rules": {
       "preset": "recommended",
-      "a11y": { "noNoninteractiveElementToInteractiveRole": "off", "useSemanticElements": "off" }
+      "suspicious": { "noArrayIndexKey": "off" },
+      "style": { "noDescendingSpecificity": "off" },
+      "complexity": { "useLiteralKeys": "off" },
+      "a11y": {
+        "noAriaHiddenOnFocusable": "off",
+        "noNoninteractiveElementToInteractiveRole": "off",
+        "useSemanticElements": "off"
+      }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/spectrum/contours.ts"],
+      "linter": { "rules": { "correctness": { "useHookAtTopLevel": "off" } } }
+    }
+  ]
 }

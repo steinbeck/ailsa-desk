@@ -2,6 +2,7 @@
 import type { Id } from "./Id";
 import type { Origin } from "./Origin";
 import type { PeakRole } from "./PeakRole";
+import type { Text } from "./Text";
 
 export type Peak = { id: Id, spectrum: Id, 
 /**
@@ -15,4 +16,8 @@ height: number,
 /**
  * Height divided by the noise.
  */
-snr: number | null, width_hz: number | null, role: PeakRole, origin: Origin, };
+snr: number | null, width_hz: number | null, role: PeakRole, 
+/**
+ * What the measurement says against it: foot of a large line, satellite, solvent position.
+ */
+hint: Text | null, origin: Origin, };

@@ -46,6 +46,10 @@ fn places(arguments: &[String]) -> Places {
         lsd: program(resources.as_ref(), "lsd", "AILSA_DESK_LSD"),
         surge: program(resources.as_ref(), "surge", "AILSA_DESK_SURGE"),
         chem,
+        example: std::env::var_os("AILSA_DESK_EXAMPLE")
+            .map(PathBuf::from)
+            .or_else(|| resources.as_ref().map(|r| r.join("example").join("example-1.zip")))
+            .filter(|p| p.is_file()),
     }
 }
 

@@ -288,3 +288,16 @@ ol {
     --ink-soft: var(--ink);
   }
 }
+
+.icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon path[d*="h.01"] {
+  stroke-width: 2.4;
+}

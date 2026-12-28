@@ -9,12 +9,21 @@ import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Hybrid } from "../generated/Hybrid";
 import type { Link } from "../generated/Link";
-import { ppm, useT } from "../i18n";
+import { ppm, said, useT } from "../i18n";
 import { Button, Disclose, Section } from "../parts";
+import { Icon } from "../parts/icons";
 
-/** HMBC partners of the protons of an atom, held ones included: a doubtful correlation still counts as seen. */
+/** A correlation that fits several atoms is one correlation, not several. */
+export function isAmbiguous(link: Link): boolean {
+  return link.a.length > 1 || link.b.length > 1;
+}
+
+/**
+ * HMBC partners of the protons of an atom. Held ones count, because a doubtful correlation was still seen; those that may
+ * belong to another proton do not.
+ */
 export function partnersOf(atom: string, links: readonly Link[]): Link[] {
-  return links.filter(l => l.kind === "hmbc" && l.status !== "rejected" && l.b.includes(atom));
+  return links.filter(l => l.kind === "hmbc" && l.status !== "rejected" && l.b.length === 1 && l.b[0] === atom);
 }
 
 /** A methyl group has at most four atoms two or three bonds away: its own and three behind it. */
@@ -114,7 +123,7 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
         label={t("atoms.edit", { label: atom.label })}
         button={
           <Button look="quiet" small className="atom-edit" aria-label={t("atoms.edit", { label: atom.label })}>
-            ⋯
+            <Icon name="more" />
           </Button>
         }
       >
@@ -202,7 +211,7 @@ function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
         onChange={setHybrid}
       />
       <p className="small soft hint-text">{t("atoms.severalHint")}</p>
-      {atom.hydrogens.basis ? <p className="small">{atom.hydrogens.basis}</p> : null}
+      {said(atom.hydrogens.basis) ? <p className="small">{said(atom.hydrogens.basis)}</p> : null}
       <TextField className="line" value={why} onChange={setWhy}>
         <Label className="line-label">{t("atoms.why")}</Label>
         <Input className="field" />
@@ -233,7 +242,7 @@ function AddAtom() {
       label={t("atoms.add")}
       button={
         <Button look="quiet" small aria-label={t("atoms.add")} hint={t("atoms.add")}>
-          +
+          <Icon name="add" />
         </Button>
       }
     >

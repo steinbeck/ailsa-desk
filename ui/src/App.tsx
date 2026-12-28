@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { onDrop } from "./core/actions";
+import { useFollowCandidates } from "./core/candidates";
 import { request } from "./core/client";
 import { attempt, dismiss, useNotice } from "./core/notice";
 import { useProject } from "./core/project";
@@ -7,11 +9,15 @@ import { pickNothing } from "./core/selection";
 import { shell } from "./core/transport";
 import { said, useLanguage, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
+import { Guide } from "./panels/Guide";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
 import { Button } from "./parts";
+import { Icon } from "./parts/icons";
+import { Compare } from "./stage/Compare";
 import { LinksTable } from "./stage/LinksTable";
+import { Spectra } from "./stage/Spectra";
 
 const undo = () => void attempt(request("undo"));
 const redo = () => void attempt(request("redo"));
@@ -52,8 +58,9 @@ export function App() {
 
 function Workplace() {
   const t = useT();
-  const [view, setView] = useState("links");
+  const [view, setView] = useState("spectra");
   const damage = useProject(s => s.damage);
+  useFollowCandidates();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -61,8 +68,10 @@ function Workplace() {
       onKeyDown={e => {
         if (e.key === "Escape") pickNothing();
       }}
+      onDragOver={e => e.preventDefault()}
+      onDrop={onDrop}
     >
-      <TopBar />
+      <TopBar goTo={setView} />
       <aside className="side">
         <AtomsPanel />
       </aside>
@@ -74,8 +83,14 @@ function Workplace() {
             <Tab id="compare">{t("stage.compare")}</Tab>
             <Tab id="report">{t("stage.report")}</Tab>
           </TabList>
+          <TabPanel id="spectra" className="view">
+            <Spectra />
+          </TabPanel>
           <TabPanel id="links" className="view">
             <LinksTable />
+          </TabPanel>
+          <TabPanel id="compare" className="view">
+            <Compare />
           </TabPanel>
         </Tabs>
       </main>
@@ -92,7 +107,7 @@ function Workplace() {
   );
 }
 
-function TopBar() {
+function TopBar({ goTo }: { goTo: (view: string) => void }) {
   const t = useT();
   const notice = useNotice(s => s.text);
   const canUndo = useProject(s => s.undo);
@@ -107,7 +122,7 @@ function TopBar() {
         hint={canUndo ? t("undoWhat", { what: said(canUndo) }) : undefined}
         onPress={undo}
       >
-        ↶
+        <Icon name="undo" />
       </Button>
       <Button
         look="quiet"
@@ -117,13 +132,14 @@ function TopBar() {
         hint={canRedo ? t("redoWhat", { what: said(canRedo) }) : undefined}
         onPress={redo}
       >
-        ↷
+        <Icon name="redo" />
       </Button>
+      <Guide goTo={goTo} />
       {notice ? (
         <p className="notice-line" role="alert">
           {notice}
           <Button look="quiet" small aria-label={t("close")} onPress={dismiss}>
-            ✕
+            <Icon name="close" />
           </Button>
         </p>
       ) : null}

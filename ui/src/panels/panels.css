@@ -12,6 +12,7 @@
 
 /* Atoms */
 .atom-row {
+  position: relative;
   display: flex;
   align-items: center;
   height: var(--row);
@@ -26,7 +27,7 @@
 }
 .atom-main {
   display: grid;
-  grid-template-columns: 54px minmax(44px, auto) 1fr auto 24px;
+  grid-template-columns: 50px minmax(38px, auto) 1fr auto 24px;
   align-items: baseline;
   gap: 6px;
   flex: 1;
@@ -63,6 +64,9 @@
   border-radius: 3px;
 }
 .atom-edit {
+  position: absolute;
+  inset-inline-end: 2px;
+  background: var(--panel-raised);
   visibility: hidden;
 }
 .atom-row:hover .atom-edit,
@@ -261,4 +265,55 @@
   inset: auto 0 0;
   padding: 8px 16px;
   background: var(--beach);
+}
+
+/* Candidates */
+.candidates-order {
+  padding: 0 12px 4px;
+}
+.candidate {
+  padding: 10px 12px 8px;
+  border-top: 1px solid var(--rule);
+}
+.candidate[data-chosen] {
+  background: var(--panel-raised);
+  box-shadow: inset 3px 0 0 var(--mark);
+}
+.candidate-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin-top: 4px;
+}
+.candidate-text .button {
+  margin: 2px 0 0 -8px;
+}
+.button[data-selected] {
+  border-color: var(--mark);
+  background: var(--mark-soft);
+  color: var(--mark);
+}
+
+/* Next question */
+.guide {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.guide p {
+  min-width: 0;
+}
+.guide-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.start-example {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
 }

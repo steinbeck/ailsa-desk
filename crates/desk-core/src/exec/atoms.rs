@@ -7,11 +7,11 @@ use crate::text;
 use crate::text::Text;
 use case_engine::formula;
 
-/// LSD numbers atoms from 1 to 100.
-const MOST_ATOMS: usize = 100;
+/// LSD takes atom numbers up to 99 (the manual says 100).
+const MOST_ATOMS: usize = 99;
 
-fn basis(cx: &Context<'_>) -> String {
-    cx.why.trim().to_owned()
+fn basis(cx: &Context<'_>) -> Text {
+    Text::same(cx.why.trim())
 }
 
 fn sorted<T: Copy + Ord>(values: &[T]) -> Vec<T> {
@@ -349,8 +349,8 @@ pub fn remove(tx: &mut Transaction<'_>, ids: &[Id]) -> Result {
     let others = remove_with_dependants(tx, base, ids).saturating_sub(ids.len());
     let mut text = Text::new(format!("Removed {}", names.en), format!("{} entfernt", names.de));
     if others > 0 {
-        text.en.push_str(&format!(" and {others} link(s) or rule(s) that depended on it"));
-        text.de.push_str(&format!(", dazu {others} davon abhängige Verknüpfung(en) oder Regel(n)"));
+        text.en.push_str(&format!(" and {others} correlation(s) or rule(s) that depended on it"));
+        text.de.push_str(&format!(", dazu {others} davon abhängige Korrelation(en) oder Regel(n)"));
     }
     Ok(Done::new(text))
 }

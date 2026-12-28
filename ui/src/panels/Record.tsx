@@ -7,6 +7,7 @@ import { hover, pickMany } from "../core/selection";
 import type { Step } from "../generated/Step";
 import { said, useT } from "../i18n";
 import { Button, Section } from "../parts";
+import { Icon } from "../parts/icons";
 
 export function RecordPanel() {
   const t = useT();
@@ -60,7 +61,7 @@ function StepRow({ step }: { step: Step }) {
           hint={t("record.withdraw")}
           onPress={() => void attempt(request("withdraw", { step: step.step }))}
         >
-          ↶
+          <Icon name="undo" />
         </Button>
       ) : null}
     </li>

@@ -2,7 +2,6 @@
 
 use crate::app::{App, Event, JobState, lock};
 use case_engine::check::Violation;
-use case_engine::graph::Structure;
 use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
@@ -417,9 +416,4 @@ impl LiveSearch {
             app.tell(Event::Live { live });
         });
     }
-}
-
-/// Best assignment first is up to the ranking; without one the first assignment stands for the candidate.
-pub fn representative(candidate: &case_engine::search::Candidate) -> Option<&Structure> {
-    candidate.assignments.first()
 }

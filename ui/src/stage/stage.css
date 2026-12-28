@@ -166,6 +166,14 @@ th.grid-foot {
 .mark-strike {
   stroke: var(--rule-strong);
 }
+/* One of several atoms: a ring around a core, seen at each of the places it may belong to. */
+[data-either][data-status="used"] .mark-hmbc {
+  fill: none;
+}
+.mark-core {
+  fill: var(--sea);
+  stroke: none;
+}
 [data-far] .mark-hmbc {
   fill: var(--shallow);
   stroke-width: 2.6;
@@ -202,4 +210,90 @@ th.grid-foot {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* Compare */
+.compare {
+  padding: 16px;
+}
+.compare-structures {
+  display: grid;
+  gap: 20px;
+}
+.compare-structures figure {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+}
+.compare-structures figcaption {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+.compare-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.compare-table th:first-child {
+  width: 84px;
+}
+.compare-table thead th {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--ink-soft);
+  font-size: var(--small);
+  font-weight: 400;
+}
+.compare-table td,
+.compare-table tbody th {
+  height: 25px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.compare-table tbody th button {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: end;
+}
+.compare-table tr[data-near] {
+  background: color-mix(in oklab, var(--shallow) 55%, transparent);
+}
+.compare-table tr[data-lit] {
+  background: var(--mark-soft);
+}
+.deviation {
+  display: grid;
+  grid-template-columns: 46px minmax(60px, 160px) 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: end;
+}
+.deviation-number {
+  text-align: start;
+}
+.deviation-number.attention {
+  font-weight: 700;
+}
+.deviation-bar {
+  width: 100%;
+  height: 12px;
+  fill: var(--sea);
+}
+.deviation-bar [data-outside] {
+  fill: var(--sand);
+}
+.deviation-zero {
+  stroke: var(--rule-strong);
+}
+.compare-note {
+  padding-top: 8px;
 }

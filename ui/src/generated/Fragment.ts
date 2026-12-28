@@ -4,5 +4,6 @@ import type { FragmentBond } from "./FragmentBond";
 import type { FragmentUse } from "./FragmentUse";
 import type { Id } from "./Id";
 import type { Origin } from "./Origin";
+import type { Text } from "./Text";
 
-export type Fragment = { id: Id, name: string, mode: FragmentUse, atoms: Array<FragmentAtom>, bonds: Array<FragmentBond>, basis: string, origin: Origin, };
+export type Fragment = { id: Id, name: string, mode: FragmentUse, atoms: Array<FragmentAtom>, bonds: Array<FragmentBond>, basis: Text, origin: Origin, };
