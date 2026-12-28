@@ -73,7 +73,7 @@ impl Problems {
 
 /// Refusals that say nothing about a fault.
 pub fn is_ordinary(refusal: &Refusal) -> bool {
-    matches!(refusal.code.as_str(), "no_project" | "no_result" | "history")
+    matches!(refusal.code.as_str(), "no_project" | "no_result" | "history" | "consent" | "busy" | "not_running")
 }
 
 fn is_path(word: &str) -> bool {

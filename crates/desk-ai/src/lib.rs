@@ -26,5 +26,5 @@ pub use link::Link;
 pub use provider::Provider;
 pub use secret::{KeyStore, Secret, SystemKeys};
 pub use stop::{Limit, StopCause};
-pub use tools::{Call, Cancel, Nature, Png, ToolOutput, ToolSpec, Tools};
+pub use tools::{Call, Cancel, Nature, Png, ToolOutput, ToolSpec, Tools, Verdict};
 pub use transcript::Past;

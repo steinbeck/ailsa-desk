@@ -102,7 +102,8 @@ fn every_failure_has_its_own_ending() {
     let say = |kind: &str, text: &str| json!({ "type": "error", "error": { "type": kind, "message": text } });
     type Case = (&'static str, Vec<Reply>, StopCause, AiState);
     let cases = |dialect: Dialect| -> Vec<Case> {
-        let failed = |cause: &StopCause| AiState::Failed { message: cause.explain().en };
+        let failed = |cause: &StopCause| AiState::Failed { text: cause.explain() };
+        let not_ready = |cause: &StopCause| AiState::NotReady { text: cause.explain() };
         let flagged = refused(if dialect == Dialect::Claude { "bio" } else { "content_filter" });
         let flagged_state = AiState::Refused { explanation: "This request was flagged.".into() };
         let used_up = AiState::QuotaUsedUp { resets_at: None };
@@ -121,15 +122,15 @@ fn every_failure_has_its_own_ending() {
                 AiState::NotSignedIn,
             ),
             ("no money", vec![error(402, say("billing_error", "pay"))], quota.clone(), used_up.clone()),
-            ("forbidden", vec![error(403, say("permission_error", "no"))], forbidden.clone(), failed(&forbidden)),
-            ("no such model", vec![error(404, say("not_found_error", "model"))], unknown.clone(), failed(&unknown)),
+            ("forbidden", vec![error(403, say("permission_error", "no"))], forbidden.clone(), not_ready(&forbidden)),
+            ("no such model", vec![error(404, say("not_found_error", "model"))], unknown.clone(), not_ready(&unknown)),
             (
                 "too large",
                 vec![error(413, say("request_too_large", "x"))],
                 StopCause::TooLong,
                 failed(&StopCause::TooLong),
             ),
-            ("overloaded", again(error(529, say("overloaded_error", "x"))), busy.clone(), failed(&busy)),
+            ("overloaded", again(error(529, say("overloaded_error", "x"))), busy.clone(), AiState::Unavailable),
         ];
         let empty = if dialect == Dialect::Claude {
             vec![
@@ -443,4 +444,41 @@ fn openrouter_may_not_change_the_maker_silently() {
     assert_eq!(cause, StopCause::Finished);
     let provider = &service.asked()[0].body["provider"];
     assert_eq!(provider, &json!({ "require_parameters": true, "allow_fallbacks": false }));
+}
+
+#[test]
+fn a_run_goes_on_with_another_model_or_service_from_its_record() {
+    for (from, to) in [(BOTH[0], BOTH[0]), (BOTH[0], BOTH[1]), (BOTH[1], BOTH[0])] {
+        let service = Service::start(Options::default(), a_whole_run());
+        let first = Stage::default();
+        assert_eq!(first.play(provider(from, &service.address), plan(MODEL)), StopCause::Finished);
+        let lines = first.lines.lock().unwrap().clone();
+        let past = Past::read(lines.iter().map(String::as_str));
+        assert_eq!(past.system.as_deref(), Some(plan(MODEL).system.as_str()));
+        let other = Service::start(Options::default(), []);
+        let again = Stage::default();
+        let mut next = plan("claude-sonnet-5-6");
+        next.limit_usd = None;
+        let run = again.engine.resume(provider(to, &other.address), next, again.host(), past, Some("Go on.".into()));
+        assert_eq!(run.wait(Duration::from_secs(20)), Some(StopCause::Finished), "{from:?} {to:?}");
+        other.audit().unwrap();
+        let raw = &other.asked()[0].raw;
+        // Told in words; messages made for another beginning would be refused or lose their thinking.
+        assert!(raw.contains("continues in a new conversation") && raw.contains("You called"), "{raw}");
+        assert!(!raw.contains("tool_use_id") && !raw.contains("tool_call_id"), "{raw}");
+        // The next time, the messages of the second part are used and not those of the first.
+        let mut all = lines.clone();
+        all.extend(again.lines.lock().unwrap().iter().cloned());
+        let past = Past::read(all.iter().map(String::as_str));
+        let third = Service::start(Options::default(), []);
+        let last = Stage::default();
+        let mut next = plan("claude-sonnet-5-6");
+        next.limit_usd = None;
+        let run = last.engine.resume(provider(to, &third.address), next, last.host(), past, Some("Once more.".into()));
+        assert_eq!(run.wait(Duration::from_secs(20)), Some(StopCause::Finished));
+        third.audit().unwrap();
+        let raw = &third.asked()[0].raw;
+        assert!(raw.contains("Go on.") && raw.contains("Once more."));
+        assert_eq!(raw.matches("continues in a new conversation").count(), 1, "{raw}");
+    }
 }
