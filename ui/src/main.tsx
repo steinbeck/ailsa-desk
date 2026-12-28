@@ -2,7 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./core/appActions";
+import { openPaths } from "./core/actions";
 import { connect } from "./core/project";
+import { shell } from "./core/transport";
 import { noteFault, Safe } from "./parts/Safe";
 import "./theme.css";
 import "./around/around.css";
@@ -28,4 +30,5 @@ if (root) {
     </StrictMode>,
   );
 }
-void connect();
+// What was handed to the app from outside is opened as soon as the core has said what is open already.
+void connect().then(() => shell.onOpen?.(paths => void openPaths(paths)));

@@ -6,19 +6,27 @@ import { openPanel, type Panel, useViews } from "../spectrum/views";
 import { About } from "./About";
 import { IntegralsPanel } from "./Integrals";
 import { Processing } from "./Processing";
+import { Scans } from "./Scans";
 import { Signals } from "./Signals";
 
-const PANELS: readonly Panel[] = ["signals", "integrals", "process", "about"];
+/** What there is to say depends on the kind of spectrum. */
+function panelsOf(spectrum: Spectrum): readonly Panel[] {
+  if (spectrum.axes[0]?.unit === "ppm" || spectrum.axes[0]?.unit === "s")
+    return ["signals", "integrals", "process", "about"];
+  return spectrum.kind === "mass_spectrum" ? ["signals", "scans", "about"] : ["signals", "about"];
+}
 
 export function Workbench({ spectrum }: { spectrum: Spectrum }) {
   const t = useT();
-  const panel = useViews(s => s.panel);
-  if (!panel) return null;
+  const wanted = useViews(s => s.panel);
+  if (!wanted) return null;
+  const panels = panelsOf(spectrum);
+  const panel = panels.includes(wanted) ? wanted : (panels[0] as Panel);
   return (
     <aside className="workbench" aria-label={t("panel.title", { spectrum: spectrum.label })}>
       <Tabs className="workbench-tabs" selectedKey={panel} onSelectionChange={key => openPanel(key as Panel)}>
         <TabList aria-label={t("panel.title", { spectrum: spectrum.label })} className="workbench-list">
-          {PANELS.map(p => (
+          {panels.map(p => (
             <Tab key={p} id={p} className="workbench-tab">
               {t(`panel.${p}`)}
             </Tab>
@@ -32,6 +40,9 @@ export function Workbench({ spectrum }: { spectrum: Spectrum }) {
         </TabPanel>
         <TabPanel id="process" className="workbench-panel">
           <Processing spectrum={spectrum} />
+        </TabPanel>
+        <TabPanel id="scans" className="workbench-panel">
+          <Scans spectrum={spectrum} />
         </TabPanel>
         <TabPanel id="about" className="workbench-panel">
           <About spectrum={spectrum} />

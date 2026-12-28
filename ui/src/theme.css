@@ -149,8 +149,8 @@ ol {
   color: var(--on-sea);
 }
 .button.primary[data-disabled] {
-  border-color: var(--rule);
-  background: var(--rule);
+  border-color: var(--rule-strong);
+  background: transparent;
   color: var(--ink-soft);
 }
 .button.primary[data-hovered] {

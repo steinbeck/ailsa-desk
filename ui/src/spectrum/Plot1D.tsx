@@ -28,9 +28,10 @@ import {
   USUAL_THRESHOLD,
   useMarking,
 } from "./marking";
+import { digitsOf, drawPoints, extent, isNmr, reachOf, topNear, usualThreshold } from "./other";
 import { PeakLabels } from "./PeakLabels";
 import { Pivot } from "./Pivot";
-import { nearestTop, type Place } from "./place";
+import type { Place } from "./place";
 import { ReferenceHere } from "./ReferenceHere";
 import { type Axis, fromPixel, limited, type Span, toPixel, whole, zoomed } from "./scale";
 import { Threshold } from "./Threshold";
@@ -79,16 +80,22 @@ export function Plot1D({
   // Another part, another tool: the measured distance no longer means anything.
   // biome-ignore lint/correctness/useExhaustiveDependencies: they are the reason, not used
   useEffect(() => setStretch(null), [seen, tool]);
+  const nmr = isNmr(data);
+  const digits = digitsOf(data);
   // Room for the numbers above the lines and, with negative signals, below zero.
-  const room = 58;
-  const share = preview ? 0.3 : data.low < -0.12 * data.high ? 0.5 : 0.05;
+  const size = digits === 4 ? 58 : 38;
+  const room = size + 20;
+  const share = !nmr ? 0.03 : preview ? 0.3 : data.low < -0.12 * data.high ? 0.5 : 0.05;
   const depth = Math.max(height * share, integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0);
   const most = Math.max(data.high, share > 0.1 ? -data.low : 0, 1e-30);
-  const scale = (Math.max(10, height - depth - room) / most) * gain;
+  const [low, high] = useMemo(() => (nmr ? [0, most] : extent(data)), [nmr, most, data]);
+  const scale = (Math.max(10, height - depth - room) / (high - low)) * gain;
+  // Bands of a transmission spectrum hang from the top, everything else stands on the lowest value.
+  const base = !nmr && data.down ? room + high * scale : height - depth + low * scale;
   const [left, right] = x;
   const place: Place = useMemo(
-    () => ({ x: [left, right], width, height, base: height - depth, scale }),
-    [left, right, width, height, depth, scale],
+    () => ({ x: [left, right], width, height, base, scale }),
+    [left, right, width, height, base, scale],
   );
 
   useLayoutEffect(() => {
@@ -122,14 +129,14 @@ export function Plot1D({
         context.restore();
       });
       context.strokeStyle = colours.sea;
-      drawTrace(context, data.values, axis, place.x, { width, height }, scale, depth);
+      if (data.x) drawPoints(context, data, place.x, width, height, scale, base);
+      else drawTrace(context, data.values, axis, place.x, { width, height }, scale, height - base);
     });
     return () => cancelAnimationFrame(frame);
   });
 
   const set = (next: Span, remember: boolean) => look(viewKey, { x: limited(next, frame), y: null }, remember);
-  const top = (px: number, reach: number) =>
-    nearestTop(data.values, axis, fromPixel(x, width, px), Math.abs(x[1] - x[0]) * (reach / width));
+  const top = (px: number, reach: number) => topNear(data, fromPixel(x, width, px), reachOf(x, width, reach));
   const ask = (signal: Peak | Range, at: number, px: number, py = 60) => {
     const atom = chosenAtom();
     if (atom) {
@@ -157,7 +164,7 @@ export function Plot1D({
         if (zoom) set(next, true);
         else if (tool === "peak") {
           // The lower edge of the box is the threshold, as in other programs.
-          const value = (place.base - Math.max(a[1], b[1])) / scale - data.offset;
+          const value = (place.base - (data.down ? Math.min(a[1], b[1]) : Math.max(a[1], b[1]))) / scale - data.offset;
           const snr = Math.max(3, Math.abs(value) / (data.noise || 1));
           void attempt(run("peaks.pick", { spectrum: id, min_snr: snr, region: [[next[0], next[1]]] }));
         } else if (tool === "integral" || tool === "multiplet") {
@@ -176,7 +183,15 @@ export function Plot1D({
           askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
         }
         if (tool === "peak")
-          void attempt(run("peaks.add", { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }));
+          // Outside NMR signals may lie much closer than the core would look: what is seen here decides.
+          void attempt(
+            run(
+              "peaks.add",
+              nmr || event.shiftKey
+                ? { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }
+                : { spectrum: id, at: [top(px, 8)], snap: false },
+            ),
+          );
       },
       measure: (a, b) => setStretch([a, b]),
       move: px => moveCursor(axis.nucleus ? { [axis.nucleus]: fromPixel(x, width, px) } : {}),
@@ -213,7 +228,8 @@ export function Plot1D({
       Delete: () => void removeChosen(id),
       Backspace: () => void removeChosen(id),
       Enter: () => {
-        if (tool === "peak") void pickSignals(id, useMarking.getState().threshold[id] ?? USUAL_THRESHOLD);
+        if (tool === "peak")
+          void pickSignals(id, useMarking.getState().threshold[id] ?? usualThreshold(data, USUAL_THRESHOLD));
       },
       ContextMenu: () => {
         const { peaks: ids } = chosenIn(id);
@@ -243,7 +259,7 @@ export function Plot1D({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a spectrum is operated with the keyboard
         tabIndex={0}
         role="application"
-        aria-label={`${spectrum.label}, ${ppm(x[0], 1)} – ${ppm(x[1], 1)} ${axis.unit}`}
+        aria-label={`${spectrum.label}, ${ppm(x[0], 1)} – ${ppm(x[1], 1)} ${axisName(null, axis.unit)}`}
         onKeyDown={onKeyDown}
         {...pointer}
       >
@@ -281,7 +297,8 @@ export function Plot1D({
             id={id}
             data={data}
             place={place}
-            digits={axis.nucleus === "1H" ? 2 : 1}
+            digits={digits}
+            size={size}
             movable={tool === "peak"}
             onPick={
               tool === "assign"

@@ -202,7 +202,10 @@ function ByHand({ input, edit }: { input: InputByHand; edit: () => void }) {
         <CopyAndSave text={input.text} combination={0} canSave />
         <Button onPress={edit}>{t("input.edit")}</Button>
       </div>
-      <pre className="lsd-text selectable">{input.text}</pre>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrolled with the arrow keys */}
+      <pre className="lsd-text selectable" role="region" aria-label={t("input.text")} tabIndex={0}>
+        {input.text}
+      </pre>
       <StartSearch label={t("input.run")} byHand />
     </>
   );

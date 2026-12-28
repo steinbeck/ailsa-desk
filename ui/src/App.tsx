@@ -1,4 +1,6 @@
 import { I18nProvider, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { GuideOrAi } from "./ai/AiBar";
+import { AiStartWindow } from "./ai/StartWindow";
 import { AboutWindow } from "./around/About";
 import { ActionSearch } from "./around/ActionSearch";
 import { DiagnosticsWindow } from "./around/Diagnostics";
@@ -9,6 +11,7 @@ import { ConditionsWindow } from "./conditions/ConditionsWindow";
 import { useFollowConditions } from "./conditions/data";
 import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
+import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
 import { useMenuAndKeys } from "./core/menu";
@@ -16,7 +19,7 @@ import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
-import { goTo, useStage, type View } from "./core/stage";
+import { goTo, openDialog, useStage, type View } from "./core/stage";
 import { shell } from "./core/transport";
 import { articleFor } from "./help/articles";
 import { Help } from "./help/Help";
@@ -26,6 +29,7 @@ import { LookupWindow } from "./lookup/Lookup";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
+import { Hints } from "./panels/Hints";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
@@ -36,7 +40,10 @@ import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
+
 import { Tour } from "./tour/Tour";
+
+import { FormulaDialog } from "./workbench/FormulaDialog";
 
 export function App() {
   const t = useT();
@@ -67,11 +74,13 @@ export function App() {
       <Help />
       <LookupWindow />
       <ActionSearch />
+      <FormulaDialog />
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
       <ConcludeWindow />
       <ConditionsWindow />
+      <AiStartWindow />
     </I18nProvider>
   );
 }
@@ -104,6 +113,7 @@ function Workplace() {
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
         <Safe>
           <AtomsPanel />
+          <Hints />
         </Safe>
         <Splitter side="left" />
       </aside>
@@ -210,7 +220,8 @@ function TopBar() {
       >
         <Icon name="redo" />
       </Button>
-      <Guide goTo={goTo} />
+      <GuideOrAi guide={<Guide goTo={goTo} />} />
+      <AiButton />
       <SaveState />
       <span className="bar-end">
         <SideButton side="left" />
@@ -234,6 +245,19 @@ function TopBar() {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Offers a run while none is going on. */
+function AiButton() {
+  const t = useT();
+  const run = useRun();
+  const ready = useProject(s => s.entities.size > 0);
+  if (!ready || (run && isLive(run))) return null;
+  return (
+    <Button look="quiet" small hint={t("ai.open")} onPress={() => openDialog("ai")}>
+      {t("ai.short")}
+    </Button>
   );
 }
 
