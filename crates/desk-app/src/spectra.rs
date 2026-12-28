@@ -278,6 +278,7 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
             },
         }
     }
+    join_raw_and_processed(&mut groups);
     let mut incoming = Vec::new();
     for (_, finds) in groups {
         match take_in(&source, finds) {
@@ -372,6 +373,53 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
     })
 }
 
+/// `HMBC.dx` and `HMBC_fid.dx` are one measurement exported twice: once processed, once as raw data.
+fn join_raw_and_processed(groups: &mut Vec<(String, Vec<Find>)>) {
+    let stem = |find: &Find| -> Option<String> {
+        let path = find.path.to_lowercase();
+        let (stem, _) = path.rsplit_once('.')?;
+        let end = ["_fid", "-fid", " fid", ".fid", "_raw", "-raw"].iter().find_map(|e| stem.strip_suffix(e));
+        Some(end.unwrap_or(stem).to_owned())
+    };
+    let single = |finds: &[Find], domain: Domain| {
+        matches!(finds, [one] if one.domain == domain).then(|| finds.first().and_then(stem)).flatten()
+    };
+    let mut at = 0;
+    while at < groups.len() {
+        let partner = single(&groups[at].1, Domain::Time).and_then(|name| {
+            let raw = groups[at].1.first()?;
+            groups.iter().position(|(_, other)| {
+                single(other, Domain::Frequency).as_ref() == Some(&name)
+                    && other.first().is_some_and(|o| {
+                        o.format == raw.format
+                            && o.dimensions == raw.dimensions
+                            && o.experiment.kind == raw.experiment.kind
+                    })
+            })
+        });
+        if let Some(partner) = partner {
+            let (_, raw) = groups.remove(at);
+            let partner = if partner > at { partner - 1 } else { partner };
+            groups[partner].1.extend(raw);
+        } else {
+            at += 1;
+        }
+    }
+}
+
+/// Beside the spectra, spectrometers keep displays of their own: a single row taken during a 2D measurement, profiles of
+/// the shim. They have fewer dimensions than the measurement or a scale no nucleus has.
+fn is_a_display(data: &Dataset, dimensions: usize) -> bool {
+    data.axes.len() < dimensions
+        || data.axes.iter().any(|a| {
+            #[allow(clippy::cast_precision_loss)]
+            let last = a.value(a.size.saturating_sub(1) as f64);
+            a.unit == spectro_io::data::Unit::Ppm
+                && matches!(a.nucleus.as_deref(), Some("1H" | "13C" | "15N" | "19F" | "31P"))
+                && (a.first.abs() > 1000.0 || last.abs() > 1000.0)
+        })
+}
+
 /// Reads all versions of a measurement and decides which one is shown first: the one the spectroscopist saw.
 fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread> {
     finds.sort_by_key(|f| f.domain == Domain::Time);
@@ -387,6 +435,12 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
                 problem = Some(Unread { path: e.path, what: e.message });
             }
         }
+    }
+    let dimensions = read.iter().map(|(_, d)| d.axes.len()).max().unwrap_or(0);
+    let before = read.len();
+    read.retain(|(_, data)| !is_a_display(data, dimensions));
+    if read.is_empty() && before > 0 {
+        return Err(Unread { path: String::new(), what: "a display of the spectrometer, not a spectrum".into() });
     }
     let Some((_, first)) = read.first() else {
         return Err(
@@ -576,4 +630,56 @@ impl App {
 /// For messages in both languages.
 pub fn name_of(spectrum: &Spectrum) -> Text {
     Text::new(spectrum.label.clone(), spectrum.label.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use spectro_io::data::{Axis, Block, Unit};
+    use spectro_io::experiment::{Experiment, ExperimentKind};
+
+    fn find(path: &str, domain: Domain, kind: ExperimentKind) -> Find {
+        Find {
+            format: spectro_io::Format::JcampDx,
+            path: path.into(),
+            part: String::new(),
+            group: path.into(),
+            domain,
+            dimensions: 2,
+            experiment: Experiment { kind, ..Experiment::unknown() },
+            status: FindStatus::Readable,
+        }
+    }
+
+    #[test]
+    fn raw_and_processed_exports_of_a_measurement_are_one_spectrum() {
+        let list = [
+            find("HMBC.dx", Domain::Frequency, ExperimentKind::Hmbc),
+            find("HMBC_fid.dx", Domain::Time, ExperimentKind::Hmbc),
+            find("COSY_fid.dx", Domain::Time, ExperimentKind::Cosy),
+            find("HSQC.dx", Domain::Frequency, ExperimentKind::Hsqc),
+            find("other/HSQC_fid.dx", Domain::Time, ExperimentKind::Hsqc),
+        ];
+        let mut groups: Vec<(String, Vec<Find>)> = list.into_iter().map(|f| (f.group.clone(), vec![f])).collect();
+        join_raw_and_processed(&mut groups);
+        let sizes: Vec<(String, usize)> = groups.iter().map(|(g, f)| (g.clone(), f.len())).collect();
+        assert_eq!(
+            sizes,
+            [("HMBC.dx".into(), 2), ("COSY_fid.dx".into(), 1), ("HSQC.dx".into(), 1), ("other/HSQC_fid.dx".into(), 1)]
+        );
+    }
+
+    #[test]
+    fn displays_of_the_spectrometer_are_no_spectra() {
+        let axis = |first: f64, step: f64| {
+            let mut axis = Axis::new(4, Domain::Frequency, Unit::Ppm, first, step);
+            axis.nucleus = Some("1H".into());
+            axis
+        };
+        let data = |axes: Vec<Axis>| Dataset::new(axes, Block::real(vec![0.0; 4]), Experiment::unknown());
+        assert!(!is_a_display(&data(vec![axis(12.0, -4.0)]), 1));
+        // One row taken while the 2D measurement was running, and a profile of the shim.
+        assert!(is_a_display(&data(vec![axis(12.0, -4.0)]), 2));
+        assert!(is_a_display(&data(vec![axis(12_498.9, -8_300.0)]), 1));
+    }
 }
