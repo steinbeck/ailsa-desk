@@ -13,5 +13,5 @@ pub use crate::engine::{Input, Line};
 pub use by_hand::{ByHand, ByHandError, Reach, reaches};
 pub use fragment::read_fragment;
 pub use input::write;
-pub use output::{Report, read_report, read_solutions};
+pub use output::{Report, blamed, read_report, read_solutions};
 pub use run::Lsd;

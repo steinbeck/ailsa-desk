@@ -11,6 +11,14 @@ export type Needs = { recipient: string, address: string, kinds: Array<DataKind>
  */
 here: boolean, 
 /**
- * A person has agreed in this project, or does not have to.
+ * The person has agreed in this project, or does not have to.
  */
-agreed: boolean, text: Text, };
+agreed: boolean, 
+/**
+ * Somebody agreed to the same in this project before, but not here. Said when the person is asked.
+ */
+elsewhere: Text | null, 
+/**
+ * What the program on the way adds by itself. The app cannot take it out, so it says it.
+ */
+adds: Text | null, text: Text, };

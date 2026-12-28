@@ -316,12 +316,10 @@ impl Tools for Tied {
 
 /// Puts the wish of an AI to change what a person decided to that person.
 fn ask_person() -> AskPerson {
-    Arc::new(|command: &Command, text: &Text, call: &Call| {
-        match call.wish(Wish { command: command.clone(), text: text.clone() }) {
-            Some(Verdict::Agreed) => Answer::Yes,
-            Some(Verdict::Declined(remark)) => Answer::No(remark),
-            None => Answer::Nobody,
-        }
+    Arc::new(|wish: Wish, call: &Call| match call.wish(wish) {
+        Some(Verdict::Agreed) => Answer::Yes,
+        Some(Verdict::Declined(remark)) => Answer::No(remark),
+        None => Answer::Nobody,
     })
 }
 
@@ -442,7 +440,7 @@ impl Ready {
         }
         let to = service.destination(&model);
         // Said before the key is taken out of its store, which may ask the person for permission.
-        consent::require(&*app.state()?, &to)?;
+        consent::require(app, &*app.state()?, &to)?;
         let effort = effort.or_else(|| service.effort.clone()).filter(|e| !e.trim().is_empty());
         let provider = services::provider(app, id, &service)?;
         Ok(Self { service_id: id.to_owned(), service, to, provider, model, effort })
@@ -525,16 +523,12 @@ impl App {
     ) -> Result<Id, Refusal> {
         let Strategy { version, text } = strategy;
         let usual = self.settings.now().ai.limits;
-        let limits = limits.unwrap_or(Limits {
-            // Where the price is unknown, a limit on money would only keep the run from starting.
-            usd: usual.usd.filter(|_| ready.provider.knows_price(&ready.model)),
-            ..usual
-        });
+        let limits = limits.unwrap_or_else(|| ready.service.limits(&ready.model, usual));
         limits.check()?;
         let to = ready.to.clone();
         let mut going = None;
         self.change(|desk| {
-            consent::require(desk.state(), &to)?;
+            consent::require(self, desk.state(), &to)?;
             let id = desk.next_id(Kind::AiRun);
             let now = desk.journal().last_step();
             let new = Arc::new(Going {
@@ -618,10 +612,22 @@ impl App {
             tokens: before.limit_tokens,
         });
         limits.check()?;
+        let used = &before.usage;
+        let over = limits.tokens.is_some_and(|most| used.counted() >= most)
+            || limits.usd.is_some_and(|most| used.cost_usd.is_some_and(|usd| usd >= most));
+        if over {
+            return Err(Refusal {
+                code: "limit".into(),
+                text: text!(
+                    "The limit of this run is used up. Raise it to go on.",
+                    "Die Grenze dieses Laufs ist verbraucht. Bitte erhöhe sie, um weiterzumachen."
+                ),
+            });
+        }
         let to = ready.to.clone();
         let mut found = None;
         self.change(|desk| {
-            consent::require(desk.state(), &to)?;
+            consent::require(self, desk.state(), &to)?;
             let run = desk.state().get::<AiRun>(&id).cloned().ok_or_else(|| Refusal::not_found(&id))?;
             let new = Arc::new(Going {
                 id: id.clone(),
@@ -792,7 +798,7 @@ impl App {
         }
         let Ok(state) = self.state() else { return };
         for g in going {
-            if !consent::may_send(&state, &g.to)
+            if !consent::may_send(self, &state, &g.to)
                 && let Some(run) = g.run()
             {
                 run.stop();

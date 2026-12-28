@@ -15,6 +15,7 @@ import type { Live } from "../generated/Live";
 import type { NeighbourRule } from "../generated/NeighbourRule";
 import type { Peak } from "../generated/Peak";
 import type { Range } from "../generated/Range";
+import type { Review } from "../generated/Review";
 import type { Sample } from "../generated/Sample";
 import type { Saved } from "../generated/Saved";
 import type { SearchSettings } from "../generated/SearchSettings";
@@ -163,6 +164,7 @@ interface ByKind {
   link: Link;
   outcome: Conclusion;
   ai_run: AiRun;
+  review: Review;
   bond: Bond;
   rule: NeighbourRule;
   fragment: Fragment;

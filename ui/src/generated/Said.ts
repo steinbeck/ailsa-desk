@@ -3,6 +3,7 @@ import type { AiState } from "./AiState";
 import type { ImageRef } from "./ImageRef";
 import type { Speaker } from "./Speaker";
 import type { Usage } from "./Usage";
+import type { Wish } from "./Wish";
 
 /**
  * A line of a transcript with its number.
@@ -19,4 +20,8 @@ system: string, tools: Array<string>,
 /**
  * Fingerprint of everything that precedes the messages in a request.
  */
-prefix: string, resumed: boolean, } | { "line": "session", id: string, } | { "line": "said", by: Speaker, text: string, } | { "line": "text", text: string, } | { "line": "thought", text: string, } | { "line": "call", call: string, tool: string, input: unknown, } | { "line": "result", call: string, text: string, images?: Array<ImageRef>, is_error: boolean, } | { "line": "question", text: string, } | { "line": "answer", text: string, } | { "line": "message", raw: string, } | { "line": "usage", usage: Usage, } | { "line": "retry", attempt: number, why: string, } | { "line": "notice", text: string, } | { "line": "state", state: AiState, });
+prefix: string, resumed: boolean, } | { "line": "said", by: Speaker, text: string, } | { "line": "text", text: string, } | { "line": "thought", text: string, } | { "line": "call", call: string, tool: string, input: unknown, } | { "line": "result", call: string, text: string, images?: Array<ImageRef>, is_error: boolean, } | { "line": "question", text: string, 
+/**
+ * Set if it was about a decision of a person.
+ */
+wish?: Wish | null, } | { "line": "answer", text: string, } | { "line": "message", raw: string, } | { "line": "usage", usage: Usage, } | { "line": "retry", attempt: number, why: string, } | { "line": "notice", text: string, } | { "line": "state", state: AiState, });

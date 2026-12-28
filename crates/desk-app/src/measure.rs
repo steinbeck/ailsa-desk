@@ -86,7 +86,7 @@ pub fn find(
         )));
     }
     let state = app.state()?;
-    let solvent = spectrum.solvent.clone().or_else(|| state.sample().solvent);
+    let solvent = solvents::solvent_of(&spectrum, &state);
     let with = format!("S/N ≥ {min_snr}");
     let found: Vec<Peak> = if !marks::is_nmr(&loaded.data) {
         let range = region.and_then(|r| r.first()).map(|[a, b]| (*a, *b));
@@ -127,7 +127,7 @@ pub fn find(
             .map(|p| {
                 let by_pattern = multiplets.iter().find(|m| (m.middle - p.position).abs() <= m.half_width);
                 let solvent = match by_pattern {
-                    Some(m) => solvent.clone().map(|name| (name, m.usual)),
+                    Some(m) => Some((m.of.to_owned(), m.usual)),
                     // where the pattern was found elsewhere, its usual place is free for the substance
                     None => solvent_signal(solvent.as_deref(), nucleus.as_deref(), p.position)
                         .filter(|(_, at)| !multiplets.iter().any(|m| m.usual == *at)),
@@ -495,7 +495,7 @@ pub fn ranges_detect(
     let state = app.state()?;
     let sample = state.sample();
     let hydrogens = case_engine::formula::Formula::parse(&sample.formula).ok().map(|f| f.count("H"));
-    let solvent = spectrum.solvent.clone().or(sample.solvent);
+    let solvent = solvents::solvent_of(&spectrum, &state);
     let found = stretches(&spectrum, &loaded, solvent.as_deref(), min_snr, hydrogens)?;
     app.change(|desk| {
         desk.record(actor, Command::RangesDetect { spectrum: id.clone(), min_snr }, why, |tx| {
