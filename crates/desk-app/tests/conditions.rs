@@ -7,11 +7,14 @@ use common::{Session, session};
 use desk_app::checks::CheckKind;
 use desk_app::conditions::{Conditions, Effect, EngineInput, InputByHand};
 use desk_app::engines::{EngineInfo, Isomers};
+use desk_app::fragments::{Block, Sketch};
 use desk_app::rpc::{Reply, handle};
 use desk_app::search::{CANDIDATES, LiveState, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
-use desk_core::model::{Actor, AtomSet, Count, EngineRun, Hybrid, Id, LinkKind, LinkStatus, RunState, SearchOutcome};
+use desk_core::model::{
+    Actor, AtomSet, Count, EngineRun, FragmentUse, Hybrid, Id, LinkKind, LinkStatus, RunState, SearchOutcome,
+};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -298,4 +301,172 @@ fn a_saved_input_brings_its_files_and_replaces_nothing() {
     assert!(save("three").is_err());
     assert_eq!(std::fs::read_to_string(folder.join("ring3")).unwrap(), "mine");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "two");
+}
+
+/// SMILES of every candidate of a run, written by RDKit.
+fn smiles(s: &Session, run: &EngineRun) -> Vec<String> {
+    let list: Value = ask(s, "candidates", json!({ "run": run.id, "most": 200 })).unwrap();
+    list["items"].as_array().unwrap().iter().map(|c| c["smiles"].as_str().unwrap().to_owned()).collect()
+}
+
+/// How many of the structures contain a pattern, according to RDKit.
+fn with_pattern(s: &Session, smarts: &str, list: &[String]) -> usize {
+    let mols: Vec<Value> = list.iter().map(|s| json!({ "smiles": s })).collect();
+    let answer =
+        s.app.chem.call("mol.substructure", json!({ "smarts": smarts, "mols": mols }), Duration::from_secs(30));
+    answer.unwrap()["matches"].as_array().unwrap().iter().filter(|m| !m.as_array().unwrap().is_empty()).count()
+}
+
+/// With a fragment required and forbidden the structures fall into two halves, and RDKit agrees on which is which.
+#[test]
+fn required_and_forbidden_fragments_are_obeyed() {
+    if !has("AILSA_DESK_LSD") || std::env::var_os("AILSA_DESK_CHEM_RUNTIME").is_none() {
+        return;
+    }
+    let (s, _, bond) = worked();
+    s.run(Command::BondsRemove { bonds: vec![bond] }).unwrap();
+    let (whole, _) = search(&s);
+    assert_eq!(whole.structures, 45);
+    // RDKit writes four of them in two ways: double bonds in different places of a ring that it does not call aromatic.
+    let all = smiles(&s, &whole);
+    // Pattern as typed, the same for RDKit. An aromatic ring, bond orders, stated hydrogens, a ring of any atoms.
+    for (typed, smarts) in [
+        ("c1ccoc1", "c1ccoc1"),
+        ("CC(=O)C", "[#6]-,:[#6](=O)-,:[#6]"),
+        ("[CH3]CO", "[CH3]-[#6]-,:[#8]"),
+        ("*1~*~*1", "*1~*~*1"),
+        ("O=C1C~C~CO1", "O=[#6]1-,:[#6]~[#6]~[#6]-,:O1"),
+    ] {
+        let drawn: Sketch = ask(&s, "fragments.read", json!({ "text": typed })).unwrap();
+        let known = with_pattern(&s, smarts, &all);
+        let (name, mode) = (typed.to_owned(), FragmentUse::Required);
+        let fragment = one(&s, Command::FragmentsAdd { name, mode, atoms: drawn.atoms, bonds: drawn.bonds });
+        let (half, _) = search(&s);
+        let required = smiles(&s, &half);
+        assert_eq!((required.len(), with_pattern(&s, smarts, &required)), (known, known), "{typed}");
+        let turn = |mode| Command::FragmentsSet {
+            fragment: fragment.clone(),
+            name: None,
+            mode: Some(mode),
+            atoms: None,
+            bonds: None,
+        };
+        s.run(turn(FragmentUse::Forbidden)).unwrap();
+        let (rest, _) = search(&s);
+        let forbidden = smiles(&s, &rest);
+        assert_eq!((forbidden.len(), with_pattern(&s, smarts, &forbidden)), (all.len() - known, 0), "{typed}");
+        assert_eq!(half.structures + rest.structures, 45, "{typed}");
+        s.run(turn(FragmentUse::Off)).unwrap();
+        assert_eq!(search(&s).0.structures, 45, "{typed}");
+        s.run(Command::FragmentsRemove { fragments: vec![fragment] }).unwrap();
+        eprintln!("{typed}: {} of 45", half.structures);
+    }
+}
+
+#[test]
+fn an_atom_of_a_fragment_can_be_a_signal() {
+    if !has("AILSA_DESK_LSD") {
+        return;
+    }
+    let (s, atoms, bond) = worked();
+    s.run(Command::BondsRemove { bonds: vec![bond] }).unwrap();
+    // "199.95 ppm is a C=O", said as a fragment instead of a bond: the same ten structures.
+    let mut drawn: Sketch = ask(&s, "fragments.block", json!({ "key": "carbonyl" })).unwrap();
+    drawn.atoms[0].is = Some(atoms[0].clone());
+    let (name, mode) = ("C=O".into(), FragmentUse::Required);
+    s.run(Command::FragmentsAdd { name, mode, atoms: drawn.atoms, bonds: drawn.bonds }).unwrap();
+    assert_eq!(search(&s).0.structures, 10);
+}
+
+#[test]
+fn building_blocks_and_skeletons_are_at_hand() {
+    let s = session();
+    let blocks: Vec<Block> = ask(&s, "fragments.blocks", json!({})).unwrap();
+    let ours = blocks.iter().filter(|b| !b.key.contains('/')).count();
+    assert!(ours > 30 && blocks.iter().any(|b| b.key == "amide" && b.elements == ["N", "O"]));
+    assert!(ask::<Sketch>(&s, "fragments.block", json!({ "key": "../../secret" })).is_err());
+    assert!(ask::<Sketch>(&s, "fragments.block", json!({ "key": "MONOTERP/../../toc" })).is_err());
+    let nitro: Sketch = ask(&s, "fragments.read", json!({ "text": "C[N+](=O)[O-]" })).unwrap();
+    assert_eq!(nitro.ignored[0].de, "die Ladungen");
+    let refused = ask::<Sketch>(&s, "fragments.read", json!({ "text": "C[R1]" })).unwrap_err();
+    assert!(refused.text.de.contains("[R1]"), "{refused}");
+    if !has("AILSA_DESK_LSD") {
+        return;
+    }
+    // Every skeleton that comes with LSD can be read, and one of them is what its name says.
+    let skeletons: Vec<&Block> = blocks.iter().filter(|b| b.key.contains('/')).collect();
+    assert_eq!(skeletons.len(), 481);
+    for block in &skeletons {
+        let sketch = desk_app::fragments::block(&s.app, &block.key);
+        assert!(sketch.is_ok_and(|s| s.atoms.len() > 5 && s.bonds.len() + 1 >= s.atoms.len()), "{block:?}");
+    }
+    let bornane = skeletons.iter().find(|b| b.name.en == "Bornane").unwrap();
+    let bornane = desk_app::fragments::block(&s.app, &bornane.key).unwrap();
+    assert_eq!((bornane.atoms.len(), bornane.bonds.len()), (10, 11));
+}
+
+/// All isomers of some formulas without rings of three and four and without the cages Bredt's rule excludes, sorted by our
+/// own search for fragments and by RDKit. Two kinds are left out, because the difference is meant. RDKit lets a carbon with a C=C out of the ring take part
+/// and calls 2,3-dimethylidene-2,3-dihydrofuran a furan; and it finds benzene in bicyclo[2.2.2]octatriene cages.
+#[test]
+fn aromatic_rings_are_those_of_rdkit() {
+    if !has("AILSA_DESK_SURGE") || std::env::var_os("AILSA_DESK_CHEM_RUNTIME").is_none() {
+        return;
+    }
+    let patterns =
+        ["c1ccccc1", "c1ccoc1", "c1ccnc1", "c1ccncc1", "c1ccsc1", "C~c1ccccc1", "c1ccc2occc2c1", "O=c1cccc[nH]1"];
+    let (mut hits, mut compared) = ([0; 8], 0);
+    for (of, carbons, others) in [("C7H8O", 7, "O"), ("C5H5NO", 5, "NO"), ("C6H6S", 6, "S"), ("C8H6O", 8, "O")] {
+        let s = session();
+        formula(&s, of);
+        let open = |element: &str| {
+            let hybrid = vec![Hybrid::Sp, Hybrid::Sp2, Hybrid::Sp3];
+            let most = if element == "C" { 3 } else { 1 + u8::from(element == "N") };
+            atom(&s, element, None, (0..=most).collect(), hybrid);
+        };
+        (0..carbons).for_each(|_| open("C"));
+        others.chars().for_each(|c| open(&c.to_string()));
+        s.run(settings(
+            json!({ "engine": "surge", "max_solutions": 60_000, "forbidden_rings": [3, 4], "bredt": true }),
+        ))
+        .unwrap();
+        let (run, stored) = search(&s);
+        assert_eq!(run.outcome, SearchOutcome::Solutions, "{of}");
+        let all: Vec<_> = stored.candidates.iter().flat_map(|c| &c.assignments).collect();
+        let mols: Vec<Value> = all
+            .iter()
+            .map(|s| {
+                let atoms = s.nodes.iter().enumerate();
+                let atoms = atoms.map(|(i, n)| json!({ "id": i, "element": n.element, "h": n.hydrogens }));
+                let bonds = s.bonds.iter().map(|(a, b, o)| json!({ "a": a, "b": b, "order": o }));
+                json!({ "atoms": atoms.collect::<Vec<_>>(), "bonds": bonds.collect::<Vec<_>>() })
+            })
+            .collect();
+        let matched = |smarts: &str| -> Vec<bool> {
+            let params = json!({ "smarts": smarts, "mols": mols, "max_matches": 1 });
+            let answer = s.app.chem.call("mol.substructure", params, Duration::from_secs(50)).unwrap();
+            answer["matches"].as_array().unwrap().iter().map(|m| !m.as_array().unwrap().is_empty()).collect()
+        };
+        let (outside, cage) = (matched("c=C"), matched("*12~*~*~*(~*~*~1)~*~*~2"));
+        for (pattern, hits) in patterns.iter().zip(&mut hits) {
+            // `C` is any carbon here, in SMARTS only one outside aromatic rings.
+            let smarts = if *pattern == "C~c1ccccc1" { "[#6]~c1ccccc1" } else { pattern };
+            let read = case_engine::pattern::read(pattern).unwrap();
+            let fragment = case_engine::problem::FragmentSpec {
+                id: "f1".into(),
+                name: String::new(),
+                required: true,
+                atoms: read.atoms,
+                bonds: read.bonds,
+            };
+            let ours: Vec<bool> = all.iter().map(|s| s.contains(&fragment)).collect();
+            for (i, theirs) in matched(smarts).into_iter().enumerate().filter(|(i, _)| !outside[*i] && !cage[*i]) {
+                assert_eq!(ours[i], theirs, "{of} {pattern}: {:?}", all[i]);
+                compared += 1;
+                *hits += usize::from(theirs);
+            }
+        }
+    }
+    eprintln!("{compared} compared, found {hits:?}");
+    assert!(hits.iter().all(|h| *h > 0), "every pattern was found somewhere: {hits:?}");
 }

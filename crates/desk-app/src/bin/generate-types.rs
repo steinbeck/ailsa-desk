@@ -40,6 +40,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::conditions::EngineInput::export_all(&config)?;
     desk_app::engines::EngineInfo::export_all(&config)?;
     desk_app::engines::Isomers::export_all(&config)?;
+    desk_app::fragments::Sketch::export_all(&config)?;
+    desk_app::fragments::Block::export_all(&config)?;
     desk_app::picture::PictureWish::export_all(&config)?;
     desk_app::settings::Settings::export_all(&config)?;
     desk_app::preview::Suggestion::export_all(&config)?;

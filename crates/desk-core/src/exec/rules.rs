@@ -141,7 +141,7 @@ fn check_fragment(tx: &Transaction<'_>, atoms: &[FragmentAtom], bonds: &[Fragmen
     for bond in bonds {
         let (a, b) = (bond.a as usize, bond.b as usize);
         let pair = (a.min(b), a.max(b));
-        if a == b || a >= count || b >= count || bond.order > 3 || seen.contains(&pair) {
+        if a == b || a >= count || b >= count || bond.order > 4 || seen.contains(&pair) {
             return Err(Refusal::invalid(text!(
                 "The bonds of the fragment do not fit its atoms.",
                 "Die Bindungen des Fragments passen nicht zu seinen Atomen."
