@@ -3,7 +3,20 @@
 name: Packages
 
 on:
+  # A pull request only when it touches how the app is packed, installed or operated: machines with macOS are few, and the
+  # queue for them would hold up everybody. Whatever else breaks a package shows on main.
   pull_request:
+    paths:
+      - desktop/**
+      - e2e/**
+      - Cargo.lock
+      - ui/package-lock.json
+      - .github/workflows/package.yml
+      - .github/workflows/system.yml
+      - .github/workflows/e2e.yml
+      - .github/workflows/release.yml
+      - .github/workflows/engines.yml
+      - .github/workflows/python-runtime.yml
   push:
     branches: [main]
   workflow_call:
@@ -17,9 +30,10 @@ on:
 permissions:
   contents: read
 
+# Only the newest state of a branch counts, on main as well. A run started by hand or by a release is never cancelled.
 concurrency:
-  group: packages-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: packages-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 env:
   CARGO_TERM_COLOR: always

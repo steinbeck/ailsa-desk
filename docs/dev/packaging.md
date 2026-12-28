@@ -45,7 +45,8 @@ node stage.mjs --core ../target/release/ailsa-desk-core --engines engines-macos-
 npm run pack            # result in dist/
 ```
 
-`.github/workflows/package.yml` does this for all systems on every pull request. The core for Linux is built on Ubuntu 22.04,
+`.github/workflows/package.yml` does this for all systems: on `main` for the newest state, on a pull request when it touches packing,
+installing or the locked versions, and by hand (*Actions → Packages → Run workflow*) for any branch. The core for Linux is built on Ubuntu 22.04,
 so the packages need glibc 2.35 or later.
 
 **Signing.** Without certificates the Mac app carries an ad hoc signature: it runs, but the Finder warns after a download. With
