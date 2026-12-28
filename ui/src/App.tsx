@@ -5,6 +5,7 @@ import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
+import { UpdateNews, UpdateWindow } from "./around/Update";
 import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
 import { useFollowCandidates } from "./core/candidates";
@@ -63,6 +64,7 @@ export function App() {
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
+      <UpdateWindow />
       <ConcludeWindow />
     </I18nProvider>
   );
@@ -198,6 +200,7 @@ function TopBar() {
       <Guide goTo={goTo} />
       <SaveState />
       <span className="bar-end">
+        <UpdateNews />
         <SideButton side="left" />
         <SideButton side="right" />
       </span>

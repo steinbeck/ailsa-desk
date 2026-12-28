@@ -1,4 +1,5 @@
 import { Interrupted, RecentList } from "../around/RecentList";
+import { UpdateNews, UpdateQuestion } from "../around/Update";
 import { onDrop, openExample, openProject, openSpectra } from "../core/actions";
 import { request } from "../core/client";
 import { attempt, useNotice } from "../core/notice";
@@ -34,6 +35,8 @@ export function Start() {
           <span className="small soft">{t("start.exampleText")}</span>
         </p>
         <RecentList />
+        <UpdateQuestion />
+        <UpdateNews />
         {notice ? (
           <p role="alert" className="alarm">
             {notice}

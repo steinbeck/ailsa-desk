@@ -108,12 +108,12 @@ export const around = define({
     de: "Alles in dieser App geht ohne KI. Zugänge zu KI-Diensten lassen sich hier in einer späteren Fassung einrichten.",
   },
   "settings.updatesCheck": {
-    en: "Look for a new version at the start",
-    de: "Beim Start nach einer neuen Fassung sehen",
+    en: "Look for new versions",
+    de: "Nach neuen Fassungen sehen",
   },
   "settings.updatesHint": {
-    en: "Only the version number is requested. Nothing is installed before you agree.",
-    de: "Abgefragt wird nur die Versionsnummer. Installiert wird nichts, bevor Du zustimmst.",
+    en: "Once a day, at github.com. Nothing is loaded or installed before you agree.",
+    de: "Einmal am Tag, bei github.com. Geladen oder installiert wird nichts, bevor Du zustimmst.",
   },
 
   "keys.title": { en: "Keys", de: "Tasten" },
