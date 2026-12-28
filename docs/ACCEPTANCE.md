@@ -102,13 +102,13 @@ place. If it is missed, the causes are examined, and a second measurement uses n
 
 Every format the app promises is compared with an independent reader on real files, at least three laboratories each.
 
-**Evidence.** `tools/verify/compare_readers.py` on the whole collection, 2026-12-28 (`6e03d7a`), against nmrglue, the parameters of the vendor and
-the vendor's spectra:
+**Evidence.** `tools/verify/compare_readers.py` on the whole collection, 2026-12-28 (readers of `d1736db`), against nmrglue, the parameters of the
+vendor, the vendor's spectra and usual shifts:
 
 | Format | Data sets | Laboratories | Comparisons that agree | Not possible |
 |---|---:|---:|---:|---:|
-| Bruker, with the two exercises | 13 | 10 | 239 | 17 |
-| JCAMP-DX | 13 | 11 | 65 | 8 |
+| Bruker, with the two exercises | 13 | 10 | 238 | 18 |
+| JCAMP-DX | 13 | 11 | 77 | 7 |
 | JEOL | 7 | 6 | 73 | 7 |
 | Varian/Agilent | 5 | 4 | 42 | 13 |
 | NMRPipe | 6 | 4 | 20 | 3 |
@@ -117,8 +117,9 @@ the vendor's spectra:
 None disagreed. mzML: every point of 14,034 spectra from three instruments equals pyteomics, and NMReDATA: 136 published records against RDKit and
 an independent parser; both repeated by a reviewer. Own processing against vendors' spectra: [processing.md](dev/processing.md).
 
-**State: partly.** The reviewer found faults this comparison does not see, among them two kinds of JCAMP-DX file that are shown with a mirrored
-axis, and 2D spectra of some sizes that are not drawn. They are listed in [file-formats.md](file-formats.md#known-errors). nmrML comes from two
+**State: partly.** Of the 26 behaviours about opening files the reviewer passed 12. An earlier form of this comparison had missed that raw data
+of two makers were shown with a mirrored axis; the reviewer found it, `d1736db` mends it, and the comparison now covers it. Not mended yet are, among
+others, 2D spectra of some sizes that are not drawn: see [file-formats.md](file-formats.md#known-errors). nmrML comes from two
 laboratories instead of three; for UV/Vis no real file was found. What was never seen in a real file is listed in
 [#39](https://github.com/steinbeck/ailsa-desk/issues/39).
 

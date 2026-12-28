@@ -57,10 +57,8 @@ Documents of MestReC (`.mrc`) are neither read nor recognised.
 
 ## Known errors
 
-Found by reviewers on 2026-12-28 (commit `f800788`) and being mended. Until an entry is gone from this list, reckon with it.
+Found by a reviewer on 2026-12-28 (commit `f800788`) and being mended. Whoever mends one takes it off this list.
 
-- **Mirrored axis.** Raw data in JCAMP-DX that state `##$REVERSE= yes` are shown with left and right exchanged, without a remark. This
-  concerns Magritek Spinsolve (`nmr_fid.dx`), and Oxford Instruments, where the axis is ten times too wide as well.
 - **2D spectra that stay empty.** Processed 2D spectra whose number of points is not a power of two are read, but the window does not draw them
   and says that the graphics card refused them. This concerns JCAMP-DX exports of MestReNova and sections in NMRPipe files.
 - **Incomplete files look complete.** If a file ends early, the part that is there is shown; that something is missing stands only under
@@ -75,7 +73,8 @@ Found by reviewers on 2026-12-28 (commit `f800788`) and being mended. Until an e
 
 Every reader is compared with an independent one on real files of several laboratories: values with nmrglue, positions with an own
 reading of the parameters, raw data after a transform with the vendor's processed spectrum. Where a file comes without a processed
-spectrum the last comparison is not possible, and that is how the mirrored axes above went unnoticed. The figures are in
+spectrum the last comparison was not possible, and so a mirrored axis in raw data of two makers went unnoticed until a reviewer looked at the
+shifts; now the axis is held against the usual shifts of the substance as well. The figures are in
 [ACCEPTANCE.md](ACCEPTANCE.md#6-file-formats). The programs for that are in
 [`tools/verify`](../tools/verify), the files and their sources in [`testdata`](../testdata/README.md). Damaged and hostile files are
 part of the tests.
