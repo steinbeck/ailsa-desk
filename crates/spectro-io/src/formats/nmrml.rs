@@ -400,6 +400,11 @@ impl Document {
         let mut axis = time_axis(points, self.direct.width_hz, 1.0);
         self.direct.reference(&mut axis);
         axis.group_delay = self.group_delay;
+        if self.direct.width_hz.is_none() {
+            // No referencing could give it a scale in ppm.
+            remarks.push("the file does not state the spectral width; the axis counts points".into());
+            return axis;
+        }
         // A processed spectrum in the same file knows better where the axis lies.
         let same = |s: &&Spectrum| s.range.is_some_and(|(_, _, is_ppm)| is_ppm) && !s.multidimensional;
         if let (Some((first, last, _)), Some(width)) =

@@ -92,7 +92,7 @@ fn bruker_series_in_floating_point_numbers() {
     assert_eq!(data.experiment.kind, ExperimentKind::Other2d);
     assert_eq!(data.shape(), [10, 50]);
     // A series of delays has no second frequency.
-    assert_eq!((data.axes[0].unit, data.axes[0].encoding), (Unit::Points, None));
+    assert_eq!((data.axes[0].unit, data.axes[0].encoding), (Unit::Rows, None));
     let im = data.block.im.unwrap();
     assert_eq!((data.block.re[0], im[0]), (0.4375, 2.21875));
     assert_eq!((data.block.re[499], im[499]), (-6_240.671_875, -21_706.648_437_5));

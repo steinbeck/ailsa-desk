@@ -8,8 +8,16 @@ export type ImportReport = {
 /**
  * Known formats without a free reader: path and the program that wrote it.
  */
-recognised: Array<Unread>, damaged: Array<Unread>, 
+recognised: Array<Unread>, 
+/**
+ * What could not be read, with the reason.
+ */
+damaged: Array<Unread>, 
 /**
  * Files that belong to no spectrum.
  */
-ignored: number, };
+ignored: number, 
+/**
+ * Files and folders chosen together with this one that could not be opened.
+ */
+others: Array<Unread>, };

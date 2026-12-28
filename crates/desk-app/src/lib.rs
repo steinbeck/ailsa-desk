@@ -34,4 +34,5 @@ pub mod spectra;
 pub mod spectra_rpc;
 pub mod stability;
 pub mod wire;
+pub mod words;
 pub mod workspace;

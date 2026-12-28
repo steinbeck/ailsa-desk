@@ -21,7 +21,7 @@ mod record;
 mod table;
 
 use crate::bytes::{check_points, file_name, join, parent, text};
-use crate::classify::{Clues, classify, nucleus, nucleus_at, proton_mhz};
+use crate::classify::{Clues, Indirect, Verdict, classify, nucleus, nucleus_at, proton_mhz};
 use crate::data::{Axis, Block as Values, Dataset, Domain, Encoding2D, Unit};
 use crate::error::{Error, ErrorKind, Result};
 use crate::experiment::{Experiment, ExperimentKind};
@@ -54,7 +54,7 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
     let number = find.part.strip_prefix("block ").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
     let spectrum = &number
         .checked_sub(1)
-        .and_then(|n| spectra(&content).nth(n))
+        .and_then(|n| spectra(&find.path, &content).nth(n))
         .ok_or_else(|| no_spectrum(&find.path, &content))?;
     let decimal_comma = spectrum.block.has_decimal_comma();
     Reader { source, path: &find.path, spectrum, decimal_comma, remarks: Vec::new() }.read()
@@ -91,6 +91,8 @@ struct Spectrum<'a> {
     technique: Technique,
     dimensions: u8,
     is_fid: bool,
+    /// The file says infrared, its name or title Raman.
+    renamed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,8 +115,24 @@ enum Technique {
     Other,
 }
 
-fn spectra(content: &str) -> impl Iterator<Item = Spectrum<'_>> {
-    record::blocks(content).into_iter().filter_map(Spectrum::new)
+fn spectra<'a>(path: &str, content: &'a str) -> impl Iterator<Item = Spectrum<'a>> {
+    let named = says_raman(file_name(path));
+    record::blocks(content).into_iter().filter_map(Spectrum::new).map(move |mut spectrum| {
+        let titled = || spectrum.block.text("TITLE").is_some_and(|title| says_raman(&title));
+        if spectrum.technique == Technique::Infrared && (named || titled()) {
+            spectrum.technique = Technique::Raman;
+            spectrum.renamed = true;
+        }
+        spectrum
+    })
+}
+
+/// Programs for infrared spectrometers with a Raman module export both as infrared spectra; the person who saved the file
+/// knew better.
+fn says_raman(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    let mut words = name.split(|c: char| !c.is_ascii_alphanumeric());
+    words.clone().any(|w| w == "raman") && !words.any(|w| matches!(w, "ir" | "ftir" | "infrared" | "atr"))
 }
 
 impl<'a> Spectrum<'a> {
@@ -147,7 +165,7 @@ impl<'a> Spectrum<'a> {
             None => 1,
         };
         let is_fid = kind.contains("FID");
-        Some(Self { block, form, technique, dimensions, is_fid })
+        Some(Self { block, form, technique, dimensions, is_fid, renamed: false })
     }
 
     fn is_peak_list(&self) -> bool {
@@ -203,26 +221,39 @@ impl<'a> Spectrum<'a> {
             Technique::Infrared => by_type(ExperimentKind::Infrared),
             Technique::UvVis => by_type(ExperimentKind::UvVis),
             Technique::Mass => by_type(ExperimentKind::MassSpectrum),
-            Technique::Raman | Technique::Other => by_type(ExperimentKind::Unknown),
+            Technique::Raman if self.renamed => {
+                (ExperimentKind::Raman, format!("name or title of the file, which itself says {kind}"))
+            }
+            Technique::Raman => by_type(ExperimentKind::Raman),
+            Technique::Other => by_type(ExperimentKind::Unknown),
         };
         experiment.kind = of;
         experiment.basis = basis;
         experiment
     }
 
-    fn describe_nmr(&self, experiment: &mut Experiment) {
-        let block = &self.block;
-        let sequence = block.first(".PULSESEQUENCE").or_else(|| block.first("$PULPROG"));
+    fn sequence(&self) -> Option<String> {
+        self.block.first(".PULSESEQUENCE").or_else(|| self.block.first("$PULPROG"))
+    }
+
+    fn verdict(&self) -> Verdict {
+        let sequence = self.sequence();
         let (direct, indirect) = self.nuclei();
-        let pulse = |n| block.raw("$P").and_then(|raw| bruker::array_element(raw, n)).filter(|p| *p > 0.0);
-        let verdict = classify(&Clues {
+        let pulse = |n| self.block.raw("$P").and_then(|raw| bruker::array_element(raw, n)).filter(|p| *p > 0.0);
+        classify(&Clues {
             sequence: sequence.as_deref().unwrap_or(""),
             description: "",
             direct: direct.as_deref(),
             indirect: indirect.as_deref(),
             dimensions: self.dimensions,
             dept_angle: pulse(0).zip(pulse(3)).map(|(p0, p3)| 90.0 * p0 / p3),
-        });
+        })
+    }
+
+    fn describe_nmr(&self, experiment: &mut Experiment) {
+        let block = &self.block;
+        let sequence = self.sequence();
+        let verdict = self.verdict();
         experiment.kind = verdict.kind;
         experiment.basis = verdict.basis;
         if self.is_peak_list() {
@@ -243,7 +274,7 @@ impl<'a> Spectrum<'a> {
 }
 
 fn describe_all(path: &str, content: &str) -> Vec<Find> {
-    let spectra: Vec<_> = spectra(content).collect();
+    let spectra: Vec<_> = spectra(path, content).collect();
     if spectra.is_empty() {
         // A file of its own kind that holds only structures or assignments is no spectrum and no error.
         let other =
@@ -833,8 +864,45 @@ impl<'a> Reader<'a> {
         )?;
         let axis = self.axis(grid, self.entry("UNITS", &direct), columns, im.is_some())?;
         let positions: Vec<f64> = pages.iter().filter(|p| !p.imaginary).filter_map(|p| p.position).collect();
-        let other = self.indirect_axis(rows, &positions, self.entry("UNITS", &indirect))?;
+        let unit = self.entry("UNITS", &indirect);
+        let other = if self.is_series(&positions, unit.as_deref()) {
+            self.series_axis(rows, &positions, unit.as_deref())
+        } else {
+            self.indirect_axis(rows, &positions, unit)?
+        };
         Ok(Dataset::new(vec![other, axis], Values { re, im }, self.spectrum.experiment()))
+    }
+
+    /// Whether the rows are single spectra after different delays or with different gradients: the sequence says so, or it says
+    /// nothing and the delays do not grow evenly, which no transform can use.
+    fn is_series(&self, positions: &[f64], unit: Option<&str>) -> bool {
+        let verdict = self.spectrum.verdict();
+        if verdict.indirect == Indirect::Series {
+            return true;
+        }
+        let is_time = matches!(unit.and_then(axis::quantity), Some((Quantity::Time, _)));
+        let (Some(first), Some(last)) = (positions.first(), positions.last()) else { return false };
+        #[allow(clippy::cast_precision_loss)]
+        let step = (last - first) / positions.len().saturating_sub(1).max(1) as f64;
+        #[allow(clippy::cast_precision_loss)]
+        let even = |(i, p): (usize, &f64)| (p - (first + i as f64 * step)).abs() <= 0.25 * step.abs();
+        is_time
+            && verdict.kind == ExperimentKind::Other2d
+            && !self.spectrum.experiment().non_uniform
+            && !positions.iter().enumerate().all(even)
+    }
+
+    fn series_axis(&mut self, rows: usize, positions: &[f64], unit: Option<&str>) -> Axis {
+        let least = positions.iter().copied().fold(f64::INFINITY, f64::min);
+        let most = positions.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        self.remarks.push(match unit.and_then(axis::quantity) {
+            Some((Quantity::Time, factor)) if positions.len() == rows && least < most => {
+                let (least, most) = (least * factor, most * factor);
+                format!("a series of {rows} one-dimensional spectra with delays from {least} to {most} s")
+            }
+            _ => format!("a series of {rows} one-dimensional spectra"),
+        });
+        Axis::rows(rows)
     }
 
     #[allow(clippy::cast_precision_loss)]

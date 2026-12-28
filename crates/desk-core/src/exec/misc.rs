@@ -175,6 +175,7 @@ pub fn kind_name(kind: SpectrumKind) -> &'static str {
         SpectrumKind::Other2d => "2D",
         SpectrumKind::MassSpectrum => "MS",
         SpectrumKind::Infrared => "IR",
+        SpectrumKind::Raman => "Raman",
         SpectrumKind::UvVis => "UV/Vis",
         SpectrumKind::Unknown => "?",
     }

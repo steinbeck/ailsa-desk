@@ -110,6 +110,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     types.add::<desk_app::masses::Formulas>()?;
     types.add::<desk_app::hints::Hint>()?;
     types.add::<desk_app::spectra::ImportReport>()?;
+    types.add::<desk_app::spectra::SpectrumWords>()?;
     let commands: Vec<_> = Command::ALL
         .iter()
         .map(|(name, text, spec)| {

@@ -24,6 +24,8 @@ pub enum Unit {
     /// Mass-to-charge ratio.
     MassToCharge,
     Points,
+    /// Number of a single spectrum in a series, from 1: different delays, gradients or times, not a second frequency.
+    Rows,
 }
 
 /// How the indirect dimension of raw 2D data encodes sign discrimination.
@@ -107,6 +109,11 @@ impl Axis {
             encoding: None,
             sampling: None,
         }
+    }
+
+    /// The slow dimension of a series of single spectra, or of increments that are not to be transformed.
+    pub fn rows(size: usize) -> Self {
+        Self::new(size, Domain::Time, Unit::Rows, 1.0, 1.0)
     }
 
     pub fn value(&self, index: f64) -> f64 {

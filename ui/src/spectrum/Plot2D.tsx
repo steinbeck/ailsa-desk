@@ -238,7 +238,7 @@ export function Plot2D({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a spectrum is operated with the keyboard
         tabIndex={0}
         role="application"
-        aria-label={`${spectrum.label}, ${axisName(yAxis.nucleus, "ppm")} ${ppm(y[0], 1)} – ${ppm(y[1], 1)}, ${axisName(xAxis.nucleus, "ppm")} ${ppm(x[0])} – ${ppm(x[1])}`}
+        aria-label={`${spectrum.label}, ${axisName(yAxis.nucleus, yAxis.unit)} ${ppm(y[0], 1)} – ${ppm(y[1], 1)}, ${axisName(xAxis.nucleus, xAxis.unit)} ${ppm(x[0])} – ${ppm(x[1])}`}
         onKeyDown={onKeyDown}
         {...pointer}
       >
@@ -295,10 +295,10 @@ export function Plot2D({
         <AssignHere spectrum={spectrum} />
       </div>
       <div className="plot-right">
-        <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, "ppm")} />
+        <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, yAxis.unit)} />
       </div>
       <div className="plot-bottom">
-        <AxisLine span={x} length={width} side="bottom" name={axisName(xAxis.nucleus, "ppm")} />
+        <AxisLine span={x} length={width} side="bottom" name={axisName(xAxis.nucleus, xAxis.unit)} />
       </div>
     </div>
   );

@@ -19,8 +19,9 @@ use crate::recipe::Recipe;
 use crate::stats::median;
 use crate::transform::C64;
 use rayon::prelude::*;
+use rustfft::num_complex::Complex;
 use serde::{Deserialize, Serialize};
-use spectro_io::{Axis, ExperimentKind};
+use spectro_io::{Axis, ExperimentKind, Unit};
 
 /// Phase of one dimension, for a pivot of 0 (high-ppm edge).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -292,6 +293,17 @@ pub fn find(spectrum: &Unphased, recipe: &Recipe) -> Result<AutoPhase> {
             }
             one(line, spectrum)
         }
+        Parts::Two { points, .. } if spectrum.axes()[0].unit == Unit::Rows && !recipe.dims[1].magnitude => {
+            // Every row was recorded in the same way; the strongest one tells the phase of all.
+            let rows = spectrum.axes()[0].size;
+            let value = |p: &[Complex<f32>; 2]| C64::new(f64::from(p[0].re), f64::from(p[0].im));
+            let line = |row: usize| points.iter().skip(row).step_by(rows).map(value).collect::<Vec<C64>>();
+            let strength = |row: usize| points.iter().skip(row).step_by(rows).map(|p| value(p).norm_sqr()).sum::<f64>();
+            let strongest = (0..rows).max_by(|a, b| strength(*a).total_cmp(&strength(*b))).unwrap_or(0);
+            let mut found = one(&line(strongest), spectrum)?;
+            found.dims.insert(0, still());
+            Ok(found)
+        }
         Parts::Two { single, .. } => {
             if *single {
                 return Ok(AutoPhase { dims: vec![still(); 2], sign: SignBasis::Majority });
@@ -325,7 +337,7 @@ fn one(line: &[C64], spectrum: &Unphased) -> Result<AutoPhase> {
         .collect();
     let regions = lines_only(regions);
     let mut phase = fit(&regions, &ANY);
-    let axis = &spectrum.axes()[0];
+    let axis = &spectrum.axes()[spectrum.axes().len() - 1];
     let kind = spectrum.experiment().kind;
     let areas = regions.iter().map(|r| (axis.value(r.x * n as f64), r.area(phase.phase0 + phase.phase1 * r.x)));
     let (flip, sign) =

@@ -264,7 +264,7 @@ impl SignalList {
             Hmbc => (Some("NJ"), Some(("CorType", "HMBC"))),
             HsqcTocsy => (Some("1J(1H_TJ)"), Some(("CorType", "HSQC-TOCSY"))),
             Inadequate => (Some("1J"), Some(("CorType", "INADEQUATE"))),
-            Other2d | MassSpectrum | Infrared | UvVis | Unknown => return None,
+            Other2d | MassSpectrum | Infrared | Raman | UvVis | Unknown => return None,
         };
         let nuclei = match (mixing, indirect) {
             (None, _) => vec![direct.to_owned()],

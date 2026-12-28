@@ -106,7 +106,7 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
         let axis = if file.is_series() {
             remarks.push(format!("a series of {} one-dimensional spectra", indirect.used()));
             data.ir = None;
-            Axis::new(indirect.used(), Domain::Time, Unit::Points, 0.0, 1.0)
+            Axis::rows(indirect.used())
         } else if indirect.is_time() {
             let encoding = match indirect.kind {
                 // Pairs of echo and antiecho; the software calls them N and P type and reverses the axis.

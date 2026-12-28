@@ -197,7 +197,8 @@ impl<'a> Plan<'a> {
     fn indirect_axis(&mut self) -> Axis {
         let m = self.measurement;
         if self.series {
-            return Axis::new(self.rows, Domain::Time, Unit::Points, 0.0, 1.0);
+            self.remarks.push(format!("a series of {} one-dimensional spectra", self.rows));
+            return Axis::rows(self.rows);
         }
         let carrier = m.acqu2s.positive("SFO1").or_else(|| m.acqu2s.positive("BF1"));
         // The width in ppm is what the user set. The one in Hz is not kept up to date by some versions of TopSpin (often
