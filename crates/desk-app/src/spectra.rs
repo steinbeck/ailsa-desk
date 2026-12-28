@@ -388,6 +388,10 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
             }
         }
     }
+    // Beside a matrix the spectrometer keeps small 1D projections that look like processed spectra. They are no version of
+    // the measurement and must not be shown in its place.
+    let most = read.iter().map(|(_, data)| data.dimensions()).max().unwrap_or(0);
+    read.retain(|(_, data)| data.dimensions() == most);
     let Some((_, first)) = read.first() else {
         return Err(
             problem.unwrap_or_else(|| Unread { path: String::new(), what: "the data do not fit their axes".into() })
