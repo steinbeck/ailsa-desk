@@ -131,16 +131,21 @@ fn works(service: &Service, found: &Readiness) -> Text {
             "{} akzeptiert den Schlüssel. Der Verbrauch eines Laufs wird dessen Konto berechnet.";
             to.recipient
         ),
-        Way::OpenAi { .. } if to.here => text!(
-            "{} answers on this computer and offers {} models.",
-            "{} antwortet auf diesem Rechner und bietet {} Modelle an.";
-            name, found.models.len()
-        ),
-        Way::OpenAi { .. } => text!(
-            "{} answers at {} and offers {} models.",
-            "{} antwortet unter {} und bietet {} Modelle an.";
-            name, to.address, found.models.len()
-        ),
+        Way::OpenAi { .. } => {
+            let number = match found.models.len() {
+                1 => text!("one model", "ein Modell"),
+                n => text!("{} models", "{} Modelle"; n),
+            };
+            let place = if to.here {
+                text!("on this computer", "auf diesem Rechner")
+            } else {
+                text!("at {}", "unter {}"; to.address)
+            };
+            Text::new(
+                format!("{name} answers {} and offers {}.", place.en, number.en),
+                format!("{name} antwortet {} und bietet {} an.", place.de, number.de),
+            )
+        }
     }
 }
 

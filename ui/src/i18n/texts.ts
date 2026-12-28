@@ -1,5 +1,6 @@
 /** Every visible text. Larger areas have a file of their own; a key belongs to exactly one of them. */
 import { define } from "./define";
+import { accessTexts } from "./texts.ai-settings";
 import { around } from "./texts.around";
 import { doubtTexts } from "./texts.doubts";
 import { lookup } from "./texts.lookup";
@@ -254,4 +255,4 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...doubtTexts, ...spectraTexts, ...around, ...lookup };
+export const texts = { ...main, ...accessTexts, ...doubtTexts, ...spectraTexts, ...around, ...lookup };
