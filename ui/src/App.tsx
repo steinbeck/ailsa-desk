@@ -25,6 +25,7 @@ import { articleFor } from "./help/articles";
 import { Help } from "./help/Help";
 import { openHelp } from "./help/state";
 import { language, said, tr, useLanguage, useT } from "./i18n";
+import { useFollowIdea } from "./insight/idea";
 import { LookupWindow } from "./lookup/Lookup";
 import { VisitorQuestion } from "./outside/Question";
 import { AtomsPanel } from "./panels/Atoms";
@@ -96,6 +97,7 @@ function Workplace() {
   useFollowCandidates();
   useFollowChecks();
   useFollowConditions();
+  useFollowIdea();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div

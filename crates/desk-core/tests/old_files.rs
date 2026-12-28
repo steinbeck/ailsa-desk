@@ -216,6 +216,7 @@ fn fill(desk: &mut Desk) {
     let helper = |state, told| AiRun {
         id: "ai1".into(),
         role: AiRole::Solver,
+        about: None,
         provider: "Test".into(),
         service: "test".into(),
         recipient: "Somebody".into(),

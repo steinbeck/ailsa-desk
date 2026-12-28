@@ -5,6 +5,7 @@ import { accessTexts } from "./texts.ai-settings";
 import { around } from "./texts.around";
 import { conditionTexts } from "./texts.conditions";
 import { doubtTexts } from "./texts.doubts";
+import { insightTexts } from "./texts.insight";
 import { lookup } from "./texts.lookup";
 import { outsideTexts } from "./texts.outside";
 import { spectraTexts } from "./texts.spectra";
@@ -266,6 +267,7 @@ export const texts = {
   ...accessTexts,
   ...outsideTexts,
   ...doubtTexts,
+  ...insightTexts,
   ...aiTexts,
   ...spectraTexts,
   ...around,

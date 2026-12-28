@@ -11,6 +11,7 @@ pub mod conditions_rpc;
 pub mod diagnostics;
 pub mod engines;
 pub mod hints;
+pub mod idea;
 pub mod insight;
 pub mod lookup;
 pub mod marks;
