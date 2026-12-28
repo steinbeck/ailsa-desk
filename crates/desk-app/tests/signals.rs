@@ -140,7 +140,7 @@ fn signals_belong_to_atoms_and_are_released_again() {
     assign(&range, &[&ch]).unwrap();
     let shifts = b.get::<Atom>(&ch).proton_shifts;
     assert!(shifts.len() == 1 && (shifts[0] - 7.315).abs() < 0.01, "{shifts:?}");
-    assert_eq!(b.get::<Range>(&range).atoms, [ch.clone()]);
+    assert_eq!(b.get::<Range>(&range).atoms, std::slice::from_ref(&ch));
     assert_eq!(assign(&range, &[&quaternary]).unwrap_err().code, "invalid");
     // One proton, one shift: a second signal replaces the first.
     let other = b.run(Command::PeaksAdd { spectrum: proton, at: vec![6.64], snap: true }).remove(0);
