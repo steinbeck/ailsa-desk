@@ -85,6 +85,25 @@ fn serve(arguments: &[String]) -> ExitCode {
     });
     let (tell, events) = channel::<Event>();
     let app = App::new(places(arguments), tell);
+    let resources = option(arguments, "--resources", "AILSA_DESK_RESOURCES");
+    let licences = std::env::var_os("AILSA_DESK_LICENCES").map(PathBuf::from);
+    if let Some(file) = licences.or_else(|| resources.map(|r| r.join("licences.json"))) {
+        let _ = app.licences.set(file);
+    }
+    {
+        // A fault of the core itself, for the diagnostic report; the usual output follows.
+        let (app, usual) = (Arc::downgrade(&app), std::panic::take_hook());
+        std::panic::set_hook(Box::new(move |info| {
+            if let Some(app) = app.upgrade() {
+                let at = info.location().map(|l| {
+                    format!("line {} of {}", l.line(), l.file().trim_end_matches(".rs").replace(['/', '\\'], " "))
+                });
+                let said = info.payload_as_str().unwrap_or("unknown");
+                app.problems.note("core", "panic", &format!("{said} (at {})", at.unwrap_or_default()));
+            }
+            usual(info);
+        }));
+    }
     app.keep_saving();
     {
         let out = out.clone();

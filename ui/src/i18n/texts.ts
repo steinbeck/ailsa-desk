@@ -20,8 +20,8 @@ const main = define({
   "start.openProject": { en: "Open project…", de: "Projekt öffnen…" },
   "start.example": { en: "Try the example", de: "Beispiel ausprobieren" },
   "start.exampleText": {
-    en: "A real natural product, C14H18O2. The tour leads to its structure in about ten minutes.",
-    de: "Ein echter Naturstoff, C14H18O2. Die Tour führt in etwa zehn Minuten zur Struktur.",
+    en: "A real natural product, C₁₄H₁₈O₂. The tour leads to its structure in about ten minutes.",
+    de: "Ein echter Naturstoff, C₁₄H₁₈O₂. Die Tour führt in etwa zehn Minuten zur Struktur.",
   },
   "start.empty": { en: "Start without spectra", de: "Ohne Spektren beginnen" },
 
@@ -30,6 +30,7 @@ const main = define({
     en: "Everything up to the last step is saved. Restart the app to continue.",
     de: "Alles bis zum letzten Schritt ist gespeichert. Starte die App neu, um weiterzuarbeiten.",
   },
+  "lost.restart": { en: "Restart", de: "Neu starten" },
   "damaged.text": {
     en: "This project file is damaged. What could be read is shown; to continue working, save a copy.",
     de: "Diese Projektdatei ist beschädigt. Zu sehen ist, was lesbar war; zum Weiterarbeiten bitte eine Kopie sichern.",
@@ -37,7 +38,6 @@ const main = define({
 
   "sample.formula": { en: "Molecular formula", de: "Summenformel" },
   "sample.formulaHint": { en: "e.g. C14H18O2", de: "z. B. C14H18O2" },
-  "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
 
   "atoms.title": { en: "Atoms", de: "Atome" },
   "atoms.add": { en: "Add atom", de: "Atom hinzufügen" },
@@ -46,15 +46,12 @@ const main = define({
     de: "Gib die Summenformel ein und wähle die ¹³C-Signale aus; dann schlägt die App eine Atomliste vor.",
   },
   "atoms.shift": { en: "Shift in ppm", de: "Verschiebung in ppm" },
-  "atoms.kind": { en: "Hydrogens and hybridisation", de: "Wasserstoffe und Hybridisierung" },
   "atoms.partners": { en: "Partners", de: "Partner" },
   "atoms.partnersText": {
     en: "{n} HMBC partners",
     de: "{n} HMBC-Partner",
     one: { en: "1 HMBC partner", de: "1 HMBC-Partner" },
   },
-  "atoms.open": { en: "open", de: "offen" },
-  "atoms.balance": { en: "Balance", de: "Bilanz" },
   "atoms.balanceFine": {
     en: "Atoms and hydrogens match the formula.",
     de: "Atome und Wasserstoffe passen zur Formel.",
@@ -150,8 +147,8 @@ const main = define({
     en: "Every step appears here and can be taken back.",
     de: "Hier erscheint jeder Schritt und lässt sich zurücknehmen.",
   },
+  "record.ai": { en: "AI", de: "KI" },
   "record.withdraw": { en: "Take back this step", de: "Diesen Schritt zurücknehmen" },
-  "record.you": { en: "You", de: "Du" },
 
   "stage.spectra": { en: "Spectra", de: "Spektren" },
   "stage.links": { en: "Correlations", de: "Korrelationen" },
@@ -250,7 +247,6 @@ const main = define({
   undoWhat: { en: "Undo: {what}", de: "Rückgängig: {what}" },
   redoWhat: { en: "Redo: {what}", de: "Wiederholen: {what}" },
   close: { en: "Close", de: "Schließen" },
-  cancel: { en: "Cancel", de: "Abbrechen" },
   apply: { en: "Apply", de: "Übernehmen" },
 });
 

@@ -1,14 +1,21 @@
-import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { I18nProvider, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { AboutWindow } from "./around/About";
 import { ActionSearch } from "./around/ActionSearch";
-import { act } from "./core/actionList";
+import { DiagnosticsWindow } from "./around/Diagnostics";
+import { type Side, toggleSide, useColumns } from "./around/layout";
+import { SettingsWindow } from "./around/Settings";
+import { Splitter } from "./around/Splitter";
+import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
 import { useFollowCandidates } from "./core/candidates";
 import { useMenuAndKeys } from "./core/menu";
 import { dismiss, useNotice } from "./core/notice";
+import { usePreferences } from "./core/preferences";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
 import { goTo, useStage, type View } from "./core/stage";
-import { said, useT } from "./i18n";
+import { shell } from "./core/transport";
+import { said, useLanguage, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
 import { Guide } from "./panels/Guide";
 import { RecordPanel } from "./panels/Record";
@@ -16,28 +23,42 @@ import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
 import { Button } from "./parts";
 import { Icon } from "./parts/icons";
+import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
 
 export function App() {
   const t = useT();
+  const language = useLanguage(s => s.language);
   const status = useProject(s => s.status);
   useMenuAndKeys();
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
   if (status === "lost") {
     return (
       <main className="start">
-        <h1>{t("lost.title")}</h1>
-        <p>{t("lost.text")}</p>
+        <div className="start-text">
+          <h1>{t("lost.title")}</h1>
+          <p>{t("lost.text")}</p>
+          {shell.restart ? (
+            <div className="start-actions">
+              <Button look="primary" onPress={() => shell.restart?.()}>
+                {t("lost.restart")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </main>
     );
   }
   return (
-    <>
+    <I18nProvider locale={language === "de" ? "de-DE" : "en-GB"}>
       {status === "none" ? <Start /> : <Workplace />}
       <ActionSearch />
-    </>
+      <SettingsWindow />
+      <AboutWindow />
+      <DiagnosticsWindow />
+    </I18nProvider>
   );
 }
 
@@ -45,11 +66,15 @@ function Workplace() {
   const t = useT();
   const view = useStage(s => s.view);
   const damage = useProject(s => s.damage);
+  const spectra = usePreferences(s => s.spectra_appearance);
+  const { open, width } = useColumns();
+  const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
       className="frame"
+      style={{ gridTemplateColumns: columns }}
       onKeyDown={e => {
         if (e.key === "Escape") pickNothing();
       }}
@@ -57,10 +82,13 @@ function Workplace() {
       onDrop={onDrop}
     >
       <TopBar />
-      <aside className="side">
-        <AtomsPanel />
+      <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
+        <Safe>
+          <AtomsPanel />
+        </Safe>
+        <Splitter side="left" />
       </aside>
-      <main className="stage">
+      <main className="stage" data-help={view}>
         <Tabs className="views" selectedKey={view} onSelectionChange={key => goTo(key as View)}>
           <TabList aria-label={t("stage.views")} className="view-list">
             <Tab id="spectra">{t("stage.spectra")}</Tab>
@@ -68,20 +96,31 @@ function Workplace() {
             <Tab id="compare">{t("stage.compare")}</Tab>
             <Tab id="report">{t("stage.report")}</Tab>
           </TabList>
-          <TabPanel id="spectra" className="view">
-            <Spectra />
+          <TabPanel id="spectra" className="view" data-appearance={spectra === "same" ? undefined : spectra}>
+            <Safe>
+              <Spectra />
+            </Safe>
           </TabPanel>
           <TabPanel id="links" className="view">
-            <LinksTable />
+            <Safe>
+              <LinksTable />
+            </Safe>
           </TabPanel>
           <TabPanel id="compare" className="view">
-            <Compare />
+            <Safe>
+              <Compare />
+            </Safe>
           </TabPanel>
         </Tabs>
       </main>
-      <aside className="side">
-        <RemainsPanel />
-        <RecordPanel />
+      <aside className="side" id="side-right" data-help="remains" hidden={!open.right} aria-label={t("remains.title")}>
+        <Splitter side="right" />
+        <Safe>
+          <RemainsPanel />
+        </Safe>
+        <Safe>
+          <RecordPanel />
+        </Safe>
       </aside>
       {damage ? (
         <p className="notice alarm" role="alert">
@@ -145,6 +184,10 @@ function TopBar() {
       </Button>
       <Guide goTo={goTo} />
       <SaveState />
+      <span className="bar-end">
+        <SideButton side="left" />
+        <SideButton side="right" />
+      </span>
       {notice ? (
         <p className="notice-line" data-news={news || undefined} role={news ? "status" : "alert"}>
           {notice}
@@ -154,5 +197,25 @@ function TopBar() {
         </p>
       ) : null}
     </div>
+  );
+}
+
+function SideButton({ side }: { side: Side }) {
+  const t = useT();
+  const { open } = useColumns();
+  const name = t(side === "left" ? "columns.left" : "columns.right");
+  const key = keyHint(`column.${side}`);
+  return (
+    <Button
+      look="quiet"
+      small
+      aria-label={name}
+      aria-expanded={open[side]}
+      aria-controls={`side-${side}`}
+      hint={key ? `${name} (${key})` : name}
+      onPress={() => toggleSide(side)}
+    >
+      <Icon name={side === "left" ? "columnLeft" : "columnRight"} />
+    </Button>
   );
 }

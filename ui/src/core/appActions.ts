@@ -1,4 +1,6 @@
 /** What can be done in the window as a whole. Other areas add theirs with `provideActions`, e.g. the spectra. */
+
+import { columnsNow, toggleSide } from "../around/layout";
 import type { LinkStatus } from "../generated/LinkStatus";
 import { said, tr } from "../i18n";
 import { type Action, provideActions } from "./actionList";
@@ -130,6 +132,26 @@ const views: Action[] = [
   view("compare", 3, ["candidates", "Kandidaten", "deviation"]),
   view("report", 4, ["supporting information", "export", "PDF"]),
   {
+    id: "column.left",
+    group: "view",
+    name: () => tr("columns.left"),
+    keys: "Mod+B",
+    also: ["sidebar", "Seitenleiste", "atoms", "fold", "einklappen"],
+    can: isOpen,
+    on: () => columnsNow().open.left,
+    act: () => toggleSide("left"),
+  },
+  {
+    id: "column.right",
+    group: "view",
+    name: () => tr("columns.right"),
+    keys: "Mod+Shift+B",
+    also: ["sidebar", "Seitenleiste", "record", "Verlauf", "candidates", "fold", "einklappen"],
+    can: isOpen,
+    on: () => columnsNow().open.right,
+    act: () => toggleSide("right"),
+  },
+  {
     id: "appearance.dark",
     group: "view",
     name: () => tr("action.dark"),
@@ -226,6 +248,35 @@ const help: Action[] = [
     keys: "Mod+K Mod+Shift+P",
     also: ["command palette", "Befehle"],
     act: () => openDialog("search"),
+  },
+  {
+    id: "settings",
+    group: "help",
+    name: () => tr("settings.open"),
+    keys: "Mod+,",
+    also: ["preferences", "options", "Optionen", "Voreinstellungen", "language", "Sprache"],
+    act: () => openDialog("settings"),
+  },
+  {
+    id: "keys",
+    group: "help",
+    name: () => tr("settings.keys"),
+    also: ["shortcuts", "Kürzel", "mouse wheel", "Mausrad", "Tastenkürzel", "keyboard"],
+    act: () => openDialog("settings", "keys"),
+  },
+  {
+    id: "diagnostics",
+    group: "help",
+    name: () => tr("diagnostics.title"),
+    also: ["bug", "problem", "error", "Fehler melden", "report a problem", "version"],
+    act: () => openDialog("diagnostics"),
+  },
+  {
+    id: "about",
+    group: "help",
+    name: () => tr("about.title"),
+    also: ["LSD", "Nuzillard", "credits", "license", "Lizenz", "version", "cite", "zitieren"],
+    act: () => openDialog("about"),
   },
 ];
 

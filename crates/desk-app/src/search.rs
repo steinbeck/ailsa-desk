@@ -161,6 +161,14 @@ fn run_engine(
     }
 }
 
+/// A search that failed is a fault, unlike one that finds nothing.
+fn note_failure(app: &App, result: &SearchResult) {
+    if matches!(result.outcome, Outcome::Failed | Outcome::Refused | Outcome::NotRun) {
+        let code = format!("{:?}", result.outcome);
+        app.problems.note("engine", &code, result.message.as_deref().unwrap_or("no message"));
+    }
+}
+
 /// A folder that disappears with the value.
 struct Scratch(std::path::PathBuf);
 
@@ -181,6 +189,7 @@ impl Drop for Scratch {
 }
 
 fn record_result(app: &Arc<App>, id: &Id, posed: &Posed, result: SearchResult) -> Result<(), Refusal> {
+    note_failure(app, &result);
     let engine_solutions: u32 = result.combinations.iter().map(|c| c.solutions).sum();
     let structures = result.candidates.len();
     let said = summary(result.outcome, structures);
@@ -424,6 +433,7 @@ impl LiveSearch {
                 return;
             }
             let result = run_engine(&app, &posed, limits, &cancel, &|_| {});
+            note_failure(&app, &result);
             let live = Live {
                 problem: problem.clone(),
                 state: LiveState::Done {
