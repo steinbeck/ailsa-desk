@@ -19,7 +19,7 @@ use desk_core::text::{Language, Text};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Condvar, Mutex, PoisonError, Weak};
 use std::time::Duration;
 use ts_rs::TS;
 
@@ -105,6 +105,19 @@ pub struct Said {
 #[derive(Default)]
 pub struct Runs {
     going: Mutex<Vec<Arc<Going>>>,
+    /// Runs that have ended and whose end is just being written into the project.
+    settling: Mutex<u32>,
+    settled: Condvar,
+}
+
+/// The end of a run is being written for as long as this exists.
+struct Settling<'a>(&'a Runs);
+
+impl Drop for Settling<'_> {
+    fn drop(&mut self) {
+        *lock(&self.0.settling) -= 1;
+        self.0.settled.notify_all();
+    }
 }
 
 struct Going {
@@ -183,7 +196,10 @@ impl Going {
             state.clone()
         };
         let usage = self.run().map(|run| run.usage());
+        let mut _settling = None;
         if !state.is_live() {
+            // From here on nobody finds the run any more, so whoever closes the project has to be told of it this way.
+            _settling = Some(app.ai.runs.settle());
             {
                 let mut run = lock(&self.run);
                 self.ended.store(true, Ordering::SeqCst);
@@ -369,6 +385,18 @@ fn not_running() -> Refusal {
 impl Runs {
     fn all(&self) -> Vec<Arc<Going>> {
         lock(&self.going).clone()
+    }
+
+    fn settle(&self) -> Settling<'_> {
+        *lock(&self.settling) += 1;
+        Settling(self)
+    }
+
+    /// Waits until the end of every run is in the project.
+    fn wait_until_settled(&self) {
+        let open = lock(&self.settling);
+        let done = self.settled.wait_timeout_while(open, FAREWELL, |n| *n > 0);
+        drop(done.unwrap_or_else(PoisonError::into_inner));
     }
 
     fn forget(&self, done: &Arc<Going>) {
@@ -764,16 +792,19 @@ impl App {
     /// Ends all runs because their project is closed. They can go on when it is opened again.
     pub(crate) fn ai_leave(&self) {
         let going = self.ai.runs.all();
-        for g in &going {
-            g.leaving.store(true, Ordering::SeqCst);
-            if let Some(run) = g.run() {
-                run.stop();
-            }
+        let stopped: Vec<Run> = going
+            .iter()
+            .filter_map(|g| {
+                g.leaving.store(true, Ordering::SeqCst);
+                g.run()
+            })
+            .collect();
+        stopped.iter().for_each(Run::stop);
+        for run in &stopped {
+            run.wait(FAREWELL);
         }
+        self.ai.runs.wait_until_settled();
         for g in &going {
-            if let Some(run) = g.run() {
-                run.wait(FAREWELL);
-            }
             g.gone.store(true, Ordering::SeqCst);
             // Whoever is writing for this run at this moment has the project; after that nobody will.
             let _ = self.with_desk(|desk| {

@@ -17,7 +17,7 @@ import { type Key, ppm, said, useT } from "../i18n";
 import { Structure } from "../molecule/Structure";
 import { Evidence, type Shown } from "./report/Evidence";
 import { SaveBar } from "./report/SaveBar";
-import { correlationName, otherSide, protonSide, signed, whoIs } from "./report/words";
+import { correlationName, otherSide, protonSide, reasonOf, signed, whoIs } from "./report/words";
 import "./report/report.css";
 
 type Show = (title: string, refs: readonly string[]) => void;
@@ -464,7 +464,7 @@ function CorrelationTable({ rows, show }: { rows: readonly Correlation[]; show: 
               <td className="figure">{c.snr === null ? "" : Math.round(c.snr)}</td>
               <td className={`line-${c.status}`}>{t(`links.${c.status}` as Key)}</td>
               <td className={`figure ${c.violated ? "attention" : ""}`}>{c.bonds ?? ""}</td>
-              <td className="small">{said(c.basis)}</td>
+              <td className="small">{reasonOf(c)}</td>
             </Row>
           );
         })}
