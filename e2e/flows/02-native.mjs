@@ -57,6 +57,18 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
     );
   });
 
+  if (mac)
+    await step("the system adds no entry to our menu that is there already", async () => {
+      const names = (await desk("entries", child.pid, "View"))
+        .split("\n")
+        .map(name => name.trim())
+        .filter(name => name && name !== "missing value");
+      assert.ok(names.includes("Show Correlations"), names.join(", "));
+      assert.equal(names.filter(name => /full screen/i.test(name)).length, 1, names.join(", "));
+      assert.equal(new Set(names).size, names.length, names.join(", "));
+      return `${names.length} entries`;
+    });
+
   await step("undo from the keyboard reaches the core", async () => {
     await page.getByRole("tab", { name: "Spectra" }).click();
     await until("six spectra", async () => (await spectra()) === 6);

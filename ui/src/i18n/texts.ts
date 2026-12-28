@@ -15,6 +15,16 @@ import { update } from "./texts.update";
 
 const main = define({
   "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
+  "sample.in": { en: "in {solvent}", de: "in {solvent}" },
+  "sample.noSolvent": { en: "Solvent unknown", de: "Lösungsmittel unbekannt" },
+  "sample.solventChange": { en: "{shown}, change the solvent", de: "{shown}, Lösungsmittel ändern" },
+  "sample.solventHint": {
+    en: "It decides which lines are struck out as solvent, and shifts are predicted for it. Lines already picked keep their role.",
+    de: "Davon hängt ab, welche Linien als Lösungsmittel gestrichen werden, und die Vorhersage der Verschiebungen richtet sich danach. Schon ausgewählte Linien behalten ihre Rolle.",
+  },
+  "sample.acetone": { en: "Acetone-d6", de: "Aceton-d6" },
+  "sample.pyridine": { en: "Pyridine-d5", de: "Pyridin-d5" },
+  "sample.solventOther": { en: "Other", de: "Anderes" },
   "save.as": { en: "Save as…", de: "Sichern als…" },
   "save.unnamed": {
     en: "Not named yet. Every step is kept, even if the app ends.",
@@ -45,7 +55,7 @@ const main = define({
   "lost.restart": { en: "Restart", de: "Neu starten" },
 
   "sample.formula": { en: "Molecular formula", de: "Summenformel" },
-  "sample.formulaHint": { en: "e.g. C14H18O2", de: "z. B. C14H18O2" },
+  "sample.formulaHint": { en: "Formula, e.g. C14H18O2", de: "Formel, z. B. C14H18O2" },
 
   "atoms.title": { en: "Atoms", de: "Atome" },
   "atoms.add": { en: "Add atom", de: "Atom hinzufügen" },
@@ -114,6 +124,10 @@ const main = define({
     de: "Bisher {n} Strukturen; nicht jede Kombination durchsucht",
   },
   "remains.refused": { en: "The entries contradict each other", de: "Die Einträge widersprechen sich" },
+  "remains.refusedText": {
+    en: "Hydrogens, valences and fixed bonds cannot be brought together with the formula. The balance below the atoms says what is off.",
+    de: "Wasserstoffe, Valenzen und feste Bindungen lassen sich nicht mit der Summenformel vereinen. Was nicht stimmt, sagt die Bilanz unter den Atomen.",
+  },
   "remains.failed": { en: "The search failed", de: "Die Suche ist fehlgeschlagen" },
   "remains.notRun": { en: "The engine is missing", de: "Die Engine fehlt" },
   "remains.cancelled": {
@@ -227,7 +241,28 @@ const main = define({
     en: "{n} signals for {m} carbons. Which do not belong to the substance?",
     de: "{n} Signale für {m} Kohlenstoffe. Welche gehören nicht zur Substanz?",
   },
-  "guide.surplusWhy": { en: "The weakest: {list} ppm.", de: "Die schwächsten: {list} ppm." },
+  "guide.surplusWhy": {
+    en: "Weak lines may be impurity, but carbons without hydrogen are weak as well. The weakest: {list} ppm.",
+    de: "Schwache Linien können Verunreinigung sein, aber auch Kohlenstoffe ohne Wasserstoff sind schwach. Die schwächsten: {list} ppm.",
+  },
+  "guide.surplusMany": {
+    en: "Look for the solvent first: several lines at even distances. Weak lines may well be carbons without hydrogen.",
+    de: "Meist ist es das Lösungsmittel: Linien in gleichen Abständen. Schwache Linien können auch C ohne H sein.",
+  },
+  "guide.surplusList": { en: "Open the list of signals", de: "Signalliste öffnen" },
+  "guide.missing": {
+    en: "The atoms have {what} fewer than the formula.",
+    de: "Den Atomen fehlen {what} bis zur Summenformel.",
+  },
+  "guide.tooMany": {
+    en: "The atoms have {what} more than the formula.",
+    de: "Die Atome haben {what} mehr als die Summenformel.",
+  },
+  "guide.balanceWhy": {
+    en: "Until both agree there is nothing to search. Which number of hydrogens is wrong, or which signal belongs to something else?",
+    de: "Solange beides nicht übereinstimmt, gibt es nichts zu suchen. Welche Wasserstoffzahl ist falsch, oder welches Signal gehört zu etwas anderem?",
+  },
+  "guide.toAtoms": { en: "Go to the atoms", de: "Zu den Atomen" },
   "guide.surplusDo": { en: "{list} is impurity", de: "{list} ist Verunreinigung" },
   "guide.atoms": {
     en: "{n} signals for {m} carbons. What kind of carbon is each?",

@@ -206,7 +206,21 @@ fn basis(view: &View<'_>, list: &mut Vec<Check>) {
 
 fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
     let n = view.result.stored.candidates.len();
-    if !view.result.outcome.is_complete() {
+    if view.result.outcome == SearchOutcome::Refused {
+        list.push(check(
+            CheckKind::NothingFits,
+            Weight::Objection,
+            text!(
+                "The entries contradict each other before anything is searched: hydrogens, valences and fixed bonds cannot be brought together with the formula.",
+                "Die Einträge widersprechen sich schon vor der Suche: Wasserstoffe, Valenzen und feste Bindungen lassen sich nicht mit der Summenformel vereinen."
+            ),
+            Some(text!(
+                "The balance below the list of atoms says what is missing or too much.",
+                "Die Bilanz unter der Atomliste sagt, was fehlt oder zu viel ist."
+            )),
+            vec![],
+        ));
+    } else if !view.result.outcome.is_complete() {
         let (en, de) = match view.result.outcome {
             SearchOutcome::TimeLimit => ("the time was up", "die Zeit war um"),
             SearchOutcome::SolutionLimit => {
