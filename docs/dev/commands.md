@@ -610,18 +610,19 @@ Undo: yes. AI: yes. Reason: no.
 
 ### consent.give
 
-Records the agreement to send data of this project to a recipient.
+Records the agreement to send data of this project to a recipient at an address. Replaces an earlier one for the same recipient and address.
 
 Undo: no. AI: no. Reason: no.
 
 | Name | Type |
 |---|---|
 | `recipient` | string |
-| `scope` | string |
+| `address` | string |
+| `kinds` | list of [DataKind](#datakind) |
 
 ### consent.withdraw
 
-Withdraws an agreement.
+Withdraws an agreement. A run that rests on it ends.
 
 Undo: no. AI: no. Reason: no.
 
@@ -687,6 +688,16 @@ What can be said at the end.
 ### Count
 
 `"exactly"`, `"at_least"`, `"at_most"`
+
+### DataKind
+
+What is sent to an AI service. Agreed to one by one, so that a kind added later is asked for. Titles, file names, paths and comments of the data are never sent: they often name the compound.
+
+- `"notes"`
+- `"sample"`: Formula, charge, solvent, exact mass.
+- `"peaks"`: Positions, intensities and integrals of the peaks, and stretches of spectra as numbers.
+- `"pictures"`: Drawings of spectra and parts of them.
+- `"structure"`: Atoms, correlations, rules, fragments, candidates and what was concluded.
 
 ### ExactMass
 
