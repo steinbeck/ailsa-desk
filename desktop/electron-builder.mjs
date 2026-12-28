@@ -112,4 +112,13 @@ export default {
     mimeTypes: ["chemical/x-jcamp-dx"],
   },
   deb: { packageCategory: "science" },
+  rpm: {
+    fpm: [
+      // Links by build id belong to whoever brings the program. Every app with the same Electron would bring the same ones, and
+      // rpm refuses to install two packages with one file.
+      "--rpm-rpmbuild-define=_build_id_links none",
+      // The folder itself, or it stays behind, empty, when the app is removed.
+      "--directories=/opt/Ailsa-Desk",
+    ],
+  },
 };
