@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session } from "electron";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Core } from "./core.mjs";
@@ -7,7 +8,9 @@ import { update } from "./own-updater.mjs";
 
 const here = import.meta.dirname, env = process.env;
 const exe = process.platform === "win32" ? ".exe" : "";
-const log = (line) => { console.log(line); if (env.SPIKE_LOG) appendFileSync(env.SPIKE_LOG, `${Date.now()} ${line}\n`); };
+// Installers restart the app without our environment, so an existing file in the temp folder also switches the log on.
+const fallbackLog = join(tmpdir(), "spike-shells.log"), logFile = env.SPIKE_LOG ?? (existsSync(fallbackLog) ? fallbackLog : null);
+const log = (line) => { console.log(line); if (logFile) appendFileSync(logFile, `${Date.now()} ${line}\n`); };
 let win = null, core = null;
 const send = (m) => win?.webContents.send("shell-event", m);
 
@@ -59,6 +62,7 @@ app.whenReady().then(() => {
   ipcMain.handle("open2d", async (e, path) => { mine(e); const { result, blob } = await core.call("bruker.open2d", { path }); return { meta: result, data: blob.buffer.slice(blob.byteOffset, blob.byteOffset + blob.length) }; });
   ipcMain.handle("pick", async (e) => { mine(e); const r = await dialog.showOpenDialog(win, { title: "Open spectrum", properties: ["openDirectory"] }); return r.canceled ? null : r.filePaths[0]; });
   ipcMain.handle("info", () => ({ version: app.getVersion(), startedAt: process.getCreationTime(), autoOpen: env.SPIKE_OPEN ?? null }));
+  ipcMain.on("note", (_e, t) => log(String(t).slice(0, 500)));
   ipcMain.on("ready", (_e, ms) => { log(`READY ${ms} version ${app.getVersion()}`); if (env.SPIKE_UPDATE_NOW) checkForUpdates(); });
   menu();
   win = new BrowserWindow({ width: 1280, height: 860, minWidth: 720, minHeight: 480, show: false, backgroundColor: "#14191b", webPreferences: { preload: join(here, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false } });

@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("spikeShell", {
   pickFolder: () => ipcRenderer.invoke("pick"),
   info: () => ipcRenderer.invoke("info"),
   ready: (ms) => ipcRenderer.send("ready", ms),
+  log: (text) => ipcRenderer.send("note", String(text)),
   onEvent: (cb) => { listeners.push(cb); },
 });
 // A dropped folder arrives as a DOM File; only the preload may turn it into a path.

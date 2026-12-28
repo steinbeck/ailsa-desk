@@ -9,6 +9,7 @@ export interface Shell {
   pickFolder(): Promise<string | null>;
   info(): Promise<{ version: string; startedAt: number; autoOpen: string | null }>;
   ready(ms: number): void;
+  log(text: string): void;
   onEvent(cb: (e: ShellEvent) => void): void;
 }
 
@@ -26,6 +27,7 @@ async function tauriShell(): Promise<Shell> {
     pickFolder: () => invoke("pick_folder"),
     info: () => invoke("info"),
     ready: (ms) => void invoke("ready", { ms }),
+    log: (text) => void invoke("note", { text }),
     onEvent(cb) {
       void listen<ShellEvent>("shell-event", (e) => cb(e.payload));
       void getCurrentWebview().onDragDropEvent((e) => {

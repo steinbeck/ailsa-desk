@@ -16,7 +16,9 @@ fn now() -> u64 {
 }
 fn log(line: &str) {
     println!("{line}");
-    if let Ok(p) = std::env::var("SPIKE_LOG")
+    // Installers restart the app without our environment, so an existing file in the temp folder also switches the log on.
+    let fallback = std::env::temp_dir().join("spike-shells.log");
+    if let Some(p) = std::env::var_os("SPIKE_LOG").map(std::path::PathBuf::from).or_else(|| fallback.exists().then_some(fallback))
         && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p)
     {
         let _ = writeln!(f, "{} {line}", now());
@@ -58,6 +60,11 @@ fn ready(app: AppHandle, ms: f64) {
     if std::env::var_os("SPIKE_UPDATE_NOW").is_some() {
         check_for_updates(app);
     }
+}
+
+#[tauri::command]
+fn note(text: String) {
+    log(&text.chars().take(500).collect::<String>());
 }
 
 fn check_for_updates(app: AppHandle) {
@@ -109,7 +116,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(started)
-        .invoke_handler(tauri::generate_handler![core_call, open2d, pick_folder, info, ready])
+        .invoke_handler(tauri::generate_handler![core_call, open2d, pick_folder, info, ready, note])
         .menu(menu)
         .on_menu_event(|app, e| {
             log(&format!("MENU {}", e.id().as_ref()));

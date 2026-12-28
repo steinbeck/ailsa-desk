@@ -25,7 +25,7 @@ function frame(t: number) {
 
 function nice(span: number, target: number) { const r = span / target, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= r)!; }
 function drawAxes() {
-  const g = axes.getContext("2d")!, dpr = devicePixelRatio, w = plot.clientWidth, h = plot.clientHeight;
+  const g = axes.getContext("2d")!, dpr = devicePixelRatio, w = c.cssW, h = c.cssH;
   if (axes.width !== Math.round(w * dpr) || axes.height !== Math.round(h * dpr)) { axes.width = Math.round(w * dpr); axes.height = Math.round(h * dpr); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   if (!c.meta) return;
@@ -43,7 +43,7 @@ function drawAxes() {
 }
 
 function theme() { c.colors = [rgb(css("--pos")), rgb(css("--neg"))]; invalidate(); }
-function fit() { const m = c.meta; if (!m) return; c.view = { cx: (m.x.n - 1) / 2, cy: (m.y.n - 1) / 2, sx: m.x.n / plot.clientWidth, sy: m.y.n / plot.clientHeight }; invalidate(); }
+function fit() { const m = c.meta; if (!m) return; c.measure(); c.view = { cx: (m.x.n - 1) / 2, cy: (m.y.n - 1) / 2, sx: m.x.n / c.cssW, sy: m.y.n / c.cssH }; invalidate(); }
 function setLevel() {
   const m = c.meta; if (!m) return;
   const lo = Math.log(m.noise * 3), hi = Math.log(Math.max(m.max, -m.min) * 0.9);
@@ -51,7 +51,7 @@ function setLevel() {
   $("levelText").textContent = `${(c.base / m.noise).toFixed(1)} σ`;
   invalidate();
 }
-function zoom(k: number, px = plot.clientWidth / 2, py = plot.clientHeight / 2, only?: "x" | "y") {
+function zoom(k: number, px = c.cssW / 2, py = c.cssH / 2, only?: "x" | "y") {
   if (!c.meta) return;
   const [ix, iy] = c.toIndex(px, py), v = c.view, lim = (s: number, n: number) => Math.min(Math.max(s, 0.002), n / 200);
   if (only !== "y") v.sx = lim(v.sx * k, c.meta.x.n);
@@ -69,6 +69,7 @@ async function open(path: string) {
     fit(); setLevel();
     await new Promise((r) => setTimeout(r, 0));
     result.open = { ms: performance.now() - t0, transferMs: t1 - t0, uploadMs: up, coreMs: meta.totalMs, bytes: data.byteLength };
+    shell.log(`OPEN ${meta.path}`);
     status(`${meta.x.n} × ${meta.y.n} points, ${(performance.now() - t0).toFixed(0)} ms`);
   } catch (e) { status(`Could not open: ${e instanceof Error ? e.message : e}`); }
 }
@@ -81,10 +82,10 @@ const stats = (a: number[]) => ({ n: a.length, p50: pct(a, 0.5), p95: pct(a, 0.9
 /** Scripted zoom and pan. Frame intervals come from the display loop, render cost from a forced readback. */
 async function bench(seconds = 3) {
   if (!c.meta) return null;
-  const keep = { ...c.view }, out: any = { ...c.renderer(), dpr: devicePixelRatio, css: [plot.clientWidth, plot.clientHeight], visible: document.visibilityState };
+  const keep = { ...c.view }, out: any = { ...c.renderer(), method: c.method, dpr: devicePixelRatio, css: [c.cssW, c.cssH], visible: document.visibilityState };
   const step = (i: number) => {
     const p = (i % 240) / 240, k = Math.exp(-3.2 * (0.5 - 0.5 * Math.cos(2 * Math.PI * p))), m = c.meta!;
-    c.view = { sx: (m.x.n / plot.clientWidth) * k, sy: (m.y.n / plot.clientHeight) * k, cx: m.x.n * (0.5 + 0.32 * Math.sin(2 * Math.PI * p)), cy: m.y.n * (0.5 + 0.3 * Math.sin(4 * Math.PI * p)) };
+    c.view = { sx: (m.x.n / c.cssW) * k, sy: (m.y.n / c.cssH) * k, cx: m.x.n * (0.5 + 0.32 * Math.sin(2 * Math.PI * p)), cy: m.y.n * (0.5 + 0.3 * Math.sin(4 * Math.PI * p)) };
     c.draw(); drawAxes();
   };
   const idle: number[] = [], iv: number[] = [];
@@ -112,6 +113,10 @@ const actions: Record<string, () => void> = { open: async () => { const p = awai
   open, bench, fit, zoom, result, frames, stats, shellName: () => shell?.name,
   state: () => ({ view: c.view, meta: c.meta, base: c.base, factor: c.factor, dpr: devicePixelRatio, plot: plot.getBoundingClientRect().toJSON(), status: $("status").textContent, version: $("version").textContent, dark: matchMedia("(prefers-color-scheme: dark)").matches, font: document.fonts.check('13px "Inter Variable"'), buttonWidth: $("bench").getBoundingClientRect().width, focus: document.hasFocus(), visible: document.visibilityState }),
   setView: (v: object) => { Object.assign(c.view, v); invalidate(); },
+  setBase: (v: number) => { c.base = v; invalidate(); },
+  setMethod: (m: "twopass" | "derivative") => { c.method = m; invalidate(); },
+  method: () => c.method,
+  setNaive: (on: boolean) => { c.naive = on; invalidate(); },
   setLevel: (x: number) => { level.value = String(x); setLevel(); },
   toPx: (i: number, j: number) => { const b = plot.getBoundingClientRect(), [x, y] = c.toPx(i, j); return [x + b.left, y + b.top]; },
 };
@@ -121,13 +126,16 @@ async function start() {
   for (const id of ["open", "python", "lsd", "bench"]) $(id).addEventListener("click", () => actions[id]());
   $("reset").addEventListener("click", fit);
   level.addEventListener("input", setLevel);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => { theme(); shell.log(`DARK ${e.matches}`); });
   new ResizeObserver(() => { if (c.meta) fit(); }).observe(plot);
   plot.addEventListener("wheel", (e) => { e.preventDefault(); const b = plot.getBoundingClientRect(); zoom(Math.exp((e.deltaMode ? e.deltaY * 30 : e.deltaY) * 0.0022), e.clientX - b.left, e.clientY - b.top, e.shiftKey ? "x" : e.altKey ? "y" : undefined); }, { passive: false });
-  plot.addEventListener("pointerdown", (e) => { if (e.button === 0) { plot.setPointerCapture(e.pointerId); } });
+  let last: [number, number] | null = null;
+  plot.addEventListener("pointerdown", (e) => { last = [e.clientX, e.clientY]; if (e.button === 0) { plot.setPointerCapture(e.pointerId); } });
   plot.addEventListener("pointermove", (e) => {
     const b = plot.getBoundingClientRect(); cursor = [e.clientX - b.left, e.clientY - b.top];
-    if (e.buttons & 1 && plot.hasPointerCapture(e.pointerId)) { c.view.cx -= e.movementX * c.view.sx; c.view.cy += e.movementY * c.view.sy; }
+    // Not movementX: WebKitGTK reports nonsense there.
+    if (e.buttons & 1 && plot.hasPointerCapture(e.pointerId) && last) { c.view.cx -= (e.clientX - last[0]) * c.view.sx; c.view.cy += (e.clientY - last[1]) * c.view.sy; }
+    last = [e.clientX, e.clientY];
     invalidate();
   });
   plot.addEventListener("dblclick", fit);

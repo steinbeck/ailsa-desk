@@ -65,7 +65,7 @@ jobs:
       - name: Electron packages
         run: |
           cd electron && npm ci
-          for v in 0.0.1 0.0.2; do SPIKE_VERSION=$v SPIKE_OUT=dist-$v npx electron-builder --publish never; done
+          for v in 0.0.1 0.0.2; do SPIKE_VERSION=$v SPIKE_OUT=dist-$v npx electron-builder --config electron-builder.mjs --publish never; done
       - name: Tauri packages
         run: |
           cd tauri
@@ -80,7 +80,11 @@ jobs:
             npx tauri build --bundles dmg --features webdriver --config "{\"plugins\":{\"updater\":{\"pubkey\":\"$pub\"}}}"
             mkdir -p ../out/tauri-webdriver && mv target/release/bundle ../out/tauri-webdriver/
           fi
+      - name: Self-signed variant
+        if: runner.os == 'macOS'
+        run: ci/resign-macos.sh "electron/dist-0.0.1/mac-arm64/Spike Electron.app" "electron/dist-0.0.2/mac-arm64/Spike Electron.app" pkg/selfsigned
       - name: Collect
+        if: "!cancelled()"
         run: |
           mkdir -p pkg/electron pkg/tauri
           python3 ci/feed.py electron/dist-0.0.2 out/tauri-0.0.2/bundle "$RUNNER_TEMP/own.pem" pkg/feed 0.0.2
@@ -93,3 +97,90 @@ jobs:
           du -sh electron/dist-0.0.1/*unpacked electron/dist-0.0.1/mac*/*.app out/tauri-0.0.1/bundle/macos/*.app 2>/dev/null || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "pkg-${{ matrix.name }}", path: spikes/pkg, retention-days: 14, compression-level: 0 }
+
+  e2e:
+    needs: [plan, build]
+    if: "!cancelled() && (needs.build.result == 'success' || needs.plan.outputs.run != '')"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shell: electron, os: macos-26, name: macos }
+          - { shell: tauri, os: macos-26, name: macos }
+          - { shell: electron, os: windows-2025, name: windows }
+          - { shell: tauri, os: windows-2025, name: windows }
+          - { shell: electron, os: ubuntu-24.04, name: linux }
+          - { shell: tauri, os: ubuntu-24.04, name: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run: { shell: bash, working-directory: spikes }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pkg-${{ matrix.name }}
+          path: spikes/pkg
+          run-id: ${{ needs.plan.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: spikes/data/cache, key: "nmr-${{ hashFiles('spikes/data/fetch.py') }}", enableCrossOsArchive: true }
+      - name: Test tools
+        run: |
+          python -m pip install -q pyautogui tkinterdnd2 psutil pillow numpy nmrglue
+          python data/fetch.py data/cache
+          (cd e2e && npm ci --no-audit --no-fund)
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 webkit2gtk-driver xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend libfuse2t64 python3-tk; touch ~/.Xauthority; fi
+      - name: Install the package
+        run: ci/install.sh "${{ matrix.shell }}"
+      - name: Drive it
+        run: ci/run-e2e.sh "${{ matrix.shell }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "e2e-${{ matrix.name }}-${{ matrix.shell }}", path: spikes/out, retention-days: 14 }
+
+  update:
+    needs: [plan, build]
+    if: "!cancelled() && (needs.build.result == 'success' || needs.plan.outputs.run != '')"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shell: electron, os: macos-26, name: macos }
+          - { shell: tauri, os: macos-26, name: macos }
+          - { shell: electron, os: windows-2025, name: windows }
+          - { shell: tauri, os: windows-2025, name: windows }
+          - { shell: electron, os: ubuntu-24.04, name: linux }
+          - { shell: tauri, os: ubuntu-24.04, name: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run: { shell: bash, working-directory: spikes }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pkg-${{ matrix.name }}
+          path: spikes/pkg
+          run-id: ${{ needs.plan.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Test tools
+        run: |
+          python -m pip install -q pyautogui psutil pillow
+          (cd e2e && npm ci --no-audit --no-fund)
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 libfuse2t64 libwebkit2gtk-4.1-0; touch ~/.Xauthority; fi
+      - name: Update from 0.0.1 to 0.0.2
+        run: ci/run-update.sh "${{ matrix.shell }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "update-${{ matrix.name }}-${{ matrix.shell }}", path: spikes/out, retention-days: 14 }

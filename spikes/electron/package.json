@@ -8,7 +8,7 @@
   "homepage": "https://github.com/steinbeck/ailsa-desk",
   "license": "MIT",
   "main": "main.mjs",
-  "scripts": { "start": "electron .", "dist": "electron-builder --publish never" },
+  "scripts": { "start": "electron .", "dist": "electron-builder --config electron-builder.mjs --publish never" },
   "dependencies": { "electron-updater": "6.8.11" },
   "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" }
 }
