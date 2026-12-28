@@ -123,7 +123,7 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
         Error::new(ErrorKind::NotAccessible, &measurement.fid_path, format!("there is no part {:?}", find.part))
     })?;
     let mut remarks = Vec::new();
-    let mut rows = measurement.load(source, &layout.rows(part), layout.dimensions(), &mut remarks)?;
+    let mut rows = measurement.load(source, &layout, part, &mut remarks)?;
     remarks.extend(replace_invalid(&mut rows.re, &mut rows.im));
 
     let p = &measurement.parameters;
@@ -476,26 +476,27 @@ impl Measurement {
         text.split_whitespace().filter_map(|w| w.parse().ok()).collect()
     }
 
-    /// Reads the given rows of the file, as far as they were recorded.
-    fn load(&self, source: &dyn Source, wanted: &[usize], dimensions: u8, remarks: &mut Vec<String>) -> Result<Rows> {
+    /// Reads the rows of one part, as far as they were recorded.
+    fn load(&self, source: &dyn Source, layout: &Layout, part: usize, remarks: &mut Vec<String>) -> Result<Rows> {
         let size = |n: i32| usize::try_from(n).unwrap_or(0);
         let path = &self.fid_path;
-        let (traces, numbers) = (size(self.head.traces), size(self.head.numbers));
+        let (traces, numbers) = (size(self.head.traces).max(1), size(self.head.numbers));
         let (trace_bytes, block_bytes) = (size(self.head.trace_bytes), size(self.head.block_bytes));
         let points = numbers / 2;
 
-        // Only what the file really holds is allocated.
+        // The head can promise any number of rows; only what the file really holds counts.
         let length = usize::try_from(source.size(path).unwrap_or(0)).unwrap_or(usize::MAX);
         let blocks_present = length.saturating_sub(FILE_HEAD) / block_bytes.max(1);
-        let present = wanted.iter().take_while(|&&row| row / traces.max(1) < blocks_present).count();
+        let planned = layout.planned();
+        let present = (0..planned).take_while(|&row| layout.place(part, row) / traces < blocks_present).count();
         // A single FID that breaks off is still worth looking at.
-        if let ([0], true) = (wanted, present == 0) {
+        if matches!(layout, Layout::Single) && present == 0 {
             return self.load_beginning(source, remarks);
         }
         if present == 0 {
-            let expected =
-                (FILE_HEAD + block_bytes.saturating_mul(wanted.first().map_or(1, |r| r / traces.max(1) + 1))) as u64;
-            return Err(Error::truncated(path, expected, length as u64));
+            let blocks = layout.place(part, 0) / traces + 1;
+            let expected = FILE_HEAD.saturating_add(block_bytes.saturating_mul(blocks));
+            return Err(Error::truncated(path, expected as u64, length as u64));
         }
         check_points(source, path, &[present, numbers])?;
         let bytes = source.read(path)?;
@@ -506,15 +507,15 @@ impl Measurement {
 
         let mut rows = Rows { points, count: 0, re: Vec::new(), im: Vec::new() };
         let mut counts = Vec::new();
-        for &row in wanted.iter().take(present) {
+        for row in (0..present).map(|row| layout.place(part, row)) {
             let Some(data) = block(row / traces) else { break };
             let head = BlockHead::parse(data).filter(|_| self.block_heads > 0);
-            // VnmrJ creates the whole file at the start; blocks without data are increments not reached yet.
-            if head.is_some_and(|h| h.status & 0x1 == 0) {
-                break;
-            }
             let start = self.block_heads * BLOCK_HEAD + (row % traces) * trace_bytes;
             let Some(trace) = data.get(start..start + trace_bytes) else { break };
+            // VnmrJ creates the whole file at the start; blocks without data are increments not reached yet.
+            if head.is_some_and(|h| h.status & 0x1 == 0) && trace.iter().all(|b| *b == 0) {
+                break;
+            }
             let factor = head.map_or(1.0, |h| f64::from(i32::from(h.scale.clamp(0, 30))).exp2());
             self.decode(trace, factor, &mut rows);
             counts.push(head.map_or(0, |h| h.scans));
@@ -526,14 +527,13 @@ impl Measurement {
                 "the file was created but contains no measured data yet",
             ));
         }
-        if rows.count < wanted.len() {
+        if rows.count < planned {
             remarks.push(format!(
                 "{} of {} planned rows are in the file: the measurement was stopped early or the file is incomplete",
-                rows.count,
-                wanted.len()
+                rows.count, planned
             ));
         }
-        if dimensions == 2 {
+        if layout.dimensions() == 2 {
             rows.same_scans(&counts, remarks);
         }
         Ok(rows)
@@ -670,19 +670,26 @@ impl Layout {
         }
     }
 
-    /// The rows of the file that make up one part, in the order of the common form.
-    fn rows(&self, part: usize) -> Vec<usize> {
+    /// How many rows one part has if the measurement was completed.
+    fn planned(&self) -> usize {
         match *self {
-            Self::Single => vec![0],
-            Self::Series { dept: Some(_), .. } => vec![part],
-            Self::Series { rows, .. } => (0..rows).collect(),
-            Self::TwoD { increments, phases, variants, phase_first } => (0..increments)
-                .flat_map(|t| (0..phases).map(move |q| (t, q)))
-                .map(|(t, q)| {
-                    let inner = if phase_first { q * variants + part } else { part * phases + q };
-                    t * phases * variants + inner
-                })
-                .collect(),
+            Self::Single | Self::Series { dept: Some(_), .. } => 1,
+            Self::Series { rows, .. } => rows,
+            Self::TwoD { increments, phases, .. } => increments.saturating_mul(phases),
+        }
+    }
+
+    /// Place in the file of the row with this number in the common form. The places increase with the number.
+    fn place(&self, part: usize, row: usize) -> usize {
+        match *self {
+            Self::Single => 0,
+            Self::Series { dept: Some(_), .. } => part,
+            Self::Series { .. } => row,
+            Self::TwoD { phases, variants, phase_first, .. } => {
+                let (t, q) = (row / phases, row % phases);
+                let inner = if phase_first { q * variants + part } else { part * phases + q };
+                t.saturating_mul(phases * variants).saturating_add(inner)
+            }
         }
     }
 }

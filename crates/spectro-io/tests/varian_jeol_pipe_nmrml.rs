@@ -79,7 +79,7 @@ fn varian(rows: usize, parameters: &[(&str, &str)], recorded: usize) -> Vec<(Str
     for row in 0..rows {
         let status = if row < recorded { 0x41 } else { 0 };
         fid.extend([0, 0, 0, status, 0, 0, 0, 0].iter().chain(&long(4)).chain(&[0; 16]));
-        fid.extend((0..64).flat_map(|i| ((row * 100 + i) as i16).to_be_bytes()));
+        fid.extend((0..64).flat_map(|i| if row < recorded { ((row * 100 + i) as i16).to_be_bytes() } else { [0; 2] }));
     }
     let basic = [("seqfil", "\"s2pul\""), ("tn", "\"C13\""), ("dn", "\"H1\""), ("sw", "25000"), ("sfrq", "100.6")];
     let mut procpar = String::new();
@@ -149,6 +149,19 @@ fn a_varian_measurement_stopped_early_ends_with_the_last_complete_increment() {
 }
 
 #[test]
+fn a_varian_file_cannot_make_the_reader_allocate_more_than_it_holds() {
+    let mut files = varian(4, &[("array", "\"d2\""), ("d2", "0 1 2 3")], 4);
+    // Two billion blocks. Found by fuzzing: a list of all promised rows took 15 GB.
+    files[0].1[..4].copy_from_slice(&i32::MAX.to_be_bytes());
+    let (source, finds) = finds(&files);
+    let started = std::time::Instant::now();
+    let data = spectro_io::read(&source, &finds[0]).unwrap();
+    assert_eq!(data.shape(), [4, 32]);
+    assert!(data.remarks.iter().any(|r| r.contains("4 of 2147483647 planned rows")), "{:?}", data.remarks);
+    assert!(started.elapsed().as_secs() < 5);
+}
+
+#[test]
 fn varian_files_that_belong_together_are_asked_for() {
     let mut files = varian(1, &[], 1);
     let procpar = files.pop().unwrap();
@@ -215,9 +228,11 @@ fn jeol_2d_with_non_uniform_sampling() {
 #[test]
 fn jeol_2d_in_single_precision() {
     let data = sample("jeol/quercetin-cosy");
-    assert_eq!((data.shape(), data.axes[0].encoding), (vec![32, 64], Some(Encoding2D::Qf)));
+    assert_eq!((data.shape(), data.axes[0].encoding), (vec![64, 96], Some(Encoding2D::Qf)));
+    // One value in each of three tiles.
     assert_close(at(&data, 1, 40), (2.98468279838562, 8.857463836669922));
-    assert_close(at(&data, 31, 63), (7.2314605712890625, 0.6012913584709167));
+    assert_close(at(&data, 40, 70), (-13.573477745056152, -1.2791765928268433));
+    assert_close(at(&data, 63, 95), (6.790797710418701, 1.4976056814193726));
     assert_eq!(data.experiment.kind, ExperimentKind::Cosy);
 }
 
