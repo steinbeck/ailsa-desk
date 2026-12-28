@@ -724,3 +724,7 @@ p.workbench-body {
   min-height: 24px;
   padding-block: 1px;
 }
+
+.new-entry {
+  padding: 8px 12px 0;
+}

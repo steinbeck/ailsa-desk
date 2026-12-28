@@ -8,6 +8,7 @@ pub mod graph;
 pub mod insight;
 pub mod lsd;
 pub mod mass;
+pub mod pattern;
 pub mod problem;
 mod process;
 pub mod rings;

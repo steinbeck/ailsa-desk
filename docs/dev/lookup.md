@@ -65,8 +65,8 @@ marks each compound as measured (solid) or predicted (dashed). The record at fig
   connection, and figshare is asked for nothing but the file. A new version of the database comes with a new version of the app.
 - **Consent.** `lookup.download` wants `agreed: true`, which the window sends when the button with the size is pressed. Next to it stand
   who is contacted, what is sent and how much room is needed.
-- **Where.** `<data>/reference/`, or the folder given by `--reference` or `AILSA_DESK_REFERENCE`. On Windows the shell should pass a
-  folder that does not roam. `install.rs` describes the files. A file `in-use` keeps a second running app away.
+- **Where.** `<data>/reference/`, or the folder given by `--reference` or `AILSA_DESK_REFERENCE`. On Windows the shell passes a
+  folder that does not roam with the profile. `install.rs` describes the files. A file `in-use` keeps a second running app away.
 - **Interruptions.** Pieces of 64 MB; after a break, a pause, a crash or a restart the download goes on where it stopped. After six
   attempts without a single byte it stops and says why. It never starts by itself.
 - **Room.** 4.7 GB afterwards. If archive and database do not fit together, each piece is deleted once it is unpacked, so that never

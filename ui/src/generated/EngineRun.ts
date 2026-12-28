@@ -6,6 +6,7 @@ import type { Removed } from "./Removed";
 import type { RunState } from "./RunState";
 import type { SearchOutcome } from "./SearchOutcome";
 import type { SearchSettings } from "./SearchSettings";
+import type { UnusedPart } from "./UnusedPart";
 
 export type EngineRun = { id: Id, engine: string, engine_version: string, state: RunState, outcome: SearchOutcome, settings: SearchSettings, 
 /**
@@ -37,6 +38,6 @@ removed: Array<Removed>, seconds: number,
  */
 manual_input: boolean, 
 /**
- * Parts of the problem this engine cannot use.
+ * Parts of the problem this engine did not use.
  */
-unused: Array<string>, origin: Origin, };
+unused: Array<UnusedPart>, origin: Origin, };

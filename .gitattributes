@@ -4,3 +4,10 @@ tests/engines/lsd/*.lsd -text
 tests/engines/expected/*.smi text eol=lf
 tools/engines/* text eol=lf
 third_party/** text eol=lf
+# The formatter and the shells of all systems expect the same line ends.
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.sh text eol=lf
