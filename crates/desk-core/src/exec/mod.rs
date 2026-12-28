@@ -177,6 +177,11 @@ pub(crate) fn labels(tx: &Transaction<'_>, ids: &[Id]) -> Text {
     list(&names)
 }
 
+/// `1 peak`, `3 peaks`.
+pub(crate) fn counted(n: usize, one: &str, more: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { more })
+}
+
 pub(crate) fn list(names: &[String]) -> Text {
     match names {
         [] => text!("nothing", "nichts"),
