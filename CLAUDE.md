@@ -27,6 +27,7 @@ crates/lookup, desk-net   known compounds and their download       engines and A
 python/              chemistry service (RDKit, shiftpred), JSON-RPC, see python/PROTOCOL.md
 strategy/            instructions for the AI inside the app; content of the product, not for you
 ui/                  interface; ui/dev/ scripts that operate it
+desktop/, e2e/       Electron shell and packages; operation of the installed app
 tools/verify/        comparison of the readers with independent ones
 testdata/            manifest of public data; the files are downloaded, never committed
 ```

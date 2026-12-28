@@ -14,11 +14,11 @@ and can be watched, stopped and corrected.
 - [x] Processing of raw data, compared with the vendors' spectra
 - [x] What-if, contradictions, comparison of candidates, record and undo
 - [x] Separate search for known compounds
+- [x] Mass, IR and UV spectra as hints
 - [ ] Packages for macOS, Windows and Linux, tested on machines without development tools
 - [ ] AI runs in the window: Claude Code, Claude API, services with the interface of OpenAI, local models
 - [ ] Fragments, editing the LSD input, Surge as second engine
 - [ ] Report, supporting information, export of structures and tables, NMReDATA
-- [ ] Mass, IR and UV spectra as hints
 - [x] Tour through the example and help, English and German
 - [ ] Updates
 - [ ] Blind test of the AI on ten compounds, with the protocol in [docs/BLIND-TEST.md](docs/BLIND-TEST.md); all runs are reported
