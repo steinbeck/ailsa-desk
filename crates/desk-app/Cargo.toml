@@ -1,0 +1,28 @@
+[package]
+name = "desk-app"
+description = "The core program of Ailsa-Desk: projects, jobs and the protocol spoken with the interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+schemars.workspace = true
+ts-rs.workspace = true
+jiff = "1"
+desk-core = { path = "../desk-core" }
+case-engine = { path = "../case-engine" }
+spectro-io = { path = "../spectro-io" }
+spectro-dsp = { path = "../spectro-dsp" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

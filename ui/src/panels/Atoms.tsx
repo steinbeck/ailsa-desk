@@ -1,0 +1,308 @@
+/** The spine of the case: every atom, named by its shift, with what is known and what is open. */
+import { useMemo, useState } from "react";
+import { Input, Label, TextField, ToggleButton, ToggleButtonGroup } from "react-aria-components";
+import { run } from "../core/client";
+import { balance, doubleBondEquivalents, hydrogensName, parseFormula, prettyFormula } from "../core/formula";
+import { attempt } from "../core/notice";
+import { inOrder, useAll, useSample } from "../core/project";
+import { hover, pick, useHoverLit, useLit } from "../core/selection";
+import type { Atom } from "../generated/Atom";
+import type { Hybrid } from "../generated/Hybrid";
+import type { Link } from "../generated/Link";
+import { ppm, useT } from "../i18n";
+import { Button, Disclose, Section } from "../parts";
+import { Icon } from "../parts/icons";
+
+/** HMBC partners of the protons of an atom, held ones included: a doubtful correlation still counts as seen. */
+export function partnersOf(atom: string, links: readonly Link[]): Link[] {
+  return links.filter(l => l.kind === "hmbc" && l.status !== "rejected" && l.b.includes(atom));
+}
+
+/** A methyl group has at most four atoms two or three bonds away: its own and three behind it. */
+export function tooManyPartners(atom: Atom, partners: readonly Link[]): boolean {
+  return atom.hydrogens.allowed.length === 1 && atom.hydrogens.allowed[0] === 3 && partners.length > 4;
+}
+
+export function AtomsPanel() {
+  const t = useT();
+  const atoms = useAll("atom");
+  const links = useAll("link");
+  const ordered = useMemo(() => inOrder(atoms), [atoms]);
+  return (
+    <Section title={t("atoms.title")} end={<AddAtom />} grow={3}>
+      <SampleLine />
+      {ordered.length === 0 ? (
+        <p className="empty soft">{t("atoms.none")}</p>
+      ) : (
+        <ul className="scroll atoms" aria-label={t("atoms.title")}>
+          {ordered.map(atom => (
+            <AtomRow key={atom.id} atom={atom} partners={partnersOf(atom.id, links)} />
+          ))}
+        </ul>
+      )}
+      <BalanceLine atoms={ordered} />
+    </Section>
+  );
+}
+
+function SampleLine() {
+  const t = useT();
+  const sample = useSample();
+  const [text, setText] = useState<string | null>(null);
+  const formula = sample?.formula ?? "";
+  const commit = () => {
+    if (text !== null && text.replace(/\s/g, "") !== formula) void attempt(run("sample.set", { formula: text }));
+    setText(null);
+  };
+  return (
+    <TextField
+      className="sample"
+      value={text ?? prettyFormula(formula)}
+      onChange={setText}
+      onFocus={() => setText(formula)}
+      onBlur={commit}
+      onKeyDown={e => {
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") setText(null);
+      }}
+    >
+      <Label className="visually-hidden">{t("sample.formula")}</Label>
+      <Input
+        className="field formula"
+        placeholder={`${t("sample.formula")}, ${t("sample.formulaHint")}`}
+        spellCheck={false}
+      />
+    </TextField>
+  );
+}
+
+function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) {
+  const t = useT();
+  const lit = useLit().has(atom.id);
+  const near = useHoverLit().has(atom.id);
+  const open = atom.hydrogens.allowed.length > 1 || atom.hybrid.allowed.length > 1;
+  const many = tooManyPartners(atom, partners);
+  const kind = hydrogensName(atom.element, atom.hydrogens.allowed);
+  const hybrid = atom.hybrid.allowed.join(" / ");
+  return (
+    <li
+      className="atom-row"
+      data-lit={lit || undefined}
+      data-near={near || undefined}
+      data-open={open || undefined}
+      onPointerEnter={() => hover(atom.id)}
+      onPointerLeave={() => hover(null)}
+    >
+      <button
+        type="button"
+        className="atom-main"
+        aria-pressed={lit}
+        onClick={e => pick(atom.id, e.metaKey || e.ctrlKey ? "toggle" : "only")}
+      >
+        <span className="atom-shift">{atom.shift === null ? atom.element : ppm(atom.shift)}</span>
+        <span className="atom-kind">{kind}</span>
+        <span className="atom-hybrid soft">{hybrid}</span>
+        <span className="atom-label soft">{atom.label}</span>
+        <span
+          className={`atom-partners ${many ? "attention" : "soft"}`}
+          title={t("atoms.partnersText", { n: partners.length })}
+        >
+          {partners.length > 0 ? partners.length : ""}
+          {many ? "!" : ""}
+        </span>
+      </button>
+      <Disclose
+        label={t("atoms.edit", { label: atom.label })}
+        button={
+          <Button look="quiet" small className="atom-edit" aria-label={t("atoms.edit", { label: atom.label })}>
+            <Icon name="more" />
+          </Button>
+        }
+      >
+        {close => <EditAtom atom={atom} close={close} />}
+      </Disclose>
+    </li>
+  );
+}
+
+const HYBRIDS: Hybrid[] = ["sp3", "sp2", "sp"];
+
+function Several<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { key: T; text: string }[];
+  value: readonly T[];
+  onChange: (value: T[]) => void;
+}) {
+  return (
+    <div className="line">
+      <span className="line-label">{label}</span>
+      <ToggleButtonGroup
+        aria-label={label}
+        className="segments"
+        selectionMode="multiple"
+        disallowEmptySelection
+        selectedKeys={value}
+        onSelectionChange={keys => onChange([...keys] as T[])}
+      >
+        {options.map(o => (
+          <ToggleButton key={o.key} id={o.key} className="segment">
+            {o.text}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+    </div>
+  );
+}
+
+function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
+  const t = useT();
+  const [shift, setShift] = useState(atom.shift === null ? "" : ppm(atom.shift));
+  const [hydrogens, setHydrogens] = useState(atom.hydrogens.allowed.map(String));
+  const [hybrid, setHybrid] = useState<Hybrid[]>(atom.hybrid.allowed);
+  const [why, setWhy] = useState("");
+  const most =
+    atom.element === "C" ? 4 : atom.element === "N" ? 3 : atom.element === "O" || atom.element === "S" ? 2 : 1;
+  const save = async () => {
+    const value = shift.trim() === "" ? null : Number(shift.replace(",", "."));
+    const done = await attempt(
+      run("atoms.set", { atom: atom.id, shift: value, hydrogens: hydrogens.map(Number), hybrid }, why || undefined),
+    );
+    if (done) close();
+  };
+  return (
+    <form
+      className="form"
+      onSubmit={e => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <h3>{atom.label}</h3>
+      <TextField className="line" value={shift} onChange={setShift}>
+        <Label className="line-label">{t("atoms.shift")}</Label>
+        <Input className="field short" inputMode="decimal" />
+      </TextField>
+      <Several
+        label={t("atoms.hydrogens")}
+        options={Array.from({ length: most + 1 }, (_, h) => ({
+          key: String(h),
+          text: hydrogensName(atom.element, [h]),
+        }))}
+        value={hydrogens}
+        onChange={setHydrogens}
+      />
+      <Several
+        label={t("atoms.hybrid")}
+        options={HYBRIDS.map(h => ({ key: h, text: h }))}
+        value={hybrid}
+        onChange={setHybrid}
+      />
+      <p className="small soft hint-text">{t("atoms.severalHint")}</p>
+      {atom.hydrogens.basis ? <p className="small">{atom.hydrogens.basis}</p> : null}
+      <TextField className="line" value={why} onChange={setWhy}>
+        <Label className="line-label">{t("atoms.why")}</Label>
+        <Input className="field" />
+      </TextField>
+      <div className="form-end">
+        <Button
+          look="quiet"
+          onPress={async () => {
+            if (await attempt(run("atoms.remove", { atoms: [atom.id] }))) close();
+          }}
+        >
+          {t("atoms.remove")}
+        </Button>
+        <Button look="primary" type="submit">
+          {t("apply")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function AddAtom() {
+  const t = useT();
+  const add = (element: string, hydrogens: number[], hybrid: Hybrid[]) =>
+    attempt(run("atoms.add", { element, hydrogens, hybrid, proton_shifts: [] }));
+  return (
+    <Disclose
+      label={t("atoms.add")}
+      button={
+        <Button look="quiet" small aria-label={t("atoms.add")} hint={t("atoms.add")}>
+          <Icon name="add" />
+        </Button>
+      }
+    >
+      {close => (
+        <div className="form">
+          <h3>{t("atoms.add")}</h3>
+          <div className="choices">
+            {["C", "N", "O", "S", "F", "Cl", "Br"].map(element => (
+              <Button
+                key={element}
+                onPress={async () => {
+                  const open: [number[], Hybrid[]] =
+                    element === "C"
+                      ? [
+                          [0, 1, 2, 3],
+                          ["sp2", "sp3"],
+                        ]
+                      : element === "N"
+                        ? [
+                            [0, 1, 2],
+                            ["sp2", "sp3"],
+                          ]
+                        : element === "O" || element === "S"
+                          ? [
+                              [0, 1],
+                              ["sp2", "sp3"],
+                            ]
+                          : [[0], ["sp3"]];
+                  if (await add(element, ...open)) close();
+                }}
+              >
+                {element}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+    </Disclose>
+  );
+}
+
+function BalanceLine({ atoms }: { atoms: readonly Atom[] }) {
+  const t = useT();
+  const sample = useSample();
+  const counts = sample?.formula ? parseFormula(sample.formula) : null;
+  if (!counts) return null;
+  const { elements, hydrogens } = balance(counts, atoms);
+  const dbe = doubleBondEquivalents(counts, sample?.charge ?? 0);
+  const missing = elements.filter(([, n]) => n > 0).map(([e, n]) => `${n} ${e}`);
+  const surplus = elements.filter(([, n]) => n < 0).map(([e, n]) => `${-n} ${e}`);
+  if (hydrogens[0] > 0) missing.push(`${hydrogens[0]} H`);
+  if (hydrogens[1] < 0) surplus.push(`${-hydrogens[1]} H`);
+  const fine = missing.length === 0 && surplus.length === 0;
+  return (
+    <footer className="balance small" aria-live="polite">
+      {atoms.length === 0 ? null : fine ? (
+        <span>{t("atoms.balanceFine")}</span>
+      ) : (
+        <span className="attention">
+          {[
+            missing.length ? t("atoms.missing", { what: missing.join(", ") }) : "",
+            surplus.length ? t("atoms.surplus", { what: surplus.join(", ") }) : "",
+          ]
+            .filter(Boolean)
+            .join("; ")}
+        </span>
+      )}
+      <span className="soft">{t("atoms.dbe", { n: dbe })}</span>
+    </footer>
+  );
+}

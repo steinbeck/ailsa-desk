@@ -1,0 +1,149 @@
+//! The core of Ailsa-Desk as a program. The window starts it and talks to it over standard input and output.
+
+use desk_app::app::{App, Event, Places};
+use desk_app::chem::ChemProgram;
+use desk_app::rpc::{Reply, handle, is_change};
+use desk_app::wire::{Frame, Request, Response, read_frame, write_frame};
+use std::io::{BufWriter, stdin, stdout};
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::mpsc::{Sender, channel};
+
+const HELP: &str = "ailsa-desk-core: the core of Ailsa-Desk
+
+  ailsa-desk-core serve [--data DIR] [--resources DIR]   speak with the interface over stdin and stdout
+  ailsa-desk-core --version";
+
+/// Value of `--name` on the command line, or of the environment variable.
+fn option(arguments: &[String], name: &str, variable: &str) -> Option<PathBuf> {
+    let given = arguments.iter().position(|a| a == name).and_then(|i| arguments.get(i + 1));
+    given.map(PathBuf::from).or_else(|| std::env::var_os(variable).map(PathBuf::from))
+}
+
+fn program(folder: Option<&PathBuf>, name: &str, variable: &str) -> Option<PathBuf> {
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    std::env::var_os(variable)
+        .map(PathBuf::from)
+        .or_else(|| folder.map(|f| f.join("engines").join("bin").join(file)))
+        .filter(|p| p.is_file())
+}
+
+fn places(arguments: &[String]) -> Places {
+    let resources = option(arguments, "--resources", "AILSA_DESK_RESOURCES");
+    let data =
+        option(arguments, "--data", "AILSA_DESK_DATA").unwrap_or_else(|| std::env::temp_dir().join("ailsa-desk"));
+    let chem = std::env::var_os("AILSA_DESK_CHEM_RUNTIME")
+        .map(PathBuf::from)
+        .or_else(|| resources.as_ref().map(|r| r.join("chem")))
+        .and_then(|folder| ChemProgram::in_folder(&folder).ok());
+    Places {
+        scratch: std::env::temp_dir().join("ailsa-desk-scratch"),
+        data,
+        lsd: program(resources.as_ref(), "lsd", "AILSA_DESK_LSD"),
+        surge: program(resources.as_ref(), "surge", "AILSA_DESK_SURGE"),
+        chem,
+    }
+}
+
+fn answer(app: &Arc<App>, request: Request, out: &Sender<Frame>) {
+    let id = request.id;
+    let frame = match handle(app, &request.method, request.params) {
+        Ok(Reply::Data(mut head, bytes)) => {
+            if let Some(map) = head.as_object_mut() {
+                map.insert("id".into(), id.into());
+            }
+            Frame::Data(head, bytes)
+        }
+        Ok(Reply::Json(result)) => json_frame(&Response::Fine { id, result }),
+        Err(error) => json_frame(&Response::Problem { id, error }),
+    };
+    // If the interface is gone, the main loop ends as well.
+    let _ = out.send(frame);
+}
+
+fn json_frame(message: &impl serde::Serialize) -> Frame {
+    Frame::Json(serde_json::to_value(message).unwrap_or_default())
+}
+
+fn serve(arguments: &[String]) -> ExitCode {
+    let (out, frames) = channel::<Frame>();
+    let writer = std::thread::spawn(move || {
+        let mut to = BufWriter::new(stdout().lock());
+        for frame in frames {
+            if write_frame(&mut to, &frame).is_err() {
+                return;
+            }
+        }
+    });
+    let (tell, events) = channel::<Event>();
+    let app = App::new(places(arguments), tell);
+    {
+        let out = out.clone();
+        std::thread::spawn(move || {
+            for event in events {
+                if out.send(json_frame(&event)).is_err() {
+                    return;
+                }
+            }
+        });
+    }
+    {
+        let app = Arc::clone(&app);
+        // Missing chemistry is reported when it is needed; the app starts without it.
+        std::thread::spawn(move || {
+            let _ = app.chem.warm_up();
+        });
+    }
+    let (changes, in_order) = channel::<Request>();
+    {
+        let (app, out) = (Arc::clone(&app), out.clone());
+        std::thread::spawn(move || {
+            for request in in_order {
+                answer(&app, request, &out);
+            }
+        });
+    }
+    let mut input = stdin().lock();
+    loop {
+        match read_frame(&mut input) {
+            Ok(Some(Frame::Json(message) | Frame::Data(message, _))) => {
+                let Ok(request) = serde_json::from_value::<Request>(message) else { continue };
+                if is_change(&request.method) {
+                    if changes.send(request).is_err() {
+                        break;
+                    }
+                } else {
+                    let (app, out) = (Arc::clone(&app), out.clone());
+                    std::thread::spawn(move || answer(&app, request, &out));
+                }
+            }
+            Ok(None) => break,
+            Err(e) => {
+                eprintln!("ailsa-desk-core: {e}");
+                break;
+            }
+        }
+    }
+    app.close();
+    app.chem.stop();
+    drop(out);
+    // Threads of finished requests may still hold the channel; the process ends anyway.
+    drop(writer);
+    ExitCode::SUCCESS
+}
+
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    match arguments.first().map(String::as_str) {
+        Some("serve") => serve(&arguments),
+        Some("--version") => {
+            println!("ailsa-desk-core {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        _ => {
+            eprintln!("{HELP}");
+            ExitCode::from(2)
+        }
+    }
+}

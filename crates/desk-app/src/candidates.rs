@@ -1,0 +1,343 @@
+//! Candidates ready to be looked at: ranked by predicted 13C shifts, atom by atom, with coordinates for drawing.
+
+use crate::app::{App, lock};
+use crate::chem::ChemError;
+use crate::search::StoredCandidates;
+use case_engine::graph::Structure;
+use desk_core::exec::Refusal;
+use desk_core::model::{Atom, Id};
+use desk_core::state::State;
+use desk_core::text;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use ts_rs::TS;
+
+/// Below this ratio of the evidences two candidates count as not separated by the shifts (a factor of ten).
+const TIE: f64 = std::f64::consts::LN_10;
+/// More assignments than this are not ranked while the user waits.
+const MOST_ASSIGNMENTS: usize = 4000;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct CandidateList {
+    /// Structures in all; `items` may hold fewer.
+    pub total: u32,
+    /// `shiftpred 1.2.0`; none if the candidates are not ranked.
+    pub predictor: Option<String>,
+    pub solvent: Option<String>,
+    /// Why there is no ranking.
+    pub unranked: Option<desk_core::text::Text>,
+    pub items: Vec<Candidate>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Candidate {
+    /// Place in the ranking, 0 without one.
+    pub rank: u32,
+    /// InChIKey; the constitution written as text if there is none.
+    pub key: String,
+    pub smiles: String,
+    /// Assignments of the signals that give this structure.
+    pub assignments: u32,
+    /// Mean absolute deviation in ppm.
+    pub mean: Option<f64>,
+    pub largest: Option<f64>,
+    pub largest_at: Option<Id>,
+    /// Logarithm of the evidence relative to the best candidate, 0 for the best. Not a probability.
+    pub support: Option<f64>,
+    /// The shifts do not separate this candidate from the best one.
+    pub tied: bool,
+    /// Carbons outside the range in which nine of ten measured shifts lie, and carbons compared.
+    pub outside: u32,
+    pub compared: u32,
+    pub atoms: Vec<CandidateAtom>,
+    pub bonds: Vec<CandidateBond>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct CandidateAtom {
+    /// Atom of the project; none for engines that do not assign atoms.
+    pub id: Option<Id>,
+    pub element: String,
+    pub h: u8,
+    pub charge: i8,
+    pub x: f64,
+    pub y: f64,
+    pub observed: Option<f64>,
+    pub predicted: Option<f64>,
+    /// Predicted minus observed.
+    pub deviation: Option<f64>,
+    /// Outside the range in which nine of ten measured shifts lie.
+    pub outside: bool,
+    /// The predictor knows few or no similar surroundings.
+    pub uncertain: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct CandidateBond {
+    pub a: u32,
+    pub b: u32,
+    pub order: u8,
+    pub aromatic: bool,
+}
+
+type Cached = (String, Arc<CandidateList>);
+
+/// Rankings are asked for repeatedly by several views; the last few are kept.
+#[derive(Default)]
+pub struct Cache {
+    lists: Mutex<Vec<Cached>>,
+    /// One ranking at a time: the second one asking for the same list finds it in the cache.
+    busy: Mutex<()>,
+}
+
+fn count(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+fn chem_refusal(e: &ChemError) -> Refusal {
+    Refusal {
+        code: "chem".into(),
+        text: text!(
+            "The structures could not be compared with the shifts: {}.",
+            "Die Strukturen ließen sich nicht mit den Verschiebungen vergleichen: {}.";
+            e
+        ),
+    }
+}
+
+fn to_mol(s: &Structure) -> Value {
+    json!({
+        "atoms": s.nodes.iter().enumerate().map(|(i, n)| json!({
+            "id": i + 1, "element": n.element, "h": n.hydrogens, "charge": n.charge,
+        })).collect::<Vec<_>>(),
+        "bonds": s.bonds.iter().map(|(a, b, o)| json!({ "a": a + 1, "b": b + 1, "order": o })).collect::<Vec<_>>(),
+    })
+}
+
+/// The `most` best candidates of a search, ranked if possible.
+///
+/// `name` identifies the search and the shifts it is compared with.
+pub fn list(
+    app: &App,
+    name: &str,
+    stored: &StoredCandidates,
+    state: &State,
+    most: usize,
+) -> Result<Arc<CandidateList>, Refusal> {
+    let observed: Vec<Value> = stored
+        .atoms
+        .iter()
+        .enumerate()
+        .filter_map(|(i, id)| {
+            let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
+            Some(json!({ "atom": i + 1, "shift": atom.shift?, "h": atom.hydrogens.decided() }))
+        })
+        .collect();
+    let solvent = state.sample().solvent;
+    let name =
+        format!("{name} {most} {solvent:?} {}", desk_core::store::sha256_hex(json!(observed).to_string().as_bytes()));
+    let find = || lock(&app.candidates.lists).iter().find(|(n, _)| *n == name).map(|(_, list)| Arc::clone(list));
+    if let Some(list) = find() {
+        return Ok(list);
+    }
+    let _busy = lock(&app.candidates.busy);
+    if let Some(list) = find() {
+        return Ok(list);
+    }
+    let list = Arc::new(make(app, stored, &observed, solvent, most)?);
+    let mut lists = lock(&app.candidates.lists);
+    lists.push((name, Arc::clone(&list)));
+    if lists.len() > 6 {
+        lists.remove(0);
+    }
+    Ok(list)
+}
+
+fn make(
+    app: &App,
+    stored: &StoredCandidates,
+    observed: &[Value],
+    solvent: Option<String>,
+    most: usize,
+) -> Result<CandidateList, Refusal> {
+    let total = count(stored.candidates.len());
+    let assignments: usize = stored.candidates.iter().map(|c| c.assignments.len()).sum();
+    let unranked = if stored.candidates.is_empty() {
+        None
+    } else if observed.is_empty() {
+        Some(text!("No atom has a 13C shift yet.", "Noch hat kein Atom eine 13C-Verschiebung."))
+    } else if assignments > MOST_ASSIGNMENTS {
+        Some(text!(
+            "Too many to rank while you wait; start a search to rank them all.",
+            "Zu viele, um sie nebenbei zu ordnen; starte eine Suche, um alle zu ordnen."
+        ))
+    } else {
+        let list = ranked(app, stored, observed, solvent.as_deref(), most)?;
+        return Ok(CandidateList { total, ..list });
+    };
+    let first: Vec<(&case_engine::search::Candidate, &Structure)> =
+        stored.candidates.iter().take(most).filter_map(|c| Some((c, c.assignments.first()?))).collect();
+    let mut items = Vec::new();
+    for (candidate, structure) in first {
+        let mut item = drawn(app, stored, structure)?;
+        item.assignments = count(candidate.assignments.len());
+        items.push(item);
+    }
+    Ok(CandidateList { total, predictor: None, solvent, unranked, items })
+}
+
+fn ranked(
+    app: &App,
+    stored: &StoredCandidates,
+    observed: &[Value],
+    solvent: Option<&str>,
+    most: usize,
+) -> Result<CandidateList, Refusal> {
+    let all: Vec<(&case_engine::search::Candidate, &Structure)> =
+        stored.candidates.iter().flat_map(|c| c.assignments.iter().map(move |s| (c, s))).collect();
+    let mols: Vec<Value> = all.iter().map(|(_, s)| to_mol(s)).collect();
+    let ask = |solvent: Option<&str>| {
+        app.chem.call(
+            "rank.candidates",
+            json!({ "candidates": mols, "observed": observed, "solvent": solvent, "details": most }),
+            Duration::from_secs(120),
+        )
+    };
+    let answer = match ask(solvent) {
+        // A solvent the predictor does not know is treated as an unknown one.
+        Err(ChemError::Call { kind, .. }) if kind == "invalid_params" && solvent.is_some() => ask(None),
+        other => other,
+    }
+    .map_err(|e| chem_refusal(&e))?;
+    let number = |v: &Value, key: &str| v.get(key).and_then(Value::as_f64);
+    let whole = |v: &Value, key: &str| v.get(key).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok());
+    let ranking = answer.get("ranking").and_then(Value::as_array).cloned().unwrap_or_default();
+    let best = ranking.first().and_then(|r| number(r, "log_evidence"));
+    let mut items = Vec::new();
+    for entry in ranking.iter().take(most) {
+        let Some((candidate, structure)) = whole(entry, "candidate").and_then(|i| all.get(i)) else { continue };
+        let mut item = drawn(app, stored, structure)?;
+        item.rank = whole(entry, "rank").map_or(0, count);
+        if let Some(key) = entry.get("inchikey").and_then(Value::as_str) {
+            item.key = key.to_owned();
+        }
+        if let Some(smiles) = entry.get("smiles").and_then(Value::as_str) {
+            item.smiles = smiles.to_owned();
+        }
+        item.assignments = count(candidate.assignments.len());
+        item.mean = number(entry, "mae");
+        item.largest = number(entry, "max_error");
+        item.largest_at = whole(entry, "worst_atom").and_then(|n| stored.atoms.get(n.checked_sub(1)?).cloned());
+        item.support = number(entry, "log_evidence").zip(best).map(|(e, b)| e - b);
+        item.tied = item.rank > 1 && item.support.is_some_and(|s| s > -TIE);
+        item.compared = whole(entry, "compared").map_or(0, count);
+        let rows = entry.get("atoms").and_then(Value::as_array).cloned().unwrap_or_default();
+        for row in rows {
+            let Some(atom) = whole(&row, "atom").and_then(|n| item.atoms.get_mut(n.checked_sub(1)?)) else { continue };
+            atom.observed = number(&row, "observed");
+            atom.predicted = number(&row, "predicted");
+            atom.deviation = number(&row, "error");
+            atom.uncertain = row.get("status").and_then(Value::as_str) != Some("ok");
+            let range: Vec<f64> = row
+                .get("interval90")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_f64).collect())
+                .unwrap_or_default();
+            if let ([low, high], Some(seen)) = (range.as_slice(), atom.observed) {
+                atom.outside = seen < *low || seen > *high;
+            }
+        }
+        item.outside = count(item.atoms.iter().filter(|a| a.outside).count());
+        items.push(item);
+    }
+    let model = |key: &str| answer.pointer(&format!("/model/{key}")).and_then(Value::as_str).unwrap_or("").to_owned();
+    Ok(CandidateList {
+        total: 0,
+        predictor: Some(format!("{} {}", model("name"), model("version"))),
+        solvent: answer.get("solvent").and_then(Value::as_str).map(str::to_owned),
+        unranked: None,
+        items,
+    })
+}
+
+/// A structure with coordinates, before anything is known about its shifts.
+fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Result<Candidate, Refusal> {
+    #[derive(Deserialize)]
+    struct Place {
+        id: usize,
+        x: f64,
+        y: f64,
+    }
+    #[derive(Deserialize)]
+    struct Line {
+        a: usize,
+        b: usize,
+        order: u8,
+        aromatic: bool,
+    }
+    #[derive(Deserialize)]
+    struct Layout {
+        atoms: Vec<Place>,
+        bonds: Vec<Line>,
+        smiles: String,
+        inchikey: Option<String>,
+    }
+    let answer = app
+        .chem
+        .call("mol.layout", json!({ "mol": to_mol(s) }), Duration::from_secs(20))
+        .map_err(|e| chem_refusal(&e))?;
+    let layout: Layout = serde_json::from_value(answer)
+        .map_err(|e| chem_refusal(&ChemError::Call { kind: "shape".into(), message: e.to_string() }))?;
+    let places: HashMap<usize, (f64, f64)> = layout.atoms.iter().map(|p| (p.id, (p.x, p.y))).collect();
+    let atoms = s
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            let (x, y) = places.get(&(i + 1)).copied().unwrap_or_default();
+            CandidateAtom {
+                id: s.assigned.then(|| stored.atoms.get(i).cloned()).flatten(),
+                element: n.element.clone(),
+                h: n.hydrogens,
+                charge: n.charge,
+                x,
+                y,
+                observed: None,
+                predicted: None,
+                deviation: None,
+                outside: false,
+                uncertain: false,
+            }
+        })
+        .collect();
+    let bonds = layout
+        .bonds
+        .iter()
+        .filter_map(|l| {
+            Some(CandidateBond {
+                a: count(l.a.checked_sub(1)?),
+                b: count(l.b.checked_sub(1)?),
+                order: l.order,
+                aromatic: l.aromatic,
+            })
+        })
+        .collect();
+    Ok(Candidate {
+        rank: 0,
+        key: layout.inchikey.unwrap_or_else(|| s.identity()),
+        smiles: layout.smiles,
+        assignments: 1,
+        mean: None,
+        largest: None,
+        largest_at: None,
+        support: None,
+        tied: false,
+        outside: 0,
+        compared: 0,
+        atoms,
+        bonds,
+    })
+}
