@@ -1,7 +1,7 @@
 ---
 title: The report and what you can save
 order: 10
-places: report
+places: report, journal
 words: PDF, print, export, supporting information, SI, ACS, RSC, Wiley, J. Nat. Prod., CSV, SDF, SMILES, NMReDATA, Word, share, anonymise
 ---
 The report shows the case as it is now: the structure, what it rests on, what is open, what speaks against it, and how it was found. As long as you have drawn no conclusion, it says so and shows the first candidate. That is an order, not a result.

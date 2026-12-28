@@ -1,4 +1,5 @@
 /** What is visible of each spectrum, how to get back, and the crosshair that all spectra share. */
+import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import type { Span } from "./scale";
 
@@ -69,17 +70,41 @@ export function lookBack(id: string): void {
   });
 }
 
-export function lookAtAll(id: string): void {
+export function lookAtAll(id: string, remember = true): void {
   useViews.setState(s => {
     const before = s.seen[id];
     if (!before) return s;
     const { [id]: _, ...seen } = s.seen;
-    return { seen, back: { ...s.back, [id]: [...(s.back[id] ?? []), before].slice(-40) } };
+    return { seen, back: remember ? { ...s.back, [id]: [...(s.back[id] ?? []), before].slice(-40) } : s.back };
   });
+}
+
+/** Plots on the stage, by the name of their view: only they know how far their spectrum reaches. */
+const plots = new Map<string, (factor: number) => void>();
+
+/** Enlarges around the middle for whoever has no wheel under the hand; less than 1 comes nearer. */
+export const zoomBy = (id: string, factor: number): void => plots.get(id)?.(factor);
+
+/** For a plot: how to enlarge it. */
+export function useZoomBy(id: string, zoom: (factor: number) => void): void {
+  const latest = useRef(zoom);
+  latest.current = zoom;
+  useEffect(() => {
+    plots.set(id, factor => latest.current(factor));
+    return () => void plots.delete(id);
+  }, [id]);
 }
 
 export function setLevel(id: string, level: number): void {
   useViews.setState(s => ({ level: { ...s.level, [id]: Math.min(1e6, Math.max(level, 0.01)) } }));
+}
+
+/** The usual level again. */
+export function forgetLevel(id: string): void {
+  useViews.setState(s => {
+    const { [id]: _, ...level } = s.level;
+    return { level };
+  });
 }
 
 export function show(id: string, beside: boolean): void {

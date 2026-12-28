@@ -596,7 +596,7 @@ pub fn gather(
         })
         .collect();
     signals.sort_by(|a, b| b.ppm.total_cmp(&a.ppm));
-    let solvent = carbon.spectrum.solvent.clone().or_else(|| state.sample().solvent);
+    let solvent = crate::solvents::solvent_of(&carbon.spectrum, state);
     let lines: Vec<(f64, f64)> = state
         .all::<Peak>()
         .filter(|p| p.spectrum == carbon.spectrum.id)
@@ -608,7 +608,7 @@ pub fn gather(
     let one = best(app, state, &[SpectrumKind::Proton]);
     let ranges = match &one {
         Some(proton) => {
-            let solvent = proton.spectrum.solvent.clone().or_else(|| state.sample().solvent);
+            let solvent = crate::solvents::solvent_of(&proton.spectrum, state);
             let found =
                 measure::stretches(&proton.spectrum, &proton.loaded, solvent.as_deref(), 12.0, Some(hydrogens))?;
             let mhz = proton.loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(400.0);

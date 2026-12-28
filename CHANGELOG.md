@@ -12,6 +12,25 @@ readable.
   AI entered, changed or confirmed, each with its reason. Lines added to the LSD input, Bredt's rule and longer reaches are named, in
   the doubts as well.
 - A report shows the entries its conclusion was drawn from, and says so if they were changed later.
+- Each step in the record opens: its settings, what is new, changed or gone, and for an AI the exchange with the app word by word. What an
+  AI only looked at, and changes that were refused, stand as quiet lines between the steps.
+- The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
+- The model is named in the bar as long as a run is on show; its instructions can be read in the app, with their version, which is
+  also in the record.
+- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out.
+- A second AI can be asked to refute the conclusion, beside the conclusion and under *Doubts*, with a model of your choice. Its
+  objections stand beside the conclusion and in the report.
+- The AI bar shows how much of your subscription is used, as Claude Code reports it.
+- The limit of an AI run can be changed while it works, and raised to go on when it is reached.
+
+### Changed
+
+- What is sent to an AI service and what is not stand side by side before you agree, on a small screen as well.
+- A used-up quota is told with the day it is renewed, not only the time.
+- When an AI wants to change what you decided, the question names the signal, what it is and what it would be, and why.
+- An AI service whose price is not known is no longer called free, and a run there stops after a million tokens unless you say
+  otherwise.
+- A help article about working with an AI: what it gets, what it does not, and what an agreement covers.
 
 ### Fixed
 
@@ -21,7 +40,26 @@ readable.
 - The sentences of a conclusion appear in the language of the report, in whichever language it was drawn.
 - Using or holding back a correlation without a reason no longer deletes what was measured for it.
 - A shift such as 1.085 is rounded the same way everywhere.
+- Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
+  folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
+  please open it again.
+- FIDs of Oxford Instruments had an axis ten times too wide.
+- A Bruker folder converted from Varian data was listed a second time, as an incomplete Varian measurement.
+- After opening a project again, the task the app gives an AI no longer stands there as words of yours.
+- After a refusal of the model the window says what that means and what you can do, not only the category.
+- The limit in tokens and the number shown count the same.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
+  smaller than usual, and with finely stepped wheels.
+- Help opens while a window is open, and what was entered there stays.
+- The tour stays away once it was left, and the line at the top says what to do when only the result is left to look at.
+- The report about problems no longer repeats names of folders that could not be opened, or keys.
+- The list of licences names the fonts and the ported code.
+- Agreeing to an AI counts only in the app and on the computer where you agreed. A project from somebody else brought its agreement along.
+- A solvent, a folder name or an error text from a data file could reach an AI unchecked. Only known solvents are taken over from files
+  now; anything else is shown to you and to nobody else.
+- Claude Code no longer keeps a copy of the conversation and the pictures on your computer. Where you agree, the app now says what Claude
+  Code adds by itself.
 
 ## [0.1.0] - not yet released
 
@@ -38,7 +76,8 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Elucidate by hand**: atoms and correlations proposed from the spectra, open alternatives, correlations used, held back or rejected
   with a reason, rules and known bonds, fragments that are required or forbidden (drawn, typed or taken from a list with 481 terpene
   skeletons), the LSD input line by line, Surge as second engine. The search runs again after every change and lists all structures that
-  agree, with LSD 3.5.3 by Jean-Marc Nuzillard.
+  agree, with LSD 3.5.3 by Jean-Marc Nuzillard. Couplings over four bonds are tried one correlation at a time and side by side, and two
+  entries that exclude each other are named.
 - **Judge**: ranking by predicted 13C shifts with the deviation of each atom, comparison side by side with the correlations that speak
   for one structure and against another, what many candidates have in common and which measurement would divide them, candidates
   favoured or rejected with a reason, what follows if a correlation is read differently, whether the first candidate stays first if one or

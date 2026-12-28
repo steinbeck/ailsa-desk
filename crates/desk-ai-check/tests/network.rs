@@ -105,7 +105,9 @@ fn every_failure_has_its_own_ending() {
         let failed = |cause: &StopCause| AiState::Failed { text: cause.explain() };
         let not_ready = |cause: &StopCause| AiState::NotReady { text: cause.explain() };
         let flagged = refused(if dialect == Dialect::Claude { "bio" } else { "content_filter" });
-        let flagged_state = AiState::Refused { explanation: "This request was flagged.".into() };
+        let refusal = refused("bio");
+        let flagged_state =
+            AiState::Refused { explanation: "This request was flagged.".into(), text: refusal.explain() };
         let used_up = AiState::QuotaUsedUp { resets_at: None };
         let forbidden = StopCause::NotPermitted { detail: "no".into() };
         let unknown = StopCause::NoSuchModel { model: MODEL.into() };

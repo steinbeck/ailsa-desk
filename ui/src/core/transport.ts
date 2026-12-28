@@ -66,6 +66,8 @@ export interface Shell {
   openExternal(url: string): void;
   /** Lets title bar and native menus follow the appearance chosen in the app. */
   setAppearance?(mode: "system" | "light" | "dark"): void;
+  /** Text size of the window, 1 as usual. */
+  zoom?(): number;
   /** Starts the core again after it has ended. */
   restart?(): void;
   updates?: Updates;

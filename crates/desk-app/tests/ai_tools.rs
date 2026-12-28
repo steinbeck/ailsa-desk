@@ -168,8 +168,8 @@ fn a_person_is_asked_before_their_decision_is_changed() {
 
     let asked = Arc::new(AtomicU32::new(0));
     let counter = Arc::clone(&asked);
-    let tools = CaseTools::new(Arc::clone(&s.app), ai(), Access::Solve).asking(Arc::new(move |command, _, _| {
-        assert_eq!(command.name(), "links.set");
+    let tools = CaseTools::new(Arc::clone(&s.app), ai(), Access::Solve).asking(Arc::new(move |wish, _| {
+        assert_eq!(wish.command.name(), "links.set");
         if counter.fetch_add(1, Ordering::Relaxed) == 0 { Answer::No(Some("it is noise".into())) } else { Answer::Yes }
     }));
     let asking = Ai { s: &s, tools };

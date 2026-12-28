@@ -364,15 +364,15 @@ fn about(e: &Evidence, foreign: &[(Text, Signal)], counts: &[u8]) -> Text {
     let gap = lowest / highest.max(1e-300);
     if gap >= 1.5 && gap.is_finite() {
         text!(
-            "{} signal(s) in {} left out: at least {:.1} times weaker than all others",
-            "{} Signal(e) im {} weggelassen: mindestens {:.1}-mal schwächer als alle anderen"; n, e.carbon, gap
+            "{} ⟨signal|signals⟩ in {} left out: at least {:.1} times weaker than all others",
+            "{} ⟨Signal|Signale⟩ im {} weggelassen: mindestens {:.1}-mal schwächer als alle anderen"; n, e.carbon, gap
         )
     } else {
         let list: Vec<String> = foreign.iter().take(8).map(|(_, s)| ppm(s.ppm)).collect();
         let more = if n > 8 { ", …" } else { "" };
         text!(
-            "{} signal(s) in {} left out because they fit worst: {}{}",
-            "{} Signal(e) im {} weggelassen, weil sie am schlechtesten passen: {}{}"; n, e.carbon, list.join(", "), more
+            "{} ⟨signal|signals⟩ in {} left out, worst fit: {}{}",
+            "{} ⟨Signal|Signale⟩ im {} weggelassen, am schlechtesten passend: {}{}"; n, e.carbon, list.join(", "), more
         )
     }
 }

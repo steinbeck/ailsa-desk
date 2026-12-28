@@ -12,6 +12,7 @@ mod signals;
 pub use atoms::in_order;
 
 pub use atoms::next_label;
+pub use conclude::consent as take_down_consent;
 pub use misc::{free_label, kind_name};
 pub use rules::rule_sentence;
 
@@ -155,7 +156,10 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::ReviewRecord { conclusion, verdict, findings } => {
             conclude::review(tx, cx, conclusion, *verdict, findings)
         }
-        Command::ConsentGive { recipient, address, kinds } => conclude::consent(tx, recipient, address, kinds),
+        Command::ConsentGive { recipient, address, kinds } => {
+            // Without an app that keeps the mark it is a record and nothing more.
+            conclude::consent(tx, (recipient, address), kinds, "", &|c| c.mark.is_empty())
+        }
         Command::ConsentWithdraw { consent } => conclude::consent_withdraw(tx, consent),
 
         other => Err(Refusal::not_allowed(text!(

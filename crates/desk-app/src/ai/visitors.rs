@@ -99,14 +99,14 @@ impl FromOutside {
                 return Err(OFF);
             }
             let state = app.state().map_err(|_| CLOSED)?;
-            if consent::is_agreed(&state, name, consent::OUTSIDE) {
+            if consent::is_agreed(app, &state, name, consent::OUTSIDE) {
                 return Ok(());
             }
             if knock.is_none() {
                 if app.ai.visitors.has_declined(name) {
                     return Err(NO);
                 }
-                knock = Some(Knock::new(app, &self.client));
+                knock = Some(Knock::new(app, &self.client, consent::needs_outside(app, &state, name)));
             } else if app.ai.visitors.has_declined(name) {
                 return Err(NO);
             }
@@ -131,12 +131,12 @@ struct Knock<'a> {
 }
 
 impl<'a> Knock<'a> {
-    fn new(app: &'a App, client: &Client) -> Self {
+    fn new(app: &'a App, client: &Client, needs: Needs) -> Self {
         app.ai.visitors.change(app, &client.name, |guest| {
             guest.visitor.name.clone_from(&client.name);
             guest.visitor.version.clone_from(&client.version);
             guest.waiting += 1;
-            guest.visitor.needs = Some(consent::needs_outside(&client.name));
+            guest.visitor.needs = Some(needs);
         });
         Self { app, name: client.name.clone() }
     }

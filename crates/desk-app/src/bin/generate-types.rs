@@ -105,6 +105,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     types.add::<desk_app::ai::runs::Now>()?;
     types.add::<desk_app::ai::visitors::Invitation>()?;
     types.add::<desk_app::ai::runs::Said>()?;
+    types.add::<desk_app::ai::runs::Called>()?;
+    types.add::<desk_app::ai::runs::Instructions>()?;
     types.add::<desk_app::resolution::Resolved>()?;
     types.add::<desk_app::masses::Scans>()?;
     types.add::<desk_app::masses::Formulas>()?;

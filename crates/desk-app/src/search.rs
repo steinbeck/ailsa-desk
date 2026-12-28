@@ -32,6 +32,9 @@ pub struct StoredCandidates {
     /// Found with an input written by hand: nothing else in the project has a part in them.
     #[serde(default)]
     pub by_hand: bool,
+    /// Entries that exclude each other all by themselves, by the names the engine crate gives them.
+    #[serde(default)]
+    pub clash: Vec<String>,
 }
 
 impl StoredCandidates {
@@ -41,6 +44,7 @@ impl StoredCandidates {
             candidates: result.candidates,
             unused: engines::unused(&result.unused),
             by_hand: posed.by_hand.is_some(),
+            clash: result.clash,
         }
     }
 
@@ -167,7 +171,7 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
                 state: JobState::Running {
                     done: p.combinations_done as u64,
                     total: Some(p.combinations as u64),
-                    text: Some(text!("{} solutions so far", "bisher {} Lösungen"; p.solutions)),
+                    text: Some(text!("{} ⟨solution|solutions⟩ so far", "bisher {} ⟨Lösung|Lösungen⟩"; p.solutions)),
                 },
             });
         });
@@ -292,23 +296,25 @@ fn record_result(app: &Arc<App>, id: &Id, posed: &Posed, atoms: Vec<Id>, result:
 
 fn summary(outcome: Outcome, n: usize) -> Text {
     match outcome {
-        Outcome::Solutions if n == 1 => text!("Search finished: 1 structure fits", "Suche beendet: 1 Struktur passt"),
-        Outcome::Solutions => text!("Search finished: {} structures fit", "Suche beendet: {} Strukturen passen"; n),
+        Outcome::Solutions => text!(
+            "Search finished: {} ⟨structure fits|structures fit⟩",
+            "Suche beendet: {} ⟨Struktur passt|Strukturen passen⟩"; n
+        ),
         Outcome::NoSolution => text!("Search finished: no structure fits", "Suche beendet: keine Struktur passt"),
         Outcome::TimeLimit => text!(
-            "Search stopped by the time limit; {} structures so far, there may be more",
-            "Suche durch die Zeitgrenze beendet; bisher {} Strukturen, es kann mehr geben"; n
+            "Search stopped by the time limit; {} ⟨structure|structures⟩ so far, there may be more",
+            "Suche durch die Zeitgrenze beendet; bisher {} ⟨Struktur|Strukturen⟩, es kann mehr geben"; n
         ),
         Outcome::SolutionLimit => text!(
-            "Search stopped at the largest number of solutions; {} structures so far, there are more",
-            "Suche bei der größten Lösungszahl beendet; bisher {} Strukturen, es gibt mehr"; n
+            "Search stopped at the largest number of solutions; {} ⟨structure|structures⟩ so far, there are more",
+            "Suche bei der größten Lösungszahl beendet; bisher {} ⟨Struktur|Strukturen⟩, es gibt mehr"; n
         ),
         Outcome::CombinationLimit => text!(
-            "Not every combination was searched; {} structures so far",
-            "Nicht alle Kombinationen durchsucht; bisher {} Strukturen"; n
+            "Not every combination was searched; {} ⟨structure|structures⟩ so far",
+            "Nicht alle Kombinationen durchsucht; bisher {} ⟨Struktur|Strukturen⟩"; n
         ),
         Outcome::Cancelled => text!(
-            "Search cancelled; {} structures until then", "Suche abgebrochen; bis dahin {} Strukturen"; n
+            "Search cancelled; {} ⟨structure|structures⟩ until then", "Suche abgebrochen; bis dahin {} ⟨Struktur|Strukturen⟩"; n
         ),
         Outcome::Refused => {
             text!("Search not possible: the input was rejected", "Suche nicht möglich: Eingabe abgelehnt")
@@ -526,7 +532,8 @@ impl LiveSearch {
                     structures: count(result.candidates.len()),
                     assignments: count(result.assignments()),
                     seconds: result.seconds,
-                    message: result.message.clone(),
+                    // The list of doubts names the entries better than the engine its atoms.
+                    message: result.message.clone().filter(|_| result.clash.is_empty()),
                 },
             };
             let stored = Arc::new(StoredCandidates::of(&posed, posed.atoms.clone(), result));

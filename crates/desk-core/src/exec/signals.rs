@@ -35,8 +35,8 @@ pub fn calibrate(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, protons: f
         tx.put(range);
     }
     Ok(Done::new(text!(
-        "{} integrals scaled so that {} ppm stands for {} H",
-        "{} Integrale so eingestellt, dass {} ppm für {} H steht";
+        "{} ⟨integral|integrals⟩ scaled so that {} ppm stands for {} H",
+        "{} ⟨Integral|Integrale⟩ so eingestellt, dass {} ppm für {} H steht";
         count, ppm((chosen.from + chosen.to) / 2.0), protons
     )))
 }

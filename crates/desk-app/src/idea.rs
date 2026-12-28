@@ -160,7 +160,7 @@ fn difference(d: &Difference) -> Text {
     let what = if usual || d.element == "H" {
         Text::same(format!("{}{sign}", d.element))
     } else {
-        text!("{}{sign} with {} bonds", "{}{sign} mit {} Bindungen"; d.element, d.valence)
+        text!("{}{sign} with {} ⟨bond|bonds⟩", "{}{sign} mit {} ⟨Bindung|Bindungen⟩"; d.element, d.valence)
     };
     Text::new(
         format!("{}: {} in your structure, {} here", what.en, d.in_structure, d.in_problem),

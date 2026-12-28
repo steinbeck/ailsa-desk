@@ -33,7 +33,11 @@ pub enum AiState {
         resets_at: Option<String>,
     },
     Refused {
+        /// The words of the service, if it gave any.
         explanation: String,
+        /// What it means and what can be done.
+        #[serde(default)]
+        text: Text,
     },
     NotSignedIn,
     Offline,
@@ -60,6 +64,27 @@ pub enum AiState {
 pub struct Wish {
     pub command: Command,
     pub text: Text,
+    /// What would change, in words a person can answer; the most important first.
+    #[serde(default)]
+    pub changes: Vec<Altered>,
+    /// How many further changes there are.
+    #[serde(default)]
+    pub more: u32,
+    /// Why the AI wants it.
+    #[serde(default)]
+    pub why: Option<String>,
+    /// The step in which the person decided it.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub step: Option<u64>,
+}
+
+/// One thing before and after.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Altered {
+    pub what: Text,
+    pub before: Text,
+    pub after: Text,
 }
 
 /// A wish is over with its run. One for a command that no longer exists must not keep the project from opening.
@@ -112,6 +137,14 @@ pub struct Usage {
     #[serde(default)]
     pub basis: CostBasis,
     pub requests: u32,
+}
+
+impl Usage {
+    /// Tokens that count against a limit and are shown: everything that was read anew or written. Reading the same again
+    /// from the cache costs almost nothing and would make the number useless.
+    pub fn counted(&self) -> u64 {
+        self.input_tokens + self.cache_write_tokens + self.output_tokens
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
@@ -175,7 +208,8 @@ impl DataKind {
     }
 }
 
-/// Agreement to send data of this project to one recipient at one address.
+/// Agreement to send data of this project to one recipient at one address: the record that somebody gave it. It counts only
+/// for the app that took it down, on that computer. A project file is passed on, an agreement is not.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 pub struct Consent {
     pub id: Id,
@@ -184,4 +218,7 @@ pub struct Consent {
     /// Where they go: `api.anthropic.com`, `localhost:11434`.
     pub address: String,
     pub kinds: Vec<DataKind>,
+    /// Drawn at random when it was given; the app that asked keeps the same mark in its own folder. Empty in older files.
+    #[serde(default)]
+    pub mark: String,
 }

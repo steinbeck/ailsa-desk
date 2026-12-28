@@ -1,5 +1,6 @@
 //! The state of a case in words and lines for a model: short, with ids that can be used in commands.
 
+use super::words;
 use crate::candidates::{Candidate, CandidateList};
 use crate::checks::Check;
 use crate::compare::{Compared, Shared};
@@ -7,7 +8,6 @@ use crate::idea::{Idea, IdeaVerdict};
 use crate::insight::name_of_link;
 use crate::rounds::{Round, ShiftKind};
 use crate::stability::Stability;
-use desk_core::command::Command;
 use desk_core::exec::in_order;
 use desk_core::journal::Entry;
 use desk_core::model::{
@@ -81,7 +81,7 @@ pub fn overview(state: &State) -> String {
         let _ =
             write!(out, ", double bond equivalents {}", f64::from(f.unsaturation_doubled(sample.charge.into())) / 2.0);
     }
-    let _ = writeln!(out, ". Solvent {}.", sample.solvent.as_deref().unwrap_or("unknown"));
+    let _ = writeln!(out, ". Solvent {}.", words::solvent(sample.solvent.as_deref()));
     if let Some(mass) = &sample.exact_mass {
         let _ = writeln!(out, "Exact mass {} m/z {:.4} (tolerance {} ppm).", mass.ion, mass.mz, mass.tolerance_ppm);
     }
@@ -90,10 +90,10 @@ pub fn overview(state: &State) -> String {
         let axes: Vec<String> = s
             .axes
             .iter()
-            .map(|a| format!("{} {:.1} to {:.1}", a.nucleus.as_deref().unwrap_or("?"), a.first, a.last))
+            .map(|a| format!("{} {:.1} to {:.1}", words::nucleus(a.nucleus.as_deref()).unwrap_or("?"), a.first, a.last))
             .collect();
         let peaks = state.all::<Peak>().filter(|p| p.spectrum == s.id).count();
-        let part = s.versions.get(s.shown as usize).map_or("", |v| v.part.as_str());
+        let part = s.versions.get(s.shown as usize).map_or("", |v| words::part(&v.part));
         let raw = if s.versions.iter().any(|v| v.raw) { ", raw data present" } else { "" };
         let _ = write!(out, "{}  {}  {}", s.id, word(&s.kind), axes.join(" x "));
         if s.edited == Some(true) {
@@ -563,14 +563,7 @@ pub fn steps<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> String {
             Actor::Ai { .. } => "ai",
             Actor::App => "app",
         };
-        // These sentences contain names of files or titles.
-        let text = match e.command.known() {
-            Some(Command::DataImport { .. }) => "changed which data are open",
-            Some(Command::DataRemove { .. }) => "removed data",
-            Some(Command::ProjectSet { .. }) => "changed title or remarks",
-            Some(_) => &e.text.en,
-            None => "did something this version of the app does not know",
-        };
+        let text = words::step(e);
         let _ = write!(out, "{} {who}: {text}", e.step);
         if let Some(why) = &e.why {
             let _ = write!(out, " Reason: {why}");

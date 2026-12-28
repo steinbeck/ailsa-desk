@@ -1,7 +1,7 @@
 ---
 title: When something does not work
 order: 12
-places:
+places: diagnostics, about, update
 words: error, bug, problem, report, privacy, data protection, network, log, slow, offline
 ---
 **The spectrum looks different from the one in my program.** Open **Details** and look which version is shown. Several processed versions may lie in one folder. Your own processing is always named as such.

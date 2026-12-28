@@ -502,9 +502,13 @@ fn one_dimension(app: &App, state: &State, wish: &PictureWish) -> Result<Drawer,
         if title.is_empty() { rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>().join(", ") } else { title };
     let drawing = stack(&Stack { frame: frame(wish, title.clone(), &subtitle), x: Some(xs), rows, guides: lines })
         .map_err(|e| cannot_draw(&e))?;
+    let marked = text!(
+        "{} ⟨marked peak|marked peaks⟩ in this section.",
+        "{} ⟨markiertes Signal|markierte Signale⟩ in diesem Ausschnitt."; count
+    );
     let text = Text::new(
-        format!("{title}: {}{unit}. {count} marked peaks in this section.", range.en),
-        format!("{title}: {}{unit}. {count} markierte Signale in diesem Ausschnitt.", range.de),
+        format!("{title}: {}{unit}. {}", range.en, marked.en),
+        format!("{title}: {}{unit}. {}", range.de, marked.de),
     );
     Ok(Drawer { drawing, text })
 }
