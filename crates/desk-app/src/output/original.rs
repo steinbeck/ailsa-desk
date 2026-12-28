@@ -257,6 +257,57 @@ impl Original {
         (out, written)
     }
 
+    /// The structure as it stands in the file, with its wedges, drawn hydrogens and names, instead of the one put together from
+    /// the project, which knows only the constitution. Nothing happens if somebody has changed the drawing since.
+    pub fn draw_in(&self, record: &mut Record, chosen: &Candidate, labels: &Labels) {
+        let pair = |a: &Id, b: &Id| if a < b { (a.clone(), b.clone()) } else { (b.clone(), a.clone()) };
+        let id = |i: u32| chosen.atoms.get(i as usize).and_then(|a| a.id.as_ref());
+        let here: BTreeSet<_> = chosen.bonds.iter().filter_map(|b| Some(pair(id(b.a)?, id(b.b)?))).collect();
+        let heavy = self.record.heavy_atoms();
+        let ends = heavy.iter().flat_map(|a| a.bonds.iter().map(|(b, _)| (a.index, *b)));
+        let there: BTreeSet<_> =
+            ends.filter_map(|(a, b)| Some(pair(self.atoms.get(&a)?, self.atoms.get(&b)?))).collect();
+        if here != there {
+            return;
+        }
+        let index: HashMap<&Id, usize> = self.atoms.iter().map(|(i, id)| (id, *i)).collect();
+        let place = |i: usize| chosen.atoms.get(i)?.id.as_ref().and_then(|id| index.get(id)).copied();
+        let structure = &self.record.structure;
+        let near = structure.neighbours();
+        let drawn = |i: usize| near.get(i).into_iter().flatten().copied().filter(|h| !self.atoms.contains_key(h));
+        let renamed = self.renamed(labels);
+        for signal in &mut record.assignment {
+            // The file knows which of two drawn hydrogens is meant.
+            let stated = self
+                .record
+                .assignment
+                .iter()
+                .filter(|s| renamed.get(s.label.as_str()).is_some_and(|new| new.contains(&signal.label)));
+            let mut atoms: BTreeSet<AtomRef> = stated.flat_map(|s| s.atoms.iter().copied()).collect();
+            if atoms.is_empty() {
+                atoms.extend(signal.atoms.iter().flat_map(|atom| match *atom {
+                    AtomRef::Atom(i) => place(i).map(AtomRef::Atom).into_iter().collect::<Vec<_>>(),
+                    AtomRef::HydrogensOf(i) => {
+                        let Some(i) = place(i) else { return Vec::new() };
+                        let own: Vec<AtomRef> = drawn(i).map(AtomRef::Atom).collect();
+                        if own.is_empty() { vec![AtomRef::HydrogensOf(i)] } else { own }
+                    }
+                }));
+            }
+            signal.atoms = atoms.into_iter().collect();
+        }
+        let title = record.structure.title.clone();
+        record.structure = structure.clone();
+        if record.structure.title.is_empty() {
+            record.structure.title = title;
+        }
+        let usable = |s: &&String| !s.is_empty() && !s.contains(char::is_whitespace) && !s.ends_with('\\');
+        if let Some(smiles) = self.record.smiles.as_ref().filter(usable) {
+            record.smiles = Some(smiles.clone());
+        }
+        record.inchi = self.record.inchi.clone().filter(|s| usable(&s));
+    }
+
     /// Conditions of the measurement, couplings and exchangeable assignments.
     pub fn add_to(&self, record: &mut Record, labels: &Labels) {
         let renamed = self.renamed(labels);
@@ -283,6 +334,11 @@ impl Original {
                 record.equivalent.push(set);
             }
         }
+    }
+
+    /// Signals of the file that no label is left for.
+    pub fn loose(&self, labels: &Labels) -> usize {
+        self.renamed(labels).values().filter(|new| new.is_empty()).count()
     }
 
     /// Whether the record says something about itself that would be wrong or unasked for in another one.

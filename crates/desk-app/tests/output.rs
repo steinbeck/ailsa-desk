@@ -220,13 +220,18 @@ fn a_record_keeps_its_structure_and_its_lists() {
         assert_eq!(report.structure.unwrap().smiles, smiles);
 
         let out = s.folder.path().join("again.nmredata.sdf");
-        save(&s.app, &Export::Nmredata { key: None }, &out).unwrap();
+        let note = save(&s.app, &Export::Nmredata { key: None }, &out).unwrap().unwrap();
+        // The assignment of this file counts hydrogens its structure does not have.
+        assert_eq!(note.en.starts_with("22 signals"), file.starts_with("cis"), "{}", note.en);
         let after = nmredata::parse(&std::fs::read_to_string(&out).unwrap()).unwrap();
         let (was, is) = (shape(&before), shape(&after));
         assert_eq!(is.0, was.0, "{file}: shifts");
         assert_eq!(is.1, was.1, "{file}: correlations");
         assert_eq!(is.2, was.2, "{file}: lines of the lists");
-        assert_eq!(after.smiles.as_deref(), Some(smiles));
+        // Wedges, double bonds and drawn hydrogens are those of the file; the project knows only the constitution.
+        assert_eq!(after.structure.bonds, before.structure.bonds, "{file}");
+        assert_eq!(after.structure.atoms.len(), before.structure.atoms.len(), "{file}");
+        assert_eq!((after.smiles, after.inchi), (before.smiles, before.inchi), "{file}");
     }
 }
 

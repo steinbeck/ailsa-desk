@@ -83,7 +83,9 @@ no result, and the assignment would belong to another structure.
 Written are structure, assignment, multiplets and the correlations in use. Correlations held back or rejected are left out, because the
 format cannot say that they are doubtful; those held back only because they are long in the very structure that is written stay. If the
 project began with a record, its lists are the starting point: labels are renamed, correlations removed since are taken out, new ones are
-added, and lists of experiments the search does not use stay as they are. What the file cannot hold is the answer of `export`.
+added, and lists of experiments the search does not use stay as they are. The structure
+of the record is written as it stood in the file, with wedges, drawn hydrogens, SMILES and InChI, because the project knows only the
+constitution. What the file cannot hold is the answer of `export`.
 
 ## A copy to pass on
 

@@ -128,7 +128,11 @@ pub fn write(case: &Case, original: Option<&Original>) -> Result<(String, LeftOu
     };
     if let Some(original) = original {
         original.add_to(&mut record, &labels);
+        if case.from_file {
+            original.draw_in(&mut record, chosen, &labels);
+        }
         missing.about = original.has_more();
+        missing.loose = original.loose(&labels);
     }
     let left_out = missing.text();
     let sdf = record.to_sdf().map_err(|e| Refusal {
@@ -145,6 +149,8 @@ struct Missing {
     lists: Vec<&'static str>,
     /// Correlations held back or rejected.
     held: usize,
+    /// Signals of the opened record that belong to no atom.
+    loose: usize,
     /// The opened record names people, numbers or remarks that belong to it alone.
     about: bool,
 }
@@ -164,6 +170,13 @@ impl Missing {
                 "{} ⟨correlation that is held back or rejected is|correlations that are held back or rejected are⟩ not in it.",
                 "{} ⟨zurückgehaltene oder verworfene Korrelation fehlt|zurückgehaltene oder verworfene Korrelationen fehlen⟩ darin.";
                 self.held
+            ));
+        }
+        if self.loose > 0 {
+            parts.push(text!(
+                "{} ⟨signal of the opened record that belongs to no atom of the structure is|signals of the opened record that belong to no atom of the structure are⟩ not in the assignment.",
+                "{} ⟨Signal des geöffneten Datensatzes, das zu keinem Atom der Struktur gehört, fehlt|Signale des geöffneten Datensatzes, die zu keinem Atom der Struktur gehören, fehlen⟩ in der Zuordnung.";
+                self.loose
             ));
         }
         if self.about {
