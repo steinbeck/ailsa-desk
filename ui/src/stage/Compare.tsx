@@ -1,12 +1,21 @@
-/** Two or three candidates side by side: where they fit, where they do not, and in which carbons they differ. */
+/**
+ * Two or three candidates side by side: where they fit, where they do not, which correlations and carbons separate them.
+ * Or all of them at once: what they share and what would divide them.
+ */
+import { useEffect, useState } from "react";
+import { Radio, RadioGroup } from "react-aria-components";
 import { useCandidates } from "../core/candidates";
 import { inOrder, useAll } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import { ppm, useT } from "../i18n";
+import { useCompared } from "../insight/compare";
 import { IdeaPanel } from "../insight/IdeaPanel";
 import { useIdea } from "../insight/idea";
+import { JudgeLine } from "../insight/JudgeLine";
+import { LinkTable } from "../insight/LinkTable";
+import { SharedView } from "../insight/SharedView";
 import { Structure } from "../molecule/Structure";
 
 export function Compare() {
@@ -20,6 +29,17 @@ export function Compare() {
   const own = idea && idea.verdict !== "other_atoms" ? idea.structure : null;
   // One's own structure stands beside the candidates unless it is one of those shown already.
   const picked = own && !chosenOnes.some(c => c.key === own.key) ? [...chosenOnes.slice(0, 2), own] : chosenOnes;
+  const total = list?.total ?? 0;
+  const [wish, setWish] = useState<"few" | "all" | null>(null);
+  // Whoever picks candidates or tests a structure wants to see these.
+  const picking = `${chosen.join()} ${own?.key ?? ""}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what is picked decides anew
+  useEffect(() => setWish(null), [picking]);
+  // With more candidates than the list holds, a pair of them says little.
+  const view = total < 2 ? "few" : (wish ?? (chosen.length === 0 && !own && total > items.length ? "all" : "few"));
+  const compared = useCompared(view === "few" ? picked : []);
+  // One's own structure keeps its name wherever it stands: its place may still be that among earlier candidates.
+  const names = picked.map(c => (c.key !== own?.key && c.rank > 0 ? t("pair.number", { n: c.rank }) : t("idea.name")));
   const atoms = inOrder(useAll("atom")).filter(a => a.element === "C" && a.shift !== null);
   if (atoms.length === 0) return <p className="empty soft">{t("candidates.chooseTwo")}</p>;
   const of = (c: Candidate, atom: Atom) => c.atoms.find(a => a.id === atom.id) ?? null;
@@ -31,50 +51,90 @@ export function Compare() {
   return (
     <div className="scroll compare">
       <IdeaPanel />
-      {picked.length === 0 ? <p className="soft">{t("candidates.chooseTwo")}</p> : null}
-      <div className="compare-structures" style={{ gridTemplateColumns: `repeat(${picked.length}, minmax(0, 1fr))` }}>
-        {picked.map(c => (
-          <figure key={c.key}>
-            <Structure
-              candidate={c}
-              label={
-                c.rank > 0 ? t("candidates.name", { n: c.rank, smiles: c.smiles }) : `${t("idea.name")}: ${c.smiles}`
-              }
-              deviations
-              maxScale={1.7}
-            />
-            <figcaption>
-              {c.key === own?.key ? <span className="idea-name small">{t("idea.name")}</span> : null}
-              {c.mean !== null ? <strong>{t("candidates.mean", { mean: ppm(c.mean, 1) })}</strong> : null}
-              {c.outside > 0 ? (
-                <span className={c.outside > (list?.usual_outside ?? 0) ? "attention small" : "soft small"}>
-                  {t("candidates.outside", { n: c.outside, m: c.compared })}
-                </span>
-              ) : null}
-            </figcaption>
-          </figure>
-        ))}
-      </div>
-      {picked.length > 0 ? (
-        <table className="compare-table">
-          <thead>
-            <tr>
-              <th scope="col">{t("compare.observed")}</th>
-              {picked.map(c => (
-                <th scope="col" key={c.key}>
-                  {t("compare.predicted")}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(atom => (
-              <CompareRow key={atom.id} atom={atom} cells={picked.map(c => ({ key: c.key, atom: of(c, atom) }))} />
-            ))}
-          </tbody>
-        </table>
+      {total > 1 ? (
+        <div className="compare-view">
+          <RadioGroup
+            className="segments small"
+            aria-label={t("pair.view")}
+            orientation="horizontal"
+            value={view}
+            onChange={v => setWish(v as "few" | "all")}
+          >
+            <Radio value="few" className="segment segment-radio">
+              {t("pair.few")}
+            </Radio>
+            <Radio value="all" className="segment segment-radio">
+              {t("pair.all", { n: total })}
+            </Radio>
+          </RadioGroup>
+        </div>
       ) : null}
-      {picked.length > 1 ? <p className="small soft compare-note">{t("compare.differs")}</p> : null}
+      {view === "all" ? <SharedView /> : null}
+      {view === "few" ? (
+        <>
+          {picked.length === 0 ? <p className="soft">{t("candidates.chooseTwo")}</p> : null}
+          <div
+            className="compare-structures"
+            style={{ gridTemplateColumns: `repeat(${picked.length}, minmax(0, 1fr))` }}
+          >
+            {picked.map((c, i) => (
+              <figure key={`${c.key} ${c.smiles}`}>
+                <Structure
+                  candidate={c}
+                  label={
+                    c.rank > 0
+                      ? t("candidates.name", { n: c.rank, smiles: c.smiles })
+                      : `${t("idea.name")}: ${c.smiles}`
+                  }
+                  deviations
+                  underlaid={new Set(compared?.different[i]?.map(([a, b]) => `${a}-${b}`))}
+                  maxScale={1.7}
+                />
+                <figcaption>
+                  <span className={c.key === own?.key ? "idea-name small" : "small soft"}>{names[i]}</span>
+                  {c.mean !== null ? <strong>{t("candidates.mean", { mean: ppm(c.mean, 1) })}</strong> : null}
+                  {c.outside > 0 ? (
+                    <span className={c.outside > (list?.usual_outside ?? 0) ? "attention small" : "soft small"}>
+                      {t("candidates.outside", { n: c.outside, m: c.compared })}
+                    </span>
+                  ) : null}
+                  {c.rank > 0 ? <JudgeLine candidate={c.key} /> : null}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          {compared ? (
+            <>
+              <p className="small soft compare-halo">{t("pair.halo")}</p>
+              <LinkTable compared={compared} names={names} />
+            </>
+          ) : null}
+          {picked.length > 0 ? (
+            <table className="compare-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("compare.observed")}</th>
+                  {picked.map(c => (
+                    <th scope="col" key={`${c.key} ${c.smiles}`}>
+                      {t("compare.predicted")}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(atom => (
+                  <CompareRow
+                    key={atom.id}
+                    atom={atom}
+                    cells={picked.map(c => ({ key: `${c.key} ${c.smiles}`, atom: of(c, atom) }))}
+                  />
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+          {picked.length > 1 ? <p className="small soft compare-note">{t("compare.differs")}</p> : null}
+        </>
+      ) : null}
     </div>
   );
 }

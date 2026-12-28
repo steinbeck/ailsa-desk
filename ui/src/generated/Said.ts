@@ -7,7 +7,11 @@ import type { Usage } from "./Usage";
 /**
  * A line of a transcript with its number.
  */
-export type Said = { n: number, at: string, } & ({ "line": "start", provider: string, model: string, effort: string | null, strategy: string, 
+export type Said = { n: number, 
+/**
+ * The last step of the record when this was written.
+ */
+after_step: number, at: string, } & ({ "line": "start", provider: string, model: string, effort: string | null, strategy: string, 
 /**
  * The instructions in full.
  */

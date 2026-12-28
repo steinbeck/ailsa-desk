@@ -17,10 +17,12 @@ import {
   bench,
   clearBench,
   discard,
+  measuredPoints,
   phaseAutomatically,
   type RecordedSignal,
   setDimension,
   setPivot,
+  sizesFor,
   tryDimension,
   tryOut,
   useBench,
@@ -166,8 +168,8 @@ function WindowBlock({ d }: { d: DimRecipe }) {
   const signal = useBench(s => s.signal);
   const w = d.window;
   const set = (window: Window) => tryDimension(x => ({ ...x, window }), true);
-  const least = signal ? 2 ** Math.ceil(Math.log2(Math.max(2, signal.points / 2))) : 2;
-  const sizes = [...new Set([least, least * 2, least * 4, least * 8, d.size])].sort((a, b) => a - b);
+  const measured = useBench(measuredPoints);
+  const sizes = sizesFor(measured, d.size);
   return (
     <section className="block">
       <h4>{t("process.window")}</h4>
@@ -247,7 +249,7 @@ function WindowBlock({ d }: { d: DimRecipe }) {
           onChange={n => tryDimension(x => ({ ...x, size: Number(n) }))}
         />
       </div>
-      {signal ? <p className="small soft">{t("process.measured", { n: signal.points })}</p> : null}
+      {measured !== null ? <p className="small soft">{t("process.measured", { n: measured })}</p> : null}
     </section>
   );
 }

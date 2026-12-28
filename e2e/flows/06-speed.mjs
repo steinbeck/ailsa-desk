@@ -82,6 +82,29 @@ export default async function flow({ start, step, shot, folder }) {
     return top ? `longest block ${top.ms} ms (${top.by})` : "nothing over 50 ms";
   };
 
+  // "Nothing over 50 ms" is worth something only if a block would have been seen.
+  await step("a block made on purpose is noticed", async () => {
+    await page.evaluate(
+      () =>
+        new Promise(done => {
+          requestAnimationFrame(() => {
+            const until = performance.now() + 120;
+            while (performance.now() < until);
+            document.body.style.setProperty("--measured", "1");
+            done();
+          });
+        }),
+    );
+    await sleep(300);
+    const seen = await blocks();
+    figures.control = seen.map(b => b.ms);
+    assert.ok(
+      seen.some(b => b.ms >= 110),
+      `120 ms of work gave ${JSON.stringify(seen)}`,
+    );
+    return `120 ms on purpose, measured ${Math.max(...figures.control)} ms`;
+  });
+
   await step("opening the example", async () => {
     const began = Date.now();
     await page.getByRole("button", { name: /Try the example|Beispiel ausprobieren/ }).click();
@@ -173,18 +196,29 @@ export default async function flow({ start, step, shot, folder }) {
     await page.getByRole("button", { name: /^(Details|Einzelheiten)$/ }).click();
     await page.getByRole("tab", { name: /^(Processing|Verarbeitung)$/ }).click();
     const panel = page.locator(".workbench");
-    for (const dimension of [/F2/, /F1/]) {
-      await panel
-        .getByRole("radio", { name: dimension })
-        .or(panel.getByRole("button", { name: dimension }))
-        .first()
-        .click();
-      await panel.locator(".row button[aria-haspopup=listbox]").last().click();
-      await page.getByRole("option", { name: /^2[\s.,]?048$/ }).click();
-      await sleep(200);
-    }
     const began = await page.evaluate(() => performance.now());
-    await panel.getByRole("button", { name: /^(Apply|Übernehmen)$/ }).click();
+    // The panel offers no more than eight times the recorded points, and this HMBC has 128 rows. So the command goes to the
+    // core as the page would send it; that the map really has this size is read from the panel afterwards.
+    await page.evaluate(async () => {
+      const shell = window.ailsaDesk ?? (await import("/src/core/transport.ts")).shell;
+      const chip = [...document.querySelectorAll(".chip")].find(c => c.textContent === "HMBC");
+      const dimension = {
+        window: { shape: "sine", ssb: 2 },
+        size: 2048,
+        phase0: 0,
+        phase1: 0,
+        pivot: 0,
+        magnitude: true,
+      };
+      const recipe = { dims: [dimension, dimension], baseline: { method: "none" } };
+      const command = { cmd: "spectrum.process", args: { spectrum: chip.dataset.spectrum, recipe } };
+      const json = new TextEncoder().encode(
+        JSON.stringify({ id: 2 ** 40, method: "run", params: { command, why: null } }),
+      );
+      const frame = new Uint8Array(json.length + 1);
+      frame.set(json, 1);
+      shell.send(frame);
+    });
     await until("the new map", () =>
       page.evaluate(b => {
         const id = [...document.querySelectorAll(".chip")].find(c => c.textContent === "HMBC").dataset.spectrum;
@@ -193,6 +227,16 @@ export default async function flow({ start, step, shot, folder }) {
     );
     await sleep(1200);
     figures.processing2048 = await worst("processing 2048 × 2048");
+    for (const dimension of [/F2/, /F1/]) {
+      await panel
+        .getByRole("radio", { name: dimension })
+        .or(panel.getByRole("button", { name: dimension }))
+        .first()
+        .click();
+      await until(`2048 points in ${dimension.source}`, async () =>
+        /2[\s.,]?048/.test(await panel.locator(".row button[aria-haspopup=listbox]").last().textContent()),
+      );
+    }
     await page.getByRole("button", { name: /^(Details|Einzelheiten)$/ }).click();
     await sleep(400);
     // One turn of the wheel or one glide of the trackpad in every frame, for two seconds each.

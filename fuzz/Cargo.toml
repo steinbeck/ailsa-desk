@@ -1,5 +1,5 @@
-# Fuzzing of the file readers with cargo-fuzz. A workspace of its own, because it needs a nightly compiler.
-# cargo +nightly fuzz run jcamp -- -max_total_time=600
+# Fuzzing with cargo-fuzz: the readers, archives, project files, and what the window sends. A workspace of its own, because
+# it needs a nightly compiler. `python3 tools/fuzz.py --help` says how to run it; docs/dev/security.md says why.
 [workspace]
 
 [package]
@@ -12,17 +12,44 @@ publish = false
 [package.metadata]
 cargo-fuzz = true
 
+[features]
+# The programs for libFuzzer. Without it the corpus is replayed with an ordinary compiler (`cargo test`).
+fuzzing = ["dep:libfuzzer-sys"]
+
 [dependencies]
-libfuzzer-sys = "0.4"
+desk-app = { path = "../crates/desk-app" }
+desk-core = { path = "../crates/desk-core" }
+libfuzzer-sys = { version = "0.4", optional = true }
+serde_json = "1"
 spectro-io = { path = "../crates/spectro-io" }
+tempfile = "3"
+
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [profile.release]
 debug = "line-tables-only"
 
-# One target per reader; keep the entries sorted.
+[[bin]]
+name = "archive"
+path = "fuzz_targets/archive.rs"
+required-features = ["fuzzing"]
+test = false
+doc = false
+bench = false
+
 [[bin]]
 name = "bruker"
 path = "fuzz_targets/bruker.rs"
+required-features = ["fuzzing"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "frames"
+path = "fuzz_targets/frames.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false
@@ -30,6 +57,7 @@ bench = false
 [[bin]]
 name = "jcamp"
 path = "fuzz_targets/jcamp.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false
@@ -37,6 +65,7 @@ bench = false
 [[bin]]
 name = "jeol"
 path = "fuzz_targets/jeol.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false
@@ -44,6 +73,7 @@ bench = false
 [[bin]]
 name = "mzml"
 path = "fuzz_targets/mzml.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false
@@ -51,6 +81,7 @@ bench = false
 [[bin]]
 name = "nmredata"
 path = "fuzz_targets/nmredata.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false
@@ -58,6 +89,7 @@ bench = false
 [[bin]]
 name = "nmrml"
 path = "fuzz_targets/nmrml.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false
@@ -65,6 +97,23 @@ bench = false
 [[bin]]
 name = "nmrpipe"
 path = "fuzz_targets/nmrpipe.rs"
+required-features = ["fuzzing"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "project"
+path = "fuzz_targets/project.rs"
+required-features = ["fuzzing"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "requests"
+path = "fuzz_targets/requests.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false
@@ -72,6 +121,7 @@ bench = false
 [[bin]]
 name = "varian"
 path = "fuzz_targets/varian.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false
@@ -79,6 +129,7 @@ bench = false
 [[bin]]
 name = "vendor"
 path = "fuzz_targets/vendor.rs"
+required-features = ["fuzzing"]
 test = false
 doc = false
 bench = false

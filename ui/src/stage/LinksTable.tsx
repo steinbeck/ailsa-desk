@@ -6,7 +6,7 @@ import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { actionForKey, keyHint } from "../core/actionList";
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
-import { inOrder, useAll } from "../core/project";
+import { inOrder, useAll, useIsPast } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Link } from "../generated/Link";
@@ -281,6 +281,7 @@ export function LinkMark({ link, cosy, own = false }: { link: Link | null; cosy?
 
 function LinkBar({ link }: { link: Link | null }) {
   const t = useT();
+  const past = useIsPast();
   if (!link) return <Legend />;
   const set = (status: LinkStatus) => void attempt(run("links.set", { links: [link.id], status }));
   return (
@@ -288,7 +289,7 @@ function LinkBar({ link }: { link: Link | null }) {
       <LinkMark link={link} />
       <span>{describeLink(link)}</span>
       {said(link.basis) ? <span className="soft small">{said(link.basis)}</span> : null}
-      <span className="link-actions">
+      <span className="link-actions" hidden={past}>
         <Button small isDisabled={link.status === "used"} onPress={() => set("used")} hint={keyHint("link.used")}>
           {t("links.use")}
         </Button>

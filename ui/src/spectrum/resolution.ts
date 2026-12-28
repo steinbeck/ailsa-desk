@@ -1,7 +1,7 @@
 /** What a measurement can really tell apart, and which signals lie closer than that. */
 import { useEffect, useState } from "react";
 import { request } from "../core/client";
-import { useProject } from "../core/project";
+import { asOf, useProject } from "../core/project";
 import type { Atom } from "../generated/Atom";
 import type { Resolved } from "../generated/Resolved";
 import type { Spectrum } from "../generated/Spectrum";
@@ -18,7 +18,7 @@ export function useResolution(spectrum: Spectrum): readonly Resolved[] | null {
     let current = true;
     let asked = known.get(name);
     if (!asked) {
-      asked = request<Resolved[] | null>("spectrum.resolution", { spectrum: id });
+      asked = request<Resolved[] | null>("spectrum.resolution", { spectrum: id, ...asOf() });
       asked.catch(() => known.delete(name));
       known.set(name, asked);
     }

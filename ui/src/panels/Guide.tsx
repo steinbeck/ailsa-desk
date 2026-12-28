@@ -7,7 +7,7 @@ import { create } from "zustand";
 import { toggleSide } from "../around/layout";
 import { openSpectra } from "../core/actions";
 import { run } from "../core/client";
-import { balance, parseFormula } from "../core/formula";
+import { balance, mayCarry, ON_HETERO, parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
 import { inOrder, useAll, useProject, useSample } from "../core/project";
 import { pickMany } from "../core/selection";
@@ -184,6 +184,8 @@ function* questions(c: Case): Generator<Question> {
         .filter(x => Math.sign(x.n) === sign)
         .map(x => x.what)
         .join(", ");
+    const closed = off.elements.length === 0 && least > 0 ? mayCarry(c.atoms, least) : [];
+    const opens = closed.length > 0;
     yield {
       key: `balance ${wrong.map(x => x.n).join()}`,
       text: [
@@ -192,11 +194,26 @@ function* questions(c: Case): Generator<Question> {
       ]
         .filter(Boolean)
         .join(" "),
-      why: tr("guide.balanceWhy"),
+      why: tr(opens ? "guide.heteroWhy" : "guide.balanceWhy"),
       actions: [
+        ...(opens
+          ? [
+              {
+                label: tr("guide.heteroDo", { list: closed.map(a => a.label).join(", ") }),
+                primary: true,
+                act: () =>
+                  attempt(
+                    (async () => {
+                      for (const a of closed)
+                        await run("atoms.set", { atom: a.id, hydrogens: [...(ON_HETERO[a.element] ?? [])] });
+                    })(),
+                  ),
+              },
+            ]
+          : []),
         {
           label: tr("guide.toAtoms"),
-          primary: true,
+          primary: !opens,
           act: () => {
             toggleSide("left", true);
             window.setTimeout(() => document.querySelector<HTMLElement>(".atom-main")?.focus(), 60);

@@ -2,7 +2,7 @@
 title: Zweifel
 order: 7
 places: doubts
-words: Einwand, Vorsicht, was wäre wenn, warum nichts passt, Widerspruch, falsche Struktur, Beweis, Sicherheit, Stabilität, Fernkopplung, vier Bindungen, belastbar
+words: Einwand, Vorsicht, was wäre wenn, warum nichts passt, Widerspruch, falsche Struktur, Beweis, Sicherheit, Stabilität, Fernkopplung, vier Bindungen, belastbar, Annahme, Voraussetzung, Bredt, Brückenkopf
 ---
 Diese Ansicht stellt die Fragen, die eine sorgfältige Gutachterin stellen würde. Prozentzahlen gibt es nicht, denn sie verteilen die Sicherheit nur auf die Strukturen in der Liste. Fehlt die richtige, ist eine solche Zahl wertlos.
 
@@ -22,6 +22,12 @@ Jede einzelne HMBC-Korrelation kann eine seltene Kopplung über vier Bindungen s
 - ob derselbe Kandidat vorn bleibt. Wenn ja, hängt das Ergebnis nicht an einer einzelnen Korrelation.
 
 Steht ein anderer vorn, siehst Du, welche Korrelation dafür die lange sein müsste. Sieh Dir dieses Signal an. Beide Suchen bleiben im Verlauf.
+
+## Was vorausgesetzt wird
+
+Manches sagt keine Korrelation: dass 199.95 ppm ein C=O ist, dass es keinen Ring aus drei Atomen gibt, dass keine Doppelbindung am Brückenkopf sitzt. Das Letzte gilt von Anfang an. **Ohne jedes zählen** zeigt, wie viele Strukturen blieben, wenn eines davon nicht zuträfe. Wächst die Zahl stark, beruht das Ergebnis darauf; dann vergewissere Dich.
+
+Ein C=O besteht aus zwei Einträgen, der Bindung und einem Sauerstoff, der sp2 ist. Genannt werden beide Zahlen: ohne die Bindung und ohne beides.
 
 ## Was wäre, wenn?
 

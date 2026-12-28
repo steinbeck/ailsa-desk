@@ -1,0 +1,109 @@
+# Proposals for atoms and correlations
+
+How `atoms.propose` and `links.propose` (`crates/desk-app/src/propose/`) read the spectra, how well they do, and where they fail.
+
+A proposal becomes a condition every candidate has to satisfy. A wrong one excludes the right structure for good and nobody notices; an
+open question or a correlation held back only leaves more candidates. So a proposal decides only what is practically certain.
+
+## Atoms
+
+Each signal of the 13C spectrum may be foreign or stand for one to three carbons with 0 to 3 hydrogens. All readings are weighed together:
+
+| Evidence | What it says |
+|---|---|
+| 13C shift | how often carbons at this shift carry 0 to 3 hydrogens and are sp, sp2 or sp3, counted in 60,000 structures drawn at random from COCONUT 2.0 (CC0), shifts predicted (`tools/proposals/carbon_kinds.py`) |
+| 13C height | compared with the usual line of carbons with and without hydrogen in this spectrum; lines beyond the number of carbons show how high foreign ones are |
+| DEPT-135, DEPT-90, APT | sign and presence, for weak lines with less weight |
+| HSQC, HMQC | presence, sign if edited, one or two proton shifts; a missing cross-peak says more in a good spectrum |
+| 1H integrals | hydrogens in a stretch against those of all signals with a cross-peak there; the scale is chosen so that stretches and formula fit |
+| Formula | carbons and hydrogens add up; some carbons may be unseen, some hydrogens sit on O, N, S |
+
+The readings of all signals are tied by integrals and formula and settled by passing messages between them (`weigh.rs`). `conclude.rs` turns
+them into atoms: a number of hydrogens is excluded below 3 %, a hybridisation below 2 %, several carbons per signal need 90 % (70 % if
+carbons would otherwise remain unseen). What stays open lists the likely alternative first, because the search tries them in this order.
+These percentages are thresholds inside the program. They are not tested as probabilities and are never shown to people.
+
+Before that the spectra are brought together (`evidence.rs`):
+
+- **Which spectrum**, if there are several of a kind: a plausible axis, processed by the vendor, high contrast. An HSQC whose indirect
+  dimension is a quarter turn off is taken last.
+- **Shifted axes.** The offset of DEPT, HSQC and HMBC against the 13C spectrum, and of 1D against 2D proton shifts, is found by letting many
+  signals vote and applied only if most of them agree. The shift of an atom is always that of the 13C spectrum.
+- **Signs.** DEPT, APT and edited HSQC turned over as a whole are read the other way if that agrees better with the shifts.
+- **Solvents** are recognised by number and spacing of their lines, also on an axis that is off by up to 4 ppm.
+- **Cross-peaks with a doubt** (edge, streak of noise, no 1H signal there, far below another in the same column or row) count little.
+- **Two equal halves:** half as many signals as carbons and half the hydrogens.
+- **Two carbons at one place** with one proton signal each become two atoms that are not equivalent.
+- **Hidden protons:** a stretch with one hydrogen too many beside a CH2 that lacks one.
+
+`signals.outside` proposes which 13C signals to set aside, with the reason and without changing anything; `atoms.propose` leaves them out by
+itself and says so. `atoms.insight` returns evidence and weights, for looking into a case.
+
+## HMBC
+
+Held back at first:
+
+- a correlation below a share of the strongest one of the same proton: 40 % for CH3, 30 % for sp2 CH, 25 % for other CH and CH2. A methyl
+  group turns freely, its couplings over two and three bonds are alike; at other saturated carbons they follow the angles and vary most;
+- a peak on the foot of a more than five times stronger one of the same carbon, in streaks of noise, on feet and bulges in the indirect dimension.
+
+If carbons have no signal of their own, a correlation to a line that is higher than usual may belong to one hidden under it; then both are
+named as alternatives.
+
+Correlations of the 19 development cases that carry no other warning, by share:
+
+| Share of the strongest | Correlations | longer than three bonds |
+|---|---|---|
+| below 0.10 | 97 | 67 |
+| 0.10–0.20 | 36 | 19 |
+| 0.20–0.30 | 25 | 5 |
+| 0.30–0.40 | 32 | 3 |
+| above 0.40 | 398 | 8 |
+
+## COSY
+
+Used only if seen on both sides of the diagonal, if the two carbons can be neighbours, and if it is not much weaker than others. Two carbons
+cannot be neighbours if both are CH3; if one is =CH2 and the other saturated; if a CH3 above 1.55 ppm meets a CH2; if the signal of a CH3 or
+an sp2 CH is not split. An atom has no more partners than it has room for; of three protons that all couple with each other the weakest
+coupling is held back; between two sp2 CH less than 40 % of the strongest is taken for a coupling over four bonds.
+
+## Results
+
+34 data sets from nmrXiv with known structures (CC0 or CC BY), Bruker, JEOL and JCAMP-DX. Before the first run they were divided: 19 for
+development, 15 for testing. **The rules were made and tuned on the development half, so its numbers are too good.** The test half was
+looked at only as sums; which cases fail there and why is not known.
+
+"Before" is the version that used one rule after the other. Search with LSD, at most 1000 combinations, 60 s, eight cases side by side.
+
+| | development, before | now | test, before | now |
+|---|---|---|---|---|
+| cases with a proposal for the atoms | 9 of 19 | 19 | 5 of 15 | 15 |
+| hydrogens right / open / wrong | 76 / 5 / 35 | 257 / 27 / 2 | 45 / 19 / 9 | **148 / 35 / 10** |
+| HMBC used, of these longer than three bonds | 150, 3 | 440, 5 | 114, 15 | **325, 16** |
+| COSY used, of these no neighbours | 22, 6 | 64, 2 | 10, 1 | **48, 6** |
+| right structure satisfies all entries | 0 | 15 | 0 | **7** |
+| right structure among the first 200 | 0 | 7 | 0 | **3** |
+
+What this means: on the test half one in sixteen of the decided hydrogen counts is wrong and one in twenty of the used HMBC correlations too
+long; 9 atoms sit on signals that belong to no carbon of the structure, and as many carbons are missing. In half of the test cases at least one entry excludes the right structure. **The proposals are a start that people have to go through, not a
+result.** "Right structure satisfies all entries" depends on an assignment made by `judge.py`, the kindest one it finds; where the source gives
+none, a correlation may be counted as too long although it is right.
+
+## Known gaps
+
+- Many cases still end with thousands of structures or at a limit, because short correlations are held back.
+- Couplings over four bonds that are as strong as others are not recognised; nothing in the spectrum tells them.
+- A spectrum that shows mainly another substance is not refused (one development case looks like a fatty acid).
+- The interface's search after each change tries at most 12 combinations of open alternatives and the default of a search is 24; ten of the 19
+  development cases need more, 17 need at most 840.
+- Triple bonds are allowed only where a partner is in sight, isothiocyanates between 126 and 140 ppm; other rare groups may be excluded.
+
+## Doing it again
+
+```text
+python tools/proposals/run.py <core binary> <folder with cases> <output> --combinations 1000
+python tools/proposals/judge.py <output> <keys.json> --half development --details
+```
+
+The data are not part of the repository. `run.py` never sees the keys. New rules are made with `--half development`; `--half test` is
+for milestones, and only the last line is to be read.

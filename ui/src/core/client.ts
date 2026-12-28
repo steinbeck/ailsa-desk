@@ -65,7 +65,17 @@ shell.onClosed(() => {
   for (const listener of closed) listener();
 });
 
+/** Methods that change the project. */
+const CHANGING = new Set(["run", "undo", "redo", "withdraw", "live.once", "ai.start", "ai.resume", "stability.start"]);
+let held: Text | null = null;
+
+/** While somebody looks at an earlier step, changes are refused here, whatever part of the window asks for them. */
+export function holdChanges(why: Text | null): void {
+  held = why;
+}
+
 export function request<T>(method: string, params: unknown = null): Promise<T> {
+  if (held && CHANGING.has(method)) return Promise.reject(new Refused({ code: "past", text: held }));
   const id = next++;
   const json = encoder.encode(JSON.stringify({ id, method, params }));
   const frame = new Uint8Array(json.length + 1);

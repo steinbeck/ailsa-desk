@@ -7,10 +7,10 @@ import type { Text } from "./Text";
  */
 export type Needs = { recipient: string, address: string, kinds: Array<DataKind>, 
 /**
- * The service runs on this computer; nothing leaves it.
+ * The model runs on this computer; nothing leaves it, and nobody has to agree.
  */
 here: boolean, 
 /**
- * A person has already agreed in this project.
+ * A person has agreed in this project, or does not have to.
  */
 agreed: boolean, text: Text, };

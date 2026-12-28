@@ -194,51 +194,6 @@
 }
 
 /* Record */
-.record {
-  padding-bottom: 6px;
-}
-.step {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-}
-.step:hover {
-  background: color-mix(in oklab, var(--shallow) 55%, transparent);
-}
-.step-main {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 4px 4px 12px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-}
-.step-why {
-  display: block;
-  font-size: var(--small);
-}
-.step-who {
-  margin-inline-end: 5px;
-  padding: 0 4px;
-  border: 1px solid var(--mark);
-  border-radius: 3px;
-  color: var(--mark);
-  font-size: 11px;
-}
-.step[data-undone] .step-main {
-  color: var(--ink-soft);
-  text-decoration: line-through;
-}
-.step-back {
-  visibility: hidden;
-}
-.step:hover .step-back,
-.step:focus-within .step-back {
-  visibility: visible;
-}
-
 /* Start */
 .start {
   display: grid;

@@ -10,6 +10,13 @@ const paths = {
   columnLeft: "M2.5 3.5h11v9h-11zM6.5 3.5v9M4 6h1M4 8h1",
   columnRight: "M2.5 3.5h11v9h-11zM9.5 3.5v9M11 6h1M11 8h1",
   check: "M3.5 8.5l3 3 6-7",
+  past: "M3.2 5.6A5.5 5.5 0 1 1 2.5 8M2.6 2.8v3h3M8 5v3.2l2.2 1.3",
+  search: "M7 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zM10.3 10.3l3.2 3.2",
+  play: "M5 3.5v9l7-4.5z",
+  pause: "M5.5 3.5v9M10.5 3.5v9",
+  first: "M4 3.5v9M12 3.5L6.5 8l5.5 4.5",
+  earlier: "M10 3.5L5.5 8l4.5 4.5",
+  later: "M6 3.5L10.5 8 6 12.5",
   more: "M3.6 8h.01M8 8h.01M12.4 8h.01",
 } as const;
 

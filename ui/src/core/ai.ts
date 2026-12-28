@@ -7,7 +7,7 @@ import type { Usage } from "../generated/Usage";
 import { show } from "../spectrum/views";
 import { onEvent, request } from "./client";
 import { attempt } from "./notice";
-import { useAll, useProject } from "./project";
+import { allOf, useProject } from "./project";
 import { pickMany } from "./selection";
 import { goTo } from "./stage";
 
@@ -49,7 +49,7 @@ function add(by: Said["by"], text: string, key: string): void {
 
 /** Turns the window to where the AI is looking. */
 function turnTo(tool: string, input: unknown): void {
-  if (!useAi.getState().follow) return;
+  if (!useAi.getState().follow || useProject.getState().past !== null) return;
   const wish = (typeof input === "object" && input ? input : {}) as {
     spectrum?: unknown;
     region?: unknown;
@@ -63,7 +63,14 @@ function turnTo(tool: string, input: unknown): void {
     goTo("links");
     if (Array.isArray(wish.links)) pickMany(wish.links.filter((l): l is string => typeof l === "string"));
   } else if (name === "what_if" || name === "why_nothing" || name === "stability_look") goTo("doubts");
-  else if (name === "candidate_look" || name === "result_look" || name === "hypothesis") goTo("compare");
+  else if (
+    name === "candidate_look" ||
+    name === "result_look" ||
+    name === "hypothesis" ||
+    name === "compare_look" ||
+    name === "common_look"
+  )
+    goTo("compare");
 }
 
 export const follow = (on: boolean) => useAi.setState({ follow: on });
@@ -161,9 +168,7 @@ async function recall(): Promise<void> {
       for (const line of lines) {
         const words = spokenIn(line);
         if (!words) continue;
-        // The last step taken before this was said.
-        const after = s.steps.findLast(x => x.at <= line.at)?.step ?? 0;
-        said.push({ key: `${entity.id} line ${line.n}`, after, ...words });
+        said.push({ key: `${entity.id} line ${line.n}`, after: line.after_step, ...words });
       }
     }
     if (said.length > 0) useAi.setState(now => ({ said: [...said, ...now.said] }));
@@ -173,9 +178,9 @@ async function recall(): Promise<void> {
 const LIVE: readonly AiRun["state"]["state"][] = ["running", "paused", "asking", "taken_over"];
 export const isLive = (run: AiRun) => LIVE.includes(run.state.state);
 
-/** The run that is going on, else the last one. */
+/** The run that is going on, else the last one; also while the window shows the past. */
 export function useRun(): AiRun | null {
-  const runs = useAll("ai_run");
+  const runs = useProject(s => allOf((s.present ?? s).entities, "ai_run"));
   return runs.find(isLive) ?? runs.at(-1) ?? null;
 }
 

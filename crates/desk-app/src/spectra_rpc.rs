@@ -21,6 +21,14 @@ const METHODS: &[&str] = &[
     "hints",
 ];
 
+/// A spectrum as it is, or as it was after an earlier step.
+#[derive(Deserialize)]
+pub struct SpectrumAfter {
+    pub spectrum: Id,
+    #[serde(default)]
+    pub after: Option<u64>,
+}
+
 pub fn knows(method: &str) -> bool {
     METHODS.contains(&method)
 }
@@ -39,18 +47,12 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             Ok(Reply::Data(head, bytes))
         }
         "spectrum.resolution" => {
-            #[derive(Deserialize)]
-            struct P {
-                spectrum: Id,
-            }
-            give(crate::resolution::of(app, &take::<P>(params)?.spectrum)?)
+            let p: SpectrumAfter = take(params)?;
+            give(crate::resolution::of(app, &*app.state_after(p.after)?, &p.spectrum)?)
         }
         "spectrum.scans" => {
-            #[derive(Deserialize)]
-            struct P {
-                spectrum: Id,
-            }
-            give(crate::masses::scans(app, &take::<P>(params)?.spectrum)?)
+            let p: SpectrumAfter = take(params)?;
+            give(crate::masses::scans(app, &*app.state_after(p.after)?, &p.spectrum)?)
         }
         "formula.ions" => give(case_engine::mass::Ion::COMMON),
         "formula.suggest" => {
@@ -67,7 +69,15 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             let p: P = take(params)?;
             give(crate::masses::formulas(p.mz, &p.ion, p.tolerance_ppm, p.elements, p.most.unwrap_or(200))?)
         }
-        "hints" => give(crate::hints::of(&*app.state()?)),
+        "hints" => {
+            #[derive(Default, Deserialize)]
+            struct P {
+                #[serde(default)]
+                after: Option<u64>,
+            }
+            let p: P = if params.is_null() { P::default() } else { take(params)? };
+            give(crate::hints::of(&*app.state_after(p.after)?))
+        }
         "peaks.preview" => {
             #[derive(Deserialize)]
             struct P {

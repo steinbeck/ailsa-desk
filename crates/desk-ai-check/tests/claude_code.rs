@@ -250,6 +250,28 @@ fn another_model_ends_the_run() {
     }
 }
 
+/// A call comes through the bridge, the answer it belongs to through the output of the program. Whichever is faster, the
+/// answer goes first: it says which model speaks and what it has read.
+#[test]
+fn a_call_that_overtakes_its_answer_waits_for_it() {
+    let early = json!({ "call": "links_set", "input": { "id": "l1" }, "early": 300 });
+    let play = Play::new(&json!({ "model": "claude-opus-5", "turns": [[early]] }));
+    assert!(matches!(play.run(), StopCause::OtherModel { .. }));
+    assert!(play.stage.bench.names().is_empty(), "nothing is done for a model nobody chose");
+
+    let play = Play::turns(&json!([[early]]));
+    let (bench, order) = (play.stage.bench.clone(), play.stage.order.clone());
+    let mut host = play.stage.host();
+    host.news = Arc::new(move || {
+        let news = (!bench.names().is_empty()).then(|| "C-9 is now CH.".to_owned());
+        order.lock().unwrap().extend(news.is_some().then_some("news"));
+        news
+    });
+    let run = play.stage.engine.start(play.provider.clone(), plan(MODEL), host, "Solve this.");
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    assert_eq!(*play.stage.order.lock().unwrap(), ["turn", "news"], "what it was told is not taken for read");
+}
+
 #[test]
 fn nothing_is_sent_unless_exactly_our_tools_are_there() {
     for script in [json!({ "server_status": "failed" }), json!({ "extra_tool": "Bash" })] {

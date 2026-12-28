@@ -130,7 +130,25 @@ while reading; a check that comes later (391) leaves it with `0` ✓. An old `so
   there. Give the location first: `PATH "/absolute/path/share/lsd/Filters"` ✓.
 - **`PART 1`** writes incomplete structures. `outlsd 5` refuses them.
 - Duplicates are removed by InChI (`DUPL 2`, the default). In all test cases the solutions are distinct as canonical SMILES, too;
-  alternating double bonds of a benzene ring are not counted twice.
+  alternating double bonds of a benzene ring are not counted twice. In a cyclobutadiene both ways to place them come out; the
+  app takes them as one candidate (`Structure::identity`).
+
+## Symmetric molecules: a known gap
+
+LSD has no statement for "these atoms are equivalent". The app hands it what follows from the symmetry for single correlations
+and checks the symmetry itself on the finished structures. For very symmetric molecules LSD therefore lists far more than is
+kept and reaches the limit first. Measured with adamantane, C10H16, its two signals given as 4 equivalent CH and 6 equivalent CH2,
+with the HMBC and COSY correlations between them:
+
+| Limit | From LSD | Kept after the check | Time |
+|---|---|---|---|
+| 3000 (search after each change) | 3001 | 0 | 0.2 s |
+| 20000 (search in the record, default) | 20001 | 0 | 0.9 s |
+| 200000 | 200001 | 1 | 16 s |
+
+The outcome is `SolutionLimit`, never "no solution": nothing wrong is said, but nothing is found either. Few signals for many atoms
+are the sign. What helps today is to state part of the skeleton as bonds or as a fragment. A remedy would be to leave out
+numberings that differ only by exchanging equivalent atoms before LSD writes them.
 
 ## Following a run
 

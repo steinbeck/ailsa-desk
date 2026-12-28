@@ -25,6 +25,7 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [packaging.md](packaging.md) | the desktop app around the page: rules, packages, end-to-end tests |
 | [releasing.md](releasing.md) | making a release, the dry run before it, updates and their keys |
 | [site/README.md](../../site/README.md) | the website |
+| [security.md](security.md) | threats, protection, how it is checked, known gaps |
 | [maintenance.md](maintenance.md) | how issues, updates and releases are looked after; prepared, switched off |
 
 ## What was measured
@@ -33,6 +34,8 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 |---|---|
 | [lsd-behaviour.md](lsd-behaviour.md) | how LSD 3.5.3 really behaves: exit codes, limits, traps |
 | [processing.md](processing.md) | methods for processing and measuring, compared with vendors' spectra, with gaps |
+| [performance.md](performance.md) | how fast the app is, how that is measured, and what is not |
+| [proposals.md](proposals.md) | how atoms and correlations are proposed, measured on 34 known structures, with gaps |
 | [tolerances.md](tolerances.md) | limits for all comparisons, fixed before the code was written |
 | [BLIND-TEST.md](../BLIND-TEST.md) | protocol of the blind test of the AI |
 

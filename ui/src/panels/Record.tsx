@@ -1,26 +1,40 @@
 /** The common record of people and AI: every step, and what was said in between. */
-import { Fragment, useEffect, useRef, useState } from "react";
-import { Radio, RadioGroup } from "react-aria-components";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Radio, RadioGroup, ToggleButton } from "react-aria-components";
 import { SayLine } from "../ai/AiBar";
-import { useAi } from "../core/ai";
+import { type Said, useAi } from "../core/ai";
 import { request } from "../core/client";
 import { attempt } from "../core/notice";
+import { lookBack } from "../core/past";
 import { setPreferences, usePreferences } from "../core/preferences";
-import { useProject } from "../core/project";
-import { hover, pickMany } from "../core/selection";
+import { useIsPast, useProject } from "../core/project";
+import { lines, type RecordFilter, takenBack, visitor, type Who } from "../core/record";
+import { hover, pickMany, useSelection } from "../core/selection";
+import type { Entity } from "../generated/Entity";
 import type { Step } from "../generated/Step";
-import { said, useT } from "../i18n";
+import { ppm, said, useT } from "../i18n";
 import { RoundList } from "../insight/RoundList";
 import { Button, Section } from "../parts";
+import { Choose } from "../parts/Choose";
 import { Icon } from "../parts/icons";
 import { Prose } from "../parts/Prose";
+import "./record.css";
+
+/** Rows drawn at first; a long case has thousands. */
+const SHOWN = 300;
+const EVERYTHING: RecordFilter = { who: "all", text: "", about: null };
 
 type Shown = "steps" | "rounds";
 
 /** Every step, or the searches with what changed between them; folded, only what happened last. */
 export function RecordPanel() {
   const t = useT();
-  const [shown, setShown] = useState<Shown>("steps");
+  const [chosen, setChosen] = useState<Shown>("steps");
+  const [searching, setSearching] = useState(false);
+  const last = useProject(s => s.steps.at(-1)?.step ?? 0);
+  const past = useIsPast();
+  // The past goes from step to step, whatever was on show before.
+  const shown = past ? "steps" : chosen;
   const open = usePreferences(s => s.layout.record_open);
   const fold = (
     <Button
@@ -54,7 +68,8 @@ export function RecordPanel() {
             aria-label={t("rounds.which")}
             orientation="horizontal"
             value={shown}
-            onChange={v => setShown(v as Shown)}
+            onChange={v => setChosen(v as Shown)}
+            isDisabled={past}
           >
             <Radio value="steps" className="segment segment-radio">
               {t("rounds.steps")}
@@ -63,11 +78,32 @@ export function RecordPanel() {
               {t("rounds.title")}
             </Radio>
           </RadioGroup>
+          {shown === "steps" && last > 0 ? (
+            <ToggleButton
+              className="button quiet small"
+              aria-label={t("record.search")}
+              isSelected={searching}
+              onChange={setSearching}
+            >
+              <Icon name="search" />
+            </ToggleButton>
+          ) : null}
+          {last > 0 && !past ? (
+            <Button
+              look="quiet"
+              small
+              aria-label={t("past.open")}
+              hint={t("past.openHint")}
+              onPress={() => lookBack(last)}
+            >
+              <Icon name="past" />
+            </Button>
+          ) : null}
           {fold}
         </>
       }
     >
-      {shown === "steps" ? <Steps /> : <RoundList />}
+      {shown === "steps" ? <Steps searching={searching} /> : <RoundList />}
       <SayLine />
     </Section>
   );
@@ -83,57 +119,180 @@ function Latest() {
   ) : null;
 }
 
-function Steps() {
+function Steps({ searching }: { searching: boolean }) {
   const t = useT();
   const steps = useProject(s => s.steps);
+  const past = useProject(s => s.past);
   const words = useAi(s => s.said);
+  const [who, setWho] = useState<Who>("all");
+  const [text, setText] = useState("");
+  const [things, setThings] = useState<readonly string[]>([]);
+  const [most, setMost] = useState(SHOWN);
+  const about = useAbout(things, steps.length);
   const list = useRef<HTMLOListElement>(null);
+  const found = useMemo(
+    () => lines(steps, words, searching ? { who, text, about } : EVERYTHING, step => said(step.text)),
+    [steps, words, searching, who, text, about],
+  );
+  const back = useMemo(() => takenBack(steps, past ?? undefined), [steps, past]);
+  const shown = found.slice(-most);
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow what is new
   useEffect(() => {
     // Only this list, not the column it may be part of.
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [steps.length, words.length]);
-  const shown = steps.slice(-300);
-  const first = shown[0]?.step ?? 0;
-  const between = (after: number) => words.filter(w => w.after === after || (after === first && w.after < first));
+    if (list.current && past === null) list.current.scrollTop = list.current.scrollHeight;
+  }, [found, past]);
+  useEffect(() => {
+    if (past === null) return;
+    const row = list.current?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!list.current || !row) return;
+    list.current.scrollTop = row.offsetTop - list.current.offsetTop - list.current.clientHeight / 2;
+  }, [past]);
   return (
     <>
+      {searching ? (
+        <div className="record-search">
+          <input
+            // biome-ignore lint/a11y/noAutofocus: the field appears because somebody asked for it
+            autoFocus
+            type="search"
+            className="field"
+            value={text}
+            onChange={e => setText(e.target.value)}
+            aria-label={t("record.searchText")}
+            placeholder={t("record.searchText")}
+          />
+          <Choose
+            label={t("record.who")}
+            hideLabel
+            value={who}
+            options={[
+              { key: "all", text: t("record.all") },
+              { key: "human", text: t("record.human") },
+              { key: "ai", text: t("record.byAi") },
+              { key: "app", text: t("record.byApp") },
+            ]}
+            onChange={setWho}
+          />
+          <About things={things} choose={setThings} />
+        </div>
+      ) : null}
       {steps.length === 0 ? (
         <p className="empty soft">{t("record.none")}</p>
+      ) : found.length === 0 ? (
+        <p className="empty soft grow">{t("record.nothingFound")}</p>
       ) : (
         <ol className="scroll record" ref={list}>
-          {shown.map(step => (
-            <Fragment key={step.step}>
-              <StepRow step={step} />
-              {between(step.step).map(w => (
-                <li key={w.key} className="spoken" data-by={w.by}>
-                  {w.by === "user" ? <strong>{t("ai.you")}: </strong> : null}
-                  {w.by === "ai" ? <Prose text={w.text} /> : w.text}
-                </li>
-              ))}
-            </Fragment>
-          ))}
+          {found.length > shown.length ? (
+            <li className="record-more">
+              <Button look="quiet" small onPress={() => setMost(most + 1000)}>
+                {t("record.earlier", { n: found.length - shown.length })}
+              </Button>
+            </li>
+          ) : null}
+          {shown.map(({ step, words: spoken }) =>
+            step ? (
+              <StepRow key={step.step} step={step} back={back.has(step.step)} past={past} />
+            ) : spoken ? (
+              <SpokenRow
+                key={spoken.key}
+                words={spoken}
+                later={past !== null && past < steps.length && spoken.after >= past}
+              />
+            ) : null,
+          )}
         </ol>
       )}
     </>
   );
 }
 
-function StepRow({ step }: { step: Step }) {
+/** Steps about certain things, asked anew after each step; null: no such wish. */
+function useAbout(things: readonly string[], steps: number): ReadonlySet<number> | null {
+  const [about, setAbout] = useState<ReadonlySet<number> | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `steps` stands for new steps
+  useEffect(() => {
+    if (things.length === 0) {
+      setAbout(null);
+      return;
+    }
+    let current = true;
+    void attempt(request<number[]>("journal.about", { ids: things })).then(list => {
+      if (current && list) setAbout(new Set(list));
+    });
+    return () => {
+      current = false;
+    };
+  }, [things, steps]);
+  return about;
+}
+
+function nameOf(entity: Entity | undefined, entities: ReadonlyMap<string, Entity>): string | null {
+  if (entity?.type === "atom" || entity?.type === "spectrum") return entity.label;
+  if (entity?.type === "peak") return `${entity.at.map(x => ppm(x)).join(" / ")} ppm`;
+  if (entity?.type === "link") {
+    const end = (ids: readonly string[]) => ids.map(id => nameOf(entities.get(id), entities) ?? id).join("/");
+    return `${entity.kind.toUpperCase()} ${end(entity.a)}–${end(entity.b)}`;
+  }
+  return null;
+}
+
+/** The wish to see only steps about what is selected. It stays with those things when something else is selected. */
+function About({ things, choose }: { things: readonly string[]; choose: (things: readonly string[]) => void }) {
   const t = useT();
-  const undone = useProject(s =>
-    s.steps.some(x => (x.kind.kind === "undo" || x.kind.kind === "withdraw") && x.kind.of === step.step),
-  );
-  const { actor } = step;
-  // Programs from outside have names of their own; see `crates/desk-app/src/ai/visitors.rs`.
-  const outside = actor.who === "ai" && actor.run.startsWith("mcp:") ? actor.run.slice(4) : null;
-  const who = outside ? t("outside.who", { name: outside }) : actor.who === "ai" ? t("record.ai") : null;
+  const picked = useSelection(s => s.picked);
+  const entities = useProject(s => s.entities);
+  const name = (ids: readonly string[]) => {
+    const names = ids.map(id => nameOf(entities.get(id), entities)).filter(n => n !== null);
+    return names.length > 3 ? t("record.things", { n: ids.length }) : names.join(", ");
+  };
+  if (things.length > 0) {
+    return (
+      <Button small className="record-about" aria-label={t("record.anything")} onPress={() => choose([])}>
+        {t("record.about", { what: name(things) || t("record.things", { n: things.length }) })}
+        <Icon name="close" />
+      </Button>
+    );
+  }
+  const nameable = [...picked].filter(id => nameOf(entities.get(id), entities) !== null);
   return (
-    <li className="step" data-who={step.actor.who} data-undone={undone || undefined}>
+    <Button
+      small
+      look="quiet"
+      className="record-about"
+      isDisabled={nameable.length === 0}
+      onPress={() => choose(nameable)}
+    >
+      {nameable.length > 0 ? t("record.about", { what: name(nameable) }) : t("record.pickFirst")}
+    </Button>
+  );
+}
+
+function SpokenRow({ words, later }: { words: Said; later: boolean }) {
+  const t = useT();
+  return (
+    <li className="spoken" data-by={words.by} data-later={later || undefined}>
+      {words.by === "user" ? <strong>{t("ai.you")}: </strong> : null}
+      {words.by === "ai" ? <Prose text={words.text} /> : words.text}
+    </li>
+  );
+}
+
+function StepRow({ step, back, past }: { step: Step; back: boolean; past: number | null }) {
+  const t = useT();
+  const outside = visitor(step.actor);
+  const who = outside ? t("outside.who", { name: outside }) : step.actor.who === "ai" ? t("record.ai") : null;
+  return (
+    <li
+      className="step"
+      data-who={step.actor.who}
+      data-undone={back || undefined}
+      data-later={(past !== null && step.step > past) || undefined}
+      aria-current={past === step.step ? "step" : undefined}
+    >
       <button
         type="button"
         className="step-main"
-        onClick={() => pickMany(step.about)}
+        onClick={() => (past === null ? pickMany(step.about) : lookBack(step.step))}
         onPointerEnter={() => hover(step.about[0] ?? null)}
         onPointerLeave={() => hover(null)}
       >
@@ -141,17 +300,29 @@ function StepRow({ step }: { step: Step }) {
         <span>{said(step.text)}</span>
         {step.why ? <span className="step-why soft">{step.why}</span> : null}
       </button>
-      {step.kind.kind === "do" && !undone && step.actor.who !== "app" ? (
-        <Button
-          look="quiet"
-          small
-          className="step-back"
-          aria-label={t("record.withdraw")}
-          hint={t("record.withdraw")}
-          onPress={() => void attempt(request("withdraw", { step: step.step }))}
-        >
-          <Icon name="undo" />
-        </Button>
+      {past === null ? (
+        <span className="step-back">
+          <Button
+            look="quiet"
+            small
+            aria-label={t("record.look")}
+            hint={t("record.look")}
+            onPress={() => lookBack(step.step)}
+          >
+            <Icon name="past" />
+          </Button>
+          {step.kind.kind === "do" && !back && step.actor.who !== "app" ? (
+            <Button
+              look="quiet"
+              small
+              aria-label={t("record.withdraw")}
+              hint={t("record.withdraw")}
+              onPress={() => void attempt(request("withdraw", { step: step.step }))}
+            >
+              <Icon name="undo" />
+            </Button>
+          ) : null}
+        </span>
       ) : null}
     </li>
   );

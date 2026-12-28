@@ -4,8 +4,9 @@
 //! keys: messages are cleaned before they are kept, and the rest is counted, not quoted.
 
 use crate::app::{App, lock};
-use desk_core::exec::Refusal;
+use desk_core::exec::{Refusal, kind_name};
 use desk_core::model::Entity;
+use desk_core::state::State;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -99,6 +100,30 @@ fn own_names() -> Vec<String> {
     names.extend(home.and_then(|h| h.file_name().map(|n| n.to_string_lossy().into_owned())));
     names.retain(|n| n.chars().count() > 2);
     names
+}
+
+/// A message without the names of this project. They stand in sentences like any other word, so only the project knows them.
+pub fn without_names(text: &str, state: &State) -> String {
+    let mut names: Vec<&str> = Vec::new();
+    for entity in state.entities() {
+        match &**entity {
+            Entity::Project(p) => names.push(&p.title),
+            Entity::Source(s) => names.push(&s.name),
+            Entity::Fragment(f) => names.push(&f.name),
+            Entity::Spectrum(s) => {
+                names.extend(s.title.as_deref());
+                // `13C` or `HMBC (2)` is what the app calls it itself, and worth knowing.
+                let rest = s.label.strip_prefix(kind_name(s.kind)).unwrap_or(&s.label);
+                if !rest.chars().all(|c| c.is_ascii_digit() || " ()".contains(c)) {
+                    names.push(&s.label);
+                }
+            }
+            _ => {}
+        }
+    }
+    names.retain(|n| n.chars().count() > 2);
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    names.into_iter().fold(text.to_owned(), |text, name| text.replace(name, "…"))
 }
 
 /// Takes out everything that may name a person, a sample or a place: quoted words, paths, file names, the user.

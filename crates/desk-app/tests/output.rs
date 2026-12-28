@@ -83,7 +83,9 @@ fn the_solved_example_leaves_the_app() {
     keep("shifts.csv", csv.as_bytes());
     let sdf = text(Export::Structures { key: None }, "sdf");
     keep("candidates.sdf", sdf.as_bytes());
-    assert_eq!(sdf.matches("$$$$").count(), 6);
+    // every candidate, and few enough that all of them were found
+    assert!((1..30).contains(&run.structures), "{}", run.structures);
+    assert_eq!(sdf.matches("$$$$").count(), run.structures as usize);
     keep("candidates.smi", &get(Export::Structures { key: None }, "smi"));
     for (language, name) in [(Language::En, "en"), (Language::De, "de")] {
         let html = text(Export::Report { language, paper: Paper::A4 }, "html");
