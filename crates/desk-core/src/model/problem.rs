@@ -1,0 +1,242 @@
+//! What is supposed about the molecule: atoms, links between them, and rules.
+
+use super::{Id, Origin};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// Number of double bonds an atom takes part in, as LSD counts it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum Hybrid {
+    Sp,
+    Sp2,
+    Sp3,
+}
+
+/// A value that may still be open between named alternatives.
+///
+/// One entry means decided. The order carries no preference.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Choice<T> {
+    pub allowed: Vec<T>,
+    /// Why these and no others: `negative in DEPT-135`.
+    pub basis: String,
+    pub origin: Origin,
+}
+
+impl<T: Copy + PartialEq> Choice<T> {
+    pub fn one(value: T, basis: impl Into<String>, origin: Origin) -> Self {
+        Self { allowed: vec![value], basis: basis.into(), origin }
+    }
+
+    pub fn decided(&self) -> Option<T> {
+        match self.allowed.as_slice() {
+            [one] => Some(*one),
+            _ => None,
+        }
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.allowed.len() > 1
+    }
+}
+
+/// A non-hydrogen atom of the molecule.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Atom {
+    pub id: Id,
+    /// Element symbol, `C`, `N`, `Cl`.
+    pub element: String,
+    /// Name shown to people: `C7`, `O2`, `C7'` for the second of two equivalent atoms.
+    pub label: String,
+    /// Measured shift of the atom itself in ppm.
+    pub shift: Option<f64>,
+    /// The peak the shift was taken from.
+    pub peak: Option<Id>,
+    /// Shifts of the attached protons in ppm; two for a CH2 with inequivalent protons.
+    pub proton_shifts: Vec<f64>,
+    pub hydrogens: Choice<u8>,
+    pub hybrid: Choice<Hybrid>,
+    pub charge: i8,
+    /// Atoms with the same value here are equivalent by symmetry and share their signal.
+    pub equivalent: Option<String>,
+    pub origin: Origin,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkKind {
+    /// Carbon and its own proton.
+    OneBond,
+    /// Atom and a proton two or three bonds away.
+    Hmbc,
+    /// Two protons on neighbouring atoms.
+    Cosy,
+}
+
+/// Whether a link takes part in the search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkStatus {
+    /// Every candidate has to satisfy it.
+    Used,
+    /// Believed or doubted, but not imposed; checked against the finished candidates.
+    Held,
+    /// Not a correlation: artefact, noise, one-bond leak.
+    Rejected,
+}
+
+/// A correlation between two atoms, taken from a cross-peak or stated by hand.
+///
+/// More than one atom on a side means "one of these".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Link {
+    pub id: Id,
+    pub kind: LinkKind,
+    pub peak: Option<Id>,
+    /// HMBC and one-bond: the atom observed in the indirect dimension. COSY: the atom carrying the first proton.
+    pub a: Vec<Id>,
+    /// The atom carrying the (second) proton.
+    pub b: Vec<Id>,
+    pub status: LinkStatus,
+    /// Bonds between the coupled nuclei, `[2, 3]` for HMBC and `[3, 3]` for COSY unless stated otherwise.
+    pub reach: Option<[u8; 2]>,
+    /// Why the status is what it is.
+    pub basis: String,
+    pub origin: Origin,
+}
+
+/// A bond known in advance.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Bond {
+    pub id: Id,
+    pub a: Id,
+    pub b: Id,
+    pub basis: String,
+    pub origin: Origin,
+}
+
+/// Which atoms count as neighbours in a rule.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "among", rename_all = "snake_case")]
+pub enum AtomSet {
+    Atoms {
+        ids: Vec<Id>,
+    },
+    Element {
+        symbol: String,
+    },
+    Hybrid {
+        value: Hybrid,
+    },
+    /// Carbon atoms with this number of hydrogens.
+    CarbonWithHydrogens {
+        count: u8,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Count {
+    Exactly,
+    AtLeast,
+    AtMost,
+}
+
+/// "Each of these atoms has exactly/at least/at most n neighbours among ...".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct NeighbourRule {
+    pub id: Id,
+    pub atoms: Vec<Id>,
+    pub count: Count,
+    pub n: u8,
+    pub of: AtomSet,
+    pub basis: String,
+    pub origin: Origin,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum FragmentUse {
+    Required,
+    Forbidden,
+    /// Drawn, but not imposed.
+    Off,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Fragment {
+    pub id: Id,
+    pub name: String,
+    pub mode: FragmentUse,
+    pub atoms: Vec<FragmentAtom>,
+    pub bonds: Vec<FragmentBond>,
+    pub basis: String,
+    pub origin: Origin,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct FragmentAtom {
+    /// Element symbol, or `*` for any.
+    pub element: String,
+    /// Empty: any.
+    pub hybrid: Vec<Hybrid>,
+    /// Allowed numbers of attached hydrogens; empty: any.
+    pub hydrogens: Vec<u8>,
+    /// The atom of the problem this one is, if known.
+    pub is: Option<Id>,
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct FragmentBond {
+    pub a: u32,
+    pub b: u32,
+    /// 1, 2, 3; 0: any.
+    pub order: u8,
+}
+
+/// How to search.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct SearchSettings {
+    pub id: Id,
+    /// `lsd` or `surge`.
+    pub engine: String,
+    pub time_limit_s: u32,
+    pub max_solutions: u32,
+    /// How many used links may span more bonds than their reach.
+    pub long_range: u8,
+    /// Ring sizes no candidate may contain.
+    pub forbidden_rings: Vec<u8>,
+    /// Refuse double bonds at bridgeheads.
+    pub bredt: bool,
+    /// Most combinations of open alternatives searched in one run.
+    pub max_combinations: u32,
+    /// Lines added to the LSD input unchanged.
+    pub extra_lsd: String,
+    /// A complete LSD input written by hand; used instead of the generated one while present.
+    pub manual_lsd: Option<String>,
+}
+
+impl SearchSettings {
+    pub const ID: &str = "search";
+}
+
+impl Default for SearchSettings {
+    fn default() -> Self {
+        Self {
+            id: Self::ID.into(),
+            engine: "lsd".into(),
+            time_limit_s: 60,
+            max_solutions: 20_000,
+            long_range: 0,
+            forbidden_rings: vec![3, 4],
+            bredt: true,
+            max_combinations: 24,
+            extra_lsd: String::new(),
+            manual_lsd: None,
+        }
+    }
+}

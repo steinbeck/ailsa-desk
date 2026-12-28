@@ -1,0 +1,29 @@
+[package]
+name = "desk-core"
+description = "Project model, command layer and journal of Ailsa-Desk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+schemars.workspace = true
+ts-rs.workspace = true
+rusqlite.workspace = true
+sha2.workspace = true
+zstd.workspace = true
+spectro-io = { path = "../spectro-io" }
+spectro-dsp = { path = "../spectro-dsp" }
+case-engine = { path = "../case-engine" }
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true

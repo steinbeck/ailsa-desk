@@ -1,0 +1,300 @@
+//! Atoms of the molecule.
+
+use super::{Context, Done, Refusal, Result, find, labels, remove_with_dependants};
+use crate::model::{Atom, Choice, Hybrid, Id, Kind, Link, Peak};
+use crate::state::Transaction;
+use crate::text;
+use crate::text::Text;
+use case_engine::formula;
+
+/// LSD numbers atoms from 1 to 100.
+const MOST_ATOMS: usize = 100;
+
+fn basis(cx: &Context<'_>) -> String {
+    cx.why.trim().to_owned()
+}
+
+fn sorted<T: Copy + Ord>(values: &[T]) -> Vec<T> {
+    let mut values = values.to_vec();
+    values.sort_unstable();
+    values.dedup();
+    values
+}
+
+fn check_hydrogens(element: &str, hydrogens: &[u8]) -> Result<()> {
+    let most = match element {
+        "C" | "Si" => 4,
+        "N" | "P" | "B" => 3,
+        "O" | "S" => 2,
+        _ => 1,
+    };
+    if hydrogens.is_empty() {
+        return Err(Refusal::invalid(text!(
+            "At least one number of hydrogens is needed.",
+            "Mindestens eine Wasserstoffzahl muss angegeben sein."
+        )));
+    }
+    if let Some(h) = hydrogens.iter().find(|h| **h > most) {
+        return Err(Refusal::invalid(text!(
+            "{} cannot carry {} hydrogens.", "{} kann keine {} Wasserstoffe tragen."; element, h
+        )));
+    }
+    Ok(())
+}
+
+fn check_shift(shift: f64) -> Result<()> {
+    if shift.is_finite() && shift.abs() < 2000.0 {
+        Ok(())
+    } else {
+        Err(Refusal::invalid(text!("This is not a usable shift.", "Das ist keine brauchbare Verschiebung.")))
+    }
+}
+
+/// `C7`: the element and the next free number for it.
+pub fn next_label(tx: &Transaction<'_>, element: &str) -> String {
+    let highest = tx
+        .all::<Atom>()
+        .into_iter()
+        .filter(|a| a.element == element)
+        .filter_map(|a| a.label.strip_prefix(element)?.trim_end_matches('\'').parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+    format!("{element}{}", highest + 1)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn add(
+    tx: &mut Transaction<'_>,
+    cx: &Context<'_>,
+    element: &str,
+    shift: Option<f64>,
+    hydrogens: &[u8],
+    hybrid: &[Hybrid],
+    proton_shifts: &[f64],
+    peak: &Option<Id>,
+) -> Result {
+    if element == "H" || !formula::is_known_element(element) {
+        return Err(Refusal::invalid(text!(
+            "“{}” cannot be added as an atom.", "„{}“ lässt sich nicht als Atom hinzufügen."; element
+        )));
+    }
+    if tx.all::<Atom>().len() >= MOST_ATOMS {
+        return Err(Refusal::invalid(text!(
+            "LSD handles at most {} atoms.", "LSD verarbeitet höchstens {} Atome."; MOST_ATOMS
+        )));
+    }
+    check_hydrogens(element, hydrogens)?;
+    if hybrid.is_empty() {
+        return Err(Refusal::invalid(text!(
+            "At least one hybridisation is needed.",
+            "Mindestens eine Hybridisierung muss angegeben sein."
+        )));
+    }
+    if let Some(id) = peak {
+        find::<Peak>(tx, id)?;
+    }
+    for s in shift.iter().chain(proton_shifts) {
+        check_shift(*s)?;
+    }
+    let origin = cx.origin();
+    let atom = Atom {
+        id: tx.new_id(Kind::Atom),
+        element: element.to_owned(),
+        label: next_label(tx, element),
+        shift,
+        peak: peak.clone(),
+        proton_shifts: proton_shifts.to_vec(),
+        hydrogens: Choice { allowed: sorted(hydrogens), basis: basis(cx), origin: origin.clone() },
+        hybrid: Choice { allowed: sorted(hybrid), basis: basis(cx), origin: origin.clone() },
+        charge: 0,
+        equivalent: None,
+        origin,
+    };
+    let id = atom.id.clone();
+    let text = text!("Added {}", "{} hinzugefügt"; describe(&atom).en);
+    tx.put(atom);
+    Ok(Done::with(text, vec![id]))
+}
+
+/// `C7 (128.4 ppm, CH, sp2)`; the same in both languages.
+pub fn describe(atom: &Atom) -> Text {
+    let mut parts = Vec::new();
+    if let Some(shift) = atom.shift {
+        parts.push(format!("{shift:.2} ppm"));
+    }
+    parts.push(hydrogens_name(&atom.element, &atom.hydrogens.allowed));
+    parts.push(atom.hybrid.allowed.iter().map(|h| hybrid_name(*h)).collect::<Vec<_>>().join("/"));
+    let line = format!("{} ({})", atom.label, parts.join(", "));
+    Text::new(line.clone(), line)
+}
+
+pub fn hydrogens_name(element: &str, hydrogens: &[u8]) -> String {
+    hydrogens
+        .iter()
+        .map(|h| match h {
+            0 => element.to_owned(),
+            1 => format!("{element}H"),
+            n => format!("{element}H{n}"),
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+pub fn hybrid_name(h: Hybrid) -> &'static str {
+    match h {
+        Hybrid::Sp => "sp",
+        Hybrid::Sp2 => "sp2",
+        Hybrid::Sp3 => "sp3",
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn set(
+    tx: &mut Transaction<'_>,
+    cx: &Context<'_>,
+    id: &Id,
+    shift: Option<f64>,
+    hydrogens: &Option<Vec<u8>>,
+    hybrid: &Option<Vec<Hybrid>>,
+    charge: Option<i8>,
+    proton_shifts: &Option<Vec<f64>>,
+) -> Result {
+    let first = find::<Atom>(tx, id)?;
+    let mut said: Vec<String> = Vec::new();
+    // Equivalent atoms share everything measured, so a change applies to all of them.
+    let group: Vec<Atom> = match &first.equivalent {
+        Some(name) => tx.all::<Atom>().into_iter().filter(|a| a.equivalent.as_ref() == Some(name)).cloned().collect(),
+        None => vec![first.clone()],
+    };
+    for mut atom in group {
+        said.clear();
+        if let Some(shift) = shift {
+            check_shift(shift)?;
+            atom.shift = Some(shift);
+            said.push(format!("{shift:.2} ppm"));
+        }
+        if let Some(list) = hydrogens {
+            check_hydrogens(&atom.element, list)?;
+            atom.hydrogens = Choice { allowed: sorted(list), basis: basis(cx), origin: cx.origin() };
+            said.push(hydrogens_name(&atom.element, &atom.hydrogens.allowed));
+            if atom.hydrogens.allowed == [0] {
+                atom.proton_shifts.clear();
+            }
+        }
+        if let Some(list) = hybrid {
+            if list.is_empty() {
+                return Err(Refusal::invalid(text!(
+                    "At least one hybridisation is needed.",
+                    "Mindestens eine Hybridisierung muss angegeben sein."
+                )));
+            }
+            atom.hybrid = Choice { allowed: sorted(list), basis: basis(cx), origin: cx.origin() };
+            said.push(atom.hybrid.allowed.iter().map(|h| hybrid_name(*h)).collect::<Vec<_>>().join("/"));
+        }
+        if let Some(charge) = charge {
+            if !(-1..=2).contains(&charge) {
+                return Err(Refusal::invalid(text!(
+                    "LSD handles charges from -1 to +2.",
+                    "LSD verarbeitet Ladungen von -1 bis +2."
+                )));
+            }
+            atom.charge = charge;
+            said.push(format!("{charge:+}"));
+        }
+        if let Some(list) = proton_shifts {
+            for s in list {
+                check_shift(*s)?;
+            }
+            atom.proton_shifts.clone_from(list);
+            said.push(format!("H {}", list.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(", ")));
+        }
+        atom.origin = cx.origin();
+        tx.put(atom);
+    }
+    let said = said.join(", ");
+    Ok(Done::new(text!("Set {} to {}", "{} gesetzt: {}"; first.label, said)))
+}
+
+pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, count: u8) -> Result {
+    let picked = find::<Atom>(tx, id)?;
+    if !(1..=12).contains(&count) {
+        return Err(Refusal::invalid(text!(
+            "Between 1 and 12 equivalent atoms are possible.",
+            "Möglich sind 1 bis 12 gleichwertige Atome."
+        )));
+    }
+    let name = picked.equivalent.clone().unwrap_or_else(|| picked.label.trim_end_matches('\'').to_owned());
+    let mut group: Vec<Atom> = tx
+        .all::<Atom>()
+        .into_iter()
+        .filter(|a| a.id == picked.id || a.equivalent.as_deref() == Some(name.as_str()))
+        .cloned()
+        .collect();
+    let have = group.len();
+    let want = usize::from(count);
+    let mut created = Vec::new();
+    if want > have {
+        if tx.all::<Atom>().len() + want - have > MOST_ATOMS {
+            return Err(Refusal::invalid(text!(
+                "LSD handles at most {} atoms.", "LSD verarbeitet höchstens {} Atome."; MOST_ATOMS
+            )));
+        }
+        for n in have..want {
+            let mut copy = picked.clone();
+            copy.id = tx.new_id(Kind::Atom);
+            copy.label = format!("{name}{}", "'".repeat(n));
+            copy.origin = cx.origin();
+            created.push(copy.id.clone());
+            group.push(copy);
+        }
+    }
+    let surplus: Vec<Id> = group.iter().skip(want).map(|a| a.id.clone()).collect();
+    group.truncate(want);
+    // Links of one of them belong to "one of these": the spectra cannot tell equivalent atoms apart.
+    let members: Vec<Id> = group.iter().map(|a| a.id.clone()).collect();
+    for mut link in tx.all::<Link>().into_iter().cloned().collect::<Vec<_>>() {
+        let mut touched = false;
+        for side in [&mut link.a, &mut link.b] {
+            if side.iter().any(|i| members.contains(i) || surplus.contains(i)) {
+                side.retain(|i| !surplus.contains(i));
+                for member in &members {
+                    if !side.contains(member) {
+                        side.push(member.clone());
+                    }
+                }
+                side.sort();
+                touched = true;
+            }
+        }
+        if touched {
+            tx.put(link);
+        }
+    }
+    for mut atom in group {
+        atom.equivalent = (want > 1).then(|| name.clone());
+        tx.put(atom);
+    }
+    if !surplus.is_empty() {
+        let base = tx.base();
+        remove_with_dependants(tx, base, &surplus);
+    }
+    Ok(Done::with(
+        text!("{} stands for {} equivalent atoms", "{} steht für {} gleichwertige Atome"; name, count),
+        created,
+    ))
+}
+
+pub fn remove(tx: &mut Transaction<'_>, ids: &[Id]) -> Result {
+    for id in ids {
+        find::<Atom>(tx, id)?;
+    }
+    let names = labels(tx, ids);
+    let base = tx.base();
+    let others = remove_with_dependants(tx, base, ids).saturating_sub(ids.len());
+    let mut text = Text::new(format!("Removed {}", names.en), format!("{} entfernt", names.de));
+    if others > 0 {
+        text.en.push_str(&format!(" and {others} link(s) or rule(s) that depended on it"));
+        text.de.push_str(&format!(", dazu {others} davon abhängige Verknüpfung(en) oder Regel(n)"));
+    }
+    Ok(Done::new(text))
+}

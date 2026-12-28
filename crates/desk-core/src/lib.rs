@@ -1,0 +1,14 @@
+//! Project model, command layer and journal of Ailsa-Desk.
+//!
+//! See `docs/PLAN.md`, section 2.1. A [`command::Command`] is carried out in a [`state::Transaction`]; the committed
+//! changes form the [`journal::Journal`], from which state, undo, playback and the record follow.
+
+pub mod command;
+pub mod desk;
+pub mod exec;
+pub mod journal;
+pub mod model;
+pub mod refs;
+pub mod state;
+pub mod store;
+pub mod text;

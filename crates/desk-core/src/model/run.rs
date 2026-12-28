@@ -1,0 +1,194 @@
+//! Searches, candidates and what was concluded.
+
+use super::{Id, Origin, SearchSettings};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// How a search ended. Nothing maps an incomplete search to "no solution".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchOutcome {
+    /// The engine was never started.
+    NotRun,
+    /// The input was rejected before or by the engine.
+    Refused,
+    /// The search was complete and nothing fits.
+    NoSolution,
+    /// The search was complete; these are all structures that fit.
+    Solutions,
+    /// Stopped at the largest number of solutions; there are more.
+    SolutionLimit,
+    /// Stopped by the clock; there may be more.
+    TimeLimit,
+    Cancelled,
+    /// The engine crashed or produced something unreadable.
+    Failed,
+}
+
+impl SearchOutcome {
+    /// Everything that fits has been listed.
+    pub fn is_complete(self) -> bool {
+        matches!(self, Self::NoSolution | Self::Solutions)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RunState {
+    Running,
+    Done,
+}
+
+/// One combination of the alternatives left open.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Combination {
+    /// The choices that make up this combination: `C5: CH2`, `N1: sp2`. Empty if nothing was open.
+    pub choices: Vec<String>,
+    pub outcome: SearchOutcome,
+    pub solutions: u32,
+    pub seconds: f64,
+    /// Message of the engine if it refused or failed.
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct EngineRun {
+    pub id: Id,
+    pub engine: String,
+    pub engine_version: String,
+    pub state: RunState,
+    pub outcome: SearchOutcome,
+    pub settings: SearchSettings,
+    /// Journal number of the state that was searched; later changes of the problem make the run out of date.
+    #[ts(type = "number")]
+    pub of_step: u64,
+    /// Fingerprint of the searched problem.
+    pub problem: String,
+    pub combinations: Vec<Combination>,
+    /// Combinations of open alternatives not searched because of the limit.
+    pub combinations_skipped: u32,
+    /// Solutions of the engine, atom assignments counted separately.
+    pub solutions: u32,
+    /// Different structures.
+    pub structures: u32,
+    /// Structures removed because they violate something the engine could not express, with the reason.
+    pub removed: Vec<Removed>,
+    pub seconds: f64,
+    /// The input was edited by hand and no longer follows from the atoms and links shown.
+    pub manual_input: bool,
+    /// Parts of the problem this engine cannot use.
+    pub unused: Vec<String>,
+    pub origin: Origin,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Removed {
+    pub count: u32,
+    pub because: String,
+}
+
+/// Order of the candidates of a run by predicted shifts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Ranking {
+    pub id: Id,
+    pub run: Id,
+    /// `shiftpred 1.2.0, accurate`.
+    pub predictor: String,
+    pub solvent: Option<String>,
+    /// Best candidates; the complete list is stored beside the journal.
+    pub best: Vec<Ranked>,
+    pub total: u32,
+    pub origin: Origin,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Ranked {
+    pub rank: u32,
+    /// InChIKey of the constitution.
+    pub key: String,
+    pub smiles: String,
+    /// Mean absolute deviation in ppm.
+    pub mean_deviation: f64,
+    pub largest_deviation: f64,
+    /// Atom with the largest deviation.
+    pub largest_at: Option<Id>,
+    /// Logarithm of the evidence relative to the best candidate, 0 for the best. Not a probability.
+    pub support: f64,
+    /// The data at hand do not separate this candidate from the best one.
+    pub tied: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    Favoured,
+    Rejected,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Judgement {
+    pub id: Id,
+    /// InChIKey of the candidate.
+    pub key: String,
+    pub smiles: String,
+    pub verdict: Verdict,
+    pub reason: String,
+    pub origin: Origin,
+}
+
+/// What can be said at the end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ConclusionKind {
+    /// One constitution is proposed.
+    Proposal,
+    /// Several constitutions fit; the data do not decide.
+    Undecided,
+    /// Nothing found fits the data.
+    NothingFits,
+    /// The data are not sufficient for a statement.
+    NotEnoughData,
+}
+
+/// A sentence with the entities it rests on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Statement {
+    pub text: String,
+    pub refs: Vec<Id>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Conclusion {
+    pub id: Id,
+    pub kind: ConclusionKind,
+    /// InChIKey and SMILES of the proposed structure.
+    pub key: Option<String>,
+    pub smiles: Option<String>,
+    pub ranking: Option<Id>,
+    pub support: Vec<Statement>,
+    pub open: Vec<Statement>,
+    pub withdrawn: bool,
+    pub origin: Origin,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewVerdict {
+    /// The attempt to refute it failed.
+    Holds,
+    /// It may be right, but these objections remain.
+    Objections,
+    /// It contradicts the data.
+    Refuted,
+}
+
+/// An independent attempt to refute a conclusion.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Review {
+    pub id: Id,
+    pub of: Id,
+    pub verdict: ReviewVerdict,
+    pub findings: Vec<Statement>,
+    pub origin: Origin,
+}

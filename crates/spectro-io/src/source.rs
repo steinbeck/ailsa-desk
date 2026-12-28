@@ -1,0 +1,379 @@
+//! Where files come from: a folder, a ZIP archive, a single file or memory.
+//!
+//! All paths inside a source use `/` and are relative to its root. A source never leaves its root: symbolic links that
+//! point outside, `..` and absolute names are not listed and cannot be read.
+
+use crate::error::{Error, ErrorKind, Result};
+use std::collections::BTreeMap;
+use std::io::{Read, Seek};
+use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
+
+/// Upper bounds for what an untrusted source may claim.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    pub entries: usize,
+    pub depth: usize,
+    /// Bytes of one file after decompression.
+    pub file_bytes: u64,
+    /// Decompressed bytes of a whole archive.
+    pub total_bytes: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self { entries: 200_000, depth: 24, file_bytes: 1 << 30, total_bytes: 8 << 30 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub path: String,
+    pub bytes: u64,
+}
+
+pub trait Source: Send + Sync {
+    /// Name for people: the folder or file name without its path.
+    fn name(&self) -> &str;
+    /// All files, sorted by path.
+    fn entries(&self) -> &[Entry];
+    /// Whole content of one file.
+    fn read(&self, path: &str) -> Result<Vec<u8>>;
+    /// At most `max` bytes from the start of a file, for recognising formats.
+    fn head(&self, path: &str, max: usize) -> Result<Vec<u8>> {
+        let mut bytes = self.read(path)?;
+        bytes.truncate(max);
+        Ok(bytes)
+    }
+    fn exists(&self, path: &str) -> bool {
+        self.entries().binary_search_by(|e| e.path.as_str().cmp(path)).is_ok()
+    }
+    fn size(&self, path: &str) -> Option<u64> {
+        let found = self.entries().binary_search_by(|e| e.path.as_str().cmp(path)).ok()?;
+        self.entries().get(found).map(|e| e.bytes)
+    }
+}
+
+/// Opens a folder, a ZIP archive or a single file.
+pub fn open(path: &Path) -> Result<Box<dyn Source>> {
+    open_with(path, Limits::default())
+}
+
+pub fn open_with(path: &Path, limits: Limits) -> Result<Box<dyn Source>> {
+    let name = path.file_name().map_or_else(|| "data".to_owned(), |n| n.to_string_lossy().into_owned());
+    let meta = std::fs::metadata(path)
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {e}")))?;
+    if meta.is_dir() {
+        return Ok(Box::new(FolderSource::new(path, name, limits)?));
+    }
+    let mut file = std::fs::File::open(path)
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {e}")))?;
+    let mut magic = [0u8; 4];
+    let got = file.read(&mut magic).unwrap_or(0);
+    if got == 4 && (magic == *b"PK\x03\x04" || magic == *b"PK\x05\x06") {
+        file.rewind().map_err(|e| Error::new(ErrorKind::NotAccessible, &name, e.to_string()))?;
+        return Ok(Box::new(ZipSource::new(file, name, limits)?));
+    }
+    Ok(Box::new(SingleFile::new(path, name, meta.len(), limits)))
+}
+
+struct FolderSource {
+    root: PathBuf,
+    name: String,
+    entries: Vec<Entry>,
+    limits: Limits,
+}
+
+impl FolderSource {
+    fn new(root: &Path, name: String, limits: Limits) -> Result<Self> {
+        let root = root
+            .canonicalize()
+            .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {e}")))?;
+        let mut entries = Vec::new();
+        let mut open = vec![(root.clone(), String::new(), 0usize)];
+        while let Some((dir, prefix, depth)) = open.pop() {
+            let Ok(list) = std::fs::read_dir(&dir) else { continue };
+            for item in list.flatten() {
+                let file_name = item.file_name().to_string_lossy().into_owned();
+                if file_name == ".DS_Store" || file_name == "__MACOSX" || file_name.starts_with("._") {
+                    continue;
+                }
+                let path = if prefix.is_empty() { file_name } else { format!("{prefix}/{file_name}") };
+                let Ok(kind) = item.file_type() else { continue };
+                // A link is followed only if it stays inside the folder and leads to a file.
+                if kind.is_symlink() {
+                    let inside = item.path().canonicalize().is_ok_and(|t| t.starts_with(&root) && t.is_file());
+                    if !inside {
+                        continue;
+                    }
+                }
+                if kind.is_dir() {
+                    if depth < limits.depth {
+                        open.push((item.path(), path, depth + 1));
+                    }
+                } else if let Ok(meta) = std::fs::metadata(item.path())
+                    && meta.is_file()
+                {
+                    entries.push(Entry { path, bytes: meta.len() });
+                }
+                if entries.len() > limits.entries {
+                    return Err(Error::new(
+                        ErrorKind::TooLarge,
+                        &name,
+                        format!("the folder holds more than {} files; choose a smaller one", limits.entries),
+                    ));
+                }
+            }
+        }
+        entries.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(Self { root, name, entries, limits })
+    }
+
+    fn locate(&self, path: &str) -> Result<PathBuf> {
+        if !self.exists(path) {
+            return Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"));
+        }
+        Ok(self.root.join(path))
+    }
+}
+
+impl Source for FolderSource {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+    fn read(&self, path: &str) -> Result<Vec<u8>> {
+        read_bounded(&self.locate(path)?, path, self.limits.file_bytes)
+    }
+    fn head(&self, path: &str, max: usize) -> Result<Vec<u8>> {
+        head_of(&self.locate(path)?, path, max)
+    }
+}
+
+struct SingleFile {
+    path: PathBuf,
+    name: String,
+    entries: Vec<Entry>,
+    limits: Limits,
+}
+
+impl SingleFile {
+    fn new(path: &Path, name: String, bytes: u64, limits: Limits) -> Self {
+        let entries = vec![Entry { path: name.clone(), bytes }];
+        Self { path: path.to_owned(), name, entries, limits }
+    }
+}
+
+impl Source for SingleFile {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+    fn read(&self, path: &str) -> Result<Vec<u8>> {
+        if path != self.name {
+            return Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"));
+        }
+        read_bounded(&self.path, path, self.limits.file_bytes)
+    }
+    fn head(&self, path: &str, max: usize) -> Result<Vec<u8>> {
+        if path != self.name {
+            return Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"));
+        }
+        head_of(&self.path, path, max)
+    }
+}
+
+fn read_bounded(file: &Path, shown: &str, limit: u64) -> Result<Vec<u8>> {
+    let open = std::fs::File::open(file)
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+    let mut bytes = Vec::new();
+    let got = open
+        .take(limit + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+    if got as u64 > limit {
+        return Err(Error::new(ErrorKind::TooLarge, shown, format!("the file is larger than {limit} bytes")));
+    }
+    Ok(bytes)
+}
+
+fn head_of(file: &Path, shown: &str, max: usize) -> Result<Vec<u8>> {
+    let open = std::fs::File::open(file)
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+    let mut bytes = Vec::new();
+    open.take(max as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+    Ok(bytes)
+}
+
+struct ZipSource {
+    name: String,
+    entries: Vec<Entry>,
+    index: BTreeMap<String, usize>,
+    archive: Mutex<zip::ZipArchive<std::fs::File>>,
+    limits: Limits,
+}
+
+impl ZipSource {
+    fn new(file: std::fs::File, name: String, limits: Limits) -> Result<Self> {
+        let mut archive = zip::ZipArchive::new(file)
+            .map_err(|e| Error::malformed(&name, format!("this ZIP archive cannot be opened: {e}")))?;
+        if archive.len() > limits.entries {
+            return Err(Error::new(
+                ErrorKind::TooLarge,
+                &name,
+                format!("the archive holds more than {} files", limits.entries),
+            ));
+        }
+        let mut entries = Vec::new();
+        let mut index = BTreeMap::new();
+        let mut total = 0u64;
+        for i in 0..archive.len() {
+            let item = archive
+                .by_index_raw(i)
+                .map_err(|e| Error::malformed(&name, format!("the archive's directory is damaged: {e}")))?;
+            if item.is_dir() || item.is_symlink() {
+                continue;
+            }
+            let raw_name = item.name().map_or_else(|_| String::new(), |n| n.into_owned());
+            let Some(path) = clean_name(&raw_name) else {
+                return Err(Error::new(
+                    ErrorKind::Hostile,
+                    &name,
+                    "the archive contains names that point outside of it and is not opened",
+                ));
+            };
+            if path.split('/').any(|p| p == "__MACOSX" || p == ".DS_Store" || p.starts_with("._")) {
+                continue;
+            }
+            total = total.saturating_add(item.size());
+            if total > limits.total_bytes {
+                return Err(Error::new(
+                    ErrorKind::TooLarge,
+                    &name,
+                    format!("unpacked, the archive would be larger than {} bytes", limits.total_bytes),
+                ));
+            }
+            // Of two entries with the same name only the first counts.
+            if let std::collections::btree_map::Entry::Vacant(slot) = index.entry(path.clone()) {
+                slot.insert(i);
+                entries.push(Entry { path, bytes: item.size() });
+            }
+        }
+        entries.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(Self { name, entries, index, archive: Mutex::new(archive), limits })
+    }
+
+    fn read_up_to(&self, path: &str, limit: u64) -> Result<(Vec<u8>, bool)> {
+        let Some(&i) = self.index.get(path) else {
+            return Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"));
+        };
+        let mut archive = self.archive.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let item = archive.by_index(i).map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))?;
+        // The declared size is not trusted: the actual output is bounded as well.
+        let mut bytes = Vec::new();
+        item.take(limit + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))?;
+        let over = bytes.len() as u64 > limit;
+        bytes.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+        Ok((bytes, over))
+    }
+}
+
+impl Source for ZipSource {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+    fn read(&self, path: &str) -> Result<Vec<u8>> {
+        let (bytes, over) = self.read_up_to(path, self.limits.file_bytes)?;
+        if over {
+            return Err(Error::new(
+                ErrorKind::TooLarge,
+                path,
+                format!("unpacked, the file is larger than {} bytes", self.limits.file_bytes),
+            ));
+        }
+        Ok(bytes)
+    }
+    fn head(&self, path: &str, max: usize) -> Result<Vec<u8>> {
+        Ok(self.read_up_to(path, max as u64)?.0)
+    }
+}
+
+/// Relative name with `/`, or `None` if it would leave the root.
+fn clean_name(raw: &str) -> Option<String> {
+    let unified = raw.replace('\\', "/");
+    if unified.starts_with('/') || unified.contains('\0') || unified.split('/').next().is_some_and(|p| p.contains(':'))
+    {
+        return None;
+    }
+    let mut parts = Vec::new();
+    for part in Path::new(&unified).components() {
+        match part {
+            Component::Normal(p) => parts.push(p.to_string_lossy().into_owned()),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+/// Files held in memory: the source files stored in a project, and tests.
+pub struct MemorySource {
+    name: String,
+    entries: Vec<Entry>,
+    files: BTreeMap<String, Vec<u8>>,
+}
+
+impl MemorySource {
+    pub fn new(name: impl Into<String>, files: impl IntoIterator<Item = (String, Vec<u8>)>) -> Self {
+        let files: BTreeMap<_, _> =
+            files.into_iter().filter_map(|(path, bytes)| Some((clean_name(&path)?, bytes))).collect();
+        let entries = files.iter().map(|(p, b)| Entry { path: p.clone(), bytes: b.len() as u64 }).collect();
+        Self { name: name.into(), entries, files }
+    }
+}
+
+impl Source for MemorySource {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+    fn read(&self, path: &str) -> Result<Vec<u8>> {
+        self.files.get(path).cloned().ok_or_else(|| Error::new(ErrorKind::NotAccessible, path, "there is no such file"))
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_that_leave_the_root_are_refused() {
+        for bad in ["../x", "a/../../x", "/etc/passwd", "C:\\x", "..\\x", "a\0b"] {
+            assert_eq!(clean_name(bad), None, "{bad:?}");
+        }
+        assert_eq!(clean_name("./10/pdata\\1/1r").as_deref(), Some("10/pdata/1/1r"));
+    }
+
+    #[test]
+    fn memory_source_lists_and_reads() {
+        let source = MemorySource::new("m", [("b/2".to_owned(), vec![1, 2, 3]), ("a".to_owned(), vec![9])]);
+        assert_eq!(source.entries().iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), ["a", "b/2"]);
+        assert_eq!(source.head("b/2", 2).unwrap(), [1, 2]);
+        assert!(source.read("c").is_err());
+        assert_eq!(source.size("b/2"), Some(3));
+    }
+}

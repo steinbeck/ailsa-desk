@@ -1,0 +1,151 @@
+//! Molecular formulas.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fmt;
+
+/// Usual valence and monoisotopic mass (IUPAC/AME values, u) of the elements LSD and the app know.
+const ELEMENTS: &[(&str, i32, f64)] = &[
+    ("H", 1, 1.007_825_032),
+    ("B", 3, 11.009_305_4),
+    ("C", 4, 12.0),
+    ("N", 3, 14.003_074_004),
+    ("O", 2, 15.994_914_620),
+    ("F", 1, 18.998_403_163),
+    ("Si", 4, 27.976_926_535),
+    ("P", 3, 30.973_761_998),
+    ("S", 2, 31.972_071_174),
+    ("Cl", 1, 34.968_852_68),
+    ("Br", 1, 78.918_337_6),
+    ("I", 1, 126.904_471_9),
+];
+
+pub fn valence(element: &str) -> Option<i32> {
+    ELEMENTS.iter().find(|e| e.0 == element).map(|e| e.1)
+}
+
+pub fn monoisotopic_mass(element: &str) -> Option<f64> {
+    ELEMENTS.iter().find(|e| e.0 == element).map(|e| e.2)
+}
+
+pub fn is_known_element(element: &str) -> bool {
+    valence(element).is_some()
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Formula(BTreeMap<String, u32>);
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum FormulaError {
+    #[error("“{0}” is not a molecular formula")]
+    Syntax(String),
+    #[error("the element {0} is not supported")]
+    Element(String),
+}
+
+impl Formula {
+    /// Reads `C10H14O2`; spaces are ignored, repeated elements are added up.
+    pub fn parse(text: &str) -> Result<Self, FormulaError> {
+        let chars: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+        let bad = || FormulaError::Syntax(text.to_owned());
+        let mut counts = BTreeMap::new();
+        let mut i = 0;
+        while let Some(&c) = chars.get(i) {
+            if !c.is_ascii_uppercase() {
+                return Err(bad());
+            }
+            let mut element = String::from(c);
+            i += 1;
+            while let Some(&c) = chars.get(i).filter(|c| c.is_ascii_lowercase()) {
+                element.push(c);
+                i += 1;
+            }
+            let mut digits = String::new();
+            while let Some(&c) = chars.get(i).filter(|c| c.is_ascii_digit()) {
+                digits.push(c);
+                i += 1;
+            }
+            let count: u32 = if digits.is_empty() { 1 } else { digits.parse().map_err(|_| bad())? };
+            if !is_known_element(&element) {
+                return Err(FormulaError::Element(element));
+            }
+            if count == 0 || count > 999 {
+                return Err(bad());
+            }
+            *counts.entry(element).or_insert(0) += count;
+        }
+        if counts.is_empty() { Err(bad()) } else { Ok(Self(counts)) }
+    }
+
+    pub fn count(&self, element: &str) -> u32 {
+        self.0.get(element).copied().unwrap_or(0)
+    }
+
+    pub fn elements(&self) -> impl Iterator<Item = (&str, u32)> {
+        self.0.iter().map(|(e, n)| (e.as_str(), *n))
+    }
+
+    pub fn heavy_atoms(&self) -> u32 {
+        self.elements().filter(|(e, _)| *e != "H").map(|(_, n)| n).sum()
+    }
+
+    /// Double bond equivalents (rings plus double bonds) times two, for usual valences and the given charge.
+    /// An odd or negative value means that no closed-shell molecule has this formula.
+    pub fn unsaturation_doubled(&self, charge: i32) -> i32 {
+        let atoms: i32 = self
+            .elements()
+            .map(|(e, n)| (valence(e).unwrap_or(2) - 2) * i32::try_from(n).unwrap_or(i32::MAX / 8))
+            .sum();
+        atoms + 2 + charge
+    }
+
+    pub fn mass(&self) -> f64 {
+        self.elements().map(|(e, n)| monoisotopic_mass(e).unwrap_or(0.0) * f64::from(n)).sum()
+    }
+}
+
+/// Hill order: carbon, hydrogen, then the rest by name.
+impl fmt::Display for Formula {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let first: &[&str] = if self.count("C") > 0 { &["C", "H"] } else { &[] };
+        let rest = self.0.keys().map(String::as_str).filter(|e| !first.contains(e));
+        for element in first.iter().copied().chain(rest) {
+            match self.count(element) {
+                0 => {}
+                1 => write!(f, "{element}")?,
+                n => write!(f, "{element}{n}")?,
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_and_writes_hill_order() {
+        assert_eq!(Formula::parse("O2 H14C10").unwrap().to_string(), "C10H14O2");
+        assert_eq!(Formula::parse("CH3CH2OH").unwrap().to_string(), "C2H6O");
+        assert_eq!(Formula::parse("ClH").unwrap().to_string(), "ClH");
+        for bad in ["", "c6h6", "C0", "C10H14O2+", "Xx2", "12"] {
+            assert!(Formula::parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn counts_unsaturation() {
+        // benzene 4, caffeine 6, camphor 3, ammonium 0
+        for (formula, charge, twice) in [("C6H6", 0, 8), ("C8H10N4O2", 0, 12), ("C10H16O", 0, 6), ("NH4", 1, 0)] {
+            assert_eq!(Formula::parse(formula).unwrap().unsaturation_doubled(charge), twice, "{formula}");
+        }
+    }
+
+    #[test]
+    fn mass_of_caffeine() {
+        // 194.0804 (PubChem, monoisotopic)
+        assert!((Formula::parse("C8H10N4O2").unwrap().mass() - 194.080_376).abs() < 1e-5);
+    }
+}
