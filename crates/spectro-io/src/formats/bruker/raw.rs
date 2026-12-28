@@ -1,6 +1,6 @@
 //! Raw data: `fid` and `ser`.
 
-use super::{Measurement, Numbers, filter, locate, lost_values, parameters};
+use super::{Measurement, Numbers, locate, lost_values, parameters};
 use crate::bytes::{check_points, join, text};
 use crate::classify::{Indirect, nucleus};
 use crate::data::{Axis, Block, Dataset, Domain, Encoding2D, Sampling, Unit};
@@ -92,7 +92,12 @@ impl<'a> Plan<'a> {
                 return Err(Error::truncated(&path, values.saturating_mul(width) as u64, file_bytes as u64));
             }
             match stated {
-                Some(stated) if stated < rows => rows = stated,
+                Some(stated) if stated < rows => {
+                    remarks.push(format!(
+                        "the file has room for {rows} increments, {stated} are stated as recorded; the rest was left out"
+                    ));
+                    rows = stated;
+                }
                 Some(stated) if stated > rows => {
                     remarks.push(format!(
                         "{rows} of {stated} increments are in the file: the measurement was stopped early or the file is incomplete"
@@ -167,21 +172,16 @@ impl<'a> Plan<'a> {
 
     fn group_delay(&mut self) -> Option<f64> {
         let acqus = &self.measurement.acqus;
-        if let Some(delay) = acqus.positive("GRPDLY") {
-            return (delay < 1e4).then_some(delay);
+        let (firmware, decimation) = (acqus.number("DSPFVS"), acqus.number("DECIM"));
+        let delay = super::group_delay(acqus.number("GRPDLY"), firmware, decimation);
+        let filtered = self.complex && firmware.is_some_and(|f| f > 0.0) && decimation.is_some_and(|d| d > 1.0);
+        if delay.is_none() && filtered {
+            self.remarks.push(
+                "the delay of the digital filter is not stated and not in the table for older consoles; an own transform needs a large first-order phase correction"
+                    .to_owned(),
+            );
         }
-        let firmware = acqus.integer("DSPFVS").filter(|v| *v > 0)?;
-        let decimation = acqus.size("DECIM").and_then(|d| u32::try_from(d).ok()).filter(|d| *d > 1)?;
-        if !self.complex {
-            return None;
-        }
-        let delay = filter::delay(firmware, decimation);
-        if delay.is_none() {
-            self.remarks.push(format!(
-                "the delay of the digital filter is unknown (firmware {firmware}, decimation {decimation}); an own transform needs a first-order phase correction"
-            ));
-        }
-        delay
+        delay.filter(|_| self.complex)
     }
 
     fn indirect_axis(&mut self) -> Axis {
@@ -219,19 +219,12 @@ impl<'a> Plan<'a> {
     /// `FnMODE` belongs to the measurement. Where it is missing or undefined, the way the vendor's software transformed the
     /// data (`MC2`) tells the same.
     fn encoding(&mut self, proc2s: &Params) -> Option<Encoding2D> {
-        const MODES: [Encoding2D; 6] = [
-            Encoding2D::Qf,
-            Encoding2D::Qsec,
-            Encoding2D::Tppi,
-            Encoding2D::States,
-            Encoding2D::StatesTppi,
-            Encoding2D::EchoAntiecho,
-        ];
-        let mode = |number: i64| usize::try_from(number).ok().and_then(|n| MODES.get(n).copied());
-        if let Some(found) = self.measurement.acqu2s.integer("FnMODE").and_then(|n| mode(n.checked_sub(1)?)) {
-            return Some(found);
+        let stated = self.measurement.acqu2s.number("FnMODE").and_then(super::encoding);
+        if stated.is_some() {
+            return stated;
         }
-        let found = proc2s.integer("MC2").and_then(mode);
+        // The same list without the first entry "undefined".
+        let found = proc2s.number("MC2").and_then(|n| super::encoding(n + 1.0));
         self.remarks.push(match found {
             Some(_) => "how the indirect dimension was recorded (FnMODE) is not stated; it was concluded from the processing parameters (MC2)",
             None => "how the indirect dimension was recorded (FnMODE) is not stated; an own transform needs this information",

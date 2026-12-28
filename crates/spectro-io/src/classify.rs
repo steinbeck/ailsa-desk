@@ -165,7 +165,10 @@ fn one_dimensional(clues: &Clues, key: &str, shown: &str) -> Verdict {
         }
         _ => Other1d,
     };
-    if plain {
+    if key.is_empty() {
+        let basis = format!("no pulse sequence stated, taken as a simple {nucleus} spectrum because of the nucleus");
+        Verdict { basis, ..verdict(kind, "") }
+    } else if plain {
         verdict(kind, &format!("simple {nucleus} spectrum"))
     } else {
         verdict(kind, &format!("sequence not known, taken as a simple {nucleus} spectrum because of the nucleus"))
