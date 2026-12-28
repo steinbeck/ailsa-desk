@@ -41,7 +41,11 @@ compounds, looking for new versions.
 
 - **Checked** on Linux with the installed app: `e2e/linux/alone.sh` puts it, with core, Python and engines, into a network that leads
   nowhere and records every packet, while the example is solved from the start to the conclusion. One packet fails the run. A program
-  that does ask for an address shows first that the record would see it. On macOS and Windows there is no such record.
+  that does ask for an address shows first that the record would see it. On macOS and Windows there is no such record; there, and on
+  Linux as well, every end-to-end flow reads what Chromium itself wrote down about the network (`--log-net-log`). That covers the
+  window, not core, Python and engines.
+- **Found that way:** Chromium asked a server of Google for a spelling dictionary at every start on Linux, although no window checks
+  spelling. It does so as soon as a session exists; only a session without a language for spelling leaves it (`desktop/src/main.ts`).
 - Before a project goes to an AI, a person agrees to recipient, address and kinds of data ([ai.md](ai.md)).
 - The report about problems holds no names from the project and no paths. It is shown before anybody passes it on.
 - Keys are in the key store of the system, never in projects, transcripts or logs.

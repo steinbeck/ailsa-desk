@@ -60,6 +60,15 @@ export function servePage(folder: string, session: Session): void {
   });
 }
 
+/**
+ * For every session as soon as it exists: Chromium fetches dictionaries for its spelling checker from Google at each start,
+ * whether or not a window checks spelling. Nothing of the app does.
+ */
+export function keepQuiet(session: Session): void {
+  session.setSpellCheckerEnabled(false);
+  session.setSpellCheckerLanguages([]);
+}
+
 /** Refuses everything the page has no use for, so that even a flaw in it leads nowhere. */
 export function confine(session: Session): void {
   // Copying structures and tables is the only right the page needs.
