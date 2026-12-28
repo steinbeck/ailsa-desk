@@ -19,7 +19,9 @@ export default async function flow({ start, step, shot }) {
   const offered = name => guide.getByRole("button", { name }).count();
   const left = async () => (await page.locator(".remains-number").textContent())?.trim() ?? "";
   const settled = () =>
-    until("the search that follows every change", async () => /^[\d\s.,]+\s?(structures?|Struktur(en)?)$/.test(await left()));
+    until("the search that follows every change", async () =>
+      /^[\d\s.,]+\s?(structures?|Struktur(en)?)$/.test(await left()),
+    );
 
   await step("the example opens", async () => {
     await page.getByRole("button", { name: /Try the example|Beispiel ausprobieren/ }).click();
@@ -36,7 +38,8 @@ export default async function flow({ start, step, shot }) {
   await step("signals, impurity, atoms", async () => {
     await press(/8 × (noise|Rauschen)/);
     // Fewer than five lines do not belong to the substance; each is asked about.
-    for (let i = 0; i < 5 && (await offered(/impurity|Verunreinigung/)) > 0; i++) await press(/impurity|Verunreinigung/);
+    for (let i = 0; i < 5 && (await offered(/impurity|Verunreinigung/)) > 0; i++)
+      await press(/impurity|Verunreinigung/);
     await press(/Propose atoms|Atome vorschlagen/);
     await until("sixteen atoms", async () => (await page.locator(".atom-row").count()) === 16);
     await shot(page, "atoms");
@@ -58,7 +61,9 @@ export default async function flow({ start, step, shot }) {
 
   await step("the published structure is on rank 1", async () => {
     // The order comes a moment after the number.
-    await until("the order of the candidates", async () => /ppm/.test(await page.locator(".candidate").first().innerText()));
+    await until("the order of the candidates", async () =>
+      /ppm/.test(await page.locator(".candidate").first().innerText()),
+    );
     const first = (await page.locator(".candidate svg").first().getAttribute("aria-label")) ?? "";
     assert.ok(first.includes(RIGHT), `first is ${first}`);
     const mean = Number.parseFloat((await page.locator(".candidate strong").first().innerText()).replace(",", "."));

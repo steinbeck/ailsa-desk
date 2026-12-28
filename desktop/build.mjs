@@ -1,8 +1,13 @@
 // Bundles main process and preload into out/. Nothing from node_modules is shipped.
-import { copyFileSync } from "node:fs";
+import { copyFileSync, readFileSync } from "node:fs";
 import { build } from "esbuild";
 
+// Public keys of the releases; the matching private key exists only as a secret of the release workflow. Test builds name others.
+const keys =
+  process.env.AILSA_DESK_UPDATE_KEYS?.split(",") ?? JSON.parse(readFileSync("update-keys.json", "utf8")).keys;
+
 const common = {
+  define: { UPDATE_KEYS: JSON.stringify(keys) },
   bundle: true,
   platform: "node",
   target: "node24",

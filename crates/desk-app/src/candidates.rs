@@ -181,11 +181,15 @@ pub fn record(app: &Arc<App>, actor: &Actor, why: Option<String>, run: &Id) -> R
     })
 }
 
-/// The measured 13C shifts by the atoms they were given to, as the ranking wants them.
-pub(crate) fn observed(atoms: &[Id], state: &State) -> Vec<Value> {
+/// The measured 13C shifts as the ranking wants them, by the atoms they were given to if the candidates know these.
+pub(crate) fn observed(atoms: &[Id], state: &State, assigned: bool) -> Vec<Value> {
     let line = |(i, id): (usize, &Id)| {
         let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
-        Some(json!({ "atom": i + 1, "shift": atom.shift?, "h": atom.hydrogens.decided() }))
+        let mut line = json!({ "shift": atom.shift?, "h": atom.hydrogens.decided() });
+        if assigned {
+            line["atom"] = json!(i + 1);
+        }
+        Some(line)
     };
     atoms.iter().enumerate().filter_map(line).collect()
 }
@@ -202,12 +206,7 @@ pub fn list(
 ) -> Result<Arc<CandidateList>, Refusal> {
     // An engine that knows the formula only cannot say which carbon is which; the signals then go where they fit best.
     let assigned = stored.candidates.iter().flat_map(|c| &c.assignments).all(|s| s.assigned);
-    let mut observed = observed(&stored.atoms, state);
-    if !assigned {
-        for line in observed.iter_mut().filter_map(Value::as_object_mut) {
-            line.remove("atom");
-        }
-    }
+    let observed = observed(&stored.atoms, state, assigned);
     let solvent = state.sample().solvent;
     let name =
         format!("{name} {most} {solvent:?} {}", desk_core::store::sha256_hex(json!(observed).to_string().as_bytes()));

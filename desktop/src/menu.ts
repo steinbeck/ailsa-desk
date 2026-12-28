@@ -35,6 +35,10 @@ export function template(model: MenuModel, platform: NodeJS.Platform, act: (id: 
       .filter(i => !inAppMenu.includes(i.id))
       .map(own);
     if (menu.id === "file") {
+      // Only the Mac has such a menu of its own; elsewhere the start screen and the task bar offer the same.
+      const after = list.findIndex(e => e.id === "project.open") + 1;
+      const recent = { ...role("recentDocuments", "recent"), submenu: [role("clearRecentDocuments", "clearRecent")] };
+      if (mac && after > 0) list.splice(after, 0, recent);
       if (mac) list.push(LINE, role("close", "close"));
       else list.push(LINE, role("quit", "exit", platform === "linux" ? "Ctrl+Q" : undefined));
     }

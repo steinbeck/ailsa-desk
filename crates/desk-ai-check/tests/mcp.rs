@@ -266,6 +266,10 @@ fn only_the_user_can_open_the_socket_and_dead_ones_are_removed() {
     assert_eq!((mode(&socket), mode(socket.parent().unwrap())), (0o600, 0o700));
     let dead = socket.with_file_name("dead.sock");
     drop(std::os::unix::net::UnixListener::bind(&dead).unwrap());
+    // A program that another test starts at this moment holds it for some milliseconds more.
+    while std::os::unix::net::UnixStream::connect(&dead).is_ok() {
+        std::thread::sleep(Duration::from_millis(5));
+    }
     assert!(dead.exists());
     let second = app.open(data.path());
     assert!(!dead.exists() && socket.exists());

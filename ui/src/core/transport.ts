@@ -16,6 +16,37 @@ export interface MenuModel {
   menus: { id: string; label: string; items: MenuItem[] }[];
 }
 
+/** Where the app stands with new versions of itself. */
+export type UpdateState =
+  | { kind: "idle" }
+  | { kind: "looking" }
+  | { kind: "current"; version: string }
+  /** `install`: the app can renew itself. `visit`: the package has to be fetched from the page of the release. */
+  | {
+      kind: "offered";
+      version: string;
+      date: string;
+      notes: { en: string; de: string };
+      bytes: number;
+      how: "install" | "visit";
+      page: string;
+    }
+  | { kind: "loading"; version: string; part: number }
+  | { kind: "ready"; version: string }
+  | { kind: "installing"; version: string }
+  | { kind: "failed"; why: "unreachable" | "untrusted" | "damaged" | "install"; detail: string };
+
+/** New versions of the app. Nothing goes over the network before one of these is called. */
+export interface Updates {
+  onState(listener: (state: UpdateState) => void): void;
+  look(): void;
+  load(): void;
+  /** Stops loading; what is there already is used the next time. */
+  stop(): void;
+  /** Ends the app, puts the new version in place and starts it. */
+  install(): void;
+}
+
 export interface Shell {
   platform: "darwin" | "win32" | "linux";
   /** Frames as described in `crates/desk-app/src/wire.rs`, without the leading length. */
@@ -37,6 +68,9 @@ export interface Shell {
   setAppearance?(mode: "system" | "light" | "dark"): void;
   /** Starts the core again after it has ended. */
   restart?(): void;
+  updates?: Updates;
+  /** Makes a PDF of a complete document, asks where to put it, and returns the path; null if cancelled. */
+  savePdf?(html: string, suggested: string): Promise<string | null>;
   /** For the diagnostic report: names and versions of system and shell, nothing about the person. */
   info?(): Promise<Record<string, string>>;
 }
