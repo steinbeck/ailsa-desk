@@ -6,15 +6,16 @@ use desk_core::model::{AiState, Usage};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
+use ts_rs::TS;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Record {
     pub at: String,
     #[serde(flatten)]
     pub line: Line,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "line", rename_all = "snake_case")]
 pub enum Line {
     /// A run begins or goes on after an interruption.
@@ -26,6 +27,8 @@ pub enum Line {
         /// The instructions in full.
         system: String,
         tools: Vec<String>,
+        /// Fingerprint of everything that precedes the messages in a request.
+        prefix: String,
         resumed: bool,
     },
     /// Name of the conversation at the provider.
@@ -46,6 +49,7 @@ pub enum Line {
     Call {
         call: String,
         tool: String,
+        #[ts(type = "unknown")]
         input: Value,
     },
     Result {
@@ -82,7 +86,7 @@ pub enum Line {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Speaker {
     User,
@@ -90,7 +94,7 @@ pub enum Speaker {
 }
 
 /// A picture in the record: enough to recognise it, since the app can draw it again.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ImageRef {
     pub sha256: String,
     pub width: u32,
@@ -109,6 +113,11 @@ impl From<&Png> for ImageRef {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Past {
     pub model: Option<String>,
+    pub effort: Option<String>,
+    /// The instructions the run was started with.
+    pub system: Option<String>,
+    pub(crate) provider: Option<String>,
+    pub(crate) prefix: Option<String>,
     pub session: Option<String>,
     pub usage: Usage,
     pub(crate) history: Vec<String>,
@@ -122,7 +131,16 @@ impl Past {
         for line in lines {
             let Ok(record) = serde_json::from_str::<Record>(line) else { continue };
             match &record.line {
-                Line::Start { model, .. } => past.model = Some(model.clone()),
+                Line::Start { provider, model, effort, system, prefix, .. } => {
+                    if past.prefix.as_ref().is_some_and(|p| p != prefix) {
+                        past.history.clear();
+                    }
+                    past.provider = Some(provider.clone());
+                    past.model = Some(model.clone());
+                    past.effort = effort.clone();
+                    past.system = Some(system.clone());
+                    past.prefix = Some(prefix.clone());
+                }
                 Line::Session { id } => past.session = Some(id.clone()),
                 Line::Usage { usage } => past.usage = usage.clone(),
                 Line::Message { raw } => past.history.push(raw.clone()),
@@ -133,6 +151,11 @@ impl Past {
             }
         }
         past
+    }
+
+    /// What to tell a model first if there was a conversation, but its messages cannot be sent again.
+    pub(crate) fn preface(&self) -> Option<String> {
+        (self.history.is_empty() && !self.lines.is_empty()).then(|| self.retell())
     }
 
     /// The run so far as text, for a provider that no longer has the conversation.

@@ -82,19 +82,24 @@ pub(crate) struct Http {
 }
 
 /// The computer itself, for which no proxy and no key are needed.
-pub(crate) fn is_loopback(base: &str) -> bool {
+pub fn is_loopback(base: &str) -> bool {
     let host = host_of(base);
     host == "localhost" || host == "[::1]" || host.starts_with("127.")
 }
 
-pub(crate) fn host_of(base: &str) -> String {
+/// Host of an address, with the port if one is named: `localhost:11434`.
+pub fn address_of(base: &str) -> String {
     let rest = base.split_once("://").map_or(base, |(_, r)| r);
     let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
-    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    authority.rsplit_once('@').map_or(authority, |(_, h)| h).to_ascii_lowercase()
+}
+
+pub(crate) fn host_of(base: &str) -> String {
+    let host = address_of(base);
     if host.starts_with('[') {
-        return host.split_inclusive(']').next().unwrap_or(host).to_owned();
+        return host.split_inclusive(']').next().unwrap_or(&host).to_owned();
     }
-    host.split(':').next().unwrap_or(host).to_owned()
+    host.split(':').next().unwrap_or(&host).to_owned()
 }
 
 impl Http {

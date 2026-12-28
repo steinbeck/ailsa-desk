@@ -12,6 +12,7 @@ import type { Link } from "../generated/Link";
 import { ppm, said, useT } from "../i18n";
 import { Button, Disclose, Section } from "../parts";
 import { Icon } from "../parts/icons";
+import { BondBar, useBonded } from "./Bonds";
 
 /** A correlation that fits several atoms is one correlation, not several. */
 export function isAmbiguous(link: Link): boolean {
@@ -48,6 +49,7 @@ export function AtomsPanel() {
           ))}
         </ul>
       )}
+      <BondBar />
       <BalanceLine atoms={ordered} />
     </Section>
   );
@@ -92,9 +94,11 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
   const many = tooManyPartners(atom, partners);
   const kind = hydrogensName(atom.element, atom.hydrogens.allowed);
   const hybrid = atom.hybrid.allowed.join(" / ");
+  const bonded = useBonded(atom.id);
   return (
     <li
       className="atom-row"
+      data-atom={atom.id}
       data-lit={lit || undefined}
       data-near={near || undefined}
       data-open={open || undefined}
@@ -105,11 +109,26 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
         type="button"
         className="atom-main"
         aria-pressed={lit}
-        onClick={e => pick(atom.id, e.metaKey || e.ctrlKey ? "toggle" : "only")}
+        onClick={e => pick(atom.id, e.metaKey || e.ctrlKey || e.shiftKey ? "toggle" : "only")}
+        onKeyDown={e => {
+          // Some systems do not turn Enter with Ctrl or Cmd into a click.
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            pick(atom.id, "toggle");
+          }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const row = e.currentTarget.closest("li");
+            const next = e.key === "ArrowDown" ? row?.nextElementSibling : row?.previousElementSibling;
+            next?.querySelector<HTMLElement>(".atom-main")?.focus();
+          }
+        }}
       >
         <span className="atom-shift">{atom.shift === null ? atom.element : ppm(atom.shift)}</span>
         <span className="atom-kind">{kind}</span>
-        <span className="atom-hybrid soft">{hybrid}</span>
+        <span className="atom-hybrid soft">
+          {hybrid} {bonded}
+        </span>
         <span className="atom-label soft">{atom.label}</span>
         <span
           className={`atom-partners ${many ? "attention" : "soft"}`}
@@ -117,6 +136,10 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
         >
           {partners.length > 0 ? partners.length : ""}
           {many ? "!" : ""}
+          {/* What the figures mean, for those who hear the row. */}
+          {partners.length > 0 ? <span className="visually-hidden"> {t("atoms.partners")}</span> : null}
+          {many ? <span className="visually-hidden">, {t("atoms.tooMany")}</span> : null}
+          {open ? <span className="visually-hidden">, {t("atoms.isOpen")}</span> : null}
         </span>
       </button>
       <Disclose
