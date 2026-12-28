@@ -117,6 +117,10 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `conditions.try` | `command`: `Command` | `Effect`: what would be left after a command, without carrying it out |
 | `engine.input` | `combination`, from 0, optional | `EngineInput`: what the engine is given, with the origin of each line |
 | `lsd.check` | `text` | `InputByHand`: why an LSD input written by hand cannot be used, and which places outside its folder it opens |
+| `fragments.blocks` | | list of `Block`: building blocks of the app and the skeletons that come with LSD |
+| `fragments.block` | `key` | `Sketch`: one of them with coordinates |
+| `fragments.read` | `text` | `Sketch` from SMILES with the part of SMARTS a fragment can hold |
+| `fragments.arrange` | `atoms`, `bonds` | the atoms with new coordinates |
 | `lsd.save` | `path`, `text`, `combination` | writes an LSD input with the files it names beside it; other files are never replaced |
 
 ### Spectra

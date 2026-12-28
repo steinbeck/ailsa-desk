@@ -478,8 +478,8 @@
    "title": "Fragments",
    "behaviour": "A fragment is drawn and set as required or forbidden.",
    "check": "Performed in the app; every returned structure obeys it (RDKit substructure check).",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/conditions.rs: five fragments required and forbidden, both halves add up to the 45 structures without them, RDKit agrees on every one; aromatic rings compared with RDKit on 63,352 pairs of structure and pattern; operated with ui/dev/check-fragments.mjs on 2026-12-28: drawn with mouse and keys, typed, taken from the list, bound to a signal, forbidden, off, changed, undone"
   },
   {
    "id": "solve-11",
@@ -671,7 +671,7 @@
    "behaviour": "A structure drawn or pasted by the user is looked for among the candidates; if it is missing, the app names the entries that exclude it.",
    "check": "On the example: the right structure is found; with the misleading weak peak used, that peak is named as the reason why it is missing.",
    "passes": true,
-   "evidence": "crates/desk-app/tests/idea.rs (found on place 1; with 2.66/107.20 used that peak alone is named, 4 bonds instead of 2 to 3); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German. Entered as SMILES or InChI; drawing follows with the structure editor"
+   "evidence": "crates/desk-app/tests/idea.rs (found on place 1; with 2.66/107.20 used that peak alone is named, 4 bonds instead of 2 to 3); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German. Entered as SMILES or InChI, or drawn: the tested structure is changed in the drawing, tested, changed back and found on place 1 again"
   },
   {
    "id": "solve-35",

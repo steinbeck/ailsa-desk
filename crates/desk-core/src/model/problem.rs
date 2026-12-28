@@ -201,7 +201,7 @@ pub struct FragmentAtom {
 pub struct FragmentBond {
     pub a: u32,
     pub b: u32,
-    /// 1, 2, 3; 0: any.
+    /// 1, 2, 3; 4: part of an aromatic ring; 0: any.
     pub order: u8,
 }
 
