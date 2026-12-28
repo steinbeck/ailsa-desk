@@ -27,7 +27,7 @@ export function Doubts() {
       {checks.length > 0 ? (
         <section aria-labelledby="doubts-about">
           <h2 id="doubts-about">{t("doubts.about")}</h2>
-          <ul className="checks">
+          <ul className="doubt-list">
             {checks.map(check => (
               <CheckItem key={`${check.kind} ${check.refs[0] ?? ""}`} check={check} />
             ))}
@@ -44,13 +44,13 @@ function CheckItem({ check }: { check: Check }) {
   const t = useT();
   const searching = useProject(s => [...s.jobs.values()].some(j => j.kind === "search"));
   return (
-    <li className="check" data-weight={check.weight}>
-      <span className="check-weight small">{t(`doubts.${check.weight}`)}</span>
-      <div className="check-text">
+    <li className="doubt" data-weight={check.weight}>
+      <span className="doubt-weight small">{t(`doubts.${check.weight}`)}</span>
+      <div className="doubt-text">
         <p>{said(check.text)}</p>
         {check.next ? <p className="small soft">{said(check.next)}</p> : null}
       </div>
-      <span className="check-actions">
+      <span className="doubt-actions">
         {check.kind === "long_range_not_tried" ? (
           <Button small isDisabled={searching} onPress={() => void attempt(run("search.start", { long_range: 1 }))}>
             {t(searching ? "doubts.searching" : "doubts.tryLong")}

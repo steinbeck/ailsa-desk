@@ -18,6 +18,7 @@ import { goTo, useStage, type View } from "./core/stage";
 import { shell } from "./core/transport";
 import { said, useLanguage, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
+import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
@@ -60,6 +61,7 @@ export function App() {
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
+      <ConcludeWindow />
     </I18nProvider>
   );
 }
