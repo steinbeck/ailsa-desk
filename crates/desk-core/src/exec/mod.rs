@@ -7,6 +7,7 @@ mod misc;
 mod rules;
 mod search;
 
+pub use atoms::next_label;
 pub use misc::{free_label, kind_name};
 
 use crate::command::Command;

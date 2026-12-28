@@ -116,7 +116,7 @@ fn unit_name(unit: Unit) -> &'static str {
     }
 }
 
-fn axes_of(data: &Dataset) -> Vec<AxisInfo> {
+pub fn axes_of(data: &Dataset) -> Vec<AxisInfo> {
     data.axes
         .iter()
         .map(|a| AxisInfo {

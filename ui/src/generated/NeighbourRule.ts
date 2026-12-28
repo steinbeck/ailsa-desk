@@ -3,8 +3,9 @@ import type { AtomSet } from "./AtomSet";
 import type { Count } from "./Count";
 import type { Id } from "./Id";
 import type { Origin } from "./Origin";
+import type { Text } from "./Text";
 
 /**
  * "Each of these atoms has exactly/at least/at most n neighbours among ...".
  */
-export type NeighbourRule = { id: Id, atoms: Array<Id>, count: Count, n: number, of: AtomSet, basis: string, origin: Origin, };
+export type NeighbourRule = { id: Id, atoms: Array<Id>, count: Count, n: number, of: AtomSet, basis: Text, origin: Origin, };

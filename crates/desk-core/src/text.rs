@@ -1,5 +1,6 @@
 //! Sentences the core writes itself, in the languages of the app.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -11,7 +12,7 @@ pub enum Language {
 }
 
 /// The same sentence in every language.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 pub struct Text {
     pub en: String,
     pub de: String,
@@ -20,6 +21,16 @@ pub struct Text {
 impl Text {
     pub fn new(en: impl Into<String>, de: impl Into<String>) -> Self {
         Self { en: en.into(), de: de.into() }
+    }
+
+    /// What somebody wrote; it stays in the language it was written in.
+    pub fn same(words: impl Into<String>) -> Self {
+        let words = words.into();
+        Self { en: words.clone(), de: words }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.en.is_empty() && self.de.is_empty()
     }
 
     pub fn get(&self, language: Language) -> &str {

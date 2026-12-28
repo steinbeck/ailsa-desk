@@ -1,6 +1,7 @@
 //! Measured data and what was marked in them.
 
 use super::{Id, Origin};
+use crate::text::Text;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -185,6 +186,8 @@ pub struct Peak {
     pub snr: Option<f64>,
     pub width_hz: Option<f64>,
     pub role: PeakRole,
+    /// What the measurement says against it: foot of a large line, satellite, solvent position.
+    pub hint: Option<Text>,
     pub origin: Origin,
 }
 

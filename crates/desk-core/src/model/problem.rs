@@ -1,6 +1,7 @@
 //! What is supposed about the molecule: atoms, links between them, and rules.
 
 use super::{Id, Origin};
+use crate::text::Text;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -21,13 +22,13 @@ pub enum Hybrid {
 pub struct Choice<T> {
     pub allowed: Vec<T>,
     /// Why these and no others: `negative in DEPT-135`.
-    pub basis: String,
+    pub basis: Text,
     pub origin: Origin,
 }
 
 impl<T: Copy + PartialEq> Choice<T> {
-    pub fn one(value: T, basis: impl Into<String>, origin: Origin) -> Self {
-        Self { allowed: vec![value], basis: basis.into(), origin }
+    pub fn one(value: T, basis: Text, origin: Origin) -> Self {
+        Self { allowed: vec![value], basis, origin }
     }
 
     pub fn decided(&self) -> Option<T> {
@@ -105,7 +106,7 @@ pub struct Link {
     /// Bonds between the coupled nuclei, `[2, 3]` for HMBC and `[3, 3]` for COSY unless stated otherwise.
     pub reach: Option<[u8; 2]>,
     /// Why the status is what it is.
-    pub basis: String,
+    pub basis: Text,
     pub origin: Origin,
 }
 
@@ -115,7 +116,7 @@ pub struct Bond {
     pub id: Id,
     pub a: Id,
     pub b: Id,
-    pub basis: String,
+    pub basis: Text,
     pub origin: Origin,
 }
 
@@ -154,7 +155,7 @@ pub struct NeighbourRule {
     pub count: Count,
     pub n: u8,
     pub of: AtomSet,
-    pub basis: String,
+    pub basis: Text,
     pub origin: Origin,
 }
 
@@ -174,7 +175,7 @@ pub struct Fragment {
     pub mode: FragmentUse,
     pub atoms: Vec<FragmentAtom>,
     pub bonds: Vec<FragmentBond>,
-    pub basis: String,
+    pub basis: Text,
     pub origin: Origin,
 }
 

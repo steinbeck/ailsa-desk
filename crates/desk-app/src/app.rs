@@ -2,6 +2,7 @@
 
 use crate::chem::{Chem, ChemProgram};
 use crate::search::{self, LiveSearch};
+use crate::{measure, propose};
 use desk_core::command::Command;
 use desk_core::desk::{Desk, Receipt};
 use desk_core::exec::Refusal;
@@ -204,6 +205,45 @@ impl App {
             Command::SearchStart {} => return search::start(self, actor, why),
             Command::SearchCancel { run } => return search::cancel(self, run),
             Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
+            Command::PeaksPick { spectrum, min_snr, region } => {
+                return measure::pick(self, actor, why, spectrum, *min_snr, region.as_ref());
+            }
+            Command::PeaksAdd { spectrum, at, snap } => return measure::add(self, actor, why, spectrum, at, *snap),
+            Command::PeaksMove { peak, at } => return measure::move_to(self, actor, why, peak, at),
+            Command::RangesAdd { spectrum, from, to, protons } => {
+                return measure::range_add(self, actor, why, spectrum, (*from, *to), *protons);
+            }
+            Command::RangesDetect { spectrum, min_snr } => {
+                return measure::ranges_detect(self, actor, why, spectrum, *min_snr);
+            }
+            Command::RangesSet { range, from, to, protons, multiplet, atoms } => {
+                return measure::range_set(
+                    self,
+                    actor,
+                    why,
+                    range,
+                    *from,
+                    *to,
+                    *protons,
+                    multiplet.as_ref(),
+                    atoms.as_ref(),
+                );
+            }
+            Command::RangesAnalyse { range } => return measure::range_analyse(self, actor, why, range),
+            Command::SpectrumProcess { spectrum, recipe } => {
+                return measure::process(self, actor, why, spectrum, recipe);
+            }
+            Command::SpectrumAutoPhase { spectrum } => return measure::auto_phase(self, actor, why, spectrum),
+            Command::SpectrumShowVersion { spectrum, part } => {
+                return measure::show_version(self, actor, why, spectrum, part);
+            }
+            Command::SpectrumReference { spectrum, dimension, from, to, linked } => {
+                return measure::reference(self, actor, why, spectrum, *dimension, (*from, *to), *linked);
+            }
+            Command::AtomsPropose {} => return propose::atoms(self, actor, why),
+            Command::LinksPropose { spectrum, tolerance_indirect, tolerance_proton } => {
+                return propose::links(self, actor, why, spectrum, *tolerance_indirect, *tolerance_proton);
+            }
             _ => {}
         }
         self.change(|desk| desk.run(actor, command, why))
