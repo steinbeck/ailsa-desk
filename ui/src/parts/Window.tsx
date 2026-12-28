@@ -15,7 +15,7 @@ export function Window({
 }: {
   name: DialogName;
   title: string;
-  size?: "wide" | "text";
+  size?: "wide" | "text" | "large";
   children: ReactNode;
 }) {
   const t = useT();

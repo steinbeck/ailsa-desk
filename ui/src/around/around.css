@@ -83,6 +83,10 @@ kbd {
 .window-text {
   width: min(680px, 100%);
 }
+.window-large {
+  width: min(1120px, 100%);
+  height: min(720px, 100%);
+}
 .window-dialog {
   display: flex;
   flex: 1;
