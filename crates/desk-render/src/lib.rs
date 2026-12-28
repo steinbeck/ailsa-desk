@@ -1,4 +1,4 @@
-//! Pictures of spectra without a window.
+//! Pictures of spectra and structures without a window.
 //!
 //! The same drawing serves people (SVG, PNG, the report) and the AI (PNG with clear labels). It looks like the interface: a
 //! 2D spectrum is a chart of contour lines, what was measured is blue, what somebody chose or entered lies on top in
@@ -6,6 +6,7 @@
 //! what to draw.
 
 pub mod font;
+pub mod molecule;
 pub mod palette;
 mod png;
 pub mod scale;
