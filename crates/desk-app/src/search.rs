@@ -171,6 +171,14 @@ fn run_engine(
     }
 }
 
+/// A search that failed is a fault, unlike one that finds nothing.
+fn note_failure(app: &App, result: &SearchResult) {
+    if matches!(result.outcome, Outcome::Failed | Outcome::Refused | Outcome::NotRun) {
+        let code = format!("{:?}", result.outcome);
+        app.problems.note("engine", &code, result.message.as_deref().unwrap_or("no message"));
+    }
+}
+
 /// A folder that disappears with the value.
 pub(crate) struct Scratch(std::path::PathBuf);
 
@@ -195,6 +203,7 @@ impl Drop for Scratch {
 }
 
 fn record_result(app: &Arc<App>, id: &Id, posed: &Posed, result: SearchResult) -> Result<(), Refusal> {
+    note_failure(app, &result);
     let engine_solutions: u32 = result.combinations.iter().map(|c| c.solutions).sum();
     let structures = result.candidates.len();
     let said = summary(result.outcome, structures);
@@ -263,11 +272,17 @@ fn summary(outcome: Outcome, n: usize) -> Text {
     }
 }
 
-pub fn cancel(app: &Arc<App>, run: &Id) -> Result<Receipt, Refusal> {
+pub fn cancel(app: &Arc<App>, actor: &Actor, run: &Id) -> Result<Receipt, Refusal> {
     let state = app.state()?;
     let running = state.get::<EngineRun>(run).ok_or_else(|| Refusal::not_found(run))?;
     if running.state == RunState::Done {
         return Err(Refusal::invalid(text!("This search has already ended.", "Diese Suche ist schon beendet.")));
+    }
+    if matches!(actor, Actor::Ai { .. }) && running.origin != Origin::of(actor) {
+        return Err(Refusal::not_allowed(text!(
+            "This search was started by somebody else.",
+            "Diese Suche hat jemand anderes gestartet."
+        )));
     }
     app.cancel_about(run);
     Ok(Receipt {
@@ -384,6 +399,10 @@ impl LiveSearch {
         lock(&self.inner).found.clone()
     }
 
+    pub fn is_on(&self) -> bool {
+        lock(&self.inner).limits.on
+    }
+
     /// Looks whether the problem changed and, if so, searches again.
     pub fn follow(&self, app: &Arc<App>) {
         self.look(app, false);
@@ -438,6 +457,7 @@ impl LiveSearch {
                 return;
             }
             let result = run_engine(&app, &posed, limits, &cancel, &|_| {});
+            note_failure(&app, &result);
             let live = Live {
                 problem: problem.clone(),
                 state: LiveState::Done {

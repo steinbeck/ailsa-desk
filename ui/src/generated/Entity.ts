@@ -8,6 +8,7 @@ import type { EngineRun } from "./EngineRun";
 import type { Fragment } from "./Fragment";
 import type { Judgement } from "./Judgement";
 import type { Link } from "./Link";
+import type { Lookup } from "./Lookup";
 import type { NeighbourRule } from "./NeighbourRule";
 import type { Note } from "./Note";
 import type { Peak } from "./Peak";
@@ -23,4 +24,4 @@ import type { Spectrum } from "./Spectrum";
 /**
  * Anything a project contains.
  */
-export type Entity = { "type": "project" } & Project | { "type": "sample" } & Sample | { "type": "source" } & SourceFiles | { "type": "spectrum" } & Spectrum | { "type": "peak" } & Peak | { "type": "range" } & Range | { "type": "atom" } & Atom | { "type": "link" } & Link | { "type": "bond" } & Bond | { "type": "rule" } & NeighbourRule | { "type": "fragment" } & Fragment | { "type": "search" } & SearchSettings | { "type": "run" } & EngineRun | { "type": "ranking" } & Ranking | { "type": "judgement" } & Judgement | { "type": "outcome" } & Conclusion | { "type": "review" } & Review | { "type": "note" } & Note | { "type": "ai_run" } & AiRun | { "type": "consent" } & Consent;
+export type Entity = { "type": "project" } & Project | { "type": "sample" } & Sample | { "type": "source" } & SourceFiles | { "type": "spectrum" } & Spectrum | { "type": "peak" } & Peak | { "type": "range" } & Range | { "type": "atom" } & Atom | { "type": "link" } & Link | { "type": "bond" } & Bond | { "type": "rule" } & NeighbourRule | { "type": "fragment" } & Fragment | { "type": "search" } & SearchSettings | { "type": "run" } & EngineRun | { "type": "ranking" } & Ranking | { "type": "judgement" } & Judgement | { "type": "outcome" } & Conclusion | { "type": "review" } & Review | { "type": "note" } & Note | { "type": "ai_run" } & AiRun | { "type": "consent" } & Consent | { "type": "lookup" } & Lookup;

@@ -2,6 +2,13 @@
 import { define } from "./define";
 
 export const spectraTexts = define({
+  "action.tool": { en: "Tool: {what}", de: "Werkzeug: {what}" },
+  "action.panel": { en: "Details: {what}", de: "Einzelheiten: {what}" },
+  "action.arrange": { en: "Spectra: {what}", de: "Spektren: {what}" },
+  "action.lookAtAll": { en: "Show the whole spectrum", de: "Ganzes Spektrum zeigen" },
+  "action.lookBack": { en: "One zoom step back", de: "Eine Zoomstufe zurück" },
+  "action.crosshair": { en: "Crosshair: on, mirrored, off", de: "Fadenkreuz: an, gespiegelt, aus" },
+  "action.autoPhase": { en: "Phase {what} automatically", de: "{what} automatisch phasieren" },
   "tools.slice": { en: "Slice", de: "Schnitt" },
   "tools.sliceHint": {
     en: "Row and column under the pointer; click to keep them",
@@ -22,9 +29,54 @@ export const spectraTexts = define({
     en: "Click a signal and say where it should lie",
     de: "Signal anklicken und sagen, wo es liegen soll",
   },
+  "tools.integral": { en: "Integral", de: "Integral" },
+  "tools.integralHint": {
+    en: "Drag over a signal to integrate it",
+    de: "Über ein Signal ziehen, um es zu integrieren",
+  },
+  "tools.multiplet": { en: "Multiplet", de: "Multiplett" },
+  "tools.multipletHint": {
+    en: "Drag over a signal, or click its integral, to determine pattern and couplings",
+    de: "Über ein Signal ziehen oder sein Integral anklicken, um Muster und Kopplungen zu bestimmen",
+  },
+  "tools.assign": { en: "Assign", de: "Zuordnen" },
+  "tools.assignHint": { en: "Click a signal, then its atom", de: "Signal anklicken, dann sein Atom" },
   "panel.open": { en: "Details", de: "Einzelheiten" },
   "panel.title": { en: "Details of {spectrum}", de: "Einzelheiten zu {spectrum}" },
+  "panel.signals": { en: "Signals", de: "Signale" },
+  "panel.integrals": { en: "Integrals", de: "Integrale" },
   "panel.process": { en: "Processing", de: "Verarbeitung" },
+
+  "panel.about": { en: "About", de: "Info" },
+
+  "about.kind": { en: "Experiment", de: "Experiment" },
+  "about.because": { en: "Recognised by: {basis}", de: "Erkannt an: {basis}" },
+  "about.byYou": { en: "Set by you", de: "Von Dir festgelegt" },
+  "about.place": { en: "Place", de: "Ort" },
+  "about.name": { en: "Title", de: "Titel" },
+  "about.sequence": { en: "Pulse sequence", de: "Pulsfolge" },
+  "about.frequency": { en: "Frequency", de: "Frequenz" },
+  "about.points": { en: "Points", de: "Punkte" },
+  "about.remarks": { en: "Remarks", de: "Hinweise" },
+  "about.resolution": { en: "Real resolution", de: "Wirkliche Auflösung" },
+  "about.resolved": {
+    en: "{axis}: {n} points measured, {ppm} ppm apart; {m} drawn",
+    de: "{axis}: {n} Punkte gemessen, {ppm} ppm auseinander; {m} gezeichnet",
+  },
+  "about.noResolution": {
+    en: "Without raw data it cannot be told.",
+    de: "Ohne Rohdaten lässt sie sich nicht sagen.",
+  },
+  "about.close": {
+    en: "Closer than this spectrum can tell apart:",
+    de: "Enger, als dieses Spektrum auseinanderhält:",
+  },
+  "kind.other1d": { en: "Other 1D", de: "Anderes 1D" },
+  "kind.other2d": { en: "Other 2D", de: "Anderes 2D" },
+  "kind.mass_spectrum": { en: "Mass spectrum", de: "Massenspektrum" },
+  "kind.infrared": { en: "Infrared", de: "Infrarot" },
+  "kind.uv_vis": { en: "UV/Vis", de: "UV/Vis" },
+  "kind.unknown": { en: "Unknown", de: "Unbekannt" },
 
   "versions.title": { en: "Version in use", de: "Verwendete Fassung" },
   "versions.vendor": { en: "From the spectrometer", de: "Vom Spektrometer" },
@@ -90,6 +142,104 @@ export const spectraTexts = define({
     de: "Wähle das Schnitt-Werkzeug und klicke weit auseinanderliegende starke Signale an; ihre Linien erscheinen hier.",
   },
   "process.dropLine": { en: "Remove the line at {at} ppm", de: "Linie bei {at} ppm entfernen" },
+
+  "overlay.title": { en: "Arrangement", de: "Anordnung" },
+  "overlay.beside": { en: "Side by side", de: "Nebeneinander" },
+  "overlay.over": { en: "On top of each other", de: "Übereinandergelegt" },
+  "overlay.stacked": { en: "Stacked", de: "Gestapelt" },
+  "overlay.hint": {
+    en: "Click further spectra with Cmd, Ctrl or Shift to show several",
+    de: "Weitere Spektren mit Cmd, Strg oder Umschalt anklicken, um mehrere zu zeigen",
+  },
+  "overlay.legend": {
+    en: "Spectra in this picture; the tools act on the one chosen",
+    de: "Spektren in diesem Bild; die Werkzeuge wirken auf das gewählte",
+  },
+  "resolution.text": {
+    en: "Really resolved: {axis} {ppm} ppm, {other} {otherPpm} ppm. Closer signals are one to this measurement.",
+    de: "Wirklich aufgelöst: {axis} {ppm} ppm, {other} {otherPpm} ppm. Was enger liegt, ist für diese Messung eins.",
+  },
+  "resolution.close": {
+    en: "{a} and {b} lie {by} ppm apart, closer than this spectrum resolves",
+    de: "{a} und {b} liegen {by} ppm auseinander, enger als dieses Spektrum auflöst",
+  },
+
+  "role.signal": { en: "Signal", de: "Signal" },
+  "role.solvent": { en: "Solvent", de: "Lösungsmittel" },
+  "role.impurity": { en: "Impurity", de: "Verunreinigung" },
+  "role.artefact": { en: "Artefact", de: "Artefakt" },
+  "role.unsure": { en: "Unsure", de: "Unsicher" },
+
+  "signals.threshold": { en: "Threshold", de: "Schwelle" },
+  "signals.thresholdHint": {
+    en: "Threshold: drag it, then press Enter to pick",
+    de: "Schwelle: ziehen, dann mit der Eingabetaste auswählen",
+  },
+  "signals.count": { en: "{n} signals", de: "{n} Signale", one: { en: "1 signal", de: "1 Signal" } },
+  "signals.pick": { en: "Pick", de: "Auswählen" },
+  "signals.pickMany": { en: "Pick {n}", de: "{n} auswählen" },
+  "signals.kept": { en: "What you decided stays.", de: "Was Du entschieden hast, bleibt." },
+  "signals.fromContour": { en: "from the lowest contour", de: "ab der untersten Höhenlinie" },
+  "signals.none": {
+    en: "No signals yet. Set the threshold and pick, or choose the tool Peaks and click a line.",
+    de: "Noch keine Signale. Stell die Schwelle ein und wähle aus, oder nimm das Werkzeug Signale und klicke eine Linie an.",
+  },
+  "signals.show": { en: "Show only", de: "Nur zeigen" },
+  "signals.all": { en: "All {n}", de: "Alle {n}" },
+  "signals.chooseFirst": { en: "Choose signals to change them.", de: "Wähle Signale aus, um sie zu ändern." },
+  "signals.chosen": {
+    en: "{n} signals chosen:",
+    de: "{n} Signale gewählt:",
+    one: { en: "1 signal chosen:", de: "1 Signal gewählt:" },
+  },
+  "signals.menu": { en: "This signal is", de: "Dieses Signal ist" },
+  "signals.assign": { en: "Assign…", de: "Zuordnen…" },
+  "signals.reference": { en: "Reference by it…", de: "Danach referenzieren…" },
+  "signals.remove": { en: "Remove", de: "Entfernen" },
+  "signals.removeMany": { en: "Remove {n}", de: "{n} entfernen" },
+
+  "integrals.find": { en: "Find", de: "Suchen" },
+  "integrals.none": {
+    en: "No integrals yet. Let the app find them, or choose the tool Integral and drag over a signal.",
+    de: "Noch keine Integrale. Lass die App suchen, oder nimm das Werkzeug Integral und zieh über ein Signal.",
+  },
+  "integrals.only1d": { en: "Integrals belong to 1D spectra.", de: "Integrale gibt es nur in 1D-Spektren." },
+  "integrals.sum": { en: "{n} H in all", de: "zusammen {n} H" },
+  "integrals.sumOf": { en: "{n} of {m} H", de: "{n} von {m} H" },
+  "integrals.noScale": { en: "relative to the first", de: "bezogen auf das erste" },
+  "integrals.from": { en: "From, ppm", de: "Von, ppm" },
+  "integrals.to": { en: "To, ppm", de: "Bis, ppm" },
+  "integrals.set": { en: "Set", de: "Setzen" },
+  "integrals.protons": { en: "Protons", de: "Protonen" },
+  "integrals.scale": { en: "Scale all", de: "Alle eichen" },
+  "integrals.scaleHint": {
+    en: "This one stands for so many protons; all others follow by their area",
+    de: "Dieses steht für so viele Protonen; alle anderen folgen nach ihrer Fläche",
+  },
+  "integrals.onlyThis": { en: "Only this", de: "Nur dieses" },
+  "integrals.pattern": { en: "Pattern", de: "Muster" },
+  "integrals.couplings": { en: "Coupling constants in Hz", de: "Kopplungskonstanten in Hz" },
+  "integrals.analyse": { en: "Determine", de: "Bestimmen" },
+
+  "assign.title": { en: "Assign a signal", de: "Signal zuordnen" },
+  "assign.question": { en: "Which atom is {at} ppm?", de: "Welches Atom ist {at} ppm?" },
+  "assign.noAtoms": {
+    en: "There are no atoms yet. Propose them or add them on the left.",
+    de: "Es gibt noch keine Atome. Lass sie vorschlagen oder füge sie links hinzu.",
+  },
+  "assign.several": {
+    en: "An integral may hold the protons of several atoms.",
+    de: "Ein Integral kann die Protonen mehrerer Atome enthalten.",
+  },
+  "assign.cross": {
+    en: "More than one atom on a side means: one of these.",
+    de: "Mehrere Atome auf einer Seite bedeuten: eines von ihnen.",
+  },
+  "assign.noLink": {
+    en: "This cross-peak is no correlation yet. Propose correlations from this spectrum first.",
+    de: "Dieses Kreuzsignal ist noch keine Korrelation. Lass zuerst Korrelationen aus diesem Spektrum vorschlagen.",
+  },
+  "assign.away": { en: "{by} ppm away", de: "{by} ppm entfernt" },
 
   "reference.title": { en: "Reference", de: "Referenzieren" },
   "reference.lies": { en: "{axis} {at} ppm is", de: "{axis} {at} ppm ist" },

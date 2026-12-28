@@ -325,6 +325,92 @@ fn a_cosy_evaluated_by_hand() {
     }
 }
 
+/// First raw or processed data set in a file or folder of the test data.
+fn read(id: &str, path: &str, domain: Domain) -> Option<Dataset> {
+    let Some(folder) = folder(id) else {
+        eprintln!("skipped: no test data {id}");
+        return None;
+    };
+    let source = spectro_io::source::open(&folder.join(path)).unwrap();
+    let scan = spectro_io::scan(source.as_ref());
+    let find = scan.finds.iter().find(|f| f.domain == domain).unwrap_or_else(|| panic!("{id}/{path}: nothing found"));
+    Some(spectro_io::read(source.as_ref(), find).unwrap())
+}
+
+/// Own spectrum with the usual settings and automatic phases.
+fn usual(raw: &Dataset) -> (Dataset, autophase::AutoPhase) {
+    let mut recipe = Recipe::suggest(raw).unwrap();
+    let spectrum = Unphased::new(raw, &recipe).unwrap();
+    let phases = autophase::find(&spectrum, &recipe).unwrap();
+    phases.apply(&mut recipe);
+    (spectrum.phased(&recipe).unwrap(), phases)
+}
+
+#[test]
+fn spectra_of_varian_and_jeol_against_other_programs() {
+    let limonene = "Limonene_7020ug200uL_CDCl3";
+    // Raw data, spectrum of another program, and the difference of their carriers in ppm. The laboratory set the carrier of the
+    // ubiquitin spectrum to 117.8 and 7.28 ppm in its script; the parameters of the raw data say 117.814 and 7.247.
+    let cases = [
+        (
+            "varian-ubiquitin-hsqc",
+            "hn_Nhsqc.fid".to_owned(),
+            "nmrpipe-ubiquitin-hsqc",
+            String::new(),
+            vec![-0.014, 0.033],
+        ),
+        (
+            "jeol-limonene",
+            format!("{limonene}_COSY_400MHz_Jeol.jdf"),
+            "jeol-limonene",
+            format!("{limonene}_COSY_400MHz_JDX.jdx"),
+            vec![0.0; 2],
+        ),
+        ("jeol-quercetin-cosy", "COSY.jdf".to_owned(), "jeol-quercetin-cosy", "COSY.jdx".to_owned(), vec![0.0; 2]),
+    ];
+    for (id, path, other_id, other_path, carriers) in cases {
+        let Some(raw) = read(id, &path, Domain::Time) else { continue };
+        let Some(other) = read(other_id, &other_path, Domain::Frequency) else { continue };
+        let (mut own, phases) = usual(&raw);
+        for (axis, ppm) in carriers.iter().enumerate() {
+            spectro_dsp::reference::shift(&mut own, axis, *ppm).unwrap();
+        }
+        let measured: Vec<f64> = resolution::measured(&raw).unwrap().iter().map(|r| r.ppm.unwrap()).collect();
+        let wanted = strongest(&other, 20.0, 12);
+        let found = strongest(&own, 8.0, 400);
+        assert!(!wanted.is_empty() && !phases.is_doubtful(), "{id}: {phases:?}");
+        for [p1, p2] in wanted.iter().map(|lines| lines[0]) {
+            let near =
+                found.iter().flatten().any(|f| (f[0] - p1).abs() <= measured[0] && (f[1] - p2).abs() <= measured[1]);
+            assert!(near, "{id}: nothing near {p1:.2}/{p2:.3} within {measured:?}");
+        }
+        eprintln!("{id}: {} cross-peaks agree", wanted.len());
+    }
+}
+
+#[test]
+fn states_put_the_diagonal_on_the_diagonal() {
+    for (id, path) in [("varian-coprisamide-2d", "NOESY_01.fid"), ("jeol-synthesis-soongsil", "NOESY.jdf")] {
+        let Some(raw) = read(id, path, Domain::Time) else { continue };
+        let (own, phases) = usual(&raw);
+        let measured: Vec<f64> = resolution::measured(&raw).unwrap().iter().map(|r| r.ppm.unwrap()).collect();
+        let lines = strongest(&own, 20.0, 15);
+        let centre = own.axes[0].centre_ppm.unwrap();
+        let on = |mirrored: bool| {
+            let first = |p: f64| if mirrored { 2.0 * centre - p } else { p };
+            lines.iter().filter(|l| (first(l[0][0]) - l[0][1]).abs() <= measured[0]).count()
+        };
+        assert_eq!(raw.axes[0].encoding, Some(spectro_io::Encoding2D::States), "{id}");
+        // what lies beside the diagonal are true cross-peaks
+        assert!(on(false) >= 10 && on(true) == 0, "{id}: {} on the diagonal, {} mirrored", on(false), on(true));
+        // absorption in both dimensions
+        let highest = own.block.re.iter().copied().fold(0.0, f64::max);
+        let lowest = own.block.re.iter().copied().fold(0.0, f64::min);
+        assert!(-lowest < 0.1 * highest && !phases.is_doubtful(), "{id}: {lowest} {highest} {phases:?}");
+        eprintln!("{id}: {} of {} on the diagonal", on(false), lines.len());
+    }
+}
+
 #[test]
 fn data_with_gaps_are_refused() {
     let Some(folder) = folder("bruker-nus-citronellol-raw") else { return };

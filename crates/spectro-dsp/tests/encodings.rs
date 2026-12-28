@@ -171,6 +171,48 @@ fn automatic_phases_in_both_dimensions() {
     assert!(d.block.re.iter().zip(&direct.block.re).all(|(a, b)| (a - b).abs() < 1e-5 * largest));
 }
 
+#[test]
+fn a_single_detector_is_refused() {
+    let mut axis = time_axis(POINTS, 4000.0, 400.0, 5.0, "1H");
+    let raw = |axis: &Axis| {
+        let re = (0..POINTS).map(|k| (0.3 * k as f64).cos()).collect();
+        Dataset::new(vec![axis.clone()], Block::real(re), Experiment::unknown())
+    };
+    let settings = Recipe { dims: vec![DimRecipe::default()], ..Recipe::default() };
+    axis.encoding = Some(Encoding2D::Qf);
+    assert_eq!(process(&raw(&axis), &settings), Err(spectro_dsp::Error::SingleDetector));
+    // sequential points of two detectors are fine
+    axis.encoding = Some(Encoding2D::Qsec);
+    assert!(process(&raw(&axis), &settings).is_ok());
+}
+
+#[test]
+fn a_quarter_turn_in_the_indirect_dimension_is_found() {
+    // the second row of each pair with the opposite sign turns both dimensions by a quarter
+    let lines = [(148.0, 7.3, 1.0), (125.0, 6.9, 0.8), (71.0, 3.9, 0.7), (31.0, 1.2, 0.6), (18.0, 0.9, 0.9)];
+    let mut raw = data(Encoding2D::EchoAntiecho, &lines, 0.0, false);
+    for r in (1..raw.axes[0].size).step_by(2) {
+        raw.block.re[r * POINTS..(r + 1) * POINTS].iter_mut().for_each(|v| *v = -*v);
+        raw.block.im.as_mut().unwrap()[r * POINTS..(r + 1) * POINTS].iter_mut().for_each(|v| *v = -*v);
+    }
+    let settings = recipe(false, false);
+    let spectrum = Unphased::new(&raw, &settings).unwrap();
+    let found = autophase::find(&spectrum, &settings).unwrap();
+    assert!(!found.is_doubtful());
+    for (p1, _, _) in lines {
+        let x = spectrum.axes()[0].index(p1) / spectrum.axes()[0].size as f64;
+        // a half turn is the business of the sign
+        let off = (found.dims[0].phase0 + found.dims[0].phase1 * x).rem_euclid(180.0) - 90.0;
+        assert!(off.abs() < 3.0, "{off} at {p1} ppm: {found:?}");
+    }
+    let mut turned = settings.clone();
+    found.apply(&mut turned);
+    let d = spectrum.phased(&turned).unwrap();
+    let highest = d.block.re.iter().copied().fold(0.0, f64::max);
+    let lowest = d.block.re.iter().copied().fold(0.0, f64::min);
+    assert!(-lowest < 0.1 * highest, "{lowest} {highest} {found:?}");
+}
+
 /// Signals of both signs, turned by 50 - 60 x degrees, on a baseline raised by a broken first point.
 #[test]
 fn a_raised_baseline_does_not_shift_the_automatic_phase() {

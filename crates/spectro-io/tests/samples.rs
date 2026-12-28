@@ -74,6 +74,19 @@ fn bruker_processed_in_two_dimensions() {
 }
 
 #[test]
+fn bruker_processing_parameters_of_the_vendor() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/bruker/noesy-states-tppi");
+    let source = spectro_io::source::open(&path).unwrap();
+    let find = spectro_io::scan(source.as_ref()).finds.remove(0);
+    let [indirect, direct] = &spectro_io::formats::bruker::processing(source.as_ref(), &find)[..] else { panic!() };
+    assert_eq!((indirect.si, direct.si), (Some(256), Some(1024)));
+    assert_eq!((indirect.mc2, indirect.wdw, direct.wdw), (Some(4), Some(4), Some(1)));
+    // No parameters, no guess.
+    let find = Find { path: "nowhere".to_owned(), ..find };
+    assert!(spectro_io::formats::bruker::processing(source.as_ref(), &find).is_empty());
+}
+
+#[test]
 fn bruker_series_in_floating_point_numbers() {
     let (_, data) = only("bruker/t1-doubles");
     assert_eq!(data.experiment.kind, ExperimentKind::Other2d);

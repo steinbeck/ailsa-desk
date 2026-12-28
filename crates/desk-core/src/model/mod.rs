@@ -186,6 +186,8 @@ entities! {
     AiRun(AiRun) = "ai",
     /// Agreement to send data of this project to a service.
     Consent(Consent) = "c",
+    /// A look into the database of known compounds.
+    Lookup(Lookup) = "q",
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
