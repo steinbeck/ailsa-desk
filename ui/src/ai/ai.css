@@ -110,3 +110,47 @@
 .ai-agree {
   margin-inline-end: auto;
 }
+.ai-limit label {
+  display: contents;
+}
+.ai-cost {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.ai-changes {
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.ai-changes del {
+  color: var(--ink-soft);
+}
+.ai-changes ins {
+  font-weight: 600;
+  text-decoration: none;
+}
+.ai-reviews {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ai-review {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--rule-strong);
+}
+/* The words say it; the line only leads the eye to what needs an answer. */
+.ai-review[data-verdict="objections"] {
+  border-inline-start-color: var(--mark);
+}
+.ai-review[data-verdict="refuted"] {
+  border-inline-start-style: double;
+  border-inline-start-width: 6px;
+  border-inline-start-color: var(--mark);
+}
+.ai-review ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}

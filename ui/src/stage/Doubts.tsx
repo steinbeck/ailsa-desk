@@ -1,5 +1,6 @@
 /** What speaks against the result, and what would be left if a doubtful correlation were read differently. */
 import { useEffect, useMemo, useState } from "react";
+import { Reviews } from "../ai/Reviews";
 import { act } from "../core/actionList";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
@@ -16,6 +17,7 @@ import { ppm, said, useT } from "../i18n";
 import { AssumptionsSection } from "../insight/AssumptionsSection";
 import { StabilitySection } from "../insight/StabilitySection";
 import { findStability } from "../insight/stability";
+import { useConclusion } from "../panels/Conclude";
 import { Button } from "../parts";
 import "./doubts.css";
 
@@ -24,6 +26,7 @@ export function Doubts() {
   const checks = useChecks(s => s.list);
   const nothing = useProject(s => s.live?.state.is === "done" && s.live.state.outcome === "no_solution");
   const links = useAll("link");
+  const conclusion = useConclusion();
   return (
     <div className="scroll doubts">
       {checks.length === 0 ? <p className="soft">{t("doubts.nothing")}</p> : null}
@@ -37,6 +40,12 @@ export function Doubts() {
             ))}
           </ul>
           <p className="small soft">{t("doubts.notAConfirmation")}</p>
+        </section>
+      ) : null}
+      {conclusion ? (
+        <section aria-labelledby="doubts-review">
+          <h2 id="doubts-review">{t("report.review")}</h2>
+          <Reviews of={conclusion} />
         </section>
       ) : null}
       <StabilitySection />

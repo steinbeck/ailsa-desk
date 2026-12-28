@@ -1,6 +1,7 @@
 /** Drawing a conclusion: what it says, what it rests on, and what it has to admit. */
 import { useEffect, useState } from "react";
 import { Checkbox, Radio, RadioGroup } from "react-aria-components";
+import { Reviews } from "../ai/Reviews";
 import { useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
@@ -188,6 +189,7 @@ export function ConclusionNow() {
         <span className="small soft">{t(now.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</span>{" "}
         <strong>{place >= 0 ? t("conclude.place", { n: place + 1 }) : t(`conclude.${now.kind}`)}</strong>
       </p>
+      <Reviews of={now} />
       <div className="conclusion-end">
         <Button look="quiet" small onPress={() => pickMany([...now.support, ...now.open].flatMap(s => s.refs))}>
           {t("doubts.show")}
