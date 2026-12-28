@@ -306,6 +306,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             give(insight::what_if(app, &*app.state()?, &take::<P>(params)?.links)?)
         }
         "blame" => give(insight::blame(app, &*app.state()?)?),
+        "rounds" => give(crate::rounds::list(app)?),
         "idea" => give(crate::idea::test(app, &*app.state()?, &take(params)?)?),
         "example.open" => {
             let example = app.places.example.clone().ok_or_else(|| Refusal {

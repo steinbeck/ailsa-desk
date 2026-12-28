@@ -4,6 +4,7 @@ pub(crate) mod atoms;
 mod conclude;
 mod links;
 mod misc;
+pub(crate) mod rounds;
 mod rules;
 mod search;
 mod signals;

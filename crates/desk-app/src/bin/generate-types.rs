@@ -41,6 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::engines::EngineInfo::export_all(&config)?;
     desk_app::engines::Isomers::export_all(&config)?;
     desk_app::idea::Idea::export_all(&config)?;
+    desk_app::rounds::Round::export_all(&config)?;
     desk_app::picture::PictureWish::export_all(&config)?;
     desk_app::output::Export::export_all(&config)?;
     desk_app::output::report::Report::export_all(&config)?;

@@ -183,6 +183,10 @@ commands! {
     /// Stops a running search. What was found so far is kept and marked as incomplete.
     "search.cancel" SearchCancel { run: Id } [fact],
 
+    /// Goes back to the entries an earlier search was made with: atoms, correlations, bonds, rules, fragments and settings
+    /// become what they were then. Peaks, formula, notes and conclusions stay. One step, which undo takes back.
+    "rounds.restore" RoundsRestore { run: Id } [decision],
+
     /// Ranks the structures of a run by their predicted 13C shifts, atom by atom.
     "candidates.rank" CandidatesRank { run: Id } [fact],
     /// Favours or rejects a candidate, named by its InChIKey; without a verdict the judgement is taken back.
