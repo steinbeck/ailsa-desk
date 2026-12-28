@@ -39,7 +39,9 @@ const measured = text => `##TITLE= ${text}
 const watch = page =>
   page.evaluate(() => {
     window.refused = [];
-    document.addEventListener("securitypolicyviolation", e => window.refused.push(`${e.violatedDirective} ${e.blockedURI}`));
+    document.addEventListener("securitypolicyviolation", e =>
+      window.refused.push(`${e.violatedDirective} ${e.blockedURI}`),
+    );
   });
 
 /** What must not be there, whatever is on show. */
@@ -48,7 +50,11 @@ async function harmless(page, where) {
     hurt: window.hurt ?? null,
     refused: window.refused,
     // Nothing in this app is an image from an address, a frame, or a link of the page itself.
-    foreign: [...document.querySelectorAll("img, iframe, object, embed, a[href], base, meta[http-equiv], form[action], [onerror], [onload]")]
+    foreign: [
+      ...document.querySelectorAll(
+        "img, iframe, object, embed, a[href], base, meta[http-equiv], form[action], [onerror], [onload]",
+      ),
+    ]
       .filter(e => !(e.tagName === "IMG" && /^(blob|data):/.test(e.getAttribute("src") ?? "")))
       .map(e => e.outerHTML.slice(0, 200)),
     scripts: [...document.scripts].filter(s => !s.src.startsWith("app:") && !s.src.startsWith(location.origin)).length,
@@ -64,6 +70,7 @@ async function harmless(page, where) {
 /** Payloads that can be read on the screen at this moment. */
 const shown = page =>
   page.evaluate(() => {
+    // biome-ignore lint/performance/useDomNodeTextContent: what can be read counts, not what is hidden
     const text = `${document.body.innerText} ${[...document.querySelectorAll("[title], [aria-label], input")]
       .map(e => `${e.getAttribute("title")} ${e.getAttribute("aria-label")} ${e.value ?? ""}`)
       .join(" ")}`;
@@ -104,7 +111,9 @@ export default async function flow({ start, step, shot, folder }) {
     // Every step of the record marks what it was about; every button of the frame says what it does.
     for (const row of (await page.locator(".record .step-main").all()).slice(-30)) await row.click();
     await harmless(page, "the record");
-    for (const button of (await page.locator(".atom-row .atom-main, .side button[aria-haspopup], .conclusion button").all()).slice(0, 12)) {
+    for (const button of (
+      await page.locator(".atom-row .atom-main, .side button[aria-haspopup], .conclusion button").all()
+    ).slice(0, 12)) {
       if (!(await button.isVisible().catch(() => false)) || (await button.isDisabled())) continue;
       await button.hover();
       await button.click();
@@ -112,7 +121,11 @@ export default async function flow({ start, step, shot, folder }) {
       await harmless(page, "a window at the side");
       await page.keyboard.press("Escape");
     }
-    for (const [keys, name] of [["ControlOrMeta+K", "the list of actions"], ["F1", "the help"], ["ControlOrMeta+,", "the settings"]]) {
+    for (const [keys, name] of [
+      ["ControlOrMeta+K", "the list of actions"],
+      ["F1", "the help"],
+      ["ControlOrMeta+,", "the settings"],
+    ]) {
       await page.keyboard.press(keys);
       await sleep(400);
       await harmless(page, name);
@@ -125,13 +138,19 @@ export default async function flow({ start, step, shot, folder }) {
     assert.equal(await harmless(page, "at the end"), home);
     assert.deepEqual(app.problems, []);
     assert.equal(await app.close(), 0);
-    const complaints = app.log().split("\n").filter(l => /refused|blocked|hurt/i.test(l));
+    const complaints = app
+      .log()
+      .split("\n")
+      .filter(l => /refused|blocked|hurt/i.test(l));
     assert.deepEqual(complaints, []);
   });
 
   await step("a hostile measurement is a spectrum with a strange name", async () => {
     const file = join(folder, "hostile.dx");
-    writeFileSync(file, measured(`<img src=x onerror="window.hurt=1"><script>window.hurt=2</script> javascript:window.hurt=3`));
+    writeFileSync(
+      file,
+      measured(`<img src=x onerror="window.hurt=1"><script>window.hurt=2</script> javascript:window.hurt=3`),
+    );
     app = await start({ data: newData(), files: [file] });
     page = app.page;
     await watch(page);
