@@ -77,7 +77,7 @@ const main = define({
   },
   "atoms.tooMany": { en: "more than a methyl group can have", de: "mehr, als eine Methylgruppe haben kann" },
   "atoms.isOpen": { en: "left open", de: "offen gelassen" },
-  "atoms.missing": { en: "{what} missing", de: "{what} fehlen" },
+  "atoms.missing": { en: "{what} missing", de: "{what} zu wenig" },
   "atoms.surplus": { en: "{what} too many", de: "{what} zu viel" },
   "atoms.dbe": { en: "{n} double bond equivalents", de: "{n} Doppelbindungsäquivalente" },
   "atoms.edit": { en: "Edit {label}", de: "{label} bearbeiten" },
@@ -252,7 +252,7 @@ const main = define({
   "guide.surplusList": { en: "Open the list of signals", de: "Signalliste öffnen" },
   "guide.missing": {
     en: "The atoms have {what} fewer than the formula.",
-    de: "Den Atomen fehlen {what} bis zur Summenformel.",
+    de: "Die Atome haben {what} weniger als die Summenformel.",
   },
   "guide.tooMany": {
     en: "The atoms have {what} more than the formula.",
@@ -262,6 +262,11 @@ const main = define({
     en: "Until both agree there is nothing to search. Which number of hydrogens is wrong, or which signal belongs to something else?",
     de: "Solange beides nicht übereinstimmt, gibt es nichts zu suchen. Welche Wasserstoffzahl ist falsch, oder welches Signal gehört zu etwas anderem?",
   },
+  "guide.heteroWhy": {
+    en: "Hydrogens on oxygen or nitrogen do not show in the carbon spectra. Or does a carbon carry more than entered?",
+    de: "Wasserstoff an O oder N zeigen die Kohlenstoffspektren nicht. Oder trägt ein Kohlenstoff mehr als eingetragen?",
+  },
+  "guide.heteroDo": { en: "{list} may carry H", de: "{list}: H möglich" },
   "guide.toAtoms": { en: "Go to the atoms", de: "Zu den Atomen" },
   "guide.surplusDo": { en: "{list} is impurity", de: "{list} ist Verunreinigung" },
   "guide.atoms": {
