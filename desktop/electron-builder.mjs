@@ -4,6 +4,9 @@
 // Signing needs nothing but secrets: with CSC_LINK, CSC_KEY_PASSWORD and APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER
 // the Mac app is signed and notarised, with WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD the Windows installer is signed.
 // Without them the Mac app gets a signature of its own making ("ad hoc"), without which it would not run at all.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 for (const name of ["CSC_LINK", "WIN_CSC_LINK", "APPLE_API_KEY"]) if (!process.env[name]) delete process.env[name];
 const apple = Boolean(process.env["CSC_LINK"]);
 
@@ -11,17 +14,22 @@ const PROJECT = "io.github.steinbeck.ailsadesk.project";
 /** Opened by the app if somebody chooses it; the app never makes itself the usual program for these. */
 const DATA = ["jdx", "dx", "jcamp", "jdf", "nmrml", "zip"];
 
+const RESOURCES = [
+  { from: "stage", to: "." },
+  { from: "../resources/example", to: "example" },
+  { from: "../LICENSE", to: "LICENSE.txt" },
+];
+// electron-builder only warns when something is missing, and packs an app without it.
+for (const { from } of [...RESOURCES, { from: "stage/licences.json" }, { from: "../ui/dist/index.html" }])
+  if (!existsSync(join(import.meta.dirname, from))) throw new Error(`${from} is missing, see docs/dev/packaging.md`);
+
 export default {
   appId: "io.github.steinbeck.ailsadesk",
   productName: "Ailsa-Desk",
   copyright: "The Ailsa-Desk contributors, MIT licence",
   directories: { output: "dist", buildResources: "icons" },
   files: ["out/**", "package.json", { from: "../ui/dist", to: "out/page" }],
-  extraResources: [
-    { from: "stage", to: "." },
-    { from: "../resources/example", to: "example" },
-    { from: "../LICENSE", to: "LICENSE.txt" },
-  ],
+  extraResources: RESOURCES,
   artifactName: "Ailsa-Desk-${version}-${os}-${arch}.${ext}",
   electronLanguages: ["en", "de"],
   electronFuses: {

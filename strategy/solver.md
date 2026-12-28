@@ -42,6 +42,8 @@ exhaustive: if the right structure is missing from its list, an entry of yours e
    - The first candidates are not separated: which correlation would separate them? Look for exactly that one.
 7. Before you conclude, always:
    - Search once with `long_range: 1`. If another structure then comes first, the result hangs on the reach of a correlation; find out which.
+     Such a search is much larger. If it does not finish within a few minutes, that is a sentence for `open`, not a reason to raise the limits
+     again and again; look instead at the few correlations that carry the skeleton, with `what_if`.
    - For everything held back: how many bonds would it span in your candidate (`what_if`, the checks)? Four with a double bond or a W between them is
      fine, five or more is an objection to be explained or a reason to doubt.
    - Compare the first candidate with its strongest rival, entry by entry. Which measurement speaks against the rival?

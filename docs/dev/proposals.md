@@ -81,13 +81,14 @@ looked at only as sums; which cases fail there and why is not known.
 | hydrogens right / open / wrong | 76 / 5 / 35 | 257 / 27 / 2 | 45 / 19 / 9 | **148 / 35 / 10** |
 | HMBC used, of these longer than three bonds | 150, 3 | 440, 5 | 114, 15 | **325, 16** |
 | COSY used, of these no neighbours | 22, 6 | 64, 2 | 10, 1 | **48, 6** |
-| right structure satisfies all entries | 0 | 15 | 0 | **7** |
+| right structure satisfies all entries (exact check) | 0 | 13 | 0 | **8** |
 | right structure among the first 200 | 0 | 7 | 0 | **3** |
 
 What this means: on the test half one in sixteen of the decided hydrogen counts is wrong and one in twenty of the used HMBC correlations too
-long; 9 atoms sit on signals that belong to no carbon of the structure, and as many carbons are missing. In half of the test cases at least one entry excludes the right structure. **The proposals are a start that people have to go through, not a
-result.** "Right structure satisfies all entries" depends on an assignment made by `judge.py`, the kindest one it finds; where the source gives
-none, a correlation may be counted as too long although it is right.
+long; 9 atoms sit on signals that belong to no carbon of the structure, and as many carbons are missing. In 7 of the 15 test cases at least one entry excludes the right structure. **The proposals are a start that people have to go through, not a
+result.** Whether the right structure satisfies all entries is decided by the exact check of the core (`exact.py`). The other counts depend on an
+assignment made by `judge.py`; where the source gives none, a correlation may be counted as too long although it is right, or the other
+way round. A first version of this page took the last row but one from `judge.py` too, which was wrong for three of the 34 cases.
 
 ## Known gaps
 
@@ -102,7 +103,8 @@ none, a correlation may be counted as too long although it is right.
 
 ```text
 python tools/proposals/run.py <core binary> <folder with cases> <output> --combinations 1000
-python tools/proposals/judge.py <output> <keys.json> --half development --details
+python tools/proposals/exact.py <core binary> <folder with cases> <keys.json> <exact.json>
+python tools/proposals/judge.py <output> <keys.json> --exact <exact.json> --half development --details
 ```
 
 The data are not part of the repository. `run.py` never sees the keys. New rules are made with `--half development`; `--half test` is
