@@ -271,5 +271,11 @@ void app.whenReady().then(() => {
   // In the packaged app the words start with the program, in development also with the folder of the app.
   arrivals.add(pathsIn(app.isPackaged ? process.argv : process.argv.slice(1), process.cwd()));
   openWindow();
-  nativeTheme.on("updated", () => window?.setBackgroundColor(background()));
+  let shown = background();
+  nativeTheme.on("updated", () => {
+    // On Linux a new colour is itself reported as an update; without the comparison the two chase each other for ever.
+    if (background() === shown) return;
+    shown = background();
+    window?.setBackgroundColor(shown);
+  });
 });
