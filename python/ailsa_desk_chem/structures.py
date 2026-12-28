@@ -17,6 +17,7 @@ MAX_ATOMS = 999
 _ID = "_ailsa_id"
 _ORDERS = {1: Chem.BondType.SINGLE, 2: Chem.BondType.DOUBLE, 3: Chem.BondType.TRIPLE}
 _ORDER_OF = {bond_type: order for order, bond_type in _ORDERS.items()}
+_IMIDIC_ACID = Chem.MolFromSmarts("[OX2H1]-[CX3]=[NX2]")
 _WEDGES = {Chem.BondDir.BEGINWEDGE: "up", Chem.BondDir.BEGINDASH: "down"}
 
 
@@ -42,7 +43,7 @@ class Structure:
 
 
 def read(value, where: str = "mol") -> Structure:
-    """Structure from ``{"smiles": …}``, ``{"molblock": …}`` or ``{"atoms": …, "bonds": …}``.
+    """Structure from ``{"smiles": …}``, ``{"molblock": …}``, ``{"atoms": …, "bonds": …}`` or ``{"inchi": …}``.
 
     A description returned by this service carries several of these; the molblock wins because it is
     the only complete one, but the atom ids are taken from ``atoms``.
@@ -63,7 +64,9 @@ def read(value, where: str = "mol") -> Structure:
         return from_graph(value, where)
     if isinstance(value.get("smiles"), str):
         return from_smiles(value["smiles"], where)
-    raise invalid_params("a structure needs smiles, molblock, or atoms and bonds", where)
+    if isinstance(value.get("inchi"), str):
+        return from_inchi(value["inchi"], where)
+    raise invalid_params("a structure needs smiles, molblock, inchi, or atoms and bonds", where)
 
 
 def from_smiles(smiles: str, where: str = "smiles") -> Structure:
@@ -71,6 +74,35 @@ def from_smiles(smiles: str, where: str = "smiles") -> Structure:
     if mol is None:
         raise RpcError(INVALID_STRUCTURE, "the SMILES cannot be read", where)
     return _finish(mol, where)
+
+
+def from_inchi(inchi: str, where: str = "inchi") -> Structure:
+    """Structure from an InChI, with amides as amides.
+
+    A standard InChI does not say which of several atoms carries a mobile hydrogen, and the InChI library
+    then usually puts it on oxygen: acetamide becomes CC(=N)O. Such groups are turned back into the common
+    form, which has the same InChI.
+    """
+    mol = rdinchi.InchiToMol(inchi.strip(), False, False)[0]
+    if mol is None or not mol.GetNumAtoms():
+        raise RpcError(INVALID_STRUCTURE, "the InChI cannot be read", where)
+    structure = _finish(mol, where)
+    rw = Chem.RWMol(structure.mol)
+    for oxygen, carbon, nitrogen in rw.GetSubstructMatches(_IMIDIC_ACID):
+        double = rw.GetBondBetweenAtoms(carbon, nitrogen)
+        if double.GetBondType() != Chem.BondType.DOUBLE:
+            continue  # the carbon already gave its double bond to another nitrogen's group
+        double.SetStereo(Chem.BondStereo.STEREONONE)
+        double.SetBondType(Chem.BondType.SINGLE)
+        rw.GetBondBetweenAtoms(oxygen, carbon).SetBondType(Chem.BondType.DOUBLE)
+        for index, change in ((oxygen, -1), (nitrogen, 1)):
+            atom = rw.GetAtomWithIdx(index)
+            hydrogens = atom.GetTotalNumHs() + change
+            atom.SetNoImplicit(True)
+            atom.SetNumExplicitHs(hydrogens)
+    for atom, number in zip(rw.GetAtoms(), structure.ids, strict=True):
+        atom.SetIntProp(_ID, number)
+    return _finish(rw.GetMol(), where)
 
 
 def from_molblock(molblock: str, where: str = "molblock") -> Structure:

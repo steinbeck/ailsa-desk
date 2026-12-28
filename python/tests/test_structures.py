@@ -38,6 +38,32 @@ def test_identity_does_not_depend_on_the_input_form(service, name, smiles, formu
     assert from_graph["smiles"] == Chem.CanonSmiles(smiles.replace("@", ""))
 
 
+@pytest.mark.parametrize(("name", "smiles", "formula", "inchikey"), COMPOUNDS, ids=[c[0] for c in COMPOUNDS])
+def test_inchi_as_input(service, name, smiles, formula, inchikey):
+    inchi = service.call("mol.from_smiles", smiles=smiles)["inchi"]
+    result = service.call("mol.layout", mol={"inchi": inchi})
+    assert (result["formula"], result["inchikey"], result["inchi"]) == (formula, inchikey, inchi)
+    assert result["smiles"] == Chem.CanonSmiles(smiles)
+    assert sorted(a["id"] for a in result["atoms"]) == list(range(1, len(result["atoms"]) + 1))
+
+
+@pytest.mark.parametrize(
+    ("inchi", "smiles"),
+    [
+        ("InChI=1S/C2H5NO/c1-2(3)4/h1H3,(H2,3,4)", "CC(N)=O"),  # acetamide
+        (
+            "InChI=1S/C8H9NO2/c1-6(10)9-7-2-4-8(11)5-3-7/h2-5,11H,1H3,(H,9,10)",
+            "CC(=O)Nc1ccc(O)cc1",
+        ),  # paracetamol
+        ("InChI=1S/C6H11NO/c8-6-4-2-1-3-5-7-6/h1-5H2,(H,7,8)", "O=C1CCCCCN1"),  # caprolactam
+        ("InChI=1S/CH4N2O/c2-1(3)4/h(H4,2,3,4)", "NC(N)=O"),  # urea
+    ],
+)
+def test_amides_from_inchi_are_drawn_as_amides(service, inchi, smiles):
+    result = service.call("mol.layout", mol={"inchi": inchi})
+    assert (result["smiles"], result["inchi"]) == (smiles, inchi)
+
+
 def test_description_of_para_xylene(service):
     result = service.call("mol.from_smiles", smiles="Cc1ccc(C)cc1")
     assert [a["id"] for a in result["atoms"]] == list(range(1, 9))
@@ -117,6 +143,11 @@ def test_atom_ids_of_the_client_survive(service):
             "invalid_structure",
             "molblock",
         ),
+        ("mol.layout", {"mol": {"inchi": "InChI=1S/C2H6O/c1-2-9/h3H,2H2,1H3"}}, "invalid_structure", "mol"),
+        ("mol.layout", {"mol": {"inchi": "ethanol"}}, "invalid_structure", "mol"),
+        ("mol.layout", {"mol": {"inchi": ""}}, "invalid_structure", "mol"),
+        ("mol.layout", {"mol": {"inchi": "InChI=1S//"}}, "invalid_structure", "mol"),
+        ("mol.layout", {"mol": {"inchi": None}}, "invalid_params", "mol"),
         ("mol.layout", {}, "invalid_params", "mol"),
         ("mol.layout", {"mol": {"atoms": [], "bonds": []}}, "invalid_params", "mol"),
         (

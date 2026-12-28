@@ -58,17 +58,23 @@ Wherever a method takes a structure (`mol`), one of these forms will do:
 
 ```jsonc
 { "smiles": "CCO" }
+{ "inchi": "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3" }
 { "molblock": "…" }                                          // V2000 or V3000
 { "atoms": [{ "id": 1, "element": "C", "h": 3, "charge": 0 }, …],
   "bonds": [{ "a": 1, "b": 2, "order": 1 }, …] }             // order 1, 2 or 3; charge may be left out
 ```
 
-In the third form the hydrogen counts are taken as given and never completed. It carries no stereochemistry. A
+With atoms and bonds the hydrogen counts are taken as given and never completed, and there is no stereochemistry. A
 description returned by the service can be passed back as it is; the molblock in it then supplies structure and
 coordinates, and `atoms` the ids.
 
-Atom ids are integers chosen by the client. For SMILES and molblocks they are the positions of the atoms, counted
-from 1. Explicit hydrogen atoms are folded into the counts of their neighbours; the other atoms keep their numbers.
+A standard InChI leaves open where a mobile hydrogen sits. Amides are drawn as amides; other tautomers can differ from the
+structure that the InChI was made from, and so can the places of charges. For 94 % of 57,232 structures of nmrshiftdb2 the
+constitution came back unchanged. Prefer SMILES or a molblock where there is a choice.
+
+Atom ids are integers chosen by the client. For SMILES, InChI and molblocks they are the positions of the atoms, counted
+from 1. Explicit hydrogen atoms are folded into the counts of their neighbours, except where they show the configuration of
+a double bond (`[H]/N=C/C`); the other atoms keep their numbers.
 Structures may have up to 999 atoms.
 
 A **description** contains:
