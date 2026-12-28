@@ -29,7 +29,7 @@ pub fn session() -> Session {
         data: folder.path().join("data"),
         scratch: folder.path().join("scratch"),
         lsd: file("AILSA_DESK_LSD"),
-        surge: None,
+        surge: file("AILSA_DESK_SURGE"),
         chem: chem.and_then(|folder| desk_app::chem::ChemProgram::in_folder(&folder).ok()),
         example: None,
     };

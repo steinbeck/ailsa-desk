@@ -112,10 +112,6 @@ export const around = define({
     en: "They work only while a spectrum or the table of correlations has the focus. Switch them off if you use speech input.",
     de: "Sie wirken nur, solange ein Spektrum oder die Korrelationstabelle den Fokus hat. Schalte sie bei Spracheingabe aus.",
   },
-  "settings.aiText": {
-    en: "Everything in this app works without an AI. Access to an AI service can be set up here in a later version.",
-    de: "Alles in dieser App geht ohne KI. Zugänge zu KI-Diensten lassen sich hier in einer späteren Fassung einrichten.",
-  },
   "settings.updatesCheck": {
     en: "Look for new versions",
     de: "Nach neuen Fassungen sehen",

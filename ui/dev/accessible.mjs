@@ -112,6 +112,13 @@ async function through(name, options) {
   }
   await page.keyboard.press("Escape");
   await closed();
+  for (const words of ["rules and bonds", "surge", "lsd input"]) {
+    await action(words);
+    await page.waitForTimeout(600);
+    await look(page, `${name} conditions, ${words}`);
+    await page.keyboard.press("Escape");
+    await closed();
+  }
   for (const window of ["conclusion", "dereplication", "nuzillard", "diagnos"]) {
     await action(window);
     await look(page, `${name} window ${window}`);

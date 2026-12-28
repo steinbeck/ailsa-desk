@@ -8,6 +8,8 @@ import { type Side, toggleSide, useColumns } from "./around/layout";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
 import { UpdateNews, UpdateWindow } from "./around/Update";
+import { ConditionsWindow } from "./conditions/ConditionsWindow";
+import { useFollowConditions } from "./conditions/data";
 import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
 import { isLive, useRun } from "./core/ai";
@@ -79,6 +81,7 @@ export function App() {
       <DiagnosticsWindow />
       <UpdateWindow />
       <ConcludeWindow />
+      <ConditionsWindow />
       <AiStartWindow />
     </I18nProvider>
   );
@@ -93,6 +96,7 @@ function Workplace() {
   const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
   useFollowChecks();
+  useFollowConditions();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div

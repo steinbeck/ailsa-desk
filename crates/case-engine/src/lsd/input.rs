@@ -50,9 +50,9 @@ pub fn write(problem: &Problem, assignment: &Assignment, max_solutions: u32) -> 
     }
     // Every assignment of the signals is kept: the comparison with the shifts needs them, and so do the checks.
     w.say("DUPL 1", "");
-    w.say(&format!("MAXS {max_solutions}"), "");
+    w.say(&format!("MAXS {max_solutions}"), "max_solutions");
     if !problem.bredt {
-        w.say("BRUL 0", "");
+        w.say("BRUL 0", "bredt");
     }
     for i in 0..problem.atoms.len() {
         if w.carries(i) {
@@ -110,6 +110,11 @@ fn clean(text: &str) -> String {
 impl Writer<'_> {
     fn say(&mut self, text: &str, from: &str) {
         self.lines.push(Line { text: text.to_owned(), from: from.to_owned() });
+    }
+
+    /// A comment for whoever reads the input: what LSD is not told exactly and the app checks on the finished structures.
+    fn note(&mut self, id: &str, words: &str) {
+        self.say(&format!("; {}: {words}", clean(id)), id);
     }
 
     fn carries(&self, atom: usize) -> bool {
@@ -188,6 +193,7 @@ impl Writer<'_> {
             match lines {
                 Some(lines) if written + lines.len() <= MOST_LINKS => {
                     written += lines.len();
+                    let mut remark = None;
                     let count = u32::try_from(lines.len()).unwrap_or(1);
                     if let Some(to) = beyond(link) {
                         // Without ELIM a longer reach is cut without a message, and each link beyond the usual one uses
@@ -197,28 +203,30 @@ impl Writer<'_> {
                         if tolerance > 0 {
                             // LSD may spend the exception on another link.
                             self.weakened.push(link.id.clone());
+                            remark = Some("LSD may spend this exception on another correlation; checked afterwards");
                         }
                     } else if self.loosened(link).is_some() {
                         self.weakened.push(link.id.clone());
+                        remark = Some("longer than usual only if the general tolerance allows it; checked afterwards");
                     } else if link.reach.is_none() && link.kind == LinkKind::Hmbc {
                         most_lines = most_lines.max(count);
                     }
                     for line in lines {
                         self.say(&line, &link.id);
                     }
+                    if let Some(remark) = remark {
+                        self.note(&link.id, remark);
+                    }
                 }
                 _ => {
-                    self.say(
-                        &format!("; {} cannot be expressed here and is checked afterwards", clean(&link.id)),
-                        &link.id,
-                    );
+                    self.note(&link.id, "cannot be expressed here; checked afterwards");
                     self.weakened.push(link.id.clone());
                 }
             }
         }
         exceptions += tolerance * most_lines;
         if exceptions > 0 {
-            self.say(&format!("ELIM {exceptions} {longest}"), "");
+            self.say(&format!("ELIM {exceptions} {longest}"), "long_range");
         }
         self.weakened.extend(self.problem.classes().into_iter().map(|(class, _)| format!("equivalent:{class}")));
     }
@@ -270,15 +278,17 @@ impl Writer<'_> {
             if !self.has_member(&rule.of) {
                 if n > 0 && rule.count != Count::AtMost {
                     self.weakened.push(rule.id.clone());
+                    self.note(&rule.id, "no atom of this kind here, which LSD cannot be told; checked afterwards");
                 }
                 continue;
             }
-            let target = self.list(&of, &rule.id);
+            let Some(l) = self.list(&of, &rule.id) else {
+                self.weakened.push(rule.id.clone());
+                self.note(&rule.id, "LSD has no list left for this rule; checked afterwards");
+                continue;
+            };
             for atom in &rule.atoms {
-                match target {
-                    Some(l) => self.say(&format!("PROP {} {n} L{l}{sign}", atom + 1), &rule.id),
-                    None => self.weakened.push(rule.id.clone()),
-                }
+                self.say(&format!("PROP {} {n} L{l}{sign}", atom + 1), &rule.id);
             }
         }
     }
@@ -305,7 +315,7 @@ impl Writer<'_> {
         for size in &self.problem.forbidden_rings {
             let name = format!("ring{size}");
             self.files.insert(name.clone(), ring_file(*size));
-            self.say(&format!("DEFF F{number} \"{name}\""), "");
+            self.say(&format!("DEFF F{number} \"{name}\""), &format!("ring:{size}"));
             terms.push(format!("NOT F{number}"));
             number += 1;
         }
@@ -322,9 +332,11 @@ impl Writer<'_> {
             if orders || single || vague {
                 self.weakened.push(fragment.id.clone());
                 if !fragment.required || single {
-                    self.say(&format!("; {} is checked afterwards", clean(&fragment.id)), &fragment.id);
+                    self.note(&fragment.id, "a fragment LSD would misunderstand; checked afterwards");
                     continue;
                 }
+                let what = if orders { "bond orders" } else { "some of its elements" };
+                self.note(&fragment.id, &format!("LSD is not told {what}; checked afterwards"));
             }
             let name = format!("fragment_{}", clean(&fragment.id));
             self.files.insert(name.clone(), fragment_file(fragment, &symbols));
@@ -338,7 +350,7 @@ impl Writer<'_> {
     }
 }
 
-fn ring_file(size: u8) -> String {
+pub(super) fn ring_file(size: u8) -> String {
     let mut text = format!("; a ring of {size} atoms\n");
     for i in 1..=size {
         text.push_str(&format!("SSTR S{i} A (1 2 3) (0 1 2 3)\n"));

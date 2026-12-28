@@ -23,7 +23,7 @@ import { HOME, isPage, mayOpen } from "./links.ts";
 import { firstMenu, template } from "./menu.ts";
 import { announcePage, confine, servePage } from "./page.ts";
 import { pdfOf, writeWhole } from "./pdf.ts";
-import { coreEnvironment, places } from "./places.ts";
+import { coreEnvironment, places, referenceFolder } from "./places.ts";
 import { afterStart, atStart, wayFor } from "./update/install.ts";
 import { Updates } from "./update.ts";
 import { type Language, word } from "./words.ts";
@@ -74,7 +74,14 @@ function startCore(): void {
   early = [];
   const mine = new Core(
     where.core,
-    ["serve", "--data", join(app.getPath("userData"), "core"), "--resources", where.resources],
+    [
+      "serve",
+      "--data",
+      join(app.getPath("userData"), "core"),
+      "--resources",
+      where.resources,
+      ...referenceFolder(process.platform, process.env),
+    ],
     coreEnvironment(app.isPackaged, process.env),
     {
       frame: frame => {

@@ -8,7 +8,8 @@ use desk_ai::provider::anthropic::{self, Anthropic};
 use desk_ai::provider::claude_code::{self, ClaudeCode};
 use desk_ai::provider::openai::{self, OpenAi, Profile};
 use desk_ai::provider::{address_of, is_loopback};
-use desk_ai::{Call, Provider, ToolOutput, ToolSpec, Tools};
+use desk_ai::secret::KeyStoreError;
+use desk_ai::{Call, Provider, Secret, ToolOutput, ToolSpec, Tools};
 use desk_core::exec::Refusal;
 use desk_core::text;
 use serde::{Deserialize, Serialize};
@@ -72,6 +73,9 @@ pub struct Service {
     pub model: String,
     #[serde(default)]
     pub effort: Option<String>,
+    /// The key store holds a key that was entered for this address. For another address it is not used.
+    #[serde(default)]
+    pub key_for: Option<String>,
 }
 
 /// Limits of a run; none means no limit.
@@ -114,6 +118,7 @@ impl Default for AiSettings {
             way,
             model: "claude-opus-5-6".into(),
             effort: Some("high".into()),
+            key_for: None,
         };
         Self {
             services: BTreeMap::from([
@@ -166,21 +171,37 @@ pub struct Destination {
     pub address: String,
     /// The service runs on this computer.
     pub here: bool,
+    /// Others on the way can read what is sent.
+    pub open: bool,
 }
 
 const ANTHROPIC: &str = "https://api.anthropic.com";
 
 impl Service {
+    pub fn has_key(&self) -> bool {
+        self.key_for.as_ref() == Some(&self.destination().address)
+    }
+
+    /// Without one the service does not answer.
+    pub fn needs_key(&self) -> bool {
+        match &self.way {
+            Way::ClaudeCode { .. } => false,
+            Way::ClaudeApi { .. } => true,
+            Way::OpenAi { profile, .. } => matches!(profile, Profile::OpenAi | Profile::OpenRouter),
+        }
+    }
+
     pub fn destination(&self) -> Destination {
+        let open = |base: &str| base.starts_with("http://") && !is_loopback(base);
         match &self.way {
             // Which address Claude Code uses is up to the account and the settings there.
             Way::ClaudeCode { .. } => {
-                Destination { recipient: "Anthropic".into(), address: "Claude Code".into(), here: false }
+                Destination { recipient: "Anthropic".into(), address: "Claude Code".into(), here: false, open: false }
             }
             Way::ClaudeApi { address } => {
                 let base = address.as_deref().unwrap_or(ANTHROPIC);
                 let recipient = if address.is_none() { "Anthropic".into() } else { self.name.clone() };
-                Destination { recipient, address: address_of(base), here: is_loopback(base) }
+                Destination { recipient, address: address_of(base), here: is_loopback(base), open: open(base) }
             }
             Way::OpenAi { profile, address, .. } => {
                 let base = address.as_deref().or_else(|| profile.address()).unwrap_or_default();
@@ -189,7 +210,7 @@ impl Service {
                     (Profile::OpenRouter, None) => "OpenRouter".into(),
                     _ => self.name.clone(),
                 };
-                Destination { recipient, address: address_of(base), here: is_loopback(base) }
+                Destination { recipient, address: address_of(base), here: is_loopback(base), open: open(base) }
             }
         }
     }
@@ -204,59 +225,71 @@ pub(crate) fn cannot(what: &dyn std::fmt::Display) -> Refusal {
 
 /// The service with this id.
 pub fn find(app: &App, id: &str) -> Result<Service, Refusal> {
-    app.settings.now().ai.services.remove(id).ok_or_else(|| {
-        Refusal::invalid(text!(
-            "This connection to an AI is not set up any more. Please choose another one.",
-            "Diese Verbindung zu einer KI ist nicht mehr eingerichtet. Bitte eine andere wählen."
-        ))
-    })
+    app.settings.now().ai.services.remove(id).ok_or_else(gone)
+}
+
+pub(crate) fn gone() -> Refusal {
+    Refusal::invalid(text!(
+        "This connection to an AI is not set up any more. Please choose another one.",
+        "Diese Verbindung zu einer KI ist nicht mehr eingerichtet. Bitte eine andere wählen."
+    ))
+}
+
+pub(crate) fn key_trouble(e: &KeyStoreError) -> Refusal {
+    Refusal {
+        code: "key_store".into(),
+        text: text!(
+            "The key store of the system does not work at the moment ({}).",
+            "Der Schlüsselspeicher des Systems funktioniert gerade nicht ({}).";
+            e
+        ),
+    }
+}
+
+fn key(app: &App, id: &str, service: &Service) -> Result<Option<Secret>, Refusal> {
+    if !service.has_key() {
+        return Ok(None);
+    }
+    app.ai.equipment.keys.get(id).map_err(|e| key_trouble(&e))
+}
+
+/// A connection with the interface of OpenAI; none if the service has another one.
+pub fn open_ai(app: &App, id: &str, service: &Service) -> Result<Option<OpenAi>, Refusal> {
+    let Way::OpenAi { profile, address, price, images } = &service.way else { return Ok(None) };
+    let address = address.as_ref().map(|a| a.trim_end_matches('/').to_owned());
+    let mut settings = openai::Settings::new(*profile, address, key(app, id, service)?);
+    settings.name.clone_from(&service.name);
+    settings.images = *images;
+    settings.price = price.map(|p| Price {
+        input: p.input,
+        cache_write_5m: p.input,
+        cache_write_1h: p.input,
+        cache_read: p.input,
+        output: p.output,
+    });
+    Ok(Some(OpenAi::new(settings)))
 }
 
 /// A connection as `desk-ai` needs it, with the key from the key store.
 pub fn provider(app: &App, id: &str, service: &Service) -> Result<Arc<dyn Provider>, Refusal> {
-    let key = || {
-        app.ai.equipment.keys.get(id).map_err(|e| Refusal {
-            code: "key_store".into(),
-            text: text!(
-                "The key store of the system did not give out the key ({}).",
-                "Der Schlüsselspeicher des Systems hat den Schlüssel nicht herausgegeben ({}).";
-                e
-            ),
-        })
-    };
-    Ok(match &service.way {
-        Way::ClaudeCode { program } => {
-            let equipment = &app.ai.equipment;
-            let settings = claude_code::Settings {
-                program: program.clone(),
-                bridge: equipment.bridge.clone(),
-                extra: equipment.extra.clone(),
-            };
-            Arc::new(ClaudeCode::new(settings, app.ai.front(app)?))
-        }
-        Way::ClaudeApi { address } => {
-            let mut settings = anthropic::Settings::claude(key()?.unwrap_or_else(|| desk_ai::Secret::new("")));
-            settings.name.clone_from(&service.name);
-            if let Some(address) = address {
-                settings.base = address.trim_end_matches('/').to_owned();
-            }
-            Arc::new(Anthropic::new(settings))
-        }
-        Way::OpenAi { profile, address, price, images } => {
-            let address = address.as_ref().map(|a| a.trim_end_matches('/').to_owned());
-            let mut settings = openai::Settings::new(*profile, address, key()?);
-            settings.name.clone_from(&service.name);
-            settings.images = *images;
-            settings.price = price.map(|p| Price {
-                input: p.input,
-                cache_write_5m: p.input,
-                cache_write_1h: p.input,
-                cache_read: p.input,
-                output: p.output,
-            });
-            Arc::new(OpenAi::new(settings))
-        }
-    })
+    if let Some(connection) = open_ai(app, id, service)? {
+        return Ok(Arc::new(connection));
+    }
+    if let Way::ClaudeCode { program } = &service.way {
+        let equipment = &app.ai.equipment;
+        let settings = claude_code::Settings {
+            program: program.clone(),
+            bridge: equipment.bridge.clone(),
+            extra: equipment.extra.clone(),
+        };
+        return Ok(Arc::new(ClaudeCode::new(settings, app.ai.front(app)?)));
+    }
+    let mut settings = anthropic::Settings::claude(key(app, id, service)?.unwrap_or_else(|| Secret::new("")));
+    settings.name.clone_from(&service.name);
+    if let Way::ClaudeApi { address: Some(address) } = &service.way {
+        settings.base = address.trim_end_matches('/').to_owned();
+    }
+    Ok(Arc::new(Anthropic::new(settings)))
 }
 
 /// Programs from outside are not let in yet.

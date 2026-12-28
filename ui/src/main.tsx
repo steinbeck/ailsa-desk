@@ -9,6 +9,7 @@ import { followUpdates } from "./core/updates";
 import { noteFault, Safe } from "./parts/Safe";
 import "./theme.css";
 import "./around/around.css";
+import "./around/update.css";
 import "./help/help.css";
 import "./molecule/molecule.css";
 import "./panels/panels.css";
