@@ -5,6 +5,9 @@
 .sample {
   padding: 0 8px 8px 12px;
 }
+.solvent {
+  margin-inline-start: -8px;
+}
 .formula {
   width: 100%;
   font-size: var(--figure);
@@ -164,7 +167,25 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 0 12px 12px;
+  padding: 0 12px 4px;
+}
+.remains-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.remains-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin-inline-start: -8px;
+}
+.record-last {
+  padding: 0 12px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .remains-number {
   font-size: 19px;
@@ -243,8 +264,42 @@
   padding: 0 12px 4px;
 }
 .candidate {
-  padding: 10px 12px 8px;
+  padding: 5px 12px 10px;
   border-top: 1px solid var(--rule);
+}
+.candidate-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.candidate-head .button {
+  margin: 0 -8px 0 auto;
+}
+.candidate-place {
+  min-width: 1ch;
+  color: var(--ink-soft);
+}
+.candidate-concluded {
+  padding-inline-start: 6px;
+  border-inline-start: 4px solid var(--mark);
+}
+/* A tall drawing must not push the next candidate out of sight. */
+.candidate .structure {
+  max-height: 170px;
+}
+/* A wide column has room for figures and drawing side by side. */
+.candidates {
+  container-type: inline-size;
+}
+@container (min-width: 380px) {
+  .candidate {
+    display: grid;
+    grid-template: auto 1fr / 1fr 190px;
+    column-gap: 12px;
+  }
+  .candidate .structure {
+    grid-area: 1 / 2 / span 2;
+  }
 }
 .candidate[data-chosen] {
   background: var(--panel-raised);
@@ -255,10 +310,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-  margin-top: 4px;
-}
-.candidate-text .button {
-  margin: 2px 0 0 -8px;
 }
 .button[data-selected] {
   border-color: var(--mark);
@@ -294,7 +345,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 0 12px 8px;
+  padding: 0 12px 4px;
 }
 .objection {
   padding-inline-start: 8px;
@@ -304,10 +355,12 @@
 /* Conclusion */
 .conclusion {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0 12px 10px;
-  padding: 8px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  margin: 2px 12px 6px;
+  padding: 3px 10px;
   border-inline-start: 5px solid var(--mark);
   background: var(--mark-soft);
 }

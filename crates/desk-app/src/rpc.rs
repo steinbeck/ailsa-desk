@@ -122,8 +122,10 @@ pub(crate) fn give(value: impl Serialize) -> Result<Reply, Refusal> {
 
 /// Methods that change the project; they are carried out one after another in the order of their arrival.
 pub fn is_change(method: &str) -> bool {
-    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open" | "settings.set" | "live.switch")
-        || method.starts_with("project.")
+    matches!(
+        method,
+        "run" | "undo" | "redo" | "withdraw" | "example.open" | "settings.set" | "live.switch" | "stability.start"
+    ) || method.starts_with("project.")
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
@@ -322,6 +324,12 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             give(insight::what_if(app, &*app.state()?, &take::<P>(params)?.links)?)
         }
         "blame" => give(insight::blame(app, &*app.state()?)?),
+        "rounds" => give(crate::rounds::list(app)?),
+        "stability" => give(crate::stability::look(app, &*app.state()?)?),
+        "stability.start" => {
+            crate::stability::start(app, &human)?;
+            give(Value::Null)
+        }
         "idea" => give(crate::idea::test(app, &*app.state()?, &take(params)?)?),
         "example.open" => {
             let example = app.places.example.clone().ok_or_else(|| Refusal {
@@ -352,12 +360,23 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             Ok(Reply::Data(head, bytes))
         }
         "report" => give(output::report::report(app)?.0),
+        "report.html" => {
+            #[derive(Deserialize)]
+            struct P {
+                language: desk_core::text::Language,
+                #[serde(default)]
+                paper: output::html::Paper,
+            }
+            let p: P = take(params)?;
+            give(json!({ "html": output::html::document(app, p.language, p.paper)? }))
+        }
         "engine.record" => {
             #[derive(Deserialize)]
             struct P {
-                run: Id,
+                #[serde(default)]
+                run: Option<Id>,
             }
-            give(output::engine::record(app, &take::<P>(params)?.run)?)
+            give(output::engine::record(app, take::<P>(params)?.run.as_ref())?)
         }
         "journal_text" => {
             #[derive(Deserialize)]

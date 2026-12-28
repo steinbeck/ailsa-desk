@@ -84,11 +84,13 @@ pub struct Layout {
     pub right: u32,
     pub left_open: bool,
     pub right_open: bool,
+    /// The record below the candidates; folded, it shows its last line.
+    pub record_open: bool,
 }
 
 impl Default for Layout {
     fn default() -> Self {
-        Self { left: 240, right: 272, left_open: true, right_open: true }
+        Self { left: 240, right: 272, left_open: true, right_open: true, record_open: true }
     }
 }
 
@@ -101,17 +103,11 @@ pub struct Tour {
     pub finished: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Updates {
-    /// Look for a new version when the app starts. Nothing is installed without a question.
-    pub check: bool,
-}
-
-impl Default for Updates {
-    fn default() -> Self {
-        Self { check: true }
-    }
+    /// Look for a new version once a day. None: not asked yet, so the app keeps off the network and asks.
+    pub check: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

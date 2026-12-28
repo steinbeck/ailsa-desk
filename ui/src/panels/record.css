@@ -49,7 +49,7 @@
 /* Not yet done at the step the window shows. */
 .step[data-later],
 .spoken[data-later] {
-  opacity: 0.45;
+  color: var(--ink-soft);
 }
 .step[aria-current] {
   background: var(--beach);

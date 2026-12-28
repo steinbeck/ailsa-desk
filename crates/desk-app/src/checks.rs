@@ -10,8 +10,7 @@ use case_engine::graph::Structure;
 use case_engine::insight::{compare, next_evidence, support};
 use case_engine::problem::LinkKind as Kind;
 use desk_core::model::{
-    Atom, Conclusion, EngineRun, Id, Link, LinkStatus, Origin, Peak, PeakRole, RunState, SearchOutcome, Spectrum,
-    SpectrumKind,
+    Atom, Conclusion, EngineRun, Id, Link, LinkStatus, Origin, Peak, PeakRole, SearchOutcome, Spectrum, SpectrumKind,
 };
 use desk_core::problem_of::{LONG_RANGE_REACH, Posed, pose};
 use desk_core::state::State;
@@ -130,12 +129,7 @@ impl View<'_> {
 
     /// The engine's record of a candidate of the list and the assignment that fits all entries best.
     fn found(&self, candidate: &Candidate) -> Option<(&case_engine::search::Candidate, &Structure)> {
-        let bonds: BTreeSet<(usize, usize)> =
-            candidate.bonds.iter().map(|b| ((b.a.min(b.b)) as usize, (b.a.max(b.b)) as usize)).collect();
-        let same = |s: &Structure| {
-            s.bonds.len() == bonds.len() && s.bonds.iter().all(|(a, b, _)| bonds.contains(&(*a.min(b), *a.max(b))))
-        };
-        self.result.stored.candidates.iter().find_map(|c| Some((c, c.assignments.iter().find(|s| same(s))?)))
+        crate::candidates::found(self.result.stored, candidate)
     }
 }
 
@@ -212,7 +206,21 @@ fn basis(view: &View<'_>, list: &mut Vec<Check>) {
 
 fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
     let n = view.result.stored.candidates.len();
-    if !view.result.outcome.is_complete() {
+    if view.result.outcome == SearchOutcome::Refused {
+        list.push(check(
+            CheckKind::NothingFits,
+            Weight::Objection,
+            text!(
+                "The entries contradict each other before anything is searched: hydrogens, valences and fixed bonds cannot be brought together with the formula.",
+                "Die Einträge widersprechen sich schon vor der Suche: Wasserstoffe, Valenzen und feste Bindungen lassen sich nicht mit der Summenformel vereinen."
+            ),
+            Some(text!(
+                "The balance below the list of atoms says what is missing or too much.",
+                "Die Bilanz unter der Atomliste sagt, was fehlt oder zu viel ist."
+            )),
+            vec![],
+        ));
+    } else if !view.result.outcome.is_complete() {
         let (en, de) = match view.result.outcome {
             SearchOutcome::TimeLimit => ("the time was up", "die Zeit war um"),
             SearchOutcome::SolutionLimit => {
@@ -355,26 +363,21 @@ fn separation(view: &View<'_>, list: &mut Vec<Check>) {
     ));
 }
 
-/// The search whose problem equals the present one except for the number of long correlations allowed.
-fn with_long_range(view: &View<'_>) -> Option<EngineRun> {
-    (1..=3u8).find_map(|n| {
-        let mut posed = view.posed.clone();
-        posed.problem.long_range = n;
-        let wanted = posed.fingerprint();
-        view.state
-            .all::<EngineRun>()
-            .find(|r| r.state == RunState::Done && r.outcome.is_complete() && r.problem == wanted)
-            .cloned()
-    })
-}
-
 fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
     let hmbc = view.posed.problem.links.iter().any(|l| l.used && l.kind == Kind::Hmbc && l.reach.is_none());
     if view.posed.problem.long_range > 0 || !hmbc || view.result.stored.candidates.is_empty() {
         return;
     }
     let n = view.result.stored.candidates.len();
-    let Some(run) = with_long_range(view) else {
+    let tried: Vec<(u8, &EngineRun)> =
+        (1..=3u8).filter_map(|n| Some((n, crate::stability::finished(view.state, &view.posed, n)?))).collect();
+    let best = |of: &Id| {
+        let of_run = |r: &&desk_core::model::Ranking| r.run == *of;
+        view.state.all::<desk_core::model::Ranking>().filter(of_run).last()?.best.first().cloned()
+    };
+    // The search with the fewest long correlations that has another first candidate, or else the one with the most.
+    let another = |r: &EngineRun| best(&r.id).zip(view.first()).is_some_and(|(there, here)| there.key != here.key);
+    let Some((allowed, run)) = tried.iter().find(|(_, r)| another(r)).or(tried.last()).copied() else {
         list.push(check(
             CheckKind::LongRangeNotTried,
             Weight::Caution,
@@ -394,38 +397,50 @@ fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
     if more == 0 {
         return;
     }
-    let best = |of: &Id| {
-        view.state
-            .all::<desk_core::model::Ranking>()
-            .filter(|r| r.run == *of)
-            .last()
-            .and_then(|r| r.best.first().cloned())
+    // One stopped by a limit found at least so many.
+    let least = if run.outcome.is_complete() { ("", "") } else { ("at least ", "mindestens ") };
+    let (en, de) = if allowed == 1 {
+        ("one correlation may span".to_owned(), "Darf eine Korrelation".to_owned())
+    } else {
+        (format!("{allowed} correlations may span"), format!("Dürfen {allowed} Korrelationen"))
     };
+    let (more_en, more_de) = (format!("{}{more}", least.0), format!("{}{more}", least.1));
     let there = best(&run.id).zip(view.first());
     let (weight, words) = match there {
         Some((there, here)) if there.key != here.key => (
             Weight::Objection,
             text!(
-                "If one correlation may span {LONG_RANGE_REACH} bonds, {more} more structures fit, and another one takes the first place.",
-                "Darf eine Korrelation über {LONG_RANGE_REACH} Bindungen gehen, passen {more} weitere Strukturen, und eine andere steht an erster Stelle."
+                "If {en} {LONG_RANGE_REACH} bonds, {more_en} more structures fit, and another one takes the first place.",
+                "{de} über {LONG_RANGE_REACH} Bindungen gehen, passen {more_de} weitere Strukturen, und eine andere steht an erster Stelle."
+            ),
+        ),
+        // Among those found; others may come before it.
+        Some(_) if !run.outcome.is_complete() => (
+            Weight::Caution,
+            text!(
+                "If {en} {LONG_RANGE_REACH} bonds, {more_en} more structures fit. The first place stays the same as far as was searched.",
+                "{de} über {LONG_RANGE_REACH} Bindungen gehen, passen {more_de} weitere Strukturen. Der erste Platz bleibt derselbe, soweit gesucht wurde."
             ),
         ),
         Some(_) => (
             Weight::Note,
             text!(
-                "If one correlation may span {LONG_RANGE_REACH} bonds, {more} more structures fit. The first place stays the same.",
-                "Darf eine Korrelation über {LONG_RANGE_REACH} Bindungen gehen, passen {more} weitere Strukturen. Der erste Platz bleibt derselbe."
+                "If {en} {LONG_RANGE_REACH} bonds, {more_en} more structures fit. The first place stays the same.",
+                "{de} über {LONG_RANGE_REACH} Bindungen gehen, passen {more_de} weitere Strukturen. Der erste Platz bleibt derselbe."
             ),
         ),
         None => (
             Weight::Caution,
             text!(
-                "If one correlation may span {LONG_RANGE_REACH} bonds, {more} more structures fit.",
-                "Darf eine Korrelation über {LONG_RANGE_REACH} Bindungen gehen, passen {more} weitere Strukturen."
+                "If {en} {LONG_RANGE_REACH} bonds, {more_en} more structures fit.",
+                "{de} über {LONG_RANGE_REACH} Bindungen gehen, passen {more_de} weitere Strukturen."
             ),
         ),
     };
-    list.push(check(CheckKind::LongRangeChanges, weight, words, None, vec![run.id]));
+    let next = (allowed < crate::stability::MOST && run.outcome.is_complete()).then(|| {
+        text!("Two long-range couplings have not been tried yet.", "Zwei Fernkopplungen sind noch nicht probiert.")
+    });
+    list.push(check(CheckKind::LongRangeChanges, weight, words, next, vec![run.id.clone()]));
 }
 
 fn evidence(view: &View<'_>, list: &mut Vec<Check>) {

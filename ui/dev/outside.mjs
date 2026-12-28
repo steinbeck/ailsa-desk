@@ -63,7 +63,7 @@ for (const [name, colorScheme, locale] of [
   await page.waitForTimeout(200);
   await shot("2-question");
   await page
-    .getByRole("button", { name: /^Allow|erlauben$/ })
+    .getByRole("button", { name: /^(Allow in this|In diesem Projekt)/ })
     .first()
     .click();
   console.log(name, (await first).split("\n")[0]);

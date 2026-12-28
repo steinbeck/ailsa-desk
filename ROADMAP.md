@@ -2,7 +2,7 @@
 
 Where Ailsa-Desk is going, and in which order. No dates: a stage is done when it has been checked in the running app. The details are in
 [docs/PLAN.md](docs/PLAN.md), the state of single behaviours in [features.json](features.json), open work in the
-[milestones](https://github.com/steinbeck/ailsa-desk/milestones).
+[milestones](https://github.com/steinbeck/ailsa-desk/milestones), what has been shown so far in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
 
 ## 0.1: prototype
 
@@ -17,7 +17,8 @@ and can be watched, stopped and corrected.
 - [x] Mass, IR and UV spectra as hints
 - [ ] Packages for macOS, Windows and Linux, tested on machines without development tools
 - [ ] AI runs in the window: Claude Code, Claude API, services with the interface of OpenAI, local models
-- [ ] Fragments, editing the LSD input, Surge as second engine
+- [x] Rules, known bonds, LSD input to read and to edit, Surge as second engine
+- [ ] Fragments drawn by hand
 - [ ] Report, supporting information, export of structures and tables, NMReDATA
 - [x] Tour through the example and help, English and German
 - [ ] Updates

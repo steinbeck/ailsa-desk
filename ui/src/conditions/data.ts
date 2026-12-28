@@ -9,6 +9,7 @@ import type { Effect } from "../generated/Effect";
 import type { Named } from "../generated/Named";
 import type { SearchSettings } from "../generated/SearchSettings";
 import { type Key, useT } from "../i18n";
+import { type Drawn, NOTHING } from "../molecule/edits";
 
 interface ConditionsState {
   names: readonly Named[];
@@ -26,6 +27,18 @@ export const useConditions = create<ConditionsState>(() => ({
   without: new Map(),
   counting: false,
 }));
+
+/** The fragment somebody is working on. It outlives the window: Esc must not throw a drawing away. */
+interface Draft {
+  drawing: Drawn;
+  name: string;
+  mode: "required" | "forbidden";
+  why: string;
+  /** The fragment of the project that is being changed. */
+  of: string | null;
+}
+export const NO_DRAFT: Draft = { drawing: NOTHING, name: "", mode: "required", why: "", of: null };
+export const useDraft = create<Draft>(() => NO_DRAFT);
 
 /** Names and settings follow every step. Used once, in the frame. */
 export function useFollowConditions(): void {
@@ -45,6 +58,11 @@ export function useFollowConditions(): void {
     };
   }, [step, opened]);
 }
+
+/** In another project the atoms of a draft would be others. */
+useProject.subscribe((now, before) => {
+  if (now.opened !== before.opened) useDraft.setState(NO_DRAFT);
+});
 
 /** Counts what each condition carries, while somebody looks at them. Every one needs a search of its own. */
 export function useCounting(): void {
@@ -104,6 +122,8 @@ export function useWords(): (effect: Effect, words: { some: Key; more: Key; none
   const t = useT();
   return (effect, { some, more, none }) => {
     const n = effect.structures;
+    // The engine gave up before it found anything: that is no number.
+    if (!effect.complete && n === 0) return t("conditions.stuck");
     if (!effect.complete) return t(more, { n });
     return n === 0 ? t(none) : t(some, { n });
   };

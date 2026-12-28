@@ -46,6 +46,13 @@ result rests on:
 
 *Two candidates side by side. Rows in which they differ most stand first.*
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ai-dark.webp">
+  <img src="docs/images/ai-light.webp" alt="Window for starting an AI: service, a remark for it, a limit, and a list of what leaves this computer, with a box to agree for this project.">
+</picture>
+
+*An AI can work on the case, if you want that. Before anything leaves the computer you see what it is and who gets it.*
+
 The pictures show the supplied example, measured by Miguel Gilabert, National University of Tucumán
 ([nmrXiv S3041](https://doi.org/10.57992/nmrxiv.p232.s3041), CC BY 4.0).
 
@@ -61,9 +68,9 @@ The pictures show the supplied example, measured by Miguel Gilabert, National Un
 
 | | |
 |---|---|
-| **Works on the main branch** | Reading Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML; mass (mzML), IR and UV spectra as hints; formulas from an exact mass; processing raw data; peaks, integrals, multiplets; atoms and correlations; search with LSD and exact check of each structure; ranking, comparison, what-if; record, undo, project file; separate search for known compounds; tour through the example and help, English and German |
-| **Just added, hardly tried yet** | AI runs with Claude Code, the Claude API, services with the interface of OpenAI and local models; packages for all three systems |
-| **In the works** | report, export of structures and tables, NMReDATA, test of a structure of your own, drawing fragments, editing the LSD input, Surge as second engine, updates |
+| **Works on the main branch** | Reading Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML; mass (mzML), IR and UV spectra as hints; formulas from an exact mass; processing raw data; peaks, integrals, multiplets; atoms and correlations; search with LSD or Surge and exact check of each structure; rules, known bonds, the LSD input line by line; ranking, comparison, what-if, test of a structure of your own; record, undo, project file; separate search for known compounds; tour through the example and help, English and German |
+| **Just added, hardly tried yet** | AI runs with Claude Code, the Claude API, services with the interface of OpenAI and local models; packages and updates for all three systems |
+| **In the works** | report, tables, structures and NMReDATA (written by the core, not yet offered in the window), fragments, looking back at every step |
 | **Not planned for now** | stereochemistry, reconstruction of non-uniformly sampled data, Macs with Intel processor, Windows on ARM |
 
 [`features.json`](features.json) lists every behaviour the first version must show, with the way to check it. An entry counts as done

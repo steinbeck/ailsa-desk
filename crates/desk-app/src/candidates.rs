@@ -12,7 +12,7 @@ use desk_core::state::State;
 use desk_core::text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use ts_rs::TS;
@@ -97,6 +97,46 @@ pub struct Cache {
     lists: Mutex<Vec<Cached>>,
     /// One ranking at a time: the second one asking for the same list finds it in the cache.
     busy: Mutex<()>,
+    /// Constitutions found by each run.
+    found: Mutex<HashMap<Id, Arc<BTreeSet<String>>>>,
+}
+
+impl Cache {
+    /// Another project numbers its searches from 1 again.
+    pub(crate) fn clear(&self) {
+        lock(&self.lists).clear();
+        lock(&self.found).clear();
+    }
+}
+
+/// What a run found; none if it was not kept.
+pub(crate) fn of_run(app: &App, run: &Id) -> Option<StoredCandidates> {
+    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), crate::search::CANDIDATES)?)).ok()??;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// The engine's record of a candidate of a list and the assignment it is shown with.
+pub(crate) fn found<'s>(
+    stored: &'s StoredCandidates,
+    shown: &Candidate,
+) -> Option<(&'s case_engine::search::Candidate, &'s Structure)> {
+    let bonds: BTreeSet<(usize, usize)> =
+        shown.bonds.iter().map(|b| ((b.a.min(b.b)) as usize, (b.a.max(b.b)) as usize)).collect();
+    let same = |s: &Structure| {
+        s.bonds.len() == bonds.len() && s.bonds.iter().all(|(a, b, _)| bonds.contains(&(*a.min(b), *a.max(b))))
+    };
+    stored.candidates.iter().find_map(|c| Some((c, c.assignments.iter().find(|s| same(s))?)))
+}
+
+/// The constitutions a run found, as text that is equal for equal structures; none if they were not kept.
+pub(crate) fn constitutions(app: &App, run: &Id) -> Option<Arc<BTreeSet<String>>> {
+    if let Some(known) = lock(&app.candidates.found).get(run) {
+        return Some(Arc::clone(known));
+    }
+    let stored = of_run(app, run)?;
+    let found: Arc<BTreeSet<String>> = Arc::new(stored.candidates.into_iter().map(|c| c.identity).collect());
+    lock(&app.candidates.found).insert(run.clone(), Arc::clone(&found));
+    Some(found)
 }
 
 fn count(n: usize) -> u32 {
@@ -181,11 +221,15 @@ pub fn record(app: &Arc<App>, actor: &Actor, why: Option<String>, run: &Id) -> R
     })
 }
 
-/// The measured 13C shifts by the atoms they were given to, as the ranking wants them.
-pub(crate) fn observed(atoms: &[Id], state: &State) -> Vec<Value> {
+/// The measured 13C shifts as the ranking wants them, by the atoms they were given to if the candidates know these.
+pub(crate) fn observed(atoms: &[Id], state: &State, assigned: bool) -> Vec<Value> {
     let line = |(i, id): (usize, &Id)| {
         let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
-        Some(json!({ "atom": i + 1, "shift": atom.shift?, "h": atom.hydrogens.decided() }))
+        let mut line = json!({ "shift": atom.shift?, "h": atom.hydrogens.decided() });
+        if assigned {
+            line["atom"] = json!(i + 1);
+        }
+        Some(line)
     };
     atoms.iter().enumerate().filter_map(line).collect()
 }
@@ -202,12 +246,7 @@ pub fn list(
 ) -> Result<Arc<CandidateList>, Refusal> {
     // An engine that knows the formula only cannot say which carbon is which; the signals then go where they fit best.
     let assigned = stored.candidates.iter().flat_map(|c| &c.assignments).all(|s| s.assigned);
-    let mut observed = observed(&stored.atoms, state);
-    if !assigned {
-        for line in observed.iter_mut().filter_map(Value::as_object_mut) {
-            line.remove("atom");
-        }
-    }
+    let observed = observed(&stored.atoms, state, assigned);
     let solvent = state.sample().solvent;
     let name =
         format!("{name} {most} {solvent:?} {}", desk_core::store::sha256_hex(json!(observed).to_string().as_bytes()));

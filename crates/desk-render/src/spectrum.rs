@@ -139,7 +139,7 @@ fn furnish(svg: &mut Svg, frame: &Frame, used: &[Line]) -> Room {
         let y = bottom - 7.0;
         svg.open("legend");
         for (line, words) in entries {
-            pill(svg, x + 8.0, y, *line, false, p);
+            pill(svg, x + 8.0, y, *line, p);
             svg.text(x + 20.0, y + 4.0, words, Type::new(SMALL, p.ink_soft));
             x += 20.0 + font::width(words, SMALL) + 18.0;
         }
@@ -150,11 +150,14 @@ fn furnish(svg: &mut Svg, frame: &Frame, used: &[Line]) -> Room {
 }
 
 /// The sign of a peak in a 2D spectrum; its line tells how certain it is.
-fn pill(svg: &mut Svg, x: f64, y: f64, line: Line, chosen: bool, p: &Palette) {
+fn pill(svg: &mut Svg, x: f64, y: f64, line: Line, p: &Palette) {
     let (x, y) = (number(x, 2), number(y, 2));
     let shape = format!("M{x} {y}m-1 -5.5h2a5.5 5.5 0 0 1 0 11h-2a5.5 5.5 0 0 1 0 -11z");
-    if chosen {
-        svg.area(&format!("M{x} {y}m-11 0a11 11 0 1 0 22 0a11 11 0 1 0 -22 0z"), "#f5dcea");
+    // A rim of paper, so that the sign can be told from strong contours without colour as well.
+    let rim = Pen::new(p.paper, 3.4).opacity(0.6);
+    match line {
+        Line::Open => svg.line(&format!("M{x} {y}m-4.5 0h9m-4.5 -4.5v9"), rim),
+        _ => svg.line(&shape, rim),
     }
     match line {
         Line::Solid => svg.line(&shape, Pen::new(p.mark, 1.3)),
@@ -390,6 +393,12 @@ pub fn map(m: &Map<'_>) -> Result<Drawing, RenderError> {
     if let Some(lowest) = traced.positive.first() {
         svg.area(lowest, p.shallow);
     }
+    // Behind the contours, so that an emphasised peak stays visible.
+    for mark in marks.iter().filter(|m| m.chosen) {
+        let (Some(h), Some(v)) = (mark.at.get(1), mark.at.first()) else { continue };
+        let (h, v) = (number(x.place(*h), 2), number(y.place(*v), 2));
+        svg.area(&format!("M{h} {v}m-13 0a13 13 0 1 0 26 0a13 13 0 1 0 -26 0z"), p.mark_soft);
+    }
     let guide_pen = |g: &Guide| if g.chosen { Pen::new(p.mark, 1.0) } else { Pen::new(p.ink_soft, 0.7).opacity(0.45) };
     svg.close();
     svg.open("guides");
@@ -417,7 +426,7 @@ pub fn map(m: &Map<'_>) -> Result<Drawing, RenderError> {
     svg.open_clipped("peaks", room.left, room.top, width, height);
     for mark in &marks {
         let (Some(h), Some(v)) = (mark.at.get(1), mark.at.first()) else { continue };
-        pill(&mut svg, x.place(*h), y.place(*v), mark.line, mark.chosen, p);
+        pill(&mut svg, x.place(*h), y.place(*v), mark.line, p);
     }
     svg.close();
     let left_out = mark_names(&mut svg, &marks, &x, &y, p);

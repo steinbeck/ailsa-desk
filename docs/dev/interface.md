@@ -13,8 +13,8 @@ engines or Python.
 | `src/stage/` | what changes in the middle: spectra, correlations, comparison, report |
 | `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React. `bench.ts`: settings being tried out, `marking.ts`: threshold and moving, `spectrumActions.ts`: tools and their keys |
 | `src/workbench/` | the panel beside the plots: signals, integrals, processing, run, about |
-| `src/molecule/` | drawing of structures |
-| `src/conditions/` | window with everything demanded beside the correlations: rules, bonds, engine, limits, LSD input |
+| `src/molecule/` | drawing of structures (`Structure.tsx`) and fragments (`Fragment.tsx`), both on `draw.tsx`; `Editor.tsx` draws either with mouse or keys, what it does to a drawing is in `edits.ts` and tested without a browser |
+| `src/conditions/` | window with everything demanded beside the correlations: rules, bonds, fragments, engine, limits, LSD input |
 | `src/insight/` | what a result rests on: a structure of one's own, rounds, stability, what separates candidates |
 | `src/parts/` | small controls on top of React Aria, icons |
 | `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |

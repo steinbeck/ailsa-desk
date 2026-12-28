@@ -1,6 +1,7 @@
 /** A 1D spectrum with everything that is marked in it. */
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { run } from "../core/client";
+import { moment } from "../core/measure";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
 import { pick } from "../core/selection";
@@ -28,7 +29,7 @@ import {
   USUAL_THRESHOLD,
   useMarking,
 } from "./marking";
-import { digitsOf, drawPoints, extent, isNmr, reachOf, topNear, usualThreshold } from "./other";
+import { digitsOf, drawPoints, fitted, isNmr, reachOf, shareBelow, topNear, usualThreshold } from "./other";
 import { PeakLabels } from "./PeakLabels";
 import { Pivot } from "./Pivot";
 import type { Place } from "./place";
@@ -39,6 +40,9 @@ import { drawTrace } from "./trace";
 import { usePointer } from "./usePointer";
 import { useSize } from "./useSize";
 import { look, lookBack, moveCursor, setLevel, useViews } from "./views";
+
+/** Free height above the lines in every slot of a stack, for the name. */
+const SLOT_ROOM = 16;
 
 export function Plot1D({
   spectrum,
@@ -71,9 +75,6 @@ export function Plot1D({
   const area = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height: full, ratio } = useSize(area);
-  // Stacked, each spectrum has a slot of its own; everything marked belongs to the uppermost.
-  const slots = stacked ? others.length + 1 : 1;
-  const height = full / slots;
   const colours = useColours();
   const [box, setBox] = useState<string | null>(null);
   const [stretch, setStretch] = useState<Stretch | null>(null);
@@ -85,13 +86,14 @@ export function Plot1D({
   // Room for the numbers above the lines and, with negative signals, below zero.
   const size = digits === 4 ? 58 : 38;
   const room = size + 20;
-  const share = !nmr ? 0.03 : preview ? 0.3 : data.low < -0.12 * data.high ? 0.5 : 0.05;
-  const depth = Math.max(height * share, integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0);
-  const most = Math.max(data.high, share > 0.1 ? -data.low : 0, 1e-30);
-  const [low, high] = useMemo(() => (nmr ? [0, most] : extent(data)), [nmr, most, data]);
-  const scale = (Math.max(10, height - depth - room) / (high - low)) * gain;
-  // Bands of a transmission spectrum hang from the top, everything else stands on the lowest value.
-  const base = !nmr && data.down ? room + high * scale : height - depth + low * scale;
+  // Stacked, each spectrum has a slot of its own, and all slots leave the same height for the lines. Everything marked
+  // belongs to the uppermost, which gets the room for the numbers in addition.
+  const extra = stacked ? room - SLOT_ROOM : 0;
+  const slot = (full - extra) / (stacked ? others.length + 1 : 1);
+  const height = slot + extra;
+  const numbers = integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0;
+  const depth = Math.max(slot * (preview && nmr ? 0.3 : shareBelow(data)), numbers);
+  const { base, scale } = fitted(data, height, room, depth, gain, preview || undefined);
   const [left, right] = x;
   const place: Place = useMemo(
     () => ({ x: [left, right], width, height, base, scale }),
@@ -112,25 +114,29 @@ export function Plot1D({
       context.clearRect(0, 0, width, full);
       context.lineWidth = 1.1;
       context.lineJoin = "round";
+      const draw = (layer: SpectrumData, tall: number, at: { base: number; scale: number }) => {
+        if (layer.x) drawPoints(context, layer, place.x, width, tall, at.scale, at.base);
+        else {
+          const own = layer.axes[0] as Axis;
+          drawTrace(context, layer.values, own, place.x, { width, height: tall }, at.scale, tall - at.base);
+        }
+      };
       others.forEach((other, i) => {
-        const values = other.data;
-        const tallest = Math.max(values.high, values.low < -0.12 * values.high ? -values.low : 0, 1e-30);
-        const below = stacked ? height * (values.low < -0.12 * values.high ? 0.45 : 0.08) : depth;
-        const above = stacked ? 16 : room;
+        const tall = stacked ? slot : height;
+        const below = stacked ? Math.max(slot * shareBelow(other.data), numbers) : depth;
         context.save();
+        context.translate(0, stacked ? height + slot * i : 0);
         context.beginPath();
-        context.rect(0, stacked ? height * (i + 1) : 0, width, height);
+        context.rect(0, 0, width, tall);
         context.clip();
-        context.translate(0, stacked ? height * (i + 1) : 0);
         context.strokeStyle = colours.soft;
         context.setLineDash([...(STROKES[(i + 1) % STROKES.length] ?? [])]);
-        const size = ((height - below - above) / tallest) * gain;
-        drawTrace(context, values.values, values.axes[0] as Axis, place.x, { width, height }, size, below);
+        draw(other.data, tall, fitted(other.data, tall, stacked ? SLOT_ROOM : room, below, gain));
         context.restore();
       });
       context.strokeStyle = colours.sea;
-      if (data.x) drawPoints(context, data, place.x, width, height, scale, base);
-      else drawTrace(context, data.values, axis, place.x, { width, height }, scale, height - base);
+      draw(data, height, place);
+      moment(`drawn ${id}`);
     });
     return () => cancelAnimationFrame(frame);
   });
@@ -270,7 +276,7 @@ export function Plot1D({
                 <g
                   key={o.spectrum.id}
                   className="slot-name"
-                  transform={`translate(0 ${(height * (i + 1)).toFixed(1)})`}
+                  transform={`translate(0 ${(height + slot * i).toFixed(1)})`}
                 >
                   <path d={`M0 0H${width}`} />
                   <text x={6} y={15}>

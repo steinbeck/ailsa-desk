@@ -1,4 +1,5 @@
 import { Interrupted, RecentList } from "../around/RecentList";
+import { UpdateNews, UpdateQuestion } from "../around/Update";
 import { onDrop, openProject, openSpectra } from "../core/actions";
 import { request } from "../core/client";
 import { attempt, useNotice } from "../core/notice";
@@ -34,13 +35,20 @@ export function Start() {
         </div>
         <p className="start-example">
           {going ? (
-            <Button onPress={() => void resumeTour()}>{t("tour.resume")}</Button>
+            <>
+              <Button onPress={() => void resumeTour()}>{t("tour.resume")}</Button>
+              <Button look="quiet" onPress={() => void beginTour()}>
+                {t("tour.again")}
+              </Button>
+            </>
           ) : (
             <Button onPress={() => void beginTour()}>{t("start.example")}</Button>
           )}
           <span className="small soft">{t("start.exampleText")}</span>
         </p>
         <RecentList />
+        <UpdateQuestion />
+        <UpdateNews />
         {notice ? (
           <p role="alert" className="alarm">
             {notice}

@@ -1,8 +1,7 @@
 /** What marked peaks of mass, infrared and UV spectra say. Hints only: the search does not use them. */
 import { useEffect, useState } from "react";
 import { request } from "../core/client";
-import { asOf } from "../core/past";
-import { useAll, useProject } from "../core/project";
+import { asOf, useAll, useProject } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import { goTo } from "../core/stage";
 import type { Hint } from "../generated/Hint";

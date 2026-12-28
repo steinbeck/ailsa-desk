@@ -2,13 +2,23 @@
 title: Record, undo, saving
 order: 9
 places: record
-words: undo, redo, history, save, file, project, crash, backup, copy, journal, playback, replay, search, damaged, older version
+words: undo, redo, history, save, file, project, crash, backup, copy, journal, round, search, restore, earlier, playback, replay, damaged, older version
 ---
 Every step appears in the record, with the reason if one was given. A click marks what the step was about.
 
 - **Undo** takes back the last step, any number of times.
 - The arrow at a step in the record takes back just this one. If later steps build on it, the app says so.
 - Searches are facts and stay in the record.
+
+## From search to search
+
+The number of structures follows every change by itself. If you want to keep a state, switch the record to **Searches** and choose **Record this search**. Each recorded search then shows
+
+- what was added, taken away or changed since the one before,
+- how many structures dropped out or are new, and whether the first candidate is still the same,
+- whether it belongs to the entries you have now. The line at the edge marks the one that does.
+
+**Go back to these** brings back the atoms, correlations, bonds, rules, fragments and settings of an earlier search. Peaks, formula, notes and conclusions stay as they are. It is one step, and Undo takes it back.
 
 ## Search
 

@@ -66,7 +66,7 @@ shell.onClosed(() => {
 });
 
 /** Methods that change the project. */
-const CHANGING = new Set(["run", "undo", "redo", "withdraw", "live.once", "ai.start", "ai.resume"]);
+const CHANGING = new Set(["run", "undo", "redo", "withdraw", "live.once", "ai.start", "ai.resume", "stability.start"]);
 let held: Text | null = null;
 
 /** While somebody looks at an earlier step, changes are refused here, whatever part of the window asks for them. */

@@ -10,6 +10,8 @@ export const recordTexts = define({
   "record.ai": { en: "AI", de: "KI" },
   "record.you": { en: "Person", de: "Mensch" },
   "record.app": { en: "App", de: "App" },
+  "record.fold": { en: "Fold the record", de: "Verlauf einklappen" },
+  "record.unfold": { en: "Unfold the record", de: "Verlauf aufklappen" },
   "record.withdraw": { en: "Take back this step", de: "Diesen Schritt zurücknehmen" },
   "record.look": { en: "Show the project after this step", de: "Projekt nach diesem Schritt zeigen" },
   "record.search": { en: "Search the record", de: "Verlauf durchsuchen" },

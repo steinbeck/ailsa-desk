@@ -35,6 +35,10 @@ export function template(model: MenuModel, platform: NodeJS.Platform, act: (id: 
       .filter(i => !inAppMenu.includes(i.id))
       .map(own);
     if (menu.id === "file") {
+      // Only the Mac has such a menu of its own; elsewhere the start screen and the task bar offer the same.
+      const after = list.findIndex(e => e.id === "project.open") + 1;
+      const recent = { ...role("recentDocuments", "recent"), submenu: [role("clearRecentDocuments", "clearRecent")] };
+      if (mac && after > 0) list.splice(after, 0, recent);
       if (mac) list.push(LINE, role("close", "close"));
       else list.push(LINE, role("quit", "exit", platform === "linux" ? "Ctrl+Q" : undefined));
     }
@@ -50,7 +54,7 @@ export function template(model: MenuModel, platform: NodeJS.Platform, act: (id: 
     }
     if (menu.id === "view") {
       list.push(LINE, role("zoomIn", "zoomIn"), role("zoomOut", "zoomOut"), role("resetZoom", "resetZoom"));
-      list.push(LINE, role("togglefullscreen", "fullscreen"));
+      list.push(LINE, mac ? fullScreen(word("fullscreen", language)) : role("togglefullscreen", "fullscreen"));
     }
     return {
       id: menu.id,
@@ -84,6 +88,16 @@ export function template(model: MenuModel, platform: NodeJS.Platform, act: (id: 
   const help = menus.findIndex(m => m.id === "help");
   menus.splice(help < 0 ? menus.length : help, 0, window);
   return [app, ...menus];
+}
+
+/** Not the role: macOS puts a copy of every entry with its own action beside it, and the menu would name it twice. */
+function fullScreen(label: string): Entry {
+  return {
+    id: "fullscreen",
+    label,
+    accelerator: "Ctrl+Cmd+F",
+    click: (_, window) => window?.setFullScreen(!window.isFullScreen()),
+  };
 }
 
 /** Windows and Linux: a letter for Alt in every entry, different within a menu as long as there are letters left. */

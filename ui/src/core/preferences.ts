@@ -23,8 +23,8 @@ const FIRST: Settings = {
   wheel: "level",
   letter_keys: true,
   keys: {},
-  updates: { check: true },
-  layout: { left: 240, right: 272, left_open: true, right_open: true },
+  updates: { check: null },
+  layout: { left: 240, right: 272, left_open: true, right_open: true, record_open: true },
   tour: { step: null, finished: false },
   ai: { services: {}, usual: "claude_code", visitors: false, limits: { usd: 5, tokens: null } },
 };

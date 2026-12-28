@@ -193,6 +193,12 @@ export function useAll<K extends keyof ByKind>(kind: K): readonly ByKind[K][] {
   return useProject(s => allOf(s.entities, kind));
 }
 
+/** For requests about something that may have been different then. */
+export function asOf(): { after?: number } {
+  const { past } = useProject.getState();
+  return past === null ? {} : { after: past };
+}
+
 /** While the window shows the past there is nothing to enter. */
 export function useIsPast(): boolean {
   return useProject(s => s.past !== null);

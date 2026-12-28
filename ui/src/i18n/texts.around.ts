@@ -43,10 +43,6 @@ export const around = define({
   "search.notNow": { en: "not possible now", de: "jetzt nicht möglich" },
   "search.isOn": { en: "on", de: "an" },
 
-  "report.notYet": {
-    en: "This version cannot write reports yet.",
-    de: "Diese Fassung kann noch keine Berichte schreiben.",
-  },
   "remains.off": { en: "Not searched", de: "Nicht gesucht" },
   "remains.offText": {
     en: "The search after every change is switched off.",
@@ -113,12 +109,12 @@ export const around = define({
     de: "Sie wirken nur, solange ein Spektrum oder die Korrelationstabelle den Fokus hat. Schalte sie bei Spracheingabe aus.",
   },
   "settings.updatesCheck": {
-    en: "Look for a new version at the start",
-    de: "Beim Start nach einer neuen Fassung sehen",
+    en: "Look for new versions",
+    de: "Nach neuen Fassungen sehen",
   },
   "settings.updatesHint": {
-    en: "Only the version number is requested. Nothing is installed before you agree.",
-    de: "Abgefragt wird nur die Versionsnummer. Installiert wird nichts, bevor Du zustimmst.",
+    en: "Once a day, at github.com. Nothing is loaded or installed before you agree.",
+    de: "Einmal am Tag, bei github.com. Geladen oder installiert wird nichts, bevor Du zustimmst.",
   },
 
   "keys.title": { en: "Keys", de: "Tasten" },

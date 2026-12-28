@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { I18nProvider, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { GuideOrAi } from "./ai/AiBar";
 import { AiStartWindow } from "./ai/StartWindow";
@@ -7,6 +8,7 @@ import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
+import { UpdateNews, UpdateWindow } from "./around/Update";
 import { ConditionsWindow } from "./conditions/ConditionsWindow";
 import { useFollowConditions } from "./conditions/data";
 import { act, keyHint } from "./core/actionList";
@@ -14,6 +16,7 @@ import { onDrop, saveAs } from "./core/actions";
 import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
+import { moment } from "./core/measure";
 import { useMenuAndKeys } from "./core/menu";
 import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
@@ -42,10 +45,11 @@ import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
+import { Report } from "./stage/Report";
+import { JournalWindow } from "./stage/report/JournalSheet";
 import { Spectra } from "./stage/Spectra";
-
+import { useTouring } from "./tour/state";
 import { Tour } from "./tour/Tour";
-
 import { FormulaDialog } from "./workbench/FormulaDialog";
 
 export function App() {
@@ -53,6 +57,9 @@ export function App() {
   const chosen = useLanguage(s => s.language);
   const status = useProject(s => s.status);
   useMenuAndKeys();
+  useEffect(() => {
+    if (status === "none" || status === "open") moment("usable");
+  }, [status]);
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
   if (status === "lost") {
     return (
@@ -81,7 +88,9 @@ export function App() {
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
+      <UpdateWindow />
       <ConcludeWindow />
+      <JournalWindow />
       <ConditionsWindow />
       <AiStartWindow />
     </I18nProvider>
@@ -150,7 +159,7 @@ function Workplace() {
             <Safe>{past === null ? <Compare /> : <NotThen />}</Safe>
           </TabPanel>
           <TabPanel id="report" className="view">
-            {past === null ? <p className="empty soft">{t("report.notYet")}</p> : <NotThen />}
+            <Safe>{past === null ? <Report /> : <NotThen />}</Safe>
           </TabPanel>
         </Tabs>
       </main>
@@ -207,6 +216,7 @@ function TopBar() {
   const { text: notice, news } = useNotice();
   const canUndo = useProject(s => s.undo);
   const canRedo = useProject(s => s.redo);
+  const touring = useTouring() !== null;
   return (
     <div className="bar">
       <Button
@@ -229,10 +239,12 @@ function TopBar() {
       >
         <Icon name="redo" />
       </Button>
-      <GuideOrAi guide={<Guide goTo={goTo} />} />
+      {/* The tour leads by itself; two voices at once would only confuse. */}
+      <GuideOrAi guide={touring ? <span className="guide" /> : <Guide />} />
       <AiButton />
       <SaveState />
       <span className="bar-end">
+        <UpdateNews />
         <SideButton side="left" />
         <SideButton side="right" />
         <Button

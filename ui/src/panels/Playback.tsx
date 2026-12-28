@@ -13,6 +13,7 @@ import { said, useLanguage, useT } from "../i18n";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Icon } from "../parts/icons";
+import { Prose } from "../parts/Prose";
 import "./playback.css";
 
 type Tempo = "slow" | "medium" | "fast";
@@ -138,9 +139,10 @@ export function Playback() {
       <div className="past-what" aria-live={playing ? "off" : "polite"}>
         {step ? <StepTold step={step} back={takenBack(steps).has(step.step)} /> : <p>{t("past.empty")}</p>}
         {before.map(w => (
-          <p key={w.key} className="past-said selectable" data-by={w.by}>
-            <strong>{t(w.by === "user" ? "record.you" : "record.ai")}:</strong> {w.text}
-          </p>
+          <div key={w.key} className="past-said selectable" data-by={w.by}>
+            <strong>{t(w.by === "user" ? "record.you" : "record.ai")}:</strong>{" "}
+            {w.by === "ai" ? <Prose text={w.text} /> : w.text}
+          </div>
         ))}
       </div>
       <Button look="primary" onPress={toPresent}>

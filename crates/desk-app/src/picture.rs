@@ -429,7 +429,7 @@ fn notes_of(state: &State, wish: &PictureWish, id: &Id, lit: &BTreeSet<Id>) -> (
     let stretches = state.all::<Range>().filter(|r| r.spectrum == *id).map(|r| Stretch {
         from: r.from,
         to: r.to,
-        label: r.protons.map(|n| format!("{} H", (n * 10.0).round() / 10.0)).unwrap_or_default(),
+        label: r.protons.map(|n| format!("{}H", (n * 10.0).round() / 10.0)).unwrap_or_default(),
     });
     (marks.collect(), stretches.collect())
 }

@@ -86,6 +86,29 @@ impl Journal {
         self.entries.len() as u64
     }
 
+    /// The content of the project after a step.
+    pub fn state_at(&self, step: u64) -> State {
+        self.states_at(&[step]).pop().unwrap_or_default()
+    }
+
+    /// The content of the project after each of these steps, in one pass.
+    pub fn states_at(&self, steps: &[u64]) -> Vec<State> {
+        let mut found = vec![State::default(); steps.len()];
+        let mut state = State::default();
+        for entry in &self.entries {
+            // Each entry was applied once already, in this order.
+            if state.apply(&entry.changes).is_err() {
+                break;
+            }
+            for (step, there) in steps.iter().zip(&mut found) {
+                if *step == entry.step {
+                    *there = state.clone();
+                }
+            }
+        }
+        found
+    }
+
     /// Rebuilds journal and state from stored entries, stopping at the first one that does not fit.
     pub fn replay(entries: impl IntoIterator<Item = Entry>) -> (Self, State, Option<Mismatch>) {
         let mut journal = Self::default();

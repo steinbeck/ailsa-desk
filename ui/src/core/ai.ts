@@ -62,7 +62,7 @@ function turnTo(tool: string, input: unknown): void {
   } else if (name === "links_look" || name === "links_set") {
     goTo("links");
     if (Array.isArray(wish.links)) pickMany(wish.links.filter((l): l is string => typeof l === "string"));
-  } else if (name === "what_if" || name === "why_nothing") goTo("doubts");
+  } else if (name === "what_if" || name === "why_nothing" || name === "stability_look") goTo("doubts");
   else if (name === "candidate_look" || name === "result_look" || name === "hypothesis") goTo("compare");
 }
 

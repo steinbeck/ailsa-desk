@@ -86,12 +86,6 @@ export function toPresent(): void {
   pickNothing();
 }
 
-/** For requests about something that may have been different then. */
-export function asOf(): { after?: number } {
-  const { past } = useProject.getState();
-  return past === null ? {} : { after: past };
-}
-
 onEvent(event => {
   // Another project has no such past.
   if (event.event === "project_changed") toPresent();

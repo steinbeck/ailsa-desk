@@ -4,9 +4,10 @@ import { Checkbox, Radio, RadioGroup } from "react-aria-components";
 import { useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
-import { useAll, useProject } from "../core/project";
+import { useAll, useIsPast, useProject } from "../core/project";
 import { pickMany } from "../core/selection";
 import { openDialog, useStage } from "../core/stage";
+import type { Conclusion } from "../generated/Conclusion";
 import type { ConclusionKind } from "../generated/ConclusionKind";
 import type { Draft } from "../generated/Draft";
 import type { Offered } from "../generated/Offered";
@@ -186,19 +187,25 @@ function Offers({
   );
 }
 
-/** The conclusion that holds at present, with a way back. */
-export function ConclusionNow() {
-  const t = useT();
-  const past = useProject(s => s.past !== null);
-  const now = useAll("outcome")
+/** The conclusion that holds at present. */
+export function useConclusion(): Conclusion | undefined {
+  return useAll("outcome")
     .filter(c => !c.withdrawn)
     .at(-1);
+}
+
+/** The conclusion in one or two lines, with a way back. The candidate it names is marked in the list. */
+export function ConclusionNow() {
+  const t = useT();
+  const past = useIsPast();
+  const now = useConclusion();
+  const place = useCandidates(s => (now?.key ? (s.list?.items.findIndex(c => c.key === now.key) ?? -1) : -1));
   if (!now) return null;
   return (
     <div className="conclusion" data-kind={now.kind}>
-      <p className="small soft">{t(now.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</p>
       <p>
-        <strong>{t(`conclude.${now.kind}`)}</strong>
+        <span className="small soft">{t(now.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</span>{" "}
+        <strong>{place >= 0 ? t("conclude.place", { n: place + 1 }) : t(`conclude.${now.kind}`)}</strong>
       </p>
       <div className="conclusion-end">
         <Button look="quiet" small onPress={() => pickMany([...now.support, ...now.open].flatMap(s => s.refs))}>

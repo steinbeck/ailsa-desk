@@ -2,7 +2,8 @@
 import { create } from "zustand";
 
 export type View = "spectra" | "links" | "doubts" | "compare" | "report";
-export type Dialog = "ai" | "conclude" | "conditions" | "settings" | "about" | "diagnostics" | "search" | "lookup";
+export type Dialog =
+  "ai" | "conclude" | "conditions" | "settings" | "about" | "diagnostics" | "search" | "lookup" | "update" | "journal";
 
 interface StageState {
   view: View;

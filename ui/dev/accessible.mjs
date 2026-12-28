@@ -19,8 +19,8 @@ async function look(page, name) {
   const { violations } = await new AxeBuilder({ page }).withTags(RULES).analyze();
   for (const v of violations)
     for (const node of v.nodes) {
-      // The list below the search field is scrolled with the arrow keys while the focus stays in the field.
-      if (v.id === "scrollable-region-focusable" && node.html.includes("found")) continue;
+      // Lists below a search field are scrolled with the arrow keys while the focus stays in the field.
+      if (v.id === "scrollable-region-focusable" && /found|block-menu/.test(node.html)) continue;
       const what = `${v.id}: ${node.target.join(" ")}\n    ${v.help}\n    ${(node.any[0] ?? node.all[0] ?? node.none[0])?.message ?? ""}`;
       problems.set(what, [...(problems.get(what) ?? []), name]);
     }
@@ -57,9 +57,14 @@ async function through(name, options) {
       n => /\d+/.exec(document.querySelector(".tour-about p")?.textContent ?? "")?.[0] === String(n),
       i + 1,
     );
-    const doIt = page.locator(".tour-buttons > .button").first();
+    // Either the button of the tour itself or the one of the question it shows; looking may come before deciding.
+    const doIt = page.locator(".tour-buttons > .button:first-child, .tour-offer .button.primary").first();
     const next = page.locator(".tour-ways .button").last();
-    if (await next.isDisabled()) await doIt.click();
+    for (let n = 0; n < 3 && (await next.isDisabled()) && (await doIt.count()) > 0; n++) {
+      // The button goes away as soon as the step before has worked, perhaps just now.
+      await doIt.click({ timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(400);
+    }
     await page.waitForFunction(
       () => !document.querySelector(".tour-ways .button:last-child")?.hasAttribute("data-disabled"),
       null,
@@ -112,7 +117,7 @@ async function through(name, options) {
   }
   await page.keyboard.press("Escape");
   await closed();
-  for (const words of ["rules and bonds", "surge", "lsd input"]) {
+  for (const words of ["rules and bonds", "fragments", "surge", "lsd input"]) {
     await action(words);
     await page.waitForTimeout(600);
     await look(page, `${name} conditions, ${words}`);
@@ -133,6 +138,18 @@ async function through(name, options) {
     .locator(".help")
     .getByRole("button", { name: /Close help|Hilfe schließen/ })
     .click();
+  await action("playback");
+  await page.waitForSelector(".past");
+  await page
+    .locator(".past")
+    .getByRole("button", { name: /One step back|Einen Schritt zurück/ })
+    .click();
+  await look(page, `${name} the past`);
+  await page.getByRole("button", { name: /Back to the present|Zurück zur Gegenwart/ }).click();
+  if (await page.locator("#side-right").isHidden()) await key("Shift+b");
+  await page.getByRole("button", { name: /Search the record|Verlauf durchsuchen/ }).click();
+  await page.locator(".record-search input").fill("nothing like this");
+  await look(page, `${name} search of the record`);
   await action("start screen");
   await page.waitForSelector(".recent");
   await look(page, `${name} start with projects`);

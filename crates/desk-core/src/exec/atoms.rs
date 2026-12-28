@@ -109,6 +109,7 @@ pub fn add(
         charge: 0,
         valence: None,
         equivalent: None,
+        named: false,
         origin,
     };
     let id = atom.id.clone();
@@ -317,15 +318,46 @@ pub fn in_order(atoms: Vec<&Atom>) -> Vec<&Atom> {
     atoms
 }
 
+/// Longest name of an atom: `C-12a\''` and the like.
+const LONGEST_NAME: usize = 12;
+
+pub fn name(tx: &mut Transaction<'_>, id: &Id, label: &str) -> Result {
+    let mut atom = find::<Atom>(tx, id)?;
+    let label = label.trim();
+    if label.is_empty() || label.chars().count() > LONGEST_NAME || label.chars().any(char::is_control) {
+        return Err(Refusal::invalid(text!(
+            "A name has 1 to {} characters.", "Ein Name hat 1 bis {} Zeichen."; LONGEST_NAME
+        )));
+    }
+    if tx.all::<Atom>().iter().any(|a| a.id != *id && a.label == label) {
+        return Err(Refusal::invalid(text!(
+            "Another atom is already called {}.", "So heißt schon ein anderes Atom: {}."; label
+        )));
+    }
+    let before = std::mem::replace(&mut atom.label, label.to_owned());
+    atom.named = true;
+    tx.put(atom);
+    Ok(Done::new(text!("Renamed {} to {}", "{} heißt jetzt {}"; before, label)))
+}
+
 pub fn renumber(tx: &mut Transaction<'_>) -> Result {
     let atoms: Vec<Atom> = in_order(tx.all::<Atom>()).into_iter().cloned().collect();
     let mut next: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
     let mut groups: std::collections::BTreeMap<String, (String, usize)> = std::collections::BTreeMap::new();
+    let taken: std::collections::BTreeSet<String> = atoms.iter().filter(|a| a.named).map(|a| a.label.clone()).collect();
     for mut atom in atoms {
+        if atom.named {
+            continue;
+        }
         let fresh = |next: &mut std::collections::BTreeMap<String, u32>, element: &str| {
             let n = next.entry(element.to_owned()).or_default();
-            *n += 1;
-            format!("{element}{n}")
+            loop {
+                *n += 1;
+                let name = format!("{element}{n}");
+                if !taken.contains(&name) {
+                    return name;
+                }
+            }
         };
         if let Some(old) = &atom.equivalent {
             let group = groups.entry(old.clone()).or_insert_with(|| (fresh(&mut next, &atom.element), 0));
@@ -349,8 +381,14 @@ pub fn remove(tx: &mut Transaction<'_>, ids: &[Id]) -> Result {
     let others = remove_with_dependants(tx, base, ids).saturating_sub(ids.len());
     let mut text = Text::new(format!("Removed {}", names.en), format!("{} entfernt", names.de));
     if others > 0 {
-        text.en.push_str(&format!(" and {others} correlation(s) or rule(s) that depended on it"));
-        text.de.push_str(&format!(", dazu {others} davon abhängige Korrelation(en) oder Regel(n)"));
+        let en = super::counted(others, "correlation or rule", "correlations or rules");
+        let de = super::counted(
+            others,
+            "davon abhängige Korrelation oder Regel",
+            "davon abhängige Korrelationen oder Regeln",
+        );
+        text.en.push_str(&format!(" and {en} that depended on it"));
+        text.de.push_str(&format!(", dazu {de}"));
     }
     Ok(Done::new(text))
 }

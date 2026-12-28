@@ -22,7 +22,10 @@ import { type Kept, placeOn, readKept, SMALLEST } from "./keepWindow.ts";
 import { HOME, isPage, mayOpen } from "./links.ts";
 import { firstMenu, template } from "./menu.ts";
 import { announcePage, confine, servePage } from "./page.ts";
+import { pdfOf, writeWhole } from "./pdf.ts";
 import { coreEnvironment, places, referenceFolder } from "./places.ts";
+import { afterStart, atStart, wayFor } from "./update/install.ts";
+import { Updates } from "./update.ts";
 import { type Language, word } from "./words.ts";
 
 const here = import.meta.dirname;
@@ -47,6 +50,9 @@ let core: Core | null = null;
 let early: Uint8Array<ArrayBuffer>[] | null = [];
 let language: Language = app.getPreferredSystemLanguages()[0]?.startsWith("de") ? "de" : "en";
 let leaving = false;
+/** What the start after an update has to know. */
+const pending = join(app.getPath("userData"), "update.json");
+let updates: Updates | null = null;
 
 function note(text: string): void {
   try {
@@ -60,7 +66,7 @@ function openLog(): void {
   mkdirSync(dirname(log), { recursive: true });
   if ((statSync(log, { throwIfNoEntry: false })?.size ?? 0) > 1 << 20) renameSync(log, `${log}.old`);
   note(
-    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}`,
+    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}, process ${process.pid}`,
   );
 }
 
@@ -99,6 +105,8 @@ function startCore(): void {
 let pages = 0;
 async function pageListens(): Promise<void> {
   pages += 1;
+  note("the page is there");
+  if (pages === 1 && (await afterStart(pending, app.getVersion()))) note("the version before this one is removed");
   if (pages > 1) {
     const old = core;
     core = null;
@@ -200,13 +208,55 @@ async function pick(options: OpenDialogOptions): Promise<string[]> {
   return canceled ? [] : filePaths;
 }
 
+async function askWhere(suggested: string, extensions: string[]): Promise<string | null> {
+  if (!window) return null;
+  const name = extensions[0] === "ailsadesk" ? word("projects", language) : (extensions[0]?.toUpperCase() ?? "");
+  const { canceled, filePath } = await dialog.showSaveDialog(window, {
+    title: word("save", language),
+    defaultPath: join(app.getPath("documents"), basename(suggested)),
+    filters: extensions.length ? [{ name, extensions }] : [],
+  });
+  if (canceled || !filePath) return null;
+  remember(filePath);
+  return filePath;
+}
+
+/** For "Open Recent" on the Mac and the list at the task bar of Windows. */
+function remember(path: string | null): void {
+  if (path?.toLowerCase().endsWith(".ailsadesk")) app.addRecentDocument(path);
+}
+
+/** Ends the core, exchanges the versions and starts the new one. If that fails, the old one goes on. */
+async function renew(): Promise<void> {
+  if (updates?.now().kind !== "ready") return;
+  const last = core;
+  core = null;
+  await last?.end();
+  const start = await updates.exchange(pending);
+  if (!start) {
+    note(`update failed: ${JSON.stringify(updates.now())}`);
+    window?.webContents.reload();
+    return;
+  }
+  note("the next version takes over");
+  leaving = true;
+  app.releaseSingleInstanceLock();
+  start();
+  app.exit(0);
+}
+
 function connect(): void {
   on("listening", () => void pageListens());
   on("frame", (frame: unknown) => {
     if (frame instanceof Uint8Array) core?.send(frame);
   });
   on("restart", () => window?.webContents.reload());
-  on("ready-to-open", () => arrivals.give(paths => window?.webContents.send("open", paths)));
+  on("ready-to-open", () =>
+    arrivals.give(paths => {
+      for (const path of paths) remember(path);
+      window?.webContents.send("open", paths);
+    }),
+  );
   on("set-menu", (model: MenuModel) => showMenu(model));
   on("appearance", (mode: unknown) => {
     if (mode === "system" || mode === "light" || mode === "dark") nativeTheme.themeSource = mode;
@@ -223,18 +273,27 @@ function connect(): void {
   });
   answer("pick-project", async () => {
     const filters = [{ name: word("projects", language), extensions: ["ailsadesk"] }];
-    return (await pick({ properties: ["openFile"], filters }))[0] ?? null;
+    const path = (await pick({ properties: ["openFile"], filters }))[0] ?? null;
+    remember(path);
+    return path;
   });
-  answer("save-as", async (suggested: unknown, extensions: unknown) => {
-    if (!window || typeof suggested !== "string" || !Array.isArray(extensions)) return null;
-    const list = extensions.filter(e => typeof e === "string" && /^[a-z0-9]{1,12}$/i.test(e)) as string[];
-    const { canceled, filePath } = await dialog.showSaveDialog(window, {
-      defaultPath: join(app.getPath("documents"), basename(suggested)),
-      filters: list.length
-        ? [{ name: list[0] === "ailsadesk" ? word("projects", language) : "", extensions: list }]
-        : [],
-    });
-    return canceled || !filePath ? null : filePath;
+  answer("save-as", (suggested: unknown, extensions: unknown) => {
+    if (typeof suggested !== "string" || !Array.isArray(extensions)) return null;
+    return askWhere(
+      suggested,
+      extensions.filter(e => typeof e === "string" && /^[a-z0-9]{1,12}$/i.test(e)) as string[],
+    );
+  });
+  on("update-state", () => window?.webContents.send("update", updates?.now()));
+  on("update-look", () => void updates?.look());
+  on("update-load", () => void updates?.load());
+  on("update-stop", () => updates?.stop());
+  on("update-install", () => void renew());
+  answer("save-pdf", async (html: unknown, suggested: unknown) => {
+    if (typeof html !== "string" || typeof suggested !== "string") return null;
+    const path = await askWhere(suggested, ["pdf"]);
+    if (path) await writeWhole(path, await pdfOf(html));
+    return path;
   });
   answer("info", () => ({
     system: `${{ darwin: "macOS", win32: "Windows", linux: "Linux" }[process.platform as string]} ${process.getSystemVersion()}, ${process.arch}`,
@@ -242,6 +301,9 @@ function connect(): void {
     package: app.isPackaged ? (process.env["APPIMAGE"] ? "AppImage" : "installed") : "development",
   }));
 }
+
+// Whatever goes wrong unnoticed leaves at least a line.
+process.on("unhandledRejection", reason => note(`unexpected: ${reason instanceof Error ? reason.stack : reason}`));
 
 app.on("open-file", (event, path) => {
   event.preventDefault();
@@ -267,12 +329,27 @@ app.on("before-quit", event => {
   });
 });
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   openLog();
+  const back = await atStart(pending, app.getVersion());
+  if (back) {
+    note("this version did not get going twice, the one before it returns");
+    app.releaseSingleInstanceLock();
+    back();
+    app.exit(0);
+    return;
+  }
   // The core needs a moment; it uses the time the window needs.
   startCore();
   servePage(where.page, session.defaultSession);
   confine(session.defaultSession);
+  updates = new Updates(
+    app.getVersion(),
+    app.isPackaged ? wayFor(process.platform, process.execPath, process.env) : { kind: "visit" },
+    join(app.getPath("userData"), "updates"),
+    state => window?.webContents.send("update", state),
+  );
+  void updates.tidy();
   connect();
   showMenu(firstMenu(language));
   // In the packaged app the words start with the program, in development also with the folder of the app.

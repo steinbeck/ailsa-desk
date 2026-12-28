@@ -7,7 +7,8 @@ function line(marks) {
   const n = marks.length;
   const [sx, sy] = [marks.reduce((s, m) => s + m[0], 0), marks.reduce((s, m) => s + m[1], 0)];
   const slope =
-    marks.reduce((s, m) => s + (m[0] - sx / n) * (m[1] - sy / n), 0) / marks.reduce((s, m) => s + (m[0] - sx / n) ** 2, 0);
+    marks.reduce((s, m) => s + (m[0] - sx / n) * (m[1] - sy / n), 0) /
+    marks.reduce((s, m) => s + (m[0] - sx / n) ** 2, 0);
   const at = ppm => sy / n + slope * (ppm - sx / n);
   const worst = Math.max(...marks.map(([v, p]) => Math.abs(at(v) - p)));
   if (worst > 1) throw new Error(`the numbers on the axis are not evenly spaced (${worst.toFixed(1)} px)`);
@@ -22,7 +23,10 @@ export async function readPlot(page) {
     const axes = [...document.querySelectorAll(".plot svg.axis")].map(axis => ({
       side: axis.getBoundingClientRect().width > axis.getBoundingClientRect().height ? "x" : "y",
       marks: [...axis.querySelectorAll("g")]
-        .map(g => ({ text: g.querySelector("text")?.textContent, tick: g.querySelector("path")?.getBoundingClientRect() }))
+        .map(g => ({
+          text: g.querySelector("text")?.textContent,
+          tick: g.querySelector("path")?.getBoundingClientRect(),
+        }))
         .filter(m => m.text && m.tick)
         .map(m => [Number(m.text.replace("−", "-")), m.tick.left + m.tick.width / 2, m.tick.top + m.tick.height / 2]),
     }));
@@ -32,7 +36,11 @@ export async function readPlot(page) {
   const x = found.axes.find(a => a.side === "x");
   const y = found.axes.find(a => a.side === "y");
   if (!x) throw new Error("no horizontal axis");
-  return { area: found.area, x: line(x.marks.map(m => [m[0], m[1]])), y: y ? line(y.marks.map(m => [m[0], m[2]])) : null };
+  return {
+    area: found.area,
+    x: line(x.marks.map(m => [m[0], m[1]])),
+    y: y ? line(y.marks.map(m => [m[0], m[2]])) : null,
+  };
 }
 
 export class Picture {
@@ -68,10 +76,16 @@ export class Picture {
     const count = new Map();
     for (let i = 1; i < 60; i++)
       for (let j = 1; j < 40; j++) {
-        const c = this.colour((area.x + (area.width * i) / 60) * this.scale, (area.y + (area.height * j) / 40) * this.scale).join();
+        const c = this.colour(
+          (area.x + (area.width * i) / 60) * this.scale,
+          (area.y + (area.height * j) / 40) * this.scale,
+        ).join();
         count.set(c, (count.get(c) ?? 0) + 1);
       }
-    return [...count].sort((a, b) => b[1] - a[1])[0][0].split(",").map(Number);
+    return [...count]
+      .sort((a, b) => b[1] - a[1])[0][0]
+      .split(",")
+      .map(Number);
   }
 }
 

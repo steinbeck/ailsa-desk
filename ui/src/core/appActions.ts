@@ -15,6 +15,8 @@ import { setPreferences, usePreferences } from "./preferences";
 import { allOf, useProject } from "./project";
 import { pickNothing, useSelection } from "./selection";
 import { goTo, openDialog, useStage, type View } from "./stage";
+import { shell } from "./transport";
+import { openUpdate } from "./updates";
 
 const inPresent = () => useProject.getState().past === null;
 const isOpen = () => useProject.getState().status === "open";
@@ -266,6 +268,29 @@ const work: Action[] = [
     act: () => openDialog("conditions", "rules"),
   },
   {
+    id: "conditions.fragments",
+    group: "case",
+    name: () => tr("action.fragments"),
+    also: [
+      "substructure",
+      "Teilstruktur",
+      "SMILES",
+      "SMARTS",
+      "skeleton",
+      "Skelett",
+      "terpene",
+      "Terpen",
+      "draw",
+      "zeichnen",
+      "GOODLIST",
+      "BADLIST",
+      "DEFF",
+      "FEXP",
+    ],
+    can: isOpen,
+    act: () => openDialog("conditions", "fragments"),
+  },
+  {
     id: "conditions.search",
     group: "case",
     name: () => tr("action.engine"),
@@ -304,7 +329,7 @@ const work: Action[] = [
     id: "search.start",
     group: "case",
     name: () => tr("action.searchStart"),
-    also: ["LSD", "Surge", "run", "generate structures", "solve"],
+    also: ["LSD", "Surge", "run", "generate structures", "solve", "record", "round", "Runde", "festhalten", "snapshot"],
     can: () => atoms().length > 0,
     act: () => attempt(run("search.start", { long_range: null })),
   },
@@ -406,6 +431,14 @@ const help: Action[] = [
     name: () => tr("diagnostics.title"),
     also: ["bug", "problem", "error", "Fehler melden", "report a problem", "version"],
     act: () => openDialog("diagnostics"),
+  },
+  {
+    id: "update.look",
+    group: "help",
+    name: () => tr("update.look"),
+    also: ["update", "upgrade", "Aktualisierung", "neue Version"],
+    can: () => shell.updates !== undefined,
+    act: openUpdate,
   },
   {
     id: "about",

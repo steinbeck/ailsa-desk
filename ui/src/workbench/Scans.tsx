@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
-import { asOf } from "../core/past";
+import { asOf } from "../core/project";
 import type { Scan } from "../generated/Scan";
 import type { Scans as ScanList } from "../generated/Scans";
 import type { Spectrum } from "../generated/Spectrum";

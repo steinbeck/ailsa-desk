@@ -34,6 +34,8 @@ const TYPES: Record<string, string> = {
 export function announcePage(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    // Of the invisible window that prints, see pdf.ts.
+    { scheme: "document", privileges: { standard: true, secure: true } },
   ]);
 }
 

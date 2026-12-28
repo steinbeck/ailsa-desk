@@ -62,7 +62,14 @@ pub fn set(tx: &mut Transaction<'_>, command: &Command) -> Result {
             )));
         }
         settings.long_range = n;
-        said.push(text!("{} correlation(s) may be long-range", "{} Korrelation(en) dürfen weiter reichen"; n));
+        said.push(Text::new(
+            format!("{} may be long-range", super::counted(n as usize, "correlation", "correlations")),
+            if n == 1 {
+                "1 Korrelation darf weiter reichen".into()
+            } else {
+                format!("{n} Korrelationen dürfen weiter reichen")
+            },
+        ));
     }
     if let Some(rings) = forbidden_rings {
         if rings.iter().any(|r| !(3..=8).contains(r)) {

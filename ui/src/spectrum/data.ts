@@ -1,8 +1,8 @@
 /** Numbers of a spectrum, fetched once per version and kept while they are of use. */
 import { useEffect, useState } from "react";
 import { type Data, request } from "../core/client";
-import { asOf } from "../core/past";
-import { useProject } from "../core/project";
+import { allOf, asOf, useProject } from "../core/project";
+import type { Id } from "../generated/Id";
 import type { Spectrum } from "../generated/Spectrum";
 import type { Matrix } from "./contours";
 import type { Axis } from "./scale";
@@ -79,6 +79,28 @@ export function fetchSpectrum(spectrum: Spectrum): Promise<SpectrumData> {
     if (kept.size > 16) kept.delete(kept.keys().next().value as string);
   }
   return data;
+}
+
+/**
+ * Fetches spectra nobody asked for yet, one after the other while nothing else is to do, so that a first look does not wait
+ * for the core to transform the raw data. Not more than fit into the memory of this module beside the ones on the screen.
+ */
+export function fetchAhead(spectra: readonly Id[]): () => void {
+  let wanted = true;
+  const idle = () => new Promise<void>(go => requestIdleCallback(() => go(), { timeout: 1000 }));
+  void (async () => {
+    for (const id of spectra.slice(0, 10)) {
+      await idle();
+      if (!wanted) return;
+      // As it is now, not as it was when the list was made: numbers kept under an older version would come back with undo.
+      const spectrum = allOf(useProject.getState().entities, "spectrum").find(s => s.id === id);
+      // Whoever opens it sees the reason if it fails.
+      if (spectrum) await fetchSpectrum(spectrum).catch(() => {});
+    }
+  })();
+  return () => {
+    wanted = false;
+  };
 }
 
 export function useSpectrumData(spectrum: Spectrum | null): { data: SpectrumData | null; failure: unknown } {

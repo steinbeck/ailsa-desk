@@ -1,31 +1,129 @@
 /** The common record of people and AI: every step, and what was said in between. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ToggleButton } from "react-aria-components";
+import { Radio, RadioGroup, ToggleButton } from "react-aria-components";
 import { SayLine } from "../ai/AiBar";
 import { type Said, useAi } from "../core/ai";
 import { request } from "../core/client";
 import { attempt } from "../core/notice";
 import { lookBack } from "../core/past";
-import { useProject } from "../core/project";
-import { lines, takenBack, visitor, type Who } from "../core/record";
+import { setPreferences, usePreferences } from "../core/preferences";
+import { useIsPast, useProject } from "../core/project";
+import { lines, type RecordFilter, takenBack, visitor, type Who } from "../core/record";
 import { hover, pickMany, useSelection } from "../core/selection";
 import type { Entity } from "../generated/Entity";
 import type { Step } from "../generated/Step";
 import { ppm, said, useT } from "../i18n";
+import { RoundList } from "../insight/RoundList";
 import { Button, Section } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Icon } from "../parts/icons";
+import { Prose } from "../parts/Prose";
 import "./record.css";
 
 /** Rows drawn at first; a long case has thousands. */
 const SHOWN = 300;
+const EVERYTHING: RecordFilter = { who: "all", text: "", about: null };
 
+type Shown = "steps" | "rounds";
+
+/** Every step, or the searches with what changed between them; folded, only what happened last. */
 export function RecordPanel() {
+  const t = useT();
+  const [chosen, setChosen] = useState<Shown>("steps");
+  const [searching, setSearching] = useState(false);
+  const last = useProject(s => s.steps.at(-1)?.step ?? 0);
+  const past = useIsPast();
+  // The past goes from step to step, whatever was on show before.
+  const shown = past ? "steps" : chosen;
+  const open = usePreferences(s => s.layout.record_open);
+  const fold = (
+    <Button
+      look="quiet"
+      small
+      aria-expanded={open}
+      aria-label={t(open ? "record.fold" : "record.unfold")}
+      hint={t(open ? "record.fold" : "record.unfold")}
+      onPress={() => void setPreferences({ layout: { record_open: !open } })}
+    >
+      <Icon name={open ? "down" : "up"} />
+    </Button>
+  );
+  if (!open) {
+    return (
+      <Section title={t("record.title")} grow={0} help="record" end={fold}>
+        <Latest />
+        <SayLine />
+      </Section>
+    );
+  }
+  return (
+    <Section
+      title={t("record.title")}
+      grow={2}
+      help="record"
+      end={
+        <>
+          <RadioGroup
+            className="segments small"
+            aria-label={t("rounds.which")}
+            orientation="horizontal"
+            value={shown}
+            onChange={v => setChosen(v as Shown)}
+            isDisabled={past}
+          >
+            <Radio value="steps" className="segment segment-radio">
+              {t("rounds.steps")}
+            </Radio>
+            <Radio value="rounds" className="segment segment-radio">
+              {t("rounds.title")}
+            </Radio>
+          </RadioGroup>
+          {shown === "steps" && last > 0 ? (
+            <ToggleButton
+              className="button quiet small"
+              aria-label={t("record.search")}
+              isSelected={searching}
+              onChange={setSearching}
+            >
+              <Icon name="search" />
+            </ToggleButton>
+          ) : null}
+          {last > 0 && !past ? (
+            <Button
+              look="quiet"
+              small
+              aria-label={t("past.open")}
+              hint={t("past.openHint")}
+              onPress={() => lookBack(last)}
+            >
+              <Icon name="past" />
+            </Button>
+          ) : null}
+          {fold}
+        </>
+      }
+    >
+      {shown === "steps" ? <Steps searching={searching} /> : <RoundList />}
+      <SayLine />
+    </Section>
+  );
+}
+
+/** What happened last: the live view of an AI must not vanish with the list. */
+function Latest() {
+  const last = useProject(s => s.steps.at(-1));
+  return last ? (
+    <p className="record-last small" aria-live="polite">
+      {said(last.text)}
+    </p>
+  ) : null;
+}
+
+function Steps({ searching }: { searching: boolean }) {
   const t = useT();
   const steps = useProject(s => s.steps);
   const past = useProject(s => s.past);
   const words = useAi(s => s.said);
-  const [searching, setSearching] = useState(false);
   const [who, setWho] = useState<Who>("all");
   const [text, setText] = useState("");
   const [things, setThings] = useState<readonly string[]>([]);
@@ -33,8 +131,8 @@ export function RecordPanel() {
   const about = useAbout(things, steps.length);
   const list = useRef<HTMLOListElement>(null);
   const found = useMemo(
-    () => lines(steps, words, { who, text, about }, step => said(step.text)),
-    [steps, words, who, text, about],
+    () => lines(steps, words, searching ? { who, text, about } : EVERYTHING, step => said(step.text)),
+    [steps, words, searching, who, text, about],
   );
   const back = useMemo(() => takenBack(steps, past ?? undefined), [steps, past]);
   const shown = found.slice(-most);
@@ -49,37 +147,8 @@ export function RecordPanel() {
     if (!list.current || !row) return;
     list.current.scrollTop = row.offsetTop - list.current.offsetTop - list.current.clientHeight / 2;
   }, [past]);
-  const close = () => {
-    setSearching(false);
-    setWho("all");
-    setText("");
-    setThings([]);
-  };
   return (
-    <Section
-      title={t("record.title")}
-      grow={2}
-      help="record"
-      end={
-        steps.length > 0 ? (
-          <>
-            <ToggleButton
-              className="button quiet small"
-              aria-label={t("record.search")}
-              isSelected={searching}
-              onChange={on => (on ? setSearching(true) : close())}
-            >
-              <Icon name="search" />
-            </ToggleButton>
-            {past === null ? (
-              <Button look="quiet" small hint={t("past.openHint")} onPress={() => lookBack(steps.length)}>
-                {t("past.open")}
-              </Button>
-            ) : null}
-          </>
-        ) : undefined
-      }
-    >
+    <>
       {searching ? (
         <div className="record-search">
           <input
@@ -133,8 +202,7 @@ export function RecordPanel() {
           )}
         </ol>
       )}
-      <SayLine />
-    </Section>
+    </>
   );
 }
 
@@ -204,7 +272,7 @@ function SpokenRow({ words, later }: { words: Said; later: boolean }) {
   return (
     <li className="spoken" data-by={words.by} data-later={later || undefined}>
       {words.by === "user" ? <strong>{t("ai.you")}: </strong> : null}
-      {words.text}
+      {words.by === "ai" ? <Prose text={words.text} /> : words.text}
     </li>
   );
 }

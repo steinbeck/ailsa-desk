@@ -9,12 +9,25 @@ use crate::state::Transaction;
 use crate::text;
 use crate::text::Text;
 
-/// SMILES of a candidate that appears in a ranking of this project.
-fn known_candidate(tx: &Transaction<'_>, key: &str) -> Result<(Id, String)> {
+/// A candidate that appears in a ranking of this project.
+struct Candidate {
+    ranking: Id,
+    smiles: String,
+    /// `candidate 1 of 6 (1.9 ppm)`: its place at this moment, for the record. Few people read a SMILES.
+    called: Text,
+}
+
+fn known_candidate(tx: &Transaction<'_>, key: &str) -> Result<Candidate> {
     tx.all::<Ranking>()
         .into_iter()
         .rev()
-        .find_map(|k| k.best.iter().find(|c| c.key == key).map(|c| (k.id.clone(), c.smiles.clone())))
+        .find_map(|k| {
+            let c = k.best.iter().find(|c| c.key == key)?;
+            let called = text!(
+                "candidate {} of {} ({:.1} ppm)", "Kandidat {} von {} ({:.1} ppm)"; c.rank, k.total, c.mean_deviation
+            );
+            Some(Candidate { ranking: k.id.clone(), smiles: c.smiles.clone(), called })
+        })
         .ok_or_else(|| {
             Refusal::invalid(text!(
                 "No ranking of this project contains the candidate {}.",
@@ -33,19 +46,19 @@ pub fn judge(tx: &mut Transaction<'_>, cx: &Context<'_>, key: &str, verdict: Opt
         tx.remove(&known.id);
         return Ok(Done::new(text!("Took back the judgement on {}", "Urteil über {} zurückgenommen"; known.smiles)));
     };
-    let (_, smiles) = known_candidate(tx, key)?;
+    let Candidate { smiles, called, .. } = known_candidate(tx, key)?;
     let id = known.map_or_else(|| tx.new_id(Kind::Judgement), |j| j.id);
     tx.put(Judgement {
         id: id.clone(),
         key: key.to_owned(),
-        smiles: smiles.clone(),
+        smiles,
         verdict,
         reason: reason.trim().to_owned(),
         origin: cx.origin(),
     });
     let text = match verdict {
-        Verdict::Favoured => text!("Favoured {}", "{} bevorzugt"; smiles),
-        Verdict::Rejected => text!("Rejected {}", "{} verworfen"; smiles),
+        Verdict::Favoured => Text::new(format!("Favoured {}", called.en), format!("{} bevorzugt", called.de)),
+        Verdict::Rejected => Text::new(format!("Rejected {}", called.en), format!("{} verworfen", called.de)),
     };
     Ok(Done::with(text, vec![id]))
 }
@@ -73,10 +86,10 @@ pub fn declare(
     check_statements(tx, support)?;
     check_statements(tx, open)?;
     let needs_key = kind == ConclusionKind::Proposal;
-    let (ranking, smiles) = match key {
+    let (ranking, smiles, called) = match key {
         Some(key) => {
-            let (ranking, smiles) = known_candidate(tx, key)?;
-            (Some(ranking), Some(smiles))
+            let c = known_candidate(tx, key)?;
+            (Some(c.ranking), Some(c.smiles), Some(c.called))
         }
         None if needs_key => {
             return Err(Refusal::invalid(text!(
@@ -84,7 +97,7 @@ pub fn declare(
                 "Ein Vorschlag muss seinen Kandidaten nennen."
             )));
         }
-        None => (tx.all::<Ranking>().last().map(|k| k.id.clone()), None),
+        None => (tx.all::<Ranking>().last().map(|k| k.id.clone()), None, None),
     };
     if needs_key && support.iter().all(|s| s.refs.is_empty()) {
         return Err(Refusal::invalid(text!(
@@ -98,8 +111,8 @@ pub fn declare(
         tx.put(earlier);
     }
     let id = tx.new_id(Kind::Outcome);
-    let text = match (kind, &smiles) {
-        (ConclusionKind::Proposal, Some(s)) => text!("Proposed {}", "Vorschlag: {}"; s),
+    let text = match (kind, &called) {
+        (ConclusionKind::Proposal, Some(c)) => Text::new(format!("Proposed {}", c.en), format!("Vorschlag: {}", c.de)),
         (ConclusionKind::Undecided, _) => {
             text!("Undecided: several structures fit", "Unentschieden: mehrere Strukturen passen")
         }

@@ -4,6 +4,7 @@ pub(crate) mod atoms;
 mod conclude;
 mod links;
 mod misc;
+pub(crate) mod rounds;
 mod rules;
 mod search;
 mod signals;
@@ -113,6 +114,7 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::AtomsSet { atom, shift, hydrogens, hybrid, charge, valence, proton_shifts } => {
             atoms::set(tx, cx, atom, *shift, hydrogens, hybrid, *charge, *valence, proton_shifts)
         }
+        Command::AtomsName { atom, label } => atoms::name(tx, atom, label),
         Command::AtomsRenumber {} => atoms::renumber(tx),
         Command::AtomsSetEquivalents { atom, count } => atoms::set_equivalents(tx, cx, atom, *count),
         Command::AtomsRemove { atoms } => atoms::remove(tx, atoms),
@@ -173,6 +175,11 @@ pub(crate) fn labels(tx: &Transaction<'_>, ids: &[Id]) -> Text {
     let names: Vec<String> =
         ids.iter().map(|id| tx.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone())).collect();
     list(&names)
+}
+
+/// `1 peak`, `3 peaks`.
+pub(crate) fn counted(n: usize, one: &str, more: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { more })
 }
 
 pub(crate) fn list(names: &[String]) -> Text {

@@ -13,7 +13,12 @@ const mac = process.platform === "darwin";
 /** The example as the folder a spectrometer leaves behind, at a place with a space and an umlaut in its name. */
 function unpacked(python, archive) {
   const folder = mkdtempSync(join(tmpdir(), "Meßdaten 1 "));
-  execFileSync(python, ["-c", "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])", archive, folder]);
+  execFileSync(python, [
+    "-c",
+    "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])",
+    archive,
+    folder,
+  ]);
   return folder;
 }
 
@@ -46,23 +51,39 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
     // Letters: Windows and Linux open menus with Alt and the underlined letter.
     if (mac) await desk("menu", child.pid, "View", "Show Correlations", picture("menu"));
     else await desk("menu", child.pid, "v", "c", picture("menu"));
-    await until("the correlations", async () => (await page.getByRole("tab", { selected: true }).textContent()) === "Correlations");
+    await until(
+      "the correlations",
+      async () => (await page.getByRole("tab", { selected: true }).textContent()) === "Correlations",
+    );
   });
 
+  if (mac)
+    await step("the system adds no entry to our menu that is there already", async () => {
+      const names = (await desk("entries", child.pid, "View"))
+        .split("\n")
+        .map(name => name.trim())
+        .filter(name => name && name !== "missing value");
+      assert.ok(names.includes("Show Correlations"), names.join(", "));
+      assert.equal(names.filter(name => /full screen/i.test(name)).length, 1, names.join(", "));
+      assert.equal(new Set(names).size, names.length, names.join(", "));
+      return `${names.length} entries`;
+    });
+
   await step("undo from the keyboard reaches the core", async () => {
+    await page.getByRole("tab", { name: "Spectra" }).click();
+    await until("six spectra", async () => (await spectra()) === 6);
     await desk("front", child.pid);
     await desk("keys", "mod+z");
-    await until("no spectra", async () => (await page.locator(".record li, .steps li").count()) >= 0 && (await spectra()) === 0);
+    await until("no spectra", async () => (await spectra()) === 0);
     await desk("keys", "mod+shift+z");
-    await until("the spectra again", async () => {
-      await page.getByRole("tab", { name: "Spectra" }).click();
-      return (await spectra()) === 6;
-    });
+    await until("the spectra again", async () => (await spectra()) === 6);
   });
 
   await step("a folder dropped on the window is read", async () => {
     const [width, height] = JSON.parse(await desk("size"));
-    const source = spawn(python, [join(import.meta.dirname, "..", "lib", "desk.py"), "source", data, "20"], { stdio: "inherit" });
+    const source = spawn(python, [join(import.meta.dirname, "..", "lib", "desk.py"), "source", data, "20"], {
+      stdio: "inherit",
+    });
     try {
       await sleep(3000);
       await desk("drag", 75, 90, width * 0.5, height * 0.5);

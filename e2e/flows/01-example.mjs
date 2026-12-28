@@ -26,6 +26,9 @@ async function choose(page, name) {
 
 /** Largest distance in pixels between the lines of the 13C spectrum and where the axis says they belong. */
 async function carbonLines(page, shifts) {
+  // Off the plot, or the line of the crosshair is taken for a signal.
+  await page.mouse.move(5, 5);
+  await sleep(200);
   const plot = await readPlot(page);
   const picture = await Picture.of(page);
   const background = picture.background(plot.area);
@@ -43,7 +46,10 @@ async function carbonLines(page, shifts) {
   // The shifts were read by hand from a spectrum referenced a little differently (about 0.1 ppm). Seen from afar that is less
   // than a pixel, from close by it is several.
   const allowed = 1 + 0.15 / plot.x.perPixel;
-  assert.ok(worst <= allowed, `a line is ${worst.toFixed(2)} px away from its place, allowed are ${allowed.toFixed(1)}`);
+  assert.ok(
+    worst <= allowed,
+    `a line is ${worst.toFixed(2)} px away from its place, allowed are ${allowed.toFixed(1)}`,
+  );
   assert.ok(alone.length > 0, "no line stands alone");
   return `${alone.length} lines, at most ${worst.toFixed(2)} px off, ${plot.x.perPixel.toFixed(3)} ppm per pixel, allowed ${allowed.toFixed(1)} px`;
 }
@@ -73,7 +79,11 @@ export default async function flow({ start, step, shot }) {
       const picture = await Picture.of(page);
       const marks = picture.marks(plot.area, picture.background(plot.area)).length;
       await shot(page, name);
-      assert.equal(await page.locator(".plot .attention, .plot-frame .attention").count(), 0, "the app reports a problem");
+      assert.equal(
+        await page.locator(".plot .attention, .plot-frame .attention").count(),
+        0,
+        "the app reports a problem",
+      );
       assert.ok(marks > 300, `only ${marks} pixels with ink`);
       return `${marks} pixels with ink`;
     });
@@ -116,7 +126,10 @@ export default async function flow({ start, step, shot }) {
     await page.keyboard.up("ControlOrMeta");
     await sleep(700);
     const wheel = await readPlot(page);
-    assert.ok(wheel.x.perPixel < before.x.perPixel / 3, `only ${(before.x.perPixel / wheel.x.perPixel).toFixed(1)}-fold`);
+    assert.ok(
+      wheel.x.perPixel < before.x.perPixel / 3,
+      `only ${(before.x.perPixel / wheel.x.perPixel).toFixed(1)}-fold`,
+    );
     const moved = wheel.x.at(under) - at[0];
     assert.ok(Math.abs(moved) < 1.5, `the point under the pointer moved by ${moved.toFixed(1)} px`);
     await carbonLines(page, [142.8]);
@@ -130,7 +143,10 @@ export default async function flow({ start, step, shot }) {
     await page.mouse.move(all.x.at(10), y + 60, { steps: 12 });
     await page.mouse.up();
     await sleep(700);
-    const said = await carbonLines(page, CARBONS.filter(c => c < 42));
+    const said = await carbonLines(
+      page,
+      CARBONS.filter(c => c < 42),
+    );
     await shot(page, "frame-zoom");
     return said;
   });
@@ -140,7 +156,10 @@ export default async function flow({ start, step, shot }) {
     assert.equal(how, 0);
     assert.match(app.log(), /ends\s*$/);
     assert.deepEqual(app.problems, []);
-    const complaints = app.log().split("\n").filter(l => /page:|page gone|core lost|refused/.test(l));
+    const complaints = app
+      .log()
+      .split("\n")
+      .filter(l => /page:|page gone|core lost|refused|unexpected/.test(l));
     assert.deepEqual(complaints, []);
   });
 }

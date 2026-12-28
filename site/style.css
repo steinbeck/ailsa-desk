@@ -375,8 +375,10 @@ td {
   vertical-align: top;
 }
 th {
-  border-bottom-color: var(--rule-strong);
   font-weight: 600;
+}
+thead > tr > * {
+  border-bottom-color: var(--rule-strong);
 }
 td code {
   overflow-wrap: normal;
@@ -420,6 +422,11 @@ blockquote {
   }
 }
 @media (forced-colors: active) {
+  .button.primary {
+    forced-color-adjust: none;
+    background: LinkText;
+    color: Canvas;
+  }
   .signs svg {
     stroke: CanvasText;
   }
