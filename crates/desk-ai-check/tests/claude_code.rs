@@ -343,3 +343,34 @@ fn a_run_continues_its_conversation_or_tells_it_again() {
     let session = Past::read(third.stage.lines.lock().unwrap().iter().map(String::as_str)).session;
     assert!(session.is_some_and(|s| s != id));
 }
+
+fn is_alive(process: u64) -> bool {
+    let (program, arguments) = if cfg!(windows) {
+        ("tasklist", vec!["/NH".to_owned(), "/FI".to_owned(), format!("PID eq {process}")])
+    } else {
+        ("ps", vec!["-o".to_owned(), "pid=,stat=".to_owned(), "-p".to_owned(), process.to_string()])
+    };
+    let output = std::process::Command::new(program).args(arguments).output().unwrap();
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    // A process that is dead but not yet collected by its parent is dead enough.
+    text.contains(&process.to_string()) && !text.contains('Z')
+}
+
+#[test]
+fn a_program_that_does_not_listen_is_ended_with_everything_it_started() {
+    let play = Play::turns(&json!([[{ "text": "Let me think." }, { "deaf": true }]]));
+    let run = play.stage.start(play.provider.clone(), plan(MODEL));
+    play.stage.wait_until("text", |e| e.iter().any(|e| matches!(e, RunEvent::Text { .. })));
+    let log = play.log();
+    let processes: Vec<u64> = log
+        .iter()
+        .find_map(|l| l["processes"].as_array())
+        .map(|p| p.iter().filter_map(Value::as_u64).collect())
+        .unwrap();
+    assert!(processes.iter().all(|p| is_alive(*p)), "the test can see them: {processes:?}");
+    run.stop();
+    assert_eq!(run.wait(LONG), Some(StopCause::Stopped));
+    std::thread::sleep(Duration::from_millis(500));
+    let left: Vec<&u64> = processes.iter().filter(|p| is_alive(**p)).collect();
+    assert!(left.is_empty(), "still there: {left:?} of {processes:?}");
+}
