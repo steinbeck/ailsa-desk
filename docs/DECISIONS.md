@@ -212,11 +212,11 @@ but the next project may be confidential, and the program sends what it reads to
 **D-43 The reviewer does not see why an AI made an entry.** It sees who made it and what people wrote. *Why:* reasons lead along
 the same path; what can be checked is in the data.
 
-**D-44 A person is asked about a change, not about a command.** The question names the signal by its shifts, what it is now, what it
+**D-86 A person is asked about a change, not about a command.** The question names the signal by its shifts, what it is now, what it
 would be, and the reason of the AI, in the language of the window; the core works this out from the change it refused. *Why:*
 "The user decided this. May I change it?" can only be answered by somebody who looks up what `l38` is.
 
-**D-45 One count for the limit and the display, and a limit that can be reached.** Counted are tokens read anew or written. Where
+**D-87 One count for the limit and the display, and a limit that can be reached.** Counted are tokens read anew or written. Where
 no answer has a known price, a run stops after 1,000,000 tokens unless somebody says otherwise, because a limit in dollars
 would never be reached. Free is only what runs in Ollama, LM Studio or vLLM on this computer. *Rejected:* treating every local
 address as free; a gateway to a paid service has one too.

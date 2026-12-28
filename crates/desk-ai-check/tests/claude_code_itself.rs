@@ -161,9 +161,10 @@ fn only_our_tools_and_words_reach_the_model() {
 /// Claude Code keeps copies of pictures beside its transcripts and could tell the model where. Such a path contains the name
 /// of the account on this computer.
 #[test]
+#[cfg_attr(not(claude_code_is_here), ignore = "skipped: Claude Code is not installed")]
 fn no_place_on_this_computer_reaches_the_model_and_nothing_is_kept() {
     let script = vec![call("mcp__ailsa__view_picture", "{}"), Reply::Text("I see.")];
-    let Some(real) = Real::with_key(Options::default(), script) else { return };
+    let real = Real::with_key(Options::default(), script);
     assert_eq!(real.stage.play(real.provider.clone(), plan(MODEL)), StopCause::Finished);
     let mut kept = Vec::new();
     let mut open = vec![real.folder.path().join("config")];
