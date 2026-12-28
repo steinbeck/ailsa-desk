@@ -316,12 +316,10 @@ impl Tools for Tied {
 
 /// Puts the wish of an AI to change what a person decided to that person.
 fn ask_person() -> AskPerson {
-    Arc::new(|command: &Command, text: &Text, call: &Call| {
-        match call.wish(Wish { command: command.clone(), text: text.clone() }) {
-            Some(Verdict::Agreed) => Answer::Yes,
-            Some(Verdict::Declined(remark)) => Answer::No(remark),
-            None => Answer::Nobody,
-        }
+    Arc::new(|wish: Wish, call: &Call| match call.wish(wish) {
+        Some(Verdict::Agreed) => Answer::Yes,
+        Some(Verdict::Declined(remark)) => Answer::No(remark),
+        None => Answer::Nobody,
     })
 }
 
@@ -525,11 +523,7 @@ impl App {
     ) -> Result<Id, Refusal> {
         let Strategy { version, text } = strategy;
         let usual = self.settings.now().ai.limits;
-        let limits = limits.unwrap_or(Limits {
-            // Where the price is unknown, a limit on money would only keep the run from starting.
-            usd: usual.usd.filter(|_| ready.provider.knows_price(&ready.model)),
-            ..usual
-        });
+        let limits = limits.unwrap_or_else(|| ready.service.limits(&ready.model, usual));
         limits.check()?;
         let to = ready.to.clone();
         let mut going = None;
@@ -618,6 +612,18 @@ impl App {
             tokens: before.limit_tokens,
         });
         limits.check()?;
+        let used = &before.usage;
+        let over = limits.tokens.is_some_and(|most| used.counted() >= most)
+            || limits.usd.is_some_and(|most| used.cost_usd.is_some_and(|usd| usd >= most));
+        if over {
+            return Err(Refusal {
+                code: "limit".into(),
+                text: text!(
+                    "The limit of this run is used up. Raise it to go on.",
+                    "Die Grenze dieses Laufs ist verbraucht. Bitte erhöhe sie, um weiterzumachen."
+                ),
+            });
+        }
         let to = ready.to.clone();
         let mut found = None;
         self.change(|desk| {

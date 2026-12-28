@@ -4,10 +4,12 @@ import { ToggleButton } from "react-aria-components";
 import { decide, follow, goOn, handBack, isLive, pause, resume, say, stop, takeOver, useAi, useRun } from "../core/ai";
 import { useProject } from "../core/project";
 import type { AiRun } from "../generated/AiRun";
+import type { Wish } from "../generated/Wish";
 import { type Key, said, tr, useT } from "../i18n";
 import { texts } from "../i18n/texts";
 import { Button } from "../parts";
 import { Icon } from "../parts/icons";
+import { Cost, RaiseLimit } from "./Limit";
 import "./ai.css";
 
 function doing(tool: string): string {
@@ -34,7 +36,10 @@ function explained(run: AiRun): string | null {
           })
         : null;
     case "refused":
-      return state.explanation;
+      // Projects of earlier versions kept only the word of the service.
+      return said(state.text) || state.explanation;
+    case "limit_reached":
+      return tr("ai.limit_reachedText");
     case "not_ready":
     case "failed":
       return said(state.text);
@@ -61,7 +66,9 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
   const state = run.state.state;
   const latest = words.findLast(w => w.by === "ai")?.text ?? "";
   const live = isLive(run);
+  const [limiting, setLimiting] = useState(false);
   if (run.state.state === "asking") return <Question run={run} />;
+  const why = explained(run);
   const busy = retrying ? t("ai.waiting") : tool ? doing(tool) : thought ? t("ai.thinking") : "";
   return (
     <section className="ai-bar" data-state={state} aria-label={t("ai.running")}>
@@ -74,9 +81,18 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
           </strong>
           {state === "running" && busy ? <span className="soft small">{busy}</span> : null}
         </p>
-        <p className="ai-latest">{explained(run) ?? lastWords(latest)}</p>
+        {live && limiting ? (
+          <RaiseLimit key={run.id} run={run} done={() => setLimiting(false)} />
+        ) : (
+          <p className={why ? undefined : "ai-latest"}>{why ?? lastWords(latest)}</p>
+        )}
       </div>
       <Cost run={run} />
+      {live ? (
+        <Button small look="quiet" aria-expanded={limiting} onPress={() => setLimiting(!limiting)}>
+          {t("ai.changeLimit")}
+        </Button>
+      ) : null}
       <span className="guide-actions">
         {state === "running" ? (
           <>
@@ -107,7 +123,8 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
           </Button>
         ) : (
           <>
-            {state !== "finished" ? (
+            {state === "limit_reached" ? <RaiseLimit key={run.id} run={run} /> : null}
+            {state !== "finished" && state !== "limit_reached" ? (
               <Button small onPress={() => void resume(run.id)}>
                 {t("ai.goOn")}
               </Button>
@@ -122,27 +139,32 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
   );
 }
 
-function Cost({ run }: { run: AiRun }) {
+/** What would change of a person's decisions, why, and what they had decided. */
+function WishText({ wish }: { wish: Wish }) {
   const t = useT();
-  const latest = useAi(a => a.usage);
-  const usage = latest ?? run.usage;
-  const usd = usage.cost_usd?.toFixed(2);
-  const tokens = usage.input_tokens + usage.output_tokens + usage.cache_read_tokens + usage.cache_write_tokens;
-  if (tokens === 0) return null;
-  if (usage.basis === "billed" && usd) {
-    return (
-      <span className="ai-cost small soft" title={t("ai.costBilled", { usd })}>
-        {t("ai.cost", { usd })}
-      </span>
-    );
-  }
+  const step = useProject(s => s.steps.find(x => x.step === wish.step));
   return (
-    <span
-      className="ai-cost small soft"
-      title={usage.basis === "list_price" && usd ? t("ai.costPlan", { usd }) : t("ai.tokensHint")}
-    >
-      {t("ai.tokens", { n: Math.max(1, Math.round(tokens / 1000)) })}
-    </span>
+    <>
+      {wish.changes.length === 0 ? <p>{said(wish.text)}</p> : null}
+      <ul className="ai-changes">
+        {wish.changes.map((c, i) => (
+          <li key={i}>
+            {said(c.what)}: <del>{said(c.before)}</del> <span aria-hidden="true">→</span>{" "}
+            <span className="visually-hidden">{t("ai.becomes")}</span> <ins>{said(c.after)}</ins>
+          </li>
+        ))}
+        {wish.more > 0 ? <li>{t("ai.moreChanges", { n: wish.more })}</li> : null}
+      </ul>
+      <p>
+        <span className="soft">{t("ai.why")}</span> {wish.why || t("ai.noReason")}
+      </p>
+      {step ? (
+        <p className="small soft">
+          {t("ai.yourDecision", { n: step.step })}
+          {step.why ? ` ${t("ai.yourReason", { why: step.why })}` : ""}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -161,9 +183,9 @@ function Question({ run }: { run: AiRun }) {
       <span className="ai-mark" aria-hidden="true" />
       <div className="ai-words" role="alert">
         <p className="ai-head">
-          <strong>{t("ai.asking")}</strong>
+          <strong>{t(wants ? "ai.wants" : "ai.asking")}</strong>
         </p>
-        <p>{run.state.question}</p>
+        {wants ? <WishText wish={wants} /> : <p>{run.state.question}</p>}
       </div>
       <input
         className="ai-answer"

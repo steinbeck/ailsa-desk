@@ -1,40 +1,11 @@
 // Development only: a small real run through the whole core with the Claude Code installed here, on made-up data (ethanol,
 // entered by hand): once at work, once as a reviewer. Uses the account of whoever starts it.
 //   node dev/ai-live.mjs <port of the bridge> [model]
-import { WebSocket } from "ws";
+import { connect } from "./live.mjs";
 
 const [port = "5198", model = "claude-haiku-5-5"] = process.argv.slice(2);
-const socket = new WebSocket(`ws://127.0.0.1:${port}`);
-const waiting = new Map();
-let next = 1;
-let ended = () => undefined;
-socket.on("message", data => {
-  if (data[0] !== 0) return;
-  const message = JSON.parse(data.subarray(1).toString());
-  if (message.id !== undefined) {
-    const { fine, problem } = waiting.get(message.id);
-    if (message.error) problem(new Error(`${message.error.code}: ${message.error.text.en}`));
-    else fine(message.result);
-  } else if (message.event === "ai") {
-    const { is, ...rest } = message.news;
-    if (is === "call") console.log("  call", rest.tool, JSON.stringify(rest.input).slice(0, 200));
-    if (is === "state") console.log("  state", JSON.stringify(rest.state));
-    if (is === "notice" || is === "retrying") console.log(" ", is, JSON.stringify(rest));
-    if (is === "state" && !["running", "asking", "paused", "taken_over"].includes(rest.state.state)) ended();
-  }
-});
-await new Promise(open => socket.on("open", open));
-const request = (method, params = {}) =>
-  new Promise((fine, problem) => {
-    const id = next++;
-    waiting.set(id, { fine, problem });
-    socket.send(Buffer.concat([Buffer.from([0]), Buffer.from(JSON.stringify({ id, method, params }))]));
-  });
-const run = (cmd, args) => request("run", { command: { cmd, args } });
-const end = () =>
-  new Promise(done => {
-    ended = done;
-  });
+const core = await connect(port);
+const { request, run, end } = core;
 const atom = (element, shift, hydrogens, hybrid = ["sp3"]) =>
   run("atoms.add", { element, shift, hydrogens, hybrid, proton_shifts: [], peak: null });
 
@@ -71,4 +42,4 @@ for (const id of [first.run, second.run]) {
   const lines = await request("ai.transcript", { run: id });
   for (const l of lines.filter(l => l.line === "text")) console.log(id, l.text);
 }
-socket.close();
+core.close();
