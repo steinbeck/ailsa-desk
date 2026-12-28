@@ -773,13 +773,25 @@ impl<'a> Reader<'a> {
     fn indirect_axis(&mut self, rows: usize, positions: &[f64], unit: Option<String>) -> Result<Axis> {
         let symbols = ["F1", "T1"];
         let (first, last) = (self.entry_number("FIRST", &symbols), self.entry_number("LAST", &symbols));
-        // The pages say where the rows lie, also in a file cut down to a part of them.
         let ends = positions.first().zip(positions.last()).filter(|(a, b)| a != b && positions.len() == rows);
-        let grid = match (ends, first, last) {
-            (Some((a, b)), ..) => Grid { size: rows, first: *a, step: (b - a) / (rows - 1).max(1) as f64 },
-            (None, Some(a), Some(b)) if a != b => {
-                Grid { size: rows, first: a, step: (b - a) / (rows - 1).max(1) as f64 }
+        let complete = self.entry_number("VARDIM", &symbols).and_then(whole).filter(|n| *n > 1);
+        // The header is right where it contradicts the pages: some versions of MestReNova label the rows of
+        // phase-sensitive spectra with twice the distance. (Seen in data of three laboratories; the carbon spectra of the
+        // same samples decide.) The pages say where the rows lie only in a file cut down to a part of them.
+        let grid = match (first.zip(last).filter(|(a, b)| a != b), complete, ends) {
+            (Some((a, b)), Some(n), ends) => {
+                let step = (b - a) / (n - 1) as f64;
+                let by_pages = ends.map_or(step, |(a, b)| (b - a) / (rows - 1).max(1) as f64);
+                if (by_pages / step - 1.0).abs() > 0.01 {
+                    self.remarks.push(
+                        "the positions written at the rows contradict the header of the file; those of the header were used".to_owned(),
+                    );
+                }
+                let start = ends.filter(|_| rows != n).map_or(a, |(first_row, _)| *first_row);
+                Grid { size: rows, first: start, step }
             }
+            (_, _, Some((a, b))) => Grid { size: rows, first: *a, step: (b - a) / (rows - 1).max(1) as f64 },
+            (Some((a, b)), None, None) => Grid { size: rows, first: a, step: (b - a) / (rows - 1).max(1) as f64 },
             _ => {
                 self.remarks.push("the axis of the indirect dimension is not stated; it counts rows".to_owned());
                 let domain = if self.spectrum.is_fid { Domain::Time } else { Domain::Frequency };
