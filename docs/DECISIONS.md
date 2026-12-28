@@ -139,6 +139,13 @@ excludes the right structure for good, while a held one only leaves more candida
 six correlations over four bonds and three of 33 ordinary ones. One data set; to be checked on the development sets. *Checked on
 2026-12-28:* 40 % stays for CH3; sp2 CH now 30 %, other CH and CH2 25 % (`docs/dev/proposals.md`).
 
+**D-84 The solvent: first the person, then the lines, then the file.** What a person or an AI enters for the sample counts for all spectra.
+Otherwise a 13C spectrum decides by number and spacing of its lines, and only then what the file of the spectrum says. *Why:* parameter
+files keep the solvent of an earlier measurement. In the published APT of anethole the file says D2O and the lines say CDCl3; the three lines
+at 77 ppm became three carbons, and two real ones were dropped, even after the solvent had been entered. *Evidence:*
+`crates/desk-app/tests/published.rs`. *Limits:* the septet or triplet of a solvent nobody named is looked for within 1.5 ppm of its usual
+place; a 1H spectrum has no pattern to go by and follows its file.
+
 **D-26 A person's own idea can be tested.** The expert draws or pastes a structure and learns whether it is among the candidates
 and, if not, which entries exclude it. *Why:* missing from the first plan; it is the question experts ask first and the best
 protection against an error of the app.

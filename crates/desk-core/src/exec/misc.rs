@@ -78,6 +78,7 @@ pub fn sample_set(
     if let Some(solvent) = solvent {
         let solvent = solvent.trim();
         sample.solvent = (!solvent.is_empty()).then(|| solvent.to_owned());
+        sample.solvent_origin = sample.solvent.as_ref().map(|_| cx.origin());
         said.push(text!("solvent {}", "Lösungsmittel {}"; solvent));
     }
     if let Some(mass) = exact_mass {

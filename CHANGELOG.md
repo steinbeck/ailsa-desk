@@ -9,6 +9,9 @@ readable.
 ### Fixed
 
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- The solvent you enter now counts, even if the file of a spectrum names another one. If nobody enters it, the lines of the 13C spectrum
+  decide before the file. Lines of the solvent no longer become carbons in such cases.
+- The basis of a proposed atom names the direction a line of a DEPT or APT has in the picture ("points up in APT, like CH and CH3").
 
 ## [0.1.0] - not yet released
 

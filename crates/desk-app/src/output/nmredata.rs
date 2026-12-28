@@ -346,7 +346,10 @@ pub fn take_in(tx: &mut Transaction<'_>, record: &Record) -> Result<Vec<Id>, Ref
         sample.formula = formula_of(&heavy);
         sample.formula_origin = Some(origin());
     }
-    sample.solvent = sample.solvent.or_else(|| record.solvent.clone());
+    if let (None, Some(solvent)) = (&sample.solvent, &record.solvent) {
+        sample.solvent = Some(solvent.clone());
+        sample.solvent_origin = Some(origin());
+    }
     tx.put(sample);
     Ok(created)
 }

@@ -412,6 +412,7 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 let mut sample = tx.get::<Sample>(&"sample".into()).cloned().unwrap_or_else(|| tx.base().sample());
                 if sample.solvent.is_none() {
                     sample.solvent = Some(solvent);
+                    sample.solvent_origin = Some(Origin::computed("reader", ""));
                     tx.put(sample);
                 }
             }

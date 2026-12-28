@@ -21,7 +21,7 @@ pub enum Hybrid {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 pub struct Choice<T> {
     pub allowed: Vec<T>,
-    /// Why these and no others: `negative in DEPT-135`.
+    /// Why these and no others: `points down in DEPT-135, like CH2`.
     pub basis: Text,
     pub origin: Origin,
 }

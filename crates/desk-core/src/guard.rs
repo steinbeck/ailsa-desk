@@ -31,6 +31,7 @@ const DESCRIBING: &[&str] = &[
     "kind_origin",
     "kind_basis",
     "formula_origin",
+    "solvent_origin",
     "reference_basis",
     "height",
     "snr",

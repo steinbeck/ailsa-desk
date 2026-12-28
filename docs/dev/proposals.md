@@ -29,8 +29,11 @@ Before that the spectra are brought together (`evidence.rs`):
   dimension is a quarter turn off is taken last.
 - **Shifted axes.** The offset of DEPT, HSQC and HMBC against the 13C spectrum, and of 1D against 2D proton shifts, is found by letting many
   signals vote and applied only if most of them agree. The shift of an atom is always that of the 13C spectrum.
-- **Signs.** DEPT, APT and edited HSQC turned over as a whole are read the other way if that agrees better with the shifts.
-- **Solvents** are recognised by number and spacing of their lines, also on an axis that is off by up to 4 ppm.
+- **Signs.** DEPT, APT and edited HSQC turned over as a whole are read the other way if that agrees better with the shifts. The basis of an atom
+  names the direction the line has in the picture and which carbons point that way there.
+- **Solvents:** the one a person entered counts, otherwise the one whose multiplet the 13C spectrum shows, otherwise that of the file. The lines
+  are recognised by number and spacing, also on an axis that is off by up to 4 ppm. Integrals beside the solvent line in the 1H spectrum are
+  not used.
 - **Cross-peaks with a doubt** (edge, streak of noise, no 1H signal there, far below another in the same column or row) count little.
 - **Two equal halves:** half as many signals as carbons and half the hydrogens.
 - **Two carbons at one place** with one proton signal each become two atoms that are not equivalent.
@@ -100,6 +103,10 @@ from 8 to 8: what still fails there is something the development half does not s
 result.** Whether the right structure satisfies all entries is decided by the exact check of the core (`exact.py`). The other counts depend on an
 assignment made by `judge.py`; where the source gives none, a correlation may be counted as too long although it is right, or the other
 way round. A first version of this page took the last row but one from `judge.py` too, which was wrong for three of the 34 cases.
+
+Two more sets have published assignments, both with an APT instead of 13C and DEPT: anethole and galanthamine (nmrXiv P22). All carbons are
+found with the published number of hydrogens, none is open, whether or not the solvent is entered (`crates/desk-app/tests/published.rs`; it needs
+the public test data and is skipped without them).
 
 ## Known gaps
 

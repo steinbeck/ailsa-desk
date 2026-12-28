@@ -4,7 +4,7 @@ use crate::app::App;
 use crate::measure;
 use crate::spectra::Loaded;
 use desk_core::exec::Refusal;
-use desk_core::model::{Peak, PeakRole, Range, Spectrum, SpectrumKind};
+use desk_core::model::{Id, Peak, PeakRole, Range, Spectrum, SpectrumKind};
 use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
@@ -103,6 +103,9 @@ pub struct Evidence {
     /// How far the solvent lies from its usual place in the 13C spectrum. The shifts are not changed, but what is usual at a shift is
     /// looked up at the corrected one.
     pub axis_error: f64,
+    /// Lines called signals that are those of the solvent, with the reason: it was named after the search for signals.
+    #[serde(skip)]
+    pub of_solvent: Vec<(Id, Text)>,
 }
 
 fn contrast(loaded: &Loaded) -> f64 {
@@ -576,9 +579,28 @@ pub fn gather(
     hydrogens: u32,
 ) -> Result<(Evidence, Option<Seen>), Refusal> {
     let is_apt = carbon.spectrum.kind == SpectrumKind::Apt;
+    let lines: Vec<(f64, f64)> = state
+        .all::<Peak>()
+        .filter(|p| p.spectrum == carbon.spectrum.id)
+        .filter_map(|p| Some((*p.at.first()?, p.height.abs())))
+        .collect();
+    let mhz = carbon.loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(0.0);
+    let sample = state.sample();
+    let known = crate::solvents::of(&sample, carbon.spectrum.solvent.as_deref(), Some((&lines, mhz)));
+    // The solvent may have been named after the search for signals. What a person said of a line stays.
+    let late = |p: &&Peak| {
+        let mark = p.at.first().and_then(|ppm| known.mark(Some("13C"), *ppm));
+        mark.filter(|_| !p.origin.is_decision()).map(|(_, why)| (p.id.clone(), why))
+    };
+    let of_solvent: Vec<(Id, Text)> = state
+        .all::<Peak>()
+        .filter(|p| p.spectrum == carbon.spectrum.id && p.role == PeakRole::Signal)
+        .filter_map(|p| late(&p))
+        .collect();
     let mut signals: Vec<Signal> = state
         .all::<Peak>()
         .filter(|p| p.spectrum == carbon.spectrum.id && p.role == PeakRole::Signal)
+        .filter(|p| !of_solvent.iter().any(|(id, _)| *id == p.id))
         .filter_map(|p| {
             let ppm = *p.at.first()?;
             Some(Signal {
@@ -596,21 +618,15 @@ pub fn gather(
         })
         .collect();
     signals.sort_by(|a, b| b.ppm.total_cmp(&a.ppm));
-    let solvent = carbon.spectrum.solvent.clone().or_else(|| state.sample().solvent);
-    let lines: Vec<(f64, f64)> = state
-        .all::<Peak>()
-        .filter(|p| p.spectrum == carbon.spectrum.id)
-        .filter_map(|p| Some((*p.at.first()?, p.height.abs())))
-        .collect();
-    let mhz = carbon.loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(0.0);
-    let axis_error =
-        crate::solvents::multiplets(solvent.as_deref(), &lines, mhz).first().map_or(0.0, |m| m.middle - m.usual);
+    let axis_error = known.multiplets.first().map_or(0.0, |m| m.middle - m.usual);
+    let solvent = known.name;
     let one = best(app, state, &[SpectrumKind::Proton]);
+    let proton_solvent =
+        one.as_ref().and_then(|p| crate::solvents::of(&sample, p.spectrum.solvent.as_deref(), None).name);
     let ranges = match &one {
         Some(proton) => {
-            let solvent = proton.spectrum.solvent.clone().or_else(|| state.sample().solvent);
             let found =
-                measure::stretches(&proton.spectrum, &proton.loaded, solvent.as_deref(), 12.0, Some(hydrogens))?;
+                measure::stretches(&proton.spectrum, &proton.loaded, proton_solvent.as_deref(), 12.0, Some(hydrogens))?;
             let mhz = proton.loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(400.0);
             whole_multiplets(found, 8.0 / mhz)
         }
@@ -687,6 +703,12 @@ pub fn gather(
                     (n > 0).then(|| Member { signal: i, shifts: count(n), of: count(here.len()), main, maybe })
                 })
                 .collect();
+            // Beside the line of the solvent an integral holds too much, or too little where that was left out.
+            let spoilt = (0..=20).any(|k| {
+                let ppm = r.to - 0.01 + (r.from - r.to + 0.02) * f64::from(k) / 20.0;
+                crate::solvents::solvent_signal(proton_solvent.as_deref(), Some("1H"), ppm).is_some()
+            });
+            (!spoilt).then_some(())?;
             Some(Stretch { from: r.from, to: r.to, area: r.protons?, members })
         })
         .collect();
@@ -704,6 +726,7 @@ pub fn gather(
         hsqc: hsqc.as_ref().map(|s| s.spectrum.label.clone()),
         offsets,
         axis_error,
+        of_solvent,
     };
     Ok((evidence, hsqc))
 }
