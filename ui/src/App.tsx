@@ -9,6 +9,7 @@ import { dismiss, useNotice } from "./core/notice";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
 import { goTo, useStage, type View } from "./core/stage";
+import { shell } from "./core/transport";
 import { said, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
 import { Guide } from "./panels/Guide";
@@ -32,6 +33,11 @@ export function App() {
       <main className="start">
         <h1>{t("lost.title")}</h1>
         <p>{t("lost.text")}</p>
+        {shell.again ? (
+          <Button look="primary" onPress={() => shell.again?.()}>
+            {t("lost.again")}
+          </Button>
+        ) : null}
       </main>
     );
   }

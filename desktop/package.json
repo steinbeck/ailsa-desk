@@ -1,0 +1,27 @@
+{
+  "name": "ailsa-desk",
+  "productName": "Ailsa-Desk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Structure elucidation from NMR data",
+  "author": "The Ailsa-Desk contributors <noreply@github.com>",
+  "homepage": "https://github.com/steinbeck/ailsa-desk",
+  "license": "MIT",
+  "type": "module",
+  "main": "out/main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit && biome check .",
+    "test": "node --test 'test/*.test.ts'",
+    "start": "node build.mjs && electron .",
+    "pack": "node build.mjs && electron-builder --config electron-builder.mjs --publish never"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "^24",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.28",
+    "typescript": "7.1.2"
+  }
+}

@@ -22,12 +22,16 @@ export interface Shell {
   send(frame: Uint8Array): void;
   onFrame(listener: (frame: Uint8Array) => void): void;
   onClosed(listener: () => void): void;
+  /** Starts page and core anew after the core has ended. */
+  again?(): void;
   /** Native dialogs; an empty list or null if cancelled. */
   pickData(folders: boolean): Promise<string[]>;
   pickProject(): Promise<string | null>;
   saveAs(suggested: string, extensions: string[]): Promise<string | null>;
   /** Path of something dropped on the window. */
   pathOf(file: File): string;
+  /** Files and folders handed over from outside: double click, "Open with", dropped on the icon of the app. */
+  onOpen?(listener: (paths: string[]) => void): void;
   onMenu(listener: (id: string) => void): void;
   setMenu(menu: MenuModel): void;
   openExternal(url: string): void;

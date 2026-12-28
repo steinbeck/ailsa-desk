@@ -1,0 +1,275 @@
+/** Ailsa-Desk as a desktop app: one window, one core. */
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  type OpenDialogOptions,
+  screen,
+  session,
+  shell,
+} from "electron";
+import type { MenuModel } from "../../ui/src/core/transport.ts";
+import { Arrivals, pathsIn } from "./arrivals.ts";
+import { Core } from "./core.ts";
+import { type Kept, placeOn, readKept, SMALLEST } from "./keepWindow.ts";
+import { HOME, isPage, mayOpen } from "./links.ts";
+import { firstMenu, template } from "./menu.ts";
+import { announcePage, confine, servePage } from "./page.ts";
+import { coreEnvironment, places } from "./places.ts";
+import { type Language, word } from "./words.ts";
+
+const here = import.meta.dirname;
+const where = places(app.isPackaged, process.resourcesPath, here, process.env);
+
+app.setName("Ailsa-Desk");
+app.enableSandbox();
+announcePage();
+// Chromium distrusts software drawing on Linux and would offer no WebGL2 at all on a computer without a usable graphics
+// card. Mesa draws there correctly and twice as fast as the replacement Chromium brings along (measured in spikes/shells).
+if (process.platform === "linux") app.commandLine.appendSwitch("ignore-gpu-blocklist");
+
+if (!app.requestSingleInstanceLock()) app.exit(0);
+
+const kept = { file: join(app.getPath("userData"), "window.json") };
+const log = join(app.getPath("userData"), "logs", "desktop.log");
+const arrivals = new Arrivals();
+
+let window: BrowserWindow | null = null;
+let core: Core | null = null;
+/** Frames of the core that came before the page was there. */
+let early: Uint8Array<ArrayBuffer>[] | null = [];
+let language: Language = app.getPreferredSystemLanguages()[0]?.startsWith("de") ? "de" : "en";
+let leaving = false;
+
+function note(text: string): void {
+  try {
+    appendFileSync(log, `${new Date().toISOString()} ${text.trimEnd()}\n`);
+  } catch {
+    // A full disk must not stop the app because of its log.
+  }
+}
+
+function openLog(): void {
+  mkdirSync(dirname(log), { recursive: true });
+  if ((statSync(log, { throwIfNoEntry: false })?.size ?? 0) > 1 << 20) renameSync(log, `${log}.old`);
+  note(
+    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}`,
+  );
+}
+
+function startCore(): void {
+  early = [];
+  const mine = new Core(
+    where.core,
+    ["serve", "--data", join(app.getPath("userData"), "core"), "--resources", where.resources],
+    coreEnvironment(app.isPackaged, process.env),
+    {
+      frame: frame => {
+        if (core !== mine) return;
+        if (early) early.push(frame);
+        else window?.webContents.send("frame", frame);
+      },
+      said: text => note(`core: ${text}`),
+      lost: reason => {
+        note(`core lost: ${reason}`);
+        if (core !== mine) return;
+        core = null;
+        window?.webContents.send("closed");
+      },
+    },
+  );
+  core = mine;
+}
+
+/** The page starts from nothing, and so does its core: each page gets one of its own. */
+let pages = 0;
+async function pageListens(): Promise<void> {
+  pages += 1;
+  if (pages > 1) {
+    const old = core;
+    core = null;
+    await old?.end();
+    startCore();
+  }
+  if (!core) window?.webContents.send("closed");
+  const waiting = early ?? [];
+  early = null;
+  for (const frame of waiting) window?.webContents.send("frame", frame);
+}
+
+function showMenu(model: MenuModel): void {
+  language = model.language;
+  const act = (id: string) => window?.webContents.send("menu", id);
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template(model, process.platform, act)));
+}
+
+function background(): string {
+  return nativeTheme.shouldUseDarkColors ? "#13232b" : "#eef3f4";
+}
+
+function openWindow(): void {
+  let before: Kept | null = null;
+  try {
+    before = readKept(readFileSync(kept.file, "utf8"));
+  } catch {
+    // The first start.
+  }
+  const display = before ? screen.getDisplayMatching(before.bounds) : screen.getPrimaryDisplay();
+  window = new BrowserWindow({
+    ...placeOn(display.workArea, before),
+    minWidth: Math.min(SMALLEST.width, display.workArea.width),
+    minHeight: Math.min(SMALLEST.height, display.workArea.height),
+    title: "Ailsa-Desk",
+    backgroundColor: background(),
+    ...(process.platform === "linux" ? { icon: join(here, "icon.png") } : {}),
+    webPreferences: {
+      preload: join(here, "preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      devTools: !app.isPackaged,
+      spellcheck: false,
+    },
+  });
+  if (before?.maximized) window.maximize();
+  const page = window.webContents;
+  page.setWindowOpenHandler(() => ({ action: "deny" }));
+  page.on("will-navigate", event => event.preventDefault());
+  page.on("will-attach-webview", event => event.preventDefault());
+  page.on("render-process-gone", (_event, details) => {
+    note(`page gone: ${details.reason}`);
+    arrivals.give(null);
+    if (!leaving && details.reason !== "clean-exit") page.reload();
+  });
+  page.on("console-message", details => {
+    if (details.level === "error") note(`page: ${details.message}`);
+  });
+  window.on("close", () => {
+    if (!window) return;
+    const now: Kept = { bounds: window.getNormalBounds(), maximized: window.isMaximized() };
+    try {
+      writeFileSync(kept.file, JSON.stringify(now));
+    } catch (e) {
+      note(`window place not kept: ${e}`);
+    }
+  });
+  window.on("closed", () => {
+    window = null;
+    arrivals.give(null);
+  });
+  void window.loadURL(`${HOME}/index.html`);
+}
+
+/** Answers only the app's own page in its main frame. */
+function own(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  const frame = event.senderFrame;
+  return frame !== null && frame === window?.webContents.mainFrame && isPage(frame.url);
+}
+
+function on(channel: string, act: (...values: never[]) => void): void {
+  ipcMain.on(channel, (event, ...values) => {
+    if (own(event)) act(...(values as never[]));
+  });
+}
+
+function answer(channel: string, act: (...values: never[]) => unknown): void {
+  ipcMain.handle(channel, (event, ...values) => {
+    if (!own(event)) throw new Error("not from the page");
+    return act(...(values as never[]));
+  });
+}
+
+async function pick(options: OpenDialogOptions): Promise<string[]> {
+  if (!window) return [];
+  const { canceled, filePaths } = await dialog.showOpenDialog(window, options);
+  return canceled ? [] : filePaths;
+}
+
+function connect(): void {
+  on("listening", () => void pageListens());
+  on("frame", (frame: unknown) => {
+    if (frame instanceof Uint8Array) core?.send(frame);
+  });
+  on("again", () => window?.webContents.reload());
+  on("ready-to-open", () => arrivals.give(paths => window?.webContents.send("open", paths)));
+  on("set-menu", (model: MenuModel) => showMenu(model));
+  on("appearance", (mode: unknown) => {
+    if (mode === "system" || mode === "light" || mode === "dark") nativeTheme.themeSource = mode;
+  });
+  on("open-external", (url: unknown) => {
+    if (typeof url === "string" && mayOpen(url)) void shell.openExternal(url);
+    else note(`link refused: ${String(url).slice(0, 200)}`);
+  });
+  answer("pick-data", (folders: unknown) => {
+    // Only the Mac has a dialog in which files and folders can be chosen together.
+    const what: OpenDialogOptions["properties"] =
+      process.platform === "darwin" ? ["openFile", "openDirectory"] : folders ? ["openDirectory"] : ["openFile"];
+    return pick({ title: word("spectra", language), properties: [...what, "multiSelections"] });
+  });
+  answer("pick-project", async () => {
+    const filters = [{ name: word("projects", language), extensions: ["ailsadesk"] }];
+    return (await pick({ properties: ["openFile"], filters }))[0] ?? null;
+  });
+  answer("save-as", async (suggested: unknown, extensions: unknown) => {
+    if (!window || typeof suggested !== "string" || !Array.isArray(extensions)) return null;
+    const list = extensions.filter(e => typeof e === "string" && /^[a-z0-9]{1,12}$/i.test(e)) as string[];
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      defaultPath: join(app.getPath("documents"), basename(suggested)),
+      filters: list.length
+        ? [{ name: list[0] === "ailsadesk" ? word("projects", language) : "", extensions: list }]
+        : [],
+    });
+    return canceled || !filePath ? null : filePath;
+  });
+  answer("info", () => ({
+    system: `${{ darwin: "macOS", win32: "Windows", linux: "Linux" }[process.platform as string]} ${process.getSystemVersion()}, ${process.arch}`,
+    shell: `Electron ${process.versions.electron}, Chromium ${process.versions.chrome}`,
+    package: app.isPackaged ? (process.env["APPIMAGE"] ? "AppImage" : "installed") : "development",
+  }));
+}
+
+app.on("open-file", (event, path) => {
+  event.preventDefault();
+  arrivals.add([path]);
+});
+app.on("second-instance", (_event, words, folder) => {
+  if (window?.isMinimized()) window.restore();
+  window?.focus();
+  arrivals.add(pathsIn(words, folder));
+});
+app.on("window-all-closed", () => app.quit());
+app.on("before-quit", event => {
+  leaving = true;
+  if (!core) return;
+  // The core still has to write the user's file. Everything else of the app is already gone from the screen.
+  event.preventDefault();
+  const last = core;
+  core = null;
+  window?.hide();
+  void last.end().then(() => {
+    note("ends");
+    app.quit();
+  });
+});
+
+void app.whenReady().then(() => {
+  openLog();
+  // The core needs a moment; it uses the time the window needs.
+  startCore();
+  servePage(where.page, session.defaultSession);
+  confine(session.defaultSession);
+  connect();
+  showMenu(firstMenu(language));
+  // In the packaged app the words start with the program, in development also with the folder of the app.
+  arrivals.add(pathsIn(app.isPackaged ? process.argv : process.argv.slice(1), process.cwd()));
+  openWindow();
+  nativeTheme.on("updated", () => window?.setBackgroundColor(background()));
+});

@@ -29,9 +29,10 @@ const main = define({
 
   "lost.title": { en: "The core of the app has ended", de: "Der Kern der App wurde beendet" },
   "lost.text": {
-    en: "Everything up to the last step is saved. Restart the app to continue.",
-    de: "Alles bis zum letzten Schritt ist gespeichert. Starte die App neu, um weiterzuarbeiten.",
+    en: "Everything up to the last step is saved.",
+    de: "Alles bis zum letzten Schritt ist gespeichert.",
   },
+  "lost.again": { en: "Start again", de: "Neu starten" },
   "damaged.text": {
     en: "This project file is damaged. What could be read is shown; to continue working, save a copy.",
     de: "Diese Projektdatei ist beschädigt. Zu sehen ist, was lesbar war; zum Weiterarbeiten bitte eine Kopie sichern.",
