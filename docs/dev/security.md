@@ -27,7 +27,7 @@ Surge, RDKit, SQLite or Chromium themselves, beyond keeping them away from the n
 | Crash, endless loop, memory filled by false sizes | readers compare each size with the file before they reserve memory, and have limits for points, files and bytes | [fuzzing](#fuzzing) |
 | Archive that swells, or lies about its size | limits for the sum and for each file while unpacking | `spectro-io/tests/hostile.rs` |
 | `../`, absolute names, links that lead out of the folder | such an archive is refused; links out are not followed; no file of an import is unpacked to the disk | the same |
-| Markup, scripts and addresses in texts | the window builds text, never HTML; its policy allows only the app's own scripts and no connection; it runs in Chromium's sandbox without Node; links go to the browser only if their host is on a list | `e2e/flows/04-hostile.mjs` opens a project in which every free text is an attack, and looks for elements, scripts and refused requests |
+| Markup, scripts and addresses in texts | the window builds text, never HTML; its policy allows only the app's own scripts and no connection; it runs in Chromium's sandbox without Node; links go to the browser only if their host is on a list | `e2e/flows/06-hostile.mjs` opens a project in which every free text is an attack, and looks for elements, scripts and refused requests |
 | The same texts in what the app writes | SVG, HTML and Word are escaped; a table field that a spreadsheet would take for a formula gets an apostrophe | `desk-app/tests/hostile.rs` |
 | Project that starts something when opened | programs are started from the app's own folder, and Claude Code from where the user installed it, never by a name in a file. Triggers and views in the database are not carried out | |
 | Lines for LSD in a project | the search begins when a project is opened, and LSD can write a file (`COUF`) or open one (`DEFF`, `PATH`, `STOF`). An input that writes outside the folder of the run, or names another computer, is refused. For a text written by hand the window lists every file outside that it opens | `case-engine/tests/by_hand.rs` tries many spellings with LSD itself: each one that writes has to be refused |
@@ -36,7 +36,8 @@ Surge, RDKit, SQLite or Chromium themselves, beyond keeping them away from the n
 
 ## Data that leave the computer
 
-Nothing connects to the network unless a person starts it: an AI run, the download of the database of known compounds, updates.
+Nothing connects to the network unless a person starts it or has agreed to it: an AI run, the download of the database of known
+compounds, looking for new versions.
 
 - **Checked** on Linux with the installed app: `e2e/linux/alone.sh` puts it, with core, Python and engines, into a network that leads
   nowhere and records every packet, while the example is solved from the start to the conclusion. One packet fails the run. A program

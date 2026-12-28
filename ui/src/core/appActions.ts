@@ -14,6 +14,8 @@ import { setPreferences, usePreferences } from "./preferences";
 import { allOf, useProject } from "./project";
 import { pickNothing, useSelection } from "./selection";
 import { goTo, openDialog, useStage, type View } from "./stage";
+import { shell } from "./transport";
+import { openUpdate } from "./updates";
 
 const isOpen = () => useProject.getState().status === "open";
 const atoms = () => allOf(useProject.getState().entities, "atom");
@@ -390,6 +392,14 @@ const help: Action[] = [
     name: () => tr("diagnostics.title"),
     also: ["bug", "problem", "error", "Fehler melden", "report a problem", "version"],
     act: () => openDialog("diagnostics"),
+  },
+  {
+    id: "update.look",
+    group: "help",
+    name: () => tr("update.look"),
+    also: ["update", "upgrade", "Aktualisierung", "neue Version"],
+    can: () => shell.updates !== undefined,
+    act: openUpdate,
   },
   {
     id: "about",

@@ -1,0 +1,7 @@
+{
+  "about": "Public keys the app trusts for updates: the one in use and a reserve. See docs/dev/releasing.md.",
+  "keys": [
+    "7S6/jcInXCMwCJbSHlrBKwRq1iwA3cIqLhtMOn3+Okk=",
+    "zdI82hkHj2AQPDIMUdo4epF+MtTmqKA1bij0EVfyanw="
+  ]
+}

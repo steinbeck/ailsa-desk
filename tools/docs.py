@@ -102,7 +102,9 @@ def protocol() -> list[str]:
     events = re.search(r"pub enum Event \{(.*?)^\}", (APP / "app.rs").read_text("utf-8"), flags=re.M | re.S)
     if len(methods) < 40 or not events:
         return ["tools/docs.py no longer finds methods and events in the code; adapt it"]
-    names = re.findall(r"^    ([A-Z]\w+)", events[1], flags=re.M)
+    # Events marked `#[serde(skip)]` stay inside the core.
+    sent = re.sub(r"#\[serde\(skip\)\]\s*(?:#\[[^\]]*\]\s*)*\w+(?:\([^)]*(?:\([^)]*\))?[^)]*\))?,", "", events[1])
+    names = re.findall(r"^    ([A-Z]\w+)", sent, flags=re.M)
     told = {re.sub(r"(?<!^)([A-Z])", r"_\1", name).lower() for name in names}
 
     text = PROTOCOL.read_text("utf-8")

@@ -277,7 +277,7 @@ proptest! {
         }
         if let Some((desk, mended)) = saved(&bytes) {
             for step in 1..desk.journal().last_step() {
-                if !mended.lost.contains(&u64::from(step)) {
+                if !mended.lost.contains(&step) {
                     let (found, true_one) = (desk.journal().entry(step).unwrap(), original.journal().entry(step).unwrap());
                     prop_assert_eq!(&found.text, &true_one.text);
                     let after = |e: &desk_core::journal::Entry| e.changes.iter().map(|c| c.after.clone()).collect::<Vec<_>>();

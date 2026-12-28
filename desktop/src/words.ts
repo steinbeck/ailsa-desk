@@ -13,6 +13,8 @@ const WORDS = {
   copy: { en: "Copy", de: "Kopieren" },
   paste: { en: "Paste", de: "Einfügen" },
   selectAll: { en: "Select All", de: "Alles auswählen" },
+  recent: { en: "Open Recent", de: "Benutzte Dokumente" },
+  clearRecent: { en: "Clear Menu", de: "Einträge löschen" },
   zoomIn: { en: "Larger Text", de: "Größere Schrift" },
   zoomOut: { en: "Smaller Text", de: "Kleinere Schrift" },
   resetZoom: { en: "Usual Text Size", de: "Übliche Schriftgröße" },

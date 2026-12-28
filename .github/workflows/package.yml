@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
   workflow_call:
+    inputs:
+      release:
+        description: Packages that trust the real keys for updates. Without it they trust a key that exists only in this run.
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -87,8 +92,38 @@ jobs:
         working-directory: desktop
         run: |
           if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq rpm > /dev/null; fi
+          if [ "$RELEASE" != true ]; then
+            openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/throwaway.pem"
+            export AILSA_DESK_UPDATE_KEYS=$(openssl pkey -in "$RUNNER_TEMP/throwaway.pem" -pubout -outform DER | tail -c 32 | base64)
+          fi
           npm run pack
           ls -l dist
+        env:
+          RELEASE: ${{ inputs.release }}
+      # The same app once more under the next number, only to have something to update to in the end-to-end tests.
+      - name: The next version
+        if: ${{ !inputs.release }}
+        working-directory: desktop
+        run: |
+          export NEXT_VERSION=$(node -p 'const [a, b, c] = require("./package.json").version.split("."); `${a}.${b}.${Number(c) + 1}`')
+          case "$RUNNER_OS" in macOS) kind=zip;; Windows) kind=nsis;; *) kind=AppImage;; esac
+          npx electron-builder --config electron-builder.mjs --publish never $kind \
+            -c.extraMetadata.version=$NEXT_VERSION -c.directories.output=next
+          echo "A version that exists only in this test." > next/en.txt
+          echo "Eine Fassung, die es nur in diesem Test gibt." > next/de.txt
+          node describe.mjs --packages next --version $NEXT_VERSION --en next/en.txt --de next/de.txt \
+            --key "$RUNNER_TEMP/throwaway.pem" --out next
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !inputs.release }}
+        with:
+          name: next-${{ matrix.name }}
+          path: |
+            desktop/next/Ailsa-Desk-*
+            desktop/next/update.json*
+            !desktop/next/*.blockmap
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-${{ matrix.name }}
