@@ -82,6 +82,9 @@ pub fn finished<'s>(state: &'s State, posed: &Posed, n: u8) -> Option<&'s Engine
 }
 
 fn applies(posed: &Posed) -> Result<(), Text> {
+    if let Some(text) = posed.unlike() {
+        return Err(text);
+    }
     if posed.by_hand.is_some() {
         return Err(text!(
             "The LSD input is written by hand; how far correlations reach is decided there.",
