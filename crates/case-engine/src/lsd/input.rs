@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 /// Limits of LSD 3.5.3. The manual says 20 lists; the program takes 19 (`docs/dev/lsd-behaviour.md`).
 const MOST_LINKS: usize = 100;
 const MOST_LISTS: usize = 19;
-const MOST_IN_SET: usize = 4;
+pub(super) const MOST_IN_SET: usize = 4;
 
 struct Writer<'a> {
     problem: &'a Problem,
@@ -73,6 +73,12 @@ pub fn write(problem: &Problem, assignment: &Assignment, max_solutions: u32) -> 
     Input { lines: w.lines, files: w.files, weakened: w.weakened }
 }
 
+/// The longest reach of a link if LSD needs an exception for it. It takes a COSY link of up to four bonds as it stands.
+pub(super) fn beyond(link: &LinkSpec) -> Option<u8> {
+    let plain = if link.kind == LinkKind::Cosy { 4 } else { link.kind.usual_reach().1 };
+    link.reach.map(|(_, to)| to).filter(|to| *to > plain)
+}
+
 /// Comments must not contain characters LSD or outlsd react to.
 fn clean(text: &str) -> String {
     text.chars().map(|c| if c.is_ascii_graphic() && !matches!(c, '#' | ';' | '"') { c } else { '_' }).collect()
@@ -100,6 +106,13 @@ impl Writer<'_> {
         (link.kind == LinkKind::Cosy && link.reach.is_none() && longer).then_some((from, self.problem.long_range_reach))
     }
 
+    /// The reach LSD is told for an HMBC link while others have a longer one. A stated range is never exceeded, so the
+    /// exceptions stay with the links they are meant for.
+    fn stated(&self, link: &LinkSpec) -> Option<(u8, u8)> {
+        let others = self.problem.long_range == 0 && self.problem.links.iter().any(|l| l.used && beyond(l).is_some());
+        (link.kind == LinkKind::Hmbc && others).then(|| link.kind.usual_reach())
+    }
+
     /// Lines for one link, or `None` if LSD has no words for it.
     fn link(&self, link: &LinkSpec) -> Option<Vec<String>> {
         let command = match link.kind {
@@ -110,13 +123,16 @@ impl Writer<'_> {
         let a: Vec<usize> =
             link.a.iter().copied().filter(|i| link.kind != LinkKind::Cosy || self.carries(*i)).collect();
         let b: Vec<usize> = link.b.iter().copied().filter(|i| self.carries(*i)).collect();
-        let reach =
-            link.reach.or_else(|| self.loosened(link)).map(|(from, to)| format!(" {from} {to}")).unwrap_or_default();
+        let reach = link.reach.or_else(|| self.loosened(link)).or_else(|| self.stated(link));
+        let reach = reach.map(|(from, to)| format!(" {from} {to}")).unwrap_or_default();
         let set = |side: &[usize]| match side {
             [one] => (one + 1).to_string(),
             many => format!("({})", many.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(" ")),
         };
         let fits = |side: &[usize]| !side.is_empty() && side.len() <= MOST_IN_SET;
+        // LSD refuses an atom that correlates with itself; as one of several possible partners it is none.
+        let a: Vec<usize> = if let [b] = b[..] { a.into_iter().filter(|a| *a != b).collect() } else { a };
+        let b: Vec<usize> = if let [a] = a[..] { b.into_iter().filter(|b| *b != a).collect() } else { b };
         if b.len() == 1 && fits(&a) {
             return Some(vec![format!("{command} {} {}{reach}", set(&a), b[0] + 1)]);
         }
@@ -124,7 +140,8 @@ impl Writer<'_> {
         if link.kind == LinkKind::Cosy && a.len() == 1 && fits(&b) {
             return Some(vec![format!("{command} {} {}{reach}", set(&b), a[0] + 1)]);
         }
-        // Protons equivalent by symmetry: what holds for one holds for each, with a partner of its own.
+        // Protons equivalent by symmetry: what holds for one holds for each, with a partner of its own. The check makes
+        // sure that they are.
         if self.whole_class(&link.b) && fits(&a) && (link.a.len() == 1 || self.whole_class(&link.a)) {
             let lines = b.iter().map(|b| {
                 let others: Vec<usize> = a.iter().copied().filter(|a| a != b).collect();
@@ -137,28 +154,31 @@ impl Writer<'_> {
 
     fn links(&mut self) {
         let used: Vec<&LinkSpec> = self.problem.links.iter().filter(|l| l.used).collect();
+        let tolerance = u32::from(self.problem.long_range);
         let mut written = 0;
-        let mut longest = 0;
-        let mut exceptions = u32::from(self.problem.long_range);
-        if exceptions > 0 {
-            longest = self.problem.long_range_reach.max(4);
-        }
+        let mut longest = if tolerance > 0 { self.problem.long_range_reach.max(4) } else { 0 };
+        let mut exceptions = 0;
+        // Equivalent protons get a line each, and each line needs an exception of its own.
+        let mut most_lines = 1;
         for link in used {
             let lines = self.link(link);
             match lines {
                 Some(lines) if written + lines.len() <= MOST_LINKS => {
                     written += lines.len();
-                    // LSD takes a COSY link of up to four bonds as it stands.
-                    let plain = if link.kind == LinkKind::Cosy { 4 } else { link.kind.usual_reach().1 };
-                    if let Some((_, to)) = link.reach.filter(|(_, to)| *to > plain) {
+                    let count = u32::try_from(lines.len()).unwrap_or(1);
+                    if let Some(to) = beyond(link) {
                         // Without ELIM a longer reach is cut without a message, and each link beyond the usual one uses
                         // up one exception. ELIM counts bonds as in an HMBC correlation, COSY gets one more.
-                        exceptions += u32::try_from(lines.len()).unwrap_or(1);
+                        exceptions += count;
                         longest = longest.max(if link.kind == LinkKind::Cosy { to.saturating_sub(1) } else { to });
-                        // LSD may spend the exception on another link.
-                        self.weakened.push(link.id.clone());
+                        if tolerance > 0 {
+                            // LSD may spend the exception on another link.
+                            self.weakened.push(link.id.clone());
+                        }
                     } else if self.loosened(link).is_some() {
                         self.weakened.push(link.id.clone());
+                    } else if link.reach.is_none() && link.kind == LinkKind::Hmbc {
+                        most_lines = most_lines.max(count);
                     }
                     for line in lines {
                         self.say(&line, &link.id);
@@ -173,9 +193,11 @@ impl Writer<'_> {
                 }
             }
         }
+        exceptions += tolerance * most_lines;
         if exceptions > 0 {
             self.say(&format!("ELIM {exceptions} {longest}"), "");
         }
+        self.weakened.extend(self.problem.classes().into_iter().map(|(class, _)| format!("equivalent:{class}")));
     }
 
     /// Number of a list with this definition (`ELEM * O`), creating it if necessary.

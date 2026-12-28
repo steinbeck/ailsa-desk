@@ -12,7 +12,7 @@ use case_engine::insight::{
 };
 use case_engine::problem::{BondSpec, Count, LinkKind, LinkSpec, Problem, RuleSpec, Statement};
 use case_engine::search::{Cancel, Candidate, Limits, Outcome, SearchResult, search_with};
-use common::{LIMITS, Naive, atom, bond, drawn, hmbc, link, program, round};
+use common::{LIMITS, Naive, atom, bond, cases, drawn, hmbc, link, program, round};
 use proptest::prelude::*;
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
@@ -75,7 +75,7 @@ fn pairs() -> impl Strategy<Value = Vec<(usize, usize)>> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 40, failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(40), failure_persistence: None, ..ProptestConfig::default() })]
 
     #[test]
     fn conflicts_are_found_completely(hmbc in pairs(), cosy in prop::collection::vec((2usize..=3, 4usize..=6), 0..3)) {
@@ -178,7 +178,7 @@ proptest! {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 80, failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(80), failure_persistence: None, ..ProptestConfig::default() })]
 
     #[test]
     fn a_drawn_structure_is_judged_by_its_best_assignment(
@@ -215,7 +215,12 @@ proptest! {
         // The cost of an assignment, counted by the check of finished structures.
         let strict = Problem { long_range: 0, ..p.clone() };
         let cost = |s: &Structure| {
-            let kinds = s.nodes.iter().zip(&p.atoms).filter(|(n, a)| !a.hydrogens.contains(&n.hydrogens)).count();
+            let near = s.neighbours();
+            let kinds = (0..s.nodes.len()).map(|i| {
+                usize::from(!p.atoms[i].hydrogens.contains(&s.nodes[i].hydrogens))
+                    + usize::from(!p.atoms[i].hybrid.contains(&s.hybrid(&near, i)))
+            });
+            let kinds: usize = kinds.sum();
             let against = violated(&strict, s);
             let long = if tolerance > 0 { against.iter().filter(|v| is_long(&strict, s, v)).count() } else { 0 };
             kinds + against.len() - long + long.saturating_sub(usize::from(tolerance))

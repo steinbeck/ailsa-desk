@@ -189,13 +189,15 @@ struct Search<'a> {
     cost: Vec<Vec<Option<u16>>>,
     /// Links with one atom on each side, by atom: the other atom and whether that is the one with the proton.
     simple: Vec<Vec<(usize, usize, bool)>>,
-    /// Links and rules that need more than two atoms to be known.
+    /// Links, rules and classes that need more than two atoms to be known.
     others: Vec<Other<'a>>,
     /// Bonds demanded, by atom.
     bonds: Vec<Vec<usize>>,
     /// Same name for atoms nothing tells apart, and for nodes with the same neighbours.
     same_atom: Vec<usize>,
     same_node: Vec<usize>,
+    /// Same name for equivalent nodes; empty if the problem does not ask for it.
+    orbits: Vec<usize>,
     node_of: Vec<Option<usize>>,
     taken: Vec<bool>,
     bound: usize,
@@ -215,6 +217,7 @@ struct Other<'a> {
 enum What<'a> {
     Link(&'a LinkSpec),
     Rule(&'a crate::problem::RuleSpec),
+    Equivalent,
 }
 
 impl<'a> Search<'a> {
@@ -265,6 +268,11 @@ impl<'a> Search<'a> {
             }
             others.push(Other { atoms, what: What::Rule(rule) });
         }
+        for (_, atoms) in problem.classes() {
+            others.push(Other { atoms, what: What::Equivalent });
+        }
+        let orbit = |i: usize| (0..i).find(|j| structure.equivalent(&[*j, i])).unwrap_or(i);
+        let orbits = if problem.classes().is_empty() { Vec::new() } else { (0..n).map(orbit).collect() };
         let mut bonds = vec![Vec::new(); n];
         for bond in &problem.bonds {
             if !valid(&[bond.a, bond.b]) {
@@ -293,6 +301,7 @@ impl<'a> Search<'a> {
             bonds,
             same_atom: problem.interchangeable(),
             same_node: (0..n).map(twin).collect(),
+            orbits,
             node_of: vec![None; n],
             taken: vec![false; n],
             bound: 0,
@@ -442,6 +451,11 @@ impl<'a> Search<'a> {
                 let b: Vec<usize> = link.b.iter().filter_map(node).collect();
                 let pairs = a.iter().flat_map(|a| b.iter().map(move |b| (*a, *b)));
                 Reach::of(self.problem, link, pairs, &|a, b| apart(self.structure, &self.distances, link.kind, a, b))
+            }
+            What::Equivalent => {
+                let mut orbits = other.atoms.iter().filter_map(node).map(|i| self.orbits[i]);
+                let first = orbits.next();
+                if orbits.all(|o| Some(o) == first) { Reach::Within } else { Reach::No }
             }
             What::Rule(rule) => {
                 let mut placed = rule.clone();

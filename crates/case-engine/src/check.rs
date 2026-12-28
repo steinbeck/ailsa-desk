@@ -29,6 +29,10 @@ pub enum Violation {
     Ring {
         size: u8,
     },
+    /// Atoms that should be equivalent are not.
+    Symmetry {
+        class: u32,
+    },
     Bond {
         id: String,
     },
@@ -116,6 +120,9 @@ pub fn violation(problem: &Problem, structure: &Structure) -> Option<Violation> 
             Fit::No => return Some(Violation::Link { id: link.id.clone() }),
         }
     }
+    if let Some((class, _)) = problem.classes().into_iter().find(|(_, atoms)| !structure.equivalent(atoms)) {
+        return Some(Violation::Symmetry { class });
+    }
     let near = structure.neighbours();
     let broken = problem.rules.iter().find(|rule| !satisfies(structure, &near, rule));
     broken.map(|rule| Violation::Rule { id: rule.id.clone() })
@@ -131,6 +138,8 @@ pub fn violated(problem: &Problem, structure: &Structure) -> Vec<Statement> {
     if !structure.assigned {
         return list;
     }
+    let classes = problem.classes().into_iter().filter(|(_, atoms)| !structure.equivalent(atoms));
+    list.extend(classes.map(|(class, _)| Statement::Equivalent { class }));
     let near = structure.neighbours();
     let distances = structure.distances();
     let rules = problem.rules.iter().filter(|rule| !satisfies(structure, &near, rule));

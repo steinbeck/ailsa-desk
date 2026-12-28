@@ -20,6 +20,11 @@ pub fn program(variable: &str) -> Option<PathBuf> {
     found
 }
 
+/// Random cases to try: `PROPTEST_CASES` for a longer run, otherwise so many.
+pub fn cases(usual: u32) -> u32 {
+    std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(usual)
+}
+
 pub fn atom(element: &str, label: &str, shift: Option<f64>, hydrogens: &[u8], hybrid: &[u8]) -> AtomSpec {
     AtomSpec {
         element: element.into(),
