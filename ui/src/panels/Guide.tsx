@@ -25,6 +25,7 @@ import { ppm, tr, useT } from "../i18n";
 import { Button } from "../parts";
 import { Icon } from "../parts/icons";
 import { look, lookAtAll, openPanel, show } from "../spectrum/views";
+import { useConclusion } from "./Conclude";
 
 export interface Question {
   key: string;
@@ -43,6 +44,8 @@ interface Case {
   live: Live | null;
   /** The question whose signals were looked at. */
   looked: string | null;
+  /** Somebody has written down what they claim. */
+  concluded: boolean;
   goTo: (view: View) => void;
 }
 
@@ -134,11 +137,11 @@ function* questions(c: Case): Generator<Question> {
       yield {
         key,
         text: tr("guide.surplus", { n: signals.length, m: wanted, spectrum: carbon.label }),
-        why: tr(surplus > 3 ? "guide.surplusMany" : "guide.surplusWhy", { list }),
+        why: tr(surplus > 1 ? "guide.surplusMany" : "guide.surplusWhy", { list }),
         actions: [
           {
             label: tr("guide.look"),
-            primary: !looked && surplus <= 3,
+            primary: !looked && surplus === 1,
             act: () => {
               useGuide.setState({ looked: key });
               c.goTo("spectra");
@@ -148,8 +151,8 @@ function* questions(c: Case): Generator<Question> {
               look(carbon.id, { x: [Math.max(...at) + 4, Math.min(...at) - 4], y: null });
             },
           },
-          // With many too many it is mostly the solvent; that is sorted out in the list, not three at a time.
-          surplus > 3
+          // Several too many are mostly the solvent; that is sorted out in the list, line by line and not with one press.
+          surplus > 1
             ? {
                 label: tr("guide.surplusList"),
                 primary: true,
@@ -310,6 +313,28 @@ function* questions(c: Case): Generator<Question> {
       ],
     };
   }
+  // All is asked. What is left is to look at the result with a cool head; "Conclude…" stands beside it already.
+  const state = c.live?.state;
+  if (c.concluded || c.looked === "left") return;
+  if (state?.is !== "done" || state.outcome !== "solutions" || state.structures === 0) return;
+  const n = state.structures;
+  const way = (label: string, view: View, primary: boolean) => ({
+    label,
+    primary,
+    act: () => {
+      useGuide.setState({ looked: "left" });
+      c.goTo(view);
+    },
+  });
+  yield {
+    key: "left",
+    text: tr("guide.left", { n }),
+    why: tr(n === 1 ? "guide.leftOne" : "guide.leftSome"),
+    actions: [
+      ...(n > 1 ? [way(tr("guide.toCompare"), "compare", true)] : []),
+      way(tr("guide.toDoubts"), "doubts", n === 1),
+    ],
+  };
 }
 
 /** Questions put aside or looked into, until the window is closed. */
@@ -326,12 +351,13 @@ export function useQuestion(): Question | null {
   const links = useAll("link");
   const bonds = useAll("bond");
   const live = useProject(s => s.live);
+  const concluded = useConclusion() !== undefined;
   const { aside, looked } = useGuide();
   return useMemo(() => {
-    for (const q of questions({ sample, spectra, peaks, atoms, links, bonds, live, looked, goTo }))
+    for (const q of questions({ sample, spectra, peaks, atoms, links, bonds, live, looked, concluded, goTo }))
       if (!aside.includes(q.key)) return q;
     return null;
-  }, [sample, spectra, peaks, atoms, links, bonds, live, aside, looked]);
+  }, [sample, spectra, peaks, atoms, links, bonds, live, aside, looked, concluded]);
 }
 
 export function QuestionActions({ question }: { question: Question }) {

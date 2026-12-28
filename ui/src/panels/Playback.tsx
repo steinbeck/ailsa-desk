@@ -39,7 +39,7 @@ export function Playback() {
   const last = steps.at(-1)?.step ?? 0;
   const step = steps.find(s => s.step === past);
   // What led to this step; at the end also what was said about the result.
-  const before = words.filter(w => w.after === past - 1 || (past === last && w.after >= last));
+  const before = words.filter(w => !w.look && (w.after === past - 1 || (past === last && w.after >= last)));
   const wait = pause(tempo, before, step);
   useEffect(() => {
     // At the end: the beginning is on its way.

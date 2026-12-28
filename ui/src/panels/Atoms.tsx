@@ -217,7 +217,11 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
         <span className="atom-label soft">{atom.label}</span>
         <span
           className={`atom-partners ${many ? "attention" : "soft"}`}
-          title={t("atoms.partnersText", { n: partners.length })}
+          title={
+            partners.length === 0
+              ? undefined
+              : `${t("atoms.partnersText", { n: partners.length })}${many ? `, ${t("atoms.tooMany")}` : ""}`
+          }
         >
           {partners.length > 0 ? partners.length : ""}
           {many ? "!" : ""}

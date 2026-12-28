@@ -24,8 +24,8 @@ export const reportTexts = define({
   "report.human": { en: "a person", de: "einem Menschen" },
   "report.formula": { en: "Formula", de: "Summenformel" },
   "report.formulaText": {
-    en: "{formula}, {n} rings and double bonds",
-    de: "{formula}, {n} Ringe und Doppelbindungen",
+    en: "{formula}, {n} ⟨ring or double bond|rings and double bonds⟩",
+    de: "{formula}, {n} ⟨Ring oder Doppelbindung|Ringe und Doppelbindungen⟩",
   },
   "report.deviation": { en: "¹³C deviation", de: "¹³C-Abweichung" },
   "report.deviationText": {
@@ -33,8 +33,8 @@ export const reportTexts = define({
     de: "{mean} ppm mittlere, {largest} ppm größte",
   },
   "report.outside": {
-    en: "{n} of {m} carbons outside the usual range",
-    de: "{n} von {m} Kohlenstoffen außerhalb des üblichen Bereichs",
+    en: "{n} of {m} ⟨carbon|carbons⟩ outside the usual range",
+    de: "{n} von {m} ⟨Kohlenstoff|Kohlenstoffen⟩ außerhalb des üblichen Bereichs",
   },
   "report.place": { en: "Among the candidates", de: "Unter den Kandidaten" },
   "report.placeText": { en: "no. {rank} of {n}", de: "Nr. {rank} von {n}" },
@@ -79,8 +79,8 @@ export const reportTexts = define({
     de: "Die Verschiebungen trennen die beiden nicht.",
   },
   "report.separates": {
-    en: "{name}, {status}: {here} bonds in the structure, {there} in the rival",
-    de: "{name}, {status}: {here} Bindungen in der Struktur, {there} im Rivalen",
+    en: "{name}, {status}: {here} ⟨bond|bonds⟩ in the structure, {there} in the rival",
+    de: "{name}, {status}: {here} ⟨Bindung|Bindungen⟩ in der Struktur, {there} im Rivalen",
   },
   "report.separatesShift": {
     en: "{at} ppm: the prediction is off by {here} ppm in the structure and by {there} ppm in the rival",
@@ -128,18 +128,21 @@ export const reportTexts = define({
   },
   "report.outcome.no_solution": { en: "no structure fits", de: "keine Struktur passt" },
   "report.outcome.solution_limit": {
-    en: "at least {n} structures, cut off",
-    de: "mindestens {n} Strukturen, abgeschnitten",
+    en: "at least {n} ⟨structure|structures⟩, cut off",
+    de: "mindestens {n} ⟨Struktur|Strukturen⟩, abgeschnitten",
   },
   "report.outcome.time_limit": {
-    en: "{n} structures until the time limit, incomplete",
-    de: "{n} Strukturen bis zur Zeitgrenze, unvollständig",
+    en: "{n} ⟨structure|structures⟩ until the time limit, incomplete",
+    de: "{n} ⟨Struktur|Strukturen⟩ bis zur Zeitgrenze, unvollständig",
   },
   "report.outcome.combination_limit": {
-    en: "{n} structures, not every combination searched",
-    de: "{n} Strukturen, nicht jede Kombination durchsucht",
+    en: "{n} ⟨structure|structures⟩, not every combination searched",
+    de: "{n} ⟨Struktur|Strukturen⟩, nicht jede Kombination durchsucht",
   },
-  "report.outcome.cancelled": { en: "cancelled after {n} structures", de: "nach {n} Strukturen abgebrochen" },
+  "report.outcome.cancelled": {
+    en: "cancelled after {n} ⟨structure|structures⟩",
+    de: "nach {n} ⟨Struktur|Strukturen⟩ abgebrochen",
+  },
   "report.outcome.refused": { en: "input rejected", de: "Eingabe abgelehnt" },
   "report.outcome.failed": { en: "failed", de: "fehlgeschlagen" },
   "report.outcome.not_run": { en: "not started", de: "nicht gestartet" },
@@ -164,16 +167,16 @@ export const reportTexts = define({
   "evidence.inSpectrum": { en: "Show in {spectrum}", de: "In {spectrum} zeigen" },
   "evidence.inTable": { en: "Show in the table", de: "In der Tabelle zeigen" },
   "evidence.bonds": {
-    en: "{n} bonds in the structure",
-    de: "{n} Bindungen in der Struktur",
+    en: "{n} ⟨bond|bonds⟩ in the structure",
+    de: "{n} ⟨Bindung|Bindungen⟩ in der Struktur",
   },
   "evidence.tooFar": {
-    en: "{n} bonds in the structure, more than usual",
-    de: "{n} Bindungen in der Struktur, mehr als üblich",
+    en: "{n} ⟨bond|bonds⟩ in the structure, more than usual",
+    de: "{n} ⟨Bindung|Bindungen⟩ in der Struktur, mehr als üblich",
   },
   "evidence.more": {
-    en: "{n} more; they are marked in the spectra and in the table.",
-    de: "{n} weitere; sie sind in den Spektren und in der Tabelle markiert.",
+    en: "{n} ⟨more; it is|more; they are⟩ marked in the spectra and in the table.",
+    de: "{n} ⟨weitere; sie ist|weitere; sie sind⟩ in den Spektren und in der Tabelle markiert.",
   },
   "evidence.engine": { en: "In the input of the engine", de: "In der Eingabe der Engine" },
   "evidence.notInEngine": { en: "Not given to the engine", de: "Der Engine nicht mitgeteilt" },

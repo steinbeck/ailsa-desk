@@ -9,10 +9,11 @@ use super::services::{self, Destination, Limits, Service};
 use super::strategy::{self, Strategy};
 use super::tools::{Access, Answer, AskPerson, CaseTools};
 use crate::app::{App, Event, lock};
-use desk_ai::transcript::{Line, Record};
+use desk_ai::transcript::{ImageRef, Line, Record, Speaker};
 use desk_ai::{Call, Host, Past, Plan, Run, RunEvent, ToolOutput, ToolSpec, Tools, Verdict};
 use desk_core::command::Command;
 use desk_core::exec::{Done, Refusal};
+use desk_core::journal::Entry;
 use desk_core::model::{Actor, AiRole, AiRun, AiState, Conclusion, ConclusionKind, Id, Kind, Usage, Wish};
 use desk_core::text;
 use desk_core::text::{Language, Text};
@@ -103,6 +104,65 @@ pub struct Said {
     pub after_step: u64,
     #[serde(flatten)]
     pub record: Record,
+}
+
+/// Which use of a tool is meant.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WhichCall {
+    /// As the events and the transcript name it.
+    Call(String),
+    /// The one that led to this step of the record.
+    Step(u64),
+}
+
+/// One use of a tool by an AI.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct Called {
+    pub call: String,
+    pub tool: String,
+    #[ts(type = "unknown")]
+    pub input: Value,
+    /// What the app answered, word by word. None while it is still at work.
+    pub answer: Option<String>,
+    /// Pictures the answer held; the app can draw them again.
+    pub pictures: Vec<ImageRef>,
+    pub is_error: bool,
+}
+
+/// What an AI is told before it begins.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct Instructions {
+    pub role: AiRole,
+    /// The run records the same characters.
+    pub version: String,
+    pub text: String,
+    /// Of the run, if it is about one.
+    pub model: Option<String>,
+    /// A run that began now would get the same.
+    pub is_current: bool,
+}
+
+/// The call that led to a step: made before it, answered after it, with this name. Where several were under way at once, the
+/// one with the reason of the step, then the one answered first.
+fn call_of(lines: &[Said], entry: &Entry) -> Option<String> {
+    let plain = |name: &str| name.replace(|c: char| !c.is_alphanumeric(), "_");
+    let wanted = plain(entry.command.name());
+    let answered = |name: &str| {
+        lines.iter().find_map(|s| match &s.record.line {
+            Line::Result { call, .. } if call == name => Some(s.after_step),
+            _ => None,
+        })
+    };
+    let fitting = lines.iter().filter_map(|s| match &s.record.line {
+        Line::Call { call, tool, input } if plain(tool) == wanted && s.after_step < entry.step => {
+            let after = answered(call).unwrap_or(u64::MAX);
+            let why = input.get("why").and_then(Value::as_str).map(str::trim).filter(|w| !w.is_empty());
+            (after >= entry.step).then_some((why != entry.why.as_deref(), after, call))
+        }
+        _ => None,
+    });
+    fitting.min_by_key(|(other, after, _)| (*other, *after)).map(|(.., call)| call.clone())
 }
 
 #[derive(Default)]
@@ -456,14 +516,16 @@ impl App {
     pub fn ai_start(self: &Arc<Self>, wanted: Start) -> Result<Id, Refusal> {
         let ready = Ready::new(self, &self.service_or_usual(wanted.service), wanted.model, wanted.effort)?;
         let language = self.language(wanted.language);
-        let message = wanted.message.filter(|m| !m.trim().is_empty()).unwrap_or_else(|| {
-            text!(
-                "Determine the constitution of the compound in this project.",
-                "Bestimme die Konstitution der Verbindung in diesem Projekt."
-            )
-            .get(language)
-            .to_owned()
-        });
+        let message = match wanted.message.filter(|m| !m.trim().is_empty()) {
+            Some(words) => (words, Speaker::User),
+            None => {
+                let usual = text!(
+                    "Determine the constitution of the compound in this project.",
+                    "Bestimme die Konstitution der Verbindung in diesem Projekt."
+                );
+                (usual.get(language).to_owned(), Speaker::App)
+            }
+        };
         self.begin(ready, wanted.limits, AiRole::Solver, None, strategy::solver(language), message)
     }
 
@@ -503,7 +565,7 @@ impl App {
             format!("Conclusion {} of this project is {}. Try to refute it.", standing.id, what.en),
             format!("Der Schluss {} dieses Projekts lautet: {}. Versuche, ihn zu widerlegen.", standing.id, what.de),
         );
-        let message = message.get(language).to_owned();
+        let message = (message.get(language).to_owned(), Speaker::App);
         let about = Some(standing.id.clone());
         self.begin(ready, wanted.limits, AiRole::Reviewer, about, strategy::reviewer(language), message)
     }
@@ -519,7 +581,7 @@ impl App {
         role: AiRole,
         about: Option<Id>,
         strategy: Strategy,
-        message: String,
+        (message, by): (String, Speaker),
     ) -> Result<Id, Refusal> {
         let Strategy { version, text } = strategy;
         let usual = self.settings.now().ai.limits;
@@ -564,11 +626,13 @@ impl App {
                 });
                 let text = match role {
                     AiRole::Solver => text!(
-                        "AI started: {} through {}", "KI gestartet: {} über {}"; ready.model, ready.service.name
+                        "AI started: {} through {}, instructions {}", "KI gestartet: {} über {}, Anweisungen {}";
+                        ready.model, ready.service.name, version
                     ),
                     AiRole::Reviewer => text!(
-                        "Review by an AI started: {} through {}", "Prüfung durch eine KI gestartet: {} über {}";
-                        ready.model, ready.service.name
+                        "Review by an AI started: {} through {}, instructions {}",
+                        "Prüfung durch eine KI gestartet: {} über {}, Anweisungen {}";
+                        ready.model, ready.service.name, version
                     ),
                 };
                 Ok(Done::with(text, vec![id]))
@@ -592,7 +656,7 @@ impl App {
             // Nobody helps a reviewer.
             may_ask: role == AiRole::Solver,
         };
-        self.launch(&going, |engine, host| engine.start(ready.provider, plan, host, message));
+        self.launch(&going, |engine, host| engine.begin(ready.provider, plan, host, message, by));
         Ok(going.id.clone())
     }
 
@@ -790,6 +854,66 @@ impl App {
         Ok(lines.into_iter().filter_map(read).collect())
     }
 
+    /// What an AI wanted of a tool and what it was told: by the name of the call, or by the step it led to.
+    pub fn ai_call(&self, run: &Id, which: &WhichCall) -> Result<Option<Called>, Refusal> {
+        let lines = self.ai_transcript(run, 0)?;
+        let wanted = match which {
+            WhichCall::Call(name) => Some(name.clone()),
+            WhichCall::Step(step) => {
+                self.with_desk(|desk| Ok(desk.journal().entry(*step).and_then(|e| call_of(&lines, e))))?
+            }
+        };
+        let Some(wanted) = wanted else { return Ok(None) };
+        let mut called = None;
+        for said in lines {
+            match said.record.line {
+                Line::Call { call, tool, input } if call == wanted => {
+                    called = Some(Called { call, tool, input, answer: None, pictures: Vec::new(), is_error: false });
+                }
+                Line::Result { call, text, images, is_error } if call == wanted => {
+                    if let Some(called) = &mut called {
+                        (called.answer, called.pictures, called.is_error) = (Some(text), images, is_error);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(called)
+    }
+
+    /// The instructions of a run as they were when it began, or those a new run would get.
+    pub fn ai_instructions(
+        &self,
+        run: Option<&Id>,
+        role: AiRole,
+        said: Option<Language>,
+    ) -> Result<Instructions, Refusal> {
+        let language = self.language(said);
+        let now = |role| match role {
+            AiRole::Solver => strategy::solver(language),
+            AiRole::Reviewer => strategy::reviewer(language),
+        };
+        let Some(id) = run else {
+            let Strategy { version, text } = now(role);
+            return Ok(Instructions { role, version, text, model: None, is_current: true });
+        };
+        let run = self.state()?.get::<AiRun>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
+        let begun = self.ai_transcript(id, 0)?.into_iter().find_map(|s| match s.record.line {
+            Line::Start { system, .. } => Some(system),
+            _ => None,
+        });
+        let current = now(run.role);
+        let is_current = run.strategy == current.version;
+        let text = begun.or(is_current.then_some(current.text)).ok_or_else(|| Refusal {
+            code: "missing".into(),
+            text: text!(
+                "The instructions of this run are not kept in the project.",
+                "Die Anweisungen dieses Laufs sind im Projekt nicht aufgehoben."
+            ),
+        })?;
+        Ok(Instructions { role: run.role, version: run.strategy, text, model: Some(run.model), is_current })
+    }
+
     /// Ends runs whose agreement was taken back.
     pub(crate) fn ai_follow(&self) {
         let going = self.ai.runs.all();
@@ -853,5 +977,65 @@ impl App {
                 return;
             }
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Lines of a transcript: the last step at that moment, and what is in the line.
+    fn lines(all: &[(u64, Value)]) -> Vec<Said> {
+        let line = |(n, (after_step, line)): (usize, &(u64, Value))| {
+            let mut line = line.clone();
+            line["at"] = json!("2026-12-28T12:00:00Z");
+            Said { n: n as u64, after_step: *after_step, record: serde_json::from_value(line).unwrap() }
+        };
+        all.iter().enumerate().map(line).collect()
+    }
+    fn call(name: &str, tool: &str, why: &str) -> Value {
+        json!({ "line": "call", "call": name, "tool": tool, "input": { "text": "x", "why": why } })
+    }
+    fn result(name: &str) -> Value {
+        json!({ "line": "result", "call": name, "text": "", "images": [], "is_error": false })
+    }
+    fn note(step: u64, why: &str) -> Entry {
+        serde_json::from_value(json!({
+            "step": step, "at": "2026-12-28T12:00:00Z", "actor": { "who": "ai", "run": "ai1", "model": "m" }, "kind": { "kind": "do" },
+            "command": { "cmd": "notes.add", "args": { "about": null, "text": "x" } }, "why": why,
+            "text": { "en": "", "de": "" }, "changes": []
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_step_finds_its_call_even_if_several_were_under_way() {
+        // Asked for one after the other, answered in the order in which they were carried out.
+        let in_turn = lines(&[
+            (4, call("a", "notes_add", "w")),
+            (5, result("a")),
+            (5, call("b", "notes_add", "w")),
+            (6, result("b")),
+            (6, call("c", "notes_add", "w")),
+        ]);
+        let found = |all: &[Said], step, why| call_of(all, &note(step, why));
+        assert_eq!(found(&in_turn, 5, "w").as_deref(), Some("a"));
+        assert_eq!(found(&in_turn, 6, "w").as_deref(), Some("b"));
+        assert_eq!(found(&in_turn, 7, "w").as_deref(), Some("c"), "not answered yet");
+        assert_eq!(found(&in_turn, 4, "w"), None);
+
+        // All asked for at once, carried out in another order; only the reason tells them apart.
+        let at_once = lines(&[
+            (4, call("a", "notes_add", "one")),
+            (4, call("b", "notes.add", "two")),
+            (4, call("d", "case_look", "two")),
+            (6, result("d")),
+            (6, result("a")),
+            (6, result("b")),
+        ]);
+        assert_eq!(found(&at_once, 5, "two").as_deref(), Some("b"));
+        assert_eq!(found(&at_once, 6, "one").as_deref(), Some("a"));
     }
 }

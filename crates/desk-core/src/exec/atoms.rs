@@ -36,7 +36,7 @@ fn check_hydrogens(element: &str, hydrogens: &[u8]) -> Result<()> {
     }
     if let Some(h) = hydrogens.iter().find(|h| **h > most) {
         return Err(Refusal::invalid(text!(
-            "{} cannot carry {} hydrogens.", "{} kann keine {} Wasserstoffe tragen."; element, h
+            "{} cannot carry {} ⟨hydrogen|hydrogens⟩.", "Zu viel für {}: {} ⟨Wasserstoff|Wasserstoffe⟩."; element, h
         )));
     }
     Ok(())
@@ -359,7 +359,8 @@ pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, coun
         let base = tx.base();
         remove_with_dependants(tx, base, &surplus);
     }
-    let mut text = text!("{} stands for {} equivalent atoms", "{} steht für {} gleichwertige Atome"; name, count);
+    let mut text =
+        text!("{} stands for {} ⟨atom|equivalent atoms⟩", "{} steht für {} ⟨Atom|gleichwertige Atome⟩"; name, count);
     if !joined.is_empty() {
         let names = super::list(&joined);
         text.en.push_str(&format!("; {} with the same line is meant", names.en));
