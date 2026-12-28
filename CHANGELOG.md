@@ -36,6 +36,9 @@ Made after the review described under 0.1.0, mostly because of it. No reviewer h
 
 ### Fixed
 
+- The right structure could disappear without a word if a compound has several equal heteroatoms and an entry named one of them (a proton on
+  this oxygen, a bond to that nitrogen), or if atoms were marked as equivalent. If you worked on such a case, please search again. Not
+  mended yet: fragments drawn with single or alternating double bonds are not compared correctly with aromatic rings.
 - An AI got mass, infrared and UV spectra as if they were shifts in ppm, a mass cut to two digits. It now gets m/z with four digits, cm⁻¹
   and nm, and reads what you read beside a peak: the ion of the formula, or that C=O absorbs there. Pictures name these units too.
 - Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker

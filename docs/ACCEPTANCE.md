@@ -1,7 +1,7 @@
 # Acceptance of the prototype
 
 What has to be shown before 0.1.0 counts as the prototype it is meant to be, what has been shown so far, and what has not. As of
-**2026-12-28, 20:30 CET**. Each line names the commit it was seen at.
+**2026-12-28, 21:00 CET**. Each line names the commit it was seen at.
 
 How to read it:
 
@@ -32,7 +32,7 @@ On macOS, Windows and Linux the package of the release installs and starts on a 
 solving by hand needs.
 
 **Evidence.** The workflow *Packages* installs the packages on fresh GitHub machines, operates the app and removes it. On `main`,
-[run 52360030070](https://github.com/steinbeck/ailsa-desk/actions/runs/52360030070) (`6e03d7a`), all eight flows that were played passed on macOS 26 (DMG), Windows Server 2025 (installer) and
+[run 52367602799](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602799) (`07cb5fd`), all eight flows that were played passed on macOS 26 (DMG), Windows Server 2025 (installer) and
 Ubuntu 24.04 (deb; the update with the AppImage): spectra, menu and dialogs, solving the example, files from outside, PDF, speed, hostile files,
 update to a next version made for the test. Nothing was left behind. On Linux the app ran in a closed network whose record shows that
 nothing tried to leave the computer, and that the attempt made on purpose was seen. The ninth flow, with an AI, was left out.
@@ -46,22 +46,28 @@ Fedora 43 only, outside CI.
 The supplied data set leads from the raw folder to the right structure in first place, on each system, using only the window.
 
 **Evidence.** `e2e/flows/03-solve.mjs` operates the installed app: formula, signals, atoms, correlations, search, doubt, conclusion, report as
-PDF. On `main` it passed on all three systems in [run 52360030070](https://github.com/steinbeck/ailsa-desk/actions/runs/52360030070) (`6e03d7a`): six structures, the published one first with
+PDF. On `main` it passed on all three systems in [run 52367602799](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602799) (`07cb5fd`): six structures, the published one first with
 1.9 ppm mean deviation. The structure is compared with the one published with the data (nmrXiv S3041). In a browser the example is solved in CI
-with the keyboard alone, and with the mouse in German at 853 × 533 ([run 52360030011](https://github.com/steinbeck/ailsa-desk/actions/runs/52360030011), `6e03d7a`). A tester (an AI) that knew
+with the keyboard alone, and with the mouse in German at 853 × 533 ([run 52367602578](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602578), `07cb5fd`). A tester (an AI) that knew
 neither the source nor the example and only looked at the window was led by the tour to the right structure in six minutes.
 
-That no structure gets lost on the way to LSD is tested with random problems of seven heavy atoms, whose structures an engine that tries
-everything lists as well: links, bonds, rules, fragments, equal heteroatoms, up to two long-range couplings. 60,000 of them agreed on
-2026-12-28 with the engine of [#99](https://github.com/steinbeck/ailsa-desk/pull/99), as its author had reported; the run was repeated for this page
-(7 minutes on Linux). CI tries 300 in every run. #99 came to `main` after the run of the packages named above, which therefore did not contain it.
+Whether a structure gets lost on the way to LSD is the question the app itself cannot answer, so it is tested against complete answers. An engine
+that tries everything agreed with LSD on 60,000 random problems of seven heavy atoms on 2026-12-28 (links, bonds, rules, fragments, equal
+heteroatoms, up to two long-range couplings); CI repeats 300. This was not enough: a second comparison, with answers worked out by Surge and RDKit
+without any code of the app, found a statement about equivalent atoms that still lost the right structure, according to its author in 5 of 24,000 problems
+([#108](https://github.com/steinbeck/ailsa-desk/pull/108), which also mends it; not yet in `main`). With the engine of #108 the 60,000 and the 1,280
+problems of the second kind that are kept in the repository agree; both were run for this page.
+
+**Known and not mended:** a fragment that is drawn with single or alternating double bonds is not compared correctly with aromatic and similar rings.
+A forbidden saturated six-membered ring removes toluene as well, and a required one with alternating double bonds can remove the right
+structure.
 
 The example says little about other compounds. What the app proposes on its own, taken over without corrections, excluded the right structure in 7
 of 15 test cases, and in 3 of 15 the right one was among the first 200 ([proposals.md](dev/proposals.md#results)).
 
 **State: partly.** With the packages of the release this is still to be done. No person outside the project has tried it. The reviewers passed 14 of
-the 38 behaviours about elucidation (point 9); structures that got lost because of equal heteroatoms were one of their findings. #99
-mends that; no reviewer has looked at it yet.
+the 38 behaviours about elucidation (point 9); structures that got lost because of equal heteroatoms were one of their findings
+([#99](https://github.com/steinbeck/ailsa-desk/pull/99) and #108; no reviewer has looked at the corrections yet).
 
 ## 3. Solved by an AI, watched and corrected
 
@@ -92,7 +98,7 @@ well. It ran at the core with `ui/dev/review-live.mjs`, not in the window and no
 The Claude API and services with the interface of OpenAI pass all tests against a stand-in. A real run follows as soon as there is a key; until
 then this has to be said.
 
-**Evidence.** `crates/desk-ai-check/tests/network.rs` ran on all three systems in [run 52360030011](https://github.com/steinbeck/ailsa-desk/actions/runs/52360030011) (`6e03d7a`): whole runs, streams
+**Evidence.** `crates/desk-ai-check/tests/network.rs` ran on all three systems in [run 52367602578](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602578) (`07cb5fd`): whole runs, streams
 cut at every place, each failure with its own ending, limits, no silent change of the model, keys that turn up nowhere. A reviewer led the
 whole app from the raw archive to the published structure over both interfaces, against stand-ins of its own. Ollama was tried for real with a
 small task ([#7](https://github.com/steinbeck/ailsa-desk/pull/7)).
@@ -164,8 +170,9 @@ Usable within 2 seconds, a 1D spectrum in 200 ms, a 2048 × 2048 spectrum at 60 
 second, longest block 50 ms. The flow `06-speed` measures the same in every run of *Packages*. A reviewer confirmed the last three on an
 Apple M2.
 
-**State: partly.** The very first start after installing takes longer than 2 seconds: 2.6 to 3.5 s on that Mac. GitHub's machines needed 2.6 s
-with macOS, 1.9 s with Linux and 1.0 s with Windows in [run 52360030070](https://github.com/steinbeck/ailsa-desk/actions/runs/52360030070), and up to 3.9 s with macOS in earlier runs.
+**State: partly.** The very first start after installing takes longer than 2 seconds: 2.6 to 3.5 s on that Mac. GitHub's machines needed 3.4 s
+with macOS, 1.0 s with Linux and 0.8 s with Windows in [run 52367602799](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602799), and 2.6 to 3.9 s with macOS in other runs. On that machine with
+macOS zooming into the large spectrum reached 40 frames per second, on the other two 58 and 64.
 
 ## 9. List of features
 
@@ -196,8 +203,8 @@ then the marks in `features.json` stay unset.
 A complete open-source project: documents, forms, protected main branch, checks on all systems, scanners, releases by tag with checksums, bill of
 materials, proof of origin and the source of LSD, a website with guide and developer documentation. CI on `main` is green.
 
-**Evidence.** CI and *Packages* green on macOS, Windows and Linux: runs [52360030011](https://github.com/steinbeck/ailsa-desk/actions/runs/52360030011) and
-[52360030070](https://github.com/steinbeck/ailsa-desk/actions/runs/52360030070) (`6e03d7a`). Community profile 100 %. No open finding of CodeQL
+**Evidence.** CI and *Packages* green on macOS, Windows and Linux: runs [52367602578](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602578) and
+[52367602799](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602799) (`07cb5fd`). Community profile 100 %. No open finding of CodeQL
 and secret scanning on 2026-12-28. [Website](https://steinbeck.github.io/ailsa-desk/): every page checked with axe-core in light, dark, at the
 width of a phone and with a contrast theme. `main` cannot be rewritten; its checks are required, with an exception for the maintainer.
 
