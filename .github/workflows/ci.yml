@@ -233,6 +233,8 @@ jobs:
           persist-credentials: false
       - name: Links between the pages, methods of the protocol
         run: python3 tools/docs.py
+      - name: Rules of the prepared maintenance
+        run: python3 -m unittest discover -s tools/maintenance
 
   secrets:
     name: No secrets
