@@ -110,8 +110,12 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
 | `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
+| `spectrum.scans` | `spectrum` | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
+| `formula.ions` | – | names of the usual ions, `[M+H]+` first |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`: list of `Element`, `most`, both optional | `Formulas`: molecular formulas for a measured mass |
+| `hints` | – | list of `Hint`: marked peaks of mass, infrared and UV spectra and what they fit |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
 | `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
 
