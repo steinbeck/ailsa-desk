@@ -122,7 +122,10 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
 
   await step("the way there can be looked at again, and nothing changes", async () => {
     await page.getByRole("tab", { name: /Correlations|Korrelationen/ }).click();
-    const marks = () => page.locator(".view table [data-status]").evaluateAll(all => all.map(m => m.getAttribute("data-status")).join(" "));
+    const marks = () =>
+      page
+        .locator(".view table [data-status]")
+        .evaluateAll(all => all.map(m => m.getAttribute("data-status")).join(" "));
     const seen = async () => `${await page.locator(".atoms").innerText()} ${await marks()}`;
     const [case_, record, number] = [await seen(), await page.locator(".record").innerText(), await left()];
     const past = page.locator(".past");
@@ -138,7 +141,15 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
     await until("the atoms", async () => (await page.locator(".atom-row").count()) === 16, 60_000);
     await shot(page, "looking-back");
     const steps = await page.locator(".record .step").count();
-    await until("the last step", async () => (await page.locator(".record .step").nth(steps - 1).getAttribute("aria-current")) === "step", 60_000);
+    await until(
+      "the last step",
+      async () =>
+        (await page
+          .locator(".record .step")
+          .nth(steps - 1)
+          .getAttribute("aria-current")) === "step",
+      60_000,
+    );
     assert.equal(await seen(), case_, "playing ends elsewhere than the project");
     await button(/^(Back to the present|Zurück zur Gegenwart)$/).click();
     await settled();
