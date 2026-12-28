@@ -2,6 +2,7 @@
 
 pub mod clean;
 pub mod engine;
+pub mod html;
 pub mod journal;
 pub mod nmredata;
 pub mod report;
@@ -14,6 +15,7 @@ use crate::candidates::Candidate;
 use crate::picture::{self, PictureWish};
 use desk_core::exec::Refusal;
 use desk_core::text;
+use desk_core::text::Language;
 use journal::Style;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -26,6 +28,8 @@ const MOST_WRITTEN: usize = 200;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "what", rename_all = "snake_case")]
 pub enum Export {
+    /// The report as a document that needs nothing else: `html`. The window prints it as PDF.
+    Report { language: Language, paper: html::Paper },
     /// Text for the supporting information: `txt`, `html`, `docx`.
     Journal { style: Style, positions: bool },
     /// Table of shifts, assignments and deviations: `csv`.
@@ -87,6 +91,10 @@ pub fn content(app: &App, export: &Export, ending: &str) -> Result<Vec<u8>, Refu
         })
     };
     match export {
+        Export::Report { language, paper } => match ending {
+            "html" => Ok(html::document(app, *language, *paper)?.into_bytes()),
+            _ => Err(wrong_ending("html")),
+        },
         Export::Journal { style, positions } => {
             let case = signals::gather(app, None, signals::FOR_REPORT)?;
             let text = journal::journal_text(&case, *style, *positions);

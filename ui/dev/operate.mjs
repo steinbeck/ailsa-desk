@@ -39,6 +39,18 @@ export async function choose(page, name) {
   await page.waitForTimeout(250);
 }
 
+/**
+ * Waits until something asked in the page is so. `page.waitForFunction` does not wait for an `async` condition: it takes
+ * the promise itself for a yes.
+ */
+export async function until(page, condition, arg, { timeout = 30_000 } = {}) {
+  const end = Date.now() + timeout;
+  while (!(await page.evaluate(condition, arg))) {
+    if (Date.now() > end) throw new Error(`Waited in vain for ${condition}`);
+    await page.waitForTimeout(50);
+  }
+}
+
 /** Entities of a kind and the number of steps, as the interface knows them. */
 export function project(page, kind) {
   return page.evaluate(async kind => {

@@ -1,0 +1,34 @@
+---
+title: The report and what you can save
+order: 10
+places: report
+words: PDF, print, export, supporting information, SI, ACS, RSC, Wiley, J. Nat. Prod., CSV, SDF, SMILES, NMReDATA, Word, share, anonymise
+---
+The report shows the case as it is now: the structure, what it rests on, what is open, what speaks against it, and how it was found. As long as you have drawn no conclusion, it says so and shows the first candidate. That is an order, not a result.
+
+## From a statement to the measurement
+
+Click a statement or a row. At the foot you see the peak in its spectrum, the correlation with its length in the structure, and the line the engine was given for it. From there you get to the spectrum or to the table of correlations.
+
+- **Bonds** are counted between the two nuclei in the structure of the report. If a correlation fits several atoms, the shortest way counts.
+- **Strongest rival** is the best of the other candidates. Beside it stands what separates the two.
+
+## Text for a journal
+
+Choose the style of the journal, read what is listed under “Before you submit”, then copy or save as a Word document. The app adds up the protons and compares them with the formula, but it does not know everything: ionisation and analyser of the exact mass are yours to add, and so are the position numbers your field uses. Nothing predicted gets into this text.
+
+Multiplicities and couplings come from the integrated stretches of the ¹H spectrum. Without them the list holds shifts only.
+
+## Files
+
+| What | For |
+|---|---|
+| PDF, web page | reading and passing on |
+| CSV | shifts, assignment and deviations in a spreadsheet |
+| SDF, SMILES | structures with assignment in other programs |
+| NMReDATA | databases; holds the correlations in use, not those held back |
+| SVG, PNG | drawing with shifts |
+
+## Passing a project on
+
+The copy “to pass on” leaves out the transcripts of AI runs and the titles, comments, user names and paths that spectrometers write into their files. Names of folders and files are replaced. What you wrote yourself stays: title of the project, notes, reasons. Some formats, such as JEOL, keep their names; the app tells you when it saves.

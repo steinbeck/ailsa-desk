@@ -313,7 +313,7 @@ const work: Action[] = [
     id: "search.start",
     group: "case",
     name: () => tr("action.searchStart"),
-    also: ["LSD", "Surge", "run", "generate structures", "solve"],
+    also: ["LSD", "Surge", "run", "generate structures", "solve", "record", "round", "Runde", "festhalten", "snapshot"],
     can: () => atoms().length > 0,
     act: () => attempt(run("search.start", { long_range: null })),
   },

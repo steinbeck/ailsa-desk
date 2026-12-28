@@ -48,13 +48,21 @@ along: boolean,
  */
 outdated: boolean, support: Array<Claim>, open: Array<Claim>, 
 /**
- * Facts about the result that the app itself states, objections first.
+ * Facts about the result that the app itself states, objections first. Those the conclusion already names are left out.
  */
 checks: Array<Check>, 
 /**
  * Mean deviation that right structures of this size usually stay below.
  */
-usual_mean: number | null, rival: Rival | null, reviews: Array<ReviewPart>, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, assumptions: Array<Assumption>, spectra: Array<SpectrumPart>, searches: Array<SearchPart>, 
+usual_mean: number | null, 
+/**
+ * Carbons outside the usual range that right structures of this size often have.
+ */
+usual_outside: number | null, rival: Rival | null, reviews: Array<ReviewPart>, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, assumptions: Array<Assumption>, spectra: Array<SpectrumPart>, searches: Array<SearchPart>, 
+/**
+ * Whether anybody could know a compound from the database before the conclusion; none without a conclusion.
+ */
+known_compounds: Claim | null, 
 /**
  * Steps of the record by who took them.
  */
