@@ -8,7 +8,7 @@
 //! What is read: 1D and 2D data, raw and processed, 32- and 64-bit numbers, non-uniformly sampled 2D data. What is not: more
 //! than two dimensions.
 
-use crate::bytes::{Endian, check_points, f32s, f64s, file_name, replace_invalid, text};
+use crate::bytes::{Endian, check_points, f32s, f64s, file_name, parent, replace_invalid, text};
 use crate::classify::{Clues, Indirect, classify, nucleus, proton_mhz};
 use crate::data::{Axis, Block, Dataset, Domain, Encoding2D, Sampling, Unit};
 use crate::error::{Error, Result};
@@ -33,7 +33,18 @@ pub fn scan(source: &dyn Source) -> Vec<Find> {
         (is_named || entry.bytes >= HEAD_BYTES as u64)
             && source.head(&entry.path, MAGIC.len()).is_ok_and(|b| b == MAGIC || (is_named && b.len() < MAGIC.len()))
     });
-    candidates.map(|entry| scan_file(source, &entry.path)).collect()
+    let mut finds: Vec<Find> = candidates.map(|entry| scan_file(source, &entry.path)).collect();
+    // Delta stores each step of the processing in a file of its own (`sample-1.jdf`, `sample-2.jdf`). They belong together if
+    // they lie in one folder and were started in the same second with the same sequence.
+    let mut first: HashMap<(String, String, Option<String>), String> = HashMap::new();
+    for find in &mut finds {
+        let experiment = &find.experiment;
+        if let Some(date) = experiment.date.clone() {
+            let key = (parent(&find.path).to_owned(), date, experiment.pulse_sequence.clone());
+            find.group = first.entry(key).or_insert_with(|| find.path.clone()).clone();
+        }
+    }
+    finds
 }
 
 fn scan_file(source: &dyn Source, path: &str) -> Find {
@@ -51,8 +62,6 @@ fn scan_file(source: &dyn Source, path: &str) -> Find {
             (domain, count, file.experiment(), status)
         }
     };
-    // Delta counts up when a processed version is stored: `sample-1.jdf`, `sample-2.jdf`. That these belong together is not
-    // stated in the files.
     Find {
         format: Format::Jeol,
         path: path.to_owned(),

@@ -248,6 +248,17 @@ fn jeol_processed_spectrum_shows_the_part_that_counts() {
     assert_near(axis.value(178.0), 12.39598914540473, 1e-9);
 }
 
+#[test]
+fn jeol_files_of_one_measurement_form_a_group() {
+    let read =
+        |name: &str| std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/jeol").join(name)).unwrap();
+    let dept = read("samara-dept/dept135.jdf");
+    let files =
+        [("a-1.jdf", dept.clone()), ("a-2.jdf", dept.clone()), ("b.jdf", read("malonate-processed/proton.jdf"))];
+    let (_, all) = finds(&files.map(|(name, bytes)| (format!("x/{name}"), bytes)));
+    assert_eq!(all.iter().map(|f| f.group.as_str()).collect::<Vec<_>>(), ["x/a-1.jdf", "x/a-1.jdf", "x/b.jdf"]);
+}
+
 // --- NMRPipe --------------------------------------------------------------------------------------------------------------
 
 #[test]
