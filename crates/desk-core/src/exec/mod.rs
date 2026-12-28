@@ -6,6 +6,9 @@ mod links;
 mod misc;
 mod rules;
 mod search;
+mod signals;
+
+pub use atoms::in_order;
 
 pub use atoms::next_label;
 pub use misc::{free_label, kind_name};
@@ -98,6 +101,8 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::RangesRemove { ranges } => {
             misc::remove::<crate::model::Range>(tx, ranges, &text!("range", "Bereich"), &text!("ranges", "Bereiche"))
         }
+        Command::RangesCalibrate { range, protons } => signals::calibrate(tx, cx, range, *protons),
+        Command::SignalsAssign { signal, atoms } => signals::assign(tx, cx, signal, atoms),
         Command::NotesAdd { about, text } => misc::note_add(tx, cx, about, text),
         Command::NotesSet { note, text } => misc::note_set(tx, cx, note, text),
 

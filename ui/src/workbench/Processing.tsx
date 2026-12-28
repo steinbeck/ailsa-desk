@@ -7,7 +7,7 @@ import type { Baseline } from "../generated/Baseline";
 import type { DimRecipe } from "../generated/DimRecipe";
 import type { Spectrum } from "../generated/Spectrum";
 import type { Window } from "../generated/Window";
-import { ppm, useT } from "../i18n";
+import { count, ppm, useT } from "../i18n";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Dial } from "../parts/Dial";
@@ -243,7 +243,7 @@ function WindowBlock({ d }: { d: DimRecipe }) {
         <Choose
           label={t("process.size")}
           value={String(d.size)}
-          options={sizes.map(n => ({ key: String(n), text: n.toLocaleString("en").replaceAll(",", "\u202f") }))}
+          options={sizes.map(n => ({ key: String(n), text: count(n) }))}
           onChange={n => tryDimension(x => ({ ...x, size: Number(n) }))}
         />
       </div>

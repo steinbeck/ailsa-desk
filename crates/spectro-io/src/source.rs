@@ -48,6 +48,19 @@ pub trait Source: Send + Sync {
         bytes.truncate(max);
         Ok(bytes)
     }
+    /// Hands the content of a file to `work` piece by piece, for files too large to be held in memory. Ends with an error
+    /// after [`Limits::total_bytes`].
+    fn stream(&self, path: &str, work: &mut dyn FnMut(&mut dyn Read) -> Result<()>) -> Result<()> {
+        work(&mut self.read(path)?.as_slice())
+    }
+    /// At most `len` bytes from position `start` on; fewer at the end of the file.
+    fn range(&self, path: &str, start: u64, len: usize) -> Result<Vec<u8>> {
+        let mut bytes = self.read(path)?;
+        let start = usize::try_from(start).unwrap_or(usize::MAX).min(bytes.len());
+        bytes.drain(..start);
+        bytes.truncate(len);
+        Ok(bytes)
+    }
     fn exists(&self, path: &str) -> bool {
         self.entries().binary_search_by(|e| e.path.as_str().cmp(path)).is_ok()
     }
@@ -160,6 +173,12 @@ impl Source for FolderSource {
     fn head(&self, path: &str, max: usize) -> Result<Vec<u8>> {
         head_of(&self.locate(path)?, path, max)
     }
+    fn stream(&self, path: &str, work: &mut dyn FnMut(&mut dyn Read) -> Result<()>) -> Result<()> {
+        stream_file(&self.locate(path)?, path, self.limits.total_bytes, work)
+    }
+    fn range(&self, path: &str, start: u64, len: usize) -> Result<Vec<u8>> {
+        range_of(&self.locate(path)?, path, start, len)
+    }
 }
 
 struct SingleFile {
@@ -174,6 +193,14 @@ impl SingleFile {
         let entries = vec![Entry { path: name.clone(), bytes }];
         Self { path: path.to_owned(), name, entries, limits }
     }
+
+    fn locate(&self, path: &str) -> Result<&Path> {
+        if path == self.name {
+            Ok(&self.path)
+        } else {
+            Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"))
+        }
+    }
 }
 
 impl Source for SingleFile {
@@ -187,16 +214,16 @@ impl Source for SingleFile {
         &self.entries
     }
     fn read(&self, path: &str) -> Result<Vec<u8>> {
-        if path != self.name {
-            return Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"));
-        }
-        read_bounded(&self.path, path, self.limits.file_bytes)
+        read_bounded(self.locate(path)?, path, self.limits.file_bytes)
     }
     fn head(&self, path: &str, max: usize) -> Result<Vec<u8>> {
-        if path != self.name {
-            return Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"));
-        }
-        head_of(&self.path, path, max)
+        head_of(self.locate(path)?, path, max)
+    }
+    fn stream(&self, path: &str, work: &mut dyn FnMut(&mut dyn Read) -> Result<()>) -> Result<()> {
+        stream_file(self.locate(path)?, path, self.limits.total_bytes, work)
+    }
+    fn range(&self, path: &str, start: u64, len: usize) -> Result<Vec<u8>> {
+        range_of(self.locate(path)?, path, start, len)
     }
 }
 
@@ -222,6 +249,42 @@ fn head_of(file: &Path, shown: &str, max: usize) -> Result<Vec<u8>> {
         .read_to_end(&mut bytes)
         .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
     Ok(bytes)
+}
+
+fn opened(file: &Path, shown: &str) -> Result<std::fs::File> {
+    std::fs::File::open(file).map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))
+}
+
+fn stream_file(file: &Path, shown: &str, limit: u64, work: &mut dyn FnMut(&mut dyn Read) -> Result<()>) -> Result<()> {
+    let mut bounded = Bounded { inner: opened(file, shown)?, left: limit };
+    work(&mut bounded)
+}
+
+fn range_of(file: &Path, shown: &str, start: u64, len: usize) -> Result<Vec<u8>> {
+    let mut open = opened(file, shown)?;
+    let mut bytes = Vec::new();
+    open.seek(std::io::SeekFrom::Start(start))
+        .and_then(|_| open.take(len as u64).read_to_end(&mut bytes))
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+    Ok(bytes)
+}
+
+/// Ends with an error instead of silently when the limit is reached.
+struct Bounded<R> {
+    inner: R,
+    left: u64,
+}
+
+impl<R: Read> Read for Bounded<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let most = usize::try_from(self.left).unwrap_or(usize::MAX).min(buffer.len());
+        let got = self.inner.read(buffer.get_mut(..most).unwrap_or_default())?;
+        if most == 0 && !buffer.is_empty() {
+            return Err(std::io::Error::other("the file is larger than this program reads"));
+        }
+        self.left -= got as u64;
+        Ok(got)
+    }
 }
 
 struct ZipSource {
@@ -282,17 +345,24 @@ impl ZipSource {
         Ok(Self { name, entries, index, archive: Mutex::new(archive), limits })
     }
 
-    fn read_up_to(&self, path: &str, limit: u64) -> Result<(Vec<u8>, bool)> {
+    /// Opens one file of the archive. The archive stays locked until `work` is done.
+    fn with<T>(&self, path: &str, work: impl FnOnce(&mut dyn Read) -> Result<T>) -> Result<T> {
         let Some(&i) = self.index.get(path) else {
             return Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"));
         };
         let mut archive = self.archive.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let item = archive.by_index(i).map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))?;
+        let mut item = archive.by_index(i).map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))?;
+        work(&mut item)
+    }
+
+    fn read_up_to(&self, path: &str, limit: u64) -> Result<(Vec<u8>, bool)> {
         // The declared size is not trusted: the actual output is bounded as well.
         let mut bytes = Vec::new();
-        item.take(limit + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))?;
+        self.with(path, |item| {
+            item.take(limit + 1)
+                .read_to_end(&mut bytes)
+                .map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))
+        })?;
         let over = bytes.len() as u64 > limit;
         bytes.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
         Ok((bytes, over))
@@ -322,6 +392,19 @@ impl Source for ZipSource {
     }
     fn head(&self, path: &str, max: usize) -> Result<Vec<u8>> {
         Ok(self.read_up_to(path, max as u64)?.0)
+    }
+    fn stream(&self, path: &str, work: &mut dyn FnMut(&mut dyn Read) -> Result<()>) -> Result<()> {
+        self.with(path, |item| work(&mut Bounded { inner: item, left: self.limits.total_bytes }))
+    }
+    fn range(&self, path: &str, start: u64, len: usize) -> Result<Vec<u8>> {
+        // Compressed data can only be read from the beginning.
+        self.with(path, |item| {
+            let mut bytes = Vec::new();
+            std::io::copy(&mut item.take(start), &mut std::io::sink())
+                .and_then(|_| item.take(len as u64).read_to_end(&mut bytes))
+                .map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))?;
+            Ok(bytes)
+        })
     }
 }
 
@@ -378,7 +461,25 @@ impl Source for MemorySource {
         &self.entries
     }
     fn read(&self, path: &str) -> Result<Vec<u8>> {
-        self.files.get(path).cloned().ok_or_else(|| Error::new(ErrorKind::NotAccessible, path, "there is no such file"))
+        self.file(path).cloned()
+    }
+    fn head(&self, path: &str, max: usize) -> Result<Vec<u8>> {
+        self.range(path, 0, max)
+    }
+    fn stream(&self, path: &str, work: &mut dyn FnMut(&mut dyn Read) -> Result<()>) -> Result<()> {
+        work(&mut self.file(path)?.as_slice())
+    }
+    fn range(&self, path: &str, start: u64, len: usize) -> Result<Vec<u8>> {
+        let bytes = self.file(path)?;
+        let start = usize::try_from(start).unwrap_or(usize::MAX).min(bytes.len());
+        let end = start.saturating_add(len).min(bytes.len());
+        Ok(bytes.get(start..end).unwrap_or_default().to_vec())
+    }
+}
+
+impl MemorySource {
+    fn file(&self, path: &str) -> Result<&Vec<u8>> {
+        self.files.get(path).ok_or_else(|| Error::new(ErrorKind::NotAccessible, path, "there is no such file"))
     }
 }
 

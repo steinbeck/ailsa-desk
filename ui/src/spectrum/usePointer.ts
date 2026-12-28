@@ -9,6 +9,10 @@ export interface Handlers {
   pan(dx: number, dy: number, done: boolean): void;
   /** Intensity or contour level; more than 1 shows weaker signals. */
   intensity(factor: number): void;
+  /** Height of the 1D spectrum along an edge. */
+  trace?(edge: "top" | "left", factor: number): void;
+  /** Distance from one place to another, drawn with Alt; null when it is over. */
+  measure(from: [number, number], to: [number, number]): void;
   /** Rectangle drawn with the left button, in pixels. */
   box(from: [number, number], to: [number, number], zoom: boolean): void;
   click(x: number, y: number, event: ReactPointerEvent): void;
@@ -24,6 +28,17 @@ function isTrackpad(e: WheelEvent): boolean {
   return e.deltaX !== 0 || (notch !== 0 && Math.abs(notch) % 120 !== 0);
 }
 
+/** Place of the drawing without the border around it. */
+export function inside(element: HTMLElement): { left: number; top: number; width: number; height: number } {
+  const box = element.getBoundingClientRect();
+  return {
+    left: box.left + element.clientLeft,
+    top: box.top + element.clientTop,
+    width: element.clientWidth,
+    height: element.clientHeight,
+  };
+}
+
 export function usePointer(
   area: RefObject<HTMLElement | null>,
   handlers: Handlers,
@@ -34,23 +49,32 @@ export function usePointer(
   const space = useRef(false);
 
   useEffect(() => {
-    const element = area.current;
+    // The axes and edges around the area answer as well.
+    const element = area.current?.parentElement;
     if (!element) return;
     const onWheel = (e: WheelEvent) => {
+      const box = area.current && inside(area.current);
+      if (!box) return;
       e.preventDefault();
-      const box = element.getBoundingClientRect();
       const [x, y] = [e.clientX - box.left, e.clientY - box.top];
       const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
       const [dx, dy] = [e.deltaX * unit, e.deltaY * unit];
-      const outside = y > box.height ? "x" : x < 0 || x > box.width ? "y" : "both";
-      const zoom = () => latest.current.zoom(x, y, Math.exp(dy * (Math.abs(dy) < 30 ? 0.012 : 0.0022)), outside);
-      const zooming = usePreferences.getState().wheel === "zoom";
-      if (e.ctrlKey || e.metaKey) zoom();
-      // With Shift some systems report a turn of the wheel as sideways.
-      else if (zooming && e.shiftKey) latest.current.intensity(Math.exp(-(dy || dx) * 0.0021));
-      else if (isTrackpad(e) && !e.altKey) latest.current.pan(-dx, -dy, true);
-      else if (zooming && !e.altKey) zoom();
-      else latest.current.intensity(Math.exp(-dy * 0.0021));
+      const zoom = (axis: "both" | "x" | "y") =>
+        latest.current.zoom(x, y, Math.exp(dy * (Math.abs(dy) < 30 ? 0.012 : 0.0022)), axis);
+      const like = usePreferences.getState().wheel;
+      const stronger = Math.exp(-dy * 0.0021);
+      const pinched = e.ctrlKey || e.metaKey;
+      if (y > box.height) zoom("x");
+      else if (x > box.width) zoom("y");
+      else if (y < 0 && !pinched) latest.current.trace?.("top", stronger);
+      else if (x < 0 && !pinched) latest.current.trace?.("left", stronger);
+      else if (pinched) zoom("both");
+      else if (like === "zoom" && e.shiftKey) {
+        // Some systems turn the wheel sideways while Shift is held.
+        latest.current.intensity(Math.exp(-(dy || dx) * 0.0021));
+      } else if (isTrackpad(e) && !e.altKey) latest.current.pan(-dx, -dy, true);
+      else if (like === "zoom" && !e.altKey) zoom("both");
+      else latest.current.intensity(stronger);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "Space") space.current = e.type === "keydown";
@@ -71,9 +95,10 @@ export function usePointer(
     pan: boolean;
     moved: boolean;
     shift: boolean;
+    alt: boolean;
   } | null>(null);
   const place = (e: ReactPointerEvent): [number, number] => {
-    const box = area.current?.getBoundingClientRect();
+    const box = area.current && inside(area.current);
     return box ? [e.clientX - box.left, e.clientY - box.top] : [0, 0];
   };
 
@@ -81,7 +106,14 @@ export function usePointer(
     onPointerDown: (e: ReactPointerEvent) => {
       if (e.button > 2) return;
       const at = place(e);
-      drag.current = { from: at, last: at, pan: e.button !== 0 || space.current, moved: false, shift: e.shiftKey };
+      drag.current = {
+        from: at,
+        last: at,
+        pan: e.button !== 0 || space.current,
+        moved: false,
+        shift: e.shiftKey,
+        alt: e.altKey,
+      };
       area.current?.setPointerCapture(e.pointerId);
     },
     onPointerMove: (e: ReactPointerEvent) => {
@@ -92,6 +124,7 @@ export function usePointer(
       if (!d.moved && Math.hypot(at[0] - d.from[0], at[1] - d.from[1]) < 4) return;
       d.moved = true;
       if (d.pan) latest.current.pan(at[0] - d.last[0], at[1] - d.last[1], false);
+      else if (d.alt) latest.current.measure(d.from, at);
       else drawBox(`${d.from.join()} ${at.join()}`);
       d.last = at;
     },
@@ -103,7 +136,7 @@ export function usePointer(
       const at = place(e);
       if (!d.moved) {
         if (e.button === 0) latest.current.click(...at, e);
-      } else if (!d.pan) latest.current.box(d.from, at, d.shift);
+      } else if (!d.pan && !d.alt) latest.current.box(d.from, at, d.shift);
     },
     onPointerCancel: () => {
       drag.current = null;

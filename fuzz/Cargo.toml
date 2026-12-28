@@ -42,6 +42,20 @@ doc = false
 bench = false
 
 [[bin]]
+name = "mzml"
+path = "fuzz_targets/mzml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nmredata"
+path = "fuzz_targets/nmredata.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "nmrml"
 path = "fuzz_targets/nmrml.rs"
 test = false
@@ -58,6 +72,13 @@ bench = false
 [[bin]]
 name = "varian"
 path = "fuzz_targets/varian.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vendor"
+path = "fuzz_targets/vendor.rs"
 test = false
 doc = false
 bench = false

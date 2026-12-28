@@ -43,12 +43,30 @@ float extremeValue(vec2 p, vec2 scale) {
   return v;
 }
 
+// Reduced along one axis and magnified along the other, as an HMBC with few rows usually is: the largest value along the
+// first, interpolated along the second.
+float mixedValue(vec2 p, vec2 scale) {
+  bool wide = scale.x > scale.y;
+  float across = clamp(wide ? p.y : p.x, 0.0, float((wide ? uSize.y : uSize.x) - 1));
+  float width = wide ? scale.x : scale.y, middle = wide ? p.x : p.y;
+  int most = (wide ? uSize.x : uSize.y) - 1;
+  int lo = clamp(int(floor(middle - 0.5 * width + 0.5)), 0, most), hi = clamp(int(floor(middle + 0.5 * width + 0.499)), lo, min(most, lo + 63));
+  int i = int(across), j = min(i + 1, (wide ? uSize.y : uSize.x) - 1);
+  float a = 0.0, b = 0.0;
+  for (int k = lo; k <= hi; k++) {
+    a = bigger(a, texelFetch(uData, wide ? ivec2(k, i) : ivec2(i, k), 0).r);
+    b = bigger(b, texelFetch(uData, wide ? ivec2(k, j) : ivec2(j, k), 0).r);
+  }
+  return mix(a, b, across - float(i));
+}
+
 void main() {
   vec2 p = uOrigin + gl_FragCoord.xy * uScale, scale = abs(uScale);
   float v = 0.0;
   if (all(greaterThanEqual(p, vec2(-0.5))) && all(lessThanEqual(p, vec2(uSize) - 0.5))) {
     float s = max(scale.x, scale.y);
     if (s <= 0.8) v = smoothValue(p);
+    else if (min(scale.x, scale.y) <= 0.5) v = mixedValue(p, scale);
     else if (s >= 1.3) v = extremeValue(p, scale);
     else v = mix(smoothValue(p), extremeValue(p, scale), (s - 0.8) / 0.5);
   }
@@ -61,7 +79,7 @@ const LINES = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D uHeight;
-uniform float uCount, uWidth, uReduced, uDash;
+uniform float uCount, uWidth, uReduced, uDash, uAreas;
 uniform vec3 uPositive, uNegative;
 out vec4 colour;
 ivec2 here, last;
@@ -80,6 +98,8 @@ void main() {
   float lowest = min(min(l, r), min(u, d)), top = min(floor(L), uCount - 1.0);
   float inside = top >= 0.0 && top > floor(lowest) ? 1.0 : 0.0;
   float a = mix(line, inside, uReduced);
+  // As areas: a pale surface that gets denser with height, without lines.
+  if (uAreas > 0.5) a = L >= 0.0 ? min(0.24 + 0.045 * L, 0.6) : 0.0;
   // Broken lines for negative contours: gaps along both screen directions.
   if (side < 0.0 && mod(gl_FragCoord.x + gl_FragCoord.y, uDash * 2.0) > uDash * 1.25) a *= 0.12;
   colour = vec4((side > 0.0 ? uPositive : uNegative) * a, a);
@@ -109,6 +129,8 @@ export interface Look {
   count: number;
   positive: [number, number, number];
   negative: [number, number, number];
+  /** Pale areas instead of lines, to lie under another spectrum. */
+  areas?: boolean;
 }
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
@@ -233,11 +255,13 @@ export class Contours {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(this.lines.program);
     gl.bindTexture(gl.TEXTURE_2D, heights);
-    const reduced = Math.min(1, Math.max(0, (Math.max(Math.abs(scale[0]), Math.abs(scale[1])) - 0.8) / 0.5));
+    const [least, most] = [Math.min(...scale.map(Math.abs)), Math.max(...scale.map(Math.abs))];
+    const reduced = least <= 0.5 ? 0 : Math.min(1, Math.max(0, (most - 0.8) / 0.5));
     gl.uniform1f(this.lines.uniforms["uReduced"] ?? null, reduced);
     gl.uniform1f(this.lines.uniforms["uCount"] ?? null, look.count);
     gl.uniform1f(this.lines.uniforms["uWidth"] ?? null, Math.max(1, ratio * 0.9));
     gl.uniform1f(this.lines.uniforms["uDash"] ?? null, 3 * ratio);
+    gl.uniform1f(this.lines.uniforms["uAreas"] ?? null, look.areas ? 1 : 0);
     gl.uniform3f(this.lines.uniforms["uPositive"] ?? null, ...look.positive);
     gl.uniform3f(this.lines.uniforms["uNegative"] ?? null, ...look.negative);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
