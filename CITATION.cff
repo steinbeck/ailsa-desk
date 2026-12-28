@@ -1,0 +1,50 @@
+cff-version: 1.2.0
+message: "If you use Ailsa-Desk, please cite it as below. If it found structures for you, please also cite LSD."
+title: "Ailsa-Desk: computer-assisted structure elucidation from NMR data"
+abstract: >-
+  A desktop application for macOS, Windows and Linux that derives the constitution of a compound from its molecular formula
+  and its 1D and 2D NMR spectra. People and AI models work through the same commands; the structure generator is LSD by
+  Jean-Marc Nuzillard.
+type: software
+authors:
+  - given-names: Christoph
+    family-names: Steinbeck
+  - name: "The Ailsa-Desk contributors"
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/steinbeck/ailsa-desk"
+keywords:
+  - NMR spectroscopy
+  - structure elucidation
+  - CASE
+  - cheminformatics
+  - natural products
+references:
+  - type: article
+    title: "Logic for structure determination"
+    authors:
+      - given-names: Jean-Marc
+        family-names: Nuzillard
+      - given-names: Georges
+        family-names: Massiot
+    journal: Tetrahedron
+    volume: 47
+    issue: 22
+    start: 3655
+    end: 3664
+    year: 1991
+    doi: 10.1016/S0040-4020(01)80878-4
+  - type: article
+    title: "Tutorial for the structure elucidation of small molecules by means of the LSD software"
+    authors:
+      - given-names: Jean-Marc
+        family-names: Nuzillard
+      - given-names: Bertrand
+        family-names: Plainchont
+    journal: "Magnetic Resonance in Chemistry"
+    volume: 56
+    issue: 6
+    start: 458
+    end: 468
+    year: 2018
+    doi: 10.1002/mrc.4612

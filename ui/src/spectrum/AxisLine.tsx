@@ -56,7 +56,7 @@ export function AxisLine({
 }
 
 export function axisName(nucleus: string | null, unit: string): string {
-  if (!nucleus) return unit;
+  if (!nucleus) return unit === "1/cm" ? "cm⁻¹" : unit;
   const [, mass = "", element = nucleus] = nucleus.match(/^(\d+)(\D+)$/) ?? [];
   return `${mass.replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)] ?? d)}${element}${unit === "ppm" ? "" : ` ${unit}`}`;
 }

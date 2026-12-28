@@ -28,6 +28,8 @@ export interface Shell {
   saveAs(suggested: string, extensions: string[]): Promise<string | null>;
   /** Path of something dropped on the window. */
   pathOf(file: File): string;
+  /** Files and folders handed over from outside: double click, "Open with", dropped on the icon of the app. */
+  onOpen?(listener: (paths: string[]) => void): void;
   onMenu(listener: (id: string) => void): void;
   setMenu(menu: MenuModel): void;
   openExternal(url: string): void;
