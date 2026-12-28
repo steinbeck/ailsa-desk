@@ -115,6 +115,7 @@ export const aiTexts = define({
     de: "Ein anderes Modell als das, von dem der Vorschlag stammt, wiederholt dessen Fehler seltener. Findet es nichts, ist das kein Beweis.",
   },
   "ai.reviewStart": { en: "Check it", de: "Prüfen" },
+  "ai.reviewAll": { en: "See all {n}", de: "Alle {n} ansehen" },
   "ai.reviewBy": { en: "checked by {who}", de: "geprüft von {who}" },
   "ai.reviewNone": {
     en: "The last check ended without a verdict.",
@@ -144,7 +145,8 @@ export const aiTexts = define({
   "ai.becomes": { en: "becomes", de: "wird zu" },
   "ai.why": { en: "Its reason:", de: "Ihr Grund:" },
   "ai.noReason": { en: "It gave none.", de: "Sie hat keinen genannt." },
-  "ai.yourDecision": { en: "Your decision, step {n}:", de: "Deine Entscheidung, Schritt {n}:" },
+  "ai.yourDecision": { en: "You decided this in step {n}.", de: "So entschieden hast Du in Schritt {n}." },
+  "ai.yourReason": { en: "Your reason: {why}", de: "Dein Grund: {why}" },
   "ai.moreChanges": {
     en: "and {n} further changes",
     de: "und {n} weitere Änderungen",

@@ -236,8 +236,14 @@ export async function decide(agree: boolean, remark = ""): Promise<void> {
   if (await attempt(request("ai.decide", params).then(() => true))) add("user", verdict(agree, words));
 }
 /** Asks an AI that has not seen the reasoning to refute a conclusion. */
-export const review = (conclusion: string, service: string, limits: Limits) =>
-  attempt(request<{ run: string }>("ai.review", { conclusion, service, limits, language: language() }));
+export const review = (wanted: {
+  conclusion: string;
+  service: string;
+  model: string;
+  /** Empty: the model knows no such setting. */
+  effort: string;
+  limits: Limits;
+}) => attempt(request<{ run: string }>("ai.review", { ...wanted, language: language() }));
 
 /** A message or the answer to a question. */
 export async function say(text: string): Promise<boolean> {

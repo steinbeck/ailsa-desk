@@ -189,7 +189,7 @@ export function ConclusionNow() {
         <span className="small soft">{t(now.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</span>{" "}
         <strong>{place >= 0 ? t("conclude.place", { n: place + 1 }) : t(`conclude.${now.kind}`)}</strong>
       </p>
-      <Reviews of={now} />
+      <Reviews of={now} brief />
       <div className="conclusion-end">
         <Button look="quiet" small onPress={() => pickMany([...now.support, ...now.open].flatMap(s => s.refs))}>
           {t("doubts.show")}

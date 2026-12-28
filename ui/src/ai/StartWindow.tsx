@@ -2,6 +2,7 @@
     computer for it. */
 import { useEffect, useState } from "react";
 import { Checkbox } from "react-aria-components";
+import { check, useAccess } from "../around/access";
 import { useOffers } from "../around/offers";
 import { review } from "../core/ai";
 import { request, run } from "../core/client";
@@ -40,6 +41,15 @@ function StartForm({ reviews }: { reviews: boolean }) {
   const [busy, setBusy] = useState(false);
   const chosen = services[service];
   const offer = offers.find(o => o.id === service);
+  // Only a review asks for the model here: another one than that of the proposal finds more.
+  const models = useAccess(a => a.checked[service]?.models) ?? [];
+  const [other, setOther] = useState<string | null>(null);
+  const model = other ?? chosen?.model ?? "";
+  const known = models.find(m => m.id === model);
+  const effort = chosen?.effort && known && !known.efforts.includes(chosen.effort) ? null : (chosen?.effort ?? null);
+  useEffect(() => {
+    if (reviews && service && !useAccess.getState().checked[service]) void check(service);
+  }, [reviews, service]);
   // Where no answer has a known price, a limit in dollars would never be reached; what counts there is the text.
   const priced = offer?.priced ?? false;
   const [limit, setLimit] = useState<string | null>(null);
@@ -49,13 +59,14 @@ function StartForm({ reviews }: { reviews: boolean }) {
     let current = true;
     setAgrees(false);
     setNeeds(null);
-    void attempt(request<Needs>("ai.needs", { service })).then(n => {
+    // Where the data go can depend on the model.
+    void attempt(request<Needs>("ai.needs", { service, model: other })).then(n => {
       if (current) setNeeds(n);
     });
     return () => {
       current = false;
     };
-  }, [service]);
+  }, [service, other]);
   const start = async () => {
     if (!needs) return;
     setBusy(true);
@@ -65,7 +76,7 @@ function StartForm({ reviews }: { reviews: boolean }) {
     const begun =
       allowed &&
       (reviews && conclusion
-        ? await review(conclusion.id, service, limits)
+        ? await review({ conclusion: conclusion.id, service, model, effort: effort ?? "", limits })
         : await attempt(
             request("ai.start", { service, message: message.trim() || null, limits, language: language() }),
           ));
@@ -98,12 +109,25 @@ function StartForm({ reviews }: { reviews: boolean }) {
           onChange={id => {
             setService(id);
             setLimit(null);
+            setOther(null);
           }}
         />
+        {reviews && models.length > 0 ? (
+          <Choose
+            label={t("access.model")}
+            value={model}
+            options={[
+              ...models.map(m => ({ key: m.id, text: m.name })),
+              ...(known || !model ? [] : [{ key: model, text: model }]),
+            ]}
+            onChange={setOther}
+          />
+        ) : null}
         {chosen ? (
           <span className="soft">
-            {chosen.model}
-            {chosen.effort ? `, ${t("ai.effort")}: ${chosen.effort}` : ""}
+            {[reviews && models.length > 0 ? "" : model, effort ? `${t("ai.effort")}: ${effort}` : ""]
+              .filter(Boolean)
+              .join(", ")}
           </span>
         ) : null}
         <Button look="quiet" small onPress={() => openDialog("settings", "ai")}>

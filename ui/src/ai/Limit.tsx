@@ -88,11 +88,13 @@ function PlanShare({ window: { window, used, resets_at, paid_extra } }: { window
 export function RaiseLimit({ run, done }: { run: AiRun; done?: () => void }) {
   const t = useT();
   const usage = useAi(a => a.usage) ?? run.usage;
-  const priced = run.limit_usd !== null;
+  const priced = run.limit_usd !== null || (run.limit_tokens === null && usage.basis === "billed");
   const reached = priced ? Math.ceil((usage.cost_usd ?? 0) * 100) / 100 : Math.ceil(counted(usage) / 1000);
-  const before = priced ? (run.limit_usd ?? 0) : (run.limit_tokens ?? 0) / 1000;
+  const before = priced ? run.limit_usd : run.limit_tokens === null ? null : run.limit_tokens / 1000;
   // As much again as it was allowed at first is what most people mean by "go on".
-  const [amount, setAmount] = useState(() => String(Math.round((Math.max(reached, before) + before) * 100) / 100));
+  const [amount, setAmount] = useState(() =>
+    before === null ? "" : String(Math.round((Math.max(reached, before) + before) * 100) / 100),
+  );
   const most = amountIn(amount);
   const enough = amount.trim() === "" || (most !== null && most > reached);
   const live = isLive(run);

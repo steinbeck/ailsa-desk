@@ -99,7 +99,8 @@ impl StopCause {
                 "Die eingestellte Tokengrenze ist erreicht. Zum Fortsetzen bitte erhöhen."
             ),
             Self::Refused { explanation, .. } => {
-                let said = explanation.as_deref().map(|e| format!(" ({e})")).unwrap_or_default();
+                let said = explanation.as_deref().map(|e| e.trim().trim_end_matches('.')).filter(|e| !e.is_empty());
+                let said = said.map(|e| format!(" ({e})")).unwrap_or_default();
                 text!(
                     "The model declined to go on{}. This happens with harmless questions about natural products as well. \
                      You can put it differently, choose another model, or continue by hand.",

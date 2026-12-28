@@ -29,6 +29,12 @@ export function Doubts() {
   const conclusion = useConclusion();
   return (
     <div className="scroll doubts">
+      {conclusion ? (
+        <section aria-labelledby="doubts-review">
+          <h2 id="doubts-review">{t("report.review")}</h2>
+          <Reviews of={conclusion} />
+        </section>
+      ) : null}
       {checks.length === 0 ? <p className="soft">{t("doubts.nothing")}</p> : null}
       {nothing ? <WhyNothing /> : null}
       {checks.length > 0 ? (
@@ -40,12 +46,6 @@ export function Doubts() {
             ))}
           </ul>
           <p className="small soft">{t("doubts.notAConfirmation")}</p>
-        </section>
-      ) : null}
-      {conclusion ? (
-        <section aria-labelledby="doubts-review">
-          <h2 id="doubts-review">{t("report.review")}</h2>
-          <Reviews of={conclusion} />
         </section>
       ) : null}
       <StabilitySection />

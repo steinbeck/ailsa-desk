@@ -2,7 +2,7 @@
 import { isLive, useRun } from "../core/ai";
 import { useAll, useIsPast } from "../core/project";
 import { pickMany } from "../core/selection";
-import { openDialog } from "../core/stage";
+import { goTo, openDialog } from "../core/stage";
 import type { Conclusion } from "../generated/Conclusion";
 import { type Key, useT } from "../i18n";
 import { Button } from "../parts";
@@ -10,7 +10,10 @@ import { Prose } from "../parts/Prose";
 import { whoIs } from "../stage/report/words";
 import "./ai.css";
 
-export function Reviews({ of }: { of: Conclusion }) {
+/** In the narrow column beside the conclusion this many are shown; the candidates below have to stay in sight. */
+const BRIEF = 2;
+
+export function Reviews({ of, brief = false }: { of: Conclusion; brief?: boolean }) {
   const t = useT();
   const past = useIsPast();
   const run = useRun();
@@ -27,7 +30,7 @@ export function Reviews({ of }: { of: Conclusion }) {
           </p>
           {review.findings.length > 0 ? (
             <ul>
-              {review.findings.map((finding, i) => (
+              {review.findings.slice(0, brief ? BRIEF : undefined).map((finding, i) => (
                 <li key={i}>
                   <Prose text={finding.text} />
                   {finding.refs.length > 0 ? (
@@ -38,6 +41,11 @@ export function Reviews({ of }: { of: Conclusion }) {
                 </li>
               ))}
             </ul>
+          ) : null}
+          {brief && review.findings.length > BRIEF ? (
+            <Button look="quiet" small onPress={() => goTo("doubts")}>
+              {t("ai.reviewAll", { n: review.findings.length })}
+            </Button>
           ) : null}
         </div>
       ))}

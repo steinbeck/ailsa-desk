@@ -160,8 +160,8 @@ function WishText({ wish }: { wish: Wish }) {
       </p>
       {step ? (
         <p className="small soft">
-          {t("ai.yourDecision", { n: step.step })} {said(step.text)}
-          {step.why ? ` (${step.why})` : ""}
+          {t("ai.yourDecision", { n: step.step })}
+          {step.why ? ` ${t("ai.yourReason", { why: step.why })}` : ""}
         </p>
       ) : null}
     </>
