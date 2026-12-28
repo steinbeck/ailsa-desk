@@ -119,3 +119,42 @@ fn raising_a_limit_lets_a_paused_run_go_on() {
     run.go_on();
     assert_eq!(run.wait(LONG), Some(StopCause::Finished));
 }
+
+#[test]
+fn an_answer_begins_only_when_the_news_have_been_sent() {
+    let both = Reply::Calls(vec![("project_state", "{}".into()), ("links_set", r#"{"id":"l1"}"#.into())]);
+    let service = Service::start(Options::default(), [both, Reply::Text("I see.")]);
+    let stage = Stage::default();
+    *stage.news.lock().unwrap() = None;
+    let host = stage.host();
+    // The user changes something while the first of two parallel calls is carried out.
+    let (news, bench) = (stage.news.clone(), stage.bench.clone());
+    let mut changed = host.clone();
+    let give = host.news.clone();
+    changed.news = std::sync::Arc::new(move || {
+        if bench.names() == ["project.state"] {
+            *news.lock().unwrap() = Some("Something changed.".into());
+        }
+        give()
+    });
+    let run = stage.engine.start(claude_api(&service.address), plan("claude-opus-5-6"), changed, "Solve this.");
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    assert_eq!(
+        *stage.order.lock().unwrap(),
+        ["turn", "news", "turn"],
+        "the second call still rests on the old picture"
+    );
+    assert_eq!(stage.bench.names(), ["project.state", "links.set"]);
+}
+
+#[test]
+fn the_app_may_answer_for_a_tool_that_does_not_exist() {
+    let asks = Reply::Calls(vec![("search_database\u{7}", "{}".into()), ("other", "{}".into())]);
+    let service = Service::start(Options::default(), [asks]);
+    let stage = Stage::default();
+    assert_eq!(stage.play(claude_api(&service.address), plan("claude-opus-5-6")), StopCause::Finished);
+    let results = service.asked()[1].body["messages"][2]["content"].clone();
+    assert_eq!(results[0]["content"][0]["text"], "There is no database here.");
+    assert!(results[1]["content"][0]["text"].as_str().unwrap().contains("Available:"));
+    assert_eq!(*stage.bench.calls.lock().unwrap(), [("unknown".to_owned(), "search_database".into())]);
+}

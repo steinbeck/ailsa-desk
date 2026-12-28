@@ -7,7 +7,9 @@ use crate::conductor::{Host, Plan};
 use crate::event::{CostBasis, PlanUse, RunEvent};
 use crate::secret::Scrubber;
 use crate::stop::{Limit, StopCause};
-use crate::tools::{Call, Cancel, Catalogue, Nature, OnProgress, Png, Progress, ToolOutput, ToolSpec, append};
+use crate::tools::{
+    Call, Cancel, Catalogue, Nature, OnProgress, Png, Progress, ToolOutput, ToolSpec, append, plain_name,
+};
 use crate::transcript::{ImageRef, Line, Record, Speaker};
 use desk_core::model::{AiState, Usage};
 use desk_core::text;
@@ -413,6 +415,12 @@ impl Link {
             Err(e) => return ToolOutput::error(format!("The input is not valid JSON ({e}). Please repeat the call.")),
         };
         let Some(name) = self.catalogue.original(tool).map(str::to_owned) else {
+            let asked = plain_name(tool);
+            let tools = self.host.tools.clone();
+            let own = tokio::task::spawn_blocking(move || tools.unknown(&asked)).await;
+            if let Ok(Some(answer)) = own {
+                return answer;
+            }
             let names = self.catalogue.names().join(", ");
             return ToolOutput::error(format!("There is no tool “{tool}”. Available: {names}."));
         };
@@ -545,6 +553,11 @@ impl Link {
         }
         self.write(Line::Said { by, text: text.clone() });
         text
+    }
+
+    /// The model begins a new answer. Providers call this when everything given to them so far has reached the model.
+    pub fn turn_begins(&self) {
+        (self.host.turn)();
     }
 
     /// Checks the name in an answer. Another model ends the run.

@@ -249,6 +249,7 @@ impl Conversation {
                 }
             }
             let link = self.link.clone();
+            link.turn_begins();
             match link.unless_stopped(async { Ok(self.once(most).await) }).await? {
                 Ok(answer) => return Ok(answer),
                 Err(trouble) => {

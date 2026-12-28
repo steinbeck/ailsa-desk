@@ -20,6 +20,16 @@ pub const MOST_PIXELS: u32 = 2000;
 pub trait Tools: Send + Sync {
     fn list(&self) -> Vec<ToolSpec>;
     fn call(&self, name: &str, input: Value, call: &Call) -> ToolOutput;
+
+    /// Somebody asks for a tool that does not exist. What comes back, if anything, is the answer instead of the usual one.
+    fn unknown(&self, _name: &str) -> Option<ToolOutput> {
+        None
+    }
+}
+
+/// A name as a model or client wrote it, fit to be shown and stored.
+pub(crate) fn plain_name(name: &str) -> String {
+    name.chars().filter(|c| !c.is_control()).take(100).collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

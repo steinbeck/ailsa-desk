@@ -89,6 +89,13 @@ impl Tools for Bench {
             _ => panic!("a mistake on purpose"),
         }
     }
+
+    fn unknown(&self, name: &str) -> Option<ToolOutput> {
+        name.contains("database").then(|| {
+            self.calls.lock().unwrap().push(("unknown".into(), name.into()));
+            ToolOutput::error("There is no database here.")
+        })
+    }
 }
 
 /// Everything around a run.
@@ -99,6 +106,8 @@ pub struct Stage {
     pub lines: Arc<Mutex<Vec<String>>>,
     /// What the user changed; handed out once.
     pub news: Arc<Mutex<Option<String>>>,
+    /// News handed out and answers begun, in their order.
+    pub order: Arc<Mutex<Vec<&'static str>>>,
 }
 
 impl Default for Stage {
@@ -109,6 +118,7 @@ impl Default for Stage {
             events: Arc::default(),
             lines: Arc::default(),
             news: Arc::default(),
+            order: Arc::default(),
         }
     }
 }
@@ -128,9 +138,15 @@ pub fn plan(model: &str) -> Plan {
 impl Stage {
     pub fn host(&self) -> Host {
         let (news, events, lines) = (self.news.clone(), self.events.clone(), self.lines.clone());
+        let (told, began) = (self.order.clone(), self.order.clone());
         Host {
             tools: self.bench.clone(),
-            news: Arc::new(move || news.lock().unwrap().take()),
+            news: Arc::new(move || {
+                let news = news.lock().unwrap().take();
+                told.lock().unwrap().extend(news.is_some().then_some("news"));
+                news
+            }),
+            turn: Arc::new(move || began.lock().unwrap().push("turn")),
             events: Arc::new(move |e| events.lock().unwrap().push(e)),
             transcript: Arc::new(move |l| lines.lock().unwrap().push(l)),
         }

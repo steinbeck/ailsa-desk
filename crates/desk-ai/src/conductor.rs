@@ -35,6 +35,9 @@ pub struct Host {
     pub tools: Arc<dyn Tools>,
     /// What the user changed since this was last called, in words for the model; none if nothing.
     pub news: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    /// The model begins a new answer and has everything before it that was handed out by `news`. Until then a second call
+    /// of the same answer may still rest on the older picture.
+    pub turn: Arc<dyn Fn() + Send + Sync>,
     pub events: Arc<dyn Fn(RunEvent) + Send + Sync>,
     /// Takes one line of the transcript; the app stores it in the project. No line contains a key.
     pub transcript: Arc<dyn Fn(String) + Send + Sync>,
@@ -42,28 +45,38 @@ pub struct Host {
 
 /// Runs everything of this crate that waits for something. One per app.
 pub struct Engine {
-    runtime: tokio::runtime::Runtime,
+    handle: tokio::runtime::Handle,
+    runtime: Option<tokio::runtime::Runtime>,
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        // The last owner may be a callback on one of our own threads, where waiting is not possible.
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+    }
 }
 
 impl Engine {
     pub fn new() -> io::Result<Self> {
         let runtime =
             tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("ai").enable_all().build()?;
-        Ok(Self { runtime })
+        Ok(Self { handle: runtime.handle().clone(), runtime: Some(runtime) })
     }
 
     pub(crate) fn handle(&self) -> &tokio::runtime::Handle {
-        self.runtime.handle()
+        &self.handle
     }
 
     /// Whether a provider could start: installed, signed in, reachable. Nothing of the project is sent. Blocks.
     pub fn check(&self, provider: &dyn Provider) -> Result<Readiness, StopCause> {
-        self.runtime.block_on(provider.check())
+        self.handle.block_on(provider.check())
     }
 
     /// Waits for work of this crate on the calling thread, such as the test of a connection. Blocks.
     pub fn wait_for<T>(&self, work: impl Future<Output = T>) -> T {
-        self.runtime.block_on(work)
+        self.handle.block_on(work)
     }
 
     /// Starts a run with the first message.
@@ -110,7 +123,7 @@ impl Engine {
             }
         };
         let run = Run { link: Some(link.clone()), done: done.clone() };
-        self.runtime.spawn(async move {
+        self.handle.spawn(async move {
             let cause = conduct(provider.as_ref(), plan, past, message, by, &link).await;
             link.halt();
             link.quiet().await;

@@ -86,6 +86,7 @@ fn a_run_uses_our_tools_and_reports_what_it_costs() {
     ]]));
     assert_eq!(play.run(), StopCause::Finished);
     assert_eq!(play.stage.bench.names(), ["view.picture", "links.set"]);
+    assert_eq!(*play.stage.order.lock().unwrap(), ["turn"; 4], "one for each answer");
     assert_eq!(play.stage.shown(), "First I look.|It is camphor.");
     let events = play.stage.events.lock().unwrap().clone();
     let last = events.iter().rev().find_map(|e| match e {
