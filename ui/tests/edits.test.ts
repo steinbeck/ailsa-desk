@@ -7,6 +7,7 @@ import {
   connect,
   type Drawn,
   filled,
+  fromCandidate,
   grow,
   LENGTH,
   NOTHING,
@@ -120,6 +121,9 @@ test("hydrogens fill whole structures, and too many bonds are noticed", () => {
   expect(atoms.map(a => `${a.element}${a.h}${a.charge || ""}`).join(" ")).toBe("C0 C1 C1 C1 C1 C1 N01 O0 O0-1");
   const five = [1, 1, 1, 1].reduce(o => grow(o, 0, 1), start);
   expect([overfull(five, 0), overfull(grow(five, 0, 1), 0)]).toEqual([false, true]);
+  // What a candidate says can be drawn on: the same structure comes back.
+  const known = fromCandidate({ atoms: d.atoms.map(a => ({ ...a, charge: a.charge ?? 0 })), bonds: d.bonds } as never);
+  expect(asStructure(known)).toEqual(asStructure(d));
   // The shared carbons of naphthalene have three aromatic bonds, and that is all right.
   const naphthalene = addRing(
     addRing(NOTHING, 6, { x: 0, y: 0 }, () => AROMATIC),

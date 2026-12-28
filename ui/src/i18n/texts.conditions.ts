@@ -250,8 +250,8 @@ export const conditionTexts = define({
   "editor.clear": { en: "Clear", de: "Leeren" },
   "editor.empty": { en: "Empty. Press Enter to begin.", de: "Leer. Mit der Eingabetaste beginnen." },
   "editor.start": {
-    en: "Click here to draw, or take a building block or a text from above.",
-    de: "Klick hierher, um zu zeichnen, oder nimm oben einen Baustein oder einen Text.",
+    en: "Click here to draw.",
+    de: "Klick hierher, um zu zeichnen.",
   },
   "editor.choose": {
     en: "Choose an atom or a bond to say more about it.",
@@ -273,6 +273,10 @@ export const conditionTexts = define({
   "editor.pieces": {
     en: "These are {n} separate pieces. Connect them, or add them one by one.",
     de: "Das sind {n} getrennte Teile. Verbinde sie, oder füge sie einzeln hinzu.",
+  },
+  "editor.molecules": {
+    en: "These are {n} separate pieces. A structure hangs together.",
+    de: "Das sind {n} getrennte Teile. Eine Struktur hängt zusammen.",
   },
   "editor.overfull": {
     en: "A ringed atom has more bonds than its element can have.",

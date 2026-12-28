@@ -25,7 +25,9 @@ import { articleFor } from "./help/articles";
 import { Help } from "./help/Help";
 import { openHelp } from "./help/state";
 import { language, said, tr, useLanguage, useT } from "./i18n";
+import { useFollowIdea } from "./insight/idea";
 import { LookupWindow } from "./lookup/Lookup";
+import { VisitorQuestion } from "./outside/Question";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
@@ -95,6 +97,7 @@ function Workplace() {
   useFollowCandidates();
   useFollowChecks();
   useFollowConditions();
+  useFollowIdea();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -108,6 +111,7 @@ function Workplace() {
     >
       <div className="head" data-help="question">
         <TopBar />
+        <VisitorQuestion />
         <Tour />
       </div>
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
@@ -161,9 +165,10 @@ function Workplace() {
         </Safe>
       </aside>
       {damage ? (
-        <p className="notice alarm" role="alert">
-          {t("damaged.text")}
-        </p>
+        <div className="notice alarm" role="alert">
+          <p>{said(damage)}</p>
+          <Button onPress={() => void saveAs()}>{t("save.as")}</Button>
+        </div>
       ) : null}
     </div>
   );

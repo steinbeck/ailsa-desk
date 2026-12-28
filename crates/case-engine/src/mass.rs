@@ -154,6 +154,16 @@ impl Ion {
             / f64::from(self.charge.abs())
     }
 
+    /// Formula of the whole ion as journals print it: Hill order, the metal of an adduct last. None if the molecule lacks
+    /// what the ion loses.
+    pub fn formula(&self, molecule: &Formula) -> Option<String> {
+        let mut atoms = self.composition(molecule)?;
+        let metals: Vec<(String, u32)> = METALS.iter().filter_map(|(e, _)| atoms.remove_entry(*e)).collect();
+        let first: Vec<(String, u32)> = ["C", "H"].iter().filter_map(|e| atoms.remove_entry(*e)).collect();
+        let all = first.into_iter().chain(atoms).chain(metals).filter(|(_, n)| *n > 0);
+        Some(all.map(|(e, n)| if n == 1 { e } else { format!("{e}{n}") }).collect())
+    }
+
     /// The opposite of [`Self::mz`]: mass of the molecule that gives this ratio.
     pub fn molecule(&self, mz: f64) -> f64 {
         let atoms: f64 = self.change.iter().map(|(e, n)| mass_of(e) * count(*n)).sum();
@@ -768,5 +778,20 @@ mod tests {
         let pattern = isotope_pattern(&Formula::parse("C6H7BO2").unwrap(), &ion("[M-H]-"));
         assert_eq!(pattern.first().map(|p| p.offset), Some(-1));
         assert!((pattern[1].mz - mz("C6H7BO2", "[M-H]-")).abs() < 1e-3);
+    }
+
+    /// Values and formulas printed in author guidelines and articles (`docs/dev/output.md`).
+    #[test]
+    fn printed_examples_come_out() {
+        for (molecule, ion, printed, formula) in [
+            ("C13H17NO3", "[M + Na]+", 258.1101, "C13H17NO3Na"),
+            ("C11H14O2", "[M+H]+", 179.1067, "C11H15O2"),
+            ("C18H25NSi", "[M]+•", 283.1751, "C18H25NSi"),
+        ] {
+            let (ion, molecule) = (Ion::parse(ion).unwrap(), Formula::parse(molecule).unwrap());
+            assert!((ion.mz(molecule.mass()) - printed).abs() < 0.000_06, "{molecule}");
+            assert_eq!(ion.formula(&molecule).unwrap(), formula);
+        }
+        assert!(Ion::parse("[M+H-H2O]+").unwrap().formula(&Formula::parse("CH4").unwrap()).is_none());
     }
 }

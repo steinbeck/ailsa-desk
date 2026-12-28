@@ -227,6 +227,7 @@ function Detail({ family: { hit, others }, predictor }: { family: Family; predic
                 onAtom={i => setAtom(i === null ? null : i + 1)}
               />
               <p className="small soft">{t("lookup.constitution")}</p>
+              {hit.smiles ? null : <p className="small soft">{t("lookup.fromInchi")}</p>}
             </>
           ) : null}
           <p className="small soft selectable lookup-code">{drawing ? hit.inchikey : hit.smiles || hit.inchi}</p>

@@ -402,7 +402,11 @@ export function Editor({
       <Details kind={kind} value={value} at={chosen} onChange={next => commit(next)} />
       <div className="editor-foot small">
         <p aria-live="polite" className="attention">
-          {parts > 1 ? t("editor.pieces", { n: parts }) : full.some(Boolean) ? t("editor.overfull") : ""}
+          {parts > 1
+            ? t(kind === "fragment" ? "editor.pieces" : "editor.molecules", { n: parts })
+            : full.some(Boolean)
+              ? t("editor.overfull")
+              : ""}
         </p>
         <Keys kind={kind} />
       </div>

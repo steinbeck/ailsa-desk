@@ -2,6 +2,7 @@
  * What can be done to a drawn fragment or structure. Every function gives a new drawing and leaves the old one as it was.
  * Coordinates as in the core: y points up, a bond is 1.5 long.
  */
+import type { Candidate } from "../generated/Candidate";
 import type { FragmentAtom } from "../generated/FragmentAtom";
 import type { FragmentBond } from "../generated/FragmentBond";
 import { neighbours, type Point } from "./draw";
@@ -247,10 +248,18 @@ export function filled(d: Drawn, atom: number): number {
   return valence === undefined ? 0 : valence - sum;
 }
 
-/** A whole structure as the core reads it. */
+/** A whole structure as the core and the chemistry service read it. */
 export function asStructure(d: Drawn) {
   return {
-    atoms: d.atoms.map((a, i) => ({ element: a.element, h: filled(d, i), charge: a.charge ?? 0 })),
+    atoms: d.atoms.map((a, id) => ({ id, element: a.element, h: filled(d, id), charge: a.charge ?? 0 })),
     bonds: d.bonds.map(({ a, b, order }) => ({ a, b, order })),
+  };
+}
+
+/** A structure that is there already, to go on drawing from it. */
+export function fromCandidate({ atoms, bonds }: Candidate): Drawn {
+  return {
+    atoms: atoms.map(({ element, x, y, charge }) => ({ ...fresh(element, { x, y }), charge })),
+    bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
   };
 }

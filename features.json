@@ -670,8 +670,8 @@
    "title": "Testing one's own idea",
    "behaviour": "A structure drawn or pasted by the user is looked for among the candidates; if it is missing, the app names the entries that exclude it.",
    "check": "On the example: the right structure is found; with the misleading weak peak used, that peak is named as the reason why it is missing.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/idea.rs (found on place 1; with 2.66/107.20 used that peak alone is named, 4 bonds instead of 2 to 3); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German. Entered as SMILES or InChI, or drawn: the tested structure is changed in the drawing, tested, changed back and found on place 1 again"
   },
   {
    "id": "solve-35",
