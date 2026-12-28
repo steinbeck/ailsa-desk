@@ -17,6 +17,8 @@ CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
 
 ## What it does
 
+This is what the app is made for. How much of it has been confirmed so far is under [State of the work](#state-of-the-work).
+
 You drop the folder from the spectrometer into the app and state the molecular formula. The app reads the spectra, proposes
 atoms and correlations, and searches for **all** constitutions that agree with them, not for one that fits. After each change
 the number of remaining structures is brought up to date. The candidates are ranked by predicted 13C shifts, with the deviation
@@ -66,19 +68,27 @@ The pictures show the supplied example, measured by Miguel Gilabert, National Un
 
 ## State of the work
 
-Everything described on this page can be tried out. How far it has been checked:
+Everything described on this page can be tried out. That does not mean that it is finished:
 
-- On macOS, Windows and Linux the packages are installed on fresh machines, solve the supplied example, update and are removed again.
-- Six reviewers, instances of Claude that built nothing of it, held the app against [162 behaviours](features.json) it is meant to show: 72
-  passed, 90 did not. The findings are being worked on, and a second review follows.
-- What has been shown so far and what has not is in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md), the order of work in the [roadmap](ROADMAP.md).
+- **Shown:** the packages install on fresh machines with macOS, Windows and Linux, solve the supplied example, update and are removed again.
+- **Reviewed:** six reviewers, instances of Claude that built nothing of the app, held it against [162 behaviours](features.json) it is meant to
+  show. 72 passed, 90 did not; 45 of these have a serious fault or gap. Reading Bruker data, processing, ranking, known compounds and the
+  project file came off well. The weakest parts were elucidation in less simple cases than the example, the report, and working with an
+  AI. The findings are being worked on, and a second review follows.
+- **Measured:** what the app proposes on its own, taken over without a look, excluded the right structure in 7 of 15 test cases with known
+  structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through it.
+- **Not shown:** that people who did not build it solve cases of their own with it.
+
+[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) has the evidence, the [changelog](CHANGELOG.md) what was confirmed and what not, the
+[roadmap](ROADMAP.md) the order of work.
 
 ### Known gaps
 
 <!-- known gaps: begin, from changes/known-gaps.json -->
 - Only the constitution is proposed. Stereochemistry is not determined.
-- The rules for proposing atoms and correlations rest on few examples. Look at each doubtful one yourself: one wrong correlation
-  can exclude the right structure. ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
+- What the app proposes for atoms and correlations is a start, not a result. Taken over without a look, it excluded the right
+  structure in 7 of 15 test cases, and in 3 of 15 the right one was among the first 200. Go through every doubtful entry: one
+  wrong correlation is enough. ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
 - How often an AI finds the right structure of an unknown compound has not been measured yet.
 - Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
   a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))

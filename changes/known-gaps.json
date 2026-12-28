@@ -6,8 +6,8 @@
       "de": "Vorgeschlagen wird nur die Konstitution. Die Stereochemie wird nicht bestimmt."
     },
     {
-      "en": "The rules for proposing atoms and correlations rest on few examples. Look at each doubtful one yourself: one wrong correlation can exclude the right structure.",
-      "de": "Die Regeln für Vorschläge zu Atomen und Korrelationen stammen aus wenigen Beispielen. Sieh Dir jede zweifelhafte selbst an: Eine falsche Korrelation kann die richtige Struktur ausschließen.",
+      "en": "What the app proposes for atoms and correlations is a start, not a result. Taken over without a look, it excluded the right structure in 7 of 15 test cases, and in 3 of 15 the right one was among the first 200. Go through every doubtful entry: one wrong correlation is enough.",
+      "de": "Was die App an Atomen und Korrelationen vorschlägt, ist ein Anfang und kein Ergebnis. Ungeprüft übernommen schloss es in 7 von 15 Testfällen die richtige Struktur aus, und in 3 von 15 stand sie unter den ersten 200. Geh jeden zweifelhaften Eintrag durch: Eine falsche Korrelation genügt.",
       "issue": 44
     },
     {

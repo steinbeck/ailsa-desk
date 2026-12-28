@@ -6,6 +6,8 @@ readable.
 
 ## [Unreleased]
 
+Made after the review described under 0.1.0, mostly because of it. No reviewer has looked at these changes yet.
+
 ### Added
 
 - Each step in the record opens: its settings, what is new, changed or gone, and for an AI the exchange with the app word by word. What an
@@ -46,8 +48,6 @@ readable.
   smaller than usual, and with finely stepped wheels.
 - Help opens while a window is open, and what was entered there stays.
 - The tour stays away once it was left, and the line at the top says what to do when only the result is left to look at.
-- The report about problems no longer repeats names of folders that could not be opened, or keys.
-- The list of licences names the fonts and the ported code.
 - Agreeing to an AI counts only in the app and on the computer where you agreed. A project from somebody else brought its agreement along.
 - A solvent, a folder name or an error text from a data file could reach an AI unchecked. Only known solvents are taken over from files
   now; anything else is shown to you and to nobody else.
@@ -58,46 +58,57 @@ readable.
 
 The first preview. It is a prototype: please check its results, and expect errors.
 
-### Added
+Six reviewers, instances of Claude that built nothing of the app, held it against the [162 behaviours](features.json) it is meant to show. What
+they confirmed stands first. Everything else is included as well, but fell short of its description somewhere; much of it works in the
+ordinary case. The figures are in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md#9-list-of-features).
 
-- **Open data**: Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML, in one and two dimensions, from folders, ZIP archives
-  or single files. The kind of experiment is recognised and can be corrected. Files of other programs are named, with the way to
-  export the data.
-- **Other spectra**: mass (mzML), infrared and UV/Vis (JCAMP-DX) beside the NMR spectra; molecular formulas from an exact mass.
-- **Process and measure**: window, zero filling, transform, phase, baseline, referencing; signals, integrals, multiplets, cross-peaks;
-  several spectra in one picture. The original data are never changed.
-- **Elucidate by hand**: atoms and correlations proposed from the spectra, open alternatives, correlations used, held back or rejected
-  with a reason, rules and known bonds, fragments that are required or forbidden (drawn, typed or taken from a list with 481 terpene
-  skeletons), the LSD input line by line, Surge as second engine. The search runs again after every change and lists all structures that
-  agree, with LSD 3.5.3 by Jean-Marc Nuzillard. Couplings over four bonds are tried one correlation at a time and side by side, and two
-  entries that exclude each other are named.
-- **Judge**: ranking by predicted 13C shifts with the deviation of each atom, comparison side by side with the correlations that speak
-  for one structure and against another, what many candidates have in common and which measurement would divide them, candidates
-  favoured or rejected with a reason, what follows if a correlation is read differently, whether the first candidate stays first if one or
-  two couplings reach further, which entries contradict each other, what would be left without an assumption, why a structure of
-  your own, typed or drawn, is excluded, a list of what a result rests on.
-- **Work with an AI, if you want**: Claude Code with your own account, the Claude API, local models or other services. It works with the
-  same commands as you, you see each step, can pause it, ask it, correct it and take over. Nothing is sent before you agree in the project;
-  titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside
-  can use the tools as well (Model Context Protocol), asked about in each project.
+### Confirmed by a reviewer
+
+- **Open data**: Bruker, raw data in one and two dimensions and processed 1D spectra; Varian/Agilent; nmrML; mass spectra (mzML); infrared
+  (JCAMP-DX). The kind of experiment is recognised and can be corrected; several processed versions of a spectrum; files of Mnova and
+  non-uniformly sampled data are recognised and explained. Molecular formulas from an exact mass.
+- **Process and measure**: window functions, zero filling, transform, phase by hand, referencing; signals in 1D spectra, integrals;
+  cross-peaks at known positions; several spectra in one picture, slices, the resolution really measured. The result agrees with the spectrum
+  of the vendor. The original data are never changed.
+- **Elucidate by hand**: the LSD input line by line, also written by yourself; Surge as second engine; the reach of a single correlation. An
+  incomplete search stays marked as incomplete, outdated results are marked, and what LSD gets never says more than what was entered. LSD
+  3.5.3 is by Jean-Marc Nuzillard.
+- **Judge**: ranking by predicted 13C shifts, comparison side by side, what separates two structures and what many have in common, what would
+  be left without an assumption, why a structure of your own is excluded, the searches one after another and the way back. A single
+  candidate is not shown as proof.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
-- **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
-  earlier one, one project file with everything in it, recovery after a crash and of damaged files.
-- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot reach outside
-  their folder, what they unpack to is limited, and nothing connects to the network without being asked.
-- **Look back**: the project as it was after each step, one by one or played, with what the AI said; the record can be searched by words,
-  by person, AI or app, and by atom or signal.
-- **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
-  put together again.
-- **Updates**: the app asks once whether it may look for new versions; what it loads is checked against a signature of our own.
-- A tour through the example, help, English and German, light and dark, operation by keyboard.
+- **AI**: Claude Code with your own account; against stand-ins also the Claude API and services with the interface of OpenAI. Pausing,
+  correcting a step, a lost network, going on after a crash. Keys are kept in the key store of the system.
+- **Projects**: one file with everything in it, saved with every step, undo and redo, looking back step by step, older versions upgraded,
+  damaged files put together again.
+- A tour through the example, help, light and dark, small screens; the table of shifts as CSV; hostile files do no harm; spectra are drawn and
+  moved fast enough.
+
+### Included, not confirmed yet
+
+- **Open data**: JCAMP-DX, processed 2D spectra of some sizes, JEOL, NMRPipe, NMReDATA, UV/Vis, ZIP archives, damaged and incomplete files.
+- **Process and measure**: automatic phase and baseline, setting and moving signals by hand, multiplets, conclusions from DEPT, APT and edited
+  HSQC, picking cross-peaks.
+- **Elucidate by hand**: the list of atoms with open hydrogen counts and equivalent atoms, the balance against the formula, the table of
+  correlations, correlations that fit several atoms, long-range couplings, fragments, the search that follows every change, its progress and its
+  endings, help when nothing fits, the table of doubts, the question whether the first candidate stays first, the conclusion with what
+  speaks against it, judging candidates.
+- **AI**: the agreement before anything is sent, following what the AI does, questions, taking over, limits, refusals and a used-up quota,
+  the second AI that tries to refute a conclusion, programs from outside (Model Context Protocol), the protection of what a person
+  decided.
+- **Results**: the report as PDF, text for journals, structures as files, pictures of spectra.
+- **Projects**: time and wording in the record, folders that are synchronised or shared, opening by double-click.
+- **Everything around**: the packages themselves, updates, a first start within two seconds, that nothing leaves the computer unasked, operation by
+  keyboard and with a screen reader, search for actions, German messages from the depth of the app, the diagnostic report, the list of
+  components.
 
 ### Known gaps
 
 <!-- known gaps: begin, from changes/known-gaps.json -->
 - Only the constitution is proposed. Stereochemistry is not determined.
-- The rules for proposing atoms and correlations rest on few examples. Look at each doubtful one yourself: one wrong correlation
-  can exclude the right structure. ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
+- What the app proposes for atoms and correlations is a start, not a result. Taken over without a look, it excluded the right
+  structure in 7 of 15 test cases, and in 3 of 15 the right one was among the first 200. Go through every doubtful entry: one
+  wrong correlation is enough. ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
 - How often an AI finds the right structure of an unknown compound has not been measured yet.
 - Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
   a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
