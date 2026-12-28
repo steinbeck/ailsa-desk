@@ -9,7 +9,7 @@ Darwin)
   left=$(find /Applications "$HOME/Applications" "$HOME/Library" /Library/LaunchAgents /Library/LaunchDaemons /Library/PrivilegedHelperTools \
     -maxdepth 6 \( -iname '*ailsa-desk*' -o -iname '*ailsadesk*' \) -not -path '*/DiagnosticReports/*' 2> /dev/null)
   # Written by the system for every app that ever had a window.
-  left=$(echo "$left" | grep -v -E '/(Preferences|Saved Application State|HTTPStorages|Caches|WebKit)/|^$')
+  left=$(echo "$left" | grep -v -E '/(Preferences|Saved Application State|HTTPStorages|Caches|WebKit|com.apple.sharedfilelist)/|^$')
   ;;
 Linux)
   sudo apt-get purge -y ailsa-desk > /dev/null
@@ -21,7 +21,7 @@ Linux)
   MSYS_NO_PATHCONV=1 "$folder/Uninstall Ailsa-Desk.exe" /S
   for _ in $(seq 60); do [ -d "$folder" ] || break; sleep 1; done
   sleep 2
-  left=$(find "$LOCALAPPDATA/Programs" "$APPDATA" "$USERPROFILE/Desktop" -iname '*ailsa*' 2> /dev/null)
+  left=$(find "$LOCALAPPDATA/Programs" "$APPDATA" "$USERPROFILE/Desktop" -iname '*ailsa*' -not -path '*/Windows/Recent/*' 2> /dev/null)
   for key in 'HKCU\Software\Classes' 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall'; do
     left+=$(MSYS_NO_PATHCONV=1 reg query "$key" /s /f ailsa 2> /dev/null | grep -i ailsa)
   done

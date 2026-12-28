@@ -15,7 +15,7 @@ const shot = name => page.screenshot({ path: `${out}/fragments-${String(++n).pad
 const press = (name, where = page) => where.getByRole("button", { name, exact: true }).click();
 const tool = name => page.locator(".editor-toolset").getByRole("radio", { name, exact: true }).click();
 const open = async () => {
-  await page.locator(".remains-conditions button").click();
+  await page.getByRole("button", { name: /further conditions?…|weitere Bedingung(en)?…/i }).click();
   await page
     .locator(".conditions-side")
     .getByRole("tab", { name: say("Fragments", "Fragmente"), exact: true })

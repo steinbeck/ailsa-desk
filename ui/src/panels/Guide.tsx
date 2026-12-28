@@ -4,9 +4,10 @@
  */
 import { type ReactNode, useMemo } from "react";
 import { create } from "zustand";
+import { toggleSide } from "../around/layout";
 import { openSpectra } from "../core/actions";
 import { run } from "../core/client";
-import { parseFormula } from "../core/formula";
+import { balance, parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
 import { inOrder, useAll, useProject, useSample } from "../core/project";
 import { pickMany } from "../core/selection";
@@ -21,7 +22,7 @@ import type { Spectrum } from "../generated/Spectrum";
 import { ppm, tr, useT } from "../i18n";
 import { Button } from "../parts";
 import { Icon } from "../parts/icons";
-import { look, show } from "../spectrum/views";
+import { look, lookAtAll, openPanel, show } from "../spectrum/views";
 
 export interface Question {
   key: string;
@@ -38,6 +39,8 @@ interface Case {
   links: readonly Link[];
   bonds: readonly Bond[];
   live: Live | null;
+  /** The question whose signals were looked at. */
+  looked: string | null;
   goTo: (view: View) => void;
 }
 
@@ -113,17 +116,25 @@ function* questions(c: Case): Generator<Question> {
       return;
     }
     if (signals.length > wanted) {
+      // The weakest are only where to look first: carbons without hydrogen are weak as well, and a C=O taken for an
+      // impurity excludes the right structure for good. So looking comes before deciding.
+      const surplus = signals.length - wanted;
       const weakest = [...signals]
         .sort((a, b) => Math.abs(a.height) - Math.abs(b.height))
-        .slice(0, Math.min(3, signals.length - wanted));
+        .slice(0, Math.min(3, surplus));
+      const list = weakest.map(p => ppm(p.at[0] ?? 0)).join(", ");
+      const key = `surplus ${signals.length}`;
+      const looked = c.looked === key;
       yield {
-        key: `surplus ${signals.length}`,
+        key,
         text: tr("guide.surplus", { n: signals.length, m: wanted, spectrum: carbon.label }),
-        why: tr("guide.surplusWhy", { list: weakest.map(p => ppm(p.at[0] ?? 0)).join(", ") }),
+        why: tr(surplus > 3 ? "guide.surplusMany" : "guide.surplusWhy", { list }),
         actions: [
           {
             label: tr("guide.look"),
+            primary: !looked && surplus <= 3,
             act: () => {
+              useGuide.setState({ looked: key });
               c.goTo("spectra");
               show(carbon.id, false);
               pickMany(weakest.map(p => p.id));
@@ -131,11 +142,23 @@ function* questions(c: Case): Generator<Question> {
               look(carbon.id, { x: [Math.max(...at) + 4, Math.min(...at) - 4], y: null });
             },
           },
-          {
-            label: tr("guide.surplusDo", { list: weakest.map(p => ppm(p.at[0] ?? 0)).join(", ") }),
-            primary: true,
-            act: () => attempt(run("peaks.set_role", { peaks: weakest.map(p => p.id), role: "impurity" })),
-          },
+          // With many too many it is mostly the solvent; that is sorted out in the list, not three at a time.
+          surplus > 3
+            ? {
+                label: tr("guide.surplusList"),
+                primary: true,
+                act: () => {
+                  c.goTo("spectra");
+                  show(carbon.id, false);
+                  lookAtAll(carbon.id);
+                  openPanel("signals");
+                },
+              }
+            : {
+                label: tr("guide.surplusDo", { list }),
+                primary: looked,
+                act: () => attempt(run("peaks.set_role", { peaks: weakest.map(p => p.id), role: "impurity" })),
+              },
         ],
       };
       return;
@@ -147,6 +170,40 @@ function* questions(c: Case): Generator<Question> {
       actions: [{ label: tr("guide.atomsDo"), primary: true, act: () => attempt(run("atoms.propose", {})) }],
     };
     return;
+  }
+  // As long as atoms and formula disagree, nothing can be searched, and whatever is added only hides the reason.
+  const off = c.atoms.length > 0 ? balance(formula, c.atoms) : null;
+  if (off && (off.elements.some(([, n]) => n !== 0) || off.hydrogens[0] > 0 || off.hydrogens[1] < 0)) {
+    const [least, most] = off.hydrogens;
+    const wrong = [
+      ...off.elements.map(([e, n]) => ({ n, what: `${Math.abs(n)} ${e}` })),
+      { n: least > 0 ? least : Math.min(most, 0), what: `${least > 0 ? least : -most} H` },
+    ].filter(x => x.n !== 0);
+    const list = (sign: number) =>
+      wrong
+        .filter(x => Math.sign(x.n) === sign)
+        .map(x => x.what)
+        .join(", ");
+    yield {
+      key: `balance ${wrong.map(x => x.n).join()}`,
+      text: [
+        list(1) ? tr("guide.missing", { what: list(1) }) : "",
+        list(-1) ? tr("guide.tooMany", { what: list(-1) }) : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      why: tr("guide.balanceWhy"),
+      actions: [
+        {
+          label: tr("guide.toAtoms"),
+          primary: true,
+          act: () => {
+            toggleSide("left", true);
+            window.setTimeout(() => document.querySelector<HTMLElement>(".atom-main")?.focus(), 60);
+          },
+        },
+      ],
+    };
   }
   for (const kind of ["cosy", "hmbc"] as const) {
     const spectrum = kinds(c, kind);
@@ -192,8 +249,8 @@ function* questions(c: Case): Generator<Question> {
   }
 }
 
-/** Questions put aside, until the window is closed. */
-const useAside = create<{ keys: readonly string[] }>(() => ({ keys: [] }));
+/** Questions put aside or looked into, until the window is closed. */
+const useGuide = create<{ aside: readonly string[]; looked: string | null }>(() => ({ aside: [], looked: null }));
 
 /** The question that would bring the case forward now. */
 export function useQuestion(): Question | null {
@@ -206,12 +263,12 @@ export function useQuestion(): Question | null {
   const links = useAll("link");
   const bonds = useAll("bond");
   const live = useProject(s => s.live);
-  const aside = useAside(s => s.keys);
+  const { aside, looked } = useGuide();
   return useMemo(() => {
-    for (const q of questions({ sample, spectra, peaks, atoms, links, bonds, live, goTo }))
+    for (const q of questions({ sample, spectra, peaks, atoms, links, bonds, live, looked, goTo }))
       if (!aside.includes(q.key)) return q;
     return null;
-  }, [sample, spectra, peaks, atoms, links, bonds, live, aside]);
+  }, [sample, spectra, peaks, atoms, links, bonds, live, aside, looked]);
 }
 
 export function QuestionActions({ question }: { question: Question }) {
@@ -238,7 +295,7 @@ export function Guide(): ReactNode {
           small
           aria-label={t("guide.aside")}
           hint={t("guide.aside")}
-          onPress={() => useAside.setState(s => ({ keys: [...s.keys, question.key] }))}
+          onPress={() => useGuide.setState(s => ({ aside: [...s.aside, question.key] }))}
         >
           <Icon name="close" />
         </Button>
