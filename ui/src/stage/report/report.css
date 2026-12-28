@@ -65,23 +65,19 @@
   max-width: 68ch;
 }
 .claims > li {
-  padding-inline-start: 14px;
-  text-indent: -14px;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
 }
 .claims > li::before {
   content: "–";
-  display: inline-block;
-  width: 14px;
   color: var(--ink-soft);
-  text-indent: 0;
 }
 .report-note {
   margin-top: 8px;
 }
 /* A statement that leads to its measurement is underlined like a link, in the colour of what was measured. */
 .claim {
-  display: inline;
-  padding: 2px 0;
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
@@ -119,7 +115,7 @@
   font-size: var(--small);
   font-weight: 400;
 }
-.report-table .number {
+.report-table .figure {
   padding-inline-end: 18px;
   text-align: end;
   white-space: nowrap;
@@ -140,6 +136,10 @@
 }
 .report-table tr[data-lit] {
   background: var(--mark-soft);
+}
+.line-used,
+.line-held {
+  white-space: nowrap;
 }
 .line-held {
   text-decoration: underline dashed var(--ink-soft) 1px;
@@ -231,35 +231,7 @@
   background: var(--panel);
 }
 
-/* Sheet over the window */
-.sheet-behind {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: grid;
-  place-items: center;
-  background: rgb(5 20 28 / 0.36);
-}
-.sheet {
-  width: min(780px, 92vw);
-  max-height: 88vh;
-  display: flex;
-  border: 1px solid var(--rule-strong);
-  border-radius: 6px;
-  background: var(--panel);
-  box-shadow: 0 6px 24px rgb(5 20 28 / 0.22);
-  outline: none;
-}
-.sheet-inside {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  outline: none;
-}
-.sheet-inside > header,
-.sheet-inside > footer,
+/* Text for a journal */
 .sheet-choice {
   display: flex;
   align-items: center;
@@ -276,42 +248,24 @@
 .sheet-inside > footer p {
   margin-inline-end: auto;
 }
+.sheet-choice,
+.journal-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+}
 .sheet-choice {
   justify-content: space-between;
-  padding-top: 0;
+}
+.journal-foot p {
+  margin-inline-end: auto;
 }
 .sheet-tabs {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
-}
-.tick {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 24px;
-}
-.tick-box {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--rule-strong);
-  border-radius: 3px;
-  background: var(--panel-raised);
-}
-.tick[data-selected] .tick-box::after {
-  content: "✓";
-  font-size: 12px;
-  line-height: 1;
-}
-.tick[data-focus-visible] {
-  outline: none;
-}
-.tick[data-focus-visible] .tick-box {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
 }
 .journal {
   min-height: 180px;

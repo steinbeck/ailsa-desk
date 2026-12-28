@@ -9,8 +9,8 @@ use desk_core::exec::Refusal;
 use desk_core::journal::EntryKind;
 use desk_core::model::{
     Actor, AiRun, AiState, Atom, Bond, Conclusion, ConclusionKind, EngineRun, Fragment, FragmentUse, Id, Judgement,
-    Link, LinkKind, LinkStatus, NeighbourRule, Origin, Peak, Review, ReviewVerdict, SearchOutcome, Spectrum, Statement,
-    Verdict,
+    Link, LinkKind, LinkStatus, Lookup, NeighbourRule, Origin, Peak, Review, ReviewVerdict, SearchOutcome, Spectrum,
+    Statement, Verdict,
 };
 use desk_core::state::State;
 use desk_core::text;
@@ -85,6 +85,8 @@ pub struct Report {
     pub checks: Vec<Check>,
     /// Mean deviation that right structures of this size usually stay below.
     pub usual_mean: Option<f64>,
+    /// Carbons outside the usual range that right structures of this size often have.
+    pub usual_outside: Option<u32>,
     pub rival: Option<Rival>,
     pub reviews: Vec<ReviewPart>,
     pub judgements: Vec<JudgementPart>,
@@ -94,6 +96,8 @@ pub struct Report {
     pub assumptions: Vec<Assumption>,
     pub spectra: Vec<SpectrumPart>,
     pub searches: Vec<SearchPart>,
+    /// Whether anybody could know a compound from the database before the conclusion; none without a conclusion.
+    pub known_compounds: Option<Claim>,
     /// Steps of the record by who took them.
     pub shares: Vec<Share>,
     pub ai: Vec<AiPart>,
@@ -469,6 +473,31 @@ fn mass_line(state: &State) -> Option<MassLine> {
     })
 }
 
+/// A search among known compounds before the conclusion turns elucidation into recognition, so it has to be told.
+fn known_compounds(state: &State, conclusion: &Id) -> Claim {
+    let before: Vec<&Lookup> = state.all::<Lookup>().filter(|l| l.came_before(conclusion)).collect();
+    if before.is_empty() {
+        return Claim::new(
+            text!(
+                "No database of known compounds was consulted in this project before the conclusion.",
+                "Vor dem Schluss wurde in diesem Projekt keine Datenbank bekannter Verbindungen befragt."
+            ),
+            Vec::new(),
+        );
+    }
+    let mut names: Vec<&str> = before.iter().map(|l| l.database.as_str()).collect();
+    names.sort_unstable();
+    names.dedup();
+    Claim::new(
+        text!(
+            "Before this conclusion was drawn, the signals were compared with a database of known compounds ({}).",
+            "Bevor dieser Schluss gezogen wurde, wurden die Signale mit einer Datenbank bekannter Verbindungen verglichen ({}).";
+            names.join(", ")
+        ),
+        before.iter().map(|l| l.id.clone()).collect(),
+    )
+}
+
 /// Puts the report together from the project as it is now.
 pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
     let case = signals::gather(app, None, signals::FOR_REPORT)?;
@@ -507,6 +536,10 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
     }];
     let mut engines: Vec<(String, String)> =
         state.all::<EngineRun>().map(|r| (r.engine.to_uppercase(), r.engine_version.clone())).collect();
+    // The search that follows every change uses it as well, without a run of its own.
+    if case.run.is_none() && case.found.is_some() {
+        engines.push(("LSD".into(), crate::search::LSD_VERSION.into()));
+    }
     engines.sort();
     engines.dedup();
     programs.extend(engines.into_iter().map(|(name, version)| Program {
@@ -552,6 +585,8 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         open: claims(conclusion.map(|c| &c.open)),
         checks,
         usual_mean: case.list.as_ref().and_then(|l| l.usual_mean),
+        usual_outside: case.list.as_ref().and_then(|l| l.usual_outside),
+        known_compounds: conclusion.map(|c| known_compounds(state, &c.id)),
         rival: rival(&case, &correlations),
         reviews: state
             .all::<Review>()

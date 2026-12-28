@@ -28,6 +28,8 @@ pub struct StoredCandidates {
 }
 
 pub const CANDIDATES: &str = "candidates.json";
+/// The version of LSD that belongs to the app.
+pub const LSD_VERSION: &str = "3.5.3";
 
 pub(crate) fn outcome(o: Outcome) -> SearchOutcome {
     match o {
@@ -107,7 +109,7 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
             tx.put(EngineRun {
                 id: id.clone(),
                 engine: settings.engine.clone(),
-                engine_version: "3.5.3".into(),
+                engine_version: LSD_VERSION.into(),
                 state: RunState::Running,
                 outcome: SearchOutcome::NotRun,
                 settings: settings.clone(),

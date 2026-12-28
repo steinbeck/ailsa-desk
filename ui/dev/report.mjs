@@ -1,63 +1,105 @@
-// Development only: solves the example and takes pictures of the report and what belongs to it.
-//   node dev/report.mjs <folder> [en-GB|de-DE] [light|dark] [address]
-import { chromium } from "@playwright/test";
+// Development only: the report of the solved example, operated with clicks: every statement is followed to its measurement,
+// the text for journals is read, and pictures are taken.
+//   AILSA_DESK_PAGE=… node dev/report.mjs <folder> [en-GB|de-DE] [light|dark]
+import { check, finish, start } from "./operate.mjs";
 
-const [out, locale = "en-GB", colorScheme = "light", address = "http://127.0.0.1:5199/"] = process.argv.slice(2);
+const [out, locale = "en-GB", scheme = "light"] = process.argv.slice(2);
 const german = locale.startsWith("de");
 const say = (en, de) => (german ? de : en);
-const browser = await chromium.launch({ args: ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage({
-  viewport: { width: 1280, height: 800 },
-  colorScheme,
-  locale,
-  deviceScaleFactor: 2,
+const { browser, page } = await start({ scheme, locale, ratio: 2 });
+const shot = name => page.screenshot({ path: `${out}/${name}-${german ? "de" : "en"}-${scheme}.png` });
+const rest = ms => page.waitForTimeout(ms);
+
+// The case, through the same requests the interface sends.
+await page.waitForSelector(".start");
+await page.evaluate(async () => {
+  const { request, run } = await import("/src/core/client.ts");
+  const { useProject, allOf } = await import("/src/core/project.ts");
+  const all = kind => allOf(useProject.getState().entities, kind);
+  // The answer to a request may be there before the news of what it changed.
+  const until = async fine => {
+    while (!fine()) await new Promise(next => setTimeout(next, 20));
+  };
+  const did = async (...command) => {
+    const { step } = await run(...command);
+    await until(() => (useProject.getState().steps.at(-1)?.step ?? 0) >= step);
+  };
+  await request("project.new");
+  await request("example.open");
+  await until(() => all("spectrum").length === 6);
+  await did("sample.set", { formula: "C14H18O2" });
+  const spectrum = kind => all("spectrum").find(s => s.kind === kind).id;
+  await did("peaks.pick", { spectrum: spectrum("carbon"), min_snr: 8 });
+  const foreign = all("peak").filter(p => Math.abs(p.at[0] - 29.71) < 0.05);
+  await did("peaks.set_role", { peaks: foreign.map(p => p.id), role: "impurity" });
+  await did("atoms.propose", {});
+  for (const kind of ["cosy", "hmbc"])
+    await did("links.propose", { spectrum: spectrum(kind), tolerance_indirect: 0, tolerance_proton: 0 });
+  const [carbonyl, oxygen] = [all("atom").find(a => a.shift > 199), all("atom").find(a => a.element === "O")];
+  await did("bonds.add", { a: carbonyl.id, b: oxygen.id }, "199.95 ppm is typical of C=O");
 });
-page.on("console", m => m.type() === "error" && console.log(m.text()));
-page.on("pageerror", e => console.log(String(e)));
-const shot = name => page.screenshot({ path: `${out}/${name}-${german ? "de" : "en"}-${colorScheme}.png` });
-const press = async name => {
-  await page.locator(".guide").getByRole("button", { name }).click();
-  await page.waitForTimeout(700);
-};
-await page.goto(address);
-await page.getByRole("button", { name: say("Try the example", "Beispiel ausprobieren") }).click();
-await page.waitForSelector(".chip");
-await page.locator(".formula").click();
-await page.locator(".formula").fill("C14H18O2");
-await page.keyboard.press("Enter");
-await page.waitForTimeout(300);
-await press(say(/Pick above/, /auswählen/));
-for (let i = 0; i < 4; i++) {
-  const impurity = page.locator(".guide").getByRole("button", { name: say(/is impurity/, /ist Verunreinigung/) });
-  if (!(await impurity.count())) break;
-  await impurity.click();
-  await page.waitForTimeout(500);
-}
-await press(say("Propose atoms", "Atome vorschlagen"));
-await press(say(/correlations from COSY/, /Korrelationen aus COSY/));
-await press(say(/correlations from HMBC/, /Korrelationen aus HMBC/));
-await page.waitForTimeout(2500);
-const bond = page.locator(".guide").getByRole("button", { name: say(/Yes, bond it/, /Ja, mit/) });
-if (await bond.count()) await bond.click();
-await page.waitForTimeout(3000);
-await page.getByRole("tab", { name: say("Report", "Bericht") }).click();
-await page.waitForSelector(".report .structure").catch(() => shot("report-failed"));
-await page.waitForTimeout(500);
+await page.waitForSelector(".candidate", { timeout: 30000 });
+await page.getByRole("tab", { name: say("Report", "Bericht"), exact: true }).click();
+await page.waitForSelector(".report .structure");
+await rest(700);
 await shot("report-1");
-await page
-  .locator(".report .claim")
-  .filter({ hasText: /0\.93 \/ 163\.11/ })
-  .first()
-  .click();
+
+const claim = text => page.locator(".report .claim").filter({ hasText: text }).first();
+await claim(/0\.93 \/ 163\.11/).click();
 await page.waitForSelector(".evidence img");
-await page.waitForTimeout(300);
+await rest(300);
 await shot("report-2-evidence");
 await page.locator(".report").getByRole("rowheader", { name: "HMBC" }).first().scrollIntoViewIfNeeded();
 await shot("report-3-tables");
+
+// From every statement and row to the measurement and to what the engine was given.
+const seen = { followed: 0, pictures: 0, engine: 0 };
+for (const button of await page.locator(".report .claim, .report-table tbody th button").all()) {
+  if (!(await button.isVisible())) continue;
+  await button.click();
+  const evidence = page.locator(".evidence");
+  const picture = await evidence
+    .locator("img")
+    .first()
+    .waitFor({ timeout: 1200 })
+    .then(() => true)
+    .catch(() => false);
+  if ((await evidence.locator(".evidence-card").count()) === 0) {
+    check("evidence for each statement", false, await button.textContent());
+    continue;
+  }
+  seen.followed++;
+  seen.pictures += picture ? 1 : 0;
+  seen.engine += (await evidence.locator("code, pre").count()) > 0 ? 1 : 0;
+}
+check("at least ten statements lead to a measured peak", seen.pictures >= 10, `${seen.pictures} of ${seen.followed}`);
+check("at least ten statements lead to the input of the engine", seen.engine >= 10, `${seen.engine}`);
+
+await claim(/199\.95.*O1|O1.*199\.95/).click();
+await rest(400);
+await shot("report-4-bond");
+await claim(/0\.93 \/ 163\.11/).click();
+await page.getByRole("button", { name: say("Show in HMBC", "In HMBC zeigen") }).click();
+await rest(1200);
+await shot("report-5-spectrum");
+check(
+  "the spectrum is on the stage",
+  await page.getByRole("tab", { name: say("Spectra", "Spektren"), exact: true, selected: true }).isVisible(),
+);
+await page.getByRole("tab", { name: say("Report", "Bericht"), exact: true }).click();
+await page.waitForSelector(".report .structure");
 await page.getByRole("button", { name: say("Text for a journal…", "Text für eine Zeitschrift…") }).click();
-await page.waitForTimeout(500);
-await shot("report-4-journal");
+await page.waitForSelector(".journal p");
+await rest(300);
+const text = await page.locator(".journal").innerText();
+check("text for ACS", text.includes("13C{1H} NMR (CDCl3, 75 MHz)"), text.slice(0, 60));
+await shot("report-6-journal");
 await page.getByRole("tab", { name: "J. Nat. Prod." }).click();
-await page.waitForTimeout(500);
-await shot("report-5-table");
-await browser.close();
+await page.waitForSelector(".journal table");
+await rest(300);
+await shot("report-7-table");
+await page.keyboard.press("Escape");
+await page.getByRole("button", { name: say("Save…", "Sichern…"), exact: true }).click();
+await rest(300);
+await shot("report-8-menu");
+await finish(browser);

@@ -38,6 +38,7 @@ import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Report } from "./stage/Report";
+import { JournalWindow } from "./stage/report/JournalSheet";
 import { Spectra } from "./stage/Spectra";
 
 import { Tour } from "./tour/Tour";
@@ -78,6 +79,7 @@ export function App() {
       <AboutWindow />
       <DiagnosticsWindow />
       <ConcludeWindow />
+      <JournalWindow />
       <AiStartWindow />
     </I18nProvider>
   );

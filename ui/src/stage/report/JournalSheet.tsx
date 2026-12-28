@@ -1,25 +1,16 @@
 /** Text for the supporting information: choose the journal, read what does not add up, copy or save. */
 import { useEffect, useState } from "react";
-import {
-  Checkbox,
-  Dialog,
-  DialogTrigger,
-  Modal,
-  ModalOverlay,
-  Tab,
-  TabList,
-  TabPanel,
-  Tabs,
-} from "react-aria-components";
+import { Checkbox, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { request } from "../../core/client";
 import { attempt } from "../../core/notice";
-import { savedText, saveExport } from "../../core/output";
+import { saveExport } from "../../core/output";
+import { useStage } from "../../core/stage";
 import type { JournalText } from "../../generated/JournalText";
 import type { Span } from "../../generated/Span";
 import type { Style } from "../../generated/Style";
 import { said, useT } from "../../i18n";
 import { Button } from "../../parts";
-import { Icon } from "../../parts/icons";
+import { Window } from "../../parts/Window";
 
 const STYLES: readonly [Style, string][] = [
   ["acs", "ACS"],
@@ -28,19 +19,13 @@ const STYLES: readonly [Style, string][] = [
   ["j_nat_prod", "J. Nat. Prod."],
 ];
 
-export function JournalButton() {
+export function JournalWindow() {
   const t = useT();
+  const open = useStage(s => s.dialog === "journal");
   return (
-    <DialogTrigger>
-      <Button>{t("export.journal")}</Button>
-      <ModalOverlay className="sheet-behind" isDismissable>
-        <Modal className="sheet">
-          <Dialog className="sheet-inside" aria-label={t("journal.title")}>
-            {({ close }) => <Sheet close={close} />}
-          </Dialog>
-        </Modal>
-      </ModalOverlay>
-    </DialogTrigger>
+    <Window name="journal" title={t("journal.title")}>
+      {open ? <Sheet /> : null}
+    </Window>
   );
 }
 
@@ -52,7 +37,7 @@ async function copy(text: JournalText): Promise<void> {
   ]);
 }
 
-function Sheet({ close }: { close: () => void }) {
+function Sheet() {
   const t = useT();
   const [style, setStyle] = useState<Style>("acs");
   const [positions, setPositions] = useState(false);
@@ -69,12 +54,6 @@ function Sheet({ close }: { close: () => void }) {
   const empty = text !== null && text.text.trim() === "";
   return (
     <>
-      <header>
-        <h2>{t("journal.title")}</h2>
-        <Button look="quiet" small aria-label={t("close")} onPress={close}>
-          <Icon name="close" />
-        </Button>
-      </header>
       <Tabs className="sheet-tabs" selectedKey={style} onSelectionChange={key => setStyle(key as Style)}>
         <div className="sheet-choice">
           <TabList aria-label={t("journal.style")} className="segments">
@@ -84,8 +63,8 @@ function Sheet({ close }: { close: () => void }) {
               </Tab>
             ))}
           </TabList>
-          <Checkbox className="tick" isSelected={positions} onChange={setPositions}>
-            <span className="tick-box" aria-hidden="true" />
+          <Checkbox className="check" isSelected={positions} onChange={setPositions}>
+            <span className="check-box" aria-hidden="true" />
             {t("journal.positions")}
           </Checkbox>
         </div>
@@ -103,19 +82,14 @@ function Sheet({ close }: { close: () => void }) {
           </ul>
         </div>
       ) : null}
-      <footer>
+      <footer className="journal-foot">
         <p className="small soft" role="status">
           {done}
         </p>
         <Button
           isDisabled={!text || empty}
           onPress={async () => {
-            const name = await saveExport({ what: "journal", style, positions }, t("export.fileText"), [
-              "docx",
-              "html",
-              "txt",
-            ]);
-            if (name) setDone(savedText(name));
+            await saveExport({ what: "journal", style, positions }, t("export.fileText"), ["docx", "html", "txt"]);
           }}
         >
           {t("journal.save")}

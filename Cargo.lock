@@ -712,6 +712,7 @@ dependencies = [
 name = "desk-app"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "case-engine",
  "desk-ai",
  "desk-core",

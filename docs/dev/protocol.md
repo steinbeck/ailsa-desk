@@ -118,7 +118,8 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
 | `report` | none | `Report`: claims with what they rest on, checks, rival, assignment, correlations, searches, programs |
-| `engine.record` | `run` | `EngineRecord`: what the engine was given, line by line with the entity each line was written for, and how it ended |
+| `report.html` | `language`, `paper`: `a4` or `letter` | `html`: the report as one document without script and addresses, to be printed or saved |
+| `engine.record` | `run` (none: the present entries) | `EngineRecord`: what the engine was given, line by line with the entity each line was written for, and how it ended |
 | `journal_text` | `style`, `positions` | `JournalText`: text for the supporting information, and what does not add up |
 | `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format |
 | `project.save_clean` | `path` | `Cleaned`: writes a copy without AI transcripts and names from the files; what may still name something |

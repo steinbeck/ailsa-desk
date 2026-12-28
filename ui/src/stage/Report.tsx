@@ -66,7 +66,7 @@ export function Report() {
   if (!report) return <p className={`empty ${failure ? "attention" : "soft"}`}>{failure ?? t("report.loading")}</p>;
   return (
     <div className="report-view" aria-busy={loading}>
-      <SaveBar report={report} />
+      <SaveBar />
       <div className="scroll">
         <article className="report">
           <Head report={report} />
@@ -129,7 +129,7 @@ function Head({ report }: { report: ReportData }) {
           </span>
         )}
         {structure.outside > 0 ? (
-          <span className="attention">
+          <span className={structure.outside > (report.usual_outside ?? 0) ? "attention" : "soft"}>
             <br />
             {t("report.outside", { n: structure.outside, m: structure.compared })}
           </span>
@@ -194,12 +194,15 @@ function Head({ report }: { report: ReportData }) {
 
 function ClaimLine({ claim, show }: { claim: Claim; show: Show }) {
   const text = said(claim.text);
-  if (claim.refs.length === 0) return <li>{text}</li>;
   return (
     <li>
-      <button type="button" className="claim" onClick={() => show(text, claim.refs)}>
-        {text}
-      </button>
+      {claim.refs.length === 0 ? (
+        <span>{text}</span>
+      ) : (
+        <button type="button" className="claim" onClick={() => show(text, claim.refs)}>
+          {text}
+        </button>
+      )}
     </li>
   );
 }
@@ -230,15 +233,17 @@ function Checks({ checks, show }: { checks: readonly Check[]; show: Show }) {
           const text = said(check.text);
           return (
             <li key={i}>
-              {check.weight === "objection" ? <strong>{t("doubts.objection")}: </strong> : null}
-              {refs.length > 0 ? (
-                <button type="button" className="claim" onClick={() => show(text, refs)}>
-                  {text}
-                </button>
-              ) : (
-                text
-              )}
-              {check.next ? <span className="soft"> {said(check.next)}</span> : null}
+              <div>
+                {check.weight === "objection" ? <strong>{t("doubts.objection")}: </strong> : null}
+                {refs.length > 0 ? (
+                  <button type="button" className="claim" onClick={() => show(text, refs)}>
+                    {text}
+                  </button>
+                ) : (
+                  text
+                )}
+                {check.next ? <p className="small soft">{said(check.next)}</p> : null}
+              </div>
             </li>
           );
         })}
@@ -284,7 +289,11 @@ function RivalPart({ report, show }: { report: ReportData; show: Show }) {
           ) : null}
         </figure>
         <ul className="claims">
-          {candidate.tied ? <li className="attention">{t("report.rivalTied")}</li> : null}
+          {candidate.tied ? (
+            <li className="attention">
+              <span>{t("report.rivalTied")}</span>
+            </li>
+          ) : null}
           {shift ? (
             <li>
               <button type="button" className="claim" onClick={() => show(`${ppm(shift.observed)} ppm`, [shift.atom])}>
@@ -308,7 +317,11 @@ function RivalPart({ report, show }: { report: ReportData; show: Show }) {
               </button>
             </li>
           ))}
-          {separated_by.length === 0 ? <li>{t("report.separatesNothing")}</li> : null}
+          {separated_by.length === 0 ? (
+            <li>
+              <span>{t("report.separatesNothing")}</span>
+            </li>
+          ) : null}
         </ul>
       </div>
     </Part>
@@ -352,16 +365,16 @@ function Assignment({ report, show }: { report: ReportData; show: Show }) {
         <thead>
           <tr>
             <th scope="col">{t("report.position")}</th>
-            <th scope="col" className="number">
+            <th scope="col" className="figure">
               ¹³C
             </th>
             <th scope="col">{t("report.type")}</th>
             <th scope="col">{t("report.protons")}</th>
             <th scope="col">{t("report.hmbcTo")}</th>
-            <th scope="col" className="number">
+            <th scope="col" className="figure">
               {t("report.predicted")}
             </th>
-            <th scope="col" className="number">
+            <th scope="col" className="figure">
               {t("report.deviationShort")}
             </th>
           </tr>
@@ -377,12 +390,12 @@ function Assignment({ report, show }: { report: ReportData; show: Show }) {
                     {p.name}
                   </button>
                 </th>
-                <td className="number">{p.shift === null ? "" : ppm(p.shift)}</td>
+                <td className="figure">{p.shift === null ? "" : ppm(p.shift)}</td>
                 <td>{hydrogensName(p.element, p.hydrogens)}</td>
                 <td>{protonText(p, t("report.overlapped"))}</td>
                 <td>{p.hmbc.join(", ") + unsure}</td>
-                <td className="number">{p.predicted === null ? "" : ppm(p.predicted)}</td>
-                <td className={`number ${p.outside ? "attention" : ""}`}>
+                <td className="figure">{p.predicted === null ? "" : ppm(p.predicted)}</td>
+                <td className={`figure ${p.outside ? "attention" : ""}`}>
                   {p.deviation === null ? "" : signed(p.deviation)}
                 </td>
               </Row>
@@ -426,11 +439,11 @@ function CorrelationTable({ rows, show }: { rows: readonly Correlation[]; show: 
           <th scope="col"> </th>
           <th scope="col">¹H</th>
           <th scope="col">{t("report.carbon")}</th>
-          <th scope="col" className="number">
+          <th scope="col" className="figure">
             {t("report.noise")}
           </th>
           <th scope="col">{t("report.status")}</th>
-          <th scope="col" className="number">
+          <th scope="col" className="figure">
             {t("report.bonds")}
           </th>
           <th scope="col">{t("report.why")}</th>
@@ -448,9 +461,9 @@ function CorrelationTable({ rows, show }: { rows: readonly Correlation[]; show: 
               </th>
               <td>{protonSide(c)}</td>
               <td>{otherSide(c)}</td>
-              <td className="number">{c.snr === null ? "" : Math.round(c.snr)}</td>
+              <td className="figure">{c.snr === null ? "" : Math.round(c.snr)}</td>
               <td className={`line-${c.status}`}>{t(`links.${c.status}` as Key)}</td>
-              <td className={`number ${c.violated ? "attention" : ""}`}>{c.bonds ?? ""}</td>
+              <td className={`figure ${c.violated ? "attention" : ""}`}>{c.bonds ?? ""}</td>
               <td className="small">{said(c.basis)}</td>
             </Row>
           );
@@ -468,10 +481,14 @@ function Assumptions({ report, show }: { report: ReportData; show: Show }) {
       <ul className="claims">
         {report.assumptions.map((a, i) => (
           <li key={i}>
-            <button type="button" className="claim" onClick={() => show(said(a.text), [a.id])}>
-              {said(a.text)}
-            </button>
-            <span className="small soft"> {[said(a.basis), whoIs(a.by)].filter(Boolean).join(", ")}</span>
+            <div>
+              <button type="button" className="claim" onClick={() => show(said(a.text), [a.id])}>
+                {said(a.text)}
+              </button>
+              <p className="small soft">
+                {[said(a.basis), t("report.by", { who: whoIs(a.by) })].filter(Boolean).join(", ")}
+              </p>
+            </div>
           </li>
         ))}
       </ul>
@@ -489,22 +506,35 @@ function Method({ report, show }: { report: ReportData; show: Show }) {
           const text = t("report.searchText", { engine: s.engine, outcome });
           return (
             <li key={s.id}>
-              <button type="button" className="claim" onClick={() => show(text, [s.id])}>
-                {text}
-              </button>
-              {s.basis ? <span className="small soft"> {t("report.basis")}</span> : null}
+              <div>
+                <button type="button" className="claim" onClick={() => show(text, [s.id])}>
+                  {text}
+                </button>
+                {s.basis ? <p className="small soft">{t("report.basis")}</p> : null}
+              </div>
             </li>
           );
         })}
         {report.shares.map((share, i) => (
           <li key={i}>
-            {t("report.steps", {
-              n: share.steps,
-              who: share.who.who === "ai" ? share.who.model : t("report.human"),
-            })}
+            <span>
+              {t("report.steps", {
+                n: share.steps,
+                who: share.who.who === "ai" ? share.who.model : t("report.human"),
+              })}
+            </span>
           </li>
         ))}
-        {report.ai.length === 0 ? <li>{t("report.noAi")}</li> : null}
+        {report.known_compounds ? (
+          <li>
+            <span>{said(report.known_compounds.text)}</span>
+          </li>
+        ) : null}
+        {report.ai.length === 0 ? (
+          <li>
+            <span>{t("report.noAi")}</span>
+          </li>
+        ) : null}
       </ul>
       <p className="small soft">
         {t("report.programs")}: {report.programs.map(p => `${p.name} ${p.version} (${said(p.what_for)})`).join("; ")}

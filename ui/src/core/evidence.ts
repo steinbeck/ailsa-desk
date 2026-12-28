@@ -61,6 +61,8 @@ export function useCrop(peak: Peak | null, width: number, height: number): strin
       region: around(spectrum, peak),
       chosen: [peak.id],
       atoms: "chosen",
+      // The numbers stand beside the picture; so there is more room for the peak.
+      names: "none",
       width,
       height,
       title: false,

@@ -83,8 +83,8 @@ export const reportTexts = define({
     de: "{name}, {status}: {here} Bindungen in der Struktur, {there} im Rivalen",
   },
   "report.separatesShift": {
-    en: "{at} ppm: predicted {here} ppm off in the structure, {there} in the rival",
-    de: "{at} ppm: Vorhersage in der Struktur um {here} ppm daneben, im Rivalen um {there}",
+    en: "{at} ppm: the prediction is off by {here} ppm in the structure and by {there} ppm in the rival",
+    de: "{at} ppm: Die Vorhersage liegt in der Struktur um {here} ppm daneben, im Rivalen um {there} ppm",
   },
   "report.separatesNothing": {
     en: "No correlation separates the two.",
@@ -184,6 +184,10 @@ export const reportTexts = define({
   },
   "evidence.crop": { en: "Section of the {spectrum} around the peak", de: "Ausschnitt des {spectrum} um das Signal" },
 
+  "export.pdf": { en: "Report as PDF…", de: "Bericht als PDF…" },
+  "export.html": { en: "Report as a web page (HTML)", de: "Bericht als Webseite (HTML)" },
+  "export.pdfFailed": { en: "The PDF could not be made: {why}", de: "Das PDF ließ sich nicht erzeugen: {why}" },
+  "export.fileReport": { en: "report", de: "Bericht" },
   "export.journal": { en: "Text for a journal…", de: "Text für eine Zeitschrift…" },
   "export.more": { en: "Save…", de: "Sichern…" },
   "export.shifts": { en: "Table of shifts (CSV)", de: "Tabelle der Verschiebungen (CSV)" },

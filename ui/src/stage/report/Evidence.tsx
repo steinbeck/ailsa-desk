@@ -18,12 +18,11 @@ export interface Shown {
   refs: readonly string[];
 }
 
-/** Input and answer of the search a report rests on. */
+/** Input and answer of a search; without one the input the present entries give. */
 function useEngine(run: string | null): EngineRecord | null {
   const [record, setRecord] = useState<EngineRecord | null>(null);
   useEffect(() => {
     setRecord(null);
-    if (!run) return;
     let current = true;
     request<EngineRecord>("engine.record", { run }).then(
       r => current && setRecord(r),
@@ -160,7 +159,9 @@ function SearchCard({ report, id }: { report: Report; id: string }) {
           <details key={i} open={i === 0}>
             <summary>
               {part.choices.length > 0 ? `${part.choices.join(", ")}: ` : ""}
-              {tr("evidence.answer", { n: part.solutions, s: part.seconds.toFixed(2) })}
+              {part.solutions === null || part.seconds === null
+                ? ""
+                : tr("evidence.answer", { n: part.solutions, s: part.seconds.toFixed(2) })}
               {part.message ? ` (${part.message})` : ""}
             </summary>
             <pre className="selectable">{part.lines.map(l => l.text).join("\n")}</pre>
