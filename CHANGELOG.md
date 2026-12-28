@@ -45,7 +45,8 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Elucidate by hand**: atoms and correlations proposed from the spectra, open alternatives, correlations used, held back or rejected
   with a reason, rules and known bonds, fragments that are required or forbidden (drawn, typed or taken from a list with 481 terpene
   skeletons), the LSD input line by line, Surge as second engine. The search runs again after every change and lists all structures that
-  agree, with LSD 3.5.3 by Jean-Marc Nuzillard.
+  agree, with LSD 3.5.3 by Jean-Marc Nuzillard. Couplings over four bonds are tried one correlation at a time and side by side, and two
+  entries that exclude each other are named.
 - **Judge**: ranking by predicted 13C shifts with the deviation of each atom, comparison side by side with the correlations that speak
   for one structure and against another, what many candidates have in common and which measurement would divide them, candidates
   favoured or rejected with a reason, what follows if a correlation is read differently, whether the first candidate stays first if one or
