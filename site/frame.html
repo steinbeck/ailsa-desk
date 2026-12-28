@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="{{language}}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <meta name="description" content="{{about}}">
+    <meta name="color-scheme" content="light dark">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="no-referrer">
+    <link rel="canonical" href="{{address}}">
+    <meta property="og:title" content="{{title}}">
+    <meta property="og:description" content="{{about}}">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{address}}">
+    <meta property="og:image" content="{{picture}}">
+    <link rel="icon" href="{{root}}files/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="{{root}}files/style.css">
+  </head>
+  <body>
+    <a class="skip" href="#content" lang="en">Skip to the content</a>
+    <header class="top" lang="en">
+      <a class="name" href="{{root}}"><img src="{{root}}files/icon.svg" alt="" width="28" height="28">Ailsa-Desk</a>
+      <nav aria-label="Main">
+        {{navigation}}
+      </nav>
+    </header>
+    {{content}}
+    <footer lang="en">
+      <p>
+        MIT licence. Mostly written by Claude, an AI model by Anthropic; Christoph Steinbeck is responsible. Not a product of Anthropic or of
+        any maker of NMR software or spectrometers.
+      </p>
+      <p>
+        This site has no scripts and no cookies and loads nothing from other servers. It is hosted by GitHub, which sees your IP address when
+        you open it.
+      </p>
+      <p><a href="{{source}}/blob/main/NOTICE">What it is built on</a></p>
+    </footer>
+  </body>
+</html>

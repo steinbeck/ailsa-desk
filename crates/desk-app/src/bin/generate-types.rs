@@ -35,11 +35,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::conclude::Draft::export_all(&config)?;
     desk_app::insight::WhatIf::export_all(&config)?;
     desk_app::insight::Blame::export_all(&config)?;
+    desk_app::conditions::Conditions::export_all(&config)?;
+    desk_app::conditions::Named::export_all(&config)?;
+    desk_app::conditions::EngineInput::export_all(&config)?;
+    desk_app::engines::EngineInfo::export_all(&config)?;
+    desk_app::engines::Isomers::export_all(&config)?;
+    desk_app::idea::Idea::export_all(&config)?;
     desk_app::picture::PictureWish::export_all(&config)?;
+    desk_app::output::Export::export_all(&config)?;
+    desk_app::output::report::Report::export_all(&config)?;
+    desk_app::output::clean::Cleaned::export_all(&config)?;
+    desk_app::output::engine::EngineRecord::export_all(&config)?;
+    desk_app::output::journal::JournalText::export_all(&config)?;
     desk_app::settings::Settings::export_all(&config)?;
     desk_app::preview::Suggestion::export_all(&config)?;
     desk_app::solvents::KnownSignal::export_all(&config)?;
+    desk_app::ai::access::Checked::export_all(&config)?;
+    desk_app::ai::access::Tried::export_all(&config)?;
+    desk_app::ai::access::Kept::export_all(&config)?;
+    desk_app::ai::consent::Needs::export_all(&config)?;
+    desk_app::ai::runs::Now::export_all(&config)?;
+    desk_app::ai::visitors::Invitation::export_all(&config)?;
+    desk_app::ai::runs::Said::export_all(&config)?;
     desk_app::resolution::Resolved::export_all(&config)?;
+    desk_app::masses::Scans::export_all(&config)?;
+    desk_app::masses::Formulas::export_all(&config)?;
+    desk_app::hints::Hint::export_all(&config)?;
+    desk_app::spectra::ImportReport::export_all(&config)?;
     let commands: Vec<_> = Command::ALL
         .iter()
         .map(|(name, text, spec)| {

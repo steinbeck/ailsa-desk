@@ -5,9 +5,10 @@ use crate::link::Link;
 use crate::provider::{Provider, Readiness, Task};
 use crate::secret::Scrubber;
 use crate::stop::StopCause;
-use crate::tools::Tools;
+use crate::tools::{Tools, Verdict};
 use crate::transcript::{Line, Past, Speaker};
 use desk_core::model::{AiState, Usage};
+use sha2::{Digest as _, Sha256};
 use std::io;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
@@ -28,13 +29,16 @@ pub struct Plan {
     pub may_ask: bool,
 }
 
-/// How a run reaches the app. The callbacks are called from several threads, one after another for each run, and should
-/// return quickly.
+/// How a run reaches the app. The callbacks are called from several threads and should return quickly. States arrive one
+/// after another; a callback must not pause the run or give it back itself.
 #[derive(Clone)]
 pub struct Host {
     pub tools: Arc<dyn Tools>,
     /// What the user changed since this was last called, in words for the model; none if nothing.
     pub news: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    /// The model begins a new answer and has everything before it that was handed out by `news`. Until then a second call
+    /// of the same answer may still rest on the older picture.
+    pub turn: Arc<dyn Fn() + Send + Sync>,
     pub events: Arc<dyn Fn(RunEvent) + Send + Sync>,
     /// Takes one line of the transcript; the app stores it in the project. No line contains a key.
     pub transcript: Arc<dyn Fn(String) + Send + Sync>,
@@ -42,28 +46,38 @@ pub struct Host {
 
 /// Runs everything of this crate that waits for something. One per app.
 pub struct Engine {
-    runtime: tokio::runtime::Runtime,
+    handle: tokio::runtime::Handle,
+    runtime: Option<tokio::runtime::Runtime>,
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        // The last owner may be a callback on one of our own threads, where waiting is not possible.
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+    }
 }
 
 impl Engine {
     pub fn new() -> io::Result<Self> {
         let runtime =
             tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("ai").enable_all().build()?;
-        Ok(Self { runtime })
+        Ok(Self { handle: runtime.handle().clone(), runtime: Some(runtime) })
     }
 
     pub(crate) fn handle(&self) -> &tokio::runtime::Handle {
-        self.runtime.handle()
+        &self.handle
     }
 
     /// Whether a provider could start: installed, signed in, reachable. Nothing of the project is sent. Blocks.
     pub fn check(&self, provider: &dyn Provider) -> Result<Readiness, StopCause> {
-        self.runtime.block_on(provider.check())
+        self.handle.block_on(provider.check())
     }
 
     /// Waits for work of this crate on the calling thread, such as the test of a connection. Blocks.
     pub fn wait_for<T>(&self, work: impl Future<Output = T>) -> T {
-        self.runtime.block_on(work)
+        self.handle.block_on(work)
     }
 
     /// Starts a run with the first message.
@@ -101,7 +115,7 @@ impl Engine {
         let done = Arc::new(Done::default());
         let scrubber = Scrubber::new(provider.secrets());
         let link = match Link::new(host.clone(), &plan, past.usage.clone(), scrubber) {
-            Ok(link) => Arc::new(link),
+            Ok(link) => link,
             Err(cause) => {
                 // Without a usable list of tools there is no link; the app still hears of exactly one end.
                 (host.events)(RunEvent::State { state: cause.state() });
@@ -110,7 +124,7 @@ impl Engine {
             }
         };
         let run = Run { link: Some(link.clone()), done: done.clone() };
-        self.runtime.spawn(async move {
+        self.handle.spawn(async move {
             let cause = conduct(provider.as_ref(), plan, past, message, by, &link).await;
             link.halt();
             link.quiet().await;
@@ -128,7 +142,16 @@ async fn conduct(
     by: Speaker,
     link: &Arc<Link>,
 ) -> StopCause {
+    let mut past = past;
     let resumed = !past.lines.is_empty();
+    let prefix = fingerprint(&[&provider.name(), &plan.model, &plan.system, &link.catalogue().text()]);
+    if past.prefix.as_ref() != Some(&prefix) {
+        // The messages belong to this beginning, down to the byte. With another one the run is retold instead.
+        past.history.clear();
+    }
+    if past.provider != Some(provider.name()) {
+        past.session = None;
+    }
     link.write(Line::Start {
         provider: provider.name(),
         model: plan.model.clone(),
@@ -136,6 +159,7 @@ async fn conduct(
         strategy: plan.strategy.clone(),
         system: plan.system.clone(),
         tools: link.catalogue().names(),
+        prefix,
         resumed,
     });
     link.publish();
@@ -159,6 +183,15 @@ async fn conduct(
     };
     session.close().await;
     cause
+}
+
+fn fingerprint(parts: &[&str]) -> String {
+    let mut hash = Sha256::new();
+    for part in parts {
+        hash.update(part.len().to_le_bytes());
+        hash.update(part);
+    }
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[derive(Default)]
@@ -205,6 +238,10 @@ impl Run {
     /// A message of the user, or the answer if the AI asked something.
     pub fn say(&self, text: impl Into<String>) {
         self.with(|link| link.say(text.into()));
+    }
+    /// The user agrees to what the AI wants to change, or not. False if it does not wait for that.
+    pub fn decide(&self, verdict: Verdict) -> bool {
+        self.link.as_ref().is_some_and(|link| link.decide(verdict))
     }
     pub fn stop(&self) {
         self.with(|link| link.stop_with(StopCause::Stopped));

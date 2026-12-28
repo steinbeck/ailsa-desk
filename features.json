@@ -486,8 +486,8 @@
    "title": "LSD input for experts",
    "behaviour": "The LSD input is shown with the origin of each line and can be edited and run directly.",
    "check": "Performed in the app; an edited run is marked as such.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/conditions.rs (origin of lines, text by hand stands apart, refusals); operated with ui/dev/check-conditions.mjs on 2026-12-28: edited, warned, searched, marked in panel, doubts and record, returned"
   },
   {
    "id": "solve-12",
@@ -502,8 +502,8 @@
    "title": "Second engine",
    "behaviour": "Surge enumerates the isomers of a small formula through the same interface.",
    "check": "Counts equal the published numbers; the app says that it does not use 2D correlations.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/case-engine/tests/surge.rs (published numbers), crates/desk-app/tests/conditions.rs (C10H16O: 452,458; correlations named as not used); operated with ui/dev/check-conditions.mjs on 2026-12-28"
   },
   {
    "id": "solve-14",
@@ -670,8 +670,8 @@
    "title": "Testing one's own idea",
    "behaviour": "A structure drawn or pasted by the user is looked for among the candidates; if it is missing, the app names the entries that exclude it.",
    "check": "On the example: the right structure is found; with the misleading weak peak used, that peak is named as the reason why it is missing.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/idea.rs (found on place 1; with 2.66/107.20 used that peak alone is named, 4 bonds instead of 2 to 3); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German. Entered as SMILES or InChI; drawing follows with the structure editor"
   },
   {
    "id": "solve-35",
@@ -727,7 +727,7 @@
    "behaviour": "An elucidation run cannot use the database, whether driven by hand or by an AI.",
    "check": "The tool is absent from the AI's tool list; attempts are refused and recorded.",
    "passes": false,
-   "evidence": "crates/desk-app/tests/lookup.rs: no command open to an AI leads there, a search in the name of an AI is refused and recorded, only desk-app depends on the search. Open: the tool host has to report calls of tools that do not exist to lookup::asked_by_ai; until then such a call is refused but not recorded."
+   "evidence": "crates/desk-app/tests/lookup.rs: no tool of an AI, a reviewer or a program from outside leads there; a search in the name of an AI and calls of tools that do not exist but sound like looking up are refused and recorded; only desk-app depends on the search. crates/desk-ai-check (mcp.rs, conductor.rs): calls of unknown tools reach the app from outside (MCP) and from a run. With scripted services, not with a real AI."
   },
   {
    "id": "ai-01",

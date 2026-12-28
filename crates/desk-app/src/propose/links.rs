@@ -500,7 +500,6 @@ fn cosy(
         let n = |i: usize| f64::from(protons[i].hydrogens.unwrap_or(1).max(1));
         p.snr / (n(p.a[0]) * n(p.b[0]))
     };
-    let strongest = pairs.iter().map(weight).fold(0.0, f64::max);
     let sp3 = |list: &[usize]| list.iter().all(|i| protons[*i].hybrid == Some(Hybrid::Sp3));
     // Impossible whichever of the possible protons it is.
     let impossible: Vec<Option<Text>> = pairs
@@ -515,6 +514,15 @@ fn cosy(
             reasons.swap_remove(0).filter(|_| every)
         })
         .collect();
+    let possible = || pairs.iter().zip(&impossible).filter(|(_, why)| why.is_none()).map(|(p, _)| p);
+    let strongest = possible().map(weight).fold(0.0, f64::max);
+    // Whether it is the strongest coupling one of the two sides has.
+    let leads = |p: &Pair| {
+        [groups(&p.a), groups(&p.b)].iter().any(|g| {
+            let of_side = possible().filter(|r| groups(&r.a) == *g || groups(&r.b) == *g);
+            of_side.map(weight).fold(0.0, f64::max) <= weight(p)
+        })
+    };
     // The other side of a pair, if one of its sides is this signal and no other.
     let other = |r: &Pair, group: &[String]| -> Option<Vec<usize>> {
         if groups(&r.a) == group {
@@ -587,7 +595,18 @@ fn cosy(
                 )
             });
         }
-        if weight(p) < 0.12 * strongest {
+        // Between two CH at double bonds or in a ring the coupling over four bonds reaches a third of that over three.
+        let unsaturated = |list: &[usize]| list.iter().all(|i| protons[*i].hybrid == Some(Hybrid::Sp2));
+        if unsaturated(&p.a) && unsaturated(&p.b) {
+            let of_side = |g: &[String]| possible().filter(|r| other(r, g).is_some()).map(weight).fold(0.0, f64::max);
+            if weight(p) < 0.4 * of_side(&a).max(of_side(&b)) {
+                return Some(text!(
+                    "much weaker than another coupling of these protons: may be one over four bonds",
+                    "viel schwächer als eine andere Kopplung dieser Protonen: kann eine über vier Bindungen sein"
+                ));
+            }
+        }
+        if weight(p) < if leads(p) { 0.08 } else { 0.12 } * strongest {
             return Some(text!(
                 "much weaker than others: may be a coupling over four bonds",
                 "viel schwächer als andere: kann eine Kopplung über vier Bindungen sein"

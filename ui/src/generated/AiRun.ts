@@ -6,14 +6,30 @@ import type { Usage } from "./Usage";
 
 export type AiRun = { id: Id, role: AiRole, 
 /**
+ * The conclusion a reviewer looks at.
+ */
+about: Id | null, 
+/**
  * Name of the connection as set up by the user: `Claude Code`, `Claude API`, `Ollama on this computer`.
  */
-provider: string, model: string, 
+provider: string, 
+/**
+ * Which connection of the settings this is.
+ */
+service: string, 
+/**
+ * Whom the data go to and where, as agreed to in a [`Consent`].
+ */
+recipient: string, address: string, model: string, 
+/**
+ * How much the model considers, in the words of the service; none leaves it to the service.
+ */
+effort: string | null, 
 /**
  * Version of the instruction files in `strategy/`.
  */
 strategy: string, state: AiState, usage: Usage, limit_usd: number | null, limit_tokens: number | null, 
 /**
- * Token the provider needs to continue the conversation. No secret.
+ * Last step of the journal the AI has been told about. What others changed after it is news when the run goes on.
  */
-session: string | null, };
+told: number, };

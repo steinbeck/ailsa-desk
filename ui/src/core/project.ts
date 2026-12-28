@@ -1,5 +1,6 @@
 /** The open project as the interface sees it: a copy of the core's state, kept up to date by its events. */
 import { create } from "zustand";
+import type { AiRun } from "../generated/AiRun";
 import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
 import type { Change } from "../generated/Change";
@@ -32,7 +33,8 @@ interface ProjectState {
   opened: number;
   /** Where the user's file is and whether it holds everything done so far. */
   saved: Saved | null;
-  damage: string | null;
+  /** What could be saved of a damaged file, until the project has a name of its own. */
+  damage: Text | null;
   entities: ReadonlyMap<string, Entity>;
   steps: readonly Step[];
   undo: Text | null;
@@ -120,7 +122,7 @@ onEvent(event => {
       });
       break;
     case "saved":
-      useProject.setState({ saved: event.saved });
+      useProject.setState(s => ({ saved: event.saved, damage: event.saved.name ? null : s.damage }));
       break;
     case "chem_ready":
       useProject.setState({ chemReady: event.ready });
@@ -140,6 +142,7 @@ interface ByKind {
   atom: Atom;
   link: Link;
   outcome: Conclusion;
+  ai_run: AiRun;
   bond: Bond;
   rule: NeighbourRule;
   fragment: Fragment;

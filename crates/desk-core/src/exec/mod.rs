@@ -12,6 +12,7 @@ pub use atoms::in_order;
 
 pub use atoms::next_label;
 pub use misc::{free_label, kind_name};
+pub use rules::rule_sentence;
 
 use crate::command::Command;
 use crate::model::{Actor, Atom, Entity, Id, Origin, Stored};
@@ -152,6 +153,8 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::ReviewRecord { conclusion, verdict, findings } => {
             conclude::review(tx, cx, conclusion, *verdict, findings)
         }
+        Command::ConsentGive { recipient, address, kinds } => conclude::consent(tx, recipient, address, kinds),
+        Command::ConsentWithdraw { consent } => conclude::consent_withdraw(tx, consent),
 
         other => Err(Refusal::not_allowed(text!(
             "“{}” cannot be carried out here.",

@@ -1,0 +1,78 @@
+name: Error
+description: Something does not work, or a result is wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time. **Everything here is public for good.** Please do not attach unpublished spectra or project files, and
+        look at screenshots for formulas, structures and sample names. For vulnerabilities use the
+        [private form](https://github.com/steinbeck/ailsa-desk/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, step by step, what did you expect, and what happened instead?
+      placeholder: |
+        1. Opened a Bruker folder with six spectra
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - Opening data
+        - Spectra, processing, signals
+        - Atoms, correlations, search for structures
+        - Ranking, comparison, conclusion
+        - AI
+        - Search for known compounds
+        - Saving, undo, project file
+        - Report, export
+        - Installing, starting, updating
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: example
+    attributes:
+      label: Does it happen with the supplied example, too?
+      options:
+        - "Yes"
+        - "No, only with my data"
+        - I did not try
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Ailsa-Desk
+      description: In the app under "About". If you built it yourself, the commit.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostic report
+      description: |
+        In the menu Help, "Diagnostic report", then copy. It holds versions, numbers and messages, no paths, names or structures. Read it before
+        you paste it here.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Pictures, thoughts about the cause. If the error needs certain data, say whether you may share them.

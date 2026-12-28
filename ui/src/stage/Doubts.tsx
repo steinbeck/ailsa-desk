@@ -1,5 +1,6 @@
 /** What speaks against the result, and what would be left if a doubtful correlation were read differently. */
 import { useEffect, useMemo, useState } from "react";
+import { act } from "../core/actionList";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
@@ -54,6 +55,16 @@ function CheckItem({ check }: { check: Check }) {
         {check.kind === "long_range_not_tried" ? (
           <Button small isDisabled={searching} onPress={() => void attempt(run("search.start", { long_range: 1 }))}>
             {t(searching ? "doubts.searching" : "doubts.tryLong")}
+          </Button>
+        ) : null}
+        {check.kind === "entries_not_used" ? (
+          <Button small onPress={() => void attempt(run("search.set", { engine: "lsd" }))}>
+            {t("doubts.useLsd")}
+          </Button>
+        ) : null}
+        {check.kind === "written_by_hand" ? (
+          <Button small onPress={() => act("input.back")}>
+            {t("input.back")}
           </Button>
         ) : null}
         {check.refs.length > 0 && check.refs[0] !== "sample" ? (
@@ -187,7 +198,7 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
           <thead>
             <tr>
               <th scope="col">{t("doubts.correlation")}</th>
-              <th scope="col" className="number">
+              <th scope="col" className="strength">
                 {t("doubts.strength")}
               </th>
               <th scope="col">{t("doubts.usual")}</th>
@@ -213,7 +224,7 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
                       {name}
                     </button>
                   </th>
-                  <td className="number">{peak?.snr ? Math.round(peak.snr) : "–"}</td>
+                  <td className="strength">{peak?.snr ? Math.round(peak.snr) : "–"}</td>
                   {[3, 4, null].map(bonds => (
                     <Reading
                       key={String(bonds)}

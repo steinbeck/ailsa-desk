@@ -5,6 +5,7 @@ import type { CandidateList } from "../generated/CandidateList";
 import { said } from "../i18n";
 import { Refused, request } from "./client";
 import { useProject } from "./project";
+import { useShown } from "./shown";
 
 interface CandidatesState {
   /** Problem the list belongs to. */
@@ -32,20 +33,23 @@ export function choose(key: string): void {
 
 /** Keeps the list in step with the project. Used once, in the frame. */
 export function useFollowCandidates(): void {
-  const live = useProject(s => s.live);
+  const searching = useProject(s => s.live?.state.is === "searching");
   const entities = useProject(s => s.entities);
+  const shown = useShown();
   // Shifts and solvent change the ranking without changing the search.
-  const done = live?.state.is === "done" && live.state.structures > 0;
-  const problem = live?.problem ?? null;
+  const done = shown !== null && shown.structures > 0;
+  const problem = shown?.problem ?? null;
+  const run = shown?.run ?? null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `entities` stands for shifts and solvent
   useEffect(() => {
     if (!done || !problem) {
-      if (live?.state.is !== "searching") useCandidates.setState({ list: null, problem: null, loading: false });
+      // A search that ends without a structure leaves none on the screen; while it runs the old ones stay for a moment.
+      if (!searching) useCandidates.setState({ list: null, problem: null, loading: false });
       return;
     }
     let current = true;
     useCandidates.setState({ loading: true });
-    request<CandidateList>("candidates", { most: 24 }).then(
+    request<CandidateList>("candidates", { most: 24, run }).then(
       list => {
         if (!current) return;
         useCandidates.setState(s => ({
@@ -65,5 +69,5 @@ export function useFollowCandidates(): void {
     return () => {
       current = false;
     };
-  }, [done, problem, entities]);
+  }, [done, searching, problem, run, entities]);
 }

@@ -1,59 +1,26 @@
 /** What is left: the number of structures after every step, always with its unit and never looking more certain than it is. */
 import { ToggleButton } from "react-aria-components";
+import { useConditions } from "../conditions/data";
 import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
 import { useChecks } from "../core/checks";
+import { run } from "../core/client";
+import { attempt } from "../core/notice";
 import { useProject } from "../core/project";
+import { remaining } from "../core/remaining";
+import { useRunByHand } from "../core/shown";
 import { goTo, openDialog } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
-import type { LiveState } from "../generated/LiveState";
-import { type Key, ppm, said, useT } from "../i18n";
+import { ppm, said, useT } from "../i18n";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
 import { ConclusionNow } from "./Conclude";
 
-type Tone = "plain" | "attention" | "alarm";
-
-function headline(state: LiveState | null): { key: Key; values?: Record<string, number>; tone: Tone; more?: Key } {
-  if (!state || state.is === "idle") return { key: "remains.idle", tone: "plain" };
-  if (state.is === "off") return { key: "remains.off", tone: "plain", more: "remains.offText" };
-  if (state.is === "searching") return { key: "remains.searching", tone: "plain" };
-  const n = state.structures;
-  const s = Math.round(state.seconds);
-  switch (state.outcome) {
-    case "solutions":
-      return n === 1
-        ? { key: "remains.structures", values: { n }, tone: "plain", more: "remains.single" }
-        : { key: "remains.structures", values: { n }, tone: "plain" };
-    case "no_solution":
-      return { key: "remains.none", tone: "alarm", more: "remains.noneText" };
-    case "time_limit":
-      return n > 0
-        ? { key: "remains.time", values: { n, s }, tone: "attention" }
-        : { key: "remains.timeNone", values: { s }, tone: "attention" };
-    // Incomplete stays incomplete, whatever number is left after the check.
-    case "solution_limit":
-      return n > 0
-        ? { key: "remains.limit", values: { n }, tone: "attention", more: "remains.incomplete" }
-        : { key: "remains.limitNone", tone: "attention", more: "remains.incomplete" };
-    case "combination_limit":
-      return { key: "remains.combinations", values: { n }, tone: "attention", more: "remains.incomplete" };
-    case "refused":
-      return { key: "remains.refused", tone: "alarm" };
-    case "not_run":
-      return { key: "remains.notRun", tone: "alarm" };
-    case "cancelled":
-      return { key: "remains.searching", tone: "plain" };
-    case "failed":
-      return { key: "remains.failed", tone: "alarm" };
-  }
-}
-
 export function RemainsPanel() {
   const t = useT();
   const state = useProject(s => s.live?.state ?? null);
-  const { key, values, tone, more } = headline(state);
+  const { key, values, tone, more } = remaining(state);
   return (
     <Section
       title={t("remains.title")}
@@ -72,6 +39,7 @@ export function RemainsPanel() {
           <p className="small soft">{t("remains.assignments", { n: state.assignments })}</p>
         ) : null}
         {more ? <p className="small">{t(more)}</p> : null}
+        {state?.is === "by_hand" ? <ByHand /> : null}
         {state?.is === "off" ? (
           <p>
             <Button small onPress={() => act("search.now")}>
@@ -80,11 +48,56 @@ export function RemainsPanel() {
           </p>
         ) : null}
         {state?.is === "done" && state.message ? <p className="small soft selectable">{state.message}</p> : null}
+        <OpenConditions />
       </div>
       <ConclusionNow />
       <Objections />
       <Candidates />
     </Section>
+  );
+}
+
+/** How many demands there are besides the correlations; the way to them. */
+function OpenConditions() {
+  const t = useT();
+  // Bredt’s rule is always there unless somebody switches it off.
+  const n = useConditions(s => s.names.filter(c => c.id !== "bredt").length);
+  return (
+    <p className="remains-conditions">
+      <Button look="quiet" small onPress={() => openDialog("conditions")}>
+        {n === 0 ? t("conditions.none") : t("conditions.open", { n })}
+      </Button>
+    </p>
+  );
+}
+
+/** The search does not follow a text written by hand; it is started, and one press leads back. */
+function ByHand() {
+  const t = useT();
+  const last = useRunByHand();
+  const running = useProject(s => [...s.jobs.values()].some(j => j.kind === "search"));
+  const found = last
+    ? remaining({
+        is: "done",
+        outcome: last.outcome,
+        structures: last.structures,
+        assignments: last.solutions,
+        seconds: last.seconds,
+        message: null,
+      })
+    : null;
+  return (
+    <>
+      {running ? <p>{t("search.running")}</p> : found ? <p>{t(found.key, found.values)}</p> : null}
+      <p className="remains-actions">
+        <Button small isDisabled={running} onPress={() => void attempt(run("search.start", { long_range: null }))}>
+          {t("input.run")}
+        </Button>
+        <Button small onPress={() => act("input.back")}>
+          {t("input.back")}
+        </Button>
+      </p>
+    </>
   );
 }
 

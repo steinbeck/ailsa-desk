@@ -40,7 +40,8 @@ pub struct AtomSpec {
     /// Deviating valence: 4 or 6 for sulfur, 5 for nitrogen and phosphorus.
     #[serde(default)]
     pub valence: Option<u8>,
-    /// Atoms with the same number are equivalent by symmetry.
+    /// Atoms with the same number are equivalent by symmetry: they make the same choice among their alternatives and take
+    /// each other's place in every structure.
     pub class: Option<u32>,
 }
 
@@ -165,6 +166,10 @@ pub enum Statement {
         size: u8,
     },
     Bredt,
+    /// The atoms of this class are equivalent by symmetry.
+    Equivalent {
+        class: u32,
+    },
     /// The input lines written by hand, all together.
     Extra,
     /// The number of hydrogens of an atom, if it is decided.
@@ -177,13 +182,14 @@ pub enum Statement {
     },
 }
 
-/// The id of a link, bond, rule or fragment; `ring:4`, `bredt`, `extra`, `hydrogens:3`, `hybridisation:3` (atoms from 0).
+/// The id of a link, bond, rule or fragment; `ring:4`, `bredt`, `equivalent:1`, `extra`, `hydrogens:3`, `hybridisation:3` (atoms from 0).
 impl std::fmt::Display for Statement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Link { id } | Self::Bond { id } | Self::Rule { id } | Self::Fragment { id } => f.write_str(id),
             Self::Ring { size } => write!(f, "ring:{size}"),
             Self::Bredt => f.write_str("bredt"),
+            Self::Equivalent { class } => write!(f, "equivalent:{class}"),
             Self::Extra => f.write_str("extra"),
             Self::Hydrogens { atom } => write!(f, "hydrogens:{atom}"),
             Self::Hybridisation { atom } => write!(f, "hybridisation:{atom}"),
@@ -241,6 +247,7 @@ impl Problem {
             list.push(Statement::Bredt);
         }
         list.extend(self.forbidden_rings.iter().map(|size| Statement::Ring { size: *size }));
+        list.extend(self.classes().into_iter().map(|(class, _)| Statement::Equivalent { class }));
         list.extend(self.fragments.iter().map(|f| Statement::Fragment { id: f.id.clone() }));
         list.extend(self.rules.iter().map(|r| Statement::Rule { id: r.id.clone() }));
         list.extend(self.bonds.iter().map(|b| Statement::Bond { id: b.id.clone() }));
@@ -277,6 +284,9 @@ impl Problem {
             Statement::Fragment { id } => p.fragments.retain(|f| f.id != *id),
             Statement::Ring { size } => p.forbidden_rings.retain(|r| r != size),
             Statement::Bredt => p.bredt = false,
+            Statement::Equivalent { class } => {
+                p.atoms.iter_mut().filter(|a| a.class == Some(*class)).for_each(|a| a.class = None);
+            }
             Statement::Extra => p.extra_lsd.clear(),
             Statement::Hydrogens { atom } => {
                 if let Some(a) = p.atoms.get_mut(*atom) {
@@ -290,6 +300,17 @@ impl Problem {
             }
         }
         p
+    }
+
+    /// Classes of equivalent atoms with more than one member.
+    pub fn classes(&self) -> Vec<(u32, Vec<usize>)> {
+        let mut classes: std::collections::BTreeMap<u32, Vec<usize>> = std::collections::BTreeMap::new();
+        for (i, atom) in self.atoms.iter().enumerate() {
+            if let Some(class) = atom.class {
+                classes.entry(class).or_default().push(i);
+            }
+        }
+        classes.into_iter().filter(|(_, atoms)| atoms.len() > 1).collect()
     }
 
     /// For each atom the first one that cannot be told from it: same element and alternatives, no shift, mentioned

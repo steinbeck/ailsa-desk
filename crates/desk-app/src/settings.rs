@@ -1,6 +1,7 @@
 //! What people set for the app as a whole. One readable file in the app's own folder, written as a whole; it never holds
 //! secrets: a field that is not listed here is refused, and keys for AI services stay in the system's own store.
 
+use crate::ai::services::AiSettings;
 use crate::app::{App, lock};
 use desk_core::exec::Refusal;
 use desk_core::text;
@@ -100,20 +101,14 @@ pub struct Tour {
     pub finished: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Updates {
-    /// Look for a new version when the app starts. Nothing is installed without a question.
-    pub check: bool,
+    /// Look for a new version once a day. None: not asked yet, so the app keeps off the network and asks.
+    pub check: Option<bool>,
 }
 
-impl Default for Updates {
-    fn default() -> Self {
-        Self { check: true }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     /// None: the language of the system.
@@ -130,6 +125,7 @@ pub struct Settings {
     pub updates: Updates,
     pub layout: Layout,
     pub tour: Tour,
+    pub ai: AiSettings,
 }
 
 impl Default for Settings {
@@ -146,6 +142,7 @@ impl Default for Settings {
             updates: Updates::default(),
             layout: Layout::default(),
             tour: Tour::default(),
+            ai: AiSettings::default(),
         }
     }
 }
@@ -168,7 +165,8 @@ impl Settings {
         within(self.search.solutions, 1, 200_000, "The number of solutions", "Die Zahl der Lösungen")?;
         within(self.search.combinations, 1, 10_000, "The number of combinations", "Die Zahl der Kombinationen")?;
         within(self.layout.left, 160, 1200, "The width", "Die Breite")?;
-        within(self.layout.right, 160, 1200, "The width", "Die Breite")
+        within(self.layout.right, 160, 1200, "The width", "Die Breite")?;
+        self.ai.check()
     }
 
     /// Takes over every part that makes sense and leaves the others as they are: a file from another version or one
@@ -246,8 +244,27 @@ impl Keeper {
     }
 
     fn change(&self, patch: &Value) -> Result<(Settings, Settings), Refusal> {
+        self.exchange(|now| now.with(patch))
+    }
+
+    /// Changes settings from within the core.
+    pub(crate) fn update(&self, work: impl FnOnce(&mut Settings) -> Result<(), Refusal>) -> Result<Settings, Refusal> {
+        let (_, now) = self.exchange(|now| {
+            let mut next = now.clone();
+            work(&mut next)?;
+            next.check()?;
+            Ok(next)
+        })?;
+        Ok(now)
+    }
+
+    /// The settings before and after.
+    fn exchange(
+        &self,
+        work: impl FnOnce(&Settings) -> Result<Settings, Refusal>,
+    ) -> Result<(Settings, Settings), Refusal> {
         let mut now = lock(&self.now);
-        let next = now.with(patch)?;
+        let next = work(&now)?;
         if next != *now {
             write_whole(&self.file, &next).map_err(|e| Refusal {
                 code: "storage".into(),
@@ -278,6 +295,9 @@ pub fn set(app: &Arc<App>, patch: &Value) -> Result<Settings, Refusal> {
     if before.live != now.live {
         app.live.settle(app, &now.live);
     }
+    if now.ai.visitors && !before.ai.visitors {
+        app.ai_open_door()?;
+    }
     Ok(now)
 }
 
@@ -303,6 +323,16 @@ mod tests {
         // A key for an AI service must not end up in a readable file by mistake.
         assert!(Settings::default().with(&json!({"api_key": "secret"})).is_err());
         assert!(Settings::default().with(&json!({"live": {"token": "secret"}})).is_err());
+        let service = |more: Value| json!({"ai": {"services": {"claude_api": more}}});
+        assert!(Settings::default().with(&service(json!({"key": "secret"}))).is_err());
+        assert!(Settings::default().with(&service(json!({"way": {"key": "secret"}}))).is_err());
+        for address in ["https://me:secret@x.org", "https://x.org/?key=secret", "x.org", "https://"] {
+            let way = json!({"way": {"by": "claude_api", "address": address}});
+            assert!(Settings::default().with(&service(way)).is_err(), "{address}");
+        }
+        let way = json!({"way": {"by": "claude_api", "address": "https://gateway.x.org/claude"}});
+        assert!(Settings::default().with(&service(way)).is_ok());
+        assert!(Settings::default().with(&json!({"ai": {"limits": {"usd": -1.0}}})).is_err());
         assert!(Settings::default().with(&json!({"live": {"seconds": 0}})).is_err());
         assert!(Settings::default().with(&json!({"appearance": "pink"})).is_err());
     }

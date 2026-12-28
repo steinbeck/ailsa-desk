@@ -30,6 +30,18 @@ first. *Rejected for now:* a Rust cheminformatics library; PyInstaller one-file 
 each step, readable for decades with common tools, one file to pass on. *Rejected:* a ZIP container (every save rewrites
 everything, so crash safety needs a second mechanism); a folder (falls apart when mailed or synchronised).
 
+**D-60 An old project opens by what it contains, not by what its commands were called.** The state follows from the changes of the steps; an
+unknown command is kept as text and cannot be undone. Older formats are upgraded in the app's own copy, and the user's file gets a copy
+beside it before it is replaced. A project of each format stays in the tests. *Why:* commands will change with every version, and a case
+from years ago must open. *Rejected:* translating old commands (work with every change, and wrong the day one is forgotten); upgrading the
+user's file when it is opened (looking at something must not change it).
+
+**D-61 A damaged project is put together anew instead of being opened for reading up to the damage.** Each step has a checksum, and the app
+reads the pages of the file itself where SQLite gives up. What was lost is said in the window and in the record; the damaged file stays
+untouched. *Why:* steps after a damaged one are usually whole, and they contain the entities as they were. *Evidence:*
+`crates/desk-core/tests/damaged_files.rs`: random faults never bring a step that says something else than before. *Rejected:* SQLite's own
+`.recover`, which is part of its command line, not of the library, and knows nothing of steps and their checksums.
+
 **D-06 Some statements LSD cannot express are checked afterwards.** LSD has no way to say "this proton belongs to C-9 or
 C-10", and its tolerance for long couplings (`ELIM`) applies to all correlations together. LSD receives the weaker
 statement; the app removes candidates that violate the exact one and reports the number. *Evidence:* evaluation by hand:
@@ -71,6 +83,17 @@ part of each release.
 
 **D-14 Surge as second engine**, to prove that the interface carries more than one. It counts isomers of small formulas and
 says that it ignores 2D correlations.
+
+**D-31 An LSD input written by hand stands apart.** While it is in place, the search takes this text and nothing else, runs only on
+demand and in a folder of its own, and its structures are not checked against the entries. Panel, record and list of doubts say
+so, no conclusion can be drawn from it, and one press returns to the generated input. An AI can neither write nor run it.
+*Why:* a mixture of text and entries would leave nobody able to say what a result rests on. *Rejected:* checking the structures
+against the entries all the same (whoever edits the text usually wants to get past one of them).
+
+**D-32 LSD never writes outside the folder of its run.** `COUF` names a file that LSD overwrites; tried out, it replaced an existing
+file without a word. A project may come from somebody else, and the search starts by itself when it is opened. So a path in `COUF` is
+refused, in a text by hand as well as in lines added to the generated input. Reading elsewhere (`DEFF`, `PATH`, `STOF`) is allowed
+and said.
 
 **D-15 Long-range couplings are tried in steps, not asked for.** *Why:* every CASE program asks for the maximum number of long
 couplings, which nobody knows. The app runs 0, 1 and 2 and shows whether the first candidate stays first. *Evidence:*
@@ -130,6 +153,20 @@ every client, 60 seconds until the first answer).
 **D-30 Asynchronous code stays inside `desk-ai`.** Stopping has to close a connection at once, which needs it; the app calls plain
 functions.
 
+**D-40 Agreement to send is part of the project** and names recipient, address and each kind of data. Another service, another
+address or a kind of data added in a later version is asked for again, also for a service on the same computer. *Why:* the data
+belong to the case, not to the app, and one general “yes” says nothing.
+
+**D-41 An AI is told, then it knows, then it may act.** The core refuses a command that rests on an outdated picture; news count
+as known only when the model begins its next answer. *Why:* models call several tools at once, and the second call was decided
+before the result of the first was read.
+
+**D-42 A program from outside is asked about in each project, not once for all.** *Why:* the plan had one permission per program,
+but the next project may be confidential, and the program sends what it reads to a service we do not know. Off by default.
+
+**D-43 The reviewer does not see why an AI made an entry.** It sees who made it and what people wrote. *Why:* reasons lead along
+the same path; what can be checked is in the data.
+
 ## Known compounds
 
 **D-31 Looking up known compounds is no part of elucidation, and the project says when somebody looked.** The search is not a
@@ -157,6 +194,16 @@ commit and checksum, are marked as not redistributable and never enter the repos
 **D-22 The example is `S3041` from nmrXiv** (C14H18O2, CC-BY-4.0, doi:10.57992/nmrxiv.p232.s3041). *Why:* all 14 carbon lines
 are resolved, the case needs judgement (a long-range coupling as strong as the normal ones, overlapping protons, weak peaks that
 contradict each other), and it was solved by hand without knowledge of the answer, so every stage has a reference value.
+
+## The project on GitHub
+
+**D-50 The website is built by a script of our own** (`site/build.py`, one Markdown package). *Why:* installation, help and developer
+documentation are the files people already read on GitHub and in the app; the script only gives them addresses, a frame and working links,
+and stops if a link leads nowhere. *Rejected:* MkDocs, mdBook and Hugo: each wants the documents in its own folder or with its own headers,
+and brings a theme that would have to be undone first. *Price:* about 300 lines to look after, no search.
+
+**D-51 No scripts, fonts or counters from elsewhere on the website.** *Why:* what the app promises about privacy has to hold for its site.
+A content policy in every page enforces it.
 
 ## Review of the plan
 

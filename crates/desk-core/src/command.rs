@@ -4,7 +4,7 @@
 //! command line and tests use exactly these commands; there is no other way to change a project.
 
 use crate::model::{
-    AtomSet, ConclusionKind, Count, ExactMass, FragmentAtom, FragmentBond, FragmentUse, Hybrid, Id, LinkKind,
+    AtomSet, ConclusionKind, Count, DataKind, ExactMass, FragmentAtom, FragmentBond, FragmentUse, Hybrid, Id, LinkKind,
     LinkStatus, Multiplet, PeakRole, Recipe, ReviewVerdict, SpectrumKind, Statement, Verdict,
 };
 use schemars::JsonSchema;
@@ -204,9 +204,10 @@ commands! {
     /// Changes a note; an empty text removes it.
     "notes.set" NotesSet { note: Id, text: String } [step],
 
-    /// Records the agreement to send data of this project to a recipient.
-    "consent.give" ConsentGive { recipient: String, scope: String } [human_fact],
-    /// Withdraws an agreement.
+    /// Records the agreement to send data of this project to a recipient at an address. Replaces an earlier one for the
+    /// same recipient and address.
+    "consent.give" ConsentGive { recipient: String, address: String, kinds: Vec<DataKind> } [human_fact],
+    /// Withdraws an agreement. A run that rests on it ends.
     "consent.withdraw" ConsentWithdraw { consent: Id } [human_fact],
     /// Outcome of a job, written by the app itself.
     "app.record" AppRecord { what: String } [human_fact],
@@ -215,5 +216,61 @@ commands! {
 impl Command {
     pub fn is_undoable(&self) -> bool {
         self.spec().undoable
+    }
+
+    /// Says something about the compound or its data. Agreements to send data and notes of the app do not, whoever caused
+    /// them.
+    pub fn is_about_the_case(&self) -> bool {
+        !matches!(self, Self::ConsentGive { .. } | Self::ConsentWithdraw { .. } | Self::AppRecord { .. })
+    }
+}
+
+/// A command as it stands in the journal of a project.
+///
+/// Commands come and go with the versions of the app. What a step did is in its changes, so a command this version does not
+/// know, or that has other arguments now, is kept as it was written and does not stand in the way of opening the project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+pub enum Recorded {
+    Known(Command),
+    Other(OtherCommand),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct OtherCommand {
+    pub cmd: String,
+    #[serde(default)]
+    #[ts(type = "unknown")]
+    pub args: serde_json::Value,
+}
+
+impl Recorded {
+    pub fn known(&self) -> Option<&Command> {
+        match self {
+            Self::Known(command) => Some(command),
+            Self::Other(_) => None,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Known(command) => command.name(),
+            Self::Other(other) => &other.cmd,
+        }
+    }
+
+    /// Nobody can say whether an unknown command recorded a fact, so it stays.
+    pub fn is_undoable(&self) -> bool {
+        self.known().is_some_and(Command::is_undoable)
+    }
+
+    pub fn is_about_the_case(&self) -> bool {
+        self.known().is_none_or(Command::is_about_the_case)
+    }
+}
+
+impl From<Command> for Recorded {
+    fn from(command: Command) -> Self {
+        Self::Known(command)
     }
 }

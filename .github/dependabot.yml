@@ -1,0 +1,40 @@
+# Updates once a week, collected, and not before a version has been out for a week.
+# Python packages of the chemistry service are pinned with models and checksums (python/README.md); there only security updates come.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    commit-message: { prefix: "Rust packages" }
+    labels: [dependencies]
+    groups:
+      small: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directories: [/ui, /desktop, /e2e]
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    commit-message: { prefix: "Packages of interface and shell" }
+    labels: [dependencies]
+    groups:
+      small: { update-types: [minor, patch] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    commit-message: { prefix: "Actions" }
+    labels: [dependencies]
+    groups:
+      all: { patterns: ["*"] }
+
+  - package-ecosystem: uv
+    directory: /python
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 0
+    labels: [dependencies]

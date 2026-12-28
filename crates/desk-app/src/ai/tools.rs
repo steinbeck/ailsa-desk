@@ -74,13 +74,13 @@ const QUESTIONS: &[Question] = &[
         name: "case.look",
         text: "Formula, spectra with their ids, number of peaks, atoms and correlations, settings, notes of the user, present conclusion. Start here.",
         input: none,
-        answer: |t, _, _| Ok(ToolOutput::text(describe::overview(&*t.app.state()?))),
+        answer: |t, _, _| Ok(ToolOutput::text(describe::overview(&*t.state()?))),
     },
     Question {
         name: "atoms.look",
         text: "The atom list with everything that is decided or open, who decided it and why; also fixed bonds, rules and fragments.",
         input: none,
-        answer: |t, _, _| Ok(ToolOutput::text(describe::atoms(&*t.app.state()?))),
+        answer: |t, _, _| Ok(ToolOutput::text(describe::atoms(&*t.state()?))),
     },
     Question {
         name: "links.look",
@@ -97,7 +97,7 @@ const QUESTIONS: &[Question] = &[
                 status: Option<LinkStatus>,
             }
             let p: P = take(input)?;
-            Ok(ToolOutput::text(describe::links(&*t.app.state()?, p.atom.as_ref(), p.status)))
+            Ok(ToolOutput::text(describe::links(&*t.state()?, p.atom.as_ref(), p.status)))
         },
     },
     Question {
@@ -119,7 +119,7 @@ const QUESTIONS: &[Question] = &[
                 min_snr: f64,
             }
             let p: P = take(input)?;
-            let state = t.app.state()?;
+            let state = t.state()?;
             let spectrum = state.get::<Spectrum>(&p.spectrum).ok_or_else(|| Refusal::not_found(&p.spectrum))?;
             Ok(ToolOutput::text(describe::peaks(&state, spectrum, p.region.as_deref(), p.min_snr)))
         },
@@ -245,6 +245,26 @@ const QUESTIONS: &[Question] = &[
         },
     },
     Question {
+        name: "hypothesis",
+        text: "Tests a structure of your own against the entries as they are now, whether or not it is among the candidates: does it satisfy them, on which place does it stand, and if not, which entries exclude it and how many bonds each of these correlations spans in it. Also gives its deviation from the 13C shifts. Changes nothing. That a structure is excluded says that it or an entry is wrong, not which of the two.",
+        input: || {
+            json!({ "type": "object", "required": ["structure"], "properties": {
+            "structure": { "type": "string", "description": "SMILES, with the hydrogens and charges of the formula." } } })
+        },
+        answer: |t, input, _| {
+            #[derive(Deserialize)]
+            struct P {
+                structure: String,
+            }
+            let p: P = take(input)?;
+            // With the search switched off there would be no list to look it up in.
+            t.app.live.once(&t.app);
+            let state = t.app.state()?;
+            let idea = crate::idea::test(&t.app, &state, &crate::idea::Drawn::Text(p.structure))?;
+            Ok(ToolOutput::text(describe::idea(&state, &idea)))
+        },
+    },
+    Question {
         name: "record.look",
         text: "Steps taken so far, with who took them and why.",
         input: || {
@@ -362,11 +382,26 @@ impl CaseTools {
         Self { ask: Some(ask), ..self }
     }
 
+    /// Which commands may be given.
     fn may(&self, name: &str) -> bool {
         match self.access {
             Access::Review => name == "review.record",
             Access::Solve | Access::Visitor => name != "review.record",
         }
+    }
+
+    /// Which questions may be asked. The record tells a reviewer how somebody arrived at the conclusion.
+    fn may_ask(&self, name: &str) -> bool {
+        self.access != Access::Review || name != "record.look"
+    }
+
+    /// The case as this AI may see it.
+    fn state(&self) -> Result<Arc<State>, Refusal> {
+        self.app.state().map(|state| self.shown(state))
+    }
+
+    fn shown(&self, state: Arc<State>) -> Arc<State> {
+        if self.access == Access::Review { Arc::new(super::blind::without_reasons(&state)) } else { state }
     }
 
     /// The result for the present entries, waited for if the search is still going on, or that of a run.
@@ -383,8 +418,9 @@ impl CaseTools {
             let bytes = self.app.with_desk(|desk| Ok(desk.store().artefact(id.as_str(), CANDIDATES)?))?;
             let stored: StoredCandidates = bytes.and_then(|b| serde_json::from_slice(&b).ok()).ok_or_else(nothing)?;
             let ranked = self.ranked(id.as_str(), &stored, &state);
-            return Ok(Found { outcome: run.outcome, state, stored: Arc::new(stored), ranked });
+            return Ok(Found { outcome: run.outcome, state: self.shown(state), stored: Arc::new(stored), ranked });
         }
+        crate::engines::admit(&self.actor, &pose(&*self.app.state()?))?;
         // Whoever switched off the search that follows every change still gets an answer when asking for one.
         self.app.live.once(&self.app);
         let end = Instant::now() + Duration::from_secs(30);
@@ -399,7 +435,7 @@ impl CaseTools {
                 && let LiveState::Done { outcome, .. } = live.state
             {
                 let ranked = self.ranked(&live.problem, &stored, &state);
-                return Ok(Found { state, outcome, stored, ranked });
+                return Ok(Found { state: self.shown(state), outcome, stored, ranked });
             }
             if call.is_cancelled() || Instant::now() > end {
                 return Err(nothing());
@@ -440,7 +476,7 @@ impl CaseTools {
         let end = Instant::now() + SETTLE;
         loop {
             let wanted = pose(&*self.app.state().ok()?);
-            if wanted.atoms.is_empty() {
+            if wanted.atoms.is_empty() || wanted.by_hand.is_some() {
                 return None;
             }
             if let Some((live, _)) = self.app.live.now()
@@ -575,7 +611,7 @@ pub fn news(app: &App, actor: &Actor) -> Option<(String, u64)> {
 impl Tools for CaseTools {
     fn list(&self) -> Vec<ToolSpec> {
         let whole = schemars::schema_for!(Command).to_value();
-        let questions = QUESTIONS.iter().map(|q| ToolSpec {
+        let questions = QUESTIONS.iter().filter(|q| self.may_ask(q.name)).map(|q| ToolSpec {
             name: q.name.into(),
             description: q.text.into(),
             input: (q.input)(),
@@ -598,7 +634,7 @@ impl Tools for CaseTools {
     }
 
     fn call(&self, name: &str, input: Value, call: &Call) -> ToolOutput {
-        let result = match QUESTIONS.iter().find(|q| q.name == name) {
+        let result = match QUESTIONS.iter().find(|q| q.name == name && self.may_ask(name)) {
             Some(question) => (question.answer)(self, input, call),
             None if Command::ALL.iter().any(|(n, _, spec)| *n == name && spec.ai) && self.may(name) => {
                 self.give(name, input, call)
@@ -606,14 +642,19 @@ impl Tools for CaseTools {
             None => Err(Refusal::not_allowed(text!("There is no tool {}.", "Es gibt kein Werkzeug {}."; name))),
         };
         result.unwrap_or_else(|refusal| {
-            // The sentence of the core names the last step, which may contain the name of a file.
+            // The sentence of the core names the last step, which may contain the name of a file. Whoever runs the AI adds
+            // the news to every answer.
             if refusal.code == "outdated" {
-                let (steps, _) = news(&self.app, &self.actor).unwrap_or_default();
-                return ToolOutput::error(format!(
-                    "Not done (outdated): the user changed the project since you last looked. Think about what follows and decide again.\n{steps}"
-                ));
+                return ToolOutput::error(
+                    "Not done (outdated): the user changed the project since you last looked. Read the news, think about what follows and decide again.",
+                );
             }
             ToolOutput::error(format!("Not done ({}): {}", refusal.code, refusal.text.en))
         })
+    }
+
+    /// The wish to look the compound up is recorded and answered; every other unknown name is a mistake like any other.
+    fn unknown(&self, name: &str) -> Option<ToolOutput> {
+        crate::lookup::asked_by_ai(&self.app, &self.actor, name).map(|refusal| ToolOutput::error(refusal.text.en))
     }
 }

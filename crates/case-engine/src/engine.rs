@@ -17,7 +17,8 @@ use std::time::Instant;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub text: String,
-    /// Id of a link, bond, rule or fragment; `atom:3` for atom 3 of the problem; empty for settings.
+    /// Id of a link, bond, rule or fragment; `atom:3` for atom 3 of the problem; `ring:4`, `bredt`, `long_range`,
+    /// `max_solutions` or `extra` for settings; empty for what is always there.
     pub from: String,
 }
 
@@ -55,13 +56,15 @@ pub enum Part {
     Rules,
     Fragments,
     ForbiddenRings,
+    /// Atoms equivalent by symmetry.
+    Symmetry,
     Bredt,
     /// Input lines written by hand.
     Extra,
 }
 
 impl Part {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Hydrogens,
         Self::Hybridisation,
         Self::Links,
@@ -69,6 +72,7 @@ impl Part {
         Self::Rules,
         Self::Fragments,
         Self::ForbiddenRings,
+        Self::Symmetry,
         Self::Bredt,
         Self::Extra,
     ];
@@ -78,7 +82,7 @@ impl Part {
         match self {
             // Without named atoms their kinds are compared as a whole: as many CH3, CH2 ... as the problem has.
             Self::Hydrogens | Self::Hybridisation | Self::Fragments | Self::ForbiddenRings => true,
-            Self::Links | Self::Bonds | Self::Rules => assigned,
+            Self::Links | Self::Bonds | Self::Rules | Self::Symmetry => assigned,
             Self::Bredt | Self::Extra => false,
         }
     }
@@ -132,6 +136,7 @@ fn part_of(statement: &Statement) -> Part {
         Statement::Fragment { .. } => Part::Fragments,
         Statement::Ring { .. } => Part::ForbiddenRings,
         Statement::Bredt => Part::Bredt,
+        Statement::Equivalent { .. } => Part::Symmetry,
         Statement::Extra => Part::Extra,
         Statement::Hydrogens { .. } => Part::Hydrogens,
         Statement::Hybridisation { .. } => Part::Hybridisation,
@@ -183,6 +188,13 @@ pub trait Engine: Sync {
 
     /// What it will be given. An error means that it cannot work on this problem at all.
     fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String>;
+
+    /// Splits a problem into several that the engine can express exactly, if it receives something in a weaker form. Each
+    /// solution of the problem must be a solution of one of them, and theirs must be solutions of the problem. Used when a
+    /// search with the weaker form was cut short. `None` if there is nothing to split or too much.
+    fn split(&self, _problem: &Problem, _assignment: &Assignment) -> Option<Vec<Problem>> {
+        None
+    }
 
     /// Lists the structures, handing each to `take`. Must return soon after the deadline or a cancellation.
     fn run(&self, task: &Task<'_>, take: &mut dyn FnMut(Structure)) -> End;

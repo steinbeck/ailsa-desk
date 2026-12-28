@@ -39,6 +39,10 @@ pub enum Weight {
 #[serde(rename_all = "snake_case")]
 pub enum CheckKind {
     Incomplete,
+    /// The structures come from an input written by hand and not from the entries.
+    WrittenByHand,
+    /// The engine left entries aside.
+    EntriesNotUsed,
     NothingFits,
     PoorFit,
     NotSeparated,
@@ -139,15 +143,71 @@ impl View<'_> {
 pub fn of(state: &State, result: &Result<'_>) -> Vec<Check> {
     let view = View { state, posed: pose(state), result };
     let mut list = Vec::new();
+    basis(&view, &mut list);
     completeness(&view, &mut list);
     fit(&view, &mut list);
     separation(&view, &mut list);
-    long_range(&view, &mut list);
-    evidence(&view, &mut list);
+    // What follows compares the entries with the structures, atom by atom.
+    if result.stored.follows_entries() {
+        long_range(&view, &mut list);
+        evidence(&view, &mut list);
+    }
     data(&view, &mut list);
     general(&view, &mut list);
     list.sort_by_key(|c| c.weight);
     list
+}
+
+/// Whether the structures satisfy what is entered at all.
+fn basis(view: &View<'_>, list: &mut Vec<Check>) {
+    let stored = view.result.stored;
+    if stored.by_hand {
+        list.push(check(
+            CheckKind::WrittenByHand,
+            Weight::Objection,
+            text!(
+                "The LSD input was written by hand. These structures satisfy that text; whether they satisfy the entries of the project was not checked.",
+                "Die LSD-Eingabe wurde von Hand geschrieben. Diese Strukturen erfüllen den Text; ob sie die Einträge des Projekts erfüllen, wurde nicht geprüft."
+            ),
+            Some(text!(
+                "Return to the generated input before you conclude anything.",
+                "Kehre zur erzeugten Eingabe zurück, bevor Du etwas daraus schließt."
+            )),
+            vec![],
+        ));
+        return;
+    }
+    let unchecked: Vec<_> = stored.unused.iter().filter(|u| !u.checked).collect();
+    let entries = |part: &str| unchecked.iter().filter(|u| u.part == part).map(|u| u.entries).sum::<u32>();
+    let (links, others) = (entries("links"), entries("bonds") + entries("rules"));
+    let mut names = Vec::new();
+    if links > 0 {
+        let s = if links == 1 { ("", "") } else { ("s", "en") };
+        names.push((format!("{links} correlation{}", s.0), format!("{links} Korrelation{}", s.1)));
+    }
+    if others > 0 {
+        names.push(if others == 1 {
+            ("1 bond or rule".to_owned(), "1 Bindung oder Regel".to_owned())
+        } else {
+            (format!("{others} bonds and rules"), format!("{others} Bindungen und Regeln"))
+        });
+    }
+    if names.is_empty() {
+        return;
+    }
+    let join =
+        |side: fn(&(String, String)) -> &String| names.iter().map(|n| side(n).as_str()).collect::<Vec<_>>().join(", ");
+    let (en, de) = (join(|n| &n.0), join(|n| &n.1));
+    list.push(check(
+        CheckKind::EntriesNotUsed,
+        Weight::Objection,
+        text!(
+            "The engine knows only the formula and small rings. Left aside: {en}. The app cannot check that afterwards either, because these structures do not say which carbon is which.",
+            "Die Engine kennt nur Summenformel und kleine Ringe. Unbenutzt blieb: {de}. Auch die App kann das hinterher nicht prüfen, weil diese Strukturen nicht sagen, welcher Kohlenstoff welcher ist."
+        ),
+        Some(text!("Search with LSD.", "Suche mit LSD.")),
+        vec![],
+    ));
 }
 
 fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
@@ -175,6 +235,17 @@ fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
                 "Add what the spectra still offer, or raise the limit.",
                 "Ergänze, was die Spektren noch hergeben, oder erhöhe die Grenze."
             )),
+            vec![],
+        ));
+    } else if n == 0 && view.result.stored.by_hand {
+        list.push(check(
+            CheckKind::NothingFits,
+            Weight::Objection,
+            text!(
+                "No structure satisfies the LSD input written by hand.",
+                "Keine Struktur erfüllt die von Hand geschriebene LSD-Eingabe."
+            ),
+            None,
             vec![],
         ));
     } else if n == 0 {
@@ -253,9 +324,10 @@ fn separation(view: &View<'_>, list: &mut Vec<Check>) {
     if tied.len() < 2 {
         return;
     }
+    let atomwise = view.result.stored.follows_entries();
     let engine: Vec<case_engine::search::Candidate> =
-        tied.iter().filter_map(|c| view.found(c).map(|(found, _)| found.clone())).collect();
-    let evidence = next_evidence(&view.posed.problem, &engine, 1);
+        tied.iter().filter(|_| atomwise).filter_map(|c| view.found(c).map(|(found, _)| found.clone())).collect();
+    let evidence = if atomwise { next_evidence(&view.posed.problem, &engine, 1) } else { Vec::new() };
     let next = evidence.first().map(|e| {
         let (a, b, k) = (view.name(e.a), view.name(e.b), e.never);
         let kind = if e.kind == Kind::Cosy { "COSY" } else { "HMBC" };
@@ -274,7 +346,7 @@ fn separation(view: &View<'_>, list: &mut Vec<Check>) {
             tied.len()
         ),
         next.or_else(|| {
-            Some(text!(
+            atomwise.then(|| text!(
                 "No further HMBC or COSY correlation would separate them. Another experiment is needed, such as NOESY or a 1,1-ADEQUATE.",
                 "Keine weitere HMBC- oder COSY-Korrelation würde sie trennen. Nötig ist ein anderes Experiment, etwa NOESY oder 1,1-ADEQUATE."
             ))
@@ -559,11 +631,11 @@ fn tried(app: &App) -> Option<Check> {
             let mut switched = BTreeSet::new();
             let mut runs = 0u32;
             for entry in desk.journal().entries() {
-                match &entry.command {
-                    desk_core::command::Command::LinksSet { links, status: Some(_), .. } => {
+                match entry.command.known() {
+                    Some(desk_core::command::Command::LinksSet { links, status: Some(_), .. }) => {
                         switched.extend(links.clone())
                     }
-                    desk_core::command::Command::SearchStart { .. } => runs += 1,
+                    Some(desk_core::command::Command::SearchStart { .. }) => runs += 1,
                     _ => {}
                 }
             }

@@ -1,6 +1,8 @@
 //! The database of known compounds: getting it, looking things up, and keeping it apart from elucidation.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stderr, clippy::indexing_slicing)]
 
+use desk_ai::Tools;
+use desk_app::ai::tools::{Access, CaseTools};
 use desk_app::app::{App, Event, Places};
 use desk_app::lookup::{Asked, LookupStatus, Offer, Stage, Work, asked_by_ai, search};
 use desk_app::rpc::{Reply, handle};
@@ -173,6 +175,15 @@ impl Desk {
         names
     }
 
+    /// Bytes of the download on the disk.
+    fn arrived(&self) -> u64 {
+        let folder = std::fs::read_dir(self.folder().join("download"));
+        let parts =
+            folder.into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "part"));
+        // Asked of the file itself: under Windows the folder learns the length of an open file late.
+        parts.filter_map(|e| std::fs::metadata(e.path()).ok()).map(|m| m.len()).sum()
+    }
+
     fn lookups(&self) -> Vec<Lookup> {
         self.app.state().unwrap().all::<Lookup>().cloned().collect()
     }
@@ -261,7 +272,6 @@ fn from_the_offer_to_an_answer() {
 fn an_interrupted_download_goes_on_after_a_restart() {
     let home = tempfile::tempdir().unwrap();
     let source = source(300_000);
-    let size = source.archive.len() as u64;
     let first = desk(home.path(), &source.offer);
     source.server.next([Manner::Break(100_000)]);
     source.server.always(Manner::Status(404, 0));
@@ -269,28 +279,32 @@ fn an_interrupted_download_goes_on_after_a_restart() {
     assert_eq!(status.stage, Stage::Begun { held: 100_000 });
     assert!(status.trouble.unwrap().en.contains("404"));
 
-    // Paused by the user this time.
-    source.server.always(Manner::Slow(Duration::from_millis(30)));
+    // Paused by the user this time. The server falls silent in the middle, so that no computer is too fast or too slow.
+    source.server.always(Manner::Fall(60_000));
     let second = desk(home.path(), &source.offer);
     assert_eq!(second.app.lookup.status().stage, Stage::Begun { held: 100_000 });
     second.call("lookup.download", json!({ "agreed": true })).unwrap();
-    second.wait(|s| matches!(s.stage, Stage::Working { done, .. } if done > 150_000));
+    let end = Instant::now() + Duration::from_secs(20);
+    while second.arrived() < 160_000 {
+        assert!(Instant::now() < end, "only {} bytes arrived", second.arrived());
+        std::thread::sleep(Duration::from_millis(5));
+    }
     // One download at a time, also from a second window.
     assert_eq!(second.call("lookup.download", json!({ "agreed": true })).unwrap_err().code, "not_allowed");
     let other = desk(home.path(), &source.offer);
     assert_eq!(other.call("lookup.download", json!({ "agreed": true })).unwrap_err().code, "not_allowed");
     // Opening a project does not disturb it.
     second.app.new_project().unwrap();
+    assert!(matches!(second.app.lookup.status().stage, Stage::Working { work: Work::Downloading, .. }));
     second.call("lookup.pause", Value::Null).unwrap();
     let status = second.app.lookup.status();
-    let Stage::Begun { held } = status.stage else { panic!("{status:?}") };
-    assert!(held > 150_000 && held < size && status.trouble.is_none());
+    assert_eq!((status.stage, status.trouble), (Stage::Begun { held: 160_000 }, None));
 
     source.server.always(Manner::Good);
     let third = desk(home.path(), &source.offer);
     assert!(matches!(third.download().stage, Stage::Ready { .. }));
     let starts: Vec<u64> = source.server.ranges().iter().map(|r| r.0).collect();
-    assert_eq!(starts, [0, 100_000, 100_000, held]);
+    assert_eq!(starts, [0, 100_000, 100_000, 160_000]);
     assert_eq!(third.files(), READY);
 }
 
@@ -506,6 +520,24 @@ fn an_ai_is_refused_and_the_attempt_is_recorded() {
     let steps = d.call("journal", json!({})).unwrap();
     let refused = steps.as_array().unwrap().iter().filter(|s| s["text"]["en"].as_str().unwrap().contains("refused"));
     assert_eq!(refused.count(), 12);
+}
+
+#[test]
+fn the_tool_host_reports_attempts() {
+    let (_home, d) = project();
+    for (n, access) in [Access::Solve, Access::Review, Access::Visitor].into_iter().enumerate() {
+        let ai = Actor::Ai { run: "ai1".into(), model: "any".into() };
+        let tools = CaseTools::new(Arc::clone(&d.app), ai, access);
+        for tool in tools.list() {
+            let (name, text) = (tool.name.as_str(), tool.description.to_lowercase());
+            assert!(!["known compound", "reference database", "coconut"].iter().any(|w| text.contains(w)), "{name}");
+            assert!(tools.unknown(name).is_none(), "{name} sounds like looking up");
+        }
+        let answer = tools.unknown("lookup_search").unwrap();
+        assert!(answer.text.contains("cannot be looked up"), "{}", answer.text);
+        assert!(tools.unknown("weather").is_none());
+        assert_eq!(d.lookups().len(), n + 1);
+    }
 }
 
 #[test]

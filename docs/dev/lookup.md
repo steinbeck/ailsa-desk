@@ -13,8 +13,9 @@ signals?* It stands beside elucidation and is kept apart from it.
 ## Apart from elucidation
 
 - The search is **no command** (`desk_core::command::Command`) and no query, so it is in no tool list. `lookup::search` takes the
-  actor and refuses everybody but a person. `lookup::asked_by_ai(app, actor, tool)` is for the tool host: called with the name of a
-  tool that does not exist, it recognises attempts to look something up, records them and returns the refusal.
+  actor and refuses everybody but a person. When an AI run or a program from outside calls a tool that does not exist, the tool host
+  tells the app (`Tools::unknown`); `lookup::asked_by_ai` recognises attempts to look something up by the name, records them and
+  answers with the refusal.
 - Only `desk-app` depends on `crates/lookup`; a test watches over it. Engines, model and `desk-ai` cannot call it.
 - With a project open, each search leaves an entity `Lookup`: who, how many signals, formula, tolerance, database, and the
   conclusion that stood at that moment. `Lookup::came_before(conclusion)` tells a report whether whoever drew the conclusion could
@@ -57,15 +58,17 @@ Time on an M2: 1 to 25 ms with a formula (up to 1,774 compounds), 50 to 250 ms w
 | nmrshiftdb2 | 33,344 | measured | [nmrshiftdb2 Database License](https://nmrshiftdb.nmr.uni-koeln.de/nmrshiftdbhtml/nmrshiftdb2datalicense.txt), derived from the ODbL: notice wherever results are shown, share alike for databases made from it, software that needs it must be open source |
 
 The window shows the notice of nmrshiftdb2 in the wording its licence proposes, before the download and under "About the data", and
-marks each compound as measured (solid) or predicted (dashed). The record at figshare names no licence of its own
+marks each compound as measured (solid) or predicted (dashed). Entries of nmrshiftdb2 come with an InChI only. It leaves mobile
+hydrogens open, so some 6 % of the drawings may show another tautomer or other charges than the entry; the window says so. The few
+that RDKit refuses are shown as text. The record at figshare names no licence of its own
 (asked on 2026-12-28), which is for the project AILSA to settle.
 
 - **Address, size and MD5 are part of the app** (`Offer::current`). What is unpacked is known in advance, whoever controls the
   connection, and figshare is asked for nothing but the file. A new version of the database comes with a new version of the app.
 - **Consent.** `lookup.download` wants `agreed: true`, which the window sends when the button with the size is pressed. Next to it stand
   who is contacted, what is sent and how much room is needed.
-- **Where.** `<data>/reference/`, or the folder given by `--reference` or `AILSA_DESK_REFERENCE`. On Windows the shell should pass a
-  folder that does not roam. `install.rs` describes the files. A file `in-use` keeps a second running app away.
+- **Where.** `<data>/reference/`, or the folder given by `--reference` or `AILSA_DESK_REFERENCE`. On Windows the shell passes a
+  folder that does not roam with the profile. `install.rs` describes the files. A file `in-use` keeps a second running app away.
 - **Interruptions.** Pieces of 64 MB; after a break, a pause, a crash or a restart the download goes on where it stopped. After six
   attempts without a single byte it stops and says why. It never starts by itself.
 - **Room.** 4.7 GB afterwards. If archive and database do not fit together, each piece is deleted once it is unpacked, so that never

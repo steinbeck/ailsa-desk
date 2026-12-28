@@ -1,14 +1,15 @@
 //! Searches: the explicit ones, kept in the project, and the one that follows every change.
 
 use crate::app::{App, Event, JobState, lock};
+use crate::engines;
 use crate::settings::LiveLimits;
 use case_engine::check::Violation;
-use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search};
+use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search_with};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
 use desk_core::exec::{Done, Refusal};
 use desk_core::model::{
-    Actor, Combination, EngineRun, Id, Kind, Origin, Removed, RunState, SearchOutcome, SearchSettings,
+    Actor, Combination, EngineRun, Id, Kind, Origin, Removed, RunState, SearchOutcome, SearchSettings, UnusedPart,
 };
 use desk_core::problem_of::{Posed, pose};
 use desk_core::text;
@@ -20,11 +21,33 @@ use std::time::Duration;
 use ts_rs::TS;
 
 /// Structures of a finished run as stored beside the journal.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StoredCandidates {
-    /// Ids of the project's atoms in the order of the nodes of each structure.
+    /// Ids of the project's atoms in the order of the nodes of each structure; `#3` for one the project does not know.
     pub atoms: Vec<Id>,
     pub candidates: Vec<case_engine::search::Candidate>,
+    /// What the project says and the engine did not use.
+    #[serde(default)]
+    pub unused: Vec<UnusedPart>,
+    /// Found with an input written by hand: nothing else in the project has a part in them.
+    #[serde(default)]
+    pub by_hand: bool,
+}
+
+impl StoredCandidates {
+    fn of(posed: &Posed, atoms: Vec<Id>, result: SearchResult) -> Self {
+        Self {
+            atoms,
+            candidates: result.candidates,
+            unused: engines::unused(&result.unused),
+            by_hand: posed.by_hand.is_some(),
+        }
+    }
+
+    /// Each node of a structure is an atom of the project whose entries it satisfies.
+    pub fn follows_entries(&self) -> bool {
+        !self.by_hand && self.candidates.iter().flat_map(|c| &c.assignments).all(|s| s.assigned)
+    }
 }
 
 pub const CANDIDATES: &str = "candidates.json";
@@ -55,6 +78,7 @@ fn reason(v: &Violation) -> String {
         Violation::TooManyLong => "long_range".into(),
         Violation::Atoms => "atoms".into(),
         Violation::Ring { size } => format!("ring:{size}"),
+        Violation::Symmetry { class } => format!("equivalent:{class}"),
     }
 }
 
@@ -90,23 +114,26 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
         settings.long_range = n;
         posed.problem.long_range = n;
     }
-    if posed.atoms.is_empty() {
+    if posed.atoms.is_empty() && posed.by_hand.is_none() {
         return Err(nothing_to_search());
     }
-    if settings.engine != "lsd" {
-        return Err(Refusal::not_allowed(text!(
-            "This engine is not available yet.",
-            "Diese Engine steht noch nicht zur Verfügung."
-        )));
-    }
+    engines::admit(actor, &posed)?;
+    // Everything that can be wrong before the start is said now and not in the outcome.
+    let atoms = match &posed.by_hand {
+        Some(_) => engines::atoms_of_text(&state, &posed, &engines::by_hand(app, &posed)?),
+        None => {
+            engines::chosen(app, &posed)?;
+            posed.atoms.clone()
+        }
+    };
     let receipt = app.change(|desk| {
         let of_step = desk.journal().last_step();
         desk.record(actor, Command::SearchStart { long_range }, why, |tx| {
             let id = tx.new_id(Kind::Run);
             tx.put(EngineRun {
                 id: id.clone(),
-                engine: settings.engine.clone(),
-                engine_version: "3.5.3".into(),
+                engine: if posed.by_hand.is_some() { "lsd".into() } else { posed.engine.clone() },
+                engine_version: engines::version(if posed.by_hand.is_some() { "lsd" } else { &posed.engine }).into(),
                 state: RunState::Running,
                 outcome: SearchOutcome::NotRun,
                 settings: settings.clone(),
@@ -118,7 +145,7 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
                 structures: 0,
                 removed: Vec::new(),
                 seconds: 0.0,
-                manual_input: settings.manual_lsd.is_some(),
+                manual_input: posed.by_hand.is_some(),
                 unused: Vec::new(),
                 origin: Origin::of(actor),
             });
@@ -142,7 +169,7 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
             });
         });
         let found = !result.candidates.is_empty();
-        let recorded = record_result(&app, &run, &posed, result);
+        let recorded = record_result(&app, &run, &posed, atoms, result);
         if recorded.is_ok() && found {
             // Without the chemistry service there is no order; the candidates are there all the same.
             let _ = crate::candidates::record(&app, &Actor::App, None, &run);
@@ -163,9 +190,23 @@ fn run_engine(
     cancel: &Cancel,
     watch: &(dyn Fn(case_engine::search::Progress) + Sync),
 ) -> SearchResult {
-    let Some(lsd) = &app.places.lsd else { return SearchResult::without_run(Outcome::NotRun, "LSD is not installed") };
+    let (engine, by_hand);
+    let (engine, problem): (&dyn case_engine::engine::Engine, _) = if posed.by_hand.is_some() {
+        match engines::by_hand(app, posed) {
+            Ok(found) => by_hand = found,
+            Err(e) => return SearchResult::without_run(Outcome::Refused, e.text.en),
+        }
+        // Compared with nothing but its own atoms.
+        (&by_hand, by_hand.problem())
+    } else {
+        match engines::chosen(app, posed) {
+            Ok(found) => engine = found,
+            Err(e) => return SearchResult::without_run(Outcome::NotRun, e.text.en),
+        }
+        (&*engine, &posed.problem)
+    };
     match Scratch::new(app) {
-        Ok(scratch) => search(&posed.problem, lsd, &scratch.0, limits, cancel, watch),
+        Ok(scratch) => search_with(engine, problem, &scratch.0, limits, cancel, watch),
         Err(e) => SearchResult::without_run(Outcome::Failed, format!("no room for the files of the engine: {e}")),
     }
 }
@@ -201,7 +242,7 @@ impl Drop for Scratch {
     }
 }
 
-fn record_result(app: &Arc<App>, id: &Id, posed: &Posed, result: SearchResult) -> Result<(), Refusal> {
+fn record_result(app: &Arc<App>, id: &Id, posed: &Posed, atoms: Vec<Id>, result: SearchResult) -> Result<(), Refusal> {
     note_failure(app, &result);
     let engine_solutions: u32 = result.combinations.iter().map(|c| c.solutions).sum();
     let structures = result.candidates.len();
@@ -220,7 +261,9 @@ fn record_result(app: &Arc<App>, id: &Id, posed: &Posed, result: SearchResult) -
         })
         .collect();
     let removed = result.removed.iter().map(|(v, n)| Removed { count: *n, because: reason(v) }).collect();
-    let stored = StoredCandidates { atoms: posed.atoms.clone(), candidates: result.candidates };
+    let (how, seconds, skipped) = (result.outcome, result.seconds, result.skipped);
+    let stored = StoredCandidates::of(posed, atoms, result);
+    let unused = stored.unused.clone();
     let stored = serde_json::to_vec(&stored).unwrap_or_default();
     app.change(|desk| {
         // The lists go first: a run marked as done always has them.
@@ -229,13 +272,14 @@ fn record_result(app: &Arc<App>, id: &Id, posed: &Posed, result: SearchResult) -
         desk.record(&Actor::App, Command::AppRecord { what: "search".into() }, None, |tx| {
             let mut run = tx.get::<EngineRun>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
             run.state = RunState::Done;
-            run.outcome = outcome(result.outcome);
+            run.outcome = outcome(how);
             run.combinations = combinations;
-            run.combinations_skipped = result.skipped;
+            run.combinations_skipped = skipped;
             run.solutions = engine_solutions;
             run.structures = count(structures);
             run.removed = removed;
-            run.seconds = result.seconds;
+            run.unused = unused;
+            run.seconds = seconds;
             tx.put(run);
             Ok(Done::new(said))
         })
@@ -332,6 +376,8 @@ pub enum LiveState {
     Idle,
     /// Switched off in the settings; nothing is known about the problem as it is now.
     Off,
+    /// The LSD input was written by hand. It is searched on demand only, and the result does not follow the entries.
+    ByHand,
     Searching,
     Done {
         outcome: SearchOutcome,
@@ -415,7 +461,6 @@ impl LiveSearch {
     fn look(&self, app: &Arc<App>, asked: bool) {
         let Ok(state) = app.state() else { return };
         let posed = pose(&state);
-        let manual = state.search().manual_lsd.is_some();
         let problem = posed.fingerprint();
         let (cancel, limits) = {
             let mut inner = lock(&self.inner);
@@ -427,7 +472,12 @@ impl LiveSearch {
             }
             inner.problem.clone_from(&problem);
             inner.found = None;
-            if posed.atoms.is_empty() || manual {
+            if posed.by_hand.is_some() {
+                drop(inner);
+                self.tell(app, Live { problem, state: LiveState::ByHand });
+                return;
+            }
+            if posed.atoms.is_empty() {
                 drop(inner);
                 self.tell(app, Live { problem, state: LiveState::Idle });
                 return;
@@ -467,7 +517,7 @@ impl LiveSearch {
                     message: result.message.clone(),
                 },
             };
-            let stored = Arc::new(StoredCandidates { atoms: posed.atoms, candidates: result.candidates });
+            let stored = Arc::new(StoredCandidates::of(&posed, posed.atoms.clone(), result));
             {
                 let mut inner = lock(&app.live.inner);
                 // A newer problem has taken over: the numbers are of no interest any more.

@@ -9,7 +9,7 @@ use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
 use serde::Serialize;
-use spectro_dsp::cross_peaks::{CrossHint, CrossOptions, CrossPeak, Maximum};
+use spectro_dsp::cross_peaks::{CrossHint, CrossOptions, CrossPeak};
 use std::sync::Arc;
 
 /// A spectrum together with its numbers.
@@ -322,49 +322,6 @@ fn is_dispersive(loaded: &Loaded) -> bool {
     strongest.len() >= 4 && 2 * halved > strongest.len()
 }
 
-/// Lines of neighbouring carbons with protons at the same place are merged when picked; the carbon signals tell them apart.
-fn by_carbon(peak: CrossPeak, carbons: &[f64], shift: f64, reach: f64) -> Vec<CrossPeak> {
-    let nearest = |line: &Maximum| -> Option<usize> {
-        let away = |i: usize| (carbons[i] - line.at[0] - shift).abs();
-        (0..carbons.len()).filter(|i| away(*i) <= reach).min_by(|a, b| away(*a).total_cmp(&away(*b)))
-    };
-    let top = peak.height.abs();
-    let mut parts: Vec<(Option<usize>, Vec<Maximum>)> = Vec::new();
-    for line in peak.lines.iter().filter(|l| l.height.abs() >= 0.25 * top) {
-        let of = nearest(line);
-        match parts.iter_mut().find(|p| p.0 == of) {
-            Some(part) => part.1.push(*line),
-            None => parts.push((of, vec![*line])),
-        }
-    }
-    // Several maxima on lines that lie apart; a slanted peak between two close lines stays one.
-    let apart = parts
-        .iter()
-        .filter_map(|p| p.0)
-        .map(|i| carbons[i])
-        .fold((f64::MAX, f64::MIN), |r, c| (r.0.min(c), r.1.max(c)));
-    if parts.len() < 2 || parts.iter().any(|p| p.0.is_none()) || apart.1 - apart.0 < 0.6 {
-        return vec![peak];
-    }
-    parts
-        .into_iter()
-        .map(|(_, lines)| {
-            let weight: f64 = lines.iter().map(|l| l.height.abs()).sum();
-            let centre = |k: usize| lines.iter().map(|l| l.at[k] * l.height.abs()).sum::<f64>() / weight.max(1e-300);
-            let height = lines.iter().map(|l| l.height).max_by(|a, b| a.abs().total_cmp(&b.abs())).unwrap_or(0.0);
-            let part = height.abs() / top.max(1e-300);
-            CrossPeak {
-                at: [centre(0), centre(1)],
-                height,
-                snr: peak.snr * part,
-                local_snr: peak.local_snr * part,
-                hints: peak.hints.clone(),
-                lines,
-            }
-        })
-        .collect()
-}
-
 /// Reads the one-bond correlations and lays them on the carbon signals.
 #[allow(clippy::too_many_arguments)]
 fn read_hsqc(
@@ -408,7 +365,6 @@ fn read_hsqc(
         .filter(|p| p.height.abs() > 0.1 * highest && !p.hints.iter().any(|h| matches!(h, CrossHint::Streak)))
         .map(|p| p.at[1])
         .collect();
-    let peaks: Vec<CrossPeak> = peaks.into_iter().flat_map(|p| by_carbon(p, &own, shift, reach)).collect();
     let in_one = proton.map_or(0.0, |p| proton_offset(&p.loaded, &strongest));
     // An area that counts as a signal is a good part of what one proton usually has.
     let least = 0.08

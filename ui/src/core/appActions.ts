@@ -2,7 +2,10 @@
 
 import { columnsNow, toggleSide } from "../around/layout";
 import type { LinkStatus } from "../generated/LinkStatus";
+import { openHelp } from "../help/state";
 import { said, tr } from "../i18n";
+import { joinName, joinPicked, pickedPair } from "../panels/Bonds";
+import { beginTour, resumeTour } from "../tour/state";
 import { type Action, provideActions } from "./actionList";
 import { openExample, openProject, openSpectra, save, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
@@ -11,6 +14,8 @@ import { setPreferences, usePreferences } from "./preferences";
 import { allOf, useProject } from "./project";
 import { pickNothing, useSelection } from "./selection";
 import { goTo, openDialog, useStage, type View } from "./stage";
+import { shell } from "./transport";
+import { openUpdate } from "./updates";
 
 const isOpen = () => useProject.getState().status === "open";
 const atoms = () => allOf(useProject.getState().entities, "atom");
@@ -43,7 +48,7 @@ const file: Action[] = [
     id: "example.open",
     group: "file",
     name: () => tr("action.example"),
-    also: ["demo", "sample data", "Beispieldaten", "tutorial"],
+    also: ["demo", "sample data", "Beispieldaten"],
     act: openExample,
   },
   {
@@ -128,8 +133,9 @@ const view = (id: View, digit: number, also: string[] = []): Action => ({
 const views: Action[] = [
   view("spectra", 1),
   view("links", 2, ["cross table", "Kreuztabelle", "HMBC", "COSY", "correlation table"]),
-  view("compare", 3, ["candidates", "Kandidaten", "deviation"]),
-  view("report", 4, ["supporting information", "export", "PDF"]),
+  view("doubts", 3, ["objections", "what if", "Einwände", "contradiction", "Widerspruch"]),
+  view("compare", 4, ["candidates", "Kandidaten", "deviation"]),
+  view("report", 5, ["supporting information", "export", "PDF"]),
   {
     id: "column.left",
     group: "view",
@@ -203,6 +209,14 @@ const setLink = (status: LinkStatus, keys: string, also: string[]): Action => ({
 
 const work: Action[] = [
   {
+    id: "ai.start",
+    group: "case",
+    name: () => tr("ai.open"),
+    also: ["AI", "KI", "assistant", "autonomous", "automatic elucidation"],
+    can: isOpen,
+    act: () => openDialog("ai"),
+  },
+  {
     id: "formula.enter",
     group: "case",
     name: () => tr("action.formula"),
@@ -218,9 +232,68 @@ const work: Action[] = [
     can: () => isOpen() && atoms().length === 0,
     act: () => attempt(run("atoms.propose", {})),
   },
+  {
+    id: "bond.join",
+    group: "case",
+    name: joinName,
+    also: ["bond", "Bindung", "connect", "BOND", "verbinden"],
+    can: () => pickedPair() !== null,
+    act: joinPicked,
+  },
   setLink("used", "U", ["accept", "benutzen"]),
   setLink("held", "H", ["doubt", "Zweifel", "ignore", "zurückstellen"]),
   setLink("rejected", "X", ["artefact", "Artefakt", "delete", "löschen"]),
+  {
+    id: "conditions.rules",
+    group: "case",
+    name: () => tr("action.rules"),
+    also: ["conditions", "Bedingungen", "PROP", "BOND", "LIST", "neighbour", "Nachbar", "constraint", "Randbedingung"],
+    can: isOpen,
+    act: () => openDialog("conditions", "rules"),
+  },
+  {
+    id: "conditions.search",
+    group: "case",
+    name: () => tr("action.engine"),
+    also: [
+      "Surge",
+      "LSD",
+      "ELIM",
+      "Bredt",
+      "ring",
+      "Ringe",
+      "isomers",
+      "Isomere",
+      "long-range",
+      "Fernkopplung",
+      "limit",
+    ],
+    can: isOpen,
+    act: () => openDialog("conditions", "search"),
+  },
+  {
+    id: "conditions.input",
+    group: "case",
+    name: () => tr("action.lsdInput"),
+    also: ["LSD file", "LSD-Datei", "expert", "Experte", "MULT", "HMBC", "export LSD"],
+    can: isOpen,
+    act: () => openDialog("conditions", "input"),
+  },
+  {
+    id: "input.back",
+    group: "case",
+    name: () => tr("action.lsdBack"),
+    can: () => useProject.getState().live?.state.is === "by_hand",
+    act: () => attempt(run("search.set_manual_lsd", { text: "" })),
+  },
+  {
+    id: "search.start",
+    group: "case",
+    name: () => tr("action.searchStart"),
+    also: ["LSD", "Surge", "run", "generate structures", "solve"],
+    can: () => atoms().length > 0,
+    act: () => attempt(run("search.start", { long_range: null })),
+  },
   {
     id: "search.follow",
     group: "case",
@@ -237,9 +310,59 @@ const work: Action[] = [
     can: () => atoms().length > 0 && !usePreferences.getState().live.on,
     act: () => attempt(request("live.once")),
   },
+  {
+    id: "idea.test",
+    group: "case",
+    name: () => tr("idea.action"),
+    also: ["SMILES", "InChI", "hypothesis", "Hypothese", "check structure", "Struktur prüfen", "propose"],
+    can: () => atoms().length > 0,
+    act: () => {
+      goTo("compare");
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".idea-field")?.focus());
+    },
+  },
+  {
+    id: "conclude",
+    group: "case",
+    name: () => tr("conclude.open"),
+    also: ["result", "Ergebnis", "claim", "Fazit", "conclusion"],
+    can: () => useProject.getState().live?.state.is === "done",
+    act: () => openDialog("conclude"),
+  },
 ];
 
 const help: Action[] = [
+  {
+    id: "help",
+    group: "help",
+    name: () => tr("help.here"),
+    keys: "F1 ?",
+    also: ["manual", "Handbuch", "documentation", "Anleitung"],
+    can: () => useStage.getState().dialog === null || useStage.getState().dialog === "search",
+    act: () => openHelp(),
+  },
+  {
+    id: "help.glossary",
+    group: "help",
+    name: () => tr("help.glossary"),
+    also: ["terms", "Begriffe", "definition"],
+    act: () => openHelp("glossary"),
+  },
+  {
+    id: "tour.start",
+    group: "help",
+    name: () => tr("tour.start"),
+    also: ["tutorial", "introduction", "Einführung", "learn", "first steps", "erste Schritte"],
+    act: beginTour,
+  },
+  {
+    id: "tour.resume",
+    group: "help",
+    name: () => tr("tour.resume"),
+    also: ["tutorial"],
+    can: () => usePreferences.getState().tour.step !== null,
+    act: resumeTour,
+  },
   {
     id: "actions.search",
     group: "help",
@@ -269,6 +392,14 @@ const help: Action[] = [
     name: () => tr("diagnostics.title"),
     also: ["bug", "problem", "error", "Fehler melden", "report a problem", "version"],
     act: () => openDialog("diagnostics"),
+  },
+  {
+    id: "update.look",
+    group: "help",
+    name: () => tr("update.look"),
+    also: ["update", "upgrade", "Aktualisierung", "neue Version"],
+    can: () => shell.updates !== undefined,
+    act: openUpdate,
   },
   {
     id: "about",

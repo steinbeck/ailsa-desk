@@ -1,0 +1,41 @@
+/* New versions of the app */
+.window:has(.update) {
+  height: auto;
+  max-height: 100%;
+}
+.update-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.update-question p {
+  flex: 1 1 300px;
+}
+.update-news {
+  color: var(--sea);
+  font-weight: 600;
+}
+.update p {
+  margin: 0;
+}
+.update-notes {
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.update-track {
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--rule);
+}
+.update-done {
+  height: 100%;
+  background: var(--sea);
+}

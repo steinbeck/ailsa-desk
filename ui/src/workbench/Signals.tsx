@@ -11,7 +11,9 @@ import type { Spectrum } from "../generated/Spectrum";
 import { ppm, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { Dial } from "../parts/Dial";
+import { useSpectrumData } from "../spectrum/data";
 import { openMenu, pickSignals, removeChosen, setThreshold, USUAL_THRESHOLD, useMarking } from "../spectrum/marking";
+import { extent, usualThreshold } from "../spectrum/other";
 import { ROLES } from "../spectrum/SignalMenu";
 import { useLevel } from "../spectrum/useLevel";
 
@@ -69,7 +71,15 @@ function Filter({ text, on, onPress }: { text: string; on: boolean; onPress: () 
 function Find({ spectrum }: { spectrum: Spectrum }) {
   const t = useT();
   const two = spectrum.axes.length === 2;
-  const threshold = useMarking(s => s.threshold[spectrum.id]) ?? USUAL_THRESHOLD;
+  const { data } = useSpectrumData(spectrum);
+  const threshold = useMarking(s => s.threshold[spectrum.id]) ?? usualThreshold(data, USUAL_THRESHOLD);
+  // Outside NMR a share of the largest signal says more than a multiple of the noise.
+  const nmr = spectrum.axes[0]?.unit === "ppm";
+  const share = useMemo(() => {
+    if (nmr || !data) return 1;
+    const [low, high] = extent(data);
+    return (100 * data.noise) / (high - low);
+  }, [data, nmr]);
   const found = useMarking(s => (s.found?.spectrum === spectrum.id ? s.found.peaks.length : null));
   const failure = useMarking(s => s.failure);
   const [level, setLevel] = useLevel(spectrum);
@@ -79,14 +89,14 @@ function Find({ spectrum }: { spectrum: Spectrum }) {
       <Dial
         label={t("signals.threshold")}
         hint={t("process.dial")}
-        value={value}
-        onChange={n => (two ? setLevel(n) : setThreshold(spectrum.id, n))}
-        digits={value < 20 ? 1 : 0}
+        value={value * share}
+        onChange={n => (two ? setLevel(n) : setThreshold(spectrum.id, n / share))}
+        digits={value * share < 20 ? 1 : 0}
         step={1}
-        perPixel={value / 60}
-        min={two ? 3 : 2}
-        max={1e5}
-        unit="S/N"
+        perPixel={(value * share) / 60}
+        min={nmr ? (two ? 3 : 2) : 0.01}
+        max={nmr ? 1e5 : 100}
+        unit={nmr ? "S/N" : "%"}
       />
       <div className="row">
         <Button small look="primary" onPress={() => void pickSignals(spectrum.id, Math.max(value, two ? 3 : 2))}>
@@ -96,7 +106,39 @@ function Find({ spectrum }: { spectrum: Spectrum }) {
       </div>
       <p className="small soft">{t("signals.kept")}</p>
       {failure && !two ? <p className="attention small">{failure}</p> : null}
+      <AddSignal spectrum={spectrum} />
     </section>
+  );
+}
+
+/** The same as a click with the tool, for the keyboard: `142.8`, or `142.8 / 7.31` in a 2D spectrum. */
+function AddSignal({ spectrum }: { spectrum: Spectrum }) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const at = text
+    .split(/[/;]|\s+/)
+    .filter(Boolean)
+    .map(v => Number(v.replace(",", ".").replace("−", "-")));
+  const ready = at.length === spectrum.axes.length && at.every(Number.isFinite);
+  return (
+    <form
+      className="row range-form"
+      onSubmit={async e => {
+        e.preventDefault();
+        if (ready && (await attempt(run("peaks.add", { spectrum: spectrum.id, at, snap: true })))) setText("");
+      }}
+    >
+      <input
+        className="field"
+        value={text}
+        onChange={e => setText(e.target.value)}
+        placeholder={t(spectrum.axes.length === 2 ? "signals.addTwo" : "signals.addOne")}
+        aria-label={t("signals.addAt")}
+      />
+      <Button small type="submit" isDisabled={!ready}>
+        {t("integrals.add")}
+      </Button>
+    </form>
   );
 }
 
@@ -105,7 +147,9 @@ function PeakList({ spectrum, peaks, lit }: { spectrum: Spectrum; peaks: readonl
   const near = useHoverLit();
   const last = useRef<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
-  const proton = (d: number) => spectrum.axes[d]?.nucleus === "1H";
+  const unit = spectrum.axes[0]?.unit;
+  const digits = (d: number) =>
+    unit === "m/z" ? 4 : unit === "1/cm" ? 0 : unit === "nm" ? 1 : spectrum.axes[d]?.nucleus === "1H" ? 3 : 2;
   // What is chosen in the plot comes into view here.
   const first = peaks.find(p => lit.has(p.id))?.id;
   useEffect(() => {
@@ -162,9 +206,11 @@ function PeakList({ spectrum, peaks, lit }: { spectrum: Spectrum; peaks: readonl
           onPointerEnter={() => hover(p.id)}
           onPointerLeave={() => hover(null)}
         >
-          <span className="signal-at">{p.at.map((v, d) => ppm(v, proton(d) ? 3 : 2)).join(" / ")}</span>
+          <span className="signal-at">{p.at.map((v, d) => ppm(v, digits(d))).join(" / ")}</span>
           <span className="signal-role">{t(`role.${p.role}`)}</span>
-          <span className="soft small signal-snr">{p.snr === null ? "" : `S/N ${Math.round(p.snr)}`}</span>
+          <span className="soft small signal-snr">
+            {p.snr === null || unit !== "ppm" ? "" : `S/N ${Math.round(p.snr)}`}
+          </span>
           {p.hint ? <span className="small signal-hint">{said(p.hint)}</span> : null}
         </button>
       ))}

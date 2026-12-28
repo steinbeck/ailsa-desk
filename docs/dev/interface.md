@@ -11,8 +11,11 @@ engines or Python.
 | `src/generated/` | types and list of commands written by `cargo run -p desk-app --bin generate-types -- ui/src/generated`; never edited |
 | `src/panels/` | what is always there: atoms, what remains, record, next question, start screen |
 | `src/stage/` | what changes in the middle: spectra, correlations, comparison, report |
-| `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React |
+| `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React. `bench.ts`: settings being tried out, `marking.ts`: threshold and moving, `spectrumActions.ts`: tools and their keys |
+| `src/workbench/` | the panel beside the plots: signals, integrals, processing, run, about |
 | `src/molecule/` | drawing of structures |
+| `src/conditions/` | window with everything demanded beside the correlations: rules, bonds, engine, limits, LSD input |
+| `src/insight/` | what a result rests on: a structure of one's own, rounds, stability, what separates candidates |
 | `src/parts/` | small controls on top of React Aria, icons |
 | `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |
 | `src/around/` | what surrounds the work: search for actions, settings, help, tour |
@@ -46,6 +49,16 @@ engines or Python.
 `npm run check` runs `dev/check-texts.mjs`: both languages, the same values in both, "Du", the right quotation marks, no key
 twice or unused, no text written into a component. Names and units that are the same everywhere are listed there.
 
+## Help and tour
+
+Articles are Markdown files in `docs/help/<language>/`, the same names in both languages; the web page uses them too. The head
+says title, order, `places` (values of `data-help` in the window) and other words to find it by. Links go to other articles
+(`doubts.md`), to an action of the app (`action:tour.start`) or to the web. `dev/check-help.mjs` follows all of them.
+
+The tour is a list of steps in `src/tour/steps.ts`. A step is done when the state of the case says so. `node dev/tour.mjs <folder>`
+goes through it as a person would and takes a picture of each step; with `--keyboard` it uses no mouse. If something it touches is
+renamed, this is where it shows.
+
 ## Trying it out
 
 ```bash
@@ -54,6 +67,10 @@ node ui/dev/bridge.mjs target/debug/ailsa-desk-core   # core behind a WebSocket 
 npm --prefix ui run dev                               # http://127.0.0.1:5199
 node ui/dev/solve.mjs /tmp                            # solves the example with clicks, one picture per step
 ```
+
+`check-processing.mjs`, `check-signals.mjs`, `check-views.mjs`, `check-other-spectra.mjs` and `check-import.mjs` in `ui/dev/`
+operate everything that is done with spectra, with mouse and keyboard, and say what they expected. `AILSA_DESK_PAGE` names
+another address than the usual one. Restart Vite before them: after an edit the page may hold a module twice.
 
 `AILSA_DESK_LSD`, `AILSA_DESK_CHEM_RUNTIME` and `AILSA_DESK_EXAMPLE` say where engine, chemistry runtime and example are. Look at
 the pictures after every change, in light and dark, English and German. `npm run check` has to be clean.

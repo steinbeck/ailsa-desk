@@ -1,12 +1,18 @@
 import { I18nProvider, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { GuideOrAi } from "./ai/AiBar";
+import { AiStartWindow } from "./ai/StartWindow";
 import { AboutWindow } from "./around/About";
 import { ActionSearch } from "./around/ActionSearch";
 import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
+import { UpdateNews, UpdateWindow } from "./around/Update";
+import { ConditionsWindow } from "./conditions/ConditionsWindow";
+import { useFollowConditions } from "./conditions/data";
 import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
+import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
 import { useMenuAndKeys } from "./core/menu";
@@ -14,13 +20,19 @@ import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
-import { goTo, useStage, type View } from "./core/stage";
+import { goTo, openDialog, useStage, type View } from "./core/stage";
 import { shell } from "./core/transport";
-import { said, useLanguage, useT } from "./i18n";
+import { articleFor } from "./help/articles";
+import { Help } from "./help/Help";
+import { openHelp } from "./help/state";
+import { language, said, tr, useLanguage, useT } from "./i18n";
+import { useFollowIdea } from "./insight/idea";
 import { LookupWindow } from "./lookup/Lookup";
+import { VisitorQuestion } from "./outside/Question";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
+import { Hints } from "./panels/Hints";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
@@ -32,9 +44,13 @@ import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
 
+import { Tour } from "./tour/Tour";
+
+import { FormulaDialog } from "./workbench/FormulaDialog";
+
 export function App() {
   const t = useT();
-  const language = useLanguage(s => s.language);
+  const chosen = useLanguage(s => s.language);
   const status = useProject(s => s.status);
   useMenuAndKeys();
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
@@ -56,14 +72,19 @@ export function App() {
     );
   }
   return (
-    <I18nProvider locale={language === "de" ? "de-DE" : "en-GB"}>
+    <I18nProvider locale={chosen === "de" ? "de-DE" : "en-GB"}>
       {status === "none" ? <Start /> : <Workplace />}
+      <Help />
       <LookupWindow />
       <ActionSearch />
+      <FormulaDialog />
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
+      <UpdateWindow />
       <ConcludeWindow />
+      <ConditionsWindow />
+      <AiStartWindow />
     </I18nProvider>
   );
 }
@@ -77,6 +98,8 @@ function Workplace() {
   const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
   useFollowChecks();
+  useFollowConditions();
+  useFollowIdea();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -88,10 +111,15 @@ function Workplace() {
       onDragOver={e => e.preventDefault()}
       onDrop={onDrop}
     >
-      <TopBar />
+      <div className="head" data-help="question">
+        <TopBar />
+        <VisitorQuestion />
+        <Tour />
+      </div>
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
         <Safe>
           <AtomsPanel />
+          <Hints />
         </Safe>
         <Splitter side="left" />
       </aside>
@@ -124,6 +152,9 @@ function Workplace() {
               <Compare />
             </Safe>
           </TabPanel>
+          <TabPanel id="report" className="view">
+            <p className="empty soft">{t("report.notYet")}</p>
+          </TabPanel>
         </Tabs>
       </main>
       <aside className="side" id="side-right" data-help="remains" hidden={!open.right} aria-label={t("remains.title")}>
@@ -136,9 +167,10 @@ function Workplace() {
         </Safe>
       </aside>
       {damage ? (
-        <p className="notice alarm" role="alert">
-          {t("damaged.text")}
-        </p>
+        <div className="notice alarm" role="alert">
+          <p>{said(damage)}</p>
+          <Button onPress={() => void saveAs()}>{t("save.as")}</Button>
+        </div>
       ) : null}
     </div>
   );
@@ -195,11 +227,22 @@ function TopBar() {
       >
         <Icon name="redo" />
       </Button>
-      <Guide goTo={goTo} />
+      <GuideOrAi guide={<Guide goTo={goTo} />} />
+      <AiButton />
       <SaveState />
       <span className="bar-end">
+        <UpdateNews />
         <SideButton side="left" />
         <SideButton side="right" />
+        <Button
+          look="quiet"
+          small
+          aria-label={t("help.title")}
+          hint={helpHint()}
+          onPress={() => openHelp(helpForView())}
+        >
+          <Icon name="help" />
+        </Button>
       </span>
       {notice ? (
         <p className="notice-line" data-news={news || undefined} role={news ? "status" : "alert"}>
@@ -211,6 +254,27 @@ function TopBar() {
       ) : null}
     </div>
   );
+}
+
+/** Offers a run while none is going on. */
+function AiButton() {
+  const t = useT();
+  const run = useRun();
+  const ready = useProject(s => s.entities.size > 0);
+  if (!ready || (run && isLive(run))) return null;
+  return (
+    <Button look="quiet" small hint={t("ai.open")} onPress={() => openDialog("ai")}>
+      {t("ai.short")}
+    </Button>
+  );
+}
+
+/** The button is not at any place itself, so it explains what is in the middle. */
+const helpForView = () => articleFor(language(), useStage.getState().view)?.name;
+
+function helpHint(): string {
+  const key = keyHint("help");
+  return key ? `${tr("help.here")} (${key})` : tr("help.here");
 }
 
 function SideButton({ side }: { side: Side }) {

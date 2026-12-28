@@ -1,6 +1,6 @@
 //! The record of everything that happened, and undo, redo and withdrawal derived from it.
 
-use crate::command::Command;
+use crate::command::Recorded;
 use crate::model::{Actor, Id};
 use crate::state::{Change, Mismatch, State};
 use crate::text::Text;
@@ -36,7 +36,7 @@ pub struct Entry {
     pub at: String,
     pub actor: Actor,
     pub kind: EntryKind,
-    pub command: Command,
+    pub command: Recorded,
     /// The reason given by whoever acted.
     pub why: Option<String>,
     /// What happened, for people.
@@ -104,18 +104,26 @@ impl Journal {
                 if entry.command.is_undoable() {
                     self.done.push(entry.step);
                     self.undone.clear();
+                } else if entry.command.known().is_none() {
+                    // Steps before it cannot be undone one after another without it.
+                    self.done.clear();
+                    self.undone.clear();
                 }
             }
             EntryKind::Undo { of } => {
                 self.done.retain(|s| *s != of);
-                self.undone.push(of);
+                self.undone.extend(self.can_be_undone(of));
             }
             EntryKind::Redo { of } => {
                 self.undone.retain(|s| *s != of);
-                self.done.push(of);
+                self.done.extend(self.can_be_undone(of));
             }
         }
         self.entries.push(entry);
+    }
+
+    fn can_be_undone(&self, step: u64) -> Option<u64> {
+        self.entry(step).filter(|e| e.command.is_undoable()).map(|e| e.step)
     }
 
     pub fn next_undo(&self) -> Option<&Entry> {
@@ -176,9 +184,12 @@ impl Journal {
         Ok((EntryKind::Withdraw { of: step }, changes))
     }
 
-    /// What others than `actor` changed after `step`: the news for an AI that comes back.
+    /// What others than `actor` changed after `step`: the news for an AI that comes back. Only what
+    /// is about the case.
     pub fn since<'a>(&'a self, step: u64, actor: &'a Actor) -> impl Iterator<Item = &'a Entry> {
-        self.entries.iter().filter(move |e| e.step > step && &e.actor != actor && e.actor != Actor::App)
+        self.entries.iter().filter(move |e| {
+            e.step > step && !e.actor.is_same(actor) && e.actor != Actor::App && e.command.is_about_the_case()
+        })
     }
 }
 

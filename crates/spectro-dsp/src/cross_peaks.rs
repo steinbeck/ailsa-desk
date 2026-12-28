@@ -65,8 +65,8 @@ pub struct Maximum {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CrossPeak {
-    /// Position in axis units, slowest dimension first: `[13C, 1H]`. For several merged lines the centre weighted by height, without lines
-    /// lower than a quarter of the highest.
+    /// Position in axis units, slowest dimension first: `[13C, 1H]`. For several merged lines the centre weighted by height, without low
+    /// ones further away than a multiplet is wide.
     pub at: [f64; 2],
     /// Height of the highest line, with sign.
     pub height: f64,
@@ -292,10 +292,13 @@ impl Matrix<'_> {
     fn merged(&self, members: &[Spot]) -> CrossPeak {
         let offset = self.noise.overall.offset;
         let (mut sum, mut weight) = ([0.0; 2], 0.0);
-        // The outer lines of a quartet have a third of the height of the inner ones. What is lower is noise beside a strong line, and
-        // many such maxima would drag the centre away.
-        let least = 0.25 * members.first().map_or(0.0, |s| (s.height - offset).abs());
-        for s in members.iter().filter(|s| (s.height - offset).abs() >= least) {
+        // Low maxima count only as near as the outer lines of a multiplet can be. Further away they are noise beside a strong line, and
+        // many of them would drag the centre away.
+        let highest = members.first().map_or(0.0, |s| (s.height - offset).abs());
+        let near = 25.0 / hertz_per_point(self.f2).max(1e-9);
+        let counts =
+            |s: &&Spot| (s.height - offset).abs() >= 0.25 * highest || (s.index[1] - members[0].index[1]).abs() <= near;
+        for s in members.iter().filter(counts) {
             let w = (s.height - offset).abs();
             sum[0] += w * s.index[0];
             sum[1] += w * s.index[1];

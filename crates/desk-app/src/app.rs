@@ -38,6 +38,10 @@ pub struct Places {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
+    /// Not told to anybody: whoever passes events on answers here when everything before it is on its way.
+    #[serde(skip)]
+    #[ts(skip)]
+    Mark(Sender<()>),
     /// A step was committed. The changes are exactly those of the journal entry.
     Committed {
         entry: Box<desk_core::journal::Entry>,
@@ -59,9 +63,18 @@ pub enum Event {
     ChemReady {
         ready: bool,
     },
+    /// What happens in an AI run. Its state is also an entity of the project.
+    Ai {
+        run: Id,
+        news: desk_ai::RunEvent,
+    },
     /// News of the database of known compounds.
     Lookup {
         status: Box<crate::lookup::LookupStatus>,
+    },
+    /// A program from outside knocks, or its question is answered.
+    Visitor {
+        visitor: Box<crate::ai::visitors::Visitor>,
     },
     /// Whether the user's file holds everything done so far.
     Saved {
@@ -102,6 +115,7 @@ pub struct App {
     pub lookup: crate::lookup::Library,
     pub(crate) workspace: crate::workspace::Workspace,
     pub(crate) bench: crate::preview::Bench,
+    pub(crate) ai: crate::ai::Ai,
 }
 
 pub(crate) fn clock() -> desk_core::desk::Clock {
@@ -121,6 +135,10 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
             "This project was written by a newer version of Ailsa-Desk. Please update the app to open it.",
             "Dieses Projekt stammt aus einer neueren Fassung von Ailsa-Desk. Bitte zum Öffnen die App aktualisieren."
         ),
+        StoreError::Old { .. } => text!(
+            "This project was written by an older version of Ailsa-Desk and could not be upgraded.",
+            "Dieses Projekt stammt aus einer älteren Fassung von Ailsa-Desk und ließ sich nicht umstellen."
+        ),
         StoreError::Damaged(what) => text!(
             "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
         ),
@@ -133,6 +151,12 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
 
 impl App {
     pub fn new(places: Places, events: Sender<Event>) -> Arc<Self> {
+        let usual = crate::ai::Equipment::usual(&places);
+        Self::with(places, events, usual)
+    }
+
+    /// With another key store and another way to Claude Code than usual.
+    pub fn with(places: Places, events: Sender<Event>, equipment: crate::ai::Equipment) -> Arc<Self> {
         let chem = Arc::new(Chem::new(places.chem.clone()));
         let lookup = crate::lookup::Library::new(&places.data);
         let settings = settings::Keeper::new(&places.data);
@@ -154,7 +178,16 @@ impl App {
             lookup,
             workspace: crate::workspace::Workspace::default(),
             bench: crate::preview::Bench::default(),
+            ai: crate::ai::Ai::new(equipment),
         })
+    }
+
+    /// Waits until everything told so far has been passed on. Only for a program that answers [`Event::Mark`].
+    pub fn settle(&self) {
+        let (done, passed) = std::sync::mpsc::channel();
+        self.tell(Event::Mark(done));
+        // If nobody passes events on any more there is nothing to wait for.
+        let _ = passed.recv_timeout(std::time::Duration::from_secs(5));
     }
 
     pub fn tell(&self, event: Event) {
@@ -196,9 +229,12 @@ impl App {
     /// Runs that were going on when the app ended are marked as such.
     fn settle_interrupted(self: &Arc<Self>) {
         search::settle_interrupted(self);
+        self.ai_settle();
     }
 
     pub fn close(&self) {
+        self.ai_leave();
+        self.ai.visitors.forget_answers();
         for (_, (_, cancel)) in lock(&self.jobs).drain() {
             cancel.cancel();
         }
@@ -290,6 +326,7 @@ impl App {
         if receipt.step.is_some() {
             self.touched();
             self.live.follow(self);
+            self.ai_follow();
         }
         Ok(receipt)
     }

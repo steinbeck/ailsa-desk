@@ -1,5 +1,5 @@
 /** Lines of a form: a name on the left, a control on the right, an explanation below. */
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   Button as AriaButton,
   Group,
@@ -10,6 +10,7 @@ import {
   RadioGroup,
   Switch,
   Text,
+  TextField,
 } from "react-aria-components";
 
 /** One of a few possibilities, all visible. */
@@ -114,5 +115,48 @@ export function NumberLine({
         </Text>
       ) : null}
     </NumberField>
+  );
+}
+
+/** A text that counts when it is finished: with Enter, or when the field is left. Esc returns to what was there. */
+export function TextLine({
+  label,
+  hint,
+  value,
+  placeholder,
+  onCommit,
+}: {
+  label: string;
+  hint?: ReactNode;
+  value: string;
+  placeholder?: string;
+  onCommit: (value: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const commit = () => {
+    if (text.trim() !== value) onCommit(text.trim());
+  };
+  return (
+    <TextField className="set-line" value={text} onChange={setText} onBlur={commit}>
+      <Label className="set-label">{label}</Label>
+      <Input
+        className="field"
+        spellCheck={false}
+        {...(placeholder ? { placeholder } : {})}
+        onKeyDown={event => {
+          if (event.key === "Enter") commit();
+          if (event.key === "Escape" && text !== value) {
+            event.stopPropagation();
+            setText(value);
+          }
+        }}
+      />
+      {hint ? (
+        <Text slot="description" className="set-hint small soft">
+          {hint}
+        </Text>
+      ) : null}
+    </TextField>
   );
 }

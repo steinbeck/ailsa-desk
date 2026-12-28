@@ -45,6 +45,7 @@ export const spectraTexts = define({
   "panel.title": { en: "Details of {spectrum}", de: "Einzelheiten zu {spectrum}" },
   "panel.signals": { en: "Signals", de: "Signale" },
   "panel.integrals": { en: "Integrals", de: "Integrale" },
+  "panel.scans": { en: "Run", de: "Lauf" },
   "panel.process": { en: "Processing", de: "Verarbeitung" },
 
   "panel.about": { en: "About", de: "Info" },
@@ -184,6 +185,9 @@ export const spectraTexts = define({
     en: "No signals yet. Set the threshold and pick, or choose the tool Peaks and click a line.",
     de: "Noch keine Signale. Stell die Schwelle ein und wähle aus, oder nimm das Werkzeug Signale und klicke eine Linie an.",
   },
+  "signals.addAt": { en: "Add a signal at, ppm", de: "Signal setzen bei, ppm" },
+  "signals.addOne": { en: "Add at…", de: "Setzen bei…" },
+  "signals.addTwo": { en: "Add at 142.8 / 7.31", de: "Setzen bei 142.8 / 7.31" },
   "signals.show": { en: "Show only", de: "Nur zeigen" },
   "signals.all": { en: "All {n}", de: "Alle {n}" },
   "signals.chooseFirst": { en: "Choose signals to change them.", de: "Wähle Signale aus, um sie zu ändern." },
@@ -203,6 +207,7 @@ export const spectraTexts = define({
     en: "No integrals yet. Let the app find them, or choose the tool Integral and drag over a signal.",
     de: "Noch keine Integrale. Lass die App suchen, oder nimm das Werkzeug Integral und zieh über ein Signal.",
   },
+  "integrals.add": { en: "Add", de: "Setzen" },
   "integrals.only1d": { en: "Integrals belong to 1D spectra.", de: "Integrale gibt es nur in 1D-Spektren." },
   "integrals.sum": { en: "{n} H in all", de: "zusammen {n} H" },
   "integrals.sumOf": { en: "{n} of {m} H", de: "{n} von {m} H" },
@@ -220,6 +225,59 @@ export const spectraTexts = define({
   "integrals.pattern": { en: "Pattern", de: "Muster" },
   "integrals.couplings": { en: "Coupling constants in Hz", de: "Kopplungskonstanten in Hz" },
   "integrals.analyse": { en: "Determine", de: "Bestimmen" },
+
+  "import.notRead": {
+    en: "{n} files not read",
+    de: "{n} Dateien nicht gelesen",
+    one: { en: "1 file not read", de: "1 Datei nicht gelesen" },
+  },
+  "import.from": { en: "From “{name}”", de: "Aus „{name}“" },
+  "import.program": {
+    en: "was written by {program}, whose format is not public.",
+    de: "stammt aus {program}, dessen Format nicht offengelegt ist.",
+  },
+  "import.ignored": {
+    en: "{n} further files belong to no spectrum.",
+    de: "{n} weitere Dateien gehören zu keinem Spektrum.",
+    one: { en: "1 further file belongs to no spectrum.", de: "1 weitere Datei gehört zu keinem Spektrum." },
+  },
+  "import.rest": { en: "Everything else is open.", de: "Alles andere ist geöffnet." },
+
+  "scans.single": { en: "The file holds only this spectrum.", de: "Die Datei enthält nur dieses Spektrum." },
+  "scans.near": { en: "Near", de: "Bei" },
+  "scans.minutes": { en: "min", de: "min" },
+  "scans.at": { en: "{time} min", de: "{time} min" },
+  "scans.level": { en: "MS{level} {sign}", de: "MS{level} {sign}" },
+  "scans.sum": { en: "Sum", de: "Summe" },
+  "scans.count": { en: "of {n} spectra", de: "von {n} Spektren" },
+  "scans.more": {
+    en: "{n} more. Type a time to get there.",
+    de: "{n} weitere. Gib eine Zeit ein, um dorthin zu kommen.",
+  },
+  "scans.fragments": { en: "fragments of {mz}", de: "Fragmente von {mz}" },
+
+  "mass.title": { en: "Formula from an exact mass", de: "Summenformel aus der exakten Masse" },
+  "mass.menu": { en: "Formula from this mass…", de: "Summenformel aus dieser Masse…" },
+  "mass.ion": { en: "Ion", de: "Ion" },
+  "mass.elements": {
+    en: "Elements; S2 means at most two, C1- at least one",
+    de: "Elemente; S2 heißt höchstens zwei, C1- mindestens eines",
+  },
+  "mass.deviation": { en: "Deviation", de: "Abweichung" },
+  "mass.unsaturation": { en: "Rings and double bonds", de: "Ringe und Doppelbindungen" },
+  "mass.found": { en: "{n} formulas fit.", de: "{n} Formeln passen." },
+  "mass.impossible": {
+    en: "{n} more fit the mass, but no molecule can have them.",
+    de: "{n} weitere passen zur Masse, aber kein Molekül kann sie haben.",
+  },
+  "mass.incomplete": {
+    en: "Too many combinations: the list is not complete. Limit the elements.",
+    de: "Zu viele Kombinationen: Die Liste ist nicht vollständig. Schränke die Elemente ein.",
+  },
+  "mass.enter": { en: "Enter the measured m/z.", de: "Gib das gemessene m/z ein." },
+  "mass.take": { en: "Take over", de: "Übernehmen" },
+
+  "hints.title": { en: "Hints from other spectra", de: "Hinweise aus anderen Spektren" },
 
   "assign.title": { en: "Assign a signal", de: "Signal zuordnen" },
   "assign.question": { en: "Which atom is {at} ppm?", de: "Welches Atom ist {at} ppm?" },

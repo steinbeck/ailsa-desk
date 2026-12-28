@@ -6,7 +6,7 @@ use crate::graph::Structure;
 use crate::lsd::Lsd;
 use crate::problem::{Assignment, Combination, Combinations, Problem};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -87,11 +87,14 @@ pub struct CombinationResult {
     pub outcome: Outcome,
     /// Solutions of the engine.
     pub solutions: u32,
-    /// Of these, how many satisfy the whole problem.
+    /// Of these, how many satisfy the whole problem. Structures that differ in the places of double bonds only count once.
     pub kept: u32,
     pub seconds: f64,
     pub message: Option<String>,
     pub input: Input,
+    /// Runs with exact statements that took the place of one with weaker ones, because that one did not finish. 0: none.
+    #[serde(default)]
+    pub exact_runs: u32,
 }
 
 /// One constitution with all assignments of the signals that fit.
@@ -196,6 +199,12 @@ pub(crate) fn explore(
         seconds: started.elapsed().as_secs_f64(),
         ..SearchResult::without_run(outcome, message)
     };
+    // What the engine cannot work on at all is said first: an unknown element also has no combination.
+    let none = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
+    let first = combinations.list.first().map_or(&none, |c| &c.assignment);
+    if let Err(why) = engine.input(problem, first, limits.solutions) {
+        return ended(Outcome::Refused, why);
+    }
     if combinations.list.is_empty() {
         return ended(
             Outcome::Refused,
@@ -300,6 +309,7 @@ impl Job<'_> {
             seconds: 0.0,
             message: None,
             input: Input::default(),
+            exact_runs: 0,
         };
         match self.engine.input(self.problem, assignment, self.limits.solutions) {
             Ok(input) => result.input = input,
@@ -317,56 +327,138 @@ impl Job<'_> {
             result.outcome = Outcome::Failed;
             result.message = Some(e.to_string());
         } else {
-            let input = std::mem::take(&mut result.input);
-            let task = Task {
-                problem: self.problem,
-                assignment,
-                input: &input,
-                folder,
-                max_solutions: self.limits.solutions,
-                deadline: self.deadline,
-                cancel: self.cancel,
-                found: counter,
-            };
-            self.collect(&task, found, &mut result);
-            result.input = input;
+            self.attempt(folder, counter, found, &mut result);
         }
         result.seconds = started.elapsed().as_secs_f64();
         result
     }
 
-    /// Runs the engine, checks and sorts what it lists.
-    fn collect(&self, task: &Task<'_>, found: &Mutex<Found>, result: &mut CombinationResult) {
-        let (mut solutions, mut kept) = (0u32, 0u32);
-        let mut candidates: BTreeMap<String, Vec<Structure>> = BTreeMap::new();
-        let mut removed: BTreeMap<Violation, u32> = BTreeMap::new();
-        let end = self.engine.run(task, &mut |s| {
-            solutions += 1;
-            match violation(self.problem, &s) {
-                Some(v) => *removed.entry(v).or_default() += 1,
-                None => {
-                    kept += 1;
-                    candidates.entry(s.identity()).or_default().push(s);
+    /// Runs the engine. If it was told less than the problem says and did not finish because of that, runs it once more for
+    /// each of the exact problems that make up the whole.
+    fn attempt(&self, folder: &Path, counter: &AtomicU32, found: &Mutex<Found>, result: &mut CombinationResult) {
+        let parts = if result.input.weakened.is_empty() {
+            None
+        } else {
+            self.engine.split(self.problem, &self.combination.assignment)
+        };
+        // The second round needs time, too.
+        let now = Instant::now();
+        let left = self.deadline.saturating_duration_since(now);
+        let deadline = if parts.is_some() { now + left / 2 } else { self.deadline };
+        let mut kept = Kept::default();
+        let end = self.once(self.problem, &result.input, folder, deadline, counter, &mut kept);
+        let useless = kept.solutions - kept.assignments;
+        // With nothing to remove, the exact statements would find as many.
+        let worth = matches!(end, End::TimeLimit) || (matches!(end, End::SolutionLimit) && useless > 0);
+        let mut ends = vec![end];
+        if let Some(parts) = parts.filter(|_| worth) {
+            ends.clear();
+            let all = parts.len();
+            for (i, part) in parts.iter().enumerate() {
+                let now = Instant::now();
+                let share = self.deadline.saturating_duration_since(now) / u32::try_from(all - i).unwrap_or(u32::MAX);
+                let end = match self.engine.input(part, &self.combination.assignment, self.limits.solutions) {
+                    _ if self.cancel.is_cancelled() => End::Cancelled,
+                    _ if share.is_zero() => End::TimeLimit,
+                    Err(message) => End::Refused(message),
+                    Ok(input) => {
+                        let folder = folder.join(format!("part-{:02}", i + 1));
+                        if let Err(e) = std::fs::create_dir_all(&folder) {
+                            End::Failed(e.to_string())
+                        } else {
+                            self.once(part, &input, &folder, now + share, counter, &mut kept)
+                        }
+                    }
+                };
+                let stop = matches!(end, End::Cancelled);
+                ends.push(end);
+                if stop {
+                    break;
                 }
             }
-        });
-        result.solutions = solutions;
-        result.kept = kept;
-        (result.outcome, result.message) = match end {
-            End::Complete if kept == 0 => (Outcome::NoSolution, None),
-            End::Complete => (Outcome::Solutions, None),
+            result.exact_runs = u32::try_from(all).unwrap_or(u32::MAX);
+        }
+        result.solutions = kept.solutions;
+        result.kept = kept.assignments;
+        counter.store(kept.solutions, Ordering::Relaxed);
+        // The worst end decides. A contradiction in one part only says that this part has no solution.
+        let told = ends.into_iter().map(|end| match end {
+            End::Complete => (Outcome::NoSolution, None),
+            End::Contradiction(message) => (Outcome::NoSolution, Some(message)),
             End::SolutionLimit => (Outcome::SolutionLimit, None),
             End::TimeLimit => (Outcome::TimeLimit, None),
             End::Cancelled => (Outcome::Cancelled, None),
-            End::Contradiction(message) => (Outcome::NoSolution, Some(message)),
             End::Refused(message) => (Outcome::Refused, Some(message)),
             End::Failed(message) => (Outcome::Failed, Some(message)),
-        };
-        let mut found = lock(found);
-        for (identity, mut list) in candidates {
-            found.candidates.entry(identity).or_default().append(&mut list);
+        });
+        if let Some((outcome, message)) = told.max_by_key(|t| t.0) {
+            let complete = outcome == Outcome::NoSolution;
+            result.outcome = if complete && kept.assignments > 0 { Outcome::Solutions } else { outcome };
+            result.message = message.filter(|_| !(complete && kept.assignments > 0));
         }
-        for (reason, n) in removed {
+        kept.hand_over(found);
+    }
+
+    /// One run of the engine; checks and sorts what it lists.
+    fn once(
+        &self,
+        problem: &Problem,
+        input: &Input,
+        folder: &Path,
+        deadline: Instant,
+        counter: &AtomicU32,
+        kept: &mut Kept,
+    ) -> End {
+        let task = Task {
+            problem,
+            assignment: &self.combination.assignment,
+            input,
+            folder,
+            max_solutions: self.limits.solutions,
+            deadline,
+            cancel: self.cancel,
+            found: counter,
+        };
+        // Always checked against the whole problem, whatever the engine was told.
+        self.engine.run(&task, &mut |s| kept.take(self.problem, s))
+    }
+}
+
+/// What remains of the solutions of an engine.
+#[derive(Default)]
+struct Kept {
+    /// Solutions of the engine.
+    solutions: u32,
+    /// Of these, the ones that satisfy the problem, each counted once.
+    assignments: u32,
+    /// By identity, in the order of the engine.
+    candidates: BTreeMap<String, Vec<Structure>>,
+    /// Pairs of atoms with a bond in the structures kept: other places of the double bonds are no other assignment.
+    seen: HashSet<Vec<(usize, usize)>>,
+    removed: BTreeMap<Violation, u32>,
+}
+
+impl Kept {
+    fn take(&mut self, problem: &Problem, s: Structure) {
+        self.solutions += 1;
+        match violation(problem, &s) {
+            Some(v) => *self.removed.entry(v).or_default() += 1,
+            None => {
+                // Without named atoms the numbers mean nothing, and equal pairs may belong to different structures.
+                if !s.assigned || self.seen.insert(s.bonds.iter().map(|b| (b.0, b.1)).collect()) {
+                    self.assignments += 1;
+                    self.candidates.entry(s.identity()).or_default().push(s);
+                }
+            }
+        }
+    }
+
+    fn hand_over(self, found: &Mutex<Found>) {
+        let mut found = lock(found);
+        for (identity, list) in self.candidates {
+            found.candidates.entry(identity).or_default().extend(list);
+        }
+        for (reason, n) in self.removed {
             *found.removed.entry(reason).or_default() += n;
         }
     }

@@ -24,7 +24,17 @@ export function ActionSearch() {
     <ModalOverlay className="veil veil-top" isOpen={open} onOpenChange={o => o || openDialog(null)} isDismissable>
       <Modal className="popover search-window">
         <Dialog className="dialog" aria-label={t("search.title")}>
-          <Search />
+          {/* Once is enough: usually the first Esc only empties a field. */}
+          <div
+            className="search-inside"
+            onKeyDownCapture={e => {
+              if (e.key !== "Escape") return;
+              e.stopPropagation();
+              openDialog(null);
+            }}
+          >
+            <Search />
+          </div>
         </Dialog>
       </Modal>
     </ModalOverlay>

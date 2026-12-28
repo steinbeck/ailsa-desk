@@ -222,4 +222,28 @@ await page.waitForTimeout(700);
 const cross = (await peaks()).filter(p => p.spectrum === spectra.HSQC.id);
 check("cross-peaks are picked from the lowest contour on", cross.length >= 12, cross.length);
 await page.screenshot({ path: `${out}/cross-peaks.png` });
+// Without a mouse: a signal and an integral by typing
+await choose(page, "DEPT-135");
+await page.getByLabel("Add a signal at, ppm").fill("38,1");
+await page.keyboard.press("Enter");
+await rest();
+const typed = (await peaks()).filter(p => p.spectrum === spectra["DEPT-135"].id);
+check(
+  "a typed signal goes to the next top",
+  typed.length === 1 && near(typed[0].at[0], 38.13, 0.02),
+  typed[0]?.at[0].toFixed(3),
+);
+await page.keyboard.press("Escape");
+await choose(page, "1H");
+await page.getByRole("tab", { name: "Integrals" }).click();
+await page.locator(".atom-main").first().click();
+await page.getByLabel("From, ppm").fill("6.70");
+await page.getByLabel("To, ppm").fill("6.58");
+await page.keyboard.press("Enter");
+await rest();
+check(
+  "a typed integral takes the scale of the others",
+  near((await ranges()).at(-1).protons, 1, 0.15),
+  (await ranges()).at(-1).protons,
+);
 await finish(browser);

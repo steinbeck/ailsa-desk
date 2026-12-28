@@ -28,9 +28,10 @@ import {
   USUAL_THRESHOLD,
   useMarking,
 } from "./marking";
+import { digitsOf, drawPoints, fitted, isNmr, reachOf, shareBelow, topNear, usualThreshold } from "./other";
 import { PeakLabels } from "./PeakLabels";
 import { Pivot } from "./Pivot";
-import { nearestTop, type Place } from "./place";
+import type { Place } from "./place";
 import { ReferenceHere } from "./ReferenceHere";
 import { type Axis, fromPixel, limited, type Span, toPixel, whole, zoomed } from "./scale";
 import { Threshold } from "./Threshold";
@@ -38,6 +39,9 @@ import { drawTrace } from "./trace";
 import { usePointer } from "./usePointer";
 import { useSize } from "./useSize";
 import { look, lookBack, moveCursor, setLevel, useViews } from "./views";
+
+/** Free height above the lines in every slot of a stack, for the name. */
+const SLOT_ROOM = 16;
 
 export function Plot1D({
   spectrum,
@@ -70,25 +74,29 @@ export function Plot1D({
   const area = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height: full, ratio } = useSize(area);
-  // Stacked, each spectrum has a slot of its own; everything marked belongs to the uppermost.
-  const slots = stacked ? others.length + 1 : 1;
-  const height = full / slots;
   const colours = useColours();
   const [box, setBox] = useState<string | null>(null);
   const [stretch, setStretch] = useState<Stretch | null>(null);
   // Another part, another tool: the measured distance no longer means anything.
   // biome-ignore lint/correctness/useExhaustiveDependencies: they are the reason, not used
   useEffect(() => setStretch(null), [seen, tool]);
+  const nmr = isNmr(data);
+  const digits = digitsOf(data);
   // Room for the numbers above the lines and, with negative signals, below zero.
-  const room = 58;
-  const share = preview ? 0.3 : data.low < -0.12 * data.high ? 0.5 : 0.05;
-  const depth = Math.max(height * share, integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0);
-  const most = Math.max(data.high, share > 0.1 ? -data.low : 0, 1e-30);
-  const scale = (Math.max(10, height - depth - room) / most) * gain;
+  const size = digits === 4 ? 58 : 38;
+  const room = size + 20;
+  // Stacked, each spectrum has a slot of its own, and all slots leave the same height for the lines. Everything marked
+  // belongs to the uppermost, which gets the room for the numbers in addition.
+  const extra = stacked ? room - SLOT_ROOM : 0;
+  const slot = (full - extra) / (stacked ? others.length + 1 : 1);
+  const height = slot + extra;
+  const numbers = integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0;
+  const depth = Math.max(slot * (preview && nmr ? 0.3 : shareBelow(data)), numbers);
+  const { base, scale } = fitted(data, height, room, depth, gain, preview || undefined);
   const [left, right] = x;
   const place: Place = useMemo(
-    () => ({ x: [left, right], width, height, base: height - depth, scale }),
-    [left, right, width, height, depth, scale],
+    () => ({ x: [left, right], width, height, base, scale }),
+    [left, right, width, height, base, scale],
   );
 
   useLayoutEffect(() => {
@@ -105,31 +113,34 @@ export function Plot1D({
       context.clearRect(0, 0, width, full);
       context.lineWidth = 1.1;
       context.lineJoin = "round";
+      const draw = (layer: SpectrumData, tall: number, at: { base: number; scale: number }) => {
+        if (layer.x) drawPoints(context, layer, place.x, width, tall, at.scale, at.base);
+        else {
+          const own = layer.axes[0] as Axis;
+          drawTrace(context, layer.values, own, place.x, { width, height: tall }, at.scale, tall - at.base);
+        }
+      };
       others.forEach((other, i) => {
-        const values = other.data;
-        const tallest = Math.max(values.high, values.low < -0.12 * values.high ? -values.low : 0, 1e-30);
-        const below = stacked ? height * (values.low < -0.12 * values.high ? 0.45 : 0.08) : depth;
-        const above = stacked ? 16 : room;
+        const tall = stacked ? slot : height;
+        const below = stacked ? Math.max(slot * shareBelow(other.data), numbers) : depth;
         context.save();
+        context.translate(0, stacked ? height + slot * i : 0);
         context.beginPath();
-        context.rect(0, stacked ? height * (i + 1) : 0, width, height);
+        context.rect(0, 0, width, tall);
         context.clip();
-        context.translate(0, stacked ? height * (i + 1) : 0);
         context.strokeStyle = colours.soft;
         context.setLineDash([...(STROKES[(i + 1) % STROKES.length] ?? [])]);
-        const size = ((height - below - above) / tallest) * gain;
-        drawTrace(context, values.values, values.axes[0] as Axis, place.x, { width, height }, size, below);
+        draw(other.data, tall, fitted(other.data, tall, stacked ? SLOT_ROOM : room, below, gain));
         context.restore();
       });
       context.strokeStyle = colours.sea;
-      drawTrace(context, data.values, axis, place.x, { width, height }, scale, depth);
+      draw(data, height, place);
     });
     return () => cancelAnimationFrame(frame);
   });
 
   const set = (next: Span, remember: boolean) => look(viewKey, { x: limited(next, frame), y: null }, remember);
-  const top = (px: number, reach: number) =>
-    nearestTop(data.values, axis, fromPixel(x, width, px), Math.abs(x[1] - x[0]) * (reach / width));
+  const top = (px: number, reach: number) => topNear(data, fromPixel(x, width, px), reachOf(x, width, reach));
   const ask = (signal: Peak | Range, at: number, px: number, py = 60) => {
     const atom = chosenAtom();
     if (atom) {
@@ -157,7 +168,7 @@ export function Plot1D({
         if (zoom) set(next, true);
         else if (tool === "peak") {
           // The lower edge of the box is the threshold, as in other programs.
-          const value = (place.base - Math.max(a[1], b[1])) / scale - data.offset;
+          const value = (place.base - (data.down ? Math.min(a[1], b[1]) : Math.max(a[1], b[1]))) / scale - data.offset;
           const snr = Math.max(3, Math.abs(value) / (data.noise || 1));
           void attempt(run("peaks.pick", { spectrum: id, min_snr: snr, region: [[next[0], next[1]]] }));
         } else if (tool === "integral" || tool === "multiplet") {
@@ -176,7 +187,15 @@ export function Plot1D({
           askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
         }
         if (tool === "peak")
-          void attempt(run("peaks.add", { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }));
+          // Outside NMR signals may lie much closer than the core would look: what is seen here decides.
+          void attempt(
+            run(
+              "peaks.add",
+              nmr || event.shiftKey
+                ? { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }
+                : { spectrum: id, at: [top(px, 8)], snap: false },
+            ),
+          );
       },
       measure: (a, b) => setStretch([a, b]),
       move: px => moveCursor(axis.nucleus ? { [axis.nucleus]: fromPixel(x, width, px) } : {}),
@@ -213,7 +232,8 @@ export function Plot1D({
       Delete: () => void removeChosen(id),
       Backspace: () => void removeChosen(id),
       Enter: () => {
-        if (tool === "peak") void pickSignals(id, useMarking.getState().threshold[id] ?? USUAL_THRESHOLD);
+        if (tool === "peak")
+          void pickSignals(id, useMarking.getState().threshold[id] ?? usualThreshold(data, USUAL_THRESHOLD));
       },
       ContextMenu: () => {
         const { peaks: ids } = chosenIn(id);
@@ -243,7 +263,7 @@ export function Plot1D({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a spectrum is operated with the keyboard
         tabIndex={0}
         role="application"
-        aria-label={`${spectrum.label}, ${ppm(x[0], 1)} – ${ppm(x[1], 1)} ${axis.unit}`}
+        aria-label={`${spectrum.label}, ${ppm(x[0], 1)} – ${ppm(x[1], 1)} ${axisName(null, axis.unit)}`}
         onKeyDown={onKeyDown}
         {...pointer}
       >
@@ -254,7 +274,7 @@ export function Plot1D({
                 <g
                   key={o.spectrum.id}
                   className="slot-name"
-                  transform={`translate(0 ${(height * (i + 1)).toFixed(1)})`}
+                  transform={`translate(0 ${(height + slot * i).toFixed(1)})`}
                 >
                   <path d={`M0 0H${width}`} />
                   <text x={6} y={15}>
@@ -281,7 +301,8 @@ export function Plot1D({
             id={id}
             data={data}
             place={place}
-            digits={axis.nucleus === "1H" ? 2 : 1}
+            digits={digits}
+            size={size}
             movable={tool === "peak"}
             onPick={
               tool === "assign"

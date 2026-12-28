@@ -1,6 +1,6 @@
 //! An open project: the only place where commands take effect.
 
-use crate::command::Command;
+use crate::command::{Command, Recorded};
 use crate::exec::{self, Context, Done, Refusal};
 use crate::guard::Guard;
 use crate::journal::{Entry, EntryKind, HistoryError, Journal};
@@ -118,7 +118,19 @@ impl Desk {
         let cx = Context { actor, why: why.as_deref().unwrap_or("") };
         let Done { text, created } = exec::apply(&mut tx, &command, &cx)?;
         let changes = tx.finish();
-        self.commit(actor, EntryKind::Do, command, why, text, created, changes)
+        self.commit(actor, EntryKind::Do, command.into(), why, text, created, changes)
+    }
+
+    /// What a command would make of the project. Nothing is changed or recorded.
+    pub fn rehearse(&self, actor: &Actor, command: &Command) -> Result<State, Refusal> {
+        let mut tx = Transaction::new(&self.state);
+        exec::apply(&mut tx, command, &Context { actor, why: "" })?;
+        let mut next = self.state.clone();
+        next.apply(&tx.finish()).map_err(|m| Refusal {
+            code: "internal".into(),
+            text: text!("Internal error at {}.", "Interner Fehler bei {}."; m.0),
+        })?;
+        Ok(next)
     }
 
     /// Records something the app did or observed: a search that starts or ends, an AI run, an upgrade.
@@ -135,7 +147,7 @@ impl Desk {
         let mut tx = Transaction::new(&self.state);
         let Done { text, created } = work(&mut tx)?;
         let changes = tx.finish();
-        self.commit(actor, EntryKind::Do, command, why, text, created, changes)
+        self.commit(actor, EntryKind::Do, command.into(), why, text, created, changes)
     }
 
     /// Whether this actor may give this command now. Asked before anything is read or started, and again when it takes
@@ -177,7 +189,7 @@ impl Desk {
         &mut self,
         actor: &Actor,
         kind: EntryKind,
-        command: Command,
+        command: Recorded,
         why: Option<String>,
         text: Text,
         created: Vec<Id>,
@@ -190,7 +202,7 @@ impl Desk {
         if kind == EntryKind::Do
             && let Err(objection) = Guard::respects_people(&self.journal, actor, &changes)
         {
-            agreed = self.guard.take_agreement(actor, &command);
+            agreed = command.known().is_some_and(|c| self.guard.take_agreement(actor, c));
             if !agreed {
                 return Err(objection);
             }

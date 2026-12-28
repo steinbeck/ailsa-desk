@@ -100,8 +100,11 @@ fn the_example_is_solved_with_the_tools_and_no_name_gets_out() {
     std::fs::copy(example, &archive).unwrap();
     s.run(Command::DataImport { paths: vec![archive.to_string_lossy().into_owned()] }).unwrap();
     let late = ai.tools.call("notes.add", json!({ "text": "x" }), &Call::alone());
-    assert!(late.is_error && late.text.contains("outdated") && late.text.contains("data are open"), "{}", late.text);
+    assert!(late.is_error && late.text.contains("outdated"), "{}", late.text);
     said.push(late.text);
+    let (news, _) = desk_app::ai::tools::news(&s.app, &self::ai()).unwrap();
+    assert!(news.contains("data are open"), "{news}");
+    said.push(news);
     s.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
 
     // Mistakes are answered in a way that helps.

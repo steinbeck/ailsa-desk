@@ -32,6 +32,8 @@ pub trait Engine: Sync {
     fn unavailable(&self) -> Option<String>;
     fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String>;
     fn run(&self, task: &Task<'_>, take: &mut dyn FnMut(Structure)) -> End;
+    // Optional; the default says that nothing can be split.
+    fn split(&self, problem: &Problem, assignment: &Assignment) -> Option<Vec<Problem>>;
 }
 ```
 
@@ -41,6 +43,7 @@ pub trait Engine: Sync {
 | `unavailable` | A reason if it cannot run here, usually because the program is missing. The search then ends as `not_run`. |
 | `input` | What the engine will be given, as lines for people to read: an input file, a command line. Each line names the statement it came from. `weakened` lists the ids of statements passed on in a weaker form or not at all. An error means the engine cannot work on this problem (no formula, charged atoms); the search ends as `refused` with this text. |
 | `run` | Runs once and hands each structure to `take`. |
+| `split` | If the engine gets a weaker statement than the problem makes, the problems with an exact statement that make up the whole: a proton on atom 9 *or* 10 becomes one with 9 and one with 10. The search runs them if the run with the weaker statement does not finish. Every solution has to be a solution of one of them, and theirs have to be solutions of the problem. |
 
 ### Atoms, hydrogens, open alternatives
 
@@ -81,10 +84,13 @@ Copy the pattern of `crates/case-engine/tests/surge.rs`:
 
 1. **Same answer as an engine that tries everything.** Small molecules (six or seven heavy atoms), the same problem for the
    new engine, for `Naive` and for LSD; the candidates must be equal, and with assigned atoms every single assignment.
-   Vary one part of the problem at a time: each kind of link with and without a reach of its own, the general tolerance,
-   bonds, rules, fragments, forbidden rings, open hydrogen counts.
-2. **Published numbers**, where they exist.
-3. **Every ending**: solution limit, clock, cancellation, refused input, missing program, output that breaks off.
+   Vary one part of the problem at a time, then all at random: each kind of link with and without a reach of its own, the
+   general tolerance, bonds, rules, fragments, forbidden rings, equivalent atoms, open hydrogen counts. See
+   `lsd_and_trying_everything_agree_on_random_problems` in `tests/insight.rs`.
+2. **Known structures.** Run the problems of `tests/engines/known/` as `tests/known.rs` does for LSD. This found errors that small
+   random problems did not, such as elements with an unusual valence.
+3. **Published numbers**, where they exist.
+4. **Every ending**: solution limit, clock, cancellation, refused input, missing program, output that breaks off.
 
 The path of the program comes from a variable (`AILSA_DESK_LSD`, `AILSA_DESK_SURGE`). Without it a test says that it was
 skipped; `AILSA_DESK_REQUIRE_ENGINES` turns that into a failure.
@@ -96,4 +102,6 @@ AILSA_DESK_LSD=/path/to/lsd AILSA_DESK_SURGE=/path/to/surge cargo test -p case-e
 ## Connecting it to the app
 
 Call `search::search_with(&engine, ...)` instead of `search::search`, which is LSD. In the app itself the engine is chosen by name
-in the search settings (`crates/desk-app/src/search.rs`).
+in the search settings; `crates/desk-app/src/engines.rs` holds names, versions and places of the programs, and the window with the
+conditions of the search (`ui/src/conditions/SearchPage.tsx`) shows for each engine what it would leave aside. Questions about
+single entries (`insight`, "what does this condition carry?") are always answered by LSD, because they need named atoms.

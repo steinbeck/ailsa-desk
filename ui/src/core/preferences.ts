@@ -23,14 +23,16 @@ const FIRST: Settings = {
   wheel: "level",
   letter_keys: true,
   keys: {},
-  updates: { check: true },
+  updates: { check: null },
   layout: { left: 240, right: 272, left_open: true, right_open: true },
   tour: { step: null, finished: false },
+  ai: { services: {}, usual: "claude_code", visitors: false, limits: { usd: 5, tokens: null } },
 };
 
 export const usePreferences = create<Settings>(() => FIRST);
 
-function take(settings: Settings): void {
+/** The settings as the core has them now. */
+export function takePreferences(settings: Settings): void {
   usePreferences.setState(settings, true);
   applyLanguage(settings.language);
   if (settings.appearance === "system") delete document.documentElement.dataset["appearance"];
@@ -39,11 +41,11 @@ function take(settings: Settings): void {
 }
 
 export async function loadPreferences(): Promise<void> {
-  take(await request<Settings>("settings.get"));
+  takePreferences(await request<Settings>("settings.get"));
 }
 
 /** Changes only the fields named; `null` returns a field to its usual value. */
 export async function setPreferences(patch: Patch<Settings>): Promise<void> {
   const settings = await attempt(request<Settings>("settings.set", patch));
-  if (settings) take(settings);
+  if (settings) takePreferences(settings);
 }

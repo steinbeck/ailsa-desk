@@ -1,0 +1,809 @@
+//! AI runs of the open project: started, held, continued and ended here. What a run does itself is in `desk-ai`; this
+//! module connects it with the project and keeps its record.
+//!
+//! Order of locks: the project first, then the list of runs. Nothing here waits for a run while it holds either.
+
+use super::consent;
+use super::describe;
+use super::services::{self, Limits, Service};
+use super::strategy::{self, Strategy};
+use super::tools::{Access, Answer, AskPerson, CaseTools};
+use crate::app::{App, Event, lock};
+use desk_ai::transcript::{Line, Record};
+use desk_ai::{Call, Host, Past, Plan, Run, RunEvent, ToolOutput, ToolSpec, Tools, Verdict};
+use desk_core::command::Command;
+use desk_core::exec::{Done, Refusal};
+use desk_core::model::{Actor, AiRole, AiRun, AiState, Conclusion, ConclusionKind, Id, Kind, Usage, Wish};
+use desk_core::text;
+use desk_core::text::{Language, Text};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
+use ts_rs::TS;
+
+/// How long the end of a run is waited for when its project is closed. A tool that does not notice that it was stopped is
+/// left behind earlier than that.
+const FAREWELL: Duration = Duration::from_secs(15);
+
+/// What a person sets when they start a run.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Start {
+    /// None: the one set as usual.
+    #[serde(default)]
+    pub service: Option<String>,
+    /// None: as set for the service.
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
+    #[serde(default)]
+    pub message: Option<String>,
+    /// None: as set for all runs.
+    #[serde(default)]
+    pub limits: Option<Limits>,
+    /// In which the AI writes; the interface knows it if the settings follow the system.
+    #[serde(default)]
+    pub language: Option<Language>,
+}
+
+/// A second AI that tries to refute the present conclusion.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Look {
+    /// None: the one that stands.
+    #[serde(default)]
+    pub conclusion: Option<Id>,
+    #[serde(default)]
+    pub service: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
+    #[serde(default)]
+    pub limits: Option<Limits>,
+    #[serde(default)]
+    pub language: Option<Language>,
+}
+
+/// How a run goes on that stopped for whatever reason. What is not said stays as it was.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Resume {
+    pub run: Id,
+    #[serde(default)]
+    pub message: Option<String>,
+    #[serde(default)]
+    pub service: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
+    #[serde(default)]
+    pub limits: Option<Limits>,
+}
+
+/// A run that is going on, for an interface that has just been opened.
+#[derive(Debug, Clone, Serialize, TS)]
+pub struct Now {
+    pub run: Id,
+    pub state: AiState,
+    pub usage: Usage,
+}
+
+/// A line of a transcript with its number.
+#[derive(Debug, Clone, Serialize, TS)]
+pub struct Said {
+    #[ts(type = "number")]
+    pub n: u64,
+    #[serde(flatten)]
+    pub record: Record,
+}
+
+#[derive(Default)]
+pub struct Runs {
+    going: Mutex<Vec<Arc<Going>>>,
+}
+
+struct Going {
+    id: Id,
+    role: AiRole,
+    actor: Actor,
+    recipient: String,
+    address: String,
+    run: Mutex<Option<Run>>,
+    /// The run has come to its end and is let go: it holds the tools, and these hold the app.
+    ended: AtomicBool,
+    /// Last step the AI was told about. It knows of it as soon as it begins its next answer.
+    handed: AtomicU64,
+    /// The project is being closed: no more tools, and the end is an interruption.
+    leaving: AtomicBool,
+    /// The project is closed. Whatever still comes belongs to no open project.
+    gone: AtomicBool,
+}
+
+impl Going {
+    fn run(&self) -> Option<Run> {
+        lock(&self.run).clone()
+    }
+    fn is_leaving(&self) -> bool {
+        self.leaving.load(Ordering::SeqCst)
+    }
+
+    /// What others changed since the AI was last told.
+    fn news(&self, app: &App) -> Option<String> {
+        app.with_desk(|desk| {
+            if self.gone.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            let from = desk.guard().seen(self.id.as_str()).max(self.handed.load(Ordering::SeqCst));
+            let journal = desk.journal();
+            let steps: Vec<_> = journal.since(from, &self.actor).collect();
+            let words = (!steps.is_empty()).then(|| describe::steps(steps));
+            self.handed.store(journal.last_step(), Ordering::SeqCst);
+            Ok(words)
+        })
+        .ok()
+        .flatten()
+    }
+
+    /// The AI begins an answer and knows everything it was told before.
+    fn turn(&self, app: &App) {
+        let _ = app.with_desk(|desk| {
+            if !self.gone.load(Ordering::SeqCst) {
+                desk.guard().saw(self.id.as_str(), self.handed.load(Ordering::SeqCst));
+            }
+            Ok(())
+        });
+    }
+
+    fn write(&self, app: &App, line: &str) {
+        let written = app.with_desk(|desk| {
+            if self.gone.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+            desk.store().add_line(self.id.as_str(), line).map(|_| ()).map_err(Refusal::from)
+        });
+        if let Err(refusal) = written {
+            // Without a record the run cannot be continued later; it goes on nevertheless.
+            app.problems.note("ai", &refusal.code, &refusal.text.en);
+        }
+    }
+
+    /// Writes a new state into the project.
+    fn note(self: &Arc<Self>, app: &Arc<App>, state: &AiState) {
+        let state = if self.is_leaving() {
+            if state.is_live() {
+                return;
+            }
+            AiState::Interrupted
+        } else {
+            state.clone()
+        };
+        let usage = self.run().map(|run| run.usage());
+        if !state.is_live() {
+            {
+                let mut run = lock(&self.run);
+                self.ended.store(true, Ordering::SeqCst);
+                *run = None;
+            }
+            app.ai.runs.forget(self);
+            let _ = app.with_desk(|desk| {
+                if !self.gone.load(Ordering::SeqCst) {
+                    desk.guard().leave(self.id.as_str());
+                }
+                Ok(())
+            });
+        }
+        let told = self.handed.load(Ordering::SeqCst);
+        let noted = record(app, &self.id, |run| {
+            if self.gone.load(Ordering::SeqCst) {
+                return None;
+            }
+            let text = sentence(&state, run.role);
+            run.state = state;
+            run.told = run.told.max(told);
+            if let Some(usage) = usage {
+                run.usage = usage;
+            }
+            Some(text)
+        });
+        if let Err(refusal) = noted {
+            app.problems.note("ai", &refusal.code, &refusal.text.en);
+        }
+    }
+}
+
+/// Changes the entity of a run in the name of the app. None: leave it.
+fn record(app: &Arc<App>, id: &Id, change: impl FnOnce(&mut AiRun) -> Option<Text>) -> Result<(), Refusal> {
+    app.change(|desk| {
+        desk.record(&Actor::App, Command::AppRecord { what: "ai_run".into() }, None, |tx| {
+            let mut run = tx.get::<AiRun>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
+            let Some(text) = change(&mut run) else { return Ok(Done::new(Text::default())) };
+            tx.put(run);
+            Ok(Done::new(text))
+        })
+    })
+    .map(|_| ())
+}
+
+/// The state of a run as a line of the record.
+fn sentence(state: &AiState, role: AiRole) -> Text {
+    let (en, de) = match role {
+        AiRole::Solver => ("AI", "KI"),
+        AiRole::Reviewer => ("Reviewing AI", "Prüfende KI"),
+    };
+    let (what_en, what_de): (String, String) = match state {
+        AiState::Running => ("goes on".into(), "arbeitet weiter".into()),
+        AiState::Paused => ("paused by the user".into(), "angehalten".into()),
+        AiState::Asking { wants: Some(_), .. } => {
+            ("asks for agreement to a change".into(), "bittet um Zustimmung zu einer Änderung".into())
+        }
+        AiState::Asking { question, .. } => (format!("asks: {question}"), format!("fragt: {question}")),
+        AiState::TakenOver => ("waits, the user has taken over".into(), "wartet, der Mensch hat übernommen".into()),
+        AiState::Finished => ("has finished".into(), "ist fertig".into()),
+        AiState::Stopped => ("stopped by the user".into(), "vom Menschen beendet".into()),
+        AiState::LimitReached { .. } => ("stopped at the limit".into(), "an der Grenze angehalten".into()),
+        AiState::QuotaUsedUp { .. } => {
+            ("stopped: the quota is used up".into(), "angehalten: Kontingent aufgebraucht".into())
+        }
+        AiState::Refused { .. } => {
+            ("stopped: the model declined".into(), "angehalten: das Modell hat abgelehnt".into())
+        }
+        AiState::NotSignedIn => ("stopped: not signed in".into(), "angehalten: nicht angemeldet".into()),
+        AiState::Offline => ("stopped: no connection".into(), "angehalten: keine Verbindung".into()),
+        AiState::OtherModel { asked, got } => (
+            format!("stopped: {got} answered instead of {asked}"),
+            format!("angehalten: {got} hat statt {asked} geantwortet"),
+        ),
+        AiState::Interrupted => (
+            "interrupted, because the project was closed".into(),
+            "unterbrochen, weil das Projekt geschlossen wurde".into(),
+        ),
+        AiState::Unavailable => {
+            ("stopped: the service is disturbed".into(), "angehalten: der Dienst ist gestört".into())
+        }
+        AiState::NotReady { text } | AiState::Failed { text } => {
+            (format!("stopped: {}", text.en), format!("angehalten: {}", text.de))
+        }
+    };
+    Text::new(format!("{en} {what_en}"), format!("{de} {what_de}"))
+}
+
+/// The tools of a run, closed as soon as the project is.
+struct Tied {
+    tools: CaseTools,
+    going: Arc<Going>,
+}
+
+impl Tools for Tied {
+    fn list(&self) -> Vec<ToolSpec> {
+        self.tools.list()
+    }
+    fn call(&self, name: &str, input: Value, call: &Call) -> ToolOutput {
+        if self.going.is_leaving() {
+            return ToolOutput::error("The project is being closed. Nothing was done.");
+        }
+        self.tools.call(name, input, call)
+    }
+    fn unknown(&self, name: &str) -> Option<ToolOutput> {
+        self.tools.unknown(name)
+    }
+}
+
+/// Puts the wish of an AI to change what a person decided to that person.
+fn ask_person() -> AskPerson {
+    Arc::new(|command: &Command, text: &Text, call: &Call| {
+        match call.wish(Wish { command: command.clone(), text: text.clone() }) {
+            Some(Verdict::Agreed) => Answer::Yes,
+            Some(Verdict::Declined(remark)) => Answer::No(remark),
+            None => Answer::Nobody,
+        }
+    })
+}
+
+fn host(app: &Arc<App>, going: &Arc<Going>) -> Host {
+    let access = match going.role {
+        AiRole::Solver => Access::Solve,
+        AiRole::Reviewer => Access::Review,
+    };
+    let tools = CaseTools::new(Arc::clone(app), going.actor.clone(), access).asking(ask_person());
+    // The run must not keep the app alive through its callbacks; the tools end with the run.
+    let with = |going: &Arc<Going>| -> (Weak<App>, Arc<Going>) { (Arc::downgrade(app), Arc::clone(going)) };
+    Host {
+        tools: Arc::new(Tied { tools, going: Arc::clone(going) }),
+        news: {
+            let (app, going) = with(going);
+            Arc::new(move || going.news(&*app.upgrade()?))
+        },
+        turn: {
+            let (app, going) = with(going);
+            Arc::new(move || {
+                if let Some(app) = app.upgrade() {
+                    going.turn(&app);
+                }
+            })
+        },
+        events: {
+            let (app, going) = with(going);
+            Arc::new(move |news| {
+                let Some(app) = app.upgrade() else { return };
+                if let RunEvent::State { state } = &news {
+                    going.note(&app, state);
+                }
+                if !going.gone.load(Ordering::SeqCst) {
+                    app.tell(Event::Ai { run: going.id.clone(), news });
+                }
+            })
+        },
+        transcript: {
+            let (app, going) = with(going);
+            Arc::new(move |line| {
+                if let Some(app) = app.upgrade() {
+                    going.write(&app, &line);
+                }
+            })
+        },
+    }
+}
+
+fn busy() -> Refusal {
+    Refusal {
+        code: "busy".into(),
+        text: text!(
+            "An AI is already working on this case. Only one at a time can do that.",
+            "An diesem Fall arbeitet schon eine KI. Das kann nur eine zur selben Zeit."
+        ),
+    }
+}
+
+fn not_running() -> Refusal {
+    Refusal {
+        code: "not_running".into(),
+        text: text!("No AI is working at the moment.", "Es arbeitet gerade keine KI."),
+    }
+}
+
+impl Runs {
+    fn all(&self) -> Vec<Arc<Going>> {
+        lock(&self.going).clone()
+    }
+
+    fn forget(&self, done: &Arc<Going>) {
+        lock(&self.going).retain(|g| !Arc::ptr_eq(g, done));
+    }
+
+    pub(crate) fn is_at_work(&self) -> bool {
+        !lock(&self.going).is_empty()
+    }
+
+    /// Takes the only place there is: a reviewer has to look at something that stands still.
+    fn enter(&self, going: &Arc<Going>) -> Result<(), Refusal> {
+        let mut all = lock(&self.going);
+        if !all.is_empty() {
+            return Err(busy());
+        }
+        all.push(Arc::clone(going));
+        Ok(())
+    }
+}
+
+/// Everything decided about a run before it begins.
+struct Ready {
+    service_id: String,
+    service: Service,
+    provider: Arc<dyn desk_ai::Provider>,
+    model: String,
+    effort: Option<String>,
+}
+
+impl Ready {
+    fn new(app: &Arc<App>, id: &str, model: Option<String>, effort: Option<String>) -> Result<Self, Refusal> {
+        let service = services::find(app, id)?;
+        // Said before the key is taken out of its store, which may ask the person for permission.
+        consent::require(&*app.state()?, &service.destination())?;
+        let model = model.unwrap_or_else(|| service.model.clone()).trim().to_owned();
+        if model.is_empty() {
+            return Err(Refusal::invalid(text!("Please choose a model.", "Bitte ein Modell wählen.")));
+        }
+        let effort = effort.or_else(|| service.effort.clone()).filter(|e| !e.trim().is_empty());
+        let provider = services::provider(app, id, &service)?;
+        Ok(Self { service_id: id.to_owned(), service, provider, model, effort })
+    }
+}
+
+impl App {
+    fn language(&self, said: Option<Language>) -> Language {
+        self.settings.now().language.or(said).unwrap_or(Language::En)
+    }
+
+    /// Starts an AI that works on the case. Returns the run at once.
+    pub fn ai_start(self: &Arc<Self>, wanted: Start) -> Result<Id, Refusal> {
+        let ready = Ready::new(self, &self.service_or_usual(wanted.service), wanted.model, wanted.effort)?;
+        let language = self.language(wanted.language);
+        let message = wanted.message.filter(|m| !m.trim().is_empty()).unwrap_or_else(|| {
+            text!(
+                "Determine the constitution of the compound in this project.",
+                "Bestimme die Konstitution der Verbindung in diesem Projekt."
+            )
+            .get(language)
+            .to_owned()
+        });
+        self.begin(ready, wanted.limits, AiRole::Solver, None, strategy::solver(language), message)
+    }
+
+    /// Starts an AI that tries to refute a conclusion. It sees the data, the entries and the conclusion, but none of the
+    /// reasons an AI gave for them, and it can change nothing except record its verdict.
+    pub fn ai_review(self: &Arc<Self>, wanted: Look) -> Result<Id, Refusal> {
+        let state = self.state()?;
+        let standing = match &wanted.conclusion {
+            Some(id) => state.get::<Conclusion>(id).filter(|c| !c.withdrawn),
+            None => state.all::<Conclusion>().filter(|c| !c.withdrawn).last(),
+        };
+        let standing = standing.ok_or_else(|| {
+            Refusal::invalid(text!(
+                "There is no conclusion that could be reviewed.",
+                "Es gibt keinen Schluss, der sich prüfen ließe."
+            ))
+        })?;
+        let ready = Ready::new(self, &self.service_or_usual(wanted.service), wanted.model, wanted.effort)?;
+        let language = self.language(wanted.language);
+        let what = match (standing.kind, &standing.smiles) {
+            (ConclusionKind::Proposal, Some(smiles)) => {
+                let key = standing.key.as_deref().unwrap_or("");
+                text!("the structure {} ({})", "die Struktur {} ({})"; smiles, key)
+            }
+            (ConclusionKind::Proposal, None) => text!("a structure", "eine Struktur"),
+            (ConclusionKind::Undecided, _) => {
+                text!("that several structures remain possible", "dass mehrere Strukturen möglich bleiben")
+            }
+            (ConclusionKind::NothingFits, _) => {
+                text!("that no structure fits the data", "dass keine Struktur zu den Daten passt")
+            }
+            (ConclusionKind::NotEnoughData, _) => {
+                text!("that the data are not sufficient", "dass die Daten nicht ausreichen")
+            }
+        };
+        let message = Text::new(
+            format!("Conclusion {} of this project is {}. Try to refute it.", standing.id, what.en),
+            format!("Der Schluss {} dieses Projekts lautet: {}. Versuche, ihn zu widerlegen.", standing.id, what.de),
+        );
+        let message = message.get(language).to_owned();
+        let about = Some(standing.id.clone());
+        self.begin(ready, wanted.limits, AiRole::Reviewer, about, strategy::reviewer(language), message)
+    }
+
+    fn service_or_usual(&self, id: Option<String>) -> String {
+        id.unwrap_or_else(|| self.settings.now().ai.usual)
+    }
+
+    fn begin(
+        self: &Arc<Self>,
+        ready: Ready,
+        limits: Option<Limits>,
+        role: AiRole,
+        about: Option<Id>,
+        strategy: Strategy,
+        message: String,
+    ) -> Result<Id, Refusal> {
+        let Strategy { version, text } = strategy;
+        let usual = self.settings.now().ai.limits;
+        let limits = limits.unwrap_or(Limits {
+            // Where the price is unknown, a limit on money would only keep the run from starting.
+            usd: usual.usd.filter(|_| ready.provider.knows_price(&ready.model)),
+            ..usual
+        });
+        limits.check()?;
+        let to = ready.service.destination();
+        let mut going = None;
+        self.change(|desk| {
+            consent::require(desk.state(), &to)?;
+            let id = desk.next_id(Kind::AiRun);
+            let now = desk.journal().last_step();
+            let new = Arc::new(Going {
+                id: id.clone(),
+                role,
+                actor: Actor::Ai { run: id.to_string(), model: ready.model.clone() },
+                recipient: to.recipient.clone(),
+                address: to.address.clone(),
+                run: Mutex::default(),
+                ended: AtomicBool::new(false),
+                handed: AtomicU64::new(now),
+                leaving: AtomicBool::new(false),
+                gone: AtomicBool::new(false),
+            });
+            self.ai.runs.enter(&new)?;
+            let recorded = desk.record(&Actor::App, Command::AppRecord { what: "ai_run".into() }, None, |tx| {
+                let id = tx.new_id(Kind::AiRun);
+                tx.put(AiRun {
+                    id: id.clone(),
+                    role,
+                    about: about.clone(),
+                    provider: ready.service.name.clone(),
+                    service: ready.service_id.clone(),
+                    recipient: to.recipient.clone(),
+                    address: to.address.clone(),
+                    model: ready.model.clone(),
+                    effort: ready.effort.clone(),
+                    strategy: version.clone(),
+                    state: AiState::Running,
+                    usage: Usage::default(),
+                    limit_usd: limits.usd,
+                    limit_tokens: limits.tokens,
+                    told: now,
+                });
+                let text = match role {
+                    AiRole::Solver => text!(
+                        "AI started: {} through {}", "KI gestartet: {} über {}"; ready.model, ready.service.name
+                    ),
+                    AiRole::Reviewer => text!(
+                        "Review by an AI started: {} through {}", "Prüfung durch eine KI gestartet: {} über {}";
+                        ready.model, ready.service.name
+                    ),
+                };
+                Ok(Done::with(text, vec![id]))
+            });
+            if recorded.is_err() {
+                self.ai.runs.forget(&new);
+            }
+            // Everything up to now is the case as the AI finds it, not news.
+            desk.guard().saw(id.as_str(), now);
+            going = Some(new);
+            recorded
+        })?;
+        let going = going.ok_or_else(not_running)?;
+        let plan = Plan {
+            model: ready.model,
+            effort: ready.effort,
+            system: text,
+            strategy: version,
+            limit_usd: limits.usd,
+            limit_tokens: limits.tokens,
+            // Nobody helps a reviewer.
+            may_ask: role == AiRole::Solver,
+        };
+        self.launch(&going, |engine, host| engine.start(ready.provider, plan, host, message));
+        Ok(going.id.clone())
+    }
+
+    /// Lets a run go on from its transcript, with the same service or another one.
+    pub fn ai_resume(self: &Arc<Self>, wanted: Resume) -> Result<Id, Refusal> {
+        let id = wanted.run;
+        let before = self.state()?.get::<AiRun>(&id).cloned().ok_or_else(|| Refusal::not_found(&id))?;
+        let service = wanted.service.unwrap_or_else(|| before.service.clone());
+        let (model, effort) = if service == before.service {
+            (wanted.model.or(Some(before.model.clone())), wanted.effort.or(before.effort.clone()))
+        } else {
+            (wanted.model, wanted.effort)
+        };
+        let ready = Ready::new(self, &service, model, effort)?;
+        let limits = wanted.limits.unwrap_or(Limits {
+            usd: before.limit_usd.filter(|_| ready.provider.knows_price(&ready.model)),
+            tokens: before.limit_tokens,
+        });
+        limits.check()?;
+        let to = ready.service.destination();
+        let mut found = None;
+        self.change(|desk| {
+            consent::require(desk.state(), &to)?;
+            let run = desk.state().get::<AiRun>(&id).cloned().ok_or_else(|| Refusal::not_found(&id))?;
+            let new = Arc::new(Going {
+                id: id.clone(),
+                role: run.role,
+                actor: Actor::Ai { run: id.to_string(), model: ready.model.clone() },
+                recipient: to.recipient.clone(),
+                address: to.address.clone(),
+                run: Mutex::default(),
+                ended: AtomicBool::new(false),
+                handed: AtomicU64::new(run.told),
+                leaving: AtomicBool::new(false),
+                gone: AtomicBool::new(false),
+            });
+            self.ai.runs.enter(&new)?;
+            let lines = desk.store().lines(id.as_str(), 0);
+            let recorded = lines.map_err(Refusal::from).and_then(|lines| {
+                let receipt = desk.record(&Actor::App, Command::AppRecord { what: "ai_run".into() }, None, |tx| {
+                    let text = text!(
+                        "AI goes on: {} through {}", "KI arbeitet weiter: {} über {}"; ready.model, ready.service.name
+                    );
+                    tx.put(AiRun {
+                        provider: ready.service.name.clone(),
+                        service: ready.service_id.clone(),
+                        recipient: to.recipient.clone(),
+                        address: to.address.clone(),
+                        model: ready.model.clone(),
+                        effort: ready.effort.clone(),
+                        limit_usd: limits.usd,
+                        limit_tokens: limits.tokens,
+                        state: AiState::Running,
+                        ..run.clone()
+                    });
+                    Ok(Done::with(text, vec![id.clone()]))
+                })?;
+                Ok((receipt, lines))
+            });
+            match recorded {
+                Ok((receipt, lines)) => {
+                    desk.guard().saw(id.as_str(), run.told);
+                    found = Some((new, run, lines));
+                    Ok(receipt)
+                }
+                Err(refusal) => {
+                    self.ai.runs.forget(&new);
+                    Err(refusal)
+                }
+            }
+        })?;
+        let (going, run, lines) = found.ok_or_else(not_running)?;
+        let past = Past::read(lines.iter().map(|(_, line)| line.as_str()));
+        let plan = Plan {
+            model: ready.model,
+            effort: ready.effort,
+            // The instructions stay those the run was started with, also after an update of the app.
+            system: past.system.clone().unwrap_or_else(|| match run.role {
+                AiRole::Solver => strategy::solver(self.language(None)).text,
+                AiRole::Reviewer => strategy::reviewer(self.language(None)).text,
+            }),
+            strategy: run.strategy,
+            limit_usd: limits.usd,
+            limit_tokens: limits.tokens,
+            may_ask: run.role == AiRole::Solver,
+        };
+        self.launch(&going, |engine, host| engine.resume(ready.provider, plan, host, past, wanted.message));
+        Ok(id)
+    }
+
+    fn launch(self: &Arc<Self>, going: &Arc<Going>, begin: impl FnOnce(&desk_ai::Engine, Host) -> Run) {
+        let engine = match self.ai.engine() {
+            Ok(engine) => engine,
+            Err(refusal) => return going.note(self, &AiState::Failed { text: refusal.text }),
+        };
+        if going.is_leaving() {
+            return;
+        }
+        let run = begin(&engine, host(self, going));
+        {
+            let mut place = lock(&going.run);
+            if going.ended.load(Ordering::SeqCst) {
+                return;
+            }
+            *place = Some(run.clone());
+        }
+        // Closing the project may have missed a run that was only about to begin.
+        if going.is_leaving() {
+            run.stop();
+        }
+    }
+
+    fn at_work(&self) -> Result<Run, Refusal> {
+        self.ai.runs.all().first().and_then(|g| g.run()).ok_or_else(not_running)
+    }
+
+    /// Holds the run before its next step.
+    pub fn ai_pause(&self) -> Result<(), Refusal> {
+        self.at_work().map(|run| run.pause())
+    }
+    pub fn ai_go_on(&self) -> Result<(), Refusal> {
+        self.at_work().map(|run| run.go_on())
+    }
+    /// The person works by hand; the AI waits.
+    pub fn ai_take_over(&self) -> Result<(), Refusal> {
+        self.at_work().map(|run| run.take_over())
+    }
+    pub fn ai_hand_back(&self, note: Option<String>) -> Result<(), Refusal> {
+        self.at_work().map(|run| run.hand_back(note))
+    }
+    /// A message to the AI, or the answer to its question.
+    pub fn ai_say(&self, text: String) -> Result<(), Refusal> {
+        if text.trim().is_empty() {
+            return Err(Refusal::invalid(text!("The message is empty.", "Die Nachricht ist leer.")));
+        }
+        self.at_work().map(|run| run.say(text))
+    }
+    /// The answer to its wish to change what a person decided.
+    pub fn ai_decide(&self, agree: bool, remark: Option<String>) -> Result<(), Refusal> {
+        let remark = remark.filter(|r| !r.trim().is_empty());
+        let verdict = if agree { Verdict::Agreed } else { Verdict::Declined(remark) };
+        if self.at_work()?.decide(verdict) {
+            return Ok(());
+        }
+        Err(Refusal::invalid(text!(
+            "The AI does not wait for an agreement any more.",
+            "Die KI wartet nicht mehr auf eine Zustimmung."
+        )))
+    }
+    pub fn ai_stop(&self) -> Result<(), Refusal> {
+        self.at_work().map(|run| run.stop())
+    }
+
+    pub fn ai_limits(self: &Arc<Self>, limits: Limits) -> Result<(), Refusal> {
+        limits.check()?;
+        let going = self.ai.runs.all().into_iter().next().ok_or_else(not_running)?;
+        going.run().ok_or_else(not_running)?.set_limits(limits.usd, limits.tokens);
+        record(self, &going.id, |run| {
+            (run.limit_usd, run.limit_tokens) = (limits.usd, limits.tokens);
+            Some(text!("Limits of the AI changed", "Grenzen der KI geändert"))
+        })
+    }
+
+    pub fn ai_going(&self) -> Vec<Now> {
+        let all = self.ai.runs.all();
+        all.iter()
+            .filter_map(|g| g.run().map(|run| Now { run: g.id.clone(), state: run.state(), usage: run.usage() }))
+            .collect()
+    }
+
+    /// What was said in a run, after a line. The messages as sent to the service are left out: they repeat the rest.
+    pub fn ai_transcript(&self, run: &Id, after: u64) -> Result<Vec<Said>, Refusal> {
+        let lines = self.with_desk(|desk| Ok(desk.store().lines(run.as_str(), after)?))?;
+        let read = |(n, line): (u64, String)| {
+            let record: Record = serde_json::from_str(&line).ok()?;
+            (!matches!(record.line, Line::Message { .. })).then_some(Said { n, record })
+        };
+        Ok(lines.into_iter().filter_map(read).collect())
+    }
+
+    /// Ends runs whose agreement was taken back.
+    pub(crate) fn ai_follow(&self) {
+        let going = self.ai.runs.all();
+        if going.is_empty() {
+            return;
+        }
+        let Ok(state) = self.state() else { return };
+        for g in going {
+            if !consent::is_agreed(&state, &g.recipient, &g.address)
+                && let Some(run) = g.run()
+            {
+                run.stop();
+            }
+        }
+    }
+
+    /// Ends all runs because their project is closed. They can go on when it is opened again.
+    pub(crate) fn ai_leave(&self) {
+        let going = self.ai.runs.all();
+        for g in &going {
+            g.leaving.store(true, Ordering::SeqCst);
+            if let Some(run) = g.run() {
+                run.stop();
+            }
+        }
+        for g in &going {
+            if let Some(run) = g.run() {
+                run.wait(FAREWELL);
+            }
+            g.gone.store(true, Ordering::SeqCst);
+            // Whoever is writing for this run at this moment has the project; after that nobody will.
+            let _ = self.with_desk(|desk| {
+                desk.guard().leave(g.id.as_str());
+                Ok(())
+            });
+            self.ai.runs.forget(g);
+        }
+    }
+
+    /// Runs that were going on when the app ended without saying goodbye.
+    pub(crate) fn ai_settle(self: &Arc<Self>) {
+        let Ok(state) = self.state() else { return };
+        for run in state.all::<AiRun>().filter(|r| r.state.is_live()) {
+            let lines = self.with_desk(|desk| Ok(desk.store().lines(run.id.as_str(), 0)?)).unwrap_or_default();
+            let used = Past::read(lines.iter().map(|(_, line)| line.as_str())).usage;
+            let marked = record(self, &run.id, |run| {
+                run.state = AiState::Interrupted;
+                if used.requests >= run.usage.requests {
+                    run.usage = used;
+                }
+                Some(text!(
+                    "The app ended during an AI run; it can go on",
+                    "Die App wurde während eines KI-Laufs beendet; er lässt sich fortsetzen"
+                ))
+            });
+            // A damaged project is open for reading only.
+            if marked.is_err() {
+                return;
+            }
+        }
+    }
+}
