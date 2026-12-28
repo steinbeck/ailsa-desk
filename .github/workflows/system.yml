@@ -81,7 +81,7 @@ jobs:
         working-directory: desktop
         run: |
           export NEXT_VERSION=$(node -p 'const [a, b, c] = require("./package.json").version.split("."); `${a}.${b}.${Number(c) + 1}`')
-          case "$RUNNER_OS" in macOS) kind=zip;; Windows) kind=nsis;; *) kind=AppImage;; esac
+          case "$RUNNER_OS" in macOS) kind="--mac zip";; Windows) kind="--win nsis";; *) kind="--linux AppImage";; esac
           npx electron-builder --config electron-builder.mjs --publish never $kind \
             -c.extraMetadata.version=$NEXT_VERSION -c.directories.output=next
           echo "A version that exists only in this test." > next/en.txt
