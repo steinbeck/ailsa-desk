@@ -108,6 +108,8 @@ jobs:
         working-directory: ui
       - run: npm test
         working-directory: ui
+      - name: Every component has a licence text
+        run: python3 tools/licences.py
       - run: npm run build
         working-directory: ui
 

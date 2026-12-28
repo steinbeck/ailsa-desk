@@ -5,6 +5,7 @@ pub mod app;
 pub mod candidates;
 pub mod checks;
 pub mod chem;
+pub mod diagnostics;
 pub mod insight;
 pub mod measure;
 pub mod picture;

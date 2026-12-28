@@ -8,10 +8,13 @@
 use crate::app::{App, Event, lock};
 use desk_core::desk::Desk;
 use desk_core::exec::Refusal;
+use desk_core::model::{Project, Sample};
+use desk_core::state::State;
 use desk_core::store::{Store, StoreError};
 use desk_core::text;
 use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant, UNIX_EPOCH};
@@ -48,12 +51,19 @@ struct Card {
     /// Last step contained in the working copy.
     step: u64,
     title: String,
+    #[serde(default)]
+    formula: String,
+    /// What was done last.
+    #[serde(default)]
+    last: Option<Text>,
     opened_at: String,
 }
 
 struct Open {
     copy: PathBuf,
     card: Card,
+    /// Locked as long as this process works on the copy; see [`left_behind`].
+    mark: Option<File>,
 }
 
 /// Whether the user's file is up to date.
@@ -74,6 +84,14 @@ pub struct Known {
     pub path: String,
     pub name: String,
     pub title: String,
+    #[serde(default)]
+    pub formula: String,
+    /// What was done last, for a project that is only in the app's folder.
+    #[serde(default)]
+    pub last: Option<Text>,
+    /// The app ended while it worked on this project.
+    #[serde(default)]
+    pub interrupted: bool,
     /// RFC 3339.
     pub opened_at: String,
     /// The file is where it was.
@@ -113,9 +131,56 @@ impl Card {
         serde_json::from_slice(&std::fs::read(Self::path_of(copy)).ok()?).ok()
     }
 
+    /// In one step: a card cut off in the middle would hide the project it belongs to.
     fn write(&self, copy: &Path) -> std::io::Result<()> {
-        std::fs::write(Self::path_of(copy), serde_json::to_vec_pretty(self)?)
+        let (card, new) = (Self::path_of(copy), copy.with_extension("json.new"));
+        std::fs::write(&new, serde_json::to_vec_pretty(self)?)?;
+        std::fs::rename(new, card)
     }
+
+    /// Without a readable card the project itself says what it is. Which file of the user it belongs to is then unknown.
+    fn from_copy(copy: &Path) -> Option<Self> {
+        let desk = Desk::new(Store::open(copy).ok()?, crate::app::clock()).ok()?;
+        let (title, formula) = about(desk.state());
+        let entry = desk.journal().entries().last()?;
+        Some(Self {
+            file: None,
+            seen: None,
+            saved_step: 0,
+            step: entry.step,
+            title,
+            formula,
+            last: Some(entry.text.clone()),
+            opened_at: entry.at.clone(),
+        })
+    }
+}
+
+fn mark_of(copy: &Path) -> PathBuf {
+    copy.with_extension("open")
+}
+
+/// A mark beside the working copy that stays locked as long as this process lives.
+fn mark(copy: &Path) -> Option<File> {
+    let file = File::create(mark_of(copy)).ok()?;
+    file.lock().ok()?;
+    Some(file)
+}
+
+/// Whether the mark of an earlier session is still there although nobody holds it: that session ended without closing the
+/// project. None if another process is working on the copy.
+fn left_behind(copy: &Path) -> Option<bool> {
+    match File::open(mark_of(copy)) {
+        Ok(file) => file.try_lock().ok().map(|()| true),
+        Err(_) => Some(false),
+    }
+}
+
+fn about(state: &State) -> (String, String) {
+    (
+        state.get::<Project>(&"project".into()).map(|p| p.title.clone()).unwrap_or_default(),
+        state.get::<Sample>(&"sample".into()).map(|s| s.formula.clone()).unwrap_or_default(),
+    )
 }
 
 /// Writes a complete copy of a project and puts it in place of the old file in one step.
@@ -161,7 +226,16 @@ impl App {
         let store = Store::create(&copy).map_err(|e| storage(&e))?;
         let mut desk = Desk::new(store, crate::app::clock()).map_err(|e| storage(&e))?;
         self.limit(&mut desk)?;
-        let card = Card { file: None, seen: None, saved_step: 0, step: 0, title: String::new(), opened_at: now() };
+        let card = Card {
+            file: None,
+            seen: None,
+            saved_step: 0,
+            step: 0,
+            title: String::new(),
+            formula: String::new(),
+            last: None,
+            opened_at: now(),
+        };
         self.take(desk, copy, card)
     }
 
@@ -193,18 +267,18 @@ impl App {
         let store = Store::open(&copy).map_err(|e| crate::app::cannot_open(&e))?;
         let desk = Desk::new(store, crate::app::clock()).map_err(|e| crate::app::cannot_open(&e))?;
         let step = desk.journal().last_step();
-        self.remember(&path);
-        self.take(
-            desk,
-            copy,
-            Card { file: Some(path), seen: stamp, saved_step: step, step, title: String::new(), opened_at: now() },
-        )
+        let (title, formula) = about(desk.state());
+        self.remember(&path, &title, &formula);
+        let file = Some(path);
+        let card = Card { file, seen: stamp, saved_step: step, step, title, formula, last: None, opened_at: now() };
+        self.take(desk, copy, card)
     }
 
     fn take(self: &Arc<Self>, desk: Desk, copy: PathBuf, card: Card) -> Result<(), Refusal> {
         self.finish();
         card.write(&copy).map_err(|e| storage(&e))?;
-        *lock(&self.workspace.open) = Some(Open { copy, card });
+        let mark = mark(&copy);
+        *lock(&self.workspace.open) = Some(Open { copy, card, mark });
         *lock(&self.workspace.problem) = None;
         self.install(desk);
         self.tell(Event::Saved { saved: self.saved() });
@@ -228,7 +302,8 @@ impl App {
             open.card.write(&open.copy).map_err(|e| storage(&e))?;
         }
         *lock(&self.workspace.problem) = None;
-        self.remember(&path);
+        let (title, formula) = self.state().map(|s| about(&s)).unwrap_or_default();
+        self.remember(&path, &title, &formula);
         self.tell(Event::Saved { saved: self.saved() });
         Ok(())
     }
@@ -240,17 +315,16 @@ impl App {
 
     /// Called after each step: the working copy has it, the user's file follows.
     pub(crate) fn touched(self: &Arc<Self>) {
-        let step = self.with_desk(|desk| Ok(desk.journal().last_step())).unwrap_or(0);
-        let title = self
-            .state()
-            .ok()
-            .and_then(|s| s.get::<desk_core::model::Project>(&"project".into()).map(|p| p.title.clone()))
-            .unwrap_or_default();
+        let entry = self.with_desk(|desk| Ok(desk.journal().entries().last().map(|e| (e.step, e.text.clone()))));
+        let (step, last) = entry.ok().flatten().map_or((0, None), |(step, text)| (step, Some(text)));
+        let (title, formula) = self.state().map(|s| about(&s)).unwrap_or_default();
         let has_file = {
             let mut open = lock(&self.workspace.open);
             let Some(open) = open.as_mut() else { return };
             open.card.step = step;
             open.card.title = title;
+            open.card.formula = formula;
+            open.card.last = last;
             // If this fails, only the list of recovered projects is less informative.
             let _ = open.card.write(&open.copy);
             open.card.file.is_some()
@@ -312,7 +386,8 @@ impl App {
                     let _ = open.card.write(&open.copy);
                 }
                 if changed_elsewhere {
-                    self.remember(&place);
+                    let (title, formula) = self.state().map(|s| about(&s)).unwrap_or_default();
+                    self.remember(&place, &title, &formula);
                 }
                 changed_elsewhere.then(|| {
                     text!(
@@ -356,7 +431,13 @@ impl App {
         }
         self.close();
         *lock(&self.workspace.waiting) = None;
-        if let Some(open) = lock(&self.workspace.open).take() {
+        if let Some(mut open) = lock(&self.workspace.open).take() {
+            if let Some(file) = &open.card.file {
+                self.remember(file, &open.card.title, &open.card.formula);
+            }
+            // Closed as it should be. Windows does not delete open files.
+            drop(open.mark.take());
+            let _ = std::fs::remove_file(mark_of(&open.copy));
             let safe = open.card.file.is_some() && open.card.saved_step >= open.card.step;
             // A project without a name and without content leaves nothing behind.
             if safe || open.card.step == 0 {
@@ -373,7 +454,8 @@ impl App {
             .flatten()
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|e| e == EXTENSION) && Some(p) != current.as_ref())
-            .filter_map(|p| Card::read(&p).map(|c| (p, c)))
+            .filter(|p| left_behind(p).is_some())
+            .filter_map(|p| Card::read(&p).or_else(|| Card::from_copy(&p)).map(|c| (p, c)))
             .collect();
         cards.sort_by(|a, b| b.1.opened_at.cmp(&a.1.opened_at));
         cards
@@ -386,8 +468,11 @@ impl App {
             .filter(|(_, c)| c.step > c.saved_step)
             .map(|(copy, c)| Known {
                 name: c.file.as_ref().map(|f| name_of(f)).unwrap_or_default(),
+                interrupted: left_behind(&copy) == Some(true),
                 path: copy.to_string_lossy().into_owned(),
                 title: c.title,
+                formula: c.formula,
+                last: c.last,
                 opened_at: c.opened_at,
                 exists: true,
             })
@@ -417,12 +502,15 @@ impl App {
         self.places.data.join("recent.json")
     }
 
-    fn remember(&self, path: &Path) {
+    fn remember(&self, path: &Path, title: &str, formula: &str) {
         let mut list = self.recent();
         let entry = Known {
             path: path.to_string_lossy().into_owned(),
             name: name_of(path),
-            title: String::new(),
+            title: title.to_owned(),
+            formula: formula.to_owned(),
+            last: None,
+            interrupted: false,
             opened_at: now(),
             exists: true,
         };
@@ -430,6 +518,13 @@ impl App {
         list.insert(0, entry);
         list.truncate(12);
         // The list is a convenience; without it everything still works.
+        let _ = std::fs::write(self.recent_file(), serde_json::to_vec_pretty(&list).unwrap_or_default());
+    }
+
+    /// Takes a project off the list of recent ones; its file stays.
+    pub fn forget_recent(&self, path: &Path) {
+        let mut list = self.recent();
+        list.retain(|k| Path::new(&k.path) != path);
         let _ = std::fs::write(self.recent_file(), serde_json::to_vec_pretty(&list).unwrap_or_default());
     }
 
@@ -444,4 +539,5 @@ impl App {
 fn discard(copy: &Path) {
     let _ = std::fs::remove_file(copy);
     let _ = std::fs::remove_file(Card::path_of(copy));
+    let _ = std::fs::remove_file(mark_of(copy));
 }

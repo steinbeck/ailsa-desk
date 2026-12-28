@@ -40,6 +40,11 @@ engines or Python.
 - **1280 × 800** has to be enough.
 - Numbers use a decimal point in both languages, as in the literature; shifts of 1H and 13C with two digits.
 
+## Texts
+
+`npm run check` runs `dev/check-texts.mjs`: both languages, the same values in both, "Du", the right quotation marks, no key
+twice or unused, no text written into a component. Names and units that are the same everywhere are listed there.
+
 ## Trying it out
 
 ```bash
