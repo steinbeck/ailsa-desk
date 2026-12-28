@@ -207,12 +207,14 @@ test("the Mac offers recent projects right after opening one", () => {
   assert.ok(!items("win32").includes("recentDocuments"));
 });
 
-test("full screen: an action of our own on the Mac, where the system doubles its own; the usual one elsewhere", () => {
-  const last = (platform: NodeJS.Platform) =>
-    (template(model, platform, () => {}) as Shown[]).find(m => m.id === "view")?.submenu?.at(-1);
-  assert.equal(last("darwin")?.role, undefined);
-  assert.equal(last("darwin")?.label, "Vollbild");
-  assert.equal(last("win32")?.role, "togglefullscreen");
+test("full screen is left to the Mac, which adds it itself, and offered elsewhere", () => {
+  const offered = (platform: NodeJS.Platform) =>
+    (template(model, platform, () => {}) as Shown[])
+      .find(m => m.id === "view")
+      ?.submenu?.some(i => i.role === "togglefullscreen");
+  assert.equal(offered("darwin"), false);
+  assert.equal(offered("win32"), true);
+  assert.equal(offered("linux"), true);
 });
 
 test("undo keeps its name, the clipboard follows it, and the page hears what was chosen", () => {
