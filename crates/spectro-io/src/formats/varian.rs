@@ -7,9 +7,9 @@
 //! What is read: 1D and 2D raw data, series of 1D spectra (arrayed parameters), DEPT series as single spectra. What is not:
 //! 3D data and the processed data of an open experiment (`datdir/phasefile`), which are named in a remark or an error.
 
-use crate::bytes::{Endian, check_points, f32s, file_name, i16s, i32s, join, parent, text};
-use crate::classify::{Clues, classify, nucleus};
-use crate::data::{Axis, Block, Dataset, Domain, Encoding2D, Unit};
+use crate::bytes::{Endian, check_points, f32s, file_name, i16s, i32s, join, parent, replace_invalid, text};
+use crate::classify::{Clues, Indirect, classify, nucleus, proton_mhz};
+use crate::data::{Axis, Block, Dataset, Domain, Encoding2D, Sampling, Unit};
 use crate::error::{Error, ErrorKind, Result};
 use crate::experiment::{Experiment, ExperimentKind};
 use crate::scan::{Find, FindStatus, Format};
@@ -85,14 +85,14 @@ fn scan_folder(source: &dyn Source, dir: &str) -> Vec<Find> {
     };
     match measurement.layout() {
         Err(error) => {
-            let experiment = measurement.experiment(1, None);
+            let experiment = measurement.experiment(&Layout::Single, 0);
             vec![find(String::new(), 1, experiment, FindStatus::Damaged { error })]
         }
         Ok(layout) => layout
             .parts()
             .into_iter()
             .map(|part| {
-                let experiment = measurement.experiment(layout.dimensions(), layout.dept_angle(part));
+                let experiment = measurement.experiment(&layout, part);
                 find(layout.part_name(part), layout.dimensions(), experiment, FindStatus::Readable)
             })
             .collect(),
@@ -106,70 +106,51 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
         Error::new(ErrorKind::NotAccessible, &measurement.fid_path, format!("there is no part {:?}", find.part))
     })?;
     let mut remarks = Vec::new();
-    let rows = measurement.load(source, &layout.rows(part), layout.dimensions(), &mut remarks)?;
+    let mut rows = measurement.load(source, &layout.rows(part), layout.dimensions(), &mut remarks)?;
+    remarks.extend(replace_invalid(&mut rows.re, &mut rows.im));
 
     let p = &measurement.parameters;
     let direct = Reference::direct(p);
     if direct.centre_ppm.is_none() {
-        remarks.push("The file states no reference for the shift axis; the spectrum has to be referenced by hand.".into());
+        remarks
+            .push("the file states no reference for the shift axis; the spectrum has to be referenced by hand".into());
     }
     let mut axes = vec![direct.axis(rows.points, None)];
-    let experiment = measurement.experiment(layout.dimensions(), layout.dept_angle(part));
-    let (mut re, mut im) = (rows.re, rows.im);
-    if layout.dimensions() == 2 {
-        let mut count = rows.count;
-        axes.insert(
-            0,
-            match &layout {
-                Layout::Series { name, .. } => {
-                    let what = if name.is_empty() { "repetitions" } else { name };
-                    remarks.push(format!("A series of {count} one-dimensional spectra; what changes is {what}."));
-                    series_axis(count)
-                }
-                _ => {
-                    let (encoding, change) = measurement.encoding(&experiment, &mut remarks);
-                    if per_increment(encoding) == 2 && count % 2 == 1 && count > 1 {
-                        remarks.push("The last increment was only half recorded and is left out.".into());
-                        count -= 1;
-                        re.truncate(count * rows.points);
-                        im.truncate(count * rows.points);
-                    }
-                    change.apply(&mut re, &mut im, rows.points);
-                    Reference::indirect(p, &experiment).axis(count, Some(encoding))
-                }
-            },
-        );
-        if experiment.non_uniform {
-            remarks.push(
-                "Not every increment was recorded (non-uniform sampling); the rows are listed in the order of the file, \
-                 the time axis does not apply to them."
-                    .into(),
-            );
+    let experiment = measurement.experiment(&layout, part);
+    if let Layout::Series { name, .. } = &layout
+        && layout.dimensions() == 2
+    {
+        let changes = if name.is_empty() { String::new() } else { format!(", {name} changes from one to the next") };
+        remarks.push(format!("a series of {} one-dimensional spectra{changes}", rows.count));
+        axes.insert(0, Axis::new(rows.count, Domain::Time, Unit::Points, 0.0, 1.0));
+    } else if layout.dimensions() == 2 {
+        let (encoding, change) = measurement.encoding(&experiment, &mut remarks);
+        let per_increment = per_increment(encoding);
+        if rows.count % per_increment != 0 && rows.count > per_increment {
+            remarks.push("the last increment consists of one row instead of two and was left out".into());
+            rows.truncate(rows.count - rows.count % per_increment);
         }
+        change.apply(&mut rows);
+        let mut reference = Reference::indirect(p, experiment.kind, &mut remarks);
+        if encoding == Encoding2D::Tppi {
+            // Half of the stated width is the mirror image.
+            reference.width_hz /= 2.0;
+        }
+        let mut axis = reference.axis(rows.count, Some(encoding));
+        if experiment.non_uniform {
+            axis.sampling = measurement.sampling(source, rows.count / per_increment, &mut remarks);
+        }
+        axes.insert(0, axis);
     }
-    Ok(Dataset { axes, block: Block { re, im: Some(im) }, experiment, remarks, x: None })
+    let mut data = Dataset::new(axes, Block::complex(rows.re, rows.im), experiment);
+    data.remarks = remarks;
+    Ok(data)
 }
 
 fn per_increment(encoding: Encoding2D) -> usize {
     match encoding {
         Encoding2D::States | Encoding2D::StatesTppi | Encoding2D::EchoAntiecho => 2,
         Encoding2D::Qf | Encoding2D::Qsec | Encoding2D::Tppi => 1,
-    }
-}
-
-fn series_axis(size: usize) -> Axis {
-    Axis {
-        size,
-        domain: Domain::Time,
-        unit: Unit::Points,
-        first: 0.0,
-        step: 1.0,
-        nucleus: None,
-        reference_mhz: None,
-        width_hz: None,
-        centre_ppm: None,
-        group_delay: None,
-        encoding: None,
     }
 }
 
@@ -248,6 +229,41 @@ struct Rows {
     im: Vec<f64>,
 }
 
+impl Rows {
+    fn truncate(&mut self, count: usize) {
+        self.count = count;
+        self.re.truncate(count.saturating_mul(self.points));
+        self.im.truncate(count.saturating_mul(self.points));
+    }
+
+    /// Appends a row of alternating real and imaginary numbers. The receiver of these spectrometers counts the sense of
+    /// rotation the other way round than all others, hence the sign.
+    fn push(&mut self, mut values: impl Iterator<Item = f64>, factor: f64) {
+        for _ in 0..self.points {
+            let (Some(re), Some(im)) = (values.next(), values.next()) else { break };
+            self.re.push(re * factor);
+            self.im.push(-im * factor);
+        }
+        self.count += 1;
+    }
+
+    /// The file holds sums over the scans. If a measurement was stopped, the last rows have fewer of them.
+    fn same_scans(&mut self, counts: &[i32], remarks: &mut Vec<String>) {
+        let most = counts.iter().copied().max().unwrap_or(0);
+        if counts.iter().all(|&c| c == most || c <= 0) {
+            return;
+        }
+        for (row, &count) in counts.iter().enumerate().filter(|(_, c)| **c > 0 && **c != most) {
+            let factor = f64::from(most) / f64::from(count);
+            let range = row * self.points..(row + 1) * self.points;
+            for part in [&mut self.re, &mut self.im] {
+                part.get_mut(range.clone()).into_iter().flatten().for_each(|v| *v *= factor);
+            }
+        }
+        remarks.push(format!("rows with fewer than {most} scans were scaled up to match the others"));
+    }
+}
+
 impl Measurement {
     fn open(source: &dyn Source, dir: &str) -> Result<Self> {
         let fid_path = join(dir, "fid");
@@ -277,48 +293,83 @@ impl Measurement {
         Layout::new(&self.parameters, rows, &self.fid_path)
     }
 
-    fn experiment(&self, dimensions: u8, dept_angle: Option<f64>) -> Experiment {
+    fn experiment(&self, layout: &Layout, part: usize) -> Experiment {
         let p = &self.parameters;
+        let dimensions = layout.dimensions();
         let sequence = p.text("seqfil").unwrap_or_default();
         let label = p.text("pslabel").unwrap_or_default();
         let description = format!("{label} {}", p.text("apptype").unwrap_or_default());
         let direct = p.text("tn").and_then(nucleus);
-        // Without a statement about the reference the pulse sequence has to tell which channel the indirect dimension is.
         let mut clues = Clues {
             sequence,
             description: &description,
             direct: direct.as_deref(),
             indirect: None,
             dimensions,
-            dept_angle: dept_angle.or_else(|| p.number("mult").map(|m| m * 90.0)),
+            dept_angle: layout.dept_angle(part).or_else(|| p.number("mult").map(|m| m * 90.0)),
         };
         let mut verdict = classify(&clues);
-        if dimensions == 2 {
+        if matches!(layout, Layout::Series { .. }) && dimensions == 2 {
+            if verdict.indirect != Indirect::Series {
+                verdict.kind = ExperimentKind::Other2d;
+                verdict.basis = format!("pulse sequence {sequence}: series of one-dimensional spectra");
+            }
+        } else if dimensions == 2 {
+            // The kind of experiment tells which channel the indirect dimension is, if the parameters do not.
             let indirect = indirect_channel(p, verdict.kind).nucleus(p);
             clues.indirect = indirect.as_deref();
             verdict = classify(&clues);
         }
-        let mut edited = verdict.edited;
+        let mut experiment = Experiment::unknown();
+        experiment.kind = verdict.kind;
+        experiment.basis = verdict.basis;
+        experiment.edited = verdict.edited;
         if matches!(verdict.kind, ExperimentKind::Hsqc | ExperimentKind::HsqcTocsy) {
             // The vendor's HSQC sequences edit if `mult` is 2: CH2 opposite to CH and CH3.
-            edited = p.number("mult").map(|m| (m - 2.0).abs() < 0.25).or(edited);
+            experiment.edited = p.number("mult").map(|m| (m - 2.0).abs() < 0.25).or(verdict.edited);
         }
-        let sampled = |name| p.text(name).is_some_and(|v| v.eq_ignore_ascii_case("sparse") || v.eq_ignore_ascii_case("y"));
         let clean = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_owned());
-        Experiment {
-            kind: verdict.kind,
-            basis: verdict.basis,
-            edited,
-            non_uniform: dimensions == 2 && (sampled("sampling") || sampled("SPARSE")),
-            title: self.note.clone().or_else(|| p.text("samplename").and_then(clean)),
-            solvent: p.text("solvent").and_then(clean),
-            temperature_k: p.number("temp").map(|t| t + 273.15).filter(|t| (1.0..2000.0).contains(t)),
-            pulse_sequence: clean(sequence).or_else(|| clean(label)),
-            spectrometer_mhz: p.number("h1freq").filter(|f| *f > 0.0),
-            scans: p.number("ct").or_else(|| p.number("nt")).filter(|n| *n >= 1.0 && *n < 4e9).map(|n| n as u32),
-            instrument: p.text("console").or_else(|| p.text("Console")).and_then(clean).map(|c| format!("Varian/Agilent {c}")),
-            date: p.text("time_run").and_then(clean).or_else(|| p.text("date").and_then(clean)),
+        let sparse =
+            |name| p.text(name).is_some_and(|v| v.eq_ignore_ascii_case("sparse") || v.eq_ignore_ascii_case("y"));
+        experiment.non_uniform = matches!(layout, Layout::TwoD { .. }) && (sparse("sampling") || sparse("SPARSE"));
+        experiment.title = self.note.clone().or_else(|| p.text("samplename").and_then(clean));
+        experiment.solvent = p.text("solvent").and_then(clean);
+        experiment.temperature_k = p.number("temp").map(|t| t + 273.15).filter(|t| (1.0..2000.0).contains(t));
+        experiment.pulse_sequence = clean(sequence).or_else(|| clean(label));
+        experiment.spectrometer_mhz = direct
+            .as_deref()
+            .zip(Channel::Observe.mhz(p))
+            .and_then(|(nucleus, mhz)| proton_mhz(nucleus, mhz))
+            .or_else(|| p.number("h1freq").filter(|f| *f > 0.0));
+        let scans = p.number("ct").filter(|n| *n >= 1.0).or_else(|| p.number("nt"));
+        experiment.scans = scans.filter(|n| *n >= 1.0 && *n < 4e9).map(|n| n as u32);
+        let console = p.text("console").or_else(|| p.text("Console")).and_then(clean);
+        experiment.instrument = Some(console.map_or("Varian/Agilent".to_owned(), |c| format!("Varian/Agilent {c}")));
+        experiment.date = p.text("time_run").and_then(iso_date).or_else(|| p.text("date").and_then(clean));
+        experiment
+    }
+
+    /// The recorded increments, listed in the file `sampling.sch`, one per line.
+    fn sampling(&self, source: &dyn Source, recorded: usize, remarks: &mut Vec<String>) -> Option<Sampling> {
+        let list =
+            source.head(&join(parent(&self.fid_path), "sampling.sch"), 1 << 22).map(|b| text(&b)).unwrap_or_default();
+        let first = |line: &str| line.split_whitespace().next()?.parse::<usize>().ok();
+        let mut positions: Vec<usize> = list.lines().map_while(first).take(recorded).collect();
+        // The first increment is always recorded; a list without zero counts from one.
+        let start = positions.iter().copied().min().unwrap_or(0).min(1);
+        positions.iter_mut().for_each(|p| *p -= start);
+        let needed = positions.iter().max().map_or(0, |last| last.saturating_add(1));
+        let planned = self.parameters.number("ni").filter(|n| (1.0..1e7).contains(n)).map_or(0, |n| n as usize);
+        let grid = planned.max(needed);
+        if positions.len() < recorded || needed > planned.max(recorded).saturating_mul(64) {
+            remarks.push(
+                "non-uniform sampling: the list of recorded increments (sampling.sch) is missing or too short, so the raw data cannot be transformed"
+                    .into(),
+            );
+            return None;
         }
+        remarks.push(format!("non-uniform sampling: {recorded} of {grid} increments were recorded"));
+        Some(Sampling { grid, positions })
     }
 
     /// How pairs of rows encode the indirect dimension, and what has to be done with the stored rows to bring them into the
@@ -332,8 +383,7 @@ impl Measurement {
             return match phases.first() {
                 Some(p) if (*p - 3.0).abs() < 0.5 => {
                     remarks.push(
-                        "Recorded with TPPI, which has not been tried with data of this vendor; check the shifts of the \
-                         indirect dimension."
+                        "recorded with TPPI, which has not been tried with data of this vendor; check the shifts of the indirect dimension"
                             .into(),
                     );
                     (Encoding2D::Tppi, Change::None)
@@ -343,7 +393,9 @@ impl Measurement {
                     if let [.., last] = self.coefficients()[..]
                         && last < 0.0
                     {
-                        remarks.push("The indirect axis may be mirrored: the file states an unusual sense of rotation.".into());
+                        remarks.push(
+                            "the indirect axis may be mirrored: the file states an unusual sense of rotation".into(),
+                        );
                     }
                     (Encoding2D::Qf, Change::None)
                 }
@@ -363,13 +415,43 @@ impl Measurement {
         let gradient = experiment.pulse_sequence.as_deref().is_some_and(|s| s.starts_with('g'));
         if gradient && matches!(experiment.kind, ExperimentKind::Hsqc | ExperimentKind::HsqcTocsy) {
             remarks.push(
-                "The file does not say how the indirect dimension was recorded; echo/antiecho is assumed because the \
-                 sequence selects by gradients."
+                "the file does not say how the indirect dimension was recorded; echo/antiecho is assumed because the sequence selects by gradients"
                     .into(),
             );
             return (Encoding2D::EchoAntiecho, Change::SwapPairs);
         }
         (Encoding2D::States, Change::NegateSecond)
+    }
+
+    fn load_beginning(&self, source: &dyn Source, remarks: &mut Vec<String>) -> Result<Rows> {
+        let path = &self.fid_path;
+        let bytes = source.read(path)?;
+        let data = bytes.get(FILE_HEAD + self.block_heads.saturating_mul(BLOCK_HEAD)..).unwrap_or(&[]);
+        let width = usize::try_from(self.head.element_bytes).unwrap_or(4);
+        let promised = usize::try_from(self.head.numbers).unwrap_or(0) / 2;
+        let points = (data.len() / width.max(1) / 2).min(promised);
+        if points < 16 {
+            return Err(Error::truncated(
+                path,
+                (FILE_HEAD as u64).saturating_add(self.head.block_bytes as u64),
+                bytes.len() as u64,
+            ));
+        }
+        check_points(source, path, &[points, 2])?;
+        remarks.push(format!(
+            "the FID ends after {points} of {promised} points: the measurement was stopped early or the file is incomplete"
+        ));
+        let mut rows = Rows { points, count: 0, re: Vec::new(), im: Vec::new() };
+        self.decode(data, 1.0, &mut rows);
+        Ok(rows)
+    }
+
+    fn decode(&self, trace: &[u8], factor: f64, rows: &mut Rows) {
+        match self.element {
+            Element::I16 => rows.push(i16s(trace, Endian::Big).map(f64::from), factor),
+            Element::I32 => rows.push(i32s(trace, Endian::Big).map(f64::from), factor),
+            Element::F32 => rows.push(f32s(trace, Endian::Big).map(f64::from), factor),
+        }
     }
 
     fn coefficients(&self) -> Vec<f64> {
@@ -389,8 +471,13 @@ impl Measurement {
         let length = usize::try_from(source.size(path).unwrap_or(0)).unwrap_or(usize::MAX);
         let blocks_present = length.saturating_sub(FILE_HEAD) / block_bytes.max(1);
         let present = wanted.iter().take_while(|&&row| row / traces.max(1) < blocks_present).count();
+        // A single FID that breaks off is still worth looking at.
+        if let ([0], true) = (wanted, present == 0) {
+            return self.load_beginning(source, remarks);
+        }
         if present == 0 {
-            let expected = (FILE_HEAD + block_bytes.saturating_mul(wanted.first().map_or(1, |r| r / traces.max(1) + 1))) as u64;
+            let expected =
+                (FILE_HEAD + block_bytes.saturating_mul(wanted.first().map_or(1, |r| r / traces.max(1) + 1))) as u64;
             return Err(Error::truncated(path, expected, length as u64));
         }
         check_points(source, path, &[present, numbers])?;
@@ -412,61 +499,28 @@ impl Measurement {
             let start = self.block_heads * BLOCK_HEAD + (row % traces) * trace_bytes;
             let Some(trace) = data.get(start..start + trace_bytes) else { break };
             let factor = head.map_or(1.0, |h| f64::from(i32::from(h.scale.clamp(0, 30))).exp2());
-            match self.element {
-                Element::I16 => push_row(&mut rows, i16s(trace, Endian::Big).map(f64::from), factor),
-                Element::I32 => push_row(&mut rows, i32s(trace, Endian::Big).map(f64::from), factor),
-                Element::F32 => push_row(&mut rows, f32s(trace, Endian::Big).map(f64::from), factor),
-            }
+            self.decode(trace, factor, &mut rows);
             counts.push(head.map_or(0, |h| h.scans));
         }
         if rows.count == 0 {
-            return Err(Error::new(ErrorKind::Truncated, path, "the file was created but contains no measured data yet"));
+            return Err(Error::new(
+                ErrorKind::Truncated,
+                path,
+                "the file was created but contains no measured data yet",
+            ));
         }
         if rows.count < wanted.len() {
             remarks.push(format!(
-                "Only {} of {} planned rows are in the file; the measurement was stopped early or the file was cut off.",
+                "{} of {} planned rows are in the file: the measurement was stopped early or the file is incomplete",
                 rows.count,
                 wanted.len()
             ));
         }
         if dimensions == 2 {
-            same_scans(&mut rows, &counts, remarks);
-        }
-        if rows.re.iter().chain(&rows.im).any(|v| !v.is_finite()) {
-            for v in rows.re.iter_mut().chain(&mut rows.im).filter(|v| !v.is_finite()) {
-                *v = 0.0;
-            }
-            remarks.push("Some values in the file are not numbers and were set to zero.".into());
+            rows.same_scans(&counts, remarks);
         }
         Ok(rows)
     }
-}
-
-/// Appends a row of alternating real and imaginary numbers. The receiver of these spectrometers counts the sense of rotation
-/// the other way round than [`Block`] defines it, hence the sign.
-fn push_row(rows: &mut Rows, mut values: impl Iterator<Item = f64>, factor: f64) {
-    for _ in 0..rows.points {
-        let (Some(re), Some(im)) = (values.next(), values.next()) else { break };
-        rows.re.push(re * factor);
-        rows.im.push(-im * factor);
-    }
-    rows.count += 1;
-}
-
-/// The file holds sums over the scans. If a measurement was stopped, the last rows have fewer of them.
-fn same_scans(rows: &mut Rows, counts: &[i32], remarks: &mut Vec<String>) {
-    let most = counts.iter().copied().max().unwrap_or(0);
-    if most <= 0 || counts.iter().all(|&c| c == most || c <= 0) {
-        return;
-    }
-    for (row, &count) in counts.iter().enumerate().filter(|(_, c)| **c > 0 && **c != most) {
-        let factor = f64::from(most) / f64::from(count);
-        let range = row * rows.points..(row + 1) * rows.points;
-        for part in [&mut rows.re, &mut rows.im] {
-            part.get_mut(range.clone()).into_iter().flatten().for_each(|v| *v *= factor);
-        }
-    }
-    remarks.push(format!("Rows with fewer than {most} scans were scaled up to match the others."));
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -493,10 +547,10 @@ enum Change {
 }
 
 impl Change {
-    fn apply(self, re: &mut [f64], im: &mut [f64], points: usize) {
-        for part in [re, im] {
-            for pair in part.chunks_exact_mut(points.max(1).saturating_mul(2)) {
-                let (first, second) = pair.split_at_mut(points);
+    fn apply(self, rows: &mut Rows) {
+        for part in [&mut rows.re, &mut rows.im] {
+            for pair in part.chunks_exact_mut(rows.points.max(1).saturating_mul(2)) {
+                let (first, second) = pair.split_at_mut(rows.points);
                 match self {
                     Self::None => return,
                     Self::NegateSecond => second.iter_mut().for_each(|v| *v = -*v),
@@ -512,9 +566,18 @@ impl Change {
 enum Layout {
     Single,
     /// One spectrum per value of an arrayed parameter.
-    Series { rows: usize, name: String, dept: Option<Vec<f64>> },
+    Series {
+        rows: usize,
+        name: String,
+        dept: Option<Vec<f64>>,
+    },
     /// `increments * inner` rows. If further parameters are arrayed, `variants` many 2D spectra are interleaved.
-    TwoD { increments: usize, phases: usize, variants: usize, phase_first: bool },
+    TwoD {
+        increments: usize,
+        phases: usize,
+        variants: usize,
+        phase_first: bool,
+    },
 }
 
 impl Layout {
@@ -635,12 +698,24 @@ impl Channel {
 }
 
 /// Which channel the indirect dimension of a 2D measurement was recorded on.
+///
+/// `axis` has a letter for each dimension: `p` observe channel, `d` or `1` first decoupler, `2` second one. It may also hold
+/// other units. `refsource1` names the channel directly, but keeps its default in home-made experiments.
 fn indirect_channel(p: &Parameters, kind: ExperimentKind) -> Channel {
-    match p.text("refsource1") {
-        Some("sfrq") => return Channel::Observe,
-        Some("dfrq") => return Channel::Decoupler,
-        Some("dfrq2") => return Channel::Decoupler2,
-        _ => {}
+    let by_axis = match p.text("axis").and_then(|a| a.chars().nth(1)) {
+        Some('p') => Some(Channel::Observe),
+        Some('d' | '1') => Some(Channel::Decoupler),
+        Some('2') => Some(Channel::Decoupler2),
+        _ => None,
+    };
+    let by_source = match p.text("refsource1") {
+        Some("sfrq") => Some(Channel::Observe),
+        Some("dfrq") => Some(Channel::Decoupler),
+        Some("dfrq2") => Some(Channel::Decoupler2),
+        _ => None,
+    };
+    if let Some(channel) = by_axis.or(by_source).filter(|c| c.nucleus(p).is_some()) {
+        return channel;
     }
     // Older software: the reference of the axis lies close to the frequency of its channel.
     let near = |channel: Channel| {
@@ -649,7 +724,11 @@ fn indirect_channel(p: &Parameters, kind: ExperimentKind) -> Channel {
     };
     let kinds = [ExperimentKind::Hsqc, ExperimentKind::Hmqc, ExperimentKind::Hmbc, ExperimentKind::HsqcTocsy];
     if kinds.contains(&kind) {
-        return if near(Channel::Decoupler2) && !near(Channel::Decoupler) { Channel::Decoupler2 } else { Channel::Decoupler };
+        return if near(Channel::Decoupler2) && !near(Channel::Decoupler) {
+            Channel::Decoupler2
+        } else {
+            Channel::Decoupler
+        };
     }
     let homonuclear = [ExperimentKind::Cosy, ExperimentKind::Tocsy, ExperimentKind::Noesy, ExperimentKind::Roesy];
     if homonuclear.contains(&kind) || !near(Channel::Decoupler) { Channel::Observe } else { Channel::Decoupler }
@@ -668,37 +747,80 @@ impl Reference {
         Self::new(p, ["sw", "reffrq", "rfl", "rfp"], Channel::Observe)
     }
 
-    fn indirect(p: &Parameters, experiment: &Experiment) -> Self {
-        Self::new(p, ["sw1", "reffrq1", "rfl1", "rfp1"], indirect_channel(p, experiment.kind))
+    fn indirect(p: &Parameters, kind: ExperimentKind, remarks: &mut Vec<String>) -> Self {
+        let channel = indirect_channel(p, kind);
+        let mut found = Self::new(p, ["sw1", "reffrq1", "rfl1", "rfp1"], channel);
+        if found.centre_ppm.is_none()
+            && let (Some(zero), Some(mhz)) = (Self::zero_from_direct(p, channel), channel.mhz(p))
+        {
+            let scale = if found.nucleus.as_deref() == Some("15N") { ", on the scale of liquid ammonia" } else { "" };
+            remarks.push(format!(
+                "the file states no valid reference for the indirect axis; it was calculated from the direct one{scale}"
+            ));
+            found.mhz = Some(zero);
+            found.centre_ppm = Some((mhz - zero) / zero * 1e6);
+        }
+        found
+    }
+
+    /// The frequency at 0 ppm on another channel, from that of the direct dimension and the ratio of the nuclei.
+    fn zero_from_direct(p: &Parameters, channel: Channel) -> Option<f64> {
+        const AMMONIA: f64 = 0.101_329_118;
+        let direct = Self::direct(p);
+        let proton = proton_mhz(direct.nucleus.as_deref()?, direct.mhz.filter(|_| direct.centre_ppm.is_some())?)?;
+        let nucleus = channel.nucleus(p)?;
+        if nucleus == "15N" { Some(proton * AMMONIA) } else { Some(proton / proton_mhz(&nucleus, 1.0)?) }
     }
 
     /// `rfl` is the distance of a reference line from the right edge of the spectrum in Hz, `rfp` its position on the scale.
-    /// `reffrq` is the frequency at 0 ppm; older software lacks it and divides by the frequency of the channel.
+    /// `reffrq` is the frequency at 0 ppm; older software lacks it and divides by the frequency of the channel. A reference
+    /// far from the frequency of the channel is left over from another experiment.
     fn new(p: &Parameters, [width, frequency, line, position]: [&str; 4], channel: Channel) -> Self {
         let width_hz = p.number(width).filter(|w| *w > 0.0 && *w < 1e9).unwrap_or(0.0);
-        let mhz = p.number(frequency).filter(|f| *f > 0.0).or_else(|| channel.mhz(p));
-        let centre_hz = p.number(line).map(|line| width_hz / 2.0 - line + p.number(position).unwrap_or(0.0));
+        let stated = p.number(frequency).filter(|f| *f > 0.0);
+        let measured = channel.mhz(p);
+        let is_stale = stated.zip(measured).is_some_and(|(a, b)| (a / b - 1.0).abs() > 2e-3);
+        let mhz = stated.filter(|_| !is_stale).or(measured);
+        let line = p.number(line).filter(|_| !is_stale);
+        let centre_hz = line.map(|line| width_hz / 2.0 - line + p.number(position).unwrap_or(0.0));
         let centre_ppm = centre_hz.zip(mhz).map(|(hz, mhz)| hz / mhz).filter(|c| c.is_finite() && width_hz > 0.0);
         Self { nucleus: channel.nucleus(p), width_hz, mhz, centre_ppm }
     }
 
     fn axis(self, size: usize, encoding: Option<Encoding2D>) -> Axis {
-        let known = self.width_hz > 0.0;
-        let rows = encoding.map_or(1, per_increment) as f64;
-        Axis {
-            size,
-            domain: Domain::Time,
-            unit: if known { Unit::Seconds } else { Unit::Points },
-            first: 0.0,
-            step: if known { 1.0 / (self.width_hz * rows) } else { 1.0 },
-            nucleus: self.nucleus,
-            reference_mhz: self.mhz,
-            width_hz: known.then_some(self.width_hz),
-            centre_ppm: self.centre_ppm,
-            group_delay: None,
-            encoding,
-        }
+        // Rows per increment of one over the width.
+        let rows = if matches!(encoding, None | Some(Encoding2D::Qf)) { 1.0 } else { 2.0 };
+        let mut axis = if self.width_hz > 0.0 {
+            Axis::new(size, Domain::Time, Unit::Seconds, 0.0, 1.0 / (self.width_hz * rows))
+        } else {
+            Axis::new(size, Domain::Time, Unit::Points, 0.0, 1.0)
+        };
+        axis.width_hz = (self.width_hz > 0.0).then_some(self.width_hz);
+        axis.nucleus = self.nucleus;
+        axis.reference_mhz = self.mhz;
+        axis.centre_ppm = self.centre_ppm;
+        axis.encoding = encoding;
+        axis
     }
+}
+
+/// `20180330T102352` as ISO 8601.
+fn iso_date(compact: &str) -> Option<String> {
+    let (date, time) = compact.trim().split_once('T')?;
+    let digits = |s: &str, n| s.len() == n && s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(date, 8) || !digits(time, 6) {
+        return None;
+    }
+    let part = |s: &str, from, to| s.get(from..to).map(str::to_owned);
+    Some(format!(
+        "{}-{}-{}T{}:{}:{}",
+        part(date, 0, 4)?,
+        part(date, 4, 6)?,
+        part(date, 6, 8)?,
+        part(time, 0, 2)?,
+        part(time, 2, 4)?,
+        part(time, 4, 6)?
+    ))
 }
 
 /// One entry of `procpar`: numbers or strings, one or many.
