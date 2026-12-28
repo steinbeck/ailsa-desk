@@ -192,3 +192,18 @@ fn the_line_counts_and_not_the_last_digit_of_the_shift() {
     assert!(done.created.is_empty(), "{:?}", done.text);
     assert_eq!(atom(&desk, &two).equivalent, Some("C1".into()));
 }
+
+#[test]
+fn an_ion_without_a_charged_atom_is_not_searched() {
+    let mut desk = desk();
+    run(&mut desk, "sample.set", json!({ "formula": "CH6N+" })).unwrap();
+    let c = add(&mut desk, "C", Some(25.3), &[3]);
+    let n = add(&mut desk, "N", None, &[2, 3]);
+    let why = pose(desk.state()).unlike().expect("something is missing");
+    assert!(why.en.contains("charge") && why.en.contains("+1") && why.de.contains("Ladung"), "{why:?}");
+    run(&mut desk, "atoms.set", json!({ "atom": n, "charge": 1 })).unwrap();
+    assert_eq!(pose(desk.state()).unlike(), None);
+    // One charge too many is as wrong as none.
+    run(&mut desk, "atoms.set", json!({ "atom": c, "charge": 1 })).unwrap();
+    assert!(pose(desk.state()).unlike().unwrap().en.contains("+2"));
+}

@@ -13,6 +13,7 @@ use case_engine::search::{Cancel, Outcome, SearchResult, search_with};
 use case_engine::surge::Surge;
 use common::{LIMITS, Naive, atom, bond, program};
 use std::collections::BTreeSet;
+use std::path::Path;
 
 fn open(element: &str, label: &str, others: &[u8]) -> AtomSpec {
     let most = if element == "N" { vec![0, 1, 2] } else { vec![0, 1] };
@@ -262,4 +263,21 @@ fn a_contradiction_that_rests_on_the_usual_number_names_it() {
     let mut single = neighbours(3);
     single.atoms[3].hybrid = vec![3];
     assert_eq!(run(&lsd, &single).clash, ["rule"]);
+}
+
+/// The check would do, but LSD would list thousands of structures without a single S=O first.
+#[test]
+fn lsd_hears_what_the_double_bonds_of_a_group_lead_to() {
+    let (_, p, ..) = compounds().remove(0);
+    let lsd = Lsd::new(Path::new("lsd"));
+    let mut said = Vec::new();
+    for combination in p.combinations(24).list {
+        let settled = p.with_valences(&combination.valences);
+        let input = lsd.input(&settled, &combination.assignment, 10).unwrap();
+        let about: Vec<String> = input.lines.into_iter().map(|l| l.text).filter(|t| t.starts_with("PROP")).collect();
+        said.push((settled.atoms[2].valence, about));
+    }
+    said.dedup();
+    let prop = |n: u8| vec![format!("PROP 3 {n} L1 +")];
+    assert_eq!(said, [(None, vec![]), (Some(4), prop(1)), (Some(6), prop(2))]);
 }
