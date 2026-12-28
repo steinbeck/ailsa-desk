@@ -29,8 +29,8 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Judge**: ranking by predicted 13C shifts with the deviation of each atom, comparison side by side with the correlations that speak
   for one structure and against another, what many candidates have in common and which measurement would divide them, candidates
   favoured or rejected with a reason, what follows if a correlation is read differently, whether the first candidate stays first if one or
-  two couplings reach further, which entries contradict each other, why a structure of your own, typed or drawn, is excluded, a list of what
-  a result rests on.
+  two couplings reach further, which entries contradict each other, what would be left without an assumption, why a structure of
+  your own, typed or drawn, is excluded, a list of what a result rests on.
 - **Work with an AI, if you want**: Claude Code with your own account, the Claude API, local models or other services. It works with the
   same commands as you, you see each step, can pause it, ask it, correct it and take over. Nothing is sent before you agree in the project;
   titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside

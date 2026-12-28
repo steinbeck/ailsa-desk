@@ -638,8 +638,8 @@
    "title": "Assumptions are visible",
    "behaviour": "What is concluded from a shift alone (199.95 ppm is a C=O) is asked for and kept as an entry of its own, and the app can show what the result would be without it.",
    "check": "On the example: 45 structures without, 10 with this entry.",
-   "passes": true,
-   "evidence": "crates/desk-app/tests/conditions.rs (45 structures without the C=O bond, 10 with it), crates/desk-app/tests/compare.rs (bond and sp2 oxygen counted as one assumption); asked for by the question about 199.95 ppm and shown among the doubts, operated with ui/dev/check-insight.mjs on 2026-12-28 (191 structures with it, 1133 without), light and dark, English and German"
+   "passes": false,
+   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/conditions.rs (45 structures without the C=O bond, 10 with it), crates/desk-app/tests/compare.rs (bond and sp2 oxygen counted as one assumption); asked for by the question about 199.95 ppm and shown among the doubts, operated with ui/dev/check-insight.mjs on 2026-12-28 (191 structures with it, 1133 without), light and dark, English and German"
   },
   {
    "id": "solve-31",
