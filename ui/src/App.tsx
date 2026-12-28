@@ -12,6 +12,7 @@ import { goTo, useStage, type View } from "./core/stage";
 import { said, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
 import { Guide } from "./panels/Guide";
+import { Hints } from "./panels/Hints";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
@@ -21,6 +22,7 @@ import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
+import { FormulaDialog } from "./workbench/FormulaDialog";
 
 export function App() {
   const t = useT();
@@ -39,6 +41,7 @@ export function App() {
     <>
       {status === "none" ? <Start /> : <Workplace />}
       <ActionSearch />
+      <FormulaDialog />
     </>
   );
 }
@@ -62,6 +65,7 @@ function Workplace() {
       <TopBar />
       <aside className="side">
         <AtomsPanel />
+        <Hints />
       </aside>
       <main className="stage">
         <Tabs className="views" selectedKey={view} onSelectionChange={key => goTo(key as View)}>

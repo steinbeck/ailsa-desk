@@ -9,6 +9,7 @@ import { useProject } from "../core/project";
 import { goTo, useStage } from "../core/stage";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, tr } from "../i18n";
+import { askFormula } from "../workbench/FormulaDialog";
 import {
   type Arrangement,
   arrange,
@@ -135,9 +136,17 @@ const others: Action[] = [
       if (s) return attempt(run("spectrum.auto_phase", { spectrum: s.id }));
     },
   },
+  {
+    id: "formula.from_mass",
+    group: "case",
+    name: () => tr("mass.title"),
+    also: ["HRMS", "exact mass", "exakte Masse", "elemental composition", "Summenformel"],
+    act: () => askFormula(null),
+  },
   panel("signals", ["peak list", "Peakliste"]),
   panel("integrals", ["integral list", "Integralliste", "multiplet"]),
   panel("process", [".ph", "phase", "window function", "baseline", "abs", "em", "ft", "efp", "Fensterfunktion"]),
+  panel("scans", ["scan", "retention time", "MS2", "Retentionszeit"]),
   panel("about", ["experiment type", "Experimenttyp", "resolution", "Auflösung", "pulse program"]),
   arrangement("beside", ["tile"]),
   arrangement("over", ["overlay", "superimpose", ".md", "überlagern"]),

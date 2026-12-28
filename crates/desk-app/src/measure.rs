@@ -289,8 +289,14 @@ fn check_position(spectrum: &Spectrum, loaded: &Loaded, at: &[f64]) -> Result<()
     )))
 }
 
-fn shown(at: &[f64]) -> String {
-    at.iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" / ")
+/// As many digits as the instrument means: four for m/z, none for wavenumbers.
+fn shown(at: &[f64], spectrum: &Spectrum) -> String {
+    let digits = match spectrum.axes.first().map(|a| a.unit.as_str()) {
+        Some("m/z") => 4,
+        Some("1/cm") => 0,
+        _ => 2,
+    };
+    at.iter().map(|v| format!("{v:.digits$}")).collect::<Vec<_>>().join(" / ")
 }
 
 pub fn add(
@@ -319,7 +325,7 @@ pub fn add(
             });
             if let Some(known) = known {
                 return Err(Refusal::invalid(text!(
-                    "There is already a peak at {}.", "Bei {} gibt es schon ein Signal."; shown(&known.at)
+                    "There is already a peak at {}.", "Bei {} gibt es schon ein Signal."; shown(&known.at, &spectrum)
                 )));
             }
             let peak = Peak {
@@ -336,7 +342,7 @@ pub fn add(
             let created = vec![peak.id.clone()];
             tx.put(peak);
             Ok(Done::with(
-                text!("Added a peak at {} in {}", "Signal bei {} in {} gesetzt"; shown(&place), spectrum.label),
+                text!("Added a peak at {} in {}", "Signal bei {} in {} gesetzt"; shown(&place, &spectrum), spectrum.label),
                 created,
             ))
         })
@@ -348,14 +354,14 @@ pub fn move_to(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id, at: 
     let mut peak = state.get::<Peak>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
     let (spectrum, loaded) = app.loaded(&peak.spectrum)?;
     check_position(&spectrum, &loaded, at)?;
-    let from = shown(&peak.at);
+    let from = shown(&peak.at, &spectrum);
     peak.at = at.to_vec();
     peak.height = height_at(&loaded.data, at);
     peak.snr = Some(loaded.noise.ratio(peak.height));
     peak.origin = Origin::of(actor);
     app.change(|desk| {
         desk.record(actor, Command::PeaksMove { peak: id.clone(), at: at.to_vec() }, why, |tx| {
-            let to = shown(&peak.at);
+            let to = shown(&peak.at, &spectrum);
             tx.put(peak);
             Ok(Done::new(text!("Moved a peak from {} to {}", "Signal von {} nach {} verschoben"; from, to)))
         })

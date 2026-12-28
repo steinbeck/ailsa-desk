@@ -7,6 +7,7 @@ import { useProject } from "../core/project";
 import type { Peak } from "../generated/Peak";
 import type { PeakRole } from "../generated/PeakRole";
 import { useT } from "../i18n";
+import { askFormula } from "../workbench/FormulaDialog";
 import { askHere } from "./ask";
 import { chosenIn, closeMenu, useMarking } from "./marking";
 
@@ -25,11 +26,18 @@ export function SignalMenu() {
   // A click on one of several chosen signals is about all of them.
   const chosen = chosenIn(first.spectrum).peaks;
   const ids = chosen.includes(first.id) ? chosen : [...menu.ids];
+  const shown = entities.get(first.spectrum);
+  const nmr = shown?.type !== "spectrum" || shown.axes[0]?.unit === "ppm";
+  const mass = shown?.type === "spectrum" && shown.axes[0]?.unit === "m/z";
   const act = (key: string) => {
     closeMenu();
+    if (key === "formula") {
+      askFormula(first.at[0] ?? null);
+      return;
+    }
     if (key === "remove") void attempt(run("peaks.remove", { peaks: ids }));
     else if (key === "assign" || key === "reference") {
-      const spectrum = entities.get(first.spectrum);
+      const spectrum = shown;
       const plot =
         spectrum?.type === "spectrum"
           ? document.querySelector(`.plot-frame[aria-label="${CSS.escape(spectrum.label)}"] .plot-area`)
@@ -58,13 +66,22 @@ export function SignalMenu() {
             </MenuItem>
           ))}
           <Separator className="menu-line" />
-          <MenuItem id="assign" className="menu-item">
-            {t("signals.assign")}
-          </MenuItem>
-          <MenuItem id="reference" className="menu-item">
-            {t("signals.reference")}
-          </MenuItem>
-          <Separator className="menu-line" />
+          {nmr ? (
+            <MenuItem id="assign" className="menu-item">
+              {t("signals.assign")}
+            </MenuItem>
+          ) : null}
+          {nmr ? (
+            <MenuItem id="reference" className="menu-item">
+              {t("signals.reference")}
+            </MenuItem>
+          ) : null}
+          {mass ? (
+            <MenuItem id="formula" className="menu-item">
+              {t("mass.menu")}
+            </MenuItem>
+          ) : null}
+          {nmr || mass ? <Separator className="menu-line" /> : null}
           <MenuItem id="remove" className="menu-item">
             {ids.length > 1 ? t("signals.removeMany", { n: ids.length }) : t("signals.remove")}
           </MenuItem>

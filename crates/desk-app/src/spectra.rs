@@ -41,6 +41,20 @@ pub struct Unread {
     pub path: String,
     /// Program or reason.
     pub what: String,
+    /// How to get the data out of that program.
+    #[serde(default)]
+    pub advice: Option<Text>,
+}
+
+impl Unread {
+    fn damaged(path: String, what: String) -> Self {
+        Self { path, what, advice: None }
+    }
+
+    fn written_by(path: String, product: &str) -> Self {
+        let advice = spectro_io::formats::vendor::advice(product).map(|a| Text::new(a.english, a.german));
+        Self { path, what: product.to_owned(), advice }
+    }
 }
 
 /// A source that remembers which files the readers needed. Looking for formats touches every file and does not count.
@@ -224,11 +238,16 @@ struct Incoming {
 
 fn no_spectra(name: &str, report: &ImportReport) -> Refusal {
     let text = if let Some(first) = report.recognised.first() {
-        text!(
-            "“{}” was written by {}. This format is not public, so it cannot be read. Open it there and export it, best as raw data or JCAMP-DX.",
-            "„{}“ stammt aus {}. Dieses Format ist nicht offengelegt und lässt sich deshalb nicht lesen. Bitte dort öffnen und exportieren, am besten als Rohdaten oder JCAMP-DX.";
+        let mut text = text!(
+            "“{}” was written by {}, whose format is not public, so it cannot be read here.",
+            "„{}“ stammt aus {}, dessen Format nicht offengelegt ist; es lässt sich hier nicht lesen.";
             first.path, first.what
-        )
+        );
+        if let Some(advice) = &first.advice {
+            text.en.push_str(&format!(" {}", advice.en));
+            text.de.push_str(&format!(" {}", advice.de));
+        }
+        text
     } else if let Some(first) = report.damaged.first() {
         text!(
             "The spectra in “{}” cannot be read. {}: {}.",
@@ -268,10 +287,10 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
     for find in scan.finds {
         match &find.status {
             FindStatus::Recognised { product } => {
-                report.recognised.push(Unread { path: find.path.clone(), what: product.clone() });
+                report.recognised.push(Unread::written_by(find.path.clone(), product));
             }
             FindStatus::Damaged { error } => {
-                report.damaged.push(Unread { path: error.path.clone(), what: error.message.clone() });
+                report.damaged.push(Unread::damaged(error.path.clone(), error.message.clone()));
             }
             FindStatus::Readable => match groups.iter_mut().find(|(g, _)| *g == find.group) {
                 Some((_, list)) => list.push(find),
@@ -285,6 +304,11 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
             Ok(one) => incoming.push(one),
             Err(problem) => report.damaged.push(problem),
         }
+    }
+    // A file may be looked at in several ways; one line about it is enough.
+    for list in [&mut report.recognised, &mut report.damaged] {
+        let mut seen = BTreeSet::new();
+        list.retain(|u| seen.insert((u.path.clone(), u.what.clone())));
     }
     let name = source.name().to_owned();
     if incoming.is_empty() {
@@ -325,7 +349,9 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 let experiment = first.experiment.clone();
                 let id = tx.new_id(Kind::Spectrum);
                 let kind = kind_of(experiment.kind);
-                let label = free_label(tx, kind_name(kind), &id);
+                // The course of a run over time is no experiment of its own, but should be recognised.
+                let over_time = kind == SpectrumKind::Unknown && one.axes.first().is_some_and(|a| a.unit == "s");
+                let label = free_label(tx, if over_time { "Chromatogram" } else { kind_name(kind) }, &id);
                 let mut versions: Vec<Version> = one
                     .finds
                     .iter()
@@ -368,7 +394,12 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                     tx.put(sample);
                 }
             }
-            Ok(Done::with(text!("Opened “{}”: {} spectra", "„{}“ geöffnet: {} Spektren"; name, count), created))
+            let text = if count == 1 {
+                text!("Opened “{}”: 1 spectrum", "„{}“ geöffnet: 1 Spektrum"; name)
+            } else {
+                text!("Opened “{}”: {} spectra", "„{}“ geöffnet: {} Spektren"; name, count)
+            };
+            Ok(Done::with(text, created))
         })
     })
 }
@@ -385,14 +416,12 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
             Ok(_) => remarks.push(format!("{}: the data do not fit their axes", find.part)),
             Err(e) => {
                 remarks.push(format!("{}: {}", find.part, e.message));
-                problem = Some(Unread { path: e.path, what: e.message });
+                problem = Some(Unread::damaged(e.path, e.message));
             }
         }
     }
     let Some((_, first)) = read.first() else {
-        return Err(
-            problem.unwrap_or_else(|| Unread { path: String::new(), what: "the data do not fit their axes".into() })
-        );
+        return Err(problem.unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes".into())));
     };
     remarks.extend(first.remarks.iter().cloned());
     let mut own = None;
