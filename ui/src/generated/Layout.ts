@@ -3,4 +3,8 @@
 /**
  * Where the parts of the window are. Widths in CSS pixels.
  */
-export type Layout = { left: number, right: number, left_open: boolean, right_open: boolean, };
+export type Layout = { left: number, right: number, left_open: boolean, right_open: boolean, 
+/**
+ * The record below the candidates; folded, it shows its last line.
+ */
+record_open: boolean, };

@@ -22,6 +22,8 @@ export interface TourStep {
   /** View and side column it needs. */
   view?: View;
   side?: Side;
+  /** The question of the guide it stands for, by the beginning of its key; its buttons then belong to the step. */
+  asks?: string;
   /** What to point at now: a selector, or nothing. */
   target: () => string | null;
   done: () => boolean;
@@ -100,6 +102,7 @@ export const STEPS: readonly TourStep[] = [
   },
   {
     name: "pick",
+    asks: "pick",
     view: "spectra",
     target: () => guide,
     done: () => carbonPeaks().length > 0,
@@ -110,6 +113,7 @@ export const STEPS: readonly TourStep[] = [
   },
   {
     name: "impurity",
+    asks: "surplus",
     view: "spectra",
     target: () => guide,
     done: () => carbonPeaks().length > 0 && carbonPeaks().filter(p => p.role === "signal").length === 14,
@@ -120,6 +124,7 @@ export const STEPS: readonly TourStep[] = [
   },
   {
     name: "atoms",
+    asks: "atoms",
     side: "left",
     target: () => guide,
     done: () => atoms().length >= 16,
@@ -127,6 +132,7 @@ export const STEPS: readonly TourStep[] = [
   },
   {
     name: "cosy",
+    asks: "links cosy",
     target: () => guide,
     done: () => linksOf("cosy").length > 0,
     values: () => ({ n: linksOf("cosy").length, held: linksOf("cosy").filter(l => l.status === "held").length }),
@@ -134,6 +140,7 @@ export const STEPS: readonly TourStep[] = [
   },
   {
     name: "hmbc",
+    asks: "links hmbc",
     side: "right",
     target: () => (linksOf("hmbc").length > 0 ? ".remains-number" : guide),
     done: () => linksOf("hmbc").length > 0 && found() !== null,
@@ -142,6 +149,7 @@ export const STEPS: readonly TourStep[] = [
   },
   {
     name: "carbonyl",
+    asks: "carbonyl",
     target: () => guide,
     done: () => bonded(at(199.95), oxygen(0)) && found() !== null,
     values: n,

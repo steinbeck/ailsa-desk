@@ -43,9 +43,8 @@ import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
-
+import { useTouring } from "./tour/state";
 import { Tour } from "./tour/Tour";
-
 import { FormulaDialog } from "./workbench/FormulaDialog";
 
 export function App() {
@@ -205,6 +204,7 @@ function TopBar() {
   const { text: notice, news } = useNotice();
   const canUndo = useProject(s => s.undo);
   const canRedo = useProject(s => s.redo);
+  const touring = useTouring() !== null;
   return (
     <div className="bar">
       <Button
@@ -227,7 +227,8 @@ function TopBar() {
       >
         <Icon name="redo" />
       </Button>
-      <GuideOrAi guide={<Guide goTo={goTo} />} />
+      {/* The tour leads by itself; two voices at once would only confuse. */}
+      <GuideOrAi guide={touring ? <span className="guide" /> : <Guide />} />
       <AiButton />
       <SaveState />
       <span className="bar-end">

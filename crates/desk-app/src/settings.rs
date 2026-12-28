@@ -84,11 +84,13 @@ pub struct Layout {
     pub right: u32,
     pub left_open: bool,
     pub right_open: bool,
+    /// The record below the candidates; folded, it shows its last line.
+    pub record_open: bool,
 }
 
 impl Default for Layout {
     fn default() -> Self {
-        Self { left: 240, right: 272, left_open: true, right_open: true }
+        Self { left: 240, right: 272, left_open: true, right_open: true, record_open: true }
     }
 }
 
