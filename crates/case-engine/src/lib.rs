@@ -1,8 +1,13 @@
 //! Structure generators behind one interface.
 
 pub mod check;
+pub mod engine;
 pub mod formula;
 pub mod graph;
+pub mod insight;
 pub mod lsd;
 pub mod problem;
+mod process;
+pub mod rings;
 pub mod search;
+pub mod surge;
