@@ -1,0 +1,123 @@
+//! What a run does with the user: pausing, asking, taking over, news. Shown with one provider; it is the same for all.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use desk_ai::{RunEvent, StopCause};
+use desk_ai_check::service::{Options, Reply, Service};
+use desk_ai_check::stage::{Stage, claude_api, plan};
+use desk_core::model::AiState;
+use std::time::Duration;
+
+const LONG: Duration = Duration::from_secs(20);
+
+fn state() -> Reply {
+    Reply::Calls(vec![("project_state", "{}".into())])
+}
+
+#[test]
+fn a_pause_holds_the_next_tool_and_nothing_is_lost() {
+    let service = Service::start(Options::default(), [
+        Reply::Calls(vec![("engine_run", r#"{"ms":300}"#.into())]),
+        state(),
+        Reply::Text("Done."),
+    ]);
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    stage.wait_until("the engine", |e| e.iter().any(|e| matches!(e, RunEvent::CallProgress { .. })));
+    run.pause();
+    assert_eq!(run.state(), AiState::Paused);
+    std::thread::sleep(Duration::from_millis(700));
+    assert_eq!(stage.bench.names(), ["engine.run"], "what runs is finished, the next step waits");
+    assert_eq!(service.asked().len(), 1, "no request while paused");
+    run.go_on();
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    assert_eq!(stage.bench.names(), ["engine.run", "project.state"]);
+    assert_eq!(stage.states(), [AiState::Running, AiState::Paused, AiState::Running, AiState::Finished]);
+}
+
+#[test]
+fn a_question_waits_for_the_answer() {
+    let ask = Reply::Calls(vec![("ask_user", r#"{"question":"Is it from a plant?"}"#.into())]);
+    let service = Service::start(Options::default(), [ask]);
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    stage.wait_for_state(&AiState::Asking { question: "Is it from a plant?".into() });
+    run.say("From sage.");
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    assert!(service.asked()[1].raw.contains("The user answers: From sage."));
+    assert!(stage.transcript().contains("\"line\":\"answer\",\"text\":\"From sage.\""));
+
+    // A reviewer has nobody to ask.
+    let service = Service::start(Options::default(), []);
+    let mut silent = plan("claude-opus-5-6");
+    silent.may_ask = false;
+    Stage::default().play(claude_api(&service.address), silent);
+    assert!(!service.asked()[0].raw.contains("ask_user"));
+}
+
+#[test]
+fn a_message_and_the_news_reach_the_model_with_the_next_result() {
+    let service = Service::start(Options::default(), [
+        Reply::Calls(vec![("engine_run", r#"{"ms":300}"#.into())]),
+        Reply::Text("I see."),
+    ]);
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    stage.wait_until("the engine", |e| e.iter().any(|e| matches!(e, RunEvent::CallProgress { .. })));
+    run.say("Mind the ring strain.");
+    *stage.news.lock().unwrap() = Some("Link 0.93/163.11 is now held back.".into());
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    service.audit().unwrap();
+    let last = service.asked()[1].body["messages"][2]["content"].clone();
+    assert!(last[0]["content"][0]["text"].as_str().unwrap().ends_with("Link 0.93/163.11 is now held back."));
+    assert!(last[1]["text"].as_str().unwrap().ends_with("Mind the ring strain."));
+    assert!(stage.events.lock().unwrap().contains(&RunEvent::Delivered { text: "Mind the ring strain.".into() }));
+}
+
+#[test]
+fn taking_over_and_handing_back_starts_another_turn_if_the_model_had_finished() {
+    let service = Service::start(Options::default(), [
+        Reply::Slow { pieces: 10, pause: Duration::from_millis(30) },
+        state(),
+        Reply::Text("Now I agree."),
+    ]);
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    stage.wait_until("text", |e| e.iter().any(|e| matches!(e, RunEvent::Text { .. })));
+    run.take_over();
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!((run.state(), run.ended()), (AiState::TakenOver, None), "the model is done, the run is not");
+    *stage.news.lock().unwrap() = Some("C-9 is now CH.".into());
+    run.hand_back(Some("Please check C-9.".into()));
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    let said = service.asked()[1].body["messages"][2]["content"][0]["text"].as_str().unwrap().to_owned();
+    for part in ["hands it back", "C-9 is now CH.", "Please check C-9."] {
+        assert!(said.contains(part), "{part} is missing in: {said}");
+    }
+    assert_eq!(stage.states(), [AiState::Running, AiState::TakenOver, AiState::Running, AiState::Finished]);
+}
+
+#[test]
+fn stopping_stops_the_tool_under_way() {
+    let service = Service::start(Options::default(), [Reply::Calls(vec![("engine_run", r#"{"ms":60000}"#.into())])]);
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    stage.wait_until("the engine", |e| e.iter().any(|e| matches!(e, RunEvent::CallProgress { .. })));
+    run.stop();
+    assert_eq!(run.wait(Duration::from_secs(3)), Some(StopCause::Stopped));
+    let transcript = stage.transcript();
+    assert!(transcript.contains("\"text\":\"Stopped.\""), "the tool noticed: {transcript}");
+}
+
+#[test]
+fn raising_a_limit_lets_a_paused_run_go_on() {
+    let service = Service::start(Options::default(), [state(), state()]);
+    let stage = Stage::default();
+    let mut tight = plan("claude-opus-5-6");
+    tight.limit_tokens = Some(10);
+    let run = stage.start(claude_api(&service.address), tight);
+    run.pause();
+    run.set_limits(None, None);
+    run.go_on();
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+}

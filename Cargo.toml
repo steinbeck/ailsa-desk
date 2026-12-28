@@ -28,6 +28,9 @@ sha2 = "0.11"
 zstd = "0.14"
 rusqlite = { version = "0.44", features = ["bundled"] }
 proptest = "1"
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "net"] }
+tempfile = "3"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
