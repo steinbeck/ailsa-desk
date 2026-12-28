@@ -12,6 +12,20 @@
   stroke-linecap: round;
   pointer-events: none;
 }
+/* Not in every structure: dashed, like everything that is not certain. */
+.bonds [data-open] path {
+  stroke: var(--ink-soft);
+  stroke-dasharray: 3 2.8;
+  stroke-linecap: butt;
+}
+/* Bonds the structures beside it do not have. */
+.bonds-marked {
+  fill: none;
+  stroke: var(--shallow);
+  stroke-width: 9;
+  stroke-linecap: round;
+  pointer-events: none;
+}
 .atom-names {
   fill: var(--ink);
   font-size: 12.5px;

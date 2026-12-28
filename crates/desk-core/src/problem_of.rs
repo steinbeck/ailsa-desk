@@ -41,7 +41,8 @@ impl Posed {
     }
 }
 
-fn number(h: Hybrid) -> u8 {
+/// Hybridisation as engines count it: 1 for sp, 2 for sp2, 3 for sp3.
+pub fn number(h: Hybrid) -> u8 {
     match h {
         Hybrid::Sp => 1,
         Hybrid::Sp2 => 2,

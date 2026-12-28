@@ -14,6 +14,7 @@ import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import type { Conclusion } from "../generated/Conclusion";
 import { ppm, said, useT } from "../i18n";
+import { JudgeMark } from "../insight/JudgeLine";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
 import { ConclusionNow, useConclusion } from "./Conclude";
@@ -146,7 +147,8 @@ function Candidates() {
       <ol>
         {list.items.map((candidate, i) => (
           <CandidateItem
-            key={candidate.key}
+            // Tautomers are candidates of their own, but can share an InChIKey.
+            key={`${candidate.key} ${candidate.smiles}`}
             candidate={candidate}
             place={i + 1}
             usual={list.usual_outside ?? 0}
@@ -202,6 +204,7 @@ function CandidateItem({
             {t("candidates.outside", { n: candidate.outside, m: candidate.compared })}
           </p>
         ) : null}
+        <JudgeMark candidate={candidate.key} />
         {candidate.tied ? <p className="attention">{t("candidates.tied")}</p> : null}
       </div>
       <Structure candidate={candidate} label={t("candidates.name", { n: place, smiles: candidate.smiles })} />

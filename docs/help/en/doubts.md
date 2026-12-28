@@ -2,7 +2,7 @@
 title: Doubts
 order: 7
 places: doubts
-words: objection, caution, what if, why nothing fits, contradiction, wrong structure, proof, confidence, stability, long-range, four bonds, robust
+words: objection, caution, what if, why nothing fits, contradiction, wrong structure, proof, confidence, stability, long-range, four bonds, robust, assumption, Bredt, bridgehead
 ---
 This view asks the questions a careful reviewer would ask. It gives no percentages, because a percentage only distributes certainty among the structures in the list. If the right one is missing, that number is worthless.
 
@@ -22,6 +22,12 @@ Any single HMBC correlation may be a rare coupling over four bonds, and nobody c
 - whether the same candidate stays first. If it does, the result does not hang on a single correlation.
 
 If another one comes first, you see which correlation would have to be the long one. Look at that signal. Both searches stay in the record.
+
+## What is assumed
+
+Some things no correlation says: that 199.95 ppm is a C=O, that there is no ring of three atoms, that no double bond sits at a bridgehead. The last one holds from the start. **Count without each** shows how many structures would be left if one of them did not hold. If the number grows a lot, the result rests on it; then make sure of it.
+
+A C=O consists of two entries, the bond and an oxygen that is sp2. Both numbers are given: without the bond, and without both.
 
 ## What if?
 

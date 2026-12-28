@@ -3,7 +3,19 @@ import { useMemo } from "react";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Candidate } from "../generated/Candidate";
 import { ppm } from "../i18n";
-import { Beside, BOND, Bonds, type Drawing, draw, marked, Names, neighbours, type Point, viewBox } from "./draw";
+import {
+  Beside,
+  BOND,
+  Bonds,
+  type Drawing,
+  draw,
+  marked,
+  Names,
+  neighbours,
+  type Point,
+  Underlaid,
+  viewBox,
+} from "./draw";
 
 function drawn({ atoms, bonds }: Candidate): Drawing {
   const lengths = bonds.map(b => {
@@ -31,6 +43,8 @@ export function Structure({
   lit: litHere,
   ringed,
   onAtom,
+  underlaid,
+  open,
 }: {
   candidate: Candidate;
   label: string;
@@ -41,6 +55,9 @@ export function Structure({
   lit?: ReadonlySet<number> | undefined;
   ringed?: ReadonlySet<number>;
   onAtom?: (position: number | null) => void;
+  /** Bonds to underlay, and bonds drawn as uncertain, as `a-b` with the positions of the candidate. */
+  underlaid?: ReadonlySet<string> | undefined;
+  open?: ReadonlySet<string> | undefined;
 }) {
   const drawing = useMemo(() => drawn(candidate), [candidate]);
   const lit = useLit();
@@ -78,7 +95,8 @@ export function Structure({
           </g>
         );
       })}
-      <Bonds drawing={drawing} />
+      {underlaid && underlaid.size > 0 ? <Underlaid drawing={drawing} bonds={underlaid} /> : null}
+      <Bonds drawing={drawing} open={open} />
       <Names drawing={drawing} />
       {deviations ? (
         <Beside

@@ -8,6 +8,7 @@ import type { Conditions } from "../generated/Conditions";
 import type { Effect } from "../generated/Effect";
 import type { Named } from "../generated/Named";
 import type { SearchSettings } from "../generated/SearchSettings";
+import type { Together } from "../generated/Together";
 import { type Key, useT } from "../i18n";
 import { type Drawn, NOTHING } from "../molecule/edits";
 
@@ -17,6 +18,8 @@ interface ConditionsState {
   now: Effect | null;
   /** What would be left without each of them. */
   without: ReadonlyMap<string, Effect>;
+  /** For bonds: what would be left if what was settled along with them were open again as well. */
+  together: ReadonlyMap<string, Together>;
   counting: boolean;
 }
 
@@ -25,6 +28,7 @@ export const useConditions = create<ConditionsState>(() => ({
   settings: null,
   now: null,
   without: new Map(),
+  together: new Map(),
   counting: false,
 }));
 
@@ -75,11 +79,16 @@ export function useCounting(): void {
       request<Conditions>("conditions").then(
         ({ now, items }) => {
           if (current) {
-            useConditions.setState({ now, without: new Map(items.map(i => [i.id, i.without])), counting: false });
+            useConditions.setState({
+              now,
+              without: new Map(items.map(i => [i.id, i.without])),
+              together: new Map(items.flatMap(i => (i.together ? [[i.id, i.together] as const] : []))),
+              counting: false,
+            });
           }
         },
         () => {
-          if (current) useConditions.setState({ now: null, without: new Map(), counting: false });
+          if (current) useConditions.setState({ now: null, without: new Map(), together: new Map(), counting: false });
         },
       );
     }, 150);
