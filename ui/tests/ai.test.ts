@@ -258,6 +258,10 @@ test("settings are told in words, with names in place of ids", () => {
   applyLanguage("de");
   expect(said({ text: "used", status: "used" })).toEqual(["Text: used", "Status: verwendet"]);
   applyLanguage("en");
+  expect(said({ tolerance_indirect: 0, tolerance_proton: 0.005 })).toEqual([
+    "Tolerance, indirect axis: by the resolution",
+    "Tolerance, proton axis: 0.005",
+  ]);
   expect(said({ snap: false, atoms: [] })).toEqual(["At the nearest maximum: no", "Atoms: none"]);
 });
 

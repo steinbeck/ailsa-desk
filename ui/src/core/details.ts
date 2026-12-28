@@ -49,7 +49,7 @@ export const SILENT = new Set([
 ]);
 /** Fields with words of the program in them; everywhere else a word is somebody's own text. */
 const CODED = new Set(["kind", "status", "role", "mode", "verdict", "count"]);
-const SHIFTS = new Set(["at", "from", "to", "shift", "proton_shifts", "tolerance_indirect", "tolerance_proton"]);
+const SHIFTS = new Set(["at", "from", "to", "shift", "proton_shifts"]);
 
 const has = (key: string): key is Key => key in texts;
 const fieldName = (field: string): string => (has(`field.${field}`) ? tr(`field.${field}` as Key) : field);
@@ -61,6 +61,8 @@ const number = (value: number): string =>
 function valueSaid(field: string, value: unknown, entities: Entities): string | null {
   if (value === null || value === undefined) return tr("detail.none");
   if (typeof value === "boolean") return tr(value ? "detail.yes" : "detail.no");
+  // Zero stands for the tolerance that follows from the resolution of the spectrum.
+  if (value === 0 && field.startsWith("tolerance_")) return tr("detail.usual");
   if (typeof value === "number") return SHIFTS.has(field) ? ppm(value) : number(value);
   if (typeof value === "string") {
     if (CODED.has(field) && has(`value.${value}`)) return tr(`value.${value}` as Key);

@@ -114,6 +114,7 @@ export const stepTexts = define({
   "detail.more": { en: "and {n} more", de: "und {n} weitere" },
   "detail.turned": { en: "{before} → {after}", de: "{before} → {after}" },
   "detail.none": { en: "none", de: "nichts" },
+  "detail.usual": { en: "by the resolution", de: "nach der Auflösung" },
   "detail.or": { en: "or", de: "oder" },
   "detail.yes": { en: "yes", de: "ja" },
   "detail.no": { en: "no", de: "nein" },
