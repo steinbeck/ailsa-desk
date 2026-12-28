@@ -24,3 +24,6 @@ nmrshiftdb2 (https://nmrshiftdb.nmr.uni-koeln.de, nmrshiftdb2 open content licen
 (https://doi.org/10.5281/zenodo.17296666, CC BY 4.0); shiftpred's LICENSES.md has the details.
 
 The licences of all third-party software in the runtime are in its THIRD-PARTY-LICENSES.txt.
+
+ailsa_desk_chem/usual.json holds statistics (quantiles of deviations and numbers of cases, no spectra and no
+structures) that were computed from measured spectra of nmrshiftdb2, see "source" in the file.

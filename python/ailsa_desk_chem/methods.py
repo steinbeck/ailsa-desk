@@ -15,6 +15,7 @@ from shiftpred.graph import HeavyGraph
 
 from . import c13, lsd, ranking, structures
 from .errors import INVALID_STRUCTURE, RpcError, invalid_params
+from .usual import usual
 
 
 class Call(Protocol):
@@ -101,6 +102,7 @@ def predict_c13(params: dict, call: Call) -> dict:
                     "shift": round(shift, 2),
                     "sigma": round(sigma, 3),
                     "interval90": [round(low, 2), round(high, 2)],
+                    "usual95": usual().atom(atom, status),
                     "status": status,
                 }
             )
@@ -128,7 +130,15 @@ def rank_candidates(params: dict, call: Call) -> dict:
     ranked = ranking.rank(
         candidates, observed, solvent, predictor, _count(params, "details", 100), call.progress
     )
-    return {"ranking": ranked, "rejected": rejected, "solvent": solvent, "model": predictor.info}
+    usual_mae95, usual_outside95 = usual().structure(len(observed))
+    return {
+        "ranking": ranked,
+        "rejected": rejected,
+        "usual_mae95": usual_mae95,
+        "usual_outside95": usual_outside95,
+        "solvent": solvent,
+        "model": predictor.info,
+    }
 
 
 METHODS: dict[str, Callable[[dict, Call], dict]] = {

@@ -124,14 +124,18 @@ says why. A file without a solution section is an error: LSD then refused its in
 `{ "mols": [ … ], "solvent": "CDCl3" }` →
 
 ```jsonc
-{ "predictions": [[{ "atom": 1, "shift": 18.51, "sigma": 0.21, "interval90": [18.0, 19.02], "status": "ok" }, …]],
+{ "predictions": [[{ "atom": 1, "shift": 18.51, "sigma": 0.21, "interval90": [18.0, 19.02],
+                    "usual95": 3.49, "status": "ok" }, …]],
   "solvent": "CDCl3", "model": { "name": "shiftpred", "version": "1.2.0", "tier": "accurate", "sha256": "…" } }
 ```
 
 One list per structure with an entry per carbon. `solvent` may be left out or `null` when it is unknown; otherwise it is
 one of CDCl3, CD3OD, DMSO, C6D6, Acetone, CD3CN, CD2Cl2, Pyr, D2O (common other spellings are accepted). `sigma` is the
-model's own scale. `interval90` is calibrated: about 90 % of the measured shifts in shiftpred's evaluation lay inside.
-`status` says how well the training data cover the atom's environment: `ok`, `low_support` or `unknown_environment`.
+model's own scale. `interval90` is the model's interval for 90 % of the measured shifts; in our own check it held 85.5 % of
+them. Misses come in groups, so a right structure can well have several: use it as an error bar, not as a warning.
+`usual95` is the deviation in ppm that 95 % of the carbons of the same kind stay below in right structures, or `null`
+where there are no data; see [below](#usual-deviations). `status` says how well the training data cover the atom's
+environment: `ok`, `low_support` or `unknown_environment`.
 
 ### `rank.candidates`
 
@@ -156,9 +160,12 @@ value is used.
     "log_evidence": -30.97,        // decides the order
     "posterior": 0.89,             // see below
     "mae": 0.14, "max_error": 0.31, "worst_atom": 3, "compared": 13,
+    "outside_usual95": 0,          // number of atoms with |error| above their usual95
     "atoms": [{ "atom": 1, "observed": 181.0, "predicted": 181.23, "error": 0.23, "sigma": 1.671,
-                "interval90": [176.92, 185.55], "status": "ok" }, …] }],
+                "interval90": [176.92, 185.55], "usual95": 5.46, "status": "low_support" }, …] }],
   "rejected": [{ "candidate": 9, "problem": "…" }],
+  "usual_mae95": 2.87,             // 95 % of right structures have a smaller mae …
+  "usual_outside95": 2,            // … and no more atoms outside than this
   "solvent": "CDCl3", "model": { … } }
 ```
 
@@ -166,6 +173,46 @@ value is used.
 - The order follows shiftpred's evidence, which compares the sorted shifts within each hydrogen count. It does **not** use
   the assignment to atoms. `mae`, `max_error` and `atoms` do, so they can disagree with the order, and then deserve a look.
 - `posterior` is the probability of a candidate **if one of the candidates is right**. It says nothing about that
-  condition; a set of wrong candidates also has a first place. Judge the fit by `mae`, `max_error` and `interval90`.
+  condition; a set of wrong candidates also has a first place. Judge the fit by comparing `mae` with `usual_mae95` and
+  `outside_usual95` with `usual_outside95`.
 - Candidates without any carbon to compare come last, with `null` instead of numbers.
 - Tautomers are separate entries, because their predictions differ, although they can share an InChIKey.
+
+## Usual deviations
+
+`usual95`, `usual_mae95` and `usual_outside95` come from `ailsa_desk_chem/usual.json`: deviations between predicted and
+measured shifts of right structures that the model had not seen in training. The file names its source and the number of
+cases; `tools/chem-evaluation/usual.py` makes it and prints the numbers below.
+
+| Kind of carbon | `status` | carbons | 90 % below | 95 % below (`usual95`) | 99 % below |
+|---|---|---|---|---|---|
+| sp3 | `ok` | 3378 | 2.07 ppm | 3.49 ppm | 6.29 ppm |
+| sp3 | `low_support` | 4831 | 3.70 ppm | 5.15 ppm | 9.68 ppm |
+| sp2, sp | `ok` | 5297 | 1.68 ppm | 2.51 ppm | 4.92 ppm |
+| sp2, sp | `low_support` | 6422 | 3.80 ppm | 5.46 ppm | 12.07 ppm |
+
+For `unknown_environment` there were no cases, so `usual95` is `null` and the atom does not count as outside. The mean
+deviation depends on the size of the structure:
+
+| Observed carbons | structures | median | 90 % below | 95 % below (`usual_mae95`) | 99 % below |
+|---|---|---|---|---|---|
+| 1 to 5 | 213 | 0.91 ppm | 3.67 ppm | 5.44 ppm | 8.42 ppm |
+| 6 to 9 | 468 | 0.88 ppm | 2.47 ppm | 3.34 ppm | 5.03 ppm |
+| 10 and more | 1040 | 0.95 ppm | 2.18 ppm | 2.87 ppm | 4.53 ppm |
+
+How often a candidate exceeds these limits, with limits from one half of the data applied to the other half:
+
+| | `outside_usual95` > 0 | `outside_usual95` > `usual_outside95` | `mae` > `usual_mae95` | one of the last two |
+|---|---|---|---|---|
+| right structures | 29 % | 4 % | 5 % | 7 % |
+| right structures on rank 1 | 23 % | 2 % | 2 % | 3 % |
+| wrong structures on rank 1 | 58 to 83 % | 10 to 29 % | 14 to 42 % | 16 to 44 % |
+| best wrong structure when the right one is missing | 69 to 85 % | 16 to 35 % | 22 to 46 % | 25 to 49 % |
+
+The lower figure holds if the wrong structure may be numbered as favourably as its hydrogen counts permit, the upper one if
+the numbering is fixed. A structure generator lies between the two. The wrong structures are artificial isomers.
+
+- One carbon outside its usual range is normal, even in a right structure. Only `usual_outside95` makes a limit of it.
+- **A candidate within all limits is not confirmed.** More than half of the wrong ones are.
+- Without atom numbers in `observed`, the limits are nearly useless: the most favourable assignment hides the deviations.
+  They were exceeded by 3 % of 1400 right structures from the literature of 2024 and by 4 % of the best wrong ones.

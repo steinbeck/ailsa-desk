@@ -6,7 +6,8 @@ import json
 import math
 
 import pytest
-from conftest import DATA, ServiceError
+from conftest import DATA, PROJECT, ServiceError
+from rdkit import Chem
 
 # Measured in CDCl3; Fulmer et al., Organometallics 2010, 29, 2176 (doi:10.1021/om100106e), table 2.
 MEASURED = [
@@ -77,6 +78,83 @@ def test_unusual_environments_are_marked(service):
     assert service.call("predict.c13", mols=[{"smiles": "O"}, {"smiles": "C"}])["predictions"][0] == []
 
 
+# nmrXiv S3041, doi:10.57992/nmrxiv.p232.s3041, CC BY 4.0: shifts in CDCl3, assigned by hand from the 2D spectra.
+# Both structures are solutions of LSD for the same correlations; they differ in the orientation of the furan ring.
+S3041 = {
+    2: 199.95, 3: 117.32, 4: 107.20, 5: 142.80, 7: 163.11, 8: 29.43, 9: 47.54, 10: 17.83, 11: 38.13, 12: 14.57,
+    13: 28.54, 14: 30.73, 15: 57.93, 16: 19.70,
+}  # fmt: skip
+S3041_RIGHT = ({"smiles": "O=C1c2ccoc2CC2(C)C(C)CCC12C"}, S3041)
+S3041_WRONG = ({"smiles": "O=C1c2occc2CC2(C)C(C)CCC12C"}, {**S3041, 3: 163.11, 4: None, 6: 107.20, 7: 117.32})
+
+
+def usual_table() -> dict:
+    return json.loads((PROJECT / "ailsa_desk_chem" / "usual.json").read_text(encoding="utf-8"))
+
+
+def test_usual_deviations_belong_to_the_model_and_grow_with_the_level(service):
+    table = usual_table()
+    model = service.call("predict.c13", mols=[])["model"]
+    assert {k: model[k] for k in ("name", "version", "sha256")} == table["model"]
+    assert table["source"]["structures"] >= 1000 and table["source"]["sha256"]
+    assert sum(x["structures"] for x in table["structures"]) == table["source"]["structures"]
+    for values in [x["deviation"] for x in table["atoms"]] + [x["mae"] for x in table["structures"]]:
+        assert 0 < values["50"] < values["90"] < values["95"] < values["99"]
+
+
+def test_usual_deviation_of_each_kind_of_carbon(service):
+    expected = {(x["hybridisation"], x["status"]): x["deviation"]["95"] for x in usual_table()["atoms"]}
+    mols = [{"smiles": x["smiles"]} for x in json.loads((DATA / "reference.json").read_text())]
+    seen = set()
+    for mol, prediction in zip(mols, service.call("predict.c13", mols=mols)["predictions"], strict=True):
+        atoms = Chem.MolFromSmiles(mol["smiles"]).GetAtoms()
+        for row in prediction:
+            sp3 = str(atoms[row["atom"] - 1].GetHybridization()) == "SP3"
+            kind = ("sp3" if sp3 else "sp2 or sp", row["status"])
+            assert row["usual95"] == expected.get(kind)
+            seen.add(kind)
+    assert seen >= expected.keys()
+
+
+def rank_one(service, case) -> tuple[dict, dict]:
+    structure, shifts = case
+    observed = [{"atom": a, "shift": s} for a, s in shifts.items() if s is not None]
+    result = service.call("rank.candidates", candidates=[structure], observed=observed, solvent="CDCl3")
+    (entry,) = result["ranking"]
+    assert entry["compared"] == 14
+    counted = sum(abs(a["error"]) > a["usual95"] for a in entry["atoms"])
+    assert entry["outside_usual95"] == counted
+    return entry, result
+
+
+def test_a_right_structure_with_poor_predictions_is_not_unusual(service):
+    """The model's own intervals miss 6 of the 14 carbons; the hints of the application must stay silent."""
+    entry, result = rank_one(service, S3041_RIGHT)
+    missed = [a for a in entry["atoms"] if not a["interval90"][0] <= a["observed"] <= a["interval90"][1]]
+    assert len(missed) == 6 and entry["mae"] == pytest.approx(1.93, abs=0.01)
+    assert entry["mae"] < result["usual_mae95"]
+    assert entry["outside_usual95"] <= result["usual_outside95"]
+
+
+def test_a_wrong_structure_is_unusual(service):
+    entry, result = rank_one(service, S3041_WRONG)
+    assert entry["mae"] == pytest.approx(5.46, abs=0.01)
+    assert entry["mae"] > result["usual_mae95"]
+    assert entry["outside_usual95"] > result["usual_outside95"]
+
+
+def test_usual_values_depend_on_the_number_of_carbons(service):
+    def limits(count):
+        observed = [{"shift": 20.0 + i} for i in range(count)]
+        result = service.call("rank.candidates", candidates=[{"smiles": "C" * count}], observed=observed)
+        return result["usual_mae95"], result["usual_outside95"]
+
+    for row in usual_table()["structures"]:
+        count = row["carbons_from"]
+        assert limits(count) == (row["mae"]["95"], int(row["share_outside"]["95"] * count + 1e-9))
+    assert limits(9) != limits(10)
+
+
 def test_ranking_of_lsd_solutions(service):
     """From the solution file to the right structure on rank 1, compared atom by atom."""
     text = (DATA / "ibuprofen.sol").read_text()
@@ -140,6 +218,7 @@ def test_impossible_and_carbon_free_candidates_do_not_stop_the_ranking(service):
     first, last = result["ranking"]
     assert (first["candidate"], last["candidate"]) == (2, 1)
     assert last["log_evidence"] is None and last["mae"] is None and last["compared"] == 0
+    assert last["outside_usual95"] == 0
     assert math.isclose(first["posterior"], 1)
 
 

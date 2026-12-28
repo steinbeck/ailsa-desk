@@ -17,6 +17,7 @@ from shiftpred.graph import HeavyGraph
 from . import scoring
 from .c13 import C13Predictor
 from .structures import Structure, inchikey
+from .usual import usual
 
 
 @dataclass
@@ -101,6 +102,9 @@ def rank(
                 "max_error": abs(worst["error"]) if worst else None,
                 "worst_atom": worst["atom"] if worst else None,
                 "compared": len(atoms),
+                "outside_usual95": sum(
+                    a["usual95"] is not None and abs(a["error"]) > a["usual95"] for a in atoms
+                ),
                 "atoms": atoms if position <= details else None,
             }
         )
@@ -133,6 +137,7 @@ def _carbons(structure: Structure, prediction: dict, predictor: C13Predictor) ->
             "sigma": sigma,
             "interval": predictor.interval(kind, support, shift, sigma),
             "status": status,
+            "usual95": usual().atom(atom, status),
             "h": atom.GetTotalNumHs(),
             "class_sigma": predictor.class_sigma(kind),
         }
@@ -160,5 +165,6 @@ def _atom_row(number: int, shift: float, carbon: dict) -> dict:
         "error": round(carbon["predicted"] - shift, 2),
         "sigma": round(carbon["sigma"], 3),
         "interval90": [round(x, 2) for x in carbon["interval"]],
+        "usual95": carbon["usual95"],
         "status": carbon["status"],
     }

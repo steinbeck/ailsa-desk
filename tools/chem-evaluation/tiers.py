@@ -27,6 +27,8 @@ import ast
 import hashlib
 import json
 import random
+import re
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import cache
 from pathlib import Path
@@ -38,6 +40,9 @@ from shiftpred.chem import canonical_order, carbon_class, murcko_scaffold
 from shiftpred.data.nmrshiftdb2_sd import MULT_H, is_calculated, iter_records
 from shiftpred.graph import HeavyGraph
 from shiftpred.scoring import assign, calibrated_loglik, rank_candidates
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
+from ailsa_desk_chem.c13 import known_solvent  # noqa: E402
 
 RDLogger.DisableLog("rdApp.*")
 ELEMENTS = {"C", "N", "O", "S", "P", "F", "Cl", "Br", "I"}
@@ -61,6 +66,14 @@ def constitution(mol: Chem.Mol) -> str:
     flat = Chem.Mol(mol)
     Chem.RemoveStereochemistry(flat)
     return Chem.MolToMolBlock(flat)
+
+
+def solvent(text: str | None) -> str | None:
+    """shiftpred's name for an entry such as "Chloroform-D1 (CDCl3)"; None if its models do not know the solvent."""
+    for name in re.split(r"[(),]", text or ""):
+        if known := known_solvent(name):
+            return known
+    return None
 
 
 def nmrexp_cases(path: Path, limits: tuple[int, int]) -> list[dict]:
@@ -110,6 +123,7 @@ def nmrshiftdb2_cases(path: Path, limits: tuple[int, int]) -> list[dict]:
                     "id": f"{record.nmrshiftdb_id}:{spectrum.index}",
                     "molblock": constitution(mol),
                     "shifts": shifts,
+                    "solvent": solvent(spectrum.meta.get("solvent")),
                 }
                 break
     return list(found.values())

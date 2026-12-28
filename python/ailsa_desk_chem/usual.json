@@ -1,0 +1,115 @@
+{
+  "about": "Quantiles (percent: ppm) of the deviation between predicted and measured 13C shifts of right structures; share_outside is the share of carbons beyond the 95 % value of their kind",
+  "made_by": "tools/chem-evaluation/usual.py",
+  "source": {
+    "name": "nmrshiftdb2",
+    "url": "https://nmrshiftdb.nmr.uni-koeln.de",
+    "file": "nmrshiftdb2withsignals.sd",
+    "sha256": "0e86688360e23c88ccf0eb82a1251315fa57ec6f5b376dc8886f3311793a0afe",
+    "licence": "nmrshiftdb2 open content licence",
+    "selection": "measured 13C spectra with all carbons assigned, 4 to 60 heavy atoms, neutral, one per constitution, scaffold in the test part of shiftpred's split",
+    "structures": 1721,
+    "carbons": 19928
+  },
+  "model": {
+    "name": "shiftpred",
+    "version": "1.2.0",
+    "sha256": "421b0cd8bfc7bf66f63dc845c5f91f0e52449d23dc100c27a47ee91110ec59d7"
+  },
+  "atoms": [
+    {
+      "hybridisation": "sp2 or sp",
+      "status": "low_support",
+      "carbons": 6422,
+      "deviation": {
+        "50": 0.88,
+        "90": 3.8,
+        "95": 5.46,
+        "99": 12.07
+      }
+    },
+    {
+      "hybridisation": "sp2 or sp",
+      "status": "ok",
+      "carbons": 5297,
+      "deviation": {
+        "50": 0.41,
+        "90": 1.68,
+        "95": 2.51,
+        "99": 4.92
+      }
+    },
+    {
+      "hybridisation": "sp3",
+      "status": "low_support",
+      "carbons": 4831,
+      "deviation": {
+        "50": 0.92,
+        "90": 3.7,
+        "95": 5.15,
+        "99": 9.68
+      }
+    },
+    {
+      "hybridisation": "sp3",
+      "status": "ok",
+      "carbons": 3378,
+      "deviation": {
+        "50": 0.36,
+        "90": 2.07,
+        "95": 3.49,
+        "99": 6.29
+      }
+    }
+  ],
+  "structures": [
+    {
+      "carbons_from": 1,
+      "structures": 213,
+      "mae": {
+        "50": 0.91,
+        "90": 3.67,
+        "95": 5.44,
+        "99": 8.42
+      },
+      "share_outside": {
+        "50": 0.0,
+        "90": 0.25,
+        "95": 0.5,
+        "99": 0.976
+      }
+    },
+    {
+      "carbons_from": 6,
+      "structures": 468,
+      "mae": {
+        "50": 0.88,
+        "90": 2.47,
+        "95": 3.34,
+        "99": 5.03
+      },
+      "share_outside": {
+        "50": 0.0,
+        "90": 0.167,
+        "95": 0.25,
+        "99": 0.5
+      }
+    },
+    {
+      "carbons_from": 10,
+      "structures": 1040,
+      "mae": {
+        "50": 0.95,
+        "90": 2.18,
+        "95": 2.87,
+        "99": 4.53
+      },
+      "share_outside": {
+        "50": 0.0,
+        "90": 0.143,
+        "95": 0.2,
+        "99": 0.417
+      }
+    }
+  ]
+}
