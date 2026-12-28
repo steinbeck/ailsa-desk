@@ -11,6 +11,7 @@ import type { Hybrid } from "../generated/Hybrid";
 import type { Link } from "../generated/Link";
 import { ppm, useT } from "../i18n";
 import { Button, Disclose, Section } from "../parts";
+import { Icon } from "../parts/icons";
 
 /** HMBC partners of the protons of an atom, held ones included: a doubtful correlation still counts as seen. */
 export function partnersOf(atom: string, links: readonly Link[]): Link[] {
@@ -114,7 +115,7 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
         label={t("atoms.edit", { label: atom.label })}
         button={
           <Button look="quiet" small className="atom-edit" aria-label={t("atoms.edit", { label: atom.label })}>
-            ⋯
+            <Icon name="more" />
           </Button>
         }
       >
@@ -233,7 +234,7 @@ function AddAtom() {
       label={t("atoms.add")}
       button={
         <Button look="quiet" small aria-label={t("atoms.add")} hint={t("atoms.add")}>
-          +
+          <Icon name="add" />
         </Button>
       }
     >

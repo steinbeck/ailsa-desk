@@ -104,6 +104,38 @@ export const texts = define({
     de: "Eine einzige Struktur ist kein Beweis. Sieh Dir die Abweichungen an und das, was weggelassen wurde.",
   },
 
+  "candidates.mean": { en: "{mean} ppm mean deviation", de: "{mean} ppm mittlere Abweichung" },
+  "candidates.largest": { en: "largest {largest} ppm at {at}", de: "größte {largest} ppm bei {at}" },
+  "candidates.outside": {
+    en: "{n} of {m} carbons outside the usual range",
+    de: "{n} von {m} Kohlenstoffen außerhalb des üblichen Bereichs",
+    one: {
+      en: "1 of {m} carbons outside the usual range",
+      de: "1 von {m} Kohlenstoffen außerhalb des üblichen Bereichs",
+    },
+  },
+  "candidates.tied": {
+    en: "Shifts do not separate it from the first",
+    de: "Verschiebungen trennen es nicht vom ersten",
+  },
+  "candidates.ordered": {
+    en: "Ordered by predicted ¹³C shifts",
+    de: "Geordnet nach vorhergesagten ¹³C-Verschiebungen",
+  },
+  "candidates.compare": { en: "Compare", de: "Vergleichen" },
+  "candidates.name": { en: "Candidate {n}: {smiles}", de: "Kandidat {n}: {smiles}" },
+  "candidates.more": { en: "{n} more", de: "{n} weitere" },
+  "candidates.chooseTwo": {
+    en: "Choose two or three candidates on the right to put them side by side.",
+    de: "Wähle rechts zwei oder drei Kandidaten aus, um sie nebeneinanderzustellen.",
+  },
+  "compare.observed": { en: "Observed", de: "Gemessen" },
+  "compare.predicted": { en: "Predicted, deviation", de: "Vorhersage, Abweichung" },
+  "compare.differs": {
+    en: "Rows in which the candidates differ most stand first.",
+    de: "Zuoberst stehen die Zeilen, in denen sich die Kandidaten am meisten unterscheiden.",
+  },
+
   "record.title": { en: "Record", de: "Verlauf" },
   "record.none": {
     en: "Every step appears here and can be taken back.",

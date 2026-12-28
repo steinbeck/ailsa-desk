@@ -1,7 +1,8 @@
 //! The methods the interface can call. See `docs/dev/protocol.md`.
 
 use crate::app::{App, no_project};
-use crate::search::{Live, StoredCandidates};
+use crate::candidates;
+use crate::search::{CANDIDATES, Live, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
@@ -179,9 +180,31 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.live.switch(app, take::<P>(params)?.on);
             give(Value::Null)
         }
-        "live.candidates" => {
-            let (live, stored) = app.live.now().ok_or_else(no_result)?;
-            give(json!({ "live": live, "candidates": listed(&stored, 200) }))
+        "candidates" => {
+            #[derive(Deserialize)]
+            struct P {
+                /// Id of a run; without it the search that follows every change.
+                #[serde(default)]
+                run: Option<Id>,
+                #[serde(default)]
+                most: Option<usize>,
+            }
+            let p: P = take(params)?;
+            let state = app.state()?;
+            let most = p.most.unwrap_or(24).min(200);
+            let list = match p.run {
+                None => {
+                    let (live, stored) = app.live.now().ok_or_else(no_result)?;
+                    candidates::list(app, &live.problem, &stored, &state, most)?
+                }
+                Some(run) => {
+                    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), CANDIDATES)?))?;
+                    let stored: StoredCandidates =
+                        serde_json::from_slice(&bytes.ok_or_else(no_result)?).map_err(|_| no_result())?;
+                    candidates::list(app, run.as_str(), &stored, &state, most)?
+                }
+            };
+            give(&*list)
         }
         "lsd.input" => {
             let state = app.state()?;
@@ -220,24 +243,4 @@ fn no_result() -> Refusal {
     refusal.code = "no_result".into();
     refusal.text = text!("There is no result yet.", "Es gibt noch kein Ergebnis.");
     refusal
-}
-
-/// Structures for display: the first assignment of each candidate with the ids of its atoms.
-fn listed(stored: &StoredCandidates, most: usize) -> Vec<Value> {
-    stored
-        .candidates
-        .iter()
-        .take(most)
-        .filter_map(|c| {
-            let s = crate::search::representative(c)?;
-            Some(json!({
-                "identity": c.identity,
-                "assignments": c.assignments.len(),
-                "atoms": s.nodes.iter().zip(&stored.atoms).map(|(n, id)| json!({
-                    "id": id, "element": n.element, "h": n.hydrogens, "charge": n.charge,
-                })).collect::<Vec<_>>(),
-                "bonds": s.bonds,
-            }))
-        })
-        .collect()
 }

@@ -27,6 +27,11 @@ for (const [name, colorScheme, locale] of [
   });
   await page.getByRole("gridcell", { name: /163\.11 \/ 0\.93/ }).click();
   await page.screenshot({ path: `${out}/${name}-links.png` });
+  await page.waitForSelector(".candidate", { timeout: 30000 }).catch(() => console.log(name, "no candidates"));
+  await page.screenshot({ path: `${out}/${name}-links.png` });
+  await page.getByRole("tab", { name: /Compare|Vergleich/ }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/${name}-compare.png` });
   await page.close();
 }
 await browser.close();

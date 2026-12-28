@@ -1,6 +1,7 @@
 //! The core program without its `main`: open projects, jobs, events and the protocol of [`wire`].
 
 pub mod app;
+pub mod candidates;
 pub mod chem;
 pub mod rpc;
 pub mod search;

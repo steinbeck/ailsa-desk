@@ -80,6 +80,7 @@ pub struct App {
     jobs: Mutex<HashMap<u64, (Option<Id>, case_engine::search::Cancel)>>,
     next_job: AtomicU64,
     pub live: LiveSearch,
+    pub(crate) candidates: crate::candidates::Cache,
 }
 
 fn clock() -> desk_core::desk::Clock {
@@ -121,6 +122,7 @@ impl App {
             jobs: Mutex::default(),
             next_job: AtomicU64::new(1),
             live: LiveSearch::default(),
+            candidates: crate::candidates::Cache::default(),
         })
     }
 

@@ -260,11 +260,11 @@ export function LinkMark({ link, cosy, own = false }: { link: Link | null; cosy?
   return (
     <svg viewBox="0 0 24 24" className="mark" aria-hidden="true">
       {own ? <path d="M3 21 L21 3" className="mark-own" /> : null}
-      {cosy ? <path d="M4 20 H20" className="mark-cosy" data-status={cosy.status} /> : null}
+      {cosy ? <path d="M4 21 H20" className="mark-cosy" data-status={cosy.status} /> : null}
       {link ? (
         <g data-status={link.status} data-far={!usualReach(link) || undefined}>
-          <rect x="5" y="5" width="14" height="14" rx="7" className="mark-hmbc" />
-          {link.status === "rejected" ? <path d="M4 20 L20 4" className="mark-strike" /> : null}
+          <rect x="5.5" y="3.5" width="13" height="13" rx="6.5" className="mark-hmbc" />
+          {link.status === "rejected" ? <path d="M5 17 L19 3" className="mark-strike" /> : null}
         </g>
       ) : null}
     </svg>
