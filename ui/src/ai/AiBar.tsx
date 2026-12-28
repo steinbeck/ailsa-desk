@@ -89,12 +89,13 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
           <p className={why ? undefined : "ai-latest"}>{why ?? lastWords(latest)}</p>
         )}
       </div>
-      <InUse run={run} />
-      {live ? (
-        <Button small look="quiet" aria-expanded={limiting} onPress={() => setLimiting(!limiting)}>
-          {t("ai.changeLimit")}
-        </Button>
-      ) : null}
+      <InUse run={run}>
+        {live ? (
+          <Button small look="quiet" aria-expanded={limiting} onPress={() => setLimiting(!limiting)}>
+            {t("ai.changeLimit")}
+          </Button>
+        ) : null}
+      </InUse>
       <span className="guide-actions">
         {state === "running" ? (
           <>
@@ -153,21 +154,32 @@ function useMinutes(on: boolean): void {
   }, [on]);
 }
 
-/** Which model it is, in every state of a run, with the way to its instructions; below it what the run has used. */
-function InUse({ run }: { run: AiRun }) {
+/** Which model it is, in every state of a run, with the way to its instructions. */
+function ModelName({ run }: { run: AiRun }) {
   const t = useT();
+  const effort = run.effort ? `, ${t("ai.effort")}: ${run.effort}` : "";
+  return (
+    <Button
+      look="quiet"
+      small
+      className="ai-model"
+      aria-label={t("ai.modelOf", { model: run.model })}
+      hint={`${run.model}${effort}. ${t("ai.modelHint", { provider: run.provider })}`}
+      onPress={() => openDialog("instructions", run.id)}
+    >
+      {run.model}
+    </Button>
+  );
+}
+
+/** The model, and below it what the run has used. */
+function InUse({ run, children }: { run: AiRun; children?: ReactNode }) {
   return (
     <span className="ai-in-use">
-      <Button
-        look="quiet"
-        small
-        className="ai-model"
-        aria-label={t("ai.modelOf", { model: run.model })}
-        hint={`${run.model}${run.effort ? `, ${t("ai.effort")}: ${run.effort}` : ""}. ${t("ai.modelHint", { provider: run.provider })}`}
-        onPress={() => openDialog("instructions", run.id)}
-      >
-        {run.model}
-      </Button>
+      <span className="ai-in-use-head">
+        <ModelName run={run} />
+        {children}
+      </span>
       <Cost run={run} />
     </span>
   );
@@ -218,10 +230,10 @@ function Question({ run }: { run: AiRun }) {
       <div className="ai-words" role="alert">
         <p className="ai-head">
           <strong>{t(wants ? "ai.wants" : "ai.asking")}</strong>
+          <ModelName run={run} />
         </p>
         {wants ? <WishText wish={wants} /> : <p>{run.state.question}</p>}
       </div>
-      <InUse run={run} />
       <input
         className="ai-answer"
         value={answer}

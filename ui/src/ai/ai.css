@@ -144,10 +144,20 @@
   flex-direction: column;
   align-items: flex-end;
 }
+.ai-in-use-head {
+  display: flex;
+}
+.ai-in-use-head .button,
+.ai-head .ai-model {
+  min-height: 24px;
+  padding: 0 4px;
+}
+/* The question comes first; the name beside it is there to be found. */
+.ai-head .ai-model {
+  color: var(--ink-soft);
+}
 .ai-model {
   max-width: 190px;
-  min-height: 0;
-  padding: 0 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
