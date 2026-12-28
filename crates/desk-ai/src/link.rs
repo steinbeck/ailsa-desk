@@ -1,0 +1,641 @@
+//! Between a provider and the app: every text, request and tool call of a run passes here.
+//!
+//! This is where pausing, taking over, questions, limits, news and the transcript are implemented, once for all
+//! providers. A provider only translates.
+
+use crate::conductor::{Host, Plan};
+use crate::event::{CostBasis, PlanUse, RunEvent};
+use crate::secret::Scrubber;
+use crate::stop::{Limit, StopCause};
+use crate::tools::{Call, Cancel, Catalogue, Nature, OnProgress, Png, Progress, ToolOutput, ToolSpec, append};
+use crate::transcript::{ImageRef, Line, Record, Speaker};
+use desk_core::model::{AiState, Usage};
+use desk_core::text;
+use desk_core::text::Text;
+use serde_json::{Value, json};
+use std::collections::VecDeque;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
+
+/// Tool with which the AI asks the user. Belongs to every run that may ask.
+pub const ASK: &str = "ask_user";
+/// While a call is held, the waiting side hears from us this often, so that it does not give up.
+const SIGN_OF_LIFE: Duration = Duration::from_secs(20);
+/// How long a tool may take to notice that it was stopped.
+const GRACE: Duration = Duration::from_secs(5);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hold {
+    No,
+    Paused,
+    TakenOver,
+}
+
+struct Inner {
+    hold: Hold,
+    question: Option<String>,
+    answer: Option<String>,
+    inbox: VecDeque<String>,
+    usage: Usage,
+    basis: CostBasis,
+    limit_usd: Option<f64>,
+    limit_tokens: Option<u64>,
+    /// Why the run is to stop; the first reason counts.
+    wanted: Option<StopCause>,
+    ended: Option<StopCause>,
+    published: Option<AiState>,
+    parts: u64,
+}
+
+/// A result as every provider passes it on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rendered {
+    pub text: String,
+    pub images: Vec<Png>,
+    pub is_error: bool,
+}
+
+pub struct Link {
+    host: Host,
+    model: String,
+    catalogue: Catalogue,
+    scrubber: Scrubber,
+    inner: Mutex<Inner>,
+    bell: watch::Sender<()>,
+    stop: CancellationToken,
+}
+
+fn now() -> String {
+    jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
+fn ask_spec() -> ToolSpec {
+    ToolSpec {
+        name: ASK.into(),
+        description: "Asks the user a question and waits for the answer. Use it when only a person can decide, for \
+                      example about the origin of the sample or a measurement that could be made. Ask one question at a \
+                      time, understandable without knowing what you did before, and say what depends on the answer."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": { "question": { "type": "string" } },
+            "required": ["question"],
+            "additionalProperties": false
+        }),
+        output: None,
+        nature: Nature { read_only: true, destructive: false, idempotent: false },
+    }
+}
+
+/// Whether the answer came from the model that was asked. Services add a date to a name, put the maker before it, or
+/// name a default tag; anything else is another model.
+pub(crate) fn same_model(asked: &str, got: &str) -> bool {
+    let plain = |s: &str| {
+        let s = s.rsplit('/').next().unwrap_or(s);
+        s.strip_suffix(":latest").unwrap_or(s).to_ascii_lowercase()
+    };
+    let (asked, got) = (plain(asked), plain(got));
+    asked == got
+        || got.strip_prefix(&asked).is_some_and(|rest| {
+            rest.starts_with(['-', '@'])
+                && rest.chars().filter(char::is_ascii_digit).count() >= 6
+                && rest.chars().all(|c| c.is_ascii_digit() || c == '-' || c == '@')
+        })
+}
+
+impl Link {
+    pub(crate) fn new(host: Host, plan: &Plan, usage: Usage, scrubber: Scrubber) -> Result<Self, StopCause> {
+        let mut tools = host.tools.list();
+        if plan.may_ask {
+            tools.push(ask_spec());
+        }
+        let catalogue =
+            Catalogue::new(tools).map_err(|name| StopCause::Unexpected(format!("the tool {name} exists twice")))?;
+        Ok(Self {
+            host,
+            model: plan.model.clone(),
+            catalogue,
+            scrubber,
+            inner: Mutex::new(Inner {
+                hold: Hold::No,
+                question: None,
+                answer: None,
+                inbox: VecDeque::new(),
+                usage,
+                basis: CostBasis::Unknown,
+                limit_usd: plan.limit_usd,
+                limit_tokens: plan.limit_tokens,
+                wanted: None,
+                ended: None,
+                published: None,
+                parts: 0,
+            }),
+            bell: watch::Sender::new(()),
+            stop: CancellationToken::new(),
+        })
+    }
+
+    fn inner(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn tell(&self, event: RunEvent) {
+        (self.host.events)(event);
+    }
+
+    pub(crate) fn write(&self, line: Line) {
+        if let Ok(json) = serde_json::to_string(&Record { at: now(), line }) {
+            (self.host.transcript)(self.scrubber.clean(&json));
+        }
+    }
+
+    // ---- what the app does ----
+
+    pub(crate) fn pause(&self) {
+        self.hold(|h| if h == Hold::No { Hold::Paused } else { h });
+    }
+    pub(crate) fn go_on(&self) {
+        self.hold(|h| if h == Hold::Paused { Hold::No } else { h });
+    }
+    pub(crate) fn take_over(&self) {
+        self.hold(|_| Hold::TakenOver);
+    }
+    pub(crate) fn hand_back(&self, note: Option<String>) {
+        if let Some(note) = note.filter(|n| !n.trim().is_empty()) {
+            self.say(note);
+        }
+        self.hold(|_| Hold::No);
+    }
+
+    fn hold(&self, change: impl FnOnce(Hold) -> Hold) {
+        {
+            let mut inner = self.inner();
+            inner.hold = change(inner.hold);
+        }
+        self.publish();
+        self.bell.send_replace(());
+    }
+
+    /// A message of the user. While the AI waits for an answer, it is the answer.
+    pub(crate) fn say(&self, text: String) {
+        {
+            let mut inner = self.inner();
+            if inner.question.is_some() && inner.answer.is_none() {
+                inner.answer = Some(text);
+            } else {
+                inner.inbox.push_back(text);
+            }
+        }
+        self.bell.send_replace(());
+    }
+
+    pub(crate) fn set_limits(&self, usd: Option<f64>, tokens: Option<u64>) {
+        let mut inner = self.inner();
+        inner.limit_usd = usd;
+        inner.limit_tokens = tokens;
+    }
+
+    /// Ends the run for this reason, unless it is already ending for another.
+    pub fn stop_with(&self, cause: StopCause) {
+        self.inner().wanted.get_or_insert(cause);
+        self.stop.cancel();
+        self.bell.send_replace(());
+    }
+
+    /// Settles the end of the run. Whatever the provider says, the reason we stopped it for goes first.
+    pub(crate) fn end(&self, cause: StopCause) -> StopCause {
+        let cause = {
+            let mut inner = self.inner();
+            let cause = inner.wanted.clone().unwrap_or(cause);
+            inner.ended.get_or_insert(cause).clone()
+        };
+        self.stop.cancel();
+        self.publish();
+        self.bell.send_replace(());
+        cause
+    }
+
+    pub(crate) fn state(&self) -> AiState {
+        let inner = self.inner();
+        match (&inner.ended, inner.hold, &inner.question) {
+            (Some(cause), ..) => cause.state(),
+            (None, Hold::TakenOver, _) => AiState::TakenOver,
+            (None, Hold::Paused, _) => AiState::Paused,
+            (None, Hold::No, Some(question)) => AiState::Asking { question: question.clone() },
+            (None, Hold::No, None) => AiState::Running,
+        }
+    }
+
+    pub(crate) fn usage(&self) -> Usage {
+        self.inner().usage.clone()
+    }
+
+    pub(crate) fn publish(&self) {
+        let state = self.state();
+        {
+            let mut inner = self.inner();
+            if inner.published.as_ref() == Some(&state) {
+                return;
+            }
+            inner.published = Some(state.clone());
+        }
+        self.write(Line::State { state: state.clone() });
+        self.tell(RunEvent::State { state });
+    }
+
+    // ---- what a provider asks ----
+
+    pub(crate) fn catalogue(&self) -> &Catalogue {
+        &self.catalogue
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        self.stop.is_cancelled()
+    }
+
+    /// Resolves when the run is to stop. Providers wait for this beside everything else.
+    pub async fn stopped(&self) {
+        self.stop.cancelled().await;
+    }
+
+    /// Runs a piece of work until it is done or the run is to stop.
+    pub async fn unless_stopped<T>(&self, work: impl Future<Output = Result<T, StopCause>>) -> Result<T, StopCause> {
+        tokio::select! {
+            biased;
+            () = self.stopped() => Err(StopCause::Stopped),
+            done = work => done,
+        }
+    }
+
+    /// Waits until `ready` gives something or the run is to stop. `idle` is called from time to time meanwhile.
+    async fn wait_for<T>(&self, mut idle: impl FnMut(), mut ready: impl FnMut(&mut Inner) -> Option<T>) -> Option<T> {
+        let mut bell = self.bell.subscribe();
+        loop {
+            if self.is_stopped() {
+                return None;
+            }
+            if let Some(found) = ready(&mut self.inner()) {
+                return Some(found);
+            }
+            tokio::select! {
+                _ = bell.changed() => {}
+                () = self.stopped() => {}
+                () = tokio::time::sleep(SIGN_OF_LIFE) => idle(),
+            }
+        }
+    }
+
+    fn over_limit(&self) -> Option<Limit> {
+        let inner = self.inner();
+        let cost = inner.limit_usd.is_some_and(|most| inner.usage.cost_usd.is_some_and(|c| c >= most));
+        let tokens = inner.limit_tokens.is_some_and(|most| counted(&inner.usage) >= most);
+        cost.then_some(Limit::Cost).or(tokens.then_some(Limit::Tokens))
+    }
+
+    /// Before each request to a service: waits while paused, then checks the limits against what is used and what the
+    /// request will cost at least. Returns the dollars left for the answer, which may be less than nothing.
+    pub async fn before_request(&self, expected_usd: Option<f64>) -> Result<Option<f64>, StopCause> {
+        if self.wait_for(|| {}, |inner| (inner.hold == Hold::No).then_some(())).await.is_none() {
+            return Err(StopCause::Stopped);
+        }
+        let left = {
+            let inner = self.inner();
+            inner.limit_usd.map(|most| most - inner.usage.cost_usd.unwrap_or(0.0) - expected_usd.unwrap_or(0.0))
+        };
+        match self.over_limit() {
+            Some(limit) => {
+                self.stop_with(StopCause::Limit(limit));
+                Err(StopCause::Limit(limit))
+            }
+            None => Ok(left),
+        }
+    }
+
+    /// Carries out a tool call: waits while paused, checks the limits, writes it down, adds the news.
+    pub async fn call(
+        &self,
+        id: &str,
+        tool: &str,
+        input: Result<Value, String>,
+        cancel: Cancel,
+        on_progress: Option<OnProgress>,
+    ) -> Rendered {
+        let shown = input.clone().unwrap_or_else(Value::String);
+        self.write(Line::Call { call: id.to_owned(), tool: tool.to_owned(), input: shown.clone() });
+        self.tell(RunEvent::Call { call: id.to_owned(), tool: tool.to_owned(), input: shown });
+        let output = self.carry_out(id, tool, input, cancel, on_progress).await.within_limits();
+        let mut text = output.full_text();
+        if !self.is_stopped()
+            && let Some(news) = (self.host.news)()
+        {
+            append(&mut text, &format!("[Changed by the user since your last call]\n{news}"));
+        }
+        self.write(Line::Result {
+            call: id.to_owned(),
+            text: text.clone(),
+            images: output.images.iter().map(ImageRef::from).collect(),
+            is_error: output.is_error,
+        });
+        self.tell(RunEvent::CallEnded { call: id.to_owned(), is_error: output.is_error });
+        Rendered { text, images: output.images, is_error: output.is_error }
+    }
+
+    async fn carry_out(
+        &self,
+        id: &str,
+        tool: &str,
+        input: Result<Value, String>,
+        cancel: Cancel,
+        on_progress: Option<OnProgress>,
+    ) -> ToolOutput {
+        const STOPPED: &str = "The run was stopped before this was done.";
+        let alive = || {
+            if let Some(tell) = &on_progress {
+                tell(Progress { done: 0.0, total: None, text: "waiting for the user".into() });
+            }
+        };
+        let released = tokio::select! {
+            () = cancel.0.cancelled() => None,
+            r = self.wait_for(alive, |inner| (inner.hold == Hold::No).then_some(())) => r,
+        };
+        if released.is_none() {
+            return ToolOutput::error(STOPPED);
+        }
+        if let Some(limit) = self.over_limit() {
+            self.stop_with(StopCause::Limit(limit));
+            return ToolOutput::error("The limit set by the user is reached. The run ends here.");
+        }
+        let input = match input {
+            Ok(input @ Value::Object(_)) => input,
+            Ok(Value::Null) => json!({}),
+            Ok(_) => return ToolOutput::error("The input has to be a JSON object."),
+            Err(e) => return ToolOutput::error(format!("The input is not valid JSON ({e}). Please repeat the call.")),
+        };
+        let Some(name) = self.catalogue.original(tool).map(str::to_owned) else {
+            let names = self.catalogue.names().join(", ");
+            return ToolOutput::error(format!("There is no tool “{tool}”. Available: {names}."));
+        };
+        if name == ASK {
+            return self.ask(&input, alive).await;
+        }
+        let stop = self.stop.clone();
+        let both = cancel.clone();
+        let watcher = tokio::spawn(async move {
+            tokio::select! {
+                () = stop.cancelled() => both.cancel(),
+                () = both.0.cancelled() => {}
+            }
+        });
+        let events = self.host.events.clone();
+        let call = Call {
+            id: id.to_owned(),
+            cancel: cancel.clone(),
+            on_progress: {
+                let id = id.to_owned();
+                std::sync::Arc::new(move |p: Progress| {
+                    if let Some(tell) = &on_progress {
+                        tell(p.clone());
+                    }
+                    events(RunEvent::progress(&id, p));
+                })
+            },
+        };
+        let tools = self.host.tools.clone();
+        let mut work = tokio::task::spawn_blocking(move || tools.call(&name, input, &call));
+        let done = tokio::select! {
+            done = &mut work => Some(done),
+            () = async { cancel.0.cancelled().await; tokio::time::sleep(GRACE).await } => None,
+        };
+        watcher.abort();
+        match done {
+            Some(Ok(output)) => output,
+            Some(Err(_)) => ToolOutput::error("This tool failed because of a mistake in the app. Try another way."),
+            None => ToolOutput::error(STOPPED),
+        }
+    }
+
+    async fn ask(&self, input: &Value, alive: impl FnMut()) -> ToolOutput {
+        let Some(question) = input.get("question").and_then(Value::as_str).map(str::trim).filter(|q| !q.is_empty())
+        else {
+            return ToolOutput::error("`question` is missing.");
+        };
+        {
+            let mut inner = self.inner();
+            if inner.question.is_some() {
+                return ToolOutput::error("Another question is still open. Ask one at a time.");
+            }
+            inner.question = Some(question.to_owned());
+            inner.answer = None;
+        }
+        self.write(Line::Question { text: question.to_owned() });
+        self.publish();
+        let answer = self.wait_for(alive, |inner| inner.answer.take()).await;
+        self.inner().question = None;
+        self.publish();
+        match answer {
+            Some(answer) => {
+                self.write(Line::Answer { text: answer.clone() });
+                ToolOutput::text(format!("The user answers: {answer}"))
+            }
+            None => ToolOutput::error("The run was stopped before the user answered."),
+        }
+    }
+
+    /// Messages of the user that have not been passed on yet, for providers that put them into the next request.
+    pub fn messages(&self) -> Option<String> {
+        let all: Vec<String> = self.inner().inbox.drain(..).collect();
+        (!all.is_empty()).then(|| {
+            for text in &all {
+                self.delivered(text);
+            }
+            all.join("\n\n")
+        })
+    }
+
+    /// The next message of the user, as soon as there is one; for providers that can take it at any time.
+    pub async fn next_message(&self) -> String {
+        match self.wait_for(|| {}, |inner| inner.inbox.pop_front()).await {
+            Some(text) => {
+                self.delivered(&text);
+                text
+            }
+            // The run is stopping; the provider notices that elsewhere.
+            None => std::future::pending().await,
+        }
+    }
+
+    fn delivered(&self, text: &str) {
+        self.write(Line::Said { by: Speaker::User, text: text.to_owned() });
+        self.tell(RunEvent::Delivered { text: text.to_owned() });
+    }
+
+    /// The model has ended its turn. Gives the text for another turn if the user wants one, or nothing if the run is
+    /// over. While the user works by hand, this waits.
+    pub(crate) async fn after_turn(&self) -> Option<String> {
+        let by_hand = self.inner().hold == Hold::TakenOver;
+        if by_hand {
+            self.wait_for(|| {}, |inner| (inner.hold != Hold::TakenOver).then_some(())).await?;
+        }
+        let said = self.messages();
+        if !by_hand && said.is_none() {
+            return None;
+        }
+        let mut text = String::new();
+        if by_hand {
+            append(&mut text, "The user worked on the project and hands it back to you. Please go on.");
+        }
+        if let Some(news) = (self.host.news)() {
+            append(&mut text, &format!("[Changed by the user since your last call]\n{news}"));
+        }
+        if !text.is_empty() {
+            self.write(Line::Said { by: Speaker::App, text: text.clone() });
+        }
+        if let Some(said) = said {
+            append(&mut text, &said);
+        }
+        Some(text)
+    }
+
+    /// The first text of a run or of its continuation, with what changed meanwhile.
+    pub(crate) fn opening(&self, message: String, by: Speaker) -> String {
+        let mut text = message;
+        if let Some(news) = (self.host.news)() {
+            append(&mut text, &format!("[Changed by the user since your last call]\n{news}"));
+        }
+        self.write(Line::Said { by, text: text.clone() });
+        text
+    }
+
+    /// Checks the name in an answer. Another model ends the run.
+    pub fn check_model(&self, got: &str) -> Result<(), StopCause> {
+        if same_model(&self.model, got) {
+            return Ok(());
+        }
+        let cause = StopCause::OtherModel { asked: self.model.clone(), got: got.to_owned() };
+        self.stop_with(cause.clone());
+        Err(cause)
+    }
+
+    /// A number for the next text or thought.
+    pub fn next_part(&self) -> u64 {
+        let mut inner = self.inner();
+        inner.parts += 1;
+        inner.parts
+    }
+    pub fn text(&self, part: u64, more: &str) {
+        if !more.is_empty() {
+            self.tell(RunEvent::Text { part, more: more.to_owned() });
+        }
+    }
+    pub fn thought(&self, part: u64, more: &str) {
+        if !more.is_empty() {
+            self.tell(RunEvent::Thought { part, more: more.to_owned() });
+        }
+    }
+    pub fn withdraw(&self, part: u64) {
+        self.tell(RunEvent::Withdrawn { part });
+    }
+    /// A text is complete.
+    pub fn text_done(&self, text: &str) {
+        if !text.trim().is_empty() {
+            self.write(Line::Text { text: text.to_owned() });
+        }
+    }
+    pub fn thought_done(&self, text: &str) {
+        if !text.trim().is_empty() {
+            self.write(Line::Thought { text: text.to_owned() });
+        }
+    }
+
+    pub fn set_basis(&self, basis: CostBasis) {
+        self.inner().basis = basis;
+    }
+
+    /// One more request was answered. Once the cost of one request is unknown, so is the sum.
+    pub fn used(&self, tokens: &crate::prices::Tokens, cost: Option<f64>) {
+        self.change_usage(|usage| {
+            let first = usage.requests == 0;
+            usage.input_tokens += tokens.input;
+            usage.output_tokens += tokens.output;
+            usage.cache_read_tokens += tokens.cache_read;
+            usage.cache_write_tokens += tokens.cache_write_5m + tokens.cache_write_1h;
+            usage.requests += 1;
+            usage.cost_usd = match (usage.cost_usd, cost) {
+                (Some(sum), Some(cost)) => Some(sum + cost),
+                (None, Some(cost)) if first => Some(cost),
+                _ => None,
+            };
+        });
+    }
+
+    pub(crate) fn change_usage(&self, change: impl FnOnce(&mut Usage)) {
+        let (usage, basis) = {
+            let mut inner = self.inner();
+            change(&mut inner.usage);
+            (inner.usage.clone(), inner.basis)
+        };
+        self.write(Line::Usage { usage: usage.clone() });
+        self.tell(RunEvent::Usage { usage, basis });
+    }
+
+    pub fn plan(&self, plan: PlanUse) {
+        self.tell(RunEvent::Plan { plan });
+    }
+
+    pub fn retrying(&self, attempt: u32, of: u32, wait: Duration, why: Text) {
+        self.write(Line::Retry { attempt, why: why.en.clone() });
+        let wait_ms = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
+        self.tell(RunEvent::Retrying { attempt, of, wait_ms, why });
+    }
+
+    pub fn notice(&self, text: Text) {
+        self.write(Line::Notice { text: text.en.clone() });
+        self.tell(RunEvent::Notice { text });
+    }
+
+    /// Text of a service, cleaned of keys, short enough to show.
+    pub fn foreign(&self, text: &str) -> String {
+        self.scrubber.clean(&text.chars().take(500).collect::<String>())
+    }
+
+    pub fn foreign_notice(&self, text: &str) {
+        let said = self.foreign(text);
+        self.notice(text!("The service says: {}", "Der Dienst meldet: {}"; said));
+    }
+}
+
+/// Tokens that count against a limit: everything the model had to process anew. Repeated reading from the cache costs
+/// almost nothing and would make the number useless.
+pub(crate) fn counted(usage: &Usage) -> u64 {
+    usage.input_tokens + usage.cache_write_tokens + usage.output_tokens
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_model;
+
+    #[test]
+    fn dated_names_are_the_same_model_and_others_are_not() {
+        for (asked, got) in [
+            ("claude-opus-5-6", "claude-opus-5-6"),
+            ("claude-haiku-4-5", "claude-haiku-4-5-20251001"),
+            ("claude-opus-4-5", "claude-opus-4-5@20251101"),
+            ("gpt-5.6-terra", "gpt-5.6-terra-2026-08-07"),
+            ("anthropic/claude-opus-5-6", "claude-opus-5-6"),
+            ("qwen3-vl", "qwen3-vl:latest"),
+        ] {
+            assert!(same_model(asked, got), "{asked} {got}");
+        }
+        for (asked, got) in [
+            ("claude-opus-5-6", "claude-opus-5"),
+            ("claude-opus-5", "claude-opus-5-6"),
+            ("gpt-5.6-terra", "gpt-5.6-terra-mini"),
+            ("qwen3-vl:8b", "qwen3-vl:2b"),
+            ("claude-opus-5-6", ""),
+        ] {
+            assert!(!same_model(asked, got), "{asked} {got}");
+        }
+    }
+}

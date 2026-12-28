@@ -26,6 +26,15 @@ export async function openProject(): Promise<void> {
   if (path) await attempt(request("project.open", { path }));
 }
 
+/** Gives the project a name, or a new one. Afterwards it is saved by itself. */
+export async function saveAs(): Promise<void> {
+  const { saved, entities } = useProject.getState();
+  const project = entities.get("project");
+  const title = project?.type === "project" ? project.title : "";
+  const path = await shell.saveAs(saved?.name ?? `${title || "project"}.ailsadesk`, ["ailsadesk"]);
+  if (path) await attempt(request("project.save_as", { path }));
+}
+
 export async function openExample(): Promise<void> {
   if ((await attempt(request("project.new"))) !== null) await attempt(request("example.open"));
 }

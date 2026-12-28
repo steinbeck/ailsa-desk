@@ -144,6 +144,53 @@ pub struct FragmentAtom {
     pub is: Option<usize>,
 }
 
+/// A single thing the problem says and could do without.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Statement {
+    Link {
+        id: String,
+    },
+    Bond {
+        id: String,
+    },
+    Rule {
+        id: String,
+    },
+    Fragment {
+        id: String,
+    },
+    /// No ring of this size.
+    Ring {
+        size: u8,
+    },
+    Bredt,
+    /// The input lines written by hand, all together.
+    Extra,
+    /// The number of hydrogens of an atom, if it is decided.
+    Hydrogens {
+        atom: usize,
+    },
+    /// The hybridisation of an atom, if it is decided.
+    Hybridisation {
+        atom: usize,
+    },
+}
+
+/// The id of a link, bond, rule or fragment; `ring:4`, `bredt`, `extra`, `hydrogens:3`, `hybridisation:3` (atoms from 0).
+impl std::fmt::Display for Statement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Link { id } | Self::Bond { id } | Self::Rule { id } | Self::Fragment { id } => f.write_str(id),
+            Self::Ring { size } => write!(f, "ring:{size}"),
+            Self::Bredt => f.write_str("bredt"),
+            Self::Extra => f.write_str("extra"),
+            Self::Hydrogens { atom } => write!(f, "hydrogens:{atom}"),
+            Self::Hybridisation { atom } => write!(f, "hybridisation:{atom}"),
+        }
+    }
+}
+
 /// One decision for every open question: hydrogens and hybridisation of each atom.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Assignment {
@@ -187,6 +234,76 @@ fn neighbours(element: &str, special: Option<u8>, charge: i8, hydrogens: u8, hyb
 }
 
 impl Problem {
+    /// Everything imposed on the structures beyond the atoms themselves: rules of the house first, correlations last.
+    pub fn statements(&self) -> Vec<Statement> {
+        let mut list = Vec::new();
+        if self.bredt {
+            list.push(Statement::Bredt);
+        }
+        list.extend(self.forbidden_rings.iter().map(|size| Statement::Ring { size: *size }));
+        list.extend(self.fragments.iter().map(|f| Statement::Fragment { id: f.id.clone() }));
+        list.extend(self.rules.iter().map(|r| Statement::Rule { id: r.id.clone() }));
+        list.extend(self.bonds.iter().map(|b| Statement::Bond { id: b.id.clone() }));
+        if !self.extra_lsd.trim().is_empty() {
+            list.push(Statement::Extra);
+        }
+        let links = self.links.iter().filter(|l| l.used && l.kind != LinkKind::OneBond);
+        list.extend(links.map(|l| Statement::Link { id: l.id.clone() }));
+        list
+    }
+
+    /// Decided hydrogen counts and hybridisations.
+    pub fn decisions(&self) -> Vec<Statement> {
+        let mut list = Vec::new();
+        for (atom, spec) in self.atoms.iter().enumerate() {
+            if spec.hydrogens.len() == 1 {
+                list.push(Statement::Hydrogens { atom });
+            }
+            if spec.hybrid.len() == 1 {
+                list.push(Statement::Hybridisation { atom });
+            }
+        }
+        list
+    }
+
+    /// The same problem with one statement taken back. A link stays as one that is not used; a decided atom gets every
+    /// alternative its valence allows.
+    pub fn without(&self, statement: &Statement) -> Self {
+        let mut p = self.clone();
+        match statement {
+            Statement::Link { id } => p.links.iter_mut().filter(|l| l.id == *id).for_each(|l| l.used = false),
+            Statement::Bond { id } => p.bonds.retain(|b| b.id != *id),
+            Statement::Rule { id } => p.rules.retain(|r| r.id != *id),
+            Statement::Fragment { id } => p.fragments.retain(|f| f.id != *id),
+            Statement::Ring { size } => p.forbidden_rings.retain(|r| r != size),
+            Statement::Bredt => p.bredt = false,
+            Statement::Extra => p.extra_lsd.clear(),
+            Statement::Hydrogens { atom } => {
+                if let Some(a) = p.atoms.get_mut(*atom) {
+                    a.hydrogens = (0..=4).collect();
+                }
+            }
+            Statement::Hybridisation { atom } => {
+                if let Some(a) = p.atoms.get_mut(*atom) {
+                    a.hybrid = vec![1, 2, 3];
+                }
+            }
+        }
+        p
+    }
+
+    /// For each atom the first one that cannot be told from it: same element and alternatives, no shift, mentioned
+    /// nowhere. Their numbers in a structure mean nothing.
+    pub fn interchangeable(&self) -> Vec<usize> {
+        (0..self.atoms.len()).map(|i| (0..i).find(|&j| self.is_interchangeable(i, j)).unwrap_or(i)).collect()
+    }
+
+    /// Bonds to other atoms than hydrogen the atom has for one of its alternatives; `None` if that is impossible.
+    pub(crate) fn room(&self, atom: usize, hydrogens: u8, hybrid: u8) -> Option<u8> {
+        let a = self.atoms.get(atom)?;
+        neighbours(&a.element, a.valence, a.charge, hydrogens, hybrid)
+    }
+
     /// Lists every combination of the open alternatives that is possible, up to `limit`.
     ///
     /// Combinations are dropped if the hydrogens do not add up to the formula, if the number of sp2 atoms is odd, if an
