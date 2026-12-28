@@ -71,6 +71,13 @@ python3 tools/docs.py
 
 Tests that need an engine or the chemistry runtime say so and are skipped if the variables above are not set.
 
+Switch on the hooks once per clone. They stop a commit that holds a secret, a path into a home folder or build output, and need
+[gitleaks](https://github.com/gitleaks/gitleaks#installing):
+
+```sh
+git config core.hooksPath tools/hooks
+```
+
 If you change a command or a type that crosses to the interface, write the generated files anew:
 
 ```sh

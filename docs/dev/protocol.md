@@ -109,9 +109,9 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `spectrum.data` | `spectrum` | raw data: axes in the JSON, points as 32-bit floating-point numbers |
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
+| `spectrum.scans` | `spectrum` | table of contents of a mass spectrometry run: number, time, level and base peak of each spectrum |
 | `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
-| `spectrum.scans` | `spectrum` | the single spectra of a run of a mass spectrometer |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
 | `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
@@ -121,8 +121,8 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | Method | Parameters | Answer |
 |---|---|---|
 | `formula.ions` | | the usual ions, `[M+H]+` and others |
-| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | molecular formulas for a measured mass, with their deviation |
-| `hints` | | what marked peaks in mass, infrared and UV spectra say; the search does not use it |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
+| `hints` | | marked peaks of mass, infrared and UV spectra with what they may mean; the search does not use them |
 
 ### AI
 

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Refuses build output and files over 5 MB.  check-files --staged | --all
+set -eu
+case "${1:-}" in
+  --staged) list=$(git diff --cached --name-only --diff-filter=ACMR) ;;
+  --all) list=$(git ls-files) ;;
+  *) echo "check-files --staged | --all" >&2; exit 2 ;;
+esac
+bad=$(printf '%s\n' "$list" | grep -E '(^|/)(node_modules|target|dist|out|build|\.venv|__pycache__)/|\.(pem|p12|pfx|key|keystore)$|(^|/)\.env' || true)
+if [ -n "$bad" ]; then
+  printf 'Build output or key files do not belong into the repository:\n%s\n' "$bad" >&2
+  exit 1
+fi
+printf '%s\n' "$list" | while IFS= read -r file; do
+  [ -f "$file" ] || continue
+  size=$(wc -c < "$file")
+  if [ "$size" -gt 5242880 ]; then
+    echo "$file has $size bytes; at most 5 MB belong into the repository" >&2
+    exit 1
+  fi
+done
