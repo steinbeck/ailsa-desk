@@ -17,6 +17,7 @@ Each source is one laboratory's data set. For every spectrum the program checks
 - raw data: transformed here with nothing but what the reader returned (axes, filter delay, encoding, sampling), and laid
   over the vendor's spectrum of the same measurement: at most one measured point off, and a mirrored axis must fit worse.
   This judges what no other reader states: centre, width, delay, direction of the axes and order of the rows;
+- two-dimensional spectra: their projections against the one-dimensional spectra of the same sample;
 - lists of peaks: against the spectrum in the same file.
 
 The exit code is 1 if a comparison fails. `--json <file>` writes all results.
@@ -345,6 +346,38 @@ def compare_peaks(peaks: Spectrum, spectrum: Spectrum) -> tuple[bool | None, str
     return abs(typical) <= 1.0, f"{len(order)} strongest peaks, distance to the next maximum: median {typical:+.2f} points"
 
 
+def compare_with_1d(two: Spectrum, spectra: list[Spectrum]):
+    """Every signal of a two-dimensional spectrum has a line in the one-dimensional spectra of the sample."""
+    if two.find["dimensions"] != 2 or two.is_time():
+        return
+    kinds = {"1H": "proton", "13C": "carbon"}
+    allowed = {"1H": 0.1, "13C": 1.0}  # ppm; referencing and temperature differ a little between measurements
+    for d, axis in enumerate(two.axes):
+        nucleus = axis["nucleus"]
+        ones = [
+            o
+            for o in spectra
+            if not o.error and o.x is None and not o.is_time() and o.head["experiment"]["kind"] == kinds.get(nucleus)
+        ]
+        if axis["unit"] != "ppm" or not ones:
+            continue
+        one = np.abs(ones[0].data)
+        lines = place(ones[0].axes[0], np.flatnonzero(one > max(8 * np.median(one), 0.01 * np.sort(one)[-3])))
+        projection = np.abs(two.data).max(axis=1 - d)
+        base = np.median(projection)
+        peaks = [i for i in strongest(projection, 12) if projection[i] > max(4 * base, 0.08 * projection.max())]
+        x = np.array([place(axis, i) for i in peaks])
+        mirrored = 2 * place(axis, axis["size"] / 2) - x
+        near = lambda at: sum(bool(np.any(np.abs(lines - v) <= allowed[nucleus])) for v in at)  # noqa: E731
+        hits, control = near(x), near(mirrored)
+        what = f"F{d + 1} against 1D {nucleus}"
+        text = f"{hits} of {len(x)} signals have a line within {allowed[nucleus]} ppm (mirrored: {control})"
+        # Noise along strong signals and lines too weak for the 1D spectrum cost some; a wrong axis costs most.
+        good = hits >= 0.7 * len(x) and hits > control
+        bad = hits < 0.7 * len(x) and hits <= control
+        yield what, None if len(x) < 2 or not (good or bad) else good, text
+
+
 # --- main ---------------------------------------------------------------------------------------------------------------
 
 
@@ -390,6 +423,8 @@ def check(root: Path, spectra: list[Spectrum]):
             result = compare_raw(s, group[0]) if group else None
             yield s, label, "own transform", *(result or (None, "no vendor's spectrum to compare with"))
             continue
+        for result in compare_with_1d(s, spectra):
+            yield s, label, *result
         other = ailsa(where, s)
         if isinstance(other, str):
             yield s, label, "ailsa", None, other
