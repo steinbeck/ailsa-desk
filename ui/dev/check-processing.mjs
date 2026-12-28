@@ -16,6 +16,7 @@ const bench = () =>
 
 await choose(page, "1H");
 await page.getByRole("button", { name: "Details" }).click();
+await page.getByRole("tab", { name: "Processing" }).click();
 await page.waitForSelector(".pivot-line", { state: "attached" });
 const { steps } = await project(page, "spectrum");
 
@@ -130,8 +131,6 @@ check(
 
 // Phasing a 2D spectrum by several lines
 await choose(page, "HSQC");
-await page.getByRole("button", { name: "Details" }).click();
-await page.getByRole("button", { name: "Details" }).click();
 await page.waitForSelector(".phase-line");
 await page.waitForTimeout(500);
 now = await bench();

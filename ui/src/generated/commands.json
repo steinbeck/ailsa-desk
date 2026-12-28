@@ -126,8 +126,22 @@
     "why": false
   },
   {
+    "name": "ranges.calibrate",
+    "text": "Sets the scale of the integrals of a spectrum: `range` stands for so many protons, all others follow by their area.",
+    "undoable": true,
+    "ai": true,
+    "why": true
+  },
+  {
     "name": "ranges.remove",
     "text": "Removes stretches.",
+    "undoable": true,
+    "ai": true,
+    "why": true
+  },
+  {
+    "name": "signals.assign",
+    "text": "Says which atoms a signal of a 1D spectrum belongs to. `signal` is a peak or a stretch. A 13C peak gives the atom its shift, a 1H signal the shift of one of its protons. Without atoms the signal is released.",
     "undoable": true,
     "ai": true,
     "why": true

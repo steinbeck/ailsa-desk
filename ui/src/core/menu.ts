@@ -19,7 +19,8 @@ export function menuModel(): MenuModel {
       items: allActions()
         .filter(a => a.group === group && a.inMenu !== false)
         .map(a => {
-          const keys = accelerator(keysOf(a));
+          // A key that belongs to a spectrum must not act in the whole window.
+          const keys = (a.scope ?? "window") === "window" ? accelerator(keysOf(a)) : undefined;
           return {
             id: a.id,
             label: a.name(),

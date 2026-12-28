@@ -102,8 +102,14 @@ commands! {
     } [decision],
     /// Determines pattern and coupling constants of a stretch from its peaks.
     "ranges.analyse" RangesAnalyse { range: Id } [step],
+    /// Sets the scale of the integrals of a spectrum: `range` stands for so many protons, all others follow by their area.
+    "ranges.calibrate" RangesCalibrate { range: Id, protons: f64 } [decision],
     /// Removes stretches.
     "ranges.remove" RangesRemove { ranges: Vec<Id> } [decision],
+
+    /// Says which atoms a signal of a 1D spectrum belongs to. `signal` is a peak or a stretch. A 13C peak gives the atom its
+    /// shift, a 1H signal the shift of one of its protons. Without atoms the signal is released.
+    "signals.assign" SignalsAssign { signal: Id, atoms: Vec<Id> } [decision],
 
     /// Proposes an atom list from the formula, the 13C peaks, DEPT/APT and HSQC. Each proposal is marked as computed
     /// and keeps the alternatives the spectra do not exclude. Atoms already set by a person or an AI stay.

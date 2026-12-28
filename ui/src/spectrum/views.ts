@@ -25,9 +25,9 @@ interface ViewState {
   slice: Readonly<Record<string, readonly [number, number]>>;
 }
 
-export type Tool = "zoom" | "peak" | "reference" | "slice";
+export type Tool = "zoom" | "peak" | "integral" | "multiplet" | "reference" | "assign" | "slice";
 /** What the panel beside the plots shows. */
-export type Panel = "process";
+export type Panel = "signals" | "integrals" | "process";
 
 export const useViews = create<ViewState>(() => ({
   seen: {},
@@ -93,8 +93,10 @@ export function activate(id: string): void {
   if (useViews.getState().active !== id) useViews.setState({ active: id });
 }
 
+/** Takes a tool; the open panel turns to what the tool works on. */
 export function setTool(tool: Tool): void {
-  useViews.setState({ tool });
+  const about: Partial<Record<Tool, Panel>> = { peak: "signals", integral: "integrals", multiplet: "integrals" };
+  useViews.setState(s => ({ tool, panel: s.panel && about[tool] ? about[tool] : s.panel }));
 }
 
 export function openPanel(panel: Panel | null): void {

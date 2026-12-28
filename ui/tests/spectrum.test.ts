@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 import { latest } from "../src/core/latest";
 import type { DimRecipe } from "../src/generated/DimRecipe";
+import { readCouplings } from "../src/spectrum/integral";
 import { pivoted, turned } from "../src/spectrum/phase";
 import { nearestTop, nearestTop2D } from "../src/spectrum/place";
 import type { Axis } from "../src/spectrum/scale";
+import { spread } from "../src/spectrum/spread";
 
 const axis = (size: number, first: number, step: number): Axis => ({ size, first, step, nucleus: "1H", unit: "ppm" });
 
@@ -60,4 +62,32 @@ test("only the newest question is asked next, and dropped answers are ignored", 
   answers[1]?.();
   await settle();
   expect(taken).toEqual([1]);
+});
+
+test("numbers above the lines never touch and stay inside", () => {
+  for (const at of [
+    [5, 6, 7, 300],
+    [100, 101, 395, 396, 397, 398],
+    [390, 391],
+    Array.from({ length: 29 }, () => 380),
+  ]) {
+    const places = spread(at, 13, 400);
+    places.forEach((p, i) => {
+      expect(p).toBeGreaterThanOrEqual(6 - 1e-9);
+      expect(p).toBeLessThanOrEqual(394 + 1e-9);
+      if (i > 0) expect(p - (places[i - 1] as number)).toBeGreaterThanOrEqual(13 - 1e-9);
+    });
+  }
+  // with room enough each stays where it belongs
+  expect(spread([50, 200], 13, 400)).toEqual([50, 200]);
+});
+
+test("coupling constants are read with points and with commas", () => {
+  expect(readCouplings("8.1, 2")).toEqual([8.1, 2]);
+  expect(readCouplings("2,0 8,1")).toEqual([8.1, 2]);
+  expect(readCouplings("8,1, 2,0")).toEqual([8.1, 2]);
+  expect(readCouplings("7,2")).toEqual([7.2]);
+  expect(readCouplings("12; 4.5")).toEqual([12, 4.5]);
+  expect(readCouplings("")).toEqual([]);
+  expect(readCouplings("dd")).toBeNull();
 });

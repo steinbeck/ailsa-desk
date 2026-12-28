@@ -53,6 +53,10 @@ async function through(name, options) {
   await look(page, `${name} tour, 13C`);
   // The tour brings a complete case with it.
   for (let i = 0; i < 14; i++) {
+    await page.waitForFunction(
+      n => /\d+/.exec(document.querySelector(".tour-about p")?.textContent ?? "")?.[0] === String(n),
+      i + 1,
+    );
     const doIt = page.locator(".tour-buttons > .button").first();
     const next = page.locator(".tour-ways .button").last();
     if (await next.isDisabled()) await doIt.click();
@@ -85,11 +89,11 @@ async function through(name, options) {
     await page.locator(".chip", { hasText: new RegExp(`^${chip}$`) }).click();
     await look(page, `${name} ${chip}`);
   }
-  const details = page.getByRole("button", { name: /^(Details|Einzelheiten)$/ }).first();
-  if (await details.count()) {
-    await details.click();
-    await look(page, `${name} details of a spectrum`);
-    await details.click();
+  // The panel beside a spectrum, opened by the names of other programs.
+  for (const command of ["peak list", "integral table", ".ph"]) {
+    if (command === "integral table") await page.locator(".chip", { hasText: /^1H$/ }).click();
+    await action(command);
+    await look(page, `${name} panel ${command}`);
   }
   // In a small window only one side is open.
   if (await page.locator("#side-left").isHidden()) await key("b");

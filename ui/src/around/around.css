@@ -17,7 +17,8 @@
   max-height: min(70vh, 520px);
   overflow: hidden;
 }
-.search-window .dialog {
+.search-window .dialog,
+.search-inside {
   display: flex;
   flex-direction: column;
   max-height: inherit;

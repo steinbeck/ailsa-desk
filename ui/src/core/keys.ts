@@ -91,7 +91,7 @@ export function keyLabel(keys: string): string {
 /** Electron's spelling, for the native menu; nothing for single letters, which belong to the spectrum. */
 export function accelerator(keys: string): string | undefined {
   const first = keys.split(" ")[0] ?? "";
-  if (!first || isLetterKey(first)) return undefined;
+  if (!first || isLetterKey(first) || (!first.includes("+") && !/^F\d+$/.test(first))) return undefined;
   return partsOf(first)
     .map(p => ({ Mod: "CmdOrCtrl", "+": "Plus" })[p] ?? p)
     .join("+");
