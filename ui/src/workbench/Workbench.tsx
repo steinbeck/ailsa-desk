@@ -3,11 +3,12 @@ import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import type { Spectrum } from "../generated/Spectrum";
 import { useT } from "../i18n";
 import { openPanel, type Panel, useViews } from "../spectrum/views";
+import { About } from "./About";
 import { IntegralsPanel } from "./Integrals";
 import { Processing } from "./Processing";
 import { Signals } from "./Signals";
 
-const PANELS: readonly Panel[] = ["signals", "integrals", "process"];
+const PANELS: readonly Panel[] = ["signals", "integrals", "process", "about"];
 
 export function Workbench({ spectrum }: { spectrum: Spectrum }) {
   const t = useT();
@@ -31,6 +32,9 @@ export function Workbench({ spectrum }: { spectrum: Spectrum }) {
         </TabPanel>
         <TabPanel id="process" className="workbench-panel">
           <Processing spectrum={spectrum} />
+        </TabPanel>
+        <TabPanel id="about" className="workbench-panel">
+          <About spectrum={spectrum} />
         </TabPanel>
       </Tabs>
     </aside>

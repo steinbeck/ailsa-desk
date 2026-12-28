@@ -134,3 +134,18 @@ fn originals_stay_and_come_back() {
     b.run(Command::SpectrumShowVersion { spectrum: carbon.id.clone(), part });
     assert_eq!(b.shown(&carbon.id).1, first);
 }
+
+#[test]
+fn the_real_resolution_is_that_of_the_acquisition() {
+    let b = example();
+    // From acqus and acqu2s of the example: TD 128 in F1, SW 222.3 ppm at 75.47 MHz; TD 4096 (real points), SW 10 ppm
+    let hmbc = b.ask("spectrum.resolution", json!({ "spectrum": b.spectrum(SpectrumKind::Hmbc).id }));
+    let (carbon, proton) = (&hmbc[0], &hmbc[1]);
+    assert_eq!((carbon["nucleus"].as_str(), carbon["points"].as_f64()), (Some("13C"), Some(128.0)));
+    assert!((carbon["ppm"].as_f64().unwrap() - 1.737).abs() < 0.01, "{carbon}");
+    assert!(carbon["drawn_ppm"].as_f64().unwrap() < 0.6 * carbon["ppm"].as_f64().unwrap(), "{carbon}");
+    assert!(proton["ppm"].as_f64().unwrap() < 0.01, "{proton}");
+    // Echo and antiecho: two rows for each point
+    let hsqc = b.ask("spectrum.resolution", json!({ "spectrum": b.spectrum(SpectrumKind::Hsqc).id }));
+    assert_eq!(hsqc[0]["points"].as_f64(), Some(64.0));
+}

@@ -6,6 +6,7 @@ pub mod chem;
 pub mod measure;
 pub mod preview;
 pub mod propose;
+pub mod resolution;
 pub mod rpc;
 pub mod search;
 pub mod solvents;

@@ -15,16 +15,22 @@ import { useAll } from "../core/project";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, said, useT } from "../i18n";
 import { Button } from "../parts";
+import { Choose } from "../parts/Choose";
 import { useBench, usePreview } from "../spectrum/bench";
 import { useSpectrumData } from "../spectrum/data";
+import { Legend } from "../spectrum/Legend";
+import { canShare, grouped } from "../spectrum/layers";
 import { usualLevel } from "../spectrum/level";
 import { PhaseLines } from "../spectrum/PhaseLines";
 import { Plot1D } from "../spectrum/Plot1D";
 import { Plot2D } from "../spectrum/Plot2D";
 import { SignalMenu } from "../spectrum/SignalMenu";
+import { useLayers } from "../spectrum/useLayers";
 import {
   activate,
+  arrange,
   lookAtAll,
+  nextCrosshair,
   openPanel,
   type Panel,
   setLevel,
@@ -46,6 +52,8 @@ const TOOLS = [
   { id: "assign", key: "A", text: "tools.assign", hint: "tools.assignHint" },
 ] as const satisfies readonly { id: Tool; key: string; text: Key; hint: Key; only?: 1 | 2 }[];
 
+const hasDiagonal = (s: Spectrum) => s.axes.length === 2 && s.axes[0]?.nucleus === s.axes[1]?.nucleus;
+
 /** What the panel opens with. */
 const PANEL_OF: Record<Tool, Panel> = {
   zoom: "signals",
@@ -64,6 +72,7 @@ export function Spectra() {
   const tool = useViews(s => s.tool);
   const panel = useViews(s => s.panel);
   const touched = useViews(s => s.active);
+  const arrangement = useViews(s => s.arrangement);
   const singleKeys = usePreferences(s => s.singleKeys);
   const visible = shown.map(id => spectra.find(s => s.id === id)).filter(s => s !== undefined);
   // The first spectrum worth looking at: the carbons are counted before anything else.
@@ -78,11 +87,13 @@ export function Spectra() {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).tagName === "INPUT") return;
     if (e.key === "Escape") setTool("zoom");
     if (!singleKeys) return;
+    if (e.key.toLowerCase() === "c") nextCrosshair(visible.some(hasDiagonal));
     const next = TOOLS.find(x => x.key.toLowerCase() === e.key.toLowerCase());
     if (next) setTool(next.id);
   };
   // Only what the spectra on the stage can be asked: a slice needs two dimensions.
   const tools = TOOLS.filter(x => !("only" in x) || visible.some(s => s.axes.length === x.only));
+  const groups = grouped(visible, arrangement);
   const active = visible.find(s => s.id === touched) ?? visible.at(-1);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: single-letter keys work while a spectrum has the focus
@@ -95,7 +106,7 @@ export function Spectra() {
                 type="button"
                 className="chip"
                 aria-pressed={shown.includes(s.id)}
-                title={s.kind_basis}
+                title={t("overlay.hint")}
                 onClick={e => show(s.id, e.metaKey || e.ctrlKey || e.shiftKey)}
               >
                 {s.label}
@@ -103,6 +114,19 @@ export function Spectra() {
             </li>
           ))}
         </ul>
+        {canShare(visible) ? (
+          <Choose
+            label={t("overlay.title")}
+            hideLabel
+            value={arrangement}
+            options={[
+              { key: "beside", text: t("overlay.beside") },
+              { key: "over", text: t("overlay.over") },
+              { key: "stacked", text: t("overlay.stacked") },
+            ]}
+            onChange={arrange}
+          />
+        ) : null}
         <ToggleButtonGroup
           className="segments tools"
           aria-label={t("tools.title")}
@@ -130,9 +154,9 @@ export function Spectra() {
         </ToggleButton>
       </div>
       <div className="spectra-body">
-        <div className="plots" data-count={visible.length}>
-          {visible.map(s => (
-            <Plot key={s.id} spectrum={s} companions={spectra} />
+        <div className="plots" data-count={groups.length}>
+          {groups.map(group => (
+            <Plot key={group[0]?.id} group={group} companions={spectra} />
           ))}
         </div>
         {active ? <Workbench spectrum={active} /> : null}
@@ -142,10 +166,16 @@ export function Spectra() {
   );
 }
 
-function Plot({ spectrum, companions }: { spectrum: Spectrum; companions: readonly Spectrum[] }) {
+/** One picture: a spectrum, or several with the same axes. */
+function Plot({ group, companions }: { group: readonly Spectrum[]; companions: readonly Spectrum[] }) {
   const t = useT();
+  const touched = useViews(s => s.active);
+  const arrangement = useViews(s => s.arrangement);
+  const spectrum = (group.find(s => s.id === touched) ?? group[0]) as Spectrum;
+  const viewKey = group[0]?.id ?? spectrum.id;
   const { data: used, failure } = useSpectrumData(spectrum);
   const preview = usePreview(spectrum.id);
+  const others = useLayers(group.filter(s => s.id !== spectrum.id));
   const phasing = useBench(s => s.id === spectrum.id && s.recipe?.dims[s.dimension]?.magnitude === false);
   const data = preview ?? used;
   const level = useViews(s => s.level[spectrum.id]);
@@ -160,7 +190,7 @@ function Plot({ spectrum, companions }: { spectrum: Spectrum; companions: readon
       onFocusCapture={() => activate(spectrum.id)}
     >
       <header className="plot-head">
-        <h3>{spectrum.label}</h3>
+        {group.length > 1 ? <Legend spectra={group} active={spectrum.id} areas={two} /> : <h3>{spectrum.label}</h3>}
         {preview ? <span className="small preview-note">{t("process.preview")}</span> : null}
         {spectrum.edited ? <span className="small soft">{t("spectra.edited")}</span> : null}
         <span className="plot-level">
@@ -184,7 +214,7 @@ function Plot({ spectrum, companions }: { spectrum: Spectrum; companions: readon
           <Button look="quiet" small onPress={() => setLevel(spectrum.id, two ? now / 2 : now * 2)}>
             ×2
           </Button>
-          <Button look="quiet" small hint="F" onPress={() => lookAtAll(spectrum.id)}>
+          <Button look="quiet" small hint="F" onPress={() => lookAtAll(viewKey)}>
             {t("spectra.all")}
           </Button>
         </span>
@@ -192,11 +222,24 @@ function Plot({ spectrum, companions }: { spectrum: Spectrum; companions: readon
       {data ? (
         two ? (
           <>
-            <Plot2D spectrum={spectrum} data={data} companions={companions} />
+            <Plot2D
+              spectrum={spectrum}
+              data={data}
+              companions={companions}
+              under={others[0] ?? null}
+              viewKey={viewKey}
+            />
             {phasing ? <PhaseLines id={spectrum.id} data={data} /> : null}
           </>
         ) : (
-          <Plot1D spectrum={spectrum} data={data} preview={preview !== null} />
+          <Plot1D
+            spectrum={spectrum}
+            data={data}
+            others={others}
+            stacked={arrangement === "stacked" && others.length > 0}
+            viewKey={viewKey}
+            preview={preview !== null}
+          />
         )
       ) : failure ? (
         <p className="empty attention">{failure instanceof Refused ? said(failure.text) : String(failure)}</p>
