@@ -20,6 +20,13 @@ pub const MOST_PIXELS: u32 = 2000;
 pub trait Tools: Send + Sync {
     fn list(&self) -> Vec<ToolSpec>;
     fn call(&self, name: &str, input: Value, call: &Call) -> ToolOutput;
+
+    /// Somebody called a tool that is not in the list. Whoever wants to know what was tried can take note of it and answer;
+    /// without an answer the caller is told that there is no such tool.
+    fn unknown(&self, name: &str) -> Option<ToolOutput> {
+        let _ = name;
+        None
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

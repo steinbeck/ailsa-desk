@@ -263,6 +263,10 @@ impl Guest {
             }
         }
         let Some(name) = catalogue.original(tool).map(str::to_owned) else {
+            let (tools, wanted) = (tools.clone(), tool.to_owned());
+            if let Ok(Some(answer)) = tokio::task::spawn_blocking(move || tools.unknown(&wanted)).await {
+                return answer;
+            }
             return ToolOutput::error(format!("There is no tool “{tool}”."));
         };
         let input = if input.is_null() { serde_json::json!({}) } else { input };

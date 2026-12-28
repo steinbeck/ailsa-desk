@@ -1,6 +1,7 @@
 //! One running app: the open project, its jobs, and what the interface hears about them.
 
 use crate::chem::{Chem, ChemProgram};
+use crate::diagnostics::Problems;
 use crate::search::{self, LiveSearch};
 use crate::{measure, propose, settings};
 use desk_core::command::Command;
@@ -16,7 +17,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use ts_rs::TS;
 
 /// Where the parts of the installed app are. Everything the app writes goes below `data`.
@@ -92,6 +93,9 @@ pub struct App {
     next_job: AtomicU64,
     pub live: LiveSearch,
     pub settings: settings::Keeper,
+    pub problems: Problems,
+    /// List of all components with their licences, written by `tools/licences.py` when the app is packed.
+    pub licences: OnceLock<PathBuf>,
     pub(crate) candidates: crate::candidates::Cache,
     pub(crate) spectra: crate::spectra::SpectrumCache,
     /// The database of known compounds. It is there or not, whatever project is open.
@@ -132,6 +136,7 @@ impl App {
         let chem = Arc::new(Chem::new(places.chem.clone()));
         let lookup = crate::lookup::Library::new(&places.data);
         let settings = settings::Keeper::new(&places.data);
+        let problems = Problems::new(&places.data);
         Arc::new(Self {
             places,
             chem,
@@ -142,6 +147,8 @@ impl App {
             next_job: AtomicU64::new(1),
             live: LiveSearch::new(settings.now().live),
             settings,
+            problems,
+            licences: OnceLock::new(),
             candidates: crate::candidates::Cache::default(),
             spectra: crate::spectra::SpectrumCache::default(),
             lookup,
@@ -217,7 +224,7 @@ impl App {
         match &command {
             Command::SearchStart { long_range } => return search::start(self, actor, why, *long_range),
             Command::CandidatesRank { run } => return crate::candidates::record(self, actor, why, run),
-            Command::SearchCancel { run } => return search::cancel(self, run),
+            Command::SearchCancel { run } => return search::cancel(self, actor, run),
             Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
             Command::PeaksPick { spectrum, min_snr, region } => {
                 return measure::pick(self, actor, why, spectrum, *min_snr, region.as_ref());
@@ -310,6 +317,11 @@ impl App {
         if let Some((_, cancel)) = lock(&self.jobs).get(&job) {
             cancel.cancel();
         }
+    }
+
+    /// Whether a job that works on an entity is still going on.
+    pub fn is_busy_with(&self, id: &Id) -> bool {
+        lock(&self.jobs).values().any(|(about, _)| about.as_ref() == Some(id))
     }
 
     /// Stops all jobs that work on an entity.

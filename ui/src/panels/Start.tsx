@@ -1,3 +1,4 @@
+import { Interrupted, RecentList } from "../around/RecentList";
 import { onDrop, openExample, openProject, openSpectra } from "../core/actions";
 import { request } from "../core/client";
 import { attempt, useNotice } from "../core/notice";
@@ -14,6 +15,7 @@ export function Start() {
       <Island />
       <div className="start-text">
         <h1>{t("start.title")}</h1>
+        <Interrupted />
         <p>{t("start.lead")}</p>
         <div className="start-actions">
           <Button look="primary" onPress={() => void openSpectra()}>
@@ -31,6 +33,7 @@ export function Start() {
           <Button onPress={() => void openExample()}>{t("start.example")}</Button>
           <span className="small soft">{t("start.exampleText")}</span>
         </p>
+        <RecentList />
         {notice ? (
           <p role="alert" className="alarm">
             {notice}

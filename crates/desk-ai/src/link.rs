@@ -413,6 +413,10 @@ impl Link {
             Err(e) => return ToolOutput::error(format!("The input is not valid JSON ({e}). Please repeat the call.")),
         };
         let Some(name) = self.catalogue.original(tool).map(str::to_owned) else {
+            let (tools, wanted) = (self.host.tools.clone(), tool.to_owned());
+            if let Ok(Some(answer)) = tokio::task::spawn_blocking(move || tools.unknown(&wanted)).await {
+                return answer;
+            }
             let names = self.catalogue.names().join(", ");
             return ToolOutput::error(format!("There is no tool “{tool}”. Available: {names}."));
         };

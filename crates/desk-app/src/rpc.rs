@@ -3,10 +3,11 @@
 use crate::app::{App, no_project};
 use crate::candidates::{self, CandidateList};
 use crate::checks;
+use crate::conclude;
 use crate::insight;
 use crate::picture::{self, PictureWish};
 use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
-use crate::settings;
+use crate::{diagnostics, settings};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
@@ -126,6 +127,16 @@ pub fn is_change(method: &str) -> bool {
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
+    let reply = carry_out(app, method, params);
+    if let Err(refusal) = &reply
+        && !diagnostics::is_ordinary(refusal)
+    {
+        app.problems.note(method, &refusal.code, &refusal.text.en);
+    }
+    reply
+}
+
+fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
     #[derive(Deserialize)]
     struct PathParam {
         path: PathBuf,
@@ -168,9 +179,34 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.forget_unsaved(&take::<PathParam>(params)?.path);
             give(Value::Null)
         }
+        "project.forget_recent" => {
+            app.forget_recent(&take::<PathParam>(params)?.path);
+            give(Value::Null)
+        }
         "projects" => give(json!({ "recent": app.recent(), "unsaved": app.unsaved() })),
         "project.save_copy" => {
             app.save_copy(&take::<PathParam>(params)?.path)?;
+            give(Value::Null)
+        }
+        // Nothing if the app was started without its package, as during development.
+        "about.licences" => {
+            let bytes = app.licences.get().and_then(|file| std::fs::read(file).ok());
+            give(bytes.and_then(|b| serde_json::from_slice::<Value>(&b).ok()))
+        }
+        "diagnostics.report" => {
+            #[derive(Deserialize)]
+            struct P {
+                #[serde(default)]
+                window: std::collections::BTreeMap<String, String>,
+            }
+            give(diagnostics::report(app, &take::<P>(params)?.window))
+        }
+        "diagnostics.note" => {
+            #[derive(Deserialize)]
+            struct P {
+                text: String,
+            }
+            app.problems.note("interface", "error", &take::<P>(params)?.text);
             give(Value::Null)
         }
         "project.close" => {
@@ -248,6 +284,17 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             let found = result_of(app, take(params)?)?;
             let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
             give(checks::list(app, &found.state, &result))
+        }
+        "conclusion.draft" => {
+            #[derive(Deserialize)]
+            struct P {
+                #[serde(default)]
+                key: Option<String>,
+            }
+            let p: P = take(params)?;
+            let found = result_of(app, Which { run: None, most: Some(50) })?;
+            let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
+            give(conclude::draft(app, &found.state, &result, p.key.as_deref()))
         }
         "what_if" => {
             #[derive(Deserialize)]

@@ -1,6 +1,8 @@
 //! The database of known compounds: getting it, looking things up, and keeping it apart from elucidation.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stderr, clippy::indexing_slicing)]
 
+use desk_ai::Tools;
+use desk_app::ai::tools::{Access, CaseTools};
 use desk_app::app::{App, Event, Places};
 use desk_app::lookup::{Asked, LookupStatus, Offer, Stage, Work, asked_by_ai, search};
 use desk_app::rpc::{Reply, handle};
@@ -506,6 +508,24 @@ fn an_ai_is_refused_and_the_attempt_is_recorded() {
     let steps = d.call("journal", json!({})).unwrap();
     let refused = steps.as_array().unwrap().iter().filter(|s| s["text"]["en"].as_str().unwrap().contains("refused"));
     assert_eq!(refused.count(), 12);
+}
+
+#[test]
+fn the_tool_host_reports_attempts() {
+    let (_home, d) = project();
+    for (n, access) in [Access::Solve, Access::Review, Access::Visitor].into_iter().enumerate() {
+        let ai = Actor::Ai { run: "ai1".into(), model: "any".into() };
+        let tools = CaseTools::new(Arc::clone(&d.app), ai, access);
+        for tool in tools.list() {
+            let (name, text) = (tool.name.as_str(), tool.description.to_lowercase());
+            assert!(!["known compound", "reference database", "coconut"].iter().any(|w| text.contains(w)), "{name}");
+            assert!(tools.unknown(name).is_none(), "{name} sounds like looking up");
+        }
+        let answer = tools.unknown("lookup_search").unwrap();
+        assert!(answer.is_error && answer.text.contains("cannot be looked up"), "{}", answer.text);
+        assert!(tools.unknown("weather").is_none());
+        assert_eq!(d.lookups().len(), n + 1);
+    }
 }
 
 #[test]

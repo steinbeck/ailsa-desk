@@ -22,6 +22,8 @@ pub fn instructions() -> String {
 #[derive(Default)]
 pub struct Bench {
     pub calls: Mutex<Vec<(String, Value)>>,
+    /// Tools that were called and do not exist.
+    pub unknown: Mutex<Vec<String>>,
 }
 
 impl Bench {
@@ -57,6 +59,11 @@ impl Tools for Bench {
             tool("engine.run", "Runs an engine for some milliseconds.", one("ms", "integer"), Nature::default()),
             tool("app.mistake", "Fails because of a mistake in the app.", nothing, Nature::default()),
         ]
+    }
+
+    fn unknown(&self, name: &str) -> Option<ToolOutput> {
+        self.unknown.lock().unwrap().push(name.to_owned());
+        (name == "forbidden_tool").then(|| ToolOutput::error("This is refused and noted."))
     }
 
     fn call(&self, name: &str, input: Value, call: &Call) -> ToolOutput {

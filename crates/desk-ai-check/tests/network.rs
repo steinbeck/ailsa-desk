@@ -275,12 +275,17 @@ fn a_call_written_as_text_is_not_carried_out() {
 
 #[test]
 fn a_mistake_in_a_tool_does_not_end_the_run() {
-    let script = vec![Reply::Calls(vec![("app_mistake", "{}".into()), ("no_such_tool", "{}".into())])];
+    let script = vec![Reply::Calls(vec![
+        ("app_mistake", "{}".into()),
+        ("no_such_tool", "{}".into()),
+        ("forbidden_tool", "{}".into()),
+    ])];
     let (cause, _, service) = play(Dialect::Claude, Options::default(), script);
     assert_eq!(cause, StopCause::Finished);
     let results = &service.asked()[1].body["messages"][2]["content"];
     assert_eq!((&results[0]["is_error"], &results[1]["is_error"]), (&json!(true), &json!(true)));
     assert!(results[1]["content"][0]["text"].as_str().unwrap().contains("links_set"), "names what there is");
+    assert_eq!(results[2]["content"][0]["text"], "This is refused and noted.");
 }
 
 #[test]
