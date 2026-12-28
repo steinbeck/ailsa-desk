@@ -10,7 +10,7 @@ use desk_app::app::{App, Event, Places};
 use desk_app::rpc::{Reply as Answer, handle};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
-use desk_core::model::{Actor, AiRun, AiState, Atom, CostBasis, Hybrid, Id, Note};
+use desk_core::model::{Actor, AiRun, AiState, Atom, CostBasis, Hybrid, Id, Lookup, Note};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
@@ -295,6 +295,13 @@ fn what_changed_while_nobody_was_at_work_is_told_first() {
     );
     let notes: Vec<String> = desk.app.state().unwrap().all::<Note>().map(|n| n.text.clone()).collect();
     assert_eq!(notes, ["It knew.", "After the news."]);
+
+    // Told once is told.
+    desk.ask("ai.resume", json!({ "run": id, "message": "Once more." })).unwrap();
+    desk.end(&id);
+    let asked = service.asked();
+    let last = asked.last().unwrap().body["messages"].as_array().unwrap().last().unwrap()["content"][0]["text"].clone();
+    assert_eq!(last, "Once more.");
 }
 
 #[test]
@@ -404,22 +411,12 @@ fn whoever_takes_the_agreement_back_ends_the_run() {
 fn a_run_goes_on_after_the_app_was_killed() {
     let service = Service::start(
         Options::default(),
-        [
-            Reply::Calls(vec![note("Before.")]),
-            Reply::Calls(vec![note("Never recorded.")]),
-            Reply::Calls(vec![note("After.")]),
-        ],
+        [Reply::Calls(vec![note("Before.")]), Reply::Silence(LONG * 3), Reply::Calls(vec![note("After.")])],
     );
     let desk = desk(Some(&service));
     desk.agree("claude_api");
     let id = desk.start();
-    wait_until("the first note", || desk.app.state().unwrap().all::<Note>().count() > 0);
-    desk.ask("ai.pause", json!({})).unwrap();
-    wait_until("quiet", || {
-        let before = service.asked().len();
-        std::thread::sleep(Duration::from_millis(200));
-        service.asked().len() == before
-    });
+    wait_until("the second request", || service.asked().len() == 2);
     // What is on the disk at this moment is what a killed app leaves behind.
     let working = std::fs::read_dir(desk.folder.path().join("data/working")).unwrap().flatten().map(|e| e.path());
     let copy = working.into_iter().find(|p| p.extension().is_some_and(|e| e == "ailsadesk")).unwrap();
@@ -428,23 +425,21 @@ fn a_run_goes_on_after_the_app_was_killed() {
     std::fs::copy(copy, &file).unwrap();
     desk.ask("ai.stop", json!({})).unwrap();
     desk.end(&id);
-    let asked = service.asked().len();
-
     let (app, _events) = app_in(left.path());
     app.open_project(&file).unwrap();
     connect(&app, &service);
     let run = app.state().unwrap().get::<AiRun>(&id).cloned().unwrap();
     assert_eq!(run.state, AiState::Interrupted);
-    assert!(run.usage.requests >= 1 && run.usage.cost_usd.unwrap() > 0.0, "{:?}", run.usage);
+    assert!(run.usage.requests == 1 && run.usage.cost_usd.unwrap() > 0.0, "{:?}", run.usage);
     app.run(&Actor::Human, carbon(44.0), None).unwrap();
     ask(&app, "ai.resume", json!({ "run": id })).unwrap();
     let run = wait(&app, &id, "the end", |s| !s.is_live());
     assert_eq!(run.state, AiState::Finished);
-    let raw = &service.asked()[asked].raw;
+    let raw = &service.asked()[2].raw;
     assert!(raw.contains("Solve this.") && raw.contains("was interrupted and goes on now"), "{raw}");
     assert!(raw.contains("[Changed by the user since your last call]"), "{raw}");
     let notes: Vec<String> = app.state().unwrap().all::<Note>().map(|n| n.text.clone()).collect();
-    assert_eq!(notes.last().map(String::as_str), Some("After."), "{notes:?}");
+    assert_eq!(notes, ["Before.", "After."]);
 }
 
 #[test]
@@ -459,6 +454,7 @@ fn closing_the_project_interrupts_and_another_service_can_take_over() {
     let begun = Instant::now();
     desk.ask("project.close", json!({})).unwrap();
     assert!(begun.elapsed() < Duration::from_secs(5));
+    assert!(desk.app.unsaved().is_empty(), "the last lines of the run are in the user's file");
     assert!(desk.ask("ai.going", json!({})).unwrap().as_array().unwrap().is_empty());
 
     desk.app.open_project(&file).unwrap();
@@ -536,4 +532,22 @@ fn an_ended_run_keeps_nothing_alive() {
     let app = Arc::downgrade(&desk.app);
     drop(desk);
     wait_until("the app to go", || app.upgrade().is_none());
+}
+
+#[test]
+fn an_ai_that_wants_to_look_the_compound_up_is_refused_and_it_is_recorded() {
+    let service = Service::start(
+        Options::default(),
+        [Reply::Calls(vec![call("search_database", &json!({ "formula": "C10H16O" })), call("case_peek", &json!({}))])],
+    );
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let id = desk.start();
+    assert_eq!(desk.end(&id).state, AiState::Finished);
+    let told = results(&service, 1);
+    assert!(told[0].contains("cannot be looked up here"), "{}", told[0]);
+    assert!(told[1].contains("There is no tool") && told[1].contains("case_look"), "{}", told[1]);
+    let looked: Vec<Lookup> = desk.app.state().unwrap().all::<Lookup>().cloned().collect();
+    assert_eq!(looked.len(), 1);
+    assert!(!looked[0].allowed && matches!(&looked[0].by, Actor::Ai { run, .. } if *run == id.to_string()));
 }

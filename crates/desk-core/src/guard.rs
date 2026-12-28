@@ -20,9 +20,21 @@ pub struct Guard {
     agreed: Option<(Actor, Command)>,
 }
 
-/// Fields that follow from others or only describe them.
-const DESCRIBING: &[&str] =
-    &["id", "label", "origin", "basis", "kind_origin", "kind_basis", "formula_origin", "reference_basis"];
+/// Fields that follow from others or from the data, or only describe them.
+const DESCRIBING: &[&str] = &[
+    "id",
+    "label",
+    "origin",
+    "basis",
+    "kind_origin",
+    "kind_basis",
+    "formula_origin",
+    "reference_basis",
+    "height",
+    "snr",
+    "width_hz",
+    "area",
+];
 
 fn strip(value: &mut Value) {
     match value {

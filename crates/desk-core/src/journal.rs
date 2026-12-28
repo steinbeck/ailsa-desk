@@ -176,11 +176,11 @@ impl Journal {
         Ok((EntryKind::Withdraw { of: step }, changes))
     }
 
-    /// What others than `actor` changed after `step`: the news for an AI that comes back. Agreements about sending data say
-    /// nothing about the case.
+    /// What others than `actor` changed after `step`: the news for an AI that comes back. Only what
+    /// is about the case.
     pub fn since<'a>(&'a self, step: u64, actor: &'a Actor) -> impl Iterator<Item = &'a Entry> {
         self.entries.iter().filter(move |e| {
-            e.step > step && !e.actor.is_same(actor) && e.actor != Actor::App && !e.command.is_about_sending()
+            e.step > step && !e.actor.is_same(actor) && e.actor != Actor::App && e.command.is_about_the_case()
         })
     }
 }
