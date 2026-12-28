@@ -127,9 +127,13 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `formula.ions` | | the ion types offered for an exact mass |
 | `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`, optional, and further limits | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
 | `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
+| `spectrum.scans` | `spectrum` | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `spectrum.scans` | `spectrum` | the single spectra of a run of a mass spectrometer |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
+| `formula.ions` | – | names of the usual ions, `[M+H]+` first |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`: list of `Element`, `most`, both optional | `Formulas`: molecular formulas for a measured mass |
+| `hints` | – | list of `Hint`: marked peaks of mass, infrared and UV spectra and what they fit |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
 | `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
 
