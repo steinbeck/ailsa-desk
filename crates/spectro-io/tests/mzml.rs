@@ -1,4 +1,4 @@
-//! mzML: small files made here, in every encoding, whole and damaged. Real files are compared with pyteomics and pymzML by
+//! mzML: small files made here and samples, in every encoding, whole and damaged. Compared with pyteomics and pymzML by
 //! `tools/verify/check_mzml.py`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -236,6 +236,35 @@ fn all_encodings_give_the_same_points() {
             assert!(near(&spectrum.intensity, &COUNTS, *error), "{packing}: {:?}", spectrum.intensity);
         }
     }
+}
+
+fn sample(folder: &str, file: &str) -> Vec<spectro_io::formats::mzml::Spectrum> {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/mzml").join(folder);
+    let source = spectro_io::source::open(&folder).unwrap();
+    let run = Run::open(source.as_ref(), file).unwrap();
+    assert_eq!(run.remarks, Vec::<String>::new());
+    (0..run.spectra.len()).map(|index| run.spectrum(source.as_ref(), index).unwrap()).collect()
+}
+
+#[test]
+fn files_of_other_writers() {
+    let plain = sample("made-up-plain", "plain.mzML");
+    assert_eq!(plain.len(), 6);
+    assert_eq!((plain[3].info.ms_level, plain[3].x.as_slice()), (Some(2), &[110.0713, 138.0662, 195.0877][..]));
+    for (folder, file, error) in [
+        ("made-up-zlib-indexed", "zlib-indexed.mzML", 1e-12),
+        ("made-up-numpress", "numpress.mzML", 2e-4),
+        ("made-up-numpress-zlib", "numpress-zlib.mzML", 1e-8),
+    ] {
+        for (a, b) in sample(folder, file).iter().zip(&plain) {
+            assert_eq!((&a.info.id, a.x.len()), (&b.info.id, b.x.len()), "{folder}");
+            assert!(a.x.iter().zip(&b.x).all(|(a, b)| (a - b).abs() < 1e-6), "{folder}");
+            assert!(a.intensity.iter().zip(&b.intensity).all(|(a, b)| (a - b).abs() <= error * b.max(1.0)), "{folder}");
+        }
+    }
+    let urine = sample("sacurine-excerpt", "QC1_014-excerpt.mzML");
+    assert_eq!(urine.iter().map(|s| s.x.len()).sum::<usize>(), 1410);
+    assert!(urine.iter().all(|s| s.info.polarity == Some(Polarity::Negative) && s.info.centroided == Some(true)));
 }
 
 #[test]

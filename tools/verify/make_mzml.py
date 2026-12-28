@@ -3,7 +3,8 @@
 
     python tools/verify/make_mzml.py <output folder>
 
-Needs psims, numpy and pynumpress. The files are input for check_mzml.py.
+Needs psims, numpy and pynumpress. The files in crates/spectro-io/tests/data/mzml/made-up-*/ come
+from here.
 """
 import base64
 import re
