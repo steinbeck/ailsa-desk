@@ -665,6 +665,40 @@ proptest! {
     }
 }
 
+/// C6H12O with C=O, CH, CH2 and three CH3, two of which are equivalent.
+fn methylpentanone(links: Vec<LinkSpec>, tolerance: u8) -> Problem {
+    let c = |n: u8, h: u8, y: u8| atom("C", &format!("C{n}"), Some(f64::from(n)), &[h], &[y]);
+    let mut atoms = vec![c(1, 0, 2), c(2, 1, 3), c(3, 2, 3), c(4, 3, 3), c(5, 3, 3), c(6, 3, 3)];
+    atoms.push(atom("O", "O1", None, &[0], &[2]));
+    atoms[3].class = Some(1);
+    atoms[4].class = Some(1);
+    Problem { atoms, hydrogens: Some(12), links, long_range: tolerance, long_range_reach: 4, ..Problem::default() }
+}
+
+#[test]
+fn a_long_coupling_of_equivalent_protons_is_one_exception() {
+    let Some(desk) = Desk::new() else { return };
+    // 4-Methylpentan-2-one: from the two methyl groups to the C=O it is four bonds. LSD gets a line for each of them.
+    let methyls = LinkSpec { b: vec![3, 4], ..link(LinkKind::Hmbc, 1, 4) };
+    let p = methylpentanone(vec![methyls, link(LinkKind::Hmbc, 1, 3), link(LinkKind::Hmbc, 1, 6)], 1);
+    let folder = tempfile::tempdir().unwrap();
+    let naive = search_with(&Naive, &p, folder.path(), LIMITS, &desk.cancel, &|_| {});
+    assert_eq!(all_of(&desk.search(&p)), all_of(&naive));
+    let strict = desk.search(&Problem { long_range: 0, ..p });
+    assert!(strict.candidates.len() < naive.candidates.len());
+}
+
+#[test]
+fn lengths_that_exclude_each_other_are_no_solution() {
+    let Some(desk) = Desk::new() else { return };
+    // Neighbours by COSY, two bonds apart by HMBC: LSD stops with "error 258".
+    let mut far = link(LinkKind::Hmbc, 2, 3);
+    far.reach = Some((3, 3));
+    let found = desk.search(&methylpentanone(vec![link(LinkKind::Cosy, 2, 3), far], 0));
+    assert_eq!(found.outcome, Outcome::NoSolution);
+    assert!(found.message.unwrap().contains("258"));
+}
+
 /// Atoms 1 to 6, protons on 2 to 6; one or several atoms on each side, usual reach, a shorter or a longer one.
 fn any_link() -> impl Strategy<Value = LinkSpec> {
     let side = |from: usize| {

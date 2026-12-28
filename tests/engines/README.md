@@ -21,3 +21,23 @@ Independent references: the known structure must be among the solutions; the rin
 which RDKit finds no ring smaller than five; Surge must list the same C8H14O isomers as LSD for the same atom types; the
 isomer counts of Surge are compared with OEIS A000602 (alkanes), with values derived from A000598 (alcohols and ethers) and
 with the counts in the Surge article.
+
+## Known structures
+
+`known/known.txt` holds 340 problems made from 170 known structures with 4 to 20 heavy atoms: 130 from PubChem, drawn by a
+fixed rule, and 40 common compounds chosen for what is rare among those (nitro and ammonium groups, N-oxide, azide,
+sulfoxide and sulfone, phosphate, boron, silicon, alkyne, allene, nitrile, cages, high symmetry). RDKit computes their ideal
+correlations. Each structure comes once as it is and once in a variation: correlations of exchangeable protons, a coupling
+over four bonds with a reach of its own or under a tolerance, protons that may sit on either of two atoms, open hydrogen
+counts, rules with fragments and forbidden rings, or a third of the correlations missing.
+
+1. `cargo test -p case-engine --test known` asks for each problem whether the structure is a solution (with all bonds given)
+   and whether a complete search finds it. About 25 searches reach the limit of 5000 solutions and prove only the first.
+2. `known/check_known.py` tests every solution against every condition. It uses RDKit and none of our code. CI runs it on Linux.
+
+```
+AILSA_DESK_LSD=<archive>/bin/lsd AILSA_DESK_KNOWN_OUT=$PWD/solutions.txt cargo test -p case-engine --test known
+python tests/engines/known/check_known.py tests/engines/known/known.txt solutions.txt
+```
+
+`known/make_known.py` writes `known.txt` again; its first lines say where the structures come from.
