@@ -121,7 +121,7 @@ jobs:
 
   used:
     name: Interface in use
-    needs: engines
+    needs: [engines, chemistry]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -142,6 +142,11 @@ jobs:
           name: engines-linux-x86_64
           path: engines-ci
       - run: tar -xzf engines-ci/engines-linux-x86_64.tar.gz -C engines-ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-runtime-x86_64-unknown-linux-gnu
+          path: chem-ci
+      - run: tar -xzf chem-ci/ailsa-desk-chem-x86_64-unknown-linux-gnu.tar.gz -C chem-ci
       - run: cargo build --locked -p desk-app --bin ailsa-desk-core
       - run: npm ci --no-audit --no-fund
         working-directory: ui
@@ -149,11 +154,12 @@ jobs:
         working-directory: ui
       - run: npm run build
         working-directory: ui
-      # The page as it is packed, with the real core behind it. Shifts are not predicted here: that needs the Python runtime.
+      # The page as it is packed, with the real core, engine and chemistry behind it.
       - name: Start the core and the page
         working-directory: ui
         run: |
           export AILSA_DESK_LSD="$GITHUB_WORKSPACE/engines-ci/bin/lsd" AILSA_DESK_DATA="$RUNNER_TEMP/data"
+          export AILSA_DESK_CHEM_RUNTIME="$GITHUB_WORKSPACE/chem-ci/ailsa-desk-chem-x86_64-unknown-linux-gnu"
           export AILSA_DESK_EXAMPLE="$GITHUB_WORKSPACE/resources/example/example-1.zip"
           nohup node dev/bridge.mjs ../target/debug/ailsa-desk-core > "$RUNNER_TEMP/bridge.log" 2>&1 &
           nohup npx vite preview --host 127.0.0.1 --port 5199 --strictPort > "$RUNNER_TEMP/page.log" 2>&1 &
