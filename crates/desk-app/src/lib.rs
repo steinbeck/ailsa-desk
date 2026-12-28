@@ -8,6 +8,7 @@ pub mod preview;
 pub mod propose;
 pub mod rpc;
 pub mod search;
+pub mod solvents;
 pub mod spectra;
 pub mod spectra_rpc;
 pub mod wire;

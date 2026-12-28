@@ -10,15 +10,20 @@ import type { Peak } from "../generated/Peak";
 import type { Spectrum } from "../generated/Spectrum";
 import { ppm, tr } from "../i18n";
 import { AxisLine, axisName } from "./AxisLine";
+import { askHere } from "./ask";
+import { setTraces, useBench } from "./bench";
 import { Crosshair } from "./Crosshair";
 import { type Colours, useColours } from "./colours";
 import { Contours } from "./contours";
 import { type SpectrumData, useSpectrumData } from "./data";
+import { nearestTop2D } from "./place";
+import { ReferenceHere } from "./ReferenceHere";
+import { SliceTrace } from "./SliceTrace";
 import { type Axis, fromPixel, indexAt, limited, type Span, toPixel, whole, zoomed } from "./scale";
 import { drawTrace, largest } from "./trace";
 import { type Handlers, usePointer } from "./usePointer";
 import { useSize } from "./useSize";
-import { look, lookAtAll, lookBack, moveCursor, setLevel, useViews } from "./views";
+import { keepSlice, look, lookAtAll, lookBack, moveCursor, movePlace, setLevel, useViews } from "./views";
 
 const FACTOR = 1.35;
 
@@ -58,6 +63,10 @@ export function Plot2D({
   const y = seen?.y ?? whole(yAxis);
   const level = useViews(s => s.level[id]) ?? usualLevel(data);
   const tool = useViews(s => s.tool);
+  const kept = useViews(s => s.slice[id]);
+  // While a phase is turned, the lines that matter stand below; the same tool chooses them.
+  const phasing = useBench(s => s.id === id && s.recipe?.dims[s.dimension]?.magnitude === false);
+  const slicing = !phasing && (tool === "slice" || kept !== undefined);
   const area = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height, ratio } = useSize(area);
@@ -142,14 +151,26 @@ export function Plot2D({
     click: (px, py, event) => {
       const at = [fromPixel(y, height, py), fromPixel(x, width, px)];
       if (tool === "peak") void attempt(run("peaks.add", { spectrum: id, at, snap: !event.shiftKey }));
+      const reach = [Math.abs(y[1] - y[0]) * (10 / height), Math.abs(x[1] - x[0]) * (10 / width)] as const;
+      const top = () => nearestTop2D(data.values, [yAxis, xAxis], at as [number, number], reach);
+      if (tool === "reference") askHere({ kind: "reference", spectrum: id, at: top(), x: px, y: py });
+      if (tool === "slice") {
+        const { dimension, traces } = useBench.getState();
+        if (phasing) setTraces([...traces, { along: dimension, at: top()[1 - dimension] ?? 0 }]);
+        else keepSlice(id, [at[0] ?? 0, at[1] ?? 0]);
+      }
     },
     move: (px, py) => {
       const next: Record<string, number> = {};
       if (xAxis.nucleus) next[xAxis.nucleus] = fromPixel(x, width, px);
       if (yAxis.nucleus && yAxis.nucleus !== xAxis.nucleus) next[yAxis.nucleus] = fromPixel(y, height, py);
       moveCursor(next);
+      if (tool === "slice" && !kept) movePlace({ id, at: [fromPixel(y, height, py), fromPixel(x, width, px)] });
     },
-    leave: () => moveCursor({}),
+    leave: () => {
+      moveCursor({});
+      movePlace(null);
+    },
     back: () => lookBack(id),
   };
   const pointer = usePointer(area, handlers, setBox);
@@ -184,7 +205,13 @@ export function Plot2D({
     ) ?? null;
   const [from, to] = box ? box.split(" ").map(p => p.split(",").map(Number) as [number, number]) : [null, null];
   return (
-    <div className="plot plot-2d">
+    <div className="plot plot-2d" data-slices={slicing || undefined}>
+      {slicing ? (
+        <>
+          <SliceTrace id={id} data={data} edge="top" span={x} length={width} kept={kept ?? null} />
+          <SliceTrace id={id} data={data} edge="left" span={y} length={height} kept={kept ?? null} />
+        </>
+      ) : null}
       <EdgeTrace
         spectrum={top}
         data={data}
@@ -220,6 +247,13 @@ export function Plot2D({
         {failure ? <p className="empty attention">{failure}</p> : null}
         <svg className="overlay" width={width} height={height} aria-hidden="true">
           <AtomLines xAxis={xAxis} yAxis={yAxis} x={x} y={y} width={width} height={height} />
+          {kept && slicing ? (
+            <g className="bench-lines">
+              <path d={`M0 ${toPixel(y, height, kept[0]).toFixed(1)}H${width}`} />
+              <path d={`M${toPixel(x, width, kept[1]).toFixed(1)} 0V${height}`} />
+            </g>
+          ) : null}
+          <BenchLines id={id} x={x} y={y} width={width} height={height} />
           <PeakMarks spectrum={spectrum} x={x} y={y} width={width} height={height} />
           <Crosshair
             x={{ nucleus: xAxis.nucleus, span: x, length: width }}
@@ -235,6 +269,7 @@ export function Plot2D({
             />
           ) : null}
         </svg>
+        <ReferenceHere spectrum={spectrum} />
       </div>
       <div className="plot-right">
         <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, "ppm")} />
@@ -305,6 +340,24 @@ function EdgeTrace({
       style={edge === "top" ? { width: length, height: depth } : { width: depth, height: length }}
       aria-hidden="true"
     />
+  );
+}
+
+/** Where the lines run that are looked at while a phase is turned. */
+function BenchLines({ id, x, y, width, height }: { id: string; x: Span; y: Span; width: number; height: number }) {
+  const traces = useBench(s => (s.id === id ? s.traces : null));
+  const dimension = useBench(s => s.dimension);
+  return (
+    <g className="bench-lines">
+      {traces
+        ?.filter(t => t.along === dimension)
+        .map(t => {
+          const at = t.along === 1 ? toPixel(y, height, t.at) : toPixel(x, width, t.at);
+          return (
+            <path key={t.at} d={t.along === 1 ? `M0 ${at.toFixed(1)}H${width}` : `M${at.toFixed(1)} 0V${height}`} />
+          );
+        })}
+    </g>
   );
 }
 

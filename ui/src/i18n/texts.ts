@@ -1,12 +1,8 @@
-interface Entry {
-  en: string;
-  de: string;
-  one?: { en: string; de: string };
-}
-
-const define = <K extends string>(entries: Record<K, Entry>): Record<K, Entry> => entries;
+import { define } from "./define";
+import { spectraTexts } from "./texts.spectra";
 
 export const texts = define({
+  ...spectraTexts,
   "start.title": { en: "Which structure fits your spectra?", de: "Welche Struktur passt zu Deinen Spektren?" },
   "start.lead": {
     en: "Drop the folder from the spectrometer here. Nothing leaves this computer.",

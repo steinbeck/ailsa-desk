@@ -1,0 +1,101 @@
+// Development only: what the scripts that operate the interface have in common. The page is `AILSA_DESK_PAGE` or the usual
+// address of `npm run dev`; errors of the page count as failures.
+import { chromium } from "@playwright/test";
+
+export const ADDRESS = process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/";
+
+let failed = 0;
+export function check(what, fine, detail = "") {
+  if (!fine) failed++;
+  console.log(`${fine ? "ok    " : "FAILED"} ${what}${detail === "" ? "" : `  (${detail})`}`);
+}
+export const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+
+export async function start({ scheme = "light", locale = "en-GB", width = 1280, height = 800, ratio = 1 } = {}) {
+  const browser = await chromium.launch({ args: ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
+  const page = await browser.newPage({
+    viewport: { width, height },
+    colorScheme: scheme,
+    locale,
+    deviceScaleFactor: ratio,
+  });
+  page.on("console", m => m.type() === "error" && check("no error in the console", false, m.text()));
+  page.on("pageerror", e => check("no error in the page", false, String(e)));
+  await page.goto(ADDRESS);
+  return { browser, page };
+}
+
+export async function openExample(page) {
+  await page.getByRole("button", { name: /Try the example|Beispiel ausprobieren/ }).click();
+  await page.waitForSelector(".chip");
+}
+
+/** Shows one spectrum and waits for its picture. */
+export async function choose(page, name) {
+  await page.locator(".chip", { hasText: new RegExp(`^${name}$`) }).click();
+  await page.waitForSelector(`.plot-frame[aria-label="${name}"] .plot-area canvas`);
+  await page.waitForTimeout(250);
+}
+
+/** Entities of a kind and the number of steps, as the interface knows them. */
+export function project(page, kind) {
+  return page.evaluate(async kind => {
+    const { useProject, allOf } = await import("/src/core/project.ts");
+    const { entities, steps } = useProject.getState();
+    return { list: allOf(entities, kind), steps: steps.length, last: steps.at(-1)?.text.en };
+  }, kind);
+}
+
+/** Where a value lies on the plot, in pixels of the page. */
+export function pixelOf(page, id, x, y = null) {
+  return page.evaluate(
+    async ({ id, x, y }) => {
+      const { useViews } = await import("/src/spectrum/views.ts");
+      const { fetchSpectrum } = await import("/src/spectrum/data.ts");
+      const { useProject } = await import("/src/core/project.ts");
+      const { whole, toPixel } = await import("/src/spectrum/scale.ts");
+      const spectrum = useProject.getState().entities.get(id);
+      const data = await fetchSpectrum(spectrum);
+      const box = document
+        .querySelector(`.plot-frame[aria-label="${spectrum.label}"] .plot-area`)
+        .getBoundingClientRect();
+      const seen = useViews.getState().seen[id];
+      const across = data.axes.at(-1);
+      return [
+        // the border of one pixel does not belong to the spectrum
+        box.left + 1 + toPixel(seen?.x ?? whole(across), box.width - 2, x),
+        y === null
+          ? box.top + box.height / 2
+          : box.top + 1 + toPixel(seen?.y ?? whole(data.axes[0]), box.height - 2, y),
+      ];
+    },
+    { id, x, y },
+  );
+}
+
+/** Shows a part of a spectrum. */
+export function lookAt(page, id, x, y = null) {
+  return page.evaluate(
+    async ({ id, x, y }) => {
+      const { look } = await import("/src/spectrum/views.ts");
+      look(id, { x, y });
+    },
+    { id, x, y },
+  );
+}
+
+export async function drag(page, from, to, { steps = 12, button = "left", hold = null } = {}) {
+  if (hold) await page.keyboard.down(hold);
+  await page.mouse.move(...from);
+  await page.mouse.down({ button });
+  await page.mouse.move(...to, { steps });
+  await page.mouse.up({ button });
+  if (hold) await page.keyboard.up(hold);
+  await page.waitForTimeout(250);
+}
+
+export async function finish(browser) {
+  await browser.close();
+  console.log(failed ? `${failed} failed` : "all fine");
+  process.exit(failed ? 1 : 0);
+}

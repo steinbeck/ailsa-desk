@@ -6,6 +6,7 @@ export interface Colours {
   sand: string;
   mark: string;
   soft: string;
+  rule: string;
   positive: [number, number, number];
   negative: [number, number, number];
 }
@@ -31,8 +32,9 @@ function read(): Colours {
   const [sand, negative] = of("--sand");
   const [mark] = of("--mark");
   const [soft] = of("--ink-soft");
+  const [rule] = of("--rule");
   probe.remove();
-  return { sea, sand, mark, soft, positive, negative };
+  return { sea, sand, mark, soft, rule, positive, negative };
 }
 
 /** Changes with the appearance of the system or of the app. */

@@ -39,8 +39,10 @@ pub struct Suggestion {
     pub recipe: Recipe,
     /// Position of the strongest signal on each axis as a fraction, where the pivot is best put.
     pub pivots: Vec<f64>,
-    /// Lines through strong signals far apart, to phase a matrix by. Empty where there is no phase.
+    /// Lines through strong signals far apart in each dimension, to phase a matrix by. Empty where there is no phase.
     pub traces: Vec<TraceAt>,
+    /// The indirect dimension was recorded without telling the sign of frequencies, so only the magnitude makes sense.
+    pub magnitude_only: bool,
 }
 
 /// Raw data on the bench and their last transform, so that turning a phase does not begin with reading a file.
@@ -256,12 +258,12 @@ pub fn suggest(app: &App, id: &Id, recipe: Option<&Recipe>) -> Result<Suggestion
         Some(a.value(f * a.size as f64) + spectrum.reference.get(d).copied().unwrap_or(0.0))
     };
     let mut traces = Vec::new();
-    if axes.len() == 2 {
+    let magnitude_only =
+        matches!(raw.axes.as_slice(), [indirect, _] if matches!(indirect.encoding, None | Some(Encoding2D::Qf)));
+    if axes.len() == 2 && !magnitude_only {
         for along in [1, 0] {
-            if recipe.dims.get(along).is_some_and(|d| !d.magnitude) {
-                let marks = unphased.landmarks(along, 3);
-                traces.extend(marks.iter().filter_map(|l| Some(TraceAt { along, at: place(l, 1 - along)? })));
-            }
+            let marks = unphased.landmarks(along, 3);
+            traces.extend(marks.iter().filter_map(|l| Some(TraceAt { along, at: place(l, 1 - along)? })));
         }
     }
     let pivots = unphased.landmarks(1, 1).into_iter().next().unwrap_or_else(|| vec![0.0; axes.len()]);
@@ -270,5 +272,5 @@ pub fn suggest(app: &App, id: &Id, recipe: Option<&Recipe>) -> Result<Suggestion
     for (d, a) in recipe.dims.iter_mut().zip(axes) {
         d.size = a.size;
     }
-    Ok(Suggestion { recipe, pivots, traces })
+    Ok(Suggestion { recipe, pivots, traces, magnitude_only })
 }
