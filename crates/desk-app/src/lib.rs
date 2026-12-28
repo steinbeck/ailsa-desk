@@ -27,6 +27,7 @@ pub mod propose;
 pub mod resolution;
 pub mod rounds;
 pub mod rpc;
+pub mod scale;
 pub mod search;
 pub mod settings;
 pub mod solvents;

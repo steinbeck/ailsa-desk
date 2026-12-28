@@ -1,6 +1,7 @@
 //! Pictures of the spectra of the open project, drawn without the interface: for the AI, for the report and for people.
 
 use crate::app::App;
+use crate::scale::{Scale, scale};
 use desk_core::command::Region;
 use desk_core::exec::Refusal;
 use desk_core::model::{Atom, Id, Link, LinkStatus, Peak, PeakRole, Range, Spectrum, SpectrumKind};
@@ -292,9 +293,17 @@ fn made_by(spectrum: &Spectrum) -> Text {
     }
 }
 
+fn scale_of(axis: &spectro_io::Axis) -> Scale {
+    scale(crate::spectra::unit_name(axis.unit), axis.nucleus.as_deref())
+}
+
 /// `¹³C 210.0 to −10.0`
 fn stretch(axis: &spectro_io::Axis, [from, to]: [f64; 2]) -> Text {
-    let digits = if axis.nucleus.as_deref() == Some("1H") { 2 } else { 1 };
+    let scale = scale_of(axis);
+    let digits = if axis.nucleus.as_deref() == Some("1H") { 2 } else { scale.digits.min(1) };
+    if scale.unit == "m/z" {
+        return text!("m/z {from:.digits$} to {to:.digits$}", "m/z {from:.digits$} bis {to:.digits$}");
+    }
     let name = axis.nucleus.as_deref().map(|n| nucleus_name(n) + " ").unwrap_or_default();
     let number = |v: f64| format!("{v:.digits$}").replace('-', "−");
     text!("{}{} to {}", "{}{} bis {}"; name, number(from), number(to))
@@ -413,6 +422,9 @@ fn notes_of(state: &State, wish: &PictureWish, id: &Id, lit: &BTreeSet<Id>) -> (
     if !wish.marks {
         return (Vec::new(), Vec::new());
     }
+    let axis = state.get::<Spectrum>(id).and_then(|s| s.axes.first());
+    // Two digits are enough between the lines of an NMR spectrum, where room is short.
+    let digits = axis.filter(|a| a.unit != "ppm").map_or(2, |a| scale(&a.unit, None).digits);
     let marks = state.all::<Peak>().filter(|p| p.spectrum == *id).map(|peak| {
         let shift = peak.at.first().copied().unwrap_or_default();
         Mark {
@@ -420,8 +432,8 @@ fn notes_of(state: &State, wish: &PictureWish, id: &Id, lit: &BTreeSet<Id>) -> (
             line: line_of(peak, None),
             label: match wish.names {
                 Names::None => None,
-                Names::Shifts => Some(format!("{shift:.2}")),
-                Names::Ids => Some(format!("{} {shift:.2}", peak.id)),
+                Names::Shifts => Some(format!("{shift:.digits$}")),
+                Names::Ids => Some(format!("{} {shift:.digits$}", peak.id)),
             },
             chosen: lit.contains(&peak.id),
         }
@@ -475,7 +487,10 @@ fn one_dimension(app: &App, state: &State, wish: &PictureWish) -> Result<Drawer,
     let lines =
         if numbered { Vec::new() } else { guides(state, wish, &lit, Side::Horizontal, axis.nucleus.as_deref()) };
     let count = marks.iter().filter(|m| m.at[0] >= xs[0].min(xs[1]) && m.at[0] <= xs[0].max(xs[1])).count();
-    let unit = if axis.unit == spectro_io::Unit::Ppm { " ppm" } else { "" };
+    let unit = match scale_of(axis).unit {
+        "" | "m/z" => String::new(),
+        unit => format!(" {unit}"),
+    };
     let (range, made) = (stretch(axis, xs), made_by(&spectrum));
     let subtitle = Text::new(
         format!("{}{unit}{} · {}", range.en, mhz(axis), made.en),
