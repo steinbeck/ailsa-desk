@@ -31,7 +31,7 @@ export async function saveExport(what: Export, name: string, endings: string[]):
   const answer = await attempt(request<Text | null>("export", { path, export: what }).then(leftOut => ({ leftOut })));
   if (!answer) return;
   // A file that cannot hold everything says so when it is written, not when somebody misses it.
-  if (answer.leftOut) tell(`${tr("export.saved", { name: fileName(path) })} ${said(answer.leftOut)}`);
+  if (answer.leftOut) tell(`${tr("export.saved", { name: fileName(path) })}. ${said(answer.leftOut)}`);
   else saved(path);
 }
 
