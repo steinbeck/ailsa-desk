@@ -17,6 +17,7 @@ import { pickNothing } from "./core/selection";
 import { goTo, useStage, type View } from "./core/stage";
 import { shell } from "./core/transport";
 import { said, useLanguage, useT } from "./i18n";
+import { LookupWindow } from "./lookup/Lookup";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
@@ -57,6 +58,7 @@ export function App() {
   return (
     <I18nProvider locale={language === "de" ? "de-DE" : "en-GB"}>
       {status === "none" ? <Start /> : <Workplace />}
+      <LookupWindow />
       <ActionSearch />
       <SettingsWindow />
       <AboutWindow />

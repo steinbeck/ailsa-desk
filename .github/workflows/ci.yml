@@ -80,6 +80,12 @@ jobs:
           echo "AILSA_DESK_REQUIRE_ENGINES=1" >> "$GITHUB_ENV"
           tar -xzf chemistry-ci/ailsa-desk-chem-${{ matrix.target }}.tar.gz -C chemistry-ci
           echo "AILSA_DESK_CHEM_RUNTIME=$GITHUB_WORKSPACE/chemistry-ci/ailsa-desk-chem-${{ matrix.target }}" >> "$GITHUB_ENV"
+      - name: A disk that can be filled up
+        if: runner.os == 'Linux'
+        run: |
+          sudo mkdir /mnt/small
+          sudo mount -t tmpfs -o size=24m,mode=1777 tmpfs /mnt/small
+          echo "AILSA_DESK_SMALL_DISK=/mnt/small" >> "$GITHUB_ENV"
       - run: cargo test --workspace --locked
 
   interface:

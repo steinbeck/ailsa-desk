@@ -8,6 +8,7 @@ pub mod chem;
 pub mod conclude;
 pub mod diagnostics;
 pub mod insight;
+pub mod lookup;
 pub mod measure;
 pub mod picture;
 pub mod preview;

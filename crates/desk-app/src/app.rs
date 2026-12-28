@@ -59,6 +59,10 @@ pub enum Event {
     ChemReady {
         ready: bool,
     },
+    /// News of the database of known compounds.
+    Lookup {
+        status: Box<crate::lookup::LookupStatus>,
+    },
     /// Whether the user's file holds everything done so far.
     Saved {
         saved: crate::workspace::Saved,
@@ -94,6 +98,8 @@ pub struct App {
     pub licences: OnceLock<PathBuf>,
     pub(crate) candidates: crate::candidates::Cache,
     pub(crate) spectra: crate::spectra::SpectrumCache,
+    /// The database of known compounds. It is there or not, whatever project is open.
+    pub lookup: crate::lookup::Library,
     pub(crate) workspace: crate::workspace::Workspace,
     pub(crate) bench: crate::preview::Bench,
 }
@@ -128,6 +134,7 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
 impl App {
     pub fn new(places: Places, events: Sender<Event>) -> Arc<Self> {
         let chem = Arc::new(Chem::new(places.chem.clone()));
+        let lookup = crate::lookup::Library::new(&places.data);
         let settings = settings::Keeper::new(&places.data);
         let problems = Problems::new(&places.data);
         Arc::new(Self {
@@ -144,6 +151,7 @@ impl App {
             licences: OnceLock::new(),
             candidates: crate::candidates::Cache::default(),
             spectra: crate::spectra::SpectrumCache::default(),
+            lookup,
             workspace: crate::workspace::Workspace::default(),
             bench: crate::preview::Bench::default(),
         })
