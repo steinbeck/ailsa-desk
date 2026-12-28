@@ -18,7 +18,7 @@ import { type Key, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { useBench, usePreview } from "../spectrum/bench";
-import { useSpectrumData } from "../spectrum/data";
+import { fetchAhead, useSpectrumData } from "../spectrum/data";
 import { Legend } from "../spectrum/Legend";
 import { canShare, grouped } from "../spectrum/layers";
 import { usualLevel } from "../spectrum/level";
@@ -70,6 +70,9 @@ export function Spectra() {
       if (first) show(first.id, false);
     }
   }, [visible.length, spectra]);
+  // Once after an import, not again with every change of a phase.
+  const names = spectra.map(s => s.id).join();
+  useEffect(() => fetchAhead(names.split(",").filter(Boolean)), [names]);
   const hint = (tool: Tool) => {
     const [what, key] = [t(`tools.${tool}Hint` as Key), keyHint(`spectrum.tool.${tool}`)];
     return key ? t("tools.key", { what, key }) : what;
@@ -97,6 +100,7 @@ export function Spectra() {
               <button
                 type="button"
                 className="chip"
+                data-spectrum={s.id}
                 aria-pressed={shown.includes(s.id)}
                 title={t("overlay.hint")}
                 onClick={e => show(s.id, e.metaKey || e.ctrlKey || e.shiftKey)}

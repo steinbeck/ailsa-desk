@@ -1,6 +1,6 @@
 //! Project, sample, spectra, peaks and notes.
 
-use super::{Context, Done, Refusal, Result, find, remove_with_dependants};
+use super::{Context, Done, Refusal, Result, counted, find, remove_with_dependants};
 use crate::model::{
     Atom, ExactMass, Id, Kind, Note, Origin, Peak, PeakRole, Project, SourceFiles, Spectrum, SpectrumKind, Stored,
 };
@@ -120,10 +120,18 @@ pub fn set_kind(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, kind: Spect
             | SpectrumKind::Other2d
     );
     if kind != SpectrumKind::Unknown && two != (spectrum.axes.len() == 2) {
-        return Err(Refusal::invalid(text!(
-            "{} has {} dimension(s); that does not fit the experiment chosen.",
-            "{} hat {} Dimension(en); das passt nicht zum gewählten Experiment.";
-            spectrum.label, spectrum.axes.len()
+        let n = spectrum.axes.len();
+        return Err(Refusal::invalid(Text::new(
+            format!(
+                "{} has {}; that does not fit the experiment chosen.",
+                spectrum.label,
+                counted(n, "dimension", "dimensions")
+            ),
+            format!(
+                "{} hat {}; das passt nicht zum gewählten Experiment.",
+                spectrum.label,
+                counted(n, "Dimension", "Dimensionen")
+            ),
         )));
     }
     spectrum.kind = kind;
@@ -187,8 +195,8 @@ pub fn set_role(tx: &mut Transaction<'_>, cx: &Context<'_>, ids: &[Id], role: Pe
         PeakRole::Unsure => text!("unsure", "unsicher"),
     };
     Ok(Done::new(Text::new(
-        format!("Marked {} peak(s) as {}", ids.len(), role.en),
-        format!("{} Signal(e) als {} markiert", ids.len(), role.de),
+        format!("Marked {} as {}", counted(ids.len(), "peak", "peaks"), role.en),
+        format!("{} als {} markiert", counted(ids.len(), "Signal", "Signale"), role.de),
     )))
 }
 
@@ -203,7 +211,10 @@ pub fn remove_peaks(tx: &mut Transaction<'_>, ids: &[Id]) -> Result {
         .map(|a| a.label.clone())
         .collect();
     remove_with_dependants(tx, base, ids);
-    let mut text = text!("Removed {} peak(s)", "{} Signal(e) entfernt"; ids.len());
+    let mut text = Text::new(
+        format!("Removed {}", counted(ids.len(), "peak", "peaks")),
+        format!("{} entfernt", counted(ids.len(), "Signal", "Signale")),
+    );
     if !used.is_empty() {
         let names = super::list(&used);
         text.en.push_str(&format!("; {} keep their shift without a peak", names.en));

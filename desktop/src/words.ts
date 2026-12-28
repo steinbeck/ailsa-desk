@@ -24,6 +24,7 @@ const WORDS = {
   zoomWindow: { en: "Zoom", de: "Zoomen" },
   front: { en: "Bring All to Front", de: "Alle nach vorne bringen" },
   close: { en: "Close Window", de: "Fenster schließen" },
+  save: { en: "Save", de: "Sichern" },
   spectra: { en: "Spectra and data", de: "Spektren und Daten" },
   projects: { en: "Ailsa-Desk project", de: "Ailsa-Desk-Projekt" },
   allFiles: { en: "All files", de: "Alle Dateien" },
