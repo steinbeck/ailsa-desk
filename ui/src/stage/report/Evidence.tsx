@@ -11,7 +11,7 @@ import { type Key, ppm, said, tr, useT } from "../../i18n";
 import { Button } from "../../parts";
 import { Icon } from "../../parts/icons";
 import { describeLink } from "../LinksTable";
-import { correlationName } from "./words";
+import { correlationName, reasonOf } from "./words";
 
 /** Cards at once: each has a picture of its own, and nobody compares forty of them. */
 const MOST = 8;
@@ -81,11 +81,8 @@ function Card({ id, report, engine }: { id: string; report: Report; engine: Engi
   const written = engine?.parts[0]?.lines.filter(l => l.about === about).map(l => l.text) ?? [];
   if (entity.type === "link" && correlation) {
     name = `${t(`kind.${entity.kind}` as Key)} ${correlationName(correlation)}`;
-    const basis = said(correlation.basis);
-    // The reason of a proposal often begins with the strength itself.
-    const named = basis.includes(t("peak.snr", { n: "" }).trim());
-    const strength = correlation.snr === null || named ? "" : `, ${t("peak.snr", { n: Math.round(correlation.snr) })}`;
-    lines.push(`${describeLink(entity)}${strength}`, basis);
+    const strength = correlation.snr === null ? "" : `, ${t("peak.snr", { n: Math.round(correlation.snr) })}`;
+    lines.push(`${describeLink(entity)}${strength}`, reasonOf(correlation));
     if (correlation.bonds !== null) {
       const key = correlation.violated ? "evidence.tooFar" : "evidence.bonds";
       lines.push(<span className={correlation.violated ? "attention" : ""}>{t(key, { n: correlation.bonds })}</span>);
