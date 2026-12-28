@@ -84,6 +84,7 @@ def osa(source):
     done = subprocess.run(["osascript", "-e", source], capture_output=True, text=True, timeout=40)
     if done.returncode:
         sys.exit(f"osascript: {done.stderr.strip()}")
+    return done.stdout
 
 
 def shot(path):
@@ -129,6 +130,17 @@ def menu(pid, title, entry, picture):
         time.sleep(0.7)
         shot(picture)
         press(entry)
+
+
+def entries(pid, title):
+    """The names in a menu as the system shows them, one per line; only on the Mac, which adds entries of its own."""
+    print(
+        osa(f'''tell application "System Events" to tell (first process whose unix id is {pid})
+            set found to name of every menu item of menu 1 of menu bar item "{title}" of menu bar 1
+        end tell
+        set AppleScript's text item delimiters to linefeed
+        found as text''')
+    )
 
 
 def dialog(path, picture):
@@ -281,5 +293,5 @@ def size():
 
 
 if __name__ == "__main__":
-    commands = {f.__name__: f for f in (shot, front, keys, menu, dialog, source, drag, dark, size)}
+    commands = {f.__name__: f for f in (shot, front, keys, menu, entries, dialog, source, drag, dark, size)}
     commands[sys.argv[1]](*sys.argv[2:])
