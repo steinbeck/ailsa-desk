@@ -234,3 +234,45 @@ test("on the Mac the app is exchanged as a whole, and not at all if its signatur
   assert.equal(await afterStart(note, "0.2.0"), true);
   assert.deepEqual(readdirSync(place), ["Tiny.app"]);
 });
+
+test("a release is looked at as a whole before anybody can see it", () => {
+  const { open, privateKey } = pair();
+  const place = folder();
+  const [release, key, keys, notes] = ["release", "key.pem", "keys.json", "notes.md"].map(n => join(place, n)) as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  mkdirSync(release);
+  writeFileSync(key, privateKey.export({ type: "pkcs8", format: "pem" }));
+  writeFileSync(keys, JSON.stringify({ keys: [open] }));
+  writeFileSync(notes, "New");
+  const app = join(release, "Ailsa-Desk-0.2.0");
+  for (const end of ["mac-arm64.dmg", "mac-arm64.zip", "win-x64.exe", "linux-x86_64.AppImage", "linux-amd64.deb"])
+    writeFileSync(`${app}-${end}`, end);
+  for (const part of ["core", "page", "programs"])
+    writeFileSync(`${app}-${part}.cdx.json`, JSON.stringify({ bomFormat: "CycloneDX", components: [{ name: "a" }] }));
+  writeFileSync(join(release, "lsd-3.5.3-corresponding-source.tar.gz"), "source");
+  const tool = (name: string, ...more: string[]) =>
+    execFileSync(process.execPath, [join(import.meta.dirname, "..", name), "--version", "0.2.0", ...more], {
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+  tool("describe.mjs", "--packages", release, "--en", notes, "--de", notes, "--key", key, "--out", release);
+  const look = (known: string) => {
+    try {
+      return tool("verify-release.mjs", "--folder", release, "--keys", known);
+    } catch (e) {
+      return (e as { stdout: string }).stdout;
+    }
+  };
+
+  assert.match(look(keys), /linux-x86_64\.rpm is missing/);
+  writeFileSync(`${app}-linux-x86_64.rpm`, "rpm");
+  assert.match(look(keys), /Everything is there/);
+  // The real keys of the app do not know this one.
+  assert.match(look(join(import.meta.dirname, "..", "update-keys.json")), /would not believe update\.json/);
+  writeFileSync(`${app}-win-x64.exe`, "win-x64.exe, changed");
+  assert.match(look(keys), /win-x64\.exe is not what update\.json says/);
+});

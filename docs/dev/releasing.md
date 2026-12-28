@@ -4,10 +4,19 @@
 2. Write `changes/0.2.0.en.md` and `changes/0.2.0.de.md`: what is new, for the people who use the app. The app shows this text, as
    plain text, before anybody updates. It also becomes the text of the release.
 3. Merge into `main` and wait until all checks are green.
-4. `git tag v0.2.0 && git push origin v0.2.0`
+4. Dry run: *Actions → Release → Run workflow* on `main`, or `gh workflow run release.yml --ref main`. Its summary lists every file.
+5. `git tag v0.2.0 && git push origin v0.2.0`
 
 `.github/workflows/release.yml` does the rest: it compares the numbers, builds the packages, installs and operates them on fresh
-machines, collects everything in a draft and publishes the draft in one moment.
+machines, collects and signs, looks at everything as a whole (`desktop/verify-release.mjs`), puts it into a draft and publishes the
+draft in one moment.
+
+The dry run is the same workflow up to that look. Its packages trust the real keys, so they are the ones people would get; they can
+be loaded from the run as `dry-run`. It does not do four things, which therefore happen for the first time with the first tag: proof
+of origin, draft, publication, and the update of an app that trusts the real keys. The signature of `update.json` is made and
+checked in a dry run, then thrown away: nobody should hold a valid signature for something that was never released.
+
+If a release fails after the draft was made, delete the draft on GitHub before starting the jobs again.
 
 | File of the release | For |
 |---|---|
@@ -26,7 +35,8 @@ pre-releases out there.
 The app asks once whether it may look for new versions. Until then, and after a "no", it does not touch the network.
 
 - `update.json` names version, text, size and SHA-512 of each package. It is signed with Ed25519. The app knows two public keys
-  (`desktop/update-keys.json`): the one in use, whose private half is the secret `UPDATE_SIGNING_KEY` of this repository, and a
+  (`desktop/update-keys.json`): the one in use, whose private half is the secret `UPDATE_SIGNING_KEY` of the environment `release`,
+  which only `main` and version tags may enter, and a
   reserve that has never been used. This works without a certificate from Apple or Microsoft and stays on top of one later.
 - The address of a package is made from the version, never read from the file. Only `github.com` and the hosts GitHub keeps
   releases on can be reached.
