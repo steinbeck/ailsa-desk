@@ -1,0 +1,233 @@
+/**
+ * The next question: one line that says what would bring the case forward now, with the step at hand. It can be put
+ * aside and never blocks anything. Everything it offers is also available elsewhere.
+ */
+import { type ReactNode, useMemo, useState } from "react";
+import { openSpectra } from "../core/actions";
+import { run } from "../core/client";
+import { parseFormula } from "../core/formula";
+import { attempt } from "../core/notice";
+import { inOrder, useAll, useProject, useSample } from "../core/project";
+import { pickMany } from "../core/selection";
+import type { Atom } from "../generated/Atom";
+import type { Bond } from "../generated/Bond";
+import type { Link } from "../generated/Link";
+import type { Live } from "../generated/Live";
+import type { Peak } from "../generated/Peak";
+import type { Sample } from "../generated/Sample";
+import type { Spectrum } from "../generated/Spectrum";
+import { ppm, tr, useT } from "../i18n";
+import { Button } from "../parts";
+import { Icon } from "../parts/icons";
+import { look, show } from "../spectrum/views";
+
+interface Question {
+  key: string;
+  text: string;
+  why?: string;
+  actions: { label: string; primary?: boolean; act: () => unknown }[];
+}
+
+interface Case {
+  sample: Sample | null;
+  spectra: readonly Spectrum[];
+  peaks: readonly Peak[];
+  atoms: readonly Atom[];
+  links: readonly Link[];
+  bonds: readonly Bond[];
+  live: Live | null;
+  goTo: (view: string) => void;
+}
+
+function kinds(c: Case, kind: Spectrum["kind"]): Spectrum | undefined {
+  return c.spectra.find(s => s.kind === kind);
+}
+
+/** Carbons whose shift speaks for C=O and that nothing connects to an oxygen yet: LSD does not know shifts. */
+function carbonyls(c: Case): { atom: Atom; oxygen: Atom }[] {
+  const bonded = new Set(c.bonds.flatMap(b => [b.a, b.b]));
+  const oxygens = c.atoms.filter(
+    a => a.element === "O" && a.hybrid.allowed.includes("sp2") && a.hydrogens.allowed.includes(0) && !bonded.has(a.id),
+  );
+  const list = inOrder(c.atoms).filter(
+    a =>
+      a.element === "C" &&
+      a.shift !== null &&
+      a.shift > 186 &&
+      a.hydrogens.allowed.every(h => h < 2) &&
+      !bonded.has(a.id),
+  );
+  return list.flatMap((atom, i) => (oxygens[i] ? [{ atom, oxygen: oxygens[i] }] : []));
+}
+
+function* questions(c: Case): Generator<Question> {
+  if (c.spectra.length === 0) {
+    if (c.atoms.length === 0) {
+      yield {
+        key: "spectra",
+        text: tr("guide.spectra"),
+        actions: [{ label: tr("start.openFolder"), primary: true, act: openSpectra }],
+      };
+    }
+    return;
+  }
+  const formula = c.sample?.formula ? parseFormula(c.sample.formula) : null;
+  if (!formula) {
+    yield {
+      key: "formula",
+      text: tr("guide.formula"),
+      why: tr("guide.formulaWhy"),
+      actions: [
+        {
+          label: tr("guide.enter"),
+          primary: true,
+          act: () => document.querySelector<HTMLInputElement>(".formula")?.focus(),
+        },
+      ],
+    };
+    return;
+  }
+  const carbon = kinds(c, "carbon") ?? kinds(c, "apt");
+  if (carbon && c.atoms.length === 0) {
+    const mine = c.peaks.filter(p => p.spectrum === carbon.id);
+    const signals = mine.filter(p => p.role === "signal");
+    const wanted = formula.get("C") ?? 0;
+    if (mine.length === 0) {
+      yield {
+        key: "pick",
+        text: tr("guide.pick", { spectrum: carbon.label }),
+        actions: [
+          {
+            label: tr("guide.pickDo"),
+            primary: true,
+            act: () => {
+              show(carbon.id, false);
+              c.goTo("spectra");
+              return attempt(run("peaks.pick", { spectrum: carbon.id, min_snr: 8 }));
+            },
+          },
+        ],
+      };
+      return;
+    }
+    if (signals.length > wanted) {
+      const weakest = [...signals]
+        .sort((a, b) => Math.abs(a.height) - Math.abs(b.height))
+        .slice(0, Math.min(3, signals.length - wanted));
+      yield {
+        key: `surplus ${signals.length}`,
+        text: tr("guide.surplus", { n: signals.length, m: wanted, spectrum: carbon.label }),
+        why: tr("guide.surplusWhy", { list: weakest.map(p => ppm(p.at[0] ?? 0)).join(", ") }),
+        actions: [
+          {
+            label: tr("guide.look"),
+            act: () => {
+              c.goTo("spectra");
+              show(carbon.id, false);
+              pickMany(weakest.map(p => p.id));
+              const at = weakest.map(p => p.at[0] ?? 0);
+              look(carbon.id, { x: [Math.max(...at) + 4, Math.min(...at) - 4], y: null });
+            },
+          },
+          {
+            label: tr("guide.surplusDo", { list: weakest.map(p => ppm(p.at[0] ?? 0)).join(", ") }),
+            primary: true,
+            act: () => attempt(run("peaks.set_role", { peaks: weakest.map(p => p.id), role: "impurity" })),
+          },
+        ],
+      };
+      return;
+    }
+    yield {
+      key: "atoms",
+      text: tr("guide.atoms", { n: signals.length, m: wanted }),
+      why: tr("guide.atomsWhy"),
+      actions: [{ label: tr("guide.atomsDo"), primary: true, act: () => attempt(run("atoms.propose", {})) }],
+    };
+    return;
+  }
+  for (const kind of ["cosy", "hmbc"] as const) {
+    const spectrum = kinds(c, kind);
+    if (!spectrum || !c.atoms.some(a => a.proton_shifts.length > 0)) continue;
+    const here = new Set(c.peaks.filter(p => p.spectrum === spectrum.id).map(p => p.id));
+    if (c.links.some(l => (l.peak && here.has(l.peak)) || l.kind === kind)) continue;
+    yield {
+      key: `links ${kind}`,
+      text: tr(kind === "cosy" ? "guide.cosy" : "guide.hmbc"),
+      why: tr(kind === "cosy" ? "guide.cosyWhy" : "guide.hmbcWhy"),
+      actions: [
+        {
+          label: tr("guide.linksDo", { spectrum: spectrum.label }),
+          primary: true,
+          act: async () => {
+            await attempt(run("links.propose", { spectrum: spectrum.id, tolerance_indirect: 0, tolerance_proton: 0 }));
+            show(spectrum.id, false);
+          },
+        },
+      ],
+    };
+    return;
+  }
+  for (const { atom, oxygen } of carbonyls(c)) {
+    yield {
+      key: `carbonyl ${atom.id}`,
+      text: tr("guide.carbonyl", { shift: ppm(atom.shift ?? 0) }),
+      why: tr("guide.carbonylWhy"),
+      actions: [
+        {
+          label: tr("guide.carbonylDo", { label: oxygen.label }),
+          primary: true,
+          act: () =>
+            attempt(
+              run(
+                "bonds.add",
+                { a: atom.id, b: oxygen.id },
+                tr("guide.carbonylReason", { shift: ppm(atom.shift ?? 0) }),
+              ),
+            ),
+        },
+      ],
+    };
+  }
+}
+
+export function Guide({ goTo }: { goTo: (view: string) => void }): ReactNode {
+  const t = useT();
+  const sample = useSample();
+  const spectra = useAll("spectrum");
+  const peaks = useAll("peak");
+  const atoms = useAll("atom");
+  const links = useAll("link");
+  const bonds = useAll("bond");
+  const live = useProject(s => s.live);
+  const [aside, setAside] = useState<readonly string[]>([]);
+  const question = useMemo(() => {
+    for (const q of questions({ sample, spectra, peaks, atoms, links, bonds, live, goTo }))
+      if (!aside.includes(q.key)) return q;
+    return null;
+  }, [sample, spectra, peaks, atoms, links, bonds, live, goTo, aside]);
+  if (!question) return <span className="guide" />;
+  return (
+    <section className="guide" aria-label={t("guide.title")} aria-live="polite">
+      <p>
+        <strong>{question.text}</strong> {question.why ? <span className="soft">{question.why}</span> : null}
+      </p>
+      <span className="guide-actions">
+        {question.actions.map(a => (
+          <Button key={a.label} small look={a.primary ? "primary" : "plain"} onPress={() => void a.act()}>
+            {a.label}
+          </Button>
+        ))}
+        <Button
+          look="quiet"
+          small
+          aria-label={t("guide.aside")}
+          hint={t("guide.aside")}
+          onPress={() => setAside([...aside, question.key])}
+        >
+          <Icon name="close" />
+        </Button>
+      </span>
+    </section>
+  );
+}

@@ -1,0 +1,74 @@
+// Development only: solves the example with nothing but clicks and keys, one picture per step.  node dev/solve.mjs <folder>
+import { chromium } from "@playwright/test";
+
+const out = process.argv[2];
+const browser = await chromium.launch({ args: ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 800 },
+  colorScheme: "light",
+  locale: "en-GB",
+  deviceScaleFactor: 2,
+});
+page.on("console", m => m.type() === "error" && console.log(m.text()));
+page.on("pageerror", e => console.log(String(e)));
+let n = 0;
+const shot = async name => page.screenshot({ path: `${out}/solve-${String(++n).padStart(2, "0")}-${name}.png` });
+const say = async () => console.log(`  ${(await page.locator(".guide p").allTextContents()).join()} | ${await page.locator(".remains-number").textContent()}`);
+  console.log(
+    `  ${
+      (await page
+        .locator(".guide p")
+        .textContent()
+        .catch(() => "")) ?? ""
+    } | ${await page.locator(".remains-number").textContent()}`,
+  );
+const press = async name => {
+  await page.locator(".guide").getByRole("button", { name }).click();
+  await page.waitForTimeout(700);
+  await say();
+};
+const t0 = Date.now();
+await page.goto("http://127.0.0.1:5199/");
+await page.getByRole("button", { name: "Try the example" }).click();
+await page.waitForSelector(".chip");
+await say();
+await page.locator(".formula").click();
+await page.locator(".formula").fill("C14H18O2");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(300);
+await say();
+await press("Pick above 8 × noise");
+await shot("picked");
+for (
+  let i = 0;
+  i < 4 &&
+  (await page
+    .locator(".guide")
+    .getByRole("button", { name: /is impurity/ })
+    .count());
+  i++
+)
+  await press(/is impurity/);
+await press("Propose atoms");
+await shot("atoms");
+await press(/Propose links from COSY/);
+await press(/Propose links from HMBC/);
+await page.waitForTimeout(2500);
+await say();
+await shot("hmbc");
+if (
+  await page
+    .locator(".guide")
+    .getByRole("button", { name: /Yes, bond it/ })
+    .count()
+)
+  await press(/Yes, bond it/);
+await page.waitForTimeout(2500);
+await page.getByRole("tab", { name: "Links" }).click();
+await say();
+await shot("links");
+await page.getByRole("tab", { name: "Compare" }).click();
+await page.waitForTimeout(400);
+await shot("compare");
+console.log(await page.locator(".candidate-text").first().textContent(), `${Date.now() - t0} ms`);
+await browser.close();

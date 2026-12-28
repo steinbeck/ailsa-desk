@@ -166,6 +166,14 @@ th.grid-foot {
 .mark-strike {
   stroke: var(--rule-strong);
 }
+/* One of several atoms: a ring around a core, seen at each of the places it may belong to. */
+[data-either][data-status="used"] .mark-hmbc {
+  fill: none;
+}
+.mark-core {
+  fill: var(--sea);
+  stroke: none;
+}
 [data-far] .mark-hmbc {
   fill: var(--shallow);
   stroke-width: 2.6;

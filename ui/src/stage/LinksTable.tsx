@@ -11,7 +11,7 @@ import type { Atom } from "../generated/Atom";
 import type { Link } from "../generated/Link";
 import type { LinkStatus } from "../generated/LinkStatus";
 import { ppm, said, tr, useT } from "../i18n";
-import { partnersOf, tooManyPartners } from "../panels/Atoms";
+import { isAmbiguous, partnersOf, tooManyPartners } from "../panels/Atoms";
 import { Button } from "../parts";
 
 interface Cell {
@@ -26,7 +26,8 @@ function usualReach(link: Link): boolean {
 
 export function describeLink(link: Link): string {
   const status = tr(`links.${link.status}`);
-  return usualReach(link) || !link.reach ? status : `${status}, ${tr("links.further", { n: link.reach[1] })}`;
+  const further = usualReach(link) || !link.reach ? "" : `, ${tr("links.further", { n: link.reach[1] })}`;
+  return `${status}${further}${isAmbiguous(link) ? `, ${tr("links.either")}` : ""}`;
 }
 
 export function LinksTable() {
@@ -262,8 +263,13 @@ export function LinkMark({ link, cosy, own = false }: { link: Link | null; cosy?
       {own ? <path d="M3 21 L21 3" className="mark-own" /> : null}
       {cosy ? <path d="M4 21 H20" className="mark-cosy" data-status={cosy.status} /> : null}
       {link ? (
-        <g data-status={link.status} data-far={!usualReach(link) || undefined}>
+        <g
+          data-status={link.status}
+          data-far={!usualReach(link) || undefined}
+          data-either={isAmbiguous(link) || undefined}
+        >
           <rect x="5.5" y="3.5" width="13" height="13" rx="6.5" className="mark-hmbc" />
+          {isAmbiguous(link) && link.status === "used" ? <circle cx="12" cy="10" r="3" className="mark-core" /> : null}
           {link.status === "rejected" ? <path d="M5 17 L19 3" className="mark-strike" /> : null}
         </g>
       ) : null}
@@ -327,6 +333,9 @@ function Legend() {
       ))}
       <span className="legend">
         <LinkMark link={sample("used", [2, 4])} /> {t("links.further", { n: 4 })}
+      </span>
+      <span className="legend">
+        <LinkMark link={{ ...sample("used"), a: ["1", "2"] }} /> {t("links.either")}
       </span>
       <span className="legend">
         <LinkMark link={null} own /> HSQC

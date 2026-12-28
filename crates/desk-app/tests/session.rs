@@ -51,6 +51,7 @@ fn session(lsd: PathBuf) -> Session {
         lsd: Some(lsd),
         surge: None,
         chem: None,
+        example: None,
     };
     Session { app: App::new(places, tell), events, folder }
 }
