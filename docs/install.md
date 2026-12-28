@@ -105,9 +105,10 @@ chmod +x Ailsa-Desk-0.1.0-linux-x86_64.AppImage
 
 Prefer the `.deb` or `.rpm` where you can:
 
-- The part of the app that shows spectra and texts runs in a sandbox, which limits the damage a hostile file could do. Some systems
-  do not let an AppImage set one up; Ubuntu 24.04 is known for it. The AppImage then starts **without** it. The `.deb` brings what Ubuntu
-  asks for.
+- The part of the app that shows spectra and texts runs in a sandbox, which limits the damage a hostile file could do. On systems that
+  forbid ordinary programs to create namespaces, the AppImage runs with only part of it: the filter for system calls stays, but the page is
+  not kept apart from other processes and from files. Ubuntu 24.04 is known to forbid it; we have measured this in containers, not on
+  Ubuntu itself. The `.deb` brings what Ubuntu asks for.
 - Only the packages register the file types.
 
 The AppImage needs no `libfuse2`. Where it cannot mount itself, for example in a container, unpack it at the start:
