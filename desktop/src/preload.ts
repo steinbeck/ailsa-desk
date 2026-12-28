@@ -16,7 +16,7 @@ const shell: Shell = {
   },
   onClosed: listener => listen("closed", () => listener()),
   restart: () => ipcRenderer.send("restart"),
-  pickData: folders => ipcRenderer.invoke("pick-data", folders),
+  pickData: what => ipcRenderer.invoke("pick-data", what),
   pickProject: () => ipcRenderer.invoke("pick-project"),
   saveAs: (suggested, extensions) => ipcRenderer.invoke("save-as", suggested, extensions),
   pathOf: file => webUtils.getPathForFile(file),

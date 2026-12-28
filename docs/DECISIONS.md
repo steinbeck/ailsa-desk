@@ -75,6 +75,13 @@ with Surge and RDKit and without any code of ours; 90,000 more of the kind agree
 equivalent atoms" was told to LSD as "on each of them" where the symmetry moves the other end of the correlation, too. *Rejected:* giving the atom the symbol of another element (few to choose from, and
 fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
 
+**D-48 One guard ends what a killed core leaves running.** The core starts its own program a second time as `guard` and tells it over a
+pipe which programs it starts: engines, the chemistry service, Claude Code. When the pipe closes, whatever the reason, the guard ends
+what is left, and itself. The next start of the core puts away the folders of killed searches. *Why:* LSD went on for hours at full
+load and filled the disk with 17 MB per second. *Evidence:* `crates/desk-app/tests/orphans.rs` kills the real program during a search, on all
+three systems. *Rejected:* `PR_SET_PDEATHSIG` on Linux and a job object on Windows, because macOS has neither and three ways would have
+to be tested; a guard for each program, because it doubles the time of a run that needs ten milliseconds.
+
 ## Interface
 
 **D-07 A fixed frame with a changing middle.** Atoms on the left, what remains on the right, spectra, cross table,
@@ -134,6 +141,13 @@ decides after the search. *Evidence:* the same answer as RDKit in 63,352 compari
 rings of three and four, eight patterns). Two kinds are left out because the difference is meant: RDKit also calls rings with a C=C
 pointing outwards aromatic (2,3-dimethylidene-2,3-dihydrofuran) and finds benzene in bicyclo[2.2.2]octatrienes. *Price:* systems that
 are aromatic only as a whole, such as azulene, are not found; draw them with "any bond".
+
+**D-49 A fragment with bond orders is in a structure if one drawing of the structure contains it as a whole.** *Why:* where the double
+bonds of a benzene ring stand is a matter of the drawing, so the answer must not depend on it; but taking each bond by itself for single
+or double found cyclohexane in benzene, and forbidding a saturated ring removed toluene. *Evidence:* 5,310 answers of RDKit about 52
+structures in every way to draw them and 59 fragments (`tests/engines/known/fragments.txt`), 290 of them different before. *Price:* "C-C-C"
+is in propenylbenzene but not in benzene, and cyclooctatetraene contains the chain of alternating bonds although its bonds do not
+alternate at will; both follow from the same rule.
 
 **D-38 The skeletons that come with LSD are read where LSD is installed.** 481 terpene skeletons by Jean-Marc Nuzillard, offered by
 name. *Why:* the files are part of LSD (GPL) and stay in its package; the app reads them like any other data and copies nothing into

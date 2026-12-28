@@ -8,6 +8,29 @@
   padding: 6px 12px;
   background: var(--mark-soft);
 }
+/* Where the bar is short, what the AI says and asks gets a line of its own. */
+@container head (max-width: 1120px) {
+  .bar:has(> .ai-bar) {
+    flex-wrap: wrap;
+  }
+  .bar > .ai-bar {
+    flex: 1 0 calc(100% + 24px);
+    order: 1;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    margin: 0 -12px -6px;
+  }
+  /* The words come first; the buttons go below them before the words get narrow. */
+  .ai-bar > .ai-words {
+    flex-basis: 220px;
+  }
+  .ai-bar > .guide-actions {
+    margin-inline-start: auto;
+  }
+  .bar:has(> .ai-bar) > .save-state + .bar-end {
+    margin-inline-start: 0;
+  }
+}
 /* The hand of the AI in the colour of what is entered; the shape says whether it moves. */
 .ai-mark {
   flex: none;

@@ -122,6 +122,9 @@ pub fn overview(state: &State) -> String {
         }
         let version = if part.is_empty() { String::new() } else { format!(", version {part}") };
         let _ = writeln!(out, "{version}{raw}, {peaks} peaks");
+        if let Some(doubt) = s.versions.get(s.shown as usize).and_then(|v| v.doubt.as_ref()) {
+            let _ = writeln!(out, "    {}", doubt.en);
+        }
     }
     let links = |status: LinkStatus| state.all::<Link>().filter(|l| l.status == status).count();
     let _ = writeln!(

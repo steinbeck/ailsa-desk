@@ -5,7 +5,7 @@
 import { type ReactNode, useMemo } from "react";
 import { create } from "zustand";
 import { toggleSide } from "../around/layout";
-import { openSpectra } from "../core/actions";
+import { oneDialog, openFiles, openName, openSpectra } from "../core/actions";
 import { run } from "../core/client";
 import { balance, mayCarry, ON_HETERO, parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
@@ -74,7 +74,10 @@ function* questions(c: Case): Generator<Question> {
       yield {
         key: "spectra",
         text: tr("guide.spectra"),
-        actions: [{ label: tr("start.openFolder"), primary: true, act: openSpectra }],
+        actions: [
+          { label: openName(), primary: true, act: openSpectra },
+          ...(oneDialog ? [] : [{ label: tr("start.openFiles"), act: openFiles }]),
+        ],
       };
     }
     return;

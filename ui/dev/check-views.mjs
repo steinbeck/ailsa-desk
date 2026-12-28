@@ -245,6 +245,48 @@ check("C again: off", (await page.locator(".crosshair").count()) === 0);
 await page.keyboard.press("c");
 
 // Frames per second while the contour level and the zoom change
+// Without a mouse: nearer, and a region chosen with the keys, taken by whatever tool is in hand
+const keys = async (...list) => {
+  for (const key of list) await page.keyboard.press(key);
+  await rest();
+};
+const wide = async label => Math.abs((await span(label)).x[1] - (await span(label)).x[0]);
+await choose(page, "13C");
+await plot.focus();
+await keys("Escape", "f", "b", ...Array(3).fill("Shift+ArrowRight"), "Enter", ...Array(2).fill("Shift+ArrowRight"));
+check("B: a line says where it stands", /–.*Enter/s.test(await page.locator(".region-words").innerText()));
+await keys("Enter");
+const region = await wide("13C");
+check("B, Enter, Enter: enlarged", region > 10 && region < 60, region.toFixed(1));
+await keys("z");
+check("Z: half of it", near(await wide("13C"), region / 2, 0.5));
+await keys("Shift+Z");
+check("Shift + Z: back out", near(await wide("13C"), region, 0.5));
+await keys("f", "k", "b", ...Array(9).fill("Shift+ArrowLeft"), "Enter", ...Array(12).fill("Shift+ArrowRight"), "Enter");
+await rest(700);
+const picked = (await project(page, "peak")).list.filter(p => p.spectrum === spectra["13C"].id).length;
+check("B with the peak tool: picks above the lower edge", picked > 8, picked);
+await keys("b", "Escape");
+check(
+  "Esc ends the choice and leaves the tool",
+  (await page.locator(".region-words").count()) === 0 && (await views()).tool === "peak",
+);
+await keys("Escape");
+await choose(page, "HMBC");
+await plot.focus();
+await keys("b", "Enter", ...Array(2).fill("Shift+ArrowRight"), ...Array(2).fill("Shift+ArrowDown"), "Enter");
+seen = await span("HMBC");
+check("B in a map: both directions", (await wide("HMBC")) < 3 && Math.abs(seen.y[1] - seen.y[0]) < 80);
+await keys("b", "Tab");
+check("B ends when the focus goes elsewhere", (await page.locator(".region-words").count()) === 0);
+const level = page.locator(".plot-level input").first();
+const spoken = await level.getAttribute("aria-valuetext");
+await level.focus();
+await keys("ArrowRight", "ArrowRight");
+const louder = await level.getAttribute("aria-valuetext");
+check("the slider is read as whole multiples", /^from \d+ × noise$/.test(louder) && louder !== spoken, louder);
+await page.keyboard.press("Escape");
+
 const frames = async (name, act) => {
   await page.evaluate(() => {
     window.frames_ = [];

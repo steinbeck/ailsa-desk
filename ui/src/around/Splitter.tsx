@@ -45,7 +45,7 @@ export function Splitter({ side }: { side: Side }) {
       data-side={side}
       aria-orientation="vertical"
       aria-label={t(side === "left" ? "columns.leftWidth" : "columns.rightWidth")}
-      aria-valuenow={now}
+      aria-valuenow={Math.round(now)}
       aria-valuemin={RANGE[side][0]}
       aria-valuemax={RANGE[side][1]}
       aria-controls={`side-${side}`}
