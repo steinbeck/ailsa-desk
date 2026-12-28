@@ -97,6 +97,7 @@ export function Spectra() {
               <button
                 type="button"
                 className="chip"
+                data-spectrum={s.id}
                 aria-pressed={shown.includes(s.id)}
                 title={t("overlay.hint")}
                 onClick={e => show(s.id, e.metaKey || e.ctrlKey || e.shiftKey)}

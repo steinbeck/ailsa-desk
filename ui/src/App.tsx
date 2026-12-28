@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { I18nProvider, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { GuideOrAi } from "./ai/AiBar";
 import { AiStartWindow } from "./ai/StartWindow";
@@ -15,6 +16,7 @@ import { onDrop, saveAs } from "./core/actions";
 import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
+import { moment } from "./core/measure";
 import { useMenuAndKeys } from "./core/menu";
 import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
@@ -52,6 +54,9 @@ export function App() {
   const chosen = useLanguage(s => s.language);
   const status = useProject(s => s.status);
   useMenuAndKeys();
+  useEffect(() => {
+    if (status === "none" || status === "open") moment("usable");
+  }, [status]);
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
   if (status === "lost") {
     return (

@@ -79,6 +79,8 @@ export async function startApp({ program, data = newData(), files = [], switches
     child,
     data,
     problems,
+    /** When the program was started, and how long it took until this connection stood; the page itself is ready earlier. */
+    began,
     readyMs: Date.now() - began,
     log: () => (existsSync(log) ? readFileSync(log, "utf8") : ""),
     /** Closes the window and waits until everything has ended by itself. */
