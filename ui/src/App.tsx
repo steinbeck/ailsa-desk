@@ -8,6 +8,7 @@ import { Splitter } from "./around/Splitter";
 import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
 import { useFollowCandidates } from "./core/candidates";
+import { useFollowChecks } from "./core/checks";
 import { useMenuAndKeys } from "./core/menu";
 import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
@@ -15,7 +16,10 @@ import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
 import { goTo, useStage, type View } from "./core/stage";
 import { shell } from "./core/transport";
-import { said, useLanguage, useT } from "./i18n";
+import { articleFor } from "./help/articles";
+import { Help } from "./help/Help";
+import { openHelp } from "./help/state";
+import { language, said, tr, useLanguage, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
 import { Guide } from "./panels/Guide";
 import { RecordPanel } from "./panels/Record";
@@ -25,13 +29,14 @@ import { Button } from "./parts";
 import { Icon } from "./parts/icons";
 import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
+import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
 import { Tour } from "./tour/Tour";
 
 export function App() {
   const t = useT();
-  const language = useLanguage(s => s.language);
+  const chosen = useLanguage(s => s.language);
   const status = useProject(s => s.status);
   useMenuAndKeys();
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
@@ -53,8 +58,9 @@ export function App() {
     );
   }
   return (
-    <I18nProvider locale={language === "de" ? "de-DE" : "en-GB"}>
+    <I18nProvider locale={chosen === "de" ? "de-DE" : "en-GB"}>
       {status === "none" ? <Start /> : <Workplace />}
+      <Help />
       <ActionSearch />
       <SettingsWindow />
       <AboutWindow />
@@ -71,6 +77,7 @@ function Workplace() {
   const { open, width } = useColumns();
   const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
+  useFollowChecks();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -82,7 +89,7 @@ function Workplace() {
       onDragOver={e => e.preventDefault()}
       onDrop={onDrop}
     >
-      <div className="head">
+      <div className="head" data-help="question">
         <TopBar />
         <Tour />
       </div>
@@ -97,6 +104,7 @@ function Workplace() {
           <TabList aria-label={t("stage.views")} className="view-list">
             <Tab id="spectra">{t("stage.spectra")}</Tab>
             <Tab id="links">{t("stage.links")}</Tab>
+            <Tab id="doubts">{t("stage.doubts")}</Tab>
             <Tab id="compare">{t("stage.compare")}</Tab>
             <Tab id="report">{t("stage.report")}</Tab>
           </TabList>
@@ -108,6 +116,11 @@ function Workplace() {
           <TabPanel id="links" className="view">
             <Safe>
               <LinksTable />
+            </Safe>
+          </TabPanel>
+          <TabPanel id="doubts" className="view">
+            <Safe>
+              <Doubts />
             </Safe>
           </TabPanel>
           <TabPanel id="compare" className="view">
@@ -191,6 +204,15 @@ function TopBar() {
       <span className="bar-end">
         <SideButton side="left" />
         <SideButton side="right" />
+        <Button
+          look="quiet"
+          small
+          aria-label={t("help.title")}
+          hint={helpHint()}
+          onPress={() => openHelp(helpForView())}
+        >
+          <Icon name="help" />
+        </Button>
       </span>
       {notice ? (
         <p className="notice-line" data-news={news || undefined} role={news ? "status" : "alert"}>
@@ -202,6 +224,14 @@ function TopBar() {
       ) : null}
     </div>
   );
+}
+
+/** The button is not at any place itself, so it explains what is in the middle. */
+const helpForView = () => articleFor(language(), useStage.getState().view)?.name;
+
+function helpHint(): string {
+  const key = keyHint("help");
+  return key ? `${tr("help.here")} (${key})` : tr("help.here");
 }
 
 function SideButton({ side }: { side: Side }) {

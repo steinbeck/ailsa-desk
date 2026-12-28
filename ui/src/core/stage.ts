@@ -1,7 +1,7 @@
 /** What the window shows apart from the case itself: the view in the middle and what lies above it. */
 import { create } from "zustand";
 
-export type View = "spectra" | "links" | "compare" | "report";
+export type View = "spectra" | "links" | "doubts" | "compare" | "report";
 export type Dialog = "settings" | "about" | "diagnostics" | "search";
 
 interface StageState {

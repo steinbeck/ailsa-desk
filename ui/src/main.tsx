@@ -6,11 +6,13 @@ import { connect } from "./core/project";
 import { noteFault, Safe } from "./parts/Safe";
 import "./theme.css";
 import "./around/around.css";
+import "./help/help.css";
 import "./molecule/molecule.css";
 import "./panels/panels.css";
 import "./spectrum/spectrum.css";
 import "./stage/stage.css";
 import "./tour/tour.css";
+import "./workbench/workbench.css";
 
 window.addEventListener("error", e => noteFault(e.error ?? e.message));
 window.addEventListener("unhandledrejection", e => noteFault(e.reason));

@@ -62,14 +62,17 @@ export function Section({
   end,
   children,
   grow = 1,
+  help,
 }: {
   title: string;
+  /** Place for the help, if it differs from that of the column. */
+  help?: string;
   end?: ReactNode;
   children: ReactNode;
   grow?: number;
 }) {
   return (
-    <section className="section" style={{ "--grow": grow } as CSSProperties}>
+    <section className="section" data-help={help} style={{ "--grow": grow } as CSSProperties}>
       <header>
         <h2>{title}</h2>
         {end ? <div className="end">{end}</div> : null}

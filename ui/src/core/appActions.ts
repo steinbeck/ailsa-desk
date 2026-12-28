@@ -2,13 +2,14 @@
 
 import { columnsNow, toggleSide } from "../around/layout";
 import type { LinkStatus } from "../generated/LinkStatus";
+import { openHelp } from "../help/state";
 import { said, tr } from "../i18n";
 import { joinName, joinPicked, pickedPair } from "../panels/Bonds";
 import { beginTour, resumeTour } from "../tour/state";
 import { type Action, provideActions } from "./actionList";
-import { openExample, openProject, openSpectra, saveAs, saveCopy } from "./actions";
+import { openExample, openProject, openSpectra, save, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
-import { attempt, tell } from "./notice";
+import { attempt } from "./notice";
 import { setPreferences, usePreferences } from "./preferences";
 import { allOf, useProject } from "./project";
 import { pickNothing, useSelection } from "./selection";
@@ -55,15 +56,14 @@ const file: Action[] = [
     keys: "Mod+S",
     can: isOpen,
     inMenu: false,
-    // Every step is saved by itself; what may be missing is a name.
-    act: () => (useProject.getState().saved?.name ? tell(tr("action.saved")) : saveAs()),
+    act: save,
   },
   {
     id: "project.save_as",
     group: "file",
     name: () => tr("save.as"),
     keys: "Mod+Shift+S",
-    also: ["name", "Namen geben", "speichern unter", "store"],
+    also: ["name", "Namen geben", "speichern unter", "umbenennen", "rename"],
     can: isOpen,
     act: saveAs,
   },
@@ -131,8 +131,9 @@ const view = (id: View, digit: number, also: string[] = []): Action => ({
 const views: Action[] = [
   view("spectra", 1),
   view("links", 2, ["cross table", "Kreuztabelle", "HMBC", "COSY", "correlation table"]),
-  view("compare", 3, ["candidates", "Kandidaten", "deviation"]),
-  view("report", 4, ["supporting information", "export", "PDF"]),
+  view("doubts", 3, ["objections", "what if", "Einwände", "contradiction", "Widerspruch"]),
+  view("compare", 4, ["candidates", "Kandidaten", "deviation"]),
+  view("report", 5, ["supporting information", "export", "PDF"]),
   {
     id: "column.left",
     group: "view",
@@ -251,6 +252,22 @@ const work: Action[] = [
 ];
 
 const help: Action[] = [
+  {
+    id: "help",
+    group: "help",
+    name: () => tr("help.here"),
+    keys: "F1 ?",
+    also: ["manual", "Handbuch", "documentation", "Anleitung"],
+    can: () => useStage.getState().dialog === null || useStage.getState().dialog === "search",
+    act: () => openHelp(),
+  },
+  {
+    id: "help.glossary",
+    group: "help",
+    name: () => tr("help.glossary"),
+    also: ["terms", "Begriffe", "definition"],
+    act: () => openHelp("glossary"),
+  },
   {
     id: "tour.start",
     group: "help",

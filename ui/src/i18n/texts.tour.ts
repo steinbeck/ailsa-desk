@@ -144,8 +144,8 @@ export const tour = define({
     de: "Öffne „Korrelationen“, klicke auf den gestrichelten Kreis in Zeile 107.20 unter „2.85 2.67“ und drücke unten „Verwenden“.",
   },
   "tour.trap.done": {
-    en: "Exactly 1 structure. It looks like the end of the case, and it is the wrong one: {mean} ppm off on average, {largest} ppm at one carbon. One structure is no proof. It only says that all others contradict an entry, and an entry can be wrong.",
-    de: "Genau 1 Struktur. Das sieht nach dem Ende des Falls aus, und es ist die falsche: im Mittel {mean} ppm daneben, an einem Kohlenstoff {largest} ppm. Eine einzige Struktur ist kein Beweis. Sie sagt nur, dass alle anderen einem Eintrag widersprechen, und ein Eintrag kann falsch sein.",
+    en: "Exactly 1 structure. It looks like the end of the case, and it is the wrong one: {mean} ppm off on average, {largest} ppm at one carbon. The app objects on the right. One structure is no proof. It only says that all others contradict an entry, and an entry can be wrong.",
+    de: "Genau 1 Struktur. Das sieht nach dem Ende des Falls aus, und es ist die falsche: im Mittel {mean} ppm daneben, an einem Kohlenstoff {largest} ppm. Rechts erhebt die App Einspruch. Eine einzige Struktur ist kein Beweis. Sie sagt nur, dass alle anderen einem Eintrag widersprechen, und ein Eintrag kann falsch sein.",
   },
 
   "tour.undo.title": { en: "Take it back", de: "Zurücknehmen" },
@@ -188,6 +188,17 @@ export const tour = define({
   "tour.four.done": {
     en: "1 structure, this time the right one, {mean} ppm off on average. In the other furan this methyl group is five bonds away from 163.11, which is too far. The peak that did not fit decides the case, without any prediction.",
     de: "1 Struktur, diesmal die richtige, im Mittel {mean} ppm daneben. Im anderen Furan liegen zwischen dieser Methylgruppe und 163.11 fünf Bindungen, und das ist zu weit. Das Signal, das nicht passte, entscheidet den Fall, ganz ohne Vorhersage.",
+  },
+
+  "tour.doubts.title": { en: "What speaks against it?", de: "Was spricht dagegen?" },
+  "tour.doubts.about": {
+    en: "“Doubts” lists what speaks against a result and what it cannot say. Below that stands how many structures each way of reading a doubtful correlation would leave.",
+    de: "Unter „Zweifel“ steht, was gegen ein Ergebnis spricht und was es nicht sagen kann. Darunter siehst Du, wie viele Strukturen bei jeder Lesart einer zweifelhaften Korrelation blieben.",
+  },
+  "tour.doubts.do": { en: "Open “Doubts” in the middle.", de: "Öffne in der Mitte „Zweifel“." },
+  "tour.doubts.done": {
+    en: "For the wrong structure an objection stood at the top. Now cautions and notes are left. Read them as the questions of a careful colleague: each one is something you should be able to answer.",
+    de: "Bei der falschen Struktur stand hier ganz oben ein Einwand. Jetzt sind Warnungen und Hinweise übrig. Lies sie wie die Fragen einer sorgfältigen Kollegin: Auf jede solltest Du eine Antwort haben.",
   },
 
   "tour.end.title": { en: "What you know, and what you do not", de: "Was Du weißt und was nicht" },

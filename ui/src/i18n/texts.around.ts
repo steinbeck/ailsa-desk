@@ -13,8 +13,8 @@ export const around = define({
   "action.example": { en: "Open the example", de: "Beispiel öffnen" },
   "action.save": { en: "Save", de: "Sichern" },
   "action.saved": {
-    en: "Every step is saved by itself.",
-    de: "Jeder Schritt wird von selbst gesichert.",
+    en: "Saved. The app also does this by itself after each step.",
+    de: "Gesichert. Die App macht das nach jedem Schritt auch von selbst.",
   },
   "action.saveCopy": { en: "Save a copy…", de: "Kopie sichern…" },
   "action.closeProject": { en: "Close project", de: "Projekt schließen" },
@@ -174,6 +174,14 @@ export const around = define({
     de: "Dieser Teil des Fensters ist ausgefallen. Deine Arbeit ist gesichert.",
   },
   "fault.again": { en: "Try again", de: "Noch einmal versuchen" },
+
+  "help.title": { en: "Help", de: "Hilfe" },
+  "help.here": { en: "Help for this place", de: "Hilfe zu dieser Stelle" },
+  "help.search": { en: "Search help and terms", de: "Hilfe und Begriffe durchsuchen" },
+  "help.close": { en: "Close help", de: "Hilfe schließen" },
+  "help.all": { en: "All articles", de: "Alle Artikel" },
+  "help.nothing": { en: "Nothing found for this.", de: "Dazu gibt es nichts." },
+  "help.glossary": { en: "Glossary", de: "Glossar" },
 
   "recent.title": { en: "Recent projects", de: "Zuletzt geöffnet" },
   "recent.unnamed": { en: "Without formula", de: "Ohne Summenformel" },

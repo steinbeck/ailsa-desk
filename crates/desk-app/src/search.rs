@@ -29,7 +29,7 @@ pub struct StoredCandidates {
 
 pub const CANDIDATES: &str = "candidates.json";
 
-fn outcome(o: Outcome) -> SearchOutcome {
+pub(crate) fn outcome(o: Outcome) -> SearchOutcome {
     match o {
         Outcome::NoSolution => SearchOutcome::NoSolution,
         Outcome::Solutions => SearchOutcome::Solutions,
@@ -58,7 +58,7 @@ fn reason(v: &Violation) -> String {
     }
 }
 
-fn parallel() -> usize {
+pub(crate) fn parallel() -> usize {
     std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(2).clamp(1, 6))
 }
 
@@ -82,10 +82,14 @@ fn nothing_to_search() -> Refusal {
 }
 
 /// Starts a search and returns at once; the outcome is recorded when it ends.
-pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Receipt, Refusal> {
+pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Option<u8>) -> Result<Receipt, Refusal> {
     let state = app.state()?;
-    let settings = state.search();
-    let posed = pose(&state);
+    let mut settings = state.search();
+    let mut posed = pose(&state);
+    if let Some(n) = long_range {
+        settings.long_range = n;
+        posed.problem.long_range = n;
+    }
     if posed.atoms.is_empty() {
         return Err(nothing_to_search());
     }
@@ -97,7 +101,7 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Recei
     }
     let receipt = app.change(|desk| {
         let of_step = desk.journal().last_step();
-        desk.record(actor, Command::SearchStart {}, why, |tx| {
+        desk.record(actor, Command::SearchStart { long_range }, why, |tx| {
             let id = tx.new_id(Kind::Run);
             tx.put(EngineRun {
                 id: id.clone(),
@@ -137,7 +141,12 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Recei
                 },
             });
         });
+        let found = !result.candidates.is_empty();
         let recorded = record_result(&app, &run, &posed, result);
+        if recorded.is_ok() && found {
+            // Without the chemistry service there is no order; the candidates are there all the same.
+            let _ = crate::candidates::record(&app, &Actor::App, None, &run);
+        }
         let state = match recorded {
             Ok(()) => JobState::Finished,
             Err(e) => JobState::Failed { text: e.text },
@@ -170,15 +179,19 @@ fn note_failure(app: &App, result: &SearchResult) {
 }
 
 /// A folder that disappears with the value.
-struct Scratch(std::path::PathBuf);
+pub(crate) struct Scratch(std::path::PathBuf);
 
 impl Scratch {
-    fn new(app: &App) -> std::io::Result<Self> {
+    pub(crate) fn new(app: &App) -> std::io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let name = format!("search-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = app.places.scratch.join(name);
         std::fs::create_dir_all(&folder)?;
         Ok(Self(folder))
+    }
+
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.0
     }
 }
 

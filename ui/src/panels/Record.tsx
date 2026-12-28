@@ -19,7 +19,7 @@ export function RecordPanel() {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [steps.length]);
   return (
-    <Section title={t("record.title")} grow={2}>
+    <Section title={t("record.title")} grow={2} help="record">
       {steps.length === 0 ? (
         <p className="empty soft">{t("record.none")}</p>
       ) : (

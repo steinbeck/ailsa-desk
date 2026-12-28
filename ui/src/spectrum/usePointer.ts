@@ -1,5 +1,6 @@
 /** Wheel, trackpad, drag and keys on a spectrum, as `docs/dev/interaction.md` says. */
 import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useRef } from "react";
+import { usePreferences } from "../core/preferences";
 
 export interface Handlers {
   /** Zoom around a point given in pixels; `axis` limits it to one axis. */
@@ -42,9 +43,13 @@ export function usePointer(
       const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
       const [dx, dy] = [e.deltaX * unit, e.deltaY * unit];
       const outside = y > box.height ? "x" : x < 0 || x > box.width ? "y" : "both";
-      if (e.ctrlKey || e.metaKey)
-        latest.current.zoom(x, y, Math.exp(dy * (Math.abs(dy) < 30 ? 0.012 : 0.0022)), outside);
+      const zoom = () => latest.current.zoom(x, y, Math.exp(dy * (Math.abs(dy) < 30 ? 0.012 : 0.0022)), outside);
+      const zooming = usePreferences.getState().wheel === "zoom";
+      if (e.ctrlKey || e.metaKey) zoom();
+      // With Shift some systems report a turn of the wheel as sideways.
+      else if (zooming && e.shiftKey) latest.current.intensity(Math.exp(-(dy || dx) * 0.0021));
       else if (isTrackpad(e) && !e.altKey) latest.current.pan(-dx, -dy, true);
+      else if (zooming && !e.altKey) zoom();
       else latest.current.intensity(Math.exp(-dy * 0.0021));
     };
     const onKey = (e: KeyboardEvent) => {

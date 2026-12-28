@@ -133,7 +133,7 @@ fn the_number_of_structures_follows_each_step() {
     assert_eq!(s.settled(), (SearchOutcome::Solutions, 10));
 
     // An explicit search is kept in the project.
-    let run = s.run(Command::SearchStart {});
+    let run = s.run(Command::SearchStart { long_range: None });
     let end = Instant::now() + Duration::from_secs(30);
     loop {
         let state = s.app.state().unwrap();

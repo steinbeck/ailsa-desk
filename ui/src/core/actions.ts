@@ -1,7 +1,9 @@
 /** What people can start from several places: start screen, menu, next question, dropping files. */
 
+import type { Saved } from "../generated/Saved";
+import { tr } from "../i18n";
 import { request, run } from "./client";
-import { attempt } from "./notice";
+import { attempt, tell } from "./notice";
 import { useProject } from "./project";
 import { shell } from "./transport";
 
@@ -26,23 +28,30 @@ export async function openProject(): Promise<void> {
   if (path) await attempt(request("project.open", { path }));
 }
 
-async function askForPlace(): Promise<string | null> {
-  const { saved, entities } = useProject.getState();
-  const project = entities.get("project");
-  const title = project?.type === "project" ? project.title : "";
-  return shell.saveAs(saved?.name ?? `${title || "project"}.ailsadesk`, ["ailsadesk"]);
+/** Saving happens by itself; whoever asks for it gets it at once, and a project without a name gets one first. */
+export async function save(): Promise<void> {
+  if (!useProject.getState().saved?.name) return saveAs();
+  const saved = await attempt(request<Saved>("project.save"));
+  if (saved && !saved.problem) tell(tr("action.saved"));
 }
 
 /** Gives the project a name, or a new one. Afterwards it is saved by itself. */
 export async function saveAs(): Promise<void> {
-  const path = await askForPlace();
+  const { saved, entities } = useProject.getState();
+  const project = entities.get("project");
+  const title = project?.type === "project" ? project.title : "";
+  const path = await shell.saveAs(saved?.name ?? `${title || "project"}.ailsadesk`, ["ailsadesk"]);
   if (path) await attempt(request("project.save_as", { path }));
 }
 
-/** Puts a copy of the whole project somewhere, to pass it on; work goes on in the open one. */
+/** Puts a copy of the whole project where the user wants it; work goes on in the open one. */
 export async function saveCopy(): Promise<void> {
-  const path = await askForPlace();
-  if (path) await attempt(request("project.save_copy", { path }));
+  const { saved, entities } = useProject.getState();
+  const sample = entities.get("sample");
+  const formula = sample?.type === "sample" ? sample.formula : null;
+  const name = saved?.name ?? `${formula || "Project"}.ailsadesk`;
+  const target = await shell.saveAs(name, ["ailsadesk"]);
+  if (target) await attempt(request("project.save_copy", { path: target }));
 }
 
 export async function openExample(): Promise<void> {

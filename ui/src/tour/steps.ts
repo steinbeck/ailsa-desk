@@ -216,6 +216,13 @@ export const STEPS: readonly TourStep[] = [
       await setLink(METHYL, { status: "used", reach: [2, 4] });
     },
   },
+  {
+    name: "doubts",
+    side: "right",
+    target: () => (useStage.getState().view === "doubts" ? null : '.view-list [role=tab][data-key="doubts"]'),
+    done: () => useStage.getState().view === "doubts",
+    perform: async () => goTo("doubts"),
+  },
   { name: "end", target: () => null, done: () => true, perform: async () => null },
 ];
 

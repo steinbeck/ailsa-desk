@@ -131,6 +131,7 @@ const steps = [
       await structures(1);
     },
   ],
+  ["doubts", () => use(page.getByRole("tab", { name: /Doubts|Zweifel/ }))],
   ["end", async () => {}],
 ];
 

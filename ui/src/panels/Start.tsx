@@ -13,7 +13,7 @@ export function Start() {
   const notice = useNotice(s => s.text);
   const going = usePreferences(s => s.tour.step !== null);
   return (
-    <main className="start" onDragOver={e => e.preventDefault()} onDrop={onDrop}>
+    <main className="start" data-help="start" onDragOver={e => e.preventDefault()} onDrop={onDrop}>
       <Island />
       <div className="start-text">
         <h1>{t("start.title")}</h1>

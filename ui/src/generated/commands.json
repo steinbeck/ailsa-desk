@@ -267,7 +267,7 @@
   },
   {
     "name": "search.start",
-    "text": "Starts a search for all structures that satisfy atoms, used links, bonds, rules and fragments. Returns at once; the outcome appears in the run.",
+    "text": "Starts a search for all structures that satisfy atoms, used links, bonds, rules and fragments. Returns at once; the outcome appears in the run. `long_range` tries this once with so many used links that may span more bonds than usual, without changing the settings.",
     "undoable": false,
     "ai": true,
     "why": false
