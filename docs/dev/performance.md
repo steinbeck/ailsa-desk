@@ -10,18 +10,27 @@ node e2e/run.mjs --app <program> --out <folder> --only 06-speed      # figures i
 
 ## Figures
 
-Apple M2 with 24 GB, macOS 27.2, 28 December 2026. Window of 1280 × 800 at two pixels per point. The page as it is shipped in the
-Electron shell, with a development build of the core (our own crates without optimisation, except the case engine). Four runs one
-after the other, while other programs were running.
+The packaged app of 28 December 2026 (commit `1020088`), working through the example. The first column is a laptop, three runs. The
+others are the rented computers of the CI, one run each; they have no graphics card of their own.
 
-| What | Goal | Measured |
-|---|---|---|
-| from the start of the program until the window can be used | < 2 s | 0.41 to 0.94 s; 1.36 s for the very first start after building |
-| 1D spectrum, from the click on its name until it is on the screen | < 200 ms | 52 to 77 ms |
-| 2D spectrum of the example, the same | none | 57 to 64 ms |
-| map of 2048 × 2048 points while zooming, moving, changing the level | 60 frames per second | 59.5 to 60; at most 1 late frame of 120 |
-| longest block of the window, import to conclusion | < 100 ms | none over 50 ms |
-| import of the example, six spectra | none | 0.81 to 0.87 s, in the background |
+| What | Goal | Apple M2, macOS 27.2 | macOS, 3 threads | Windows, 4 threads | Linux, 4 threads |
+|---|---|---|---|---|---|
+| start until the window can be used | < 2 s | 0.45 to 0.48 s | 1.23 s | 0.56 s | 0.41 s |
+| **very first start after unpacking** | < 2 s | **2.6 to 3.5 s, missed** | not measured | not measured | not measured |
+| 1D spectrum, click until visible | < 200 ms | 54 to 73 ms | 62 to 80 ms | 57 to 60 ms | 63 to 65 ms |
+| 2D spectrum of the example, the same | none | 62 to 65 ms, see below | 57 to 80 ms | 49 to 120 ms | 63 to 64 ms |
+| map of 2048 × 2048 points: zoom, move, level | 60 per second | 59.5 to 60 | 57 to 59 | 64 | 60 |
+| size of that map on the screen, pixels | | 1464 × 1182 | 396 × 358 | 380 × 366 | 732 × 596 |
+| longest block, import to conclusion | < 100 ms | 50 ms, see below | 51 ms | 91 ms | 58 ms |
+| import of the example, six spectra | none | 0.24 to 0.34 s | 0.40 s | 1.37 s | 0.25 s |
+
+**The first start** of a freshly unpacked app takes longer on the Mac. The page needs 0.2 s of it as always; the rest passes before our
+program runs, most likely while macOS examines it. Three copies were tried; each second start took 0.43 to 0.52 s.
+
+**The first map ever drawn** made the window stand still for 164 and 216 ms on two of three fresh copies, because the graphics card
+translates the programs of the maps when they are first used. This is mended since (see below), and was checked with programs changed
+in every run, so that no store could help: 205 to 222 ms before, nothing over 50 ms after, three runs each. That check used the
+development shell; the packaged app has not been measured again on a fresh copy.
 
 ## How it is measured
 
@@ -34,13 +43,15 @@ after the other, while other programs were running.
   One event of the wheel in every frame for two seconds; what counts is the time between frames. A frame is late
   if it takes more than 1.6 times as long as it should.
 - **Blocks.** The browser reports frames that took longer than 50 ms (`long-animation-frame`), with the script responsible. The flow
-  first blocks the window for 120 ms on purpose and fails if that is not reported, so "none" is a result and not a blind instrument.
+  first blocks the window for 120 ms on purpose and fails if that is not reported. It counts from the moment the window can be used.
 
 ## What was changed for it
 
-The first look at a 2D spectrum waited until the core had transformed the raw data: 180 ms for the COSY and 378 ms for the HMBC of the
-example. Spectra are now fetched one after the other while nothing else is to do (`fetchAhead` in `ui/src/spectrum/data.ts`), up to ten.
-Whoever opens a map in the first moment after an import still waits that long.
+- **Fetching ahead.** The first look at a 2D spectrum waited until the core had transformed the raw data: 180 ms for the COSY and 378 ms
+  for the HMBC of the example. Spectra are now fetched one after the other while nothing else is to do (`fetchAhead` in
+  `ui/src/spectrum/data.ts`), up to ten. Whoever opens a map in the first moment after an import still waits that long.
+- **Programs of the maps.** A worker draws a map of four points right after the start (`ui/src/spectrum/warm.ts`). Doing the same in the
+  window itself only moved the block to the start.
 
 ## What the figures do not say
 
@@ -48,4 +59,4 @@ Whoever opens a map in the first moment after an import still waits that long.
 - One example with six spectra of ordinary size. Large projects, many spectra side by side and maps beyond 2048 × 2048 were not measured.
 - Development builds of the page are slower: 64 to 93 ms for a change of view.
 - On the rented computers of the CI the flow only fails when a goal is missed by a factor of three, because they share processors and
-  have no graphics card. Their figures are in the artefact `e2e-<system>` of each run of *Packages*.
+  have no graphics card. The figures of each run of *Packages* are in its artefact `e2e-<system>`.

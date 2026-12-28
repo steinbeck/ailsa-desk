@@ -70,9 +70,17 @@ export default async function flow({ start, step, shot, folder }) {
           at: e.startTime,
         });
       }
-    }).observe({ type: "long-animation-frame" });
+    }).observe({ type: "long-animation-frame", buffered: true });
+  });
+  await sleep(1500);
+  // What happened before the window could be used is part of the start, everything since then is a block.
+  figures.start = await page.evaluate(() => {
+    const usable = performance.getEntriesByName("usable")[0].startTime;
+    const since = window.blocks.splice(0).filter(b => b.at > usable);
+    return since.map(b => ({ ms: Math.round(b.ms), by: b.by, after: Math.round(b.at - usable) }));
   });
   const work = {};
+  for (const b of figures.start) if (b.ms > (work.start?.ms ?? 0)) work.start = b;
   /** Keeps the longest block of a part of the work. */
   const worst = async part => {
     await sleep(120);
