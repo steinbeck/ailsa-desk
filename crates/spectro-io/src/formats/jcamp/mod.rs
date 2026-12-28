@@ -518,7 +518,7 @@ impl<'a> Reader<'a> {
         let off = off(&grid);
         if off > 0 {
             self.remarks.push(format!(
-                "table lines that do not begin where they should: {off} of {}; lines are missing or were altered, and positions may be shifted",
+                "{off} of {} table lines not beginning where they should: lines are missing or were altered, and positions may be shifted",
                 lines.len()
             ));
         }
