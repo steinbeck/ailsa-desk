@@ -71,6 +71,8 @@ readable.
   now; anything else is shown to you and to nobody else.
 - Claude Code no longer keeps a copy of the conversation and the pictures on your computer. Where you agree, the app now says what Claude
   Code adds by itself.
+- An uncertain automatic phase is said, with a way to the phase tool and a button for "the phase is right". Where the spectrometer's
+  software stored a phase, that one is used instead. An APT is no longer turned upside down by "Automatic".
 
 ## [0.1.0] - not yet released
 

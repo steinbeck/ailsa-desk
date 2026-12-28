@@ -64,6 +64,14 @@
   gap: 10px;
   min-height: 30px;
 }
+.plot-doubt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding-block: 2px 4px;
+}
 .plot-head h3 {
   font-weight: 600;
 }

@@ -11,8 +11,9 @@ import type { DimRecipe } from "../generated/DimRecipe";
 import type { Recipe } from "../generated/Recipe";
 import type { Spectrum } from "../generated/Spectrum";
 import type { Suggestion } from "../generated/Suggestion";
+import type { Text } from "../generated/Text";
 import type { TraceAt } from "../generated/TraceAt";
-import { said } from "../i18n";
+import { said, tr } from "../i18n";
 import { fetchSpectrum, type SpectrumData, type SpectrumHead, unpack } from "./data";
 import { pivoted } from "./phase";
 
@@ -48,6 +49,9 @@ interface BenchState {
   pivots: readonly number[];
   traces: readonly TraceAt[];
   magnitudeOnly: boolean;
+  /** Why the phase found automatically needs a look, and where it comes from if not from the lines. */
+  doubt: Text | null;
+  note: Text | null;
   /** Dimension the controls act on, slowest first. */
   dimension: number;
   /** The settings differ from what is used; the plot shows the preview. */
@@ -66,6 +70,8 @@ const EMPTY: BenchState = {
   pivots: [],
   traces: [],
   magnitudeOnly: false,
+  doubt: null,
+  note: null,
   dimension: 0,
   touched: false,
   data: null,
@@ -197,6 +203,8 @@ export async function bench(spectrum: Spectrum): Promise<void> {
       traces: found.traces,
       magnitudeOnly: found.magnitude_only,
     });
+    // What the app would say of its own phase; a version somebody has made by hand carries no doubt.
+    if (!own) useBench.setState({ doubt: found.doubt, note: found.note });
     look({ spectrum: false, signal: true });
     const { recipe, traces } = useBench.getState();
     if (recipe && traces.length > 0) askLines({ id: spectrum.id, recipe, traces });
@@ -256,6 +264,7 @@ export async function phaseAutomatically(): Promise<void> {
   if (!id || !recipe) return;
   const found = await attempt(request<Suggestion>("spectrum.suggest", { spectrum: id, recipe }));
   if (!found || useBench.getState().id !== id) return;
+  useBench.setState({ doubt: found.doubt, note: found.note });
   tryOut(r => ({
     ...r,
     dims: r.dims.map((d, i) => {
@@ -278,7 +287,7 @@ export function discard(): void {
   const { before, usual, pivots } = useBench.getState();
   askSpectrum.drop();
   const placed = before && usual && shownAs(before, pivots, usual);
-  useBench.setState({ recipe: placed ?? usual, touched: false, data: null, failure: null });
+  useBench.setState({ recipe: placed ?? usual, touched: false, data: null, failure: null, doubt: null, note: null });
   look({ spectrum: false, signal: true });
 }
 
@@ -296,4 +305,10 @@ export async function applySettings(): Promise<void> {
 /** The preview if there is one for this spectrum. */
 export function usePreview(id: string): SpectrumData | null {
   return useBench(s => (s.id === id && s.touched ? s.data : null));
+}
+
+/** Somebody has looked and is content: the version stays as it is and loses its doubt. */
+export async function keepPhase(spectrum: Spectrum): Promise<void> {
+  const recipe = spectrum.versions.find(v => v.recipe)?.recipe;
+  if (recipe) await attempt(run("spectrum.process", { spectrum: spectrum.id, recipe }, tr("process.phaseSeen")));
 }

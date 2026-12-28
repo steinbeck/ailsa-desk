@@ -181,6 +181,7 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
   // Single spectra of a mass spectrometry run have a list of their own.
   const processed = spectrum.versions.filter(v => !v.raw && !/^spectrum \d+$/.test(v.part));
   const unread = spectrum.non_uniform && spectrum.versions[spectrum.shown]?.raw === true;
+  const doubt = spectrum.versions[spectrum.shown]?.doubt;
   const two = data?.matrix != null;
   const now = level ?? (data && two ? usualLevel(data) : 1);
   const spoken = useRef<HTMLDivElement>(null);
@@ -242,6 +243,20 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
           </Button>
         </span>
       </header>
+      {doubt && !preview ? (
+        <p className="plot-doubt small attention">
+          {said(doubt)}
+          <Button
+            small
+            onPress={() => {
+              activate(spectrum.id);
+              openPanel("process");
+            }}
+          >
+            {t("process.phaseLook")}
+          </Button>
+        </p>
+      ) : null}
       {unread ? (
         <p className="empty">{t("process.gapsOnly")}</p>
       ) : data ? (
