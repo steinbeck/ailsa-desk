@@ -70,9 +70,9 @@ Every release that contains `lsd` or `outlsd` must come with:
    the last paragraph of section 3). A link to the upstream repository alone is not enough;
 3. a visible notice, in the application and in the documentation, that LSD is included, who wrote it, that it is under
    the GPL without warranty, and where the source is (section 1);
-4. on Windows, `licenses/mingw-w64-runtime.txt`, the notices of the start-up code that the compiler links in. That code is
-   part of the compiler distribution, which `SOURCES.json` names with address and checksum; section 3 of the GPL does not
-   ask for its source.
+4. on Windows, `licenses/mingw-w64-runtime.txt`, the notices of the start-up code that the compiler links in. We follow
+   the usual reading that this code belongs to the compiler, whose source section 3 does not ask for; `SOURCES.json` names
+   the exact compiler archive with address and checksum.
 
 No term of the installer or of the application may restrict what the GPL allows for LSD (section 6), and LSD must remain a
 replaceable file of its own, so that a user can put a modified build in its place.
