@@ -121,6 +121,10 @@ export const lookup = define({
     en: "Drawn without stereochemistry; ¹³C shifts of this kind cannot tell it.",
     de: "Ohne Stereochemie gezeichnet; aus solchen ¹³C-Verschiebungen geht sie nicht hervor.",
   },
+  "lookup.fromInchi": {
+    en: "Drawn from the InChI, because the entry has no other structure. It may show another tautomer or other charges.",
+    de: "Aus dem InChI gezeichnet, weil der Eintrag keine andere Struktur enthält. Tautomer und Ladungen können abweichen.",
+  },
   "lookup.lines": { en: "Line by line", de: "Linie für Linie" },
   "lookup.signal": { en: "Signal", de: "Signal" },
   "lookup.compound": { en: "Compound", de: "Verbindung" },
