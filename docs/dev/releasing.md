@@ -43,7 +43,7 @@ lost one, and say so in its text. Releases signed with the lost key are still be
 reserve exists and why the key is not used for anything else.
 
 **In tests** a pull request builds its packages with a key that exists only in that run, and once more under the next number.
-`e2e/flows/03-update.mjs` plays the page of the releases on the test machine and lets the untouched app update itself.
+`e2e/flows/09-update.mjs` plays the page of the releases on the test machine and lets the untouched app update itself.
 
 ## What people see without certificates
 
