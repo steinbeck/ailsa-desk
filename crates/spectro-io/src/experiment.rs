@@ -33,7 +33,7 @@ pub enum ExperimentKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Experiment {
     pub kind: ExperimentKind,
-    /// What the kind was concluded from, for people: `pulse program hsqcedetgpsisp2.3`.
+    /// What the kind was concluded from, for people: `pulse sequence hsqcedetgpsisp2.3`.
     pub basis: String,
     /// The sign of cross-peaks tells CH2 from CH and CH3, as far as the pulse sequence says so.
     pub edited: Option<bool>,

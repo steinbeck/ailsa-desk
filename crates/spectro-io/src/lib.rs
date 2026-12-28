@@ -16,9 +16,12 @@
 //! # }
 //! ```
 
+pub mod bytes;
+pub mod classify;
 pub mod data;
 pub mod error;
 pub mod experiment;
+pub mod formats;
 pub mod scan;
 pub mod source;
 

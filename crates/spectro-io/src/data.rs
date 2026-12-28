@@ -40,6 +40,11 @@ pub enum Encoding2D {
 }
 
 /// One dimension. `values[i] = first + i * step` in `unit`; NMR axes usually have a negative step.
+///
+/// In the time domain `size` counts what is stored: complex points in the direct dimension if the block has an imaginary
+/// part, otherwise real ones; rows in the indirect dimension. `step` is the time from one of them to the next. With
+/// [`Encoding2D::States`], [`Encoding2D::StatesTppi`] and [`Encoding2D::EchoAntiecho`] two consecutive rows belong to the
+/// same evolution time, so rows `2k` and `2k + 1` were taken at `2k * step`, and `2 * step` is one over the spectral width.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Axis {
     pub size: usize,
