@@ -56,6 +56,13 @@ pub enum CrossHint {
     Bulge { beside: f64 },
 }
 
+/// One maximum of the matrix.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Maximum {
+    pub at: [f64; 2],
+    pub height: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CrossPeak {
     /// Position in axis units, slowest dimension first: `[13C, 1H]`. For several merged lines the centre weighted by height.
@@ -66,8 +73,8 @@ pub struct CrossPeak {
     pub snr: f64,
     /// Compared with the noise of the row and column it lies in, whichever is larger.
     pub local_snr: f64,
-    /// Positions of the separate maxima.
-    pub lines: Vec<[f64; 2]>,
+    /// The separate maxima, highest first.
+    pub lines: Vec<Maximum>,
     pub hints: Vec<CrossHint>,
 }
 
@@ -263,7 +270,7 @@ impl Matrix<'_> {
             let strongest = spots
                 .iter()
                 .map(|s| (self.position(s.index), (s.height - offset).abs()))
-                .filter(|(at, _)| (at[1] - line[1]).abs() <= width && (at[0] - line[0]).abs() <= reach)
+                .filter(|(at, _)| (at[1] - line.at[1]).abs() <= width && (at[0] - line.at[0]).abs() <= reach)
                 .max_by(|a, b| a.1.total_cmp(&b.1))?;
             let ratio = (peak.height - offset).abs() / strongest.1;
             if ratio > 0.2 {
@@ -290,7 +297,7 @@ impl Matrix<'_> {
             height: top.height,
             snr: self.noise.overall.ratio(top.height),
             local_snr: members.iter().map(|s| self.local_snr(s)).fold(0.0, f64::max),
-            lines: members.iter().map(|s| self.position(s.index)).collect(),
+            lines: members.iter().map(|s| Maximum { at: self.position(s.index), height: s.height }).collect(),
             hints: Vec::new(),
         }
     }
@@ -342,13 +349,15 @@ pub struct Proposal {
 
 /// A pair of one-bond satellites. The splitting is a measurement of its own: more than 190 Hz speaks for a furan or another
 /// electron-poor sp2 CH.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SatellitePair {
     pub f1: usize,
     pub f2: usize,
     pub j_hz: f64,
-    /// Positions of the two lines in the direct dimension.
+    /// Positions of the two strongest lines in the direct dimension.
     pub at: [f64; 2],
+    /// All lines that have a partner on the other side; more than two if the proton is a multiplet.
+    pub lines: Vec<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -432,15 +441,16 @@ pub fn guided(data: &Dataset, guide: &Guide, options: &CrossOptions) -> Result<G
     proposals.sort_by_key(|p| (p.f1, p.f2));
 
     let width2 = widths[1] * steps[1];
+    let offset = m.noise.overall.offset;
     for p in &mut proposals {
+        let highest = (p.peak.height - offset).abs();
         for s in satellites.iter().filter(|s| s.f1 == p.f1 && s.f2 != p.f2) {
-            // every line of the proposal must be explained, otherwise something real is underneath
-            let near = |x: f64| {
-                s.at.iter().any(|a| (a - x).abs() <= tolerance[1].max(width2) + guide.f2[s.f2].half_width.abs())
-            };
+            // every line of some height must be explained, otherwise something real is underneath
+            let near = |x: f64| s.lines.iter().any(|a| (a - x).abs() <= tolerance[1].max(width2));
             let of = guide.f2[s.f2].ppm;
             let said = p.peak.hints.iter().any(|h| matches!(h, CrossHint::Satellite { of: o, .. } if *o == of));
-            if !said && p.peak.lines.iter().all(|l| near(l[1])) {
+            let explained = p.peak.lines.iter().all(|l| near(l.at[1]) || (l.height - offset).abs() < 0.3 * highest);
+            if !said && near(p.peak.lines[0].at[1]) && explained {
                 p.peak.hints.push(CrossHint::Satellite { of, j_hz: s.j_hz });
             }
         }
@@ -458,7 +468,7 @@ pub fn guided(data: &Dataset, guide: &Guide, options: &CrossOptions) -> Result<G
         let at = m.position(s.index);
         satellites.iter().any(|p| {
             (at[0] - guide.f1[p.f1].ppm).abs() <= limit1(&guide.f1[p.f1])
-                && p.at.iter().any(|a| (a - at[1]).abs() <= width2 + guide.f2[p.f2].half_width.abs())
+                && p.lines.iter().any(|a| (a - at[1]).abs() <= width2)
         })
     };
     elsewhere.retain(|s| !is_satellite(s));
@@ -501,7 +511,7 @@ fn find_satellites(
             .map(|(at, height)| (at[1], height))
             .collect();
         let (least, most) = one_bond_range(carbon.ppm);
-        let mut best: Option<(f64, SatellitePair)> = None;
+        let mut pairs: Vec<(f64, f64, f64)> = Vec::new();
         for (a, high) in row.iter().filter(|(x, _)| *x > proton.ppm) {
             let j_a = 2.0 * (a - proton.ppm) * mhz;
             if !(least - 10.0..most + 10.0).contains(&j_a) {
@@ -514,14 +524,21 @@ fn find_satellites(
                 let off = (middle - proton.ppm).abs() / (tolerance[1] + 0.5 * proton.half_width.abs());
                 if off <= 1.0 && (0.4..2.5).contains(&ratio) && (least..most).contains(&j) {
                     // the strongest pair, less so if it is not quite symmetrical
-                    let score = high.abs().min(low.abs()) * (1.0 - 0.5 * off);
-                    if best.is_none_or(|b| score > b.0) {
-                        best = Some((score, SatellitePair { f1: c, f2: h, j_hz: j, at: [*a, *b] }));
-                    }
+                    pairs.push((high.abs().min(low.abs()) * (1.0 - 0.5 * off), *a, *b));
                 }
             }
         }
-        found.extend(best.map(|b| b.1));
+        let Some(&(_, a, b)) = pairs.iter().max_by(|p, q| p.0.total_cmp(&q.0)) else { continue };
+        // a multiplet has several lines on each side; every one needs its own partner
+        let extent = 12.0 / mhz;
+        let mut lines: Vec<f64> = pairs
+            .iter()
+            .filter(|p| (p.1 - a).abs() <= extent && (p.2 - b).abs() <= extent)
+            .flat_map(|p| [p.1, p.2])
+            .collect();
+        lines.sort_by(|x, y| y.total_cmp(x));
+        lines.dedup();
+        found.push(SatellitePair { f1: c, f2: h, j_hz: (a - b) * mhz, at: [a, b], lines });
     }
     found
 }
@@ -540,7 +557,7 @@ fn bulges(
     let mut found = Vec::new();
     let sigma = m.noise.overall.sigma;
     for p in proposals {
-        let line = p.peak.lines[0];
+        let line = p.peak.lines[0].at;
         let (centre, column) = (m.f1.index(line[0]), m.f2.index(line[1]).round() as usize);
         if column >= m.f2.size {
             continue;

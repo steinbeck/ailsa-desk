@@ -113,6 +113,23 @@ they are the easiest way to smuggle in instructions.
 **D-19 The run is told by the app, not by the provider.** Journal and transcript in the project are the record; the session
 kept by a provider is only a shortcut for continuing.
 
+**D-27 Own small clients for the AI services instead of SDKs.** We need one streamed endpoint of each service, both share the
+reading of the stream, and the conversation has to be kept byte for byte. *Why not Anthropic's Rust SDK:* it is two weeks old, had
+five versions in its first week, each allowed to break things, and would still leave the second service to write. *Evidence:* all endings and broken
+streams in `crates/desk-ai-check`; a real run on Ollama over both interfaces.
+
+**D-28 The Model Context Protocol is written out, not taken from a library.** A server with tools needs five methods. Two
+generations of the protocol have to be spoken on the same connection, and the bridge has to survive the app. *Evidence:* messages
+checked against the official schemas; used by the real Claude Code. *Rejected:* `rmcp`, which would be small enough but releases
+new versions weekly.
+
+**D-29 Bridge over standard input and a local socket, no open port.** Every client can start a program, no port can be reached
+from a web page, and a held tool call has no time limit. *Rejected for now:* HTTP on the loopback address (needs a token in
+every client, 60 seconds until the first answer).
+
+**D-30 Asynchronous code stays inside `desk-ai`.** Stopping has to close a connection at once, which needs it; the app calls plain
+functions.
+
 ## Data and rules
 
 **D-20 Repository data are CC0 or CC-BY only.** Test files under the MIT licence may be downloaded by script with a fixed

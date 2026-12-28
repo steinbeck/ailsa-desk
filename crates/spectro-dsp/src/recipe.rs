@@ -31,7 +31,7 @@ pub enum Baseline {
     /// Polynomial through the regions without signal, which are found automatically.
     Polynomial { order: u8 },
     /// Asymmetrically reweighted penalised least squares. `stiffness` is the weight of the smoothness on a spectrum
-    /// condensed to [`crate::baseline::SMOOTH_POINTS`] points; 1e3 follows broad humps, 1e7 is almost a parabola.
+    /// condensed to [`crate::baseline::SMOOTH_POINTS`] points; 1e4 follows broad humps, 1e6 is a good start, 1e8 is almost a parabola.
     Smooth { stiffness: f64 },
 }
 
@@ -62,6 +62,10 @@ pub struct DimRecipe {
     /// Use only so many recorded points (direct) or signals (indirect) from the start. None uses all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub points: Option<usize>,
+    /// Continue the signal by linear prediction to so many recorded signals. Only for the indirect dimension; the real resolution stays
+    /// what was measured, see [`crate::resolution`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub predict: Option<usize>,
     /// Mirror the frequency axis, for data whose indirect dimension runs the other way than its encoding says.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reverse: bool,
@@ -78,6 +82,7 @@ impl Default for DimRecipe {
             magnitude: false,
             first_point: None,
             points: None,
+            predict: None,
             reverse: false,
         }
     }
@@ -128,7 +133,7 @@ impl Recipe {
     /// Usual settings for the kind of measurement. Phases stay 0; see [`crate::autophase`].
     ///
     /// Data without sign discrimination in the indirect dimension and HMBC become magnitude spectra, everything else stays
-    /// phase-sensitive.
+    /// phase-sensitive. Linear prediction is not part of the suggestion, see [`Recipe::with_prediction`].
     pub fn suggest(data: &Dataset) -> Result<Self> {
         let Some(direct) = data.axes.last() else { return Err(Error::Empty) };
         if direct.domain != Domain::Time {
@@ -163,5 +168,16 @@ impl Recipe {
             }
             other => Err(Error::Dimensions(other.len())),
         }
+    }
+
+    /// Doubles the signals of the indirect dimension by linear prediction, as the standard settings of the spectrometers do.
+    /// Whoever keeps recipes must keep [`DimRecipe::predict`] too, or the spectrum cannot be made again.
+    pub fn with_prediction(mut self, data: &Dataset) -> Self {
+        if let ([indirect, _], Some(first)) = (data.axes.as_slice(), self.dims.first_mut())
+            && indirect.size >= 32
+        {
+            first.predict = Some(2 * indirect.size);
+        }
+        self
     }
 }
