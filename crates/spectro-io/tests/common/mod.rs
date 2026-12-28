@@ -108,6 +108,11 @@ pub fn phase(data: &Dataset, shift: f64) -> f64 {
     z.1.atan2(z.0) / TAU
 }
 
+/// Height of the first row at a shift of the direct dimension.
+pub fn magnitude(data: &Dataset, shift: f64) -> f64 {
+    power(direct(data, 0, shift)).sqrt()
+}
+
 /// Intensity (as power) of raw two-dimensional data at a pair of shifts, indirect dimension first.
 pub fn intensity(data: &Dataset, at: (f64, f64)) -> f64 {
     let rows: Vec<Complex> = (0..data.axes[0].size).map(|r| direct(data, r, at.1)).collect();

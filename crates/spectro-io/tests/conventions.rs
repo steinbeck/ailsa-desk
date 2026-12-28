@@ -7,7 +7,7 @@
 
 mod common;
 
-use common::{intensity, mirrored, phase, strongest};
+use common::{intensity, magnitude, mirrored, phase, strongest};
 use spectro_io::{Axis, Block, Dataset, Domain, Encoding2D, Experiment, Sampling, Unit};
 use std::f64::consts::{PI, TAU};
 use std::path::Path;
@@ -123,7 +123,7 @@ fn real_data_have_their_signals_where_the_vendor_shows_them() {
     // Sample, encoding, the strongest signals in the vendor's spectrum of the complete measurement, and one point of the
     // shortened measurement in each dimension. In so short a piece any of them may be the strongest.
     let echo = Encoding2D::EchoAntiecho;
-    let cases: [Case; 9] = [
+    let cases: [Case; 10] = [
         ("bruker/noesy-states-tppi", Encoding2D::StatesTppi, &[(3.22, 3.20), (3.88, 3.87)], (0.63, 0.06)),
         ("bruker/hmqc-magnitude", Encoding2D::Qf, &[(45.15, 2.44), (129.45, 7.12), (22.42, 0.90)], (6.3, 0.05)),
         ("bruker/hmqc-tppi-sequential", Encoding2D::Tppi, &[(28.67, 1.42), (128.46, 7.30), (104.39, 6.31)], (6.3, 0.1)),
@@ -131,6 +131,8 @@ fn real_data_have_their_signals_where_the_vendor_shows_them() {
         // No processed version of these two exists. The places are those of methyl groups in the 1D spectra.
         ("varian/coprisamide-noesy", Encoding2D::States, &[(1.16, 1.16), (0.79, 0.79), (1.25, 1.25)], (0.46, 0.12)),
         ("varian/coprisamide-hsqc", echo, &[(14.29, 0.79), (19.24, 1.25)], (4.2, 0.25)),
+        // The processing parameters say that the indirect axis has to be turned round.
+        ("bruker/hsqc-reversed", echo, &[(19.86, 1.05), (28.00, 1.30), (20.29, 1.40), (25.86, 1.61)], (6.9, 0.13)),
         ("jeol/limonene-hsqc-nus", Encoding2D::States, LIMONENE, (1.4, 0.3)),
         ("jeol/hsqc-echo-antiecho", echo, CAFFEIC_ACID, (5.4, 0.22)),
         ("jeol/quercetin-cosy", Encoding2D::Qf, &[(3.30, 3.31), (7.64, 7.63), (6.14, 6.14)], (0.18, 0.15)),
@@ -148,5 +150,32 @@ fn real_data_have_their_signals_where_the_vendor_shows_them() {
         assert_near(found, *nearest, tolerance, sample);
         let ratio = intensity(&data, mirrored(&data, found)) / intensity(&data, found);
         assert!(ratio < 0.5, "{sample}: {ratio:.2} at the mirrored place");
+    }
+}
+
+#[test]
+fn one_dimensional_data_have_their_signals_where_the_vendor_shows_them() {
+    // The strongest lines of the vendor's spectrum of the complete measurement, and one point of the shortened one.
+    let cases: [(&str, &[f64], f64); 2] = [
+        // spectrum.1d, which Spinsolve writes beside the JCAMP-DX file.
+        ("jcamp/magritek-fid", &[6.61, 1.69, 4.13, 0.10], 0.07),
+        // From a Varian console, converted by TopSpin, which then sets REVERSE. The solvent, seven carbons.
+        ("bruker/curcumin-converted", &[39.51, 55.67, 183.18, 149.33, 126.31, 147.97, 115.68, 121.07], 0.25),
+    ];
+    for (sample, lines, tolerance) in cases {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(sample);
+        let source = spectro_io::source::open(&path).unwrap();
+        let find = spectro_io::scan(source.as_ref()).finds.remove(0);
+        let data = spectro_io::read(source.as_ref(), &find).unwrap();
+        let centre = data.axes[0].centre_ppm.unwrap();
+        // The highest point within the tolerance, for the line itself and for its mirror image.
+        let height = |shift: f64| {
+            let near = (-10..=10).map(|step| shift + tolerance * f64::from(step) / 10.0);
+            near.map(|shift| magnitude(&data, shift)).fold(0.0, f64::max)
+        };
+        for line in lines {
+            let ratio = height(2.0 * centre - line) / height(*line);
+            assert!(ratio < 0.5, "{sample}: at {line} ppm the mirror image is {ratio:.2} times as high");
+        }
     }
 }
