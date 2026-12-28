@@ -472,7 +472,7 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     let before = read.len();
     read.retain(|(_, data)| !is_a_display(data, dimensions));
     if read.is_empty() && before > 0 {
-        return Err(Unread { path: String::new(), what: "a display of the spectrometer, not a spectrum".into() });
+        return Err(Unread::damaged(String::new(), "a display of the spectrometer, not a spectrum".into()));
     }
     let Some((_, first)) = read.first() else {
         return Err(problem.unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes".into())));

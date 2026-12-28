@@ -138,7 +138,6 @@ const others: Action[] = [
     },
   },
   {
-<<<<<<< HEAD
     id: "spectrum.pick",
     group: "spectra",
     name: () => tr("action.pickPeaks"),
@@ -181,18 +180,14 @@ const others: Action[] = [
     "apodization",
     "Fensterfunktion",
   ]),
-=======
+  {
     id: "formula.from_mass",
     group: "case",
     name: () => tr("mass.title"),
     also: ["HRMS", "exact mass", "exakte Masse", "elemental composition", "Summenformel"],
     act: () => askFormula(null),
   },
-  panel("signals", ["peak list", "Peakliste"]),
-  panel("integrals", ["integral list", "Integralliste", "multiplet"]),
-  panel("process", [".ph", "phase", "window function", "baseline", "abs", "em", "ft", "efp", "Fensterfunktion"]),
   panel("scans", ["scan", "retention time", "MS2", "Retentionszeit"]),
->>>>>>> origin/ui/other-spectra
   panel("about", ["experiment type", "Experimenttyp", "resolution", "Auflösung", "pulse program"]),
   arrangement("beside", ["tile"]),
   arrangement("over", ["overlay", "superimpose", ".md", "überlagern"]),

@@ -39,15 +39,9 @@ import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
 
-<<<<<<< HEAD
-
 import { Tour } from "./tour/Tour";
 
-=======
-
 import { FormulaDialog } from "./workbench/FormulaDialog";
-
->>>>>>> origin/ui/other-spectra
 
 export function App() {
   const t = useT();
