@@ -25,7 +25,7 @@ pub mod formats;
 pub mod scan;
 pub mod source;
 
-pub use data::{Axis, Block, Dataset, Domain, Encoding2D, Unit};
+pub use data::{Axis, Block, Dataset, Domain, Encoding2D, Sampling, Unit};
 pub use error::{Error, ErrorKind, Result};
 pub use experiment::{Experiment, ExperimentKind};
 pub use scan::{Find, FindStatus, Format, Scan, read, scan};
