@@ -34,6 +34,11 @@ Before that the spectra are brought together (`evidence.rs`):
 - **Cross-peaks with a doubt** (edge, streak of noise, no 1H signal there, far below another in the same column or row) count little.
 - **Two equal halves:** half as many signals as carbons and half the hydrogens.
 - **Two carbons at one place** with one proton signal each become two atoms that are not equivalent.
+- **Carbons only the HSQC shows:** a strong cross-peak where the 13C spectrum has no line, usually under the solvent, becomes a carbon if
+  one is missing and the DEPT, where measured, shows it too.
+- **Carbons the HSQC does not separate:** the cross-peak may be of either; then neither is taken for one without hydrogen, and
+  correlations of that proton name both.
+- **A DEPT-90 that shows CH2 and CH3 as well** is left aside.
 - **Hidden protons:** a stretch with one hydrogen too many beside a CH2 that lacks one.
 
 `signals.outside` proposes which 13C signals to set aside, with the reason and without changing anything; `atoms.propose` leaves them out by
@@ -45,6 +50,7 @@ Held back at first:
 
 - a correlation below a share of the strongest one of the same proton: 40 % for CH3, 30 % for sp2 CH, 25 % for other CH and CH2. A methyl
   group turns freely, its couplings over two and three bonds are alike; at other saturated carbons they follow the angles and vary most;
+- where several protons are possible, the strongest correlation of all of them is the measure;
 - a peak on the foot of a more than five times stronger one of the same carbon, in streaks of noise, on feet and bulges in the indirect dimension.
 
 If carbons have no signal of their own, a correlation to a line that is higher than usual may belong to one hidden under it; then both are
@@ -54,38 +60,43 @@ Correlations of the 19 development cases that carry no other warning, by share:
 
 | Share of the strongest | Correlations | longer than three bonds |
 |---|---|---|
-| below 0.10 | 97 | 67 |
-| 0.10–0.20 | 36 | 19 |
-| 0.20–0.30 | 25 | 5 |
-| 0.30–0.40 | 32 | 3 |
-| above 0.40 | 398 | 8 |
+| below 0.10 | 105 | 70 |
+| 0.10–0.20 | 38 | 18 |
+| 0.20–0.30 | 26 | 5 |
+| 0.30–0.40 | 35 | 2 |
+| above 0.40 | 399 | 8 |
 
 ## COSY
 
 Used only if seen on both sides of the diagonal, if the two carbons can be neighbours, and if it is not much weaker than others. Two carbons
 cannot be neighbours if both are CH3; if one is =CH2 and the other saturated; if a CH3 above 1.55 ppm meets a CH2; if the signal of a CH3 or
 an sp2 CH is not split. An atom has no more partners than it has room for; of three protons that all couple with each other the weakest
-coupling is held back; between two sp2 CH less than 40 % of the strongest is taken for a coupling over four bonds.
+coupling is held back; between two sp2 CH less than 40 % of the strongest is taken for a coupling over four bonds. An sp2 CH with several
+saturated partners of like strength but room for fewer keeps none of them: allylic couplings can be as strong as those of neighbours.
 
 ## Results
 
 34 data sets from nmrXiv with known structures (CC0 or CC BY), Bruker, JEOL and JCAMP-DX. Before the first run they were divided: 19 for
 development, 15 for testing. **The rules were made and tuned on the development half, so its numbers are too good.** The test half was
-looked at only as sums; which cases fail there and why is not known.
+looked at only as sums; which cases fail there and why is not known. It was run four times: with the first complete
+version, after a merge, with the last round of rules and after one more change to them; the second and the fourth run gave the same
+sums as the one before.
 
 "Before" is the version that used one rule after the other. Search with LSD, at most 1000 combinations, 60 s, eight cases side by side.
 
 | | development, before | now | test, before | now |
 |---|---|---|---|---|
 | cases with a proposal for the atoms | 9 of 19 | 19 | 5 of 15 | 15 |
-| hydrogens right / open / wrong | 76 / 5 / 35 | 257 / 27 / 2 | 45 / 19 / 9 | **148 / 35 / 10** |
-| HMBC used, of these longer than three bonds | 150, 3 | 440, 5 | 114, 15 | **325, 16** |
-| COSY used, of these no neighbours | 22, 6 | 64, 2 | 10, 1 | **48, 6** |
-| right structure satisfies all entries (exact check) | 0 | 13 | 0 | **8** |
-| right structure among the first 200 | 0 | 7 | 0 | **3** |
+| hydrogens right / open / wrong | 76 / 5 / 35 | 253 / 32 / 3 | 45 / 19 / 9 | **153 / 32 / 9** |
+| HMBC used, of these longer than three bonds | 150, 3 | 439, 2 | 114, 15 | **312, 9** |
+| COSY used, of these no neighbours | 22, 6 | 63, 1 | 10, 1 | **45, 5** |
+| right structure satisfies all entries (exact check) | 0 | 17 | 0 | **8** |
+| right structure among the first 200 | 0 | 8 | 0 | **3** |
 
-What this means: on the test half one in sixteen of the decided hydrogen counts is wrong and one in twenty of the used HMBC correlations too
-long; 9 atoms sit on signals that belong to no carbon of the structure, and as many carbons are missing. In 7 of the 15 test cases at least one entry excludes the right structure. **The proposals are a start that people have to go through, not a
+What this means: on the test half one in eighteen of the decided hydrogen counts is wrong, one in 35 of the used HMBC correlations is too long and
+one in nine of the used COSY couplings is none between neighbours; 13 atoms sit on signals that belong to no carbon of the structure, and as
+many carbons are missing. The last round of rules brought the development half from 13 to 17 cases without a contradiction and the test half
+from 8 to 8: what still fails there is something the development half does not show. In 7 of the 15 test cases at least one entry excludes the right structure. **The proposals are a start that people have to go through, not a
 result.** Whether the right structure satisfies all entries is decided by the exact check of the core (`exact.py`). The other counts depend on an
 assignment made by `judge.py`; where the source gives none, a correlation may be counted as too long although it is right, or the other
 way round. A first version of this page took the last row but one from `judge.py` too, which was wrong for three of the 34 cases.
@@ -94,9 +105,10 @@ way round. A first version of this page took the last row but one from `judge.py
 
 - Many cases still end with thousands of structures or at a limit, because short correlations are held back.
 - Couplings over four bonds that are as strong as others are not recognised; nothing in the spectrum tells them.
+- One development case is a JEOL HSQC with echo/antiecho selection that is read as States, which mirrors its signals.
 - A spectrum that shows mainly another substance is not refused (one development case looks like a fatty acid).
-- The interface's search after each change tries at most 12 combinations of open alternatives and the default of a search is 24; ten of the 19
-  development cases need more, 17 need at most 840.
+- The interface's search after each change tries at most 12 combinations of open alternatives and the default of a search is 24; eight of the 19
+  development cases need more, 16 need at most 248.
 - Triple bonds are allowed only where a partner is in sight, isothiocyanates between 126 and 140 ppm; other rare groups may be excluded.
 
 ## Doing it again
