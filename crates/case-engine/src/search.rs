@@ -444,7 +444,8 @@ impl Kept {
         match violation(problem, &s) {
             Some(v) => *self.removed.entry(v).or_default() += 1,
             None => {
-                if self.seen.insert(s.bonds.iter().map(|b| (b.0, b.1)).collect()) {
+                // Without named atoms the numbers mean nothing, and equal pairs may belong to different structures.
+                if !s.assigned || self.seen.insert(s.bonds.iter().map(|b| (b.0, b.1)).collect()) {
                     self.assignments += 1;
                     self.candidates.entry(s.identity()).or_default().push(s);
                 }
