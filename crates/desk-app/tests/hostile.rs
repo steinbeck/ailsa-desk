@@ -137,7 +137,7 @@ fn names(xml: &str) -> BTreeSet<String> {
     names
 }
 
-/// Writes the project the test of the finished app opens (`e2e/flows/06-hostile.mjs`).
+/// Writes the project the test of the finished app opens (`e2e/flows/08-hostile.mjs`).
 #[test]
 #[ignore = "writes tests/data/hostile.ailsadesk"]
 fn write_the_hostile_project() {

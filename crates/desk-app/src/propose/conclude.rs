@@ -20,7 +20,8 @@ const LIKELY: f64 = 0.7;
 
 /// One signal of the substance.
 pub struct Carbon {
-    pub peak: Id,
+    /// None if only the HSQC shows it.
+    pub peak: Option<Id>,
     pub ppm: f64,
     /// How many equivalent carbons it stands for.
     pub count: u8,
@@ -61,7 +62,8 @@ pub fn conclude(e: &Evidence, w: &Weighed, formula: &Formula) -> Conclusion {
     // Several carbons per signal where that is practically certain, foreign signals left out.
     let mut counts: Vec<u8> = (0..e.signals.len())
         .map(|i| {
-            if w.foreign(i) > 0.5 {
+            // without a line it only fills a gap, below
+            if w.foreign(i) > 0.5 || e.signals[i].unseen {
                 0
             } else if w.carbons(i, 3) > SEVERAL {
                 3
@@ -110,9 +112,15 @@ pub fn conclude(e: &Evidence, w: &Weighed, formula: &Formula) -> Conclusion {
             counts[i] = 2;
             continue;
         }
-        let best = (0..counts.len())
-            .filter(|i| counts[*i] == 0 && e.signals[*i].height > 0.0 && w.foreign(*i) < 0.65)
-            .min_by(|a, b| w.foreign(*a).total_cmp(&w.foreign(*b)));
+        // first those with a line of their own
+        let least = |unseen: bool| {
+            let fits = |i: &usize| {
+                let s = &e.signals[*i];
+                counts[*i] == 0 && s.unseen == unseen && (unseen || s.height > 0.0) && w.foreign(*i) < 0.65
+            };
+            (0..counts.len()).filter(fits).min_by(|a, b| w.foreign(*a).total_cmp(&w.foreign(*b)))
+        };
+        let best = least(false).or_else(|| least(true));
         let Some(i) = best else { break };
         counts[i] = 1;
     }
@@ -166,7 +174,7 @@ pub fn conclude(e: &Evidence, w: &Weighed, formula: &Formula) -> Conclusion {
         used.sort_by(|a, b| b.at[1].total_cmp(&a.at[1]));
         of_signal[i] = Some(carbons.len());
         carbons.push(Carbon {
-            peak: s.peak.id.clone(),
+            peak: (!s.unseen).then(|| s.peak.id.clone()),
             ppm: s.ppm,
             count: counts[i],
             basis: if halves {
@@ -184,7 +192,11 @@ pub fn conclude(e: &Evidence, w: &Weighed, formula: &Formula) -> Conclusion {
             hybrid,
             why_hybrid,
             apart,
-            shifts: used.iter().map(|c| c.at[1]).collect(),
+            shifts: match s.shared.first().filter(|_| carries && used.is_empty() && clear.is_empty()) {
+                // the proton of a neighbour that the HSQC does not separate may be that of this carbon
+                Some(near) => vec![near.at[1]],
+                None => used.iter().map(|c| c.at[1]).collect(),
+            },
             protons: used.iter().map(|c| c.peak.clone()).collect(),
         });
     }
@@ -193,7 +205,7 @@ pub fn conclude(e: &Evidence, w: &Weighed, formula: &Formula) -> Conclusion {
         .signals
         .iter()
         .enumerate()
-        .filter(|(i, _)| counts[*i] == 0)
+        .filter(|(i, s)| counts[*i] == 0 && !s.unseen)
         .map(|(_, s)| (why_foreign(e, s), s.clone()))
         .collect();
     let about_foreign = about(e, &foreign, &counts);
@@ -378,6 +390,12 @@ fn name_of(hydrogens: u8) -> &'static str {
 fn reasons(e: &Evidence, w: &Weighed, i: usize, count: u8, hydrogens: &[u8]) -> Text {
     let s = &e.signals[i];
     let mut parts = Vec::new();
+    if s.unseen {
+        parts.push(text!(
+            "no line of its own in {}: under the solvent or too weak; its place is that of the cross-peak",
+            "keine eigene Linie im {}: unter dem Lösungsmittel oder zu schwach; die Lage ist die des Kreuzsignals"; e.carbon
+        ));
+    }
     if let (Some(v), Some(name)) = (s.dept135, &e.dept135) {
         parts.push(if v == 0.0 {
             text!("missing in {}", "fehlt im {}"; name)
@@ -409,6 +427,11 @@ fn reasons(e: &Evidence, w: &Weighed, i: usize, count: u8, hydrogens: &[u8]) -> 
             _ if !s.in_hsqc => {
                 parts.push(text!("outside the range of {}", "außerhalb des Bereichs von {}"; name));
             }
+            None if !s.shared.is_empty() => parts.push(text!(
+                "the cross-peak at {:.2} in {} may be of this or of the neighbouring carbon",
+                "das Kreuzsignal bei {:.2} im {} kann zu diesem oder zum benachbarten Kohlenstoff gehören";
+                s.shared[0].at[1], name
+            )),
             None => parts.push(text!("no cross-peak in {}", "kein Kreuzsignal im {}"; name)),
             Some(c) => {
                 let at = ppm(c.at[1]);

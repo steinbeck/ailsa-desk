@@ -68,8 +68,17 @@ fn look(app: &Arc<App>, actor: &Actor, why: Option<&String>) -> Result<Found, Re
             "No signal is marked in {}.", "In {} ist kein Signal markiert."; carbon.spectrum.label
         )));
     }
-    let (evidence, weighed) = weigh::weigh(&evidence, &formula);
-    let conclusion = conclude::conclude(&evidence, &weighed, &formula);
+    // Carbons only the HSQC shows are taken in if the signals of the 13C spectrum leave a gap; otherwise they would push out weak ones.
+    let judge = |evidence: &evidence::Evidence| {
+        let (evidence, weighed) = weigh::weigh(evidence, &formula);
+        let conclusion = conclude::conclude(&evidence, &weighed, &formula);
+        (evidence, weighed, conclusion)
+    };
+    let mut found = judge(&evidence.with_a_line());
+    if found.2.hidden > 0 && evidence.signals.iter().any(|s| s.unseen) {
+        found = judge(&evidence);
+    }
+    let (evidence, weighed, conclusion) = found;
     Ok(Found { formula, evidence, weighed, conclusion, hsqc: hsqc.map(|s| s.spectrum) })
 }
 
@@ -216,7 +225,9 @@ fn put_carbon(tx: &mut Transaction<'_>, c: &Carbon) -> Vec<Id> {
         .all::<Atom>()
         .into_iter()
         .filter(|a| {
-            a.peak.as_ref() == Some(&c.peak) || (a.element == "C" && a.shift.is_some_and(|s| (s - c.ppm).abs() < 0.015))
+            let near = if c.peak.is_some() { 0.015 } else { 0.1 };
+            (c.peak.is_some() && a.peak == c.peak)
+                || (a.element == "C" && a.shift.is_some_and(|s| (s - c.ppm).abs() < near))
         })
         .cloned()
         .collect();
@@ -239,7 +250,7 @@ fn put_carbon(tx: &mut Transaction<'_>, c: &Carbon) -> Vec<Id> {
         if !atom.origin.is_decision() || atom.proton_shifts.is_empty() {
             atom.proton_shifts = protons_of(k);
         }
-        atom.peak = Some(c.peak.clone());
+        atom.peak.clone_from(&c.peak);
     }
     // How many atoms a signal stands for is a decision as well, once somebody has touched one of them.
     while known.is_empty() || (!touched && known.len() < wanted) {
@@ -250,7 +261,7 @@ fn put_carbon(tx: &mut Transaction<'_>, c: &Carbon) -> Vec<Id> {
             element: "C".into(),
             label: format!("{label}{}", "'".repeat(copy)),
             shift: Some((c.ppm * 100.0).round() / 100.0),
-            peak: Some(c.peak.clone()),
+            peak: c.peak.clone(),
             proton_shifts: protons_of(copy),
             hydrogens: hydrogens.clone(),
             hybrid: hybrid.clone(),
@@ -432,7 +443,7 @@ mod tests {
         let state = State::default();
         let mut tx = Transaction::new(&state);
         let ring = Carbon {
-            peak: tx.new_id(Kind::Peak),
+            peak: Some(tx.new_id(Kind::Peak)),
             ppm: 129.9,
             count: 2,
             hydrogens: vec![1],
