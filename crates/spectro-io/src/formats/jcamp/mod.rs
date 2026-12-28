@@ -551,6 +551,21 @@ impl<'a> Reader<'a> {
                     axis.width_hz = Some(width);
                     (axis.reference_mhz, axis.centre_ppm) = axis::centre_of_fid(total, width, &reference);
                     axis.group_delay = self.group_delay();
+                } else if nmr {
+                    // Without imaginary part the file has to say that two detectors were read in turn; it is not guessed.
+                    let mode = normalised(&self.block().first(".ACQUISITIONMODE").unwrap_or_default());
+                    let sequential = mode.starts_with("SEQUENTIAL");
+                    axis.encoding = Some(if sequential { Encoding2D::Qsec } else { Encoding2D::Qf });
+                    // Points of both channels at once are one over the width apart, single ones half of that.
+                    let width = if mode.starts_with("SIMULTANEOUS") { 1.0 } else { 0.5 } / grid.step;
+                    axis.width_hz = Some(width);
+                    (axis.reference_mhz, axis.centre_ppm) = axis::centre_of_fid(total, width, &reference);
+                    if !sequential {
+                        self.remarks.push(
+                            "the file holds only the real part of the signal; the two sides of the centre cannot be told apart, and an own transform is not possible"
+                                .to_owned(),
+                        );
+                    }
                 }
                 axis
             }
