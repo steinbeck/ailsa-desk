@@ -266,6 +266,22 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             })?;
             give(steps)
         }
+        "journal.about" => {
+            #[derive(Deserialize)]
+            struct P {
+                ids: Vec<Id>,
+            }
+            let p: P = take(params)?;
+            give(app.with_desk(|desk| Ok(desk.journal().about(&p.ids)))?)
+        }
+        "journal.state" => {
+            #[derive(Deserialize)]
+            struct P {
+                after: u64,
+            }
+            let state = app.state_after(Some(take::<P>(params)?.after))?;
+            give(state.entities().cloned().collect::<Vec<_>>())
+        }
         "live.switch" => {
             #[derive(Deserialize)]
             struct P {
@@ -315,11 +331,8 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             give(json!({ "step": receipt.step, "text": receipt.text, "created": receipt.created }))
         }
         "spectrum.data" => {
-            #[derive(Deserialize)]
-            struct P {
-                spectrum: Id,
-            }
-            let (head, bytes) = app.spectrum_data(&take::<P>(params)?.spectrum)?;
+            let p: crate::spectra_rpc::SpectrumAfter = take(params)?;
+            let (head, bytes) = app.spectrum_data(&p.spectrum, p.after)?;
             Ok(Reply::Data(head, bytes))
         }
         "picture" => {

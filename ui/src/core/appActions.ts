@@ -10,6 +10,7 @@ import { type Action, provideActions } from "./actionList";
 import { openExample, openProject, openSpectra, save, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
 import { attempt } from "./notice";
+import { lookBack, toPresent } from "./past";
 import { setPreferences, usePreferences } from "./preferences";
 import { allOf, useProject } from "./project";
 import { pickNothing, useSelection } from "./selection";
@@ -135,6 +136,19 @@ const views: Action[] = [
   view("compare", 4, ["candidates", "Kandidaten", "deviation"]),
   view("report", 5, ["supporting information", "export", "PDF"]),
   {
+    id: "record.look_back",
+    group: "view",
+    name: () => tr("past.open"),
+    also: ["history", "replay", "playback", "abspielen", "Verlauf", "Vergangenheit", "earlier state"],
+    can: () => useProject.getState().steps.length > 0,
+    on: () => useProject.getState().past !== null,
+    act: () => {
+      const { past, steps } = useProject.getState();
+      if (past === null) lookBack(steps.length);
+      else toPresent();
+    },
+  },
+  {
     id: "column.left",
     group: "view",
     name: () => tr("columns.left"),
@@ -211,7 +225,7 @@ const work: Action[] = [
     group: "case",
     name: () => tr("ai.open"),
     also: ["AI", "KI", "assistant", "autonomous", "automatic elucidation"],
-    can: isOpen,
+    can: () => isOpen() && useProject.getState().past === null,
     act: () => openDialog("ai"),
   },
   {

@@ -1,6 +1,7 @@
 /** What marked peaks of mass, infrared and UV spectra say. Hints only: the search does not use them. */
 import { useEffect, useState } from "react";
 import { request } from "../core/client";
+import { asOf } from "../core/past";
 import { useAll, useProject } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import { goTo } from "../core/stage";
@@ -16,6 +17,7 @@ export function Hints() {
   const spectra = useAll("spectrum");
   const wanted = spectra.some(s => OTHER.has(s.kind));
   const steps = useProject(s => s.steps.length);
+  const past = useProject(s => s.past);
   const [hints, setHints] = useState<readonly Hint[]>([]);
   const lit = useLit();
   const near = useHoverLit();
@@ -26,14 +28,14 @@ export function Hints() {
       return;
     }
     let current = true;
-    request<Hint[]>("hints").then(
+    request<Hint[]>("hints", asOf()).then(
       list => current && setHints(list),
       () => {},
     );
     return () => {
       current = false;
     };
-  }, [wanted, steps]);
+  }, [wanted, steps, past]);
   if (hints.length === 0) return null;
   const label = (id: string) => spectra.find(s => s.id === id)?.label ?? "";
   return (

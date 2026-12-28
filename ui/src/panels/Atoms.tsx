@@ -4,7 +4,7 @@ import { Input, Label, TextField, ToggleButton, ToggleButtonGroup } from "react-
 import { run } from "../core/client";
 import { balance, doubleBondEquivalents, hydrogensName, parseFormula, prettyFormula } from "../core/formula";
 import { attempt } from "../core/notice";
-import { inOrder, useAll, useSample } from "../core/project";
+import { inOrder, useAll, useIsPast, useSample } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Hybrid } from "../generated/Hybrid";
@@ -37,8 +37,9 @@ export function AtomsPanel() {
   const atoms = useAll("atom");
   const links = useAll("link");
   const ordered = useMemo(() => inOrder(atoms), [atoms]);
+  const past = useIsPast();
   return (
-    <Section title={t("atoms.title")} end={<AddAtom />} grow={3}>
+    <Section title={t("atoms.title")} end={past ? null : <AddAtom />} grow={3}>
       <SampleLine />
       {ordered.length === 0 ? (
         <p className="empty soft">{t("atoms.none")}</p>
@@ -67,6 +68,7 @@ function SampleLine() {
   return (
     <TextField
       className="sample"
+      isReadOnly={useIsPast()}
       value={text ?? prettyFormula(formula)}
       onChange={setText}
       onFocus={() => setText(formula)}

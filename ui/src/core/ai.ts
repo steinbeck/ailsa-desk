@@ -7,7 +7,7 @@ import type { Usage } from "../generated/Usage";
 import { show } from "../spectrum/views";
 import { onEvent, request } from "./client";
 import { attempt } from "./notice";
-import { useAll, useProject } from "./project";
+import { allOf, useProject } from "./project";
 import { pickMany } from "./selection";
 import { goTo } from "./stage";
 
@@ -49,7 +49,7 @@ function add(by: Said["by"], text: string, key: string): void {
 
 /** Turns the window to where the AI is looking. */
 function turnTo(tool: string, input: unknown): void {
-  if (!useAi.getState().follow) return;
+  if (!useAi.getState().follow || useProject.getState().past !== null) return;
   const wish = (typeof input === "object" && input ? input : {}) as {
     spectrum?: unknown;
     region?: unknown;
@@ -173,9 +173,9 @@ async function recall(): Promise<void> {
 const LIVE: readonly AiRun["state"]["state"][] = ["running", "paused", "asking", "taken_over"];
 export const isLive = (run: AiRun) => LIVE.includes(run.state.state);
 
-/** The run that is going on, else the last one. */
+/** The run that is going on, else the last one; also while the window shows the past. */
 export function useRun(): AiRun | null {
-  const runs = useAll("ai_run");
+  const runs = useProject(s => allOf((s.present ?? s).entities, "ai_run"));
   return runs.find(isLive) ?? runs.at(-1) ?? null;
 }
 

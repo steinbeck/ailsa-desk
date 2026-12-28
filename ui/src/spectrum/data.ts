@@ -1,6 +1,7 @@
 /** Numbers of a spectrum, fetched once per version and kept while they are of use. */
 import { useEffect, useState } from "react";
 import { type Data, request } from "../core/client";
+import { asOf } from "../core/past";
 import { useProject } from "../core/project";
 import type { Spectrum } from "../generated/Spectrum";
 import type { Matrix } from "./contours";
@@ -72,7 +73,7 @@ export function fetchSpectrum(spectrum: Spectrum): Promise<SpectrumData> {
   const name = `${useProject.getState().opened} ${versionOf(spectrum)}`;
   let data = kept.get(name);
   if (!data) {
-    data = request<Data<SpectrumHead>>("spectrum.data", { spectrum: spectrum.id }).then(unpack);
+    data = request<Data<SpectrumHead>>("spectrum.data", { spectrum: spectrum.id, ...asOf() }).then(unpack);
     data.catch(() => kept.delete(name));
     kept.set(name, data);
     if (kept.size > 16) kept.delete(kept.keys().next().value as string);

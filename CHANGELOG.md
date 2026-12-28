@@ -24,6 +24,8 @@ The first preview. It is a prototype: please check its results, and expect error
   read differently, which entries contradict each other, a list of what a result rests on.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **Record**: every step with its reason, undo and redo without limit, one project file with everything in it, recovery after a crash.
+- **Look back**: the project as it was after each step, one by one or played, with what the AI said; the record can be searched by words,
+  by person, AI or app, and by atom or signal.
 - **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
   put together again.
 - English and German, light and dark, operation by keyboard.

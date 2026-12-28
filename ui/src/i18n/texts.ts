@@ -4,6 +4,7 @@ import { aiTexts } from "./texts.ai";
 import { around } from "./texts.around";
 import { doubtTexts } from "./texts.doubts";
 import { lookup } from "./texts.lookup";
+import { recordTexts } from "./texts.record";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
 
@@ -146,14 +147,6 @@ const main = define({
     de: "Zuoberst stehen die Zeilen, in denen sich die Kandidaten am meisten unterscheiden.",
   },
 
-  "record.title": { en: "Record", de: "Verlauf" },
-  "record.none": {
-    en: "Every step appears here and can be taken back.",
-    de: "Hier erscheint jeder Schritt und lässt sich zurücknehmen.",
-  },
-  "record.ai": { en: "AI", de: "KI" },
-  "record.withdraw": { en: "Take back this step", de: "Diesen Schritt zurücknehmen" },
-
   "stage.spectra": { en: "Spectra", de: "Spektren" },
   "stage.links": { en: "Correlations", de: "Korrelationen" },
   "stage.compare": { en: "Compare", de: "Vergleich" },
@@ -254,4 +247,13 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...doubtTexts, ...aiTexts, ...spectraTexts, ...around, ...lookup, ...tour };
+export const texts = {
+  ...main,
+  ...doubtTexts,
+  ...aiTexts,
+  ...spectraTexts,
+  ...around,
+  ...lookup,
+  ...recordTexts,
+  ...tour,
+};

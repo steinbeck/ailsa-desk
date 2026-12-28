@@ -3,7 +3,7 @@ import { ToggleButton } from "react-aria-components";
 import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
 import { useChecks } from "../core/checks";
-import { useProject } from "../core/project";
+import { useAll, useProject } from "../core/project";
 import { goTo, openDialog } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
@@ -50,7 +50,32 @@ function headline(state: LiveState | null): { key: Key; values?: Record<string, 
   }
 }
 
+/** Only what was written down: the number after each step is worked out for the present alone. */
+function RemainedThen() {
+  const t = useT();
+  const run = useAll("run").findLast(r => r.outcome !== "not_run" && r.outcome !== "failed");
+  const whole = run?.outcome === "solutions" || run?.outcome === "no_solution";
+  return (
+    <Section title={t("remains.title")} grow={3}>
+      <div className="remains">
+        <p className="remains-number soft">{t("past.remains")}</p>
+        {run ? (
+          <p className="small">
+            {t(whole ? "past.lastSearch" : "past.lastSearchOpen", { step: run.of_step, n: run.structures })}
+          </p>
+        ) : null}
+      </div>
+      <ConclusionNow />
+    </Section>
+  );
+}
+
 export function RemainsPanel() {
+  const past = useProject(s => s.past !== null);
+  return past ? <RemainedThen /> : <RemainNow />;
+}
+
+function RemainNow() {
   const t = useT();
   const state = useProject(s => s.live?.state ?? null);
   const { key, values, tone, more } = headline(state);

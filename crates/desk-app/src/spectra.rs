@@ -5,8 +5,8 @@ use desk_core::command::Command;
 use desk_core::desk::Receipt;
 use desk_core::exec::{Done, Refusal, free_label, kind_name};
 use desk_core::model::{
-    Actor, AxisInfo, DimRecipe, Id, Kind, Origin, Recipe, Sample, SourceFiles, Spectrum, SpectrumKind, StoredFile,
-    Version, Window,
+    Actor, AxisInfo, DimRecipe, Id, Kind, Origin, Recipe, Sample, SourceFiles, Spectrum, SpectrumKind, Stored,
+    StoredFile, Version, Window,
 };
 use desk_core::text;
 use desk_core::text::Text;
@@ -586,9 +586,10 @@ pub(crate) fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Re
 impl App {
     /// The files of a source as they were taken in.
     pub(crate) fn stored_source(&self, source: &Id) -> Result<(MemorySource, Vec<Find>), Refusal> {
-        let state = self.state()?;
-        let files = state.get::<SourceFiles>(source).cloned().ok_or_else(|| Refusal::not_found(source))?;
         self.with_desk(|desk| {
+            // Whoever looks back sees spectra whose import has been taken back since; their files are still there.
+            let known = desk.journal().last_known(source).and_then(|e| SourceFiles::of(e));
+            let files = known.ok_or_else(|| Refusal::not_found(source))?;
             let mut contents = Vec::new();
             for file in &files.files {
                 contents.push((file.path.clone(), desk.store().file(&file.sha256)?));
@@ -624,7 +625,12 @@ impl App {
 
     /// The version shown at the moment, from memory if possible.
     pub fn loaded(&self, id: &Id) -> Result<(Spectrum, Arc<Loaded>), Refusal> {
-        let state = self.state()?;
+        self.loaded_after(None, id)
+    }
+
+    /// The version shown after an earlier step.
+    fn loaded_after(&self, step: Option<u64>, id: &Id) -> Result<(Spectrum, Arc<Loaded>), Refusal> {
+        let state = self.state_after(step)?;
         let spectrum = state.get::<Spectrum>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
         let version = spectrum
             .versions
@@ -655,8 +661,8 @@ impl App {
     }
 
     /// Axes, noise and numbers of the version shown, see [`Loaded::describe`].
-    pub fn spectrum_data(&self, id: &Id) -> Result<(Value, Vec<u8>), Refusal> {
-        let (spectrum, loaded) = self.loaded(id)?;
+    pub fn spectrum_data(&self, id: &Id, step: Option<u64>) -> Result<(Value, Vec<u8>), Refusal> {
+        let (spectrum, loaded) = self.loaded_after(step, id)?;
         Ok(loaded.describe(&spectrum.id))
     }
 

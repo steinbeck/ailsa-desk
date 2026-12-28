@@ -189,6 +189,7 @@ function Offers({
 /** The conclusion that holds at present, with a way back. */
 export function ConclusionNow() {
   const t = useT();
+  const past = useProject(s => s.past !== null);
   const now = useAll("outcome")
     .filter(c => !c.withdrawn)
     .at(-1);
@@ -203,9 +204,11 @@ export function ConclusionNow() {
         <Button look="quiet" small onPress={() => pickMany([...now.support, ...now.open].flatMap(s => s.refs))}>
           {t("doubts.show")}
         </Button>
-        <Button look="quiet" small onPress={() => void attempt(run("conclusion.withdraw", { conclusion: now.id }))}>
-          {t("conclude.withdraw")}
-        </Button>
+        {past ? null : (
+          <Button look="quiet" small onPress={() => void attempt(run("conclusion.withdraw", { conclusion: now.id }))}>
+            {t("conclude.withdraw")}
+          </Button>
+        )}
       </div>
     </div>
   );

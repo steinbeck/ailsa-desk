@@ -42,6 +42,12 @@ untouched. *Why:* steps after a damaged one are usually whole, and they contain 
 `crates/desk-core/tests/damaged_files.rs`: random faults never bring a step that says something else than before. *Rejected:* SQLite's own
 `.recover`, which is part of its command line, not of the library, and knows nothing of steps and their checksums.
 
+**D-62 Looking back replaces the state shown, not the project.** The core works out the entities after step n from the journal; the window
+shows them in the same views, refuses every change in one place, and keeps the present aside while it goes on. What only the present
+result can tell (number of structures, candidates, doubts) is left out and said to be. *Why:* the same views show the past as it looked,
+and nothing has to be drawn twice. *Rejected:* a search for each step while playing (minutes for a long case); undoing step by step (it
+would write into the record).
+
 **D-06 Some statements LSD cannot express are checked afterwards.** LSD has no way to say "this proton belongs to C-9 or
 C-10", and its tolerance for long couplings (`ELIM`) applies to all correlations together. LSD receives the weaker
 statement; the app removes candidates that violate the exact one and reports the number. *Evidence:* evaluation by hand:

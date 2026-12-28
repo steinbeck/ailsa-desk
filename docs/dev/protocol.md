@@ -84,7 +84,9 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `run` | `command`: `Command`, `why`: text, optional | `step`, `text`, `created` (ids) |
 | `undo`, `redo` | | `step`, `text` |
 | `withdraw` | `step` | takes back one earlier step; refused with the reason if later steps built on it |
-| `journal` | `after`, `limit`, both optional | list of `Step` |
+| `journal` | `after`, `limit` (5000), both optional | list of `Step` |
+| `journal.about` | `ids` | numbers of the steps that changed these entities or something that points to them |
+| `journal.state` | `after`: number of a step, 0 for the beginning | all entities as they were after this step |
 | `job.cancel` | `job` | |
 
 ### Results
@@ -106,14 +108,14 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 
 | Method | Parameters | Answer |
 |---|---|---|
-| `spectrum.data` | `spectrum` | raw data: axes in the JSON, points as 32-bit floating-point numbers |
+| `spectrum.data` | `spectrum`, `after`: a step, optional | raw data: axes in the JSON, points as 32-bit floating-point numbers |
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
-| `spectrum.scans` | `spectrum` | table of contents of a mass spectrometry run: number, time, level and base peak of each spectrum |
-| `hints` | | marked peaks of mass, infrared and UV spectra with what they may mean |
+| `spectrum.scans` | `spectrum`, `after`, optional | table of contents of a mass spectrometry run: number, time, level and base peak of each spectrum |
+| `hints` | `after`, optional | marked peaks of mass, infrared and UV spectra with what they may mean |
 | `formula.ions` | | the ion types offered for an exact mass |
 | `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`, optional, and further limits | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
-| `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
+| `spectrum.resolution` | `spectrum`, `after`, optional | `Resolved`: resolution as measured, not as stored |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |

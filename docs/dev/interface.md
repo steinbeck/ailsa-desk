@@ -30,6 +30,9 @@ engines or Python.
   (`crates/desk-app/src/settings.rs`). A new one is added there. Never a secret.
 - **One selection.** Whatever shows an atom, a peak or a correlation uses `useLit()` and `useHoverLit()` and reports clicks
   with `pick()`, pointers with `hover()`.
+- **The past is the same window with other entities** (`src/core/past.ts`). Requests that change the project are refused in
+  `client.ts` while it is shown; a new one is added to `CHANGING` there. Requests about something that may have been different then
+  get `...asOf()`. Buttons that enter something are left out with `useIsPast()`.
 - **The kind of line tells certainty** (solid, dashed, dotted, struck through, hollow). Colour only repeats it.
 - **Look.** Only the variables of `src/theme.css`; no further colours, no shadows except on what floats, no cards around
   everything. System fonts, sentence case, no capitals for labels. Blue is measured, sand needs attention, magenta is what
