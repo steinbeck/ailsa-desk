@@ -17,7 +17,8 @@ and can be watched, stopped and corrected.
 - [x] Mass, IR and UV spectra as hints
 - [ ] Packages for macOS, Windows and Linux, tested on machines without development tools
 - [ ] AI runs in the window: Claude Code, Claude API, services with the interface of OpenAI, local models
-- [ ] Fragments, editing the LSD input, Surge as second engine
+- [x] Rules, known bonds, LSD input to read and to edit, Surge as second engine
+- [ ] Fragments drawn by hand
 - [ ] Report, supporting information, export of structures and tables, NMReDATA
 - [x] Tour through the example and help, English and German
 - [ ] Updates
