@@ -7,15 +7,17 @@ use crate::compare::{Compared, Shared};
 use crate::idea::{Idea, IdeaVerdict};
 use crate::insight::name_of_link;
 use crate::rounds::{Round, ShiftKind};
+use crate::scale::{Scale, scale};
 use crate::stability::Stability;
 use desk_core::exec::in_order;
 use desk_core::journal::Entry;
 use desk_core::model::{
     Actor, Atom, Bond, Choice, Conclusion, Fragment, Hybrid, Id, Judgement, Link, LinkKind, LinkStatus, NeighbourRule,
-    Note, Origin, Peak, Range, SearchOutcome, Spectrum,
+    Note, Origin, Peak, Range, SearchOutcome, Spectrum, SpectrumKind,
 };
 use desk_core::state::State;
 use desk_core::text::ppm;
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 fn by(origin: &Origin) -> &'static str {
@@ -61,6 +63,12 @@ fn hybrid(c: &Choice<Hybrid>) -> String {
     c.allowed.iter().map(word).collect::<Vec<_>>().join("|")
 }
 
+/// A position with the digits of its axes.
+fn position(scales: &[Scale], at: &[f64]) -> String {
+    let number = |(d, v): (usize, &f64)| scales.get(d).copied().unwrap_or_else(|| scale("", None)).number(*v);
+    at.iter().enumerate().map(number).collect::<Vec<_>>().join(", ")
+}
+
 fn shifts(list: &[f64]) -> String {
     list.iter().map(|s| ppm(*s)).collect::<Vec<_>>().join(", ")
 }
@@ -85,12 +93,22 @@ pub fn overview(state: &State) -> String {
     if let Some(mass) = &sample.exact_mass {
         let _ = writeln!(out, "Exact mass {} m/z {:.4} (tolerance {} ppm).", mass.ion, mass.mz, mass.tolerance_ppm);
     }
-    let _ = writeln!(out, "\nSpectra (id, kind, ranges in ppm with the slowest dimension first, noise, peaks picked):");
+    let _ = writeln!(
+        out,
+        "\nSpectra (id, kind, range of each axis with the slowest dimension first, version, peaks picked):"
+    );
     for s in state.all::<Spectrum>() {
         let axes: Vec<String> = s
             .axes
             .iter()
-            .map(|a| format!("{} {:.1} to {:.1}", words::nucleus(a.nucleus.as_deref()).unwrap_or("?"), a.first, a.last))
+            .map(|a| {
+                let stretch = scale(&a.unit, a.nucleus.as_deref()).stretch(a.first, a.last);
+                match words::nucleus(a.nucleus.as_deref()) {
+                    Some(nucleus) => format!("{nucleus} {stretch}"),
+                    None if a.unit == "ppm" => format!("? {stretch}"),
+                    None => stretch,
+                }
+            })
             .collect();
         let peaks = state.all::<Peak>().filter(|p| p.spectrum == s.id).count();
         let part = s.versions.get(s.shown as usize).map_or("", |v| words::part(&v.part));
@@ -102,7 +120,8 @@ pub fn overview(state: &State) -> String {
         if s.non_uniform {
             let _ = write!(out, ", non-uniformly sampled");
         }
-        let _ = writeln!(out, ", version {part}{raw}, {peaks} peaks");
+        let version = if part.is_empty() { String::new() } else { format!(", version {part}") };
+        let _ = writeln!(out, "{version}{raw}, {peaks} peaks");
     }
     let links = |status: LinkStatus| state.all::<Link>().filter(|l| l.status == status).count();
     let _ = writeln!(
@@ -228,16 +247,29 @@ pub fn peaks(state: &State, spectrum: &Spectrum, region: Option<&[[f64; 2]]>, mi
         region.is_none_or(|r| r.iter().zip(&p.at).all(|([a, b], x)| *x >= a.min(*b) && *x <= a.max(*b)))
             && p.snr.is_none_or(|s| s >= min_snr)
     };
-    let mut out =
-        format!("Peaks of {} ({}): id  position in ppm  height/noise  role\n", spectrum.id, word(&spectrum.kind));
+    let scales: Vec<Scale> = spectrum.axes.iter().map(|a| scale(&a.unit, a.nucleus.as_deref())).collect();
+    let unit = scales.first().map(|s| s.unit).filter(|u| !u.is_empty()).unwrap_or("an unknown unit");
+    // What a person reads beside these peaks.
+    let fits: BTreeMap<Id, String> =
+        crate::hints::in_spectrum(state, spectrum).into_iter().filter_map(|h| Some((h.peak, h.fits?.en))).collect();
+    let more = if matches!(spectrum.kind, SpectrumKind::MassSpectrum | SpectrumKind::Infrared) {
+        "  [what the position fits: a possibility, the search does not use it]"
+    } else {
+        ""
+    };
+    let mut out = format!(
+        "Peaks of {} ({}): id  position in {unit}  height/noise  role{more}\n",
+        spectrum.id,
+        word(&spectrum.kind)
+    );
     let mut list: Vec<&Peak> = state.all::<Peak>().filter(|p| p.spectrum == spectrum.id && inside(p)).collect();
     list.sort_by(|a, b| b.at.first().partial_cmp(&a.at.first()).unwrap_or(std::cmp::Ordering::Equal));
     for p in &list {
         let snr = p.snr.map_or_else(|| "-".into(), |s| format!("{s:.0}"));
         let sign = if p.height < 0.0 { " negative" } else { "" };
-        let _ = write!(out, "{}  {}  {snr}{sign}  {}", p.id, shifts(&p.at), word(&p.role));
-        if let Some(hint) = &p.hint {
-            let _ = write!(out, "  [{}]", hint.en);
+        let _ = write!(out, "{}  {}  {snr}{sign}  {}", p.id, position(&scales, &p.at), word(&p.role));
+        if let Some(hint) = p.hint.as_ref().map(|h| &h.en).or_else(|| fits.get(&p.id)) {
+            let _ = write!(out, "  [{hint}]");
         }
         out.push('\n');
     }
