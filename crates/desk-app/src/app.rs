@@ -81,6 +81,7 @@ pub struct App {
     next_job: AtomicU64,
     pub live: LiveSearch,
     pub(crate) candidates: crate::candidates::Cache,
+    pub(crate) spectra: crate::spectra::SpectrumCache,
 }
 
 fn clock() -> desk_core::desk::Clock {
@@ -123,6 +124,7 @@ impl App {
             next_job: AtomicU64::new(1),
             live: LiveSearch::default(),
             candidates: crate::candidates::Cache::default(),
+            spectra: crate::spectra::SpectrumCache::default(),
         })
     }
 
@@ -181,6 +183,7 @@ impl App {
             cancel.cancel();
         }
         self.live.stop();
+        self.spectra.clear();
         *lock(&self.desk) = None;
         *lock(&self.latest) = None;
     }
@@ -195,9 +198,12 @@ impl App {
 
     /// Carries out a command for whoever asks and tells the interface what changed.
     pub fn run(self: &Arc<Self>, actor: &Actor, command: Command, why: Option<String>) -> Result<Receipt, Refusal> {
+        // Before anything is read from disk or started: some commands do their work before they reach the journal.
+        self.with_desk(|desk| desk.admit(actor, &command, why.as_deref()))?;
         match &command {
             Command::SearchStart {} => return search::start(self, actor, why),
             Command::SearchCancel { run } => return search::cancel(self, run),
+            Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
             _ => {}
         }
         self.change(|desk| desk.run(actor, command, why))

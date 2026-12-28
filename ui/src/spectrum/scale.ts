@@ -23,8 +23,10 @@ export function whole(axis: Axis): Span {
   return falling === a > b ? [a, b] : [b, a];
 }
 
-export const toPixel = (span: Span, length: number, value: number): number => ((value - span[0]) / (span[1] - span[0])) * length;
-export const fromPixel = (span: Span, length: number, pixel: number): number => span[0] + (pixel / length) * (span[1] - span[0]);
+export const toPixel = (span: Span, length: number, value: number): number =>
+  ((value - span[0]) / (span[1] - span[0])) * length;
+export const fromPixel = (span: Span, length: number, pixel: number): number =>
+  span[0] + (pixel / length) * (span[1] - span[0]);
 
 /** Zooms around a value; never beyond the whole axis, never below a few points. */
 export function zoomed(span: Span, around: number, factor: number, axis: Axis): Span {

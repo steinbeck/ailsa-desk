@@ -128,7 +128,12 @@ export class Contours {
 
   /** Throws if the graphics card or its driver cannot do it; the caller then shows a computed picture. */
   constructor(canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, powerPreference: "high-performance" });
+    const gl = canvas.getContext("webgl2", {
+      alpha: true,
+      antialias: false,
+      depth: false,
+      powerPreference: "high-performance",
+    });
     if (!gl) throw new Error("WebGL2 is not available");
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("float targets are not available");
     this.canvas = canvas;

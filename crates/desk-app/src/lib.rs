@@ -5,4 +5,5 @@ pub mod candidates;
 pub mod chem;
 pub mod rpc;
 pub mod search;
+pub mod spectra;
 pub mod wire;

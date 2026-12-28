@@ -64,7 +64,11 @@ export function largest(values: Float32Array, axis: Axis, span: Span): number {
   const p = indexAt(axis, span[0]);
   const q = indexAt(axis, span[1]);
   let most = 0;
-  for (let i = Math.max(0, Math.floor(Math.min(p, q))); i <= Math.min(values.length - 1, Math.ceil(Math.max(p, q))); i++) {
+  for (
+    let i = Math.max(0, Math.floor(Math.min(p, q)));
+    i <= Math.min(values.length - 1, Math.ceil(Math.max(p, q)));
+    i++
+  ) {
     most = Math.max(most, Math.abs(values[i] as number));
   }
   return most;
