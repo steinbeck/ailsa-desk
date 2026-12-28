@@ -1,0 +1,29 @@
+##TITLE= Parameter file, XWIN-NMR		Version 3.5
+##JCAMPDX= 5.0
+##DATATYPE= Parameter Values
+##$AQ_mod= 1
+##$BF1= 300.13
+##$BYTORDA= 1
+##$D= (0..31)
+0 1.2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+##$DATE= 1132580314
+##$DECIM= 24
+##$DSPFVS= 10
+##$DTYPA= 0
+##$FnMODE= 0
+##$INSTRUM= <spect>
+##$NC= -2
+##$NS= 32
+##$NUC1= <1H>
+##$O1= 2250.975
+##$P= (0..31)
+10 11 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000 0 0 0 26 0 0 0 0 0 0 0 0 0 0 0
+##$PARMODE= 0
+##$PULPROG= <zg30>
+##$SFO1= 300.132250975
+##$SOLVENT= <CDCl3>
+##$SW= 15.9572055821827
+##$SW_h= 4789.27203065134
+##$TD= 2048
+##$TE= 298
+##END=

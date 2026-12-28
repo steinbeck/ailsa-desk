@@ -102,6 +102,12 @@ Both satellites that coincide with other methyl signals (0.87/19.7 and 1.07/14.6
 reading. The splittings come out as 128 and 119 to 131 Hz, and as 201 to 209 Hz for the furan CH beside oxygen.
 The rules were developed on this example; how they do elsewhere is not measured yet.
 
+**COSY evaluated by hand.** The list for the same example has 13 pairs of protons, from the strong neighbours to couplings over five bonds.
+`guided_pairs` proposes all of them, each on both sides of the diagonal. In the own spectrum there are 25 further pairs: 20 one-sided or
+with a warning, 4 with other readings (1.83 and 1.76 ppm overlap), one without any reservation (1.21/0.86). Three pairs of protons lie too
+close to the diagonal to say anything and are named. The matrix of the vendor was symmetrised, which is recognised and reported: there
+both sides are always present and prove nothing.
+
 **Multiplets.** Sixteen synthetic patterns from `s` to `ddt`, with and without roof effect, give the right pattern and couplings within 0.3 Hz.
 On 1H spectra of three laboratories separate signals are read correctly (ibuprofen: q 7.16, d 7.18, sept 6.75, d 7.17, d 6.61 Hz) and
 AA'BB' systems stay `m` with the reason. No independent list of couplings was available for a count.
@@ -116,6 +122,8 @@ AA'BB' systems stay `m` with the reason. No independent list of couplings was av
   marked as a streak of t1 noise.
 - **Guided cross-peaks:** a maximum belongs to the nearest crossing within 0.6 of a measured point (F1) or about a line width (F2) plus the
   extent of the multiplet. Other crossings within reach are listed, not decided.
+- **Pairs in homonuclear spectra:** both sides of the diagonal are read together, so each proton is read in the direct dimension. A side is
+  *seen*, *missing* although it should be visible, or *buried* in the noise of its own row or column, which speaks neither for nor against.
 - **Satellites:** two lines of similar height, symmetrical around a proton at its own carbon, with a splitting usual for the shift of the
   carbon. Every line of a multiplet needs its own partner on the other side; a line without one is taken for something real. Without the pairs from the HSQC many real correlations get the warning as well; pass them.
 - **Multiplets:** candidates from the distances between lines, then a fit of the curve. Named only if less than 10 % of the curve is left over,
@@ -136,7 +144,7 @@ Criterion, `cargo bench -p spectro-dsp`, Apple M2 (loaded machine):
 
 ## Not covered
 
-- Non-uniform sampling: refused, not reconstructed.
+- Non-uniform sampling: refused with a message of its own (`Error::NonUniform`), not reconstructed.
 - States and QSEQ in the indirect dimension are checked with synthetic data (States) or not at all (QSEQ); no public data set with a
   processed spectrum was found.
 - One-bond satellites of cyclopropanes (160 Hz below 55 ppm) are not recognised.

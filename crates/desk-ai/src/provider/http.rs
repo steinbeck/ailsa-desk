@@ -128,7 +128,8 @@ impl Http {
             .user_agent(concat!("Ailsa-Desk/", env!("CARGO_PKG_VERSION")))
             // Following a redirect would hand the key to another address.
             .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(20))
+            // Shorter than the longest silence, so that a missing connection is not taken for a silent service.
+            .connect_timeout(Duration::from_secs(20).min(patience.silence / 2))
             .tcp_keepalive(Duration::from_secs(30));
         if is_loopback(&base) {
             builder = builder.no_proxy();

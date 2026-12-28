@@ -112,6 +112,8 @@ impl Engine {
         let run = Run { link: Some(link.clone()), done: done.clone() };
         self.runtime.spawn(async move {
             let cause = conduct(provider.as_ref(), plan, past, message, by, &link).await;
+            link.halt();
+            link.quiet().await;
             done.set(link.end(cause));
         });
         run

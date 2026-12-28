@@ -118,7 +118,8 @@ impl Plan {
             let (is, wanted) = (recipe.dims.len(), dimensions);
             return Err(Error::Setting(format!("settings for {is} dimensions, data with {wanted}")));
         }
-        if data.experiment.non_uniform && dimensions == 2 {
+        let gaps = data.axes[0].sampling.as_ref().is_some_and(|s| s.positions.iter().copied().ne(0..s.grid));
+        if dimensions == 2 && (data.experiment.non_uniform || gaps) {
             return Err(Error::NonUniform);
         }
         recipe.dims.iter().try_for_each(DimRecipe::check)?;

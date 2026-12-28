@@ -119,6 +119,7 @@ fn measure(d: &Dataset) {
         for one_bond in [vec![], vec![(0, 1), (99, 99)]] {
             let _ = cross_peaks::guided(d, &Guide { f1: known.clone(), f2: known.clone(), one_bond }, &options);
         }
+        let _ = cross_peaks::guided_pairs(d, &known, &options);
         let _ = (row(d, 9.95), column(d, 9.95));
         for onto in 0..3 {
             let _ = projection(d, onto, Projection::Largest, None);

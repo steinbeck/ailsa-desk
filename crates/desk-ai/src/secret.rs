@@ -114,6 +114,7 @@ impl Scrubber {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::*;
 
@@ -123,5 +124,22 @@ mod tests {
         assert_eq!(format!("{s:?} {:?}", Some(&s)), "Secret(…) Some(Secret(…))");
         assert_eq!(s.expose(), "sk-marker-123456");
         assert_eq!(Scrubber::new(vec![s]).clean("bad key sk-marker-123456!"), "bad key [key]!");
+    }
+
+    /// Only on the machines of the CI: on a computer in use this would touch the user's own key store, and Linux
+    /// machines without a desktop have none.
+    #[test]
+    fn the_store_of_the_system_keeps_and_forgets_a_key() {
+        if std::env::var_os("CI").is_none() || cfg!(target_os = "linux") {
+            return;
+        }
+        let connection = format!("test-{}", std::process::id());
+        let keys = SystemKeys;
+        assert!(keys.get(&connection).expect("readable").is_none());
+        keys.set(&connection, &Secret::new("sk-ä-1")).expect("writable");
+        assert_eq!(keys.get(&connection).expect("readable").map(|k| k.expose().to_owned()), Some("sk-ä-1".to_owned()));
+        keys.forget(&connection).expect("removable");
+        keys.forget(&connection).expect("forgetting twice is no error");
+        assert!(keys.get(&connection).expect("readable").is_none());
     }
 }

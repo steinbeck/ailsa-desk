@@ -25,6 +25,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::rpc::Step::export_all(&config)?;
     desk_app::workspace::Known::export_all(&config)?;
     desk_app::candidates::CandidateList::export_all(&config)?;
+    desk_app::checks::Check::export_all(&config)?;
+    desk_app::insight::WhatIf::export_all(&config)?;
+    desk_app::insight::Blame::export_all(&config)?;
+    desk_app::picture::PictureWish::export_all(&config)?;
+    desk_app::settings::Settings::export_all(&config)?;
     desk_app::preview::Suggestion::export_all(&config)?;
     desk_app::solvents::KnownSignal::export_all(&config)?;
     let commands: Vec<_> = Command::ALL

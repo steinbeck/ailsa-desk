@@ -1,14 +1,14 @@
 //! Turning knobs shows exactly what applying the settings would give, and changes nothing.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-mod common;
+mod bench;
 
-use common::{difference, example};
+use bench::{difference, example};
 use desk_core::command::Command;
 use desk_core::model::{Baseline, Recipe, SourceFiles, Spectrum, SpectrumKind, Window};
 use serde_json::json;
 
-fn suggested(b: &common::Bench, spectrum: &Spectrum) -> Recipe {
+fn suggested(b: &bench::Bench, spectrum: &Spectrum) -> Recipe {
     let answer = b.ask("spectrum.suggest", json!({ "spectrum": spectrum.id }));
     serde_json::from_value(answer["recipe"].clone()).unwrap()
 }
@@ -125,7 +125,7 @@ fn originals_stay_and_come_back() {
     assert_ne!(b.shown(&carbon.id).1, first, "the spectrum was changed");
     // The files in the project are the ones that were read, bit by bit.
     assert_eq!(b.get::<SourceFiles>(&carbon.source), files);
-    let archive = spectro_io::source::open(&common::example_archive()).unwrap();
+    let archive = spectro_io::source::open(&bench::example_archive()).unwrap();
     for file in &files.files {
         let kept = b.app.with_desk(|desk| Ok(desk.store().file(&file.sha256)?)).unwrap();
         assert_eq!(kept, archive.read(&file.path).unwrap(), "{}", file.path);

@@ -64,7 +64,7 @@ export function Spectra() {
   const tool = useViews(s => s.tool);
   const panel = useViews(s => s.panel);
   const touched = useViews(s => s.active);
-  const singleKeys = usePreferences(s => s.singleKeys);
+  const singleKeys = usePreferences(s => s.letter_keys);
   const visible = shown.map(id => spectra.find(s => s.id === id)).filter(s => s !== undefined);
   // The first spectrum worth looking at: the carbons are counted before anything else.
   useEffect(() => {
