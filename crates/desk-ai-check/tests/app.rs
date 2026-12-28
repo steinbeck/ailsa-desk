@@ -2,7 +2,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use desk_ai::{KeyStore as _, RunEvent, Secret, secret::MemoryKeys};
+use desk_ai::RunEvent;
+use desk_ai::secret::MemoryKeys;
 use desk_ai_check::service::{Options, Reply, Service};
 use desk_ai_check::stage::MARKER;
 use desk_app::ai::Equipment;
@@ -34,10 +35,8 @@ fn app_in(folder: &Path) -> (Arc<App>, Arc<Mutex<Vec<Event>>>) {
         chem: None,
         example: None,
     };
-    let keys = MemoryKeys::default();
-    keys.set("claude_api", &Secret::new(MARKER)).unwrap();
     let equipment = Equipment {
-        keys: Box::new(keys),
+        keys: Box::new(MemoryKeys::default()),
         bridge: (PathBuf::from(env!("CARGO_BIN_EXE_sample-bridge")), vec![places.data.to_string_lossy().into_owned()]),
         extra: vec![
             ("FAKE_CLAUDE".into(), folder.join("script.json").into()),
@@ -110,6 +109,7 @@ fn ask(app: &Arc<App>, method: &str, params: Value) -> Result<Value, Refusal> {
 fn connect(app: &Arc<App>, service: &Service) {
     let way = json!({ "by": "claude_api", "address": service.address });
     ask(app, "settings.set", json!({ "ai": { "services": { "claude_api": { "way": way } } } })).unwrap();
+    ask(app, "ai.key.set", json!({ "service": "claude_api", "key": MARKER })).unwrap();
 }
 
 /// What the interface does when the person presses “Agree”.
@@ -550,4 +550,121 @@ fn an_ai_that_wants_to_look_the_compound_up_is_refused_and_it_is_recorded() {
     let looked: Vec<Lookup> = desk.app.state().unwrap().all::<Lookup>().cloned().collect();
     assert_eq!(looked.len(), 1);
     assert!(!looked[0].allowed && matches!(&looked[0].by, Actor::Ai { run, .. } if *run == id.to_string()));
+}
+
+fn setting(desk: &Desk, id: &str) -> Value {
+    desk.ask("settings.get", json!({})).unwrap()["ai"]["services"][id].clone()
+}
+
+#[test]
+fn a_connection_is_set_up_checked_and_removed() {
+    let service = Service::start(Options::default(), []);
+    let desk = desk(None);
+    let checked = |id: &str| desk.ask("ai.check", json!({ "service": id })).unwrap();
+    let said = |v: &Value| v["text"]["en"].as_str().unwrap().to_owned();
+
+    let before = checked("claude_api");
+    assert_eq!(before["ready"], false);
+    assert!(said(&before).contains("Enter a key"), "{before}");
+    let first = &before["models"][0];
+    assert_eq!((&first["id"], &first["recommended"]), (&json!("claude-opus-5-6"), &json!(true)));
+    assert_eq!(first["price"], json!({ "input": 4.0, "output": 20.0 }));
+    assert_eq!(before["prices_of"].as_str().unwrap().len(), 10);
+
+    // A key that cannot be one, or is a sign-in of Claude Code, is refused and not quoted.
+    for (key, why) in
+        [("", "not a key"), ("two words", "not a key"), ("sk-ant-oat01-abcdefghijkl", "sign-in of Claude Code")]
+    {
+        let refused = desk.ask("ai.key.set", json!({ "service": "claude_api", "key": key })).unwrap_err();
+        assert!(refused.text.en.contains(why), "{}", refused.text.en);
+        assert!(key.is_empty() || !refused.text.en.contains(key));
+    }
+    assert!(desk.ask("ai.key.set", json!({ "service": "claude_code", "key": MARKER })).is_err());
+
+    desk.connect(&service);
+    let after = checked("claude_api");
+    assert_eq!(after["ready"], true, "{after}");
+    assert_eq!(service.seen().last().unwrap().key_in, Some("x-api-key"));
+    let everything = desk.ask("settings.get", json!({})).unwrap().to_string();
+    assert!(!everything.contains(MARKER) && everything.contains("key_for"));
+
+    // The key was entered for one address. It does not go to another one, however the address was changed.
+    let other = Service::start(Options::default(), []);
+    let mut moved = setting(&desk, "claude_api");
+    moved["way"]["address"] = json!(other.address);
+    desk.ask("ai.service.set", json!({ "id": "claude_api", "service": moved })).unwrap();
+    assert!(said(&checked("claude_api")).contains("Enter a key"));
+    assert!(other.seen().is_empty());
+
+    // A new connection gets an id of its own; what it can do is tried out.
+    let way = json!({ "by": "open_ai", "profile": "ollama", "address": format!("{}/v1", service.address) });
+    let mine = json!({ "name": " Ollama ", "way": way, "model": "gemma4:26b" });
+    let kept = desk.ask("ai.service.set", json!({ "service": mine })).unwrap();
+    assert_eq!(
+        (&kept["id"], &kept["settings"]["ai"]["services"]["ollama"]["name"]),
+        (&json!("ollama"), &json!("Ollama"))
+    );
+    assert_eq!(desk.ask("ai.service.set", json!({ "service": mine })).unwrap()["id"], "ollama_2");
+    assert!(said(&checked("ollama")).contains("answers on this computer"));
+    let tried = desk.ask("ai.try", json!({ "service": "ollama", "model": "gemma4:26b" })).unwrap();
+    assert_eq!(tried["usable"], true, "{tried}");
+    assert_eq!(setting(&desk, "ollama")["way"]["images"], true);
+
+    desk.ask("settings.set", json!({ "ai": { "usual": "ollama" } })).unwrap();
+    let left = desk.ask("ai.service.remove", json!({ "service": "ollama" })).unwrap();
+    assert!(left["ai"]["services"]["ollama"].is_null() && left["ai"]["usual"] != "ollama");
+    assert_eq!(desk.ask("ai.service.set", json!({ "id": "ollama", "service": mine })).unwrap_err().code, "invalid");
+    desk.ask("ai.key.remove", json!({ "service": "claude_api" })).unwrap();
+    assert_eq!(setting(&desk, "claude_api")["key_for"], Value::Null);
+}
+
+#[test]
+fn a_model_without_tools_or_eyes_is_told_apart() {
+    for (options, usable, says) in [
+        (Options { clumsy: true, ..Options::default() }, false, "does not call tools"),
+        (Options { blind: true, ..Options::default() }, true, "does not see pictures"),
+    ] {
+        let service = Service::start(options, []);
+        let desk = desk(None);
+        let way = json!({ "by": "open_ai", "profile": "other", "address": format!("{}/v1", service.address) });
+        let id = desk.ask("ai.service.set", json!({ "service": { "name": "Lab", "way": way } })).unwrap()["id"].clone();
+        let tried = desk.ask("ai.try", json!({ "service": id, "model": "m" })).unwrap();
+        assert_eq!(tried["usable"], usable);
+        assert!(tried["text"]["en"].as_str().unwrap().contains(says), "{tried}");
+        assert_eq!(setting(&desk, "other")["way"]["images"], says != "does not see pictures");
+    }
+}
+
+#[test]
+fn a_connection_that_does_not_work_says_what_helps() {
+    let desk = desk(None);
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let way = json!({ "by": "open_ai", "profile": "lm_studio", "address": format!("http://{nobody}/v1") });
+    desk.ask("ai.service.set", json!({ "service": { "name": "LM Studio", "way": way } })).unwrap();
+    let checked = desk.ask("ai.check", json!({ "service": "lm_studio" })).unwrap();
+    assert!(checked["text"]["en"].as_str().unwrap().contains("Is LM Studio running?"), "{checked}");
+
+    let program = json!({ "way": { "by": "claude_code", "program": env!("CARGO_BIN_EXE_fake-claude") } });
+    desk.ask("settings.set", json!({ "ai": { "services": { "claude_code": program } } })).unwrap();
+    let script = |s: Value| std::fs::write(desk.folder.path().join("script.json"), s.to_string()).unwrap();
+    script(json!({ "turns": [] }));
+    let checked = desk.ask("ai.check", json!({ "service": "claude_code" })).unwrap();
+    assert!(
+        checked["ready"] == true && checked["text"]["en"].as_str().unwrap().contains("covered by your plan"),
+        "{checked}"
+    );
+    script(json!({ "turns": [], "account": { "loggedIn": false } }));
+    let checked = desk.ask("ai.check", json!({ "service": "claude_code" })).unwrap();
+    assert!(checked["text"]["de"].as_str().unwrap().contains("tippe claude und melde Dich dort"), "{checked}");
+    let nowhere = json!({ "way": { "program": "/nowhere/claude" } });
+    desk.ask("settings.set", json!({ "ai": { "services": { "claude_code": nowhere } } })).unwrap();
+    let checked = desk.ask("ai.check", json!({ "service": "claude_code" })).unwrap();
+    assert_eq!(checked["ready"], false);
+
+    // Whoever reads along on the way is mentioned when the person is asked.
+    let way = json!({ "by": "open_ai", "profile": "vllm", "address": "http://lab.example.org:8000/v1" });
+    desk.ask("ai.service.set", json!({ "service": { "name": "Lab", "way": way } })).unwrap();
+    let needs = desk.ask("ai.needs", json!({ "service": "vllm" })).unwrap();
+    assert!(needs["text"]["en"].as_str().unwrap().contains("without encryption"), "{needs}");
+    assert_eq!(needs["address"], "lab.example.org:8000");
 }
