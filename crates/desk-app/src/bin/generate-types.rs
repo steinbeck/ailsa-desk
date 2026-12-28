@@ -38,6 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::picture::PictureWish::export_all(&config)?;
     desk_app::output::Export::export_all(&config)?;
     desk_app::output::report::Report::export_all(&config)?;
+    desk_app::output::clean::Cleaned::export_all(&config)?;
     desk_app::output::engine::EngineRecord::export_all(&config)?;
     desk_app::output::journal::JournalText::export_all(&config)?;
     desk_app::settings::Settings::export_all(&config)?;

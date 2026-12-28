@@ -117,6 +117,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `engine.record` | `run` | `EngineRecord`: what the engine was given, line by line with the entity each line was written for, and how it ended |
 | `journal_text` | `style`, `positions` | `JournalText`: text for the supporting information, and what does not add up |
 | `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format |
+| `project.save_clean` | `path` | `Cleaned`: writes a copy without AI transcripts and names from the files; what may still name something |
 | `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
 
 ### Known compounds

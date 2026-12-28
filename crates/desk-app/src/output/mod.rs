@@ -1,5 +1,6 @@
 //! What leaves the app: report, text for journals, tables, structures, records, pictures.
 
+pub mod clean;
 pub mod engine;
 pub mod journal;
 pub mod nmredata;

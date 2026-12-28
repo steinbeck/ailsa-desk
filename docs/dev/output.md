@@ -58,6 +58,20 @@ atoms, the shortest way counts.
 CSV (RFC 4180, decimal point, several values in a field separated by semicolons), SDF (V2000, with a tag `ASSIGNMENT`), SMILES
 (tab-separated; in the last column the atom maps are the numbers of the positions).
 
+## NMReDATA
+
+`output/nmredata.rs` on top of `spectro_io::formats::nmredata`. Written are structure, assignment, multiplets and the
+correlations in use; those held back or rejected are left out, because the format cannot say that they are doubtful. A record
+that is opened gives atoms, correlations, formula and solvent, all marked as imported. Its structure becomes a fragment that is
+switched off: visible, but no condition. Correlations over more than the usual number of bonds in it are held back.
+
+## A copy to pass on
+
+`output/clean.rs`. The copy has no transcripts of AI runs, no titles, comments, user names and paths from the files of the
+spectrometer, and no names of folders and files. Every spectrum of the copy is read again and compared number by number before
+the file is written. What people wrote themselves stays (title of the project, notes, reasons), and so do the steps of an AI.
+Files of JEOL, NMRPipe, nmrML, mzML and NMReDATA are not changed; the answer says so.
+
 `tools/verify/check_output.py <folder>` reads all of it with RDKit and the standard modules of Python, compares InChIKeys,
 assignment, sums and the positions of the marks in the SVG. The files come from
 `AILSA_DESK_LOOK=<folder> cargo test -p desk-app --test output`, which needs LSD and the chemistry runtime.

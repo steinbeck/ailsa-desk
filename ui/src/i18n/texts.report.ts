@@ -190,6 +190,13 @@ export const reportTexts = define({
   "export.structure": { en: "This structure (SDF, SMILES)", de: "Diese Struktur (SDF, SMILES)" },
   "export.structures": { en: "All candidates (SDF, SMILES)", de: "Alle Kandidaten (SDF, SMILES)" },
   "export.drawing": { en: "Drawing with shifts (SVG, PNG)", de: "Zeichnung mit Verschiebungen (SVG, PNG)" },
+  "export.nmredata": { en: "Record for databases (NMReDATA)", de: "Datensatz für Datenbanken (NMReDATA)" },
+  "export.clean": {
+    en: "Project to pass on, without AI transcript and names",
+    de: "Projekt zum Weitergeben, ohne KI-Mitschrift und Namen",
+  },
+  "export.fileNmredata": { en: "record.nmredata", de: "Datensatz.nmredata" },
+  "export.fileClean": { en: "cleaned", de: "bereinigt" },
   "export.saved": { en: "Saved: {name}", de: "Gesichert: {name}" },
   "export.fileShifts": { en: "shifts", de: "Verschiebungen" },
   "export.fileStructure": { en: "structure", de: "Struktur" },

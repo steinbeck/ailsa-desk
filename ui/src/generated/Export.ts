@@ -5,4 +5,4 @@ import type { Style } from "./Style";
 /**
  * Something to be saved. Where several formats are possible, the ending of the file name decides.
  */
-export type Export = { "what": "journal", style: Style, positions: boolean, } | { "what": "shifts" } | { "what": "structures", key: string | null, } | { "what": "picture", wish: PictureWish, } | { "what": "structure", key: string | null, };
+export type Export = { "what": "journal", style: Style, positions: boolean, } | { "what": "shifts" } | { "what": "structures", key: string | null, } | { "what": "nmredata", key: string | null, } | { "what": "picture", wish: PictureWish, } | { "what": "structure", key: string | null, };

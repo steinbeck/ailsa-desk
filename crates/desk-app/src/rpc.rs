@@ -189,6 +189,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             app.save_copy(&take::<PathParam>(params)?.path)?;
             give(Value::Null)
         }
+        "project.save_clean" => give(output::clean::save(app, &take::<PathParam>(params)?.path)?),
         // Nothing if the app was started without its package, as during development.
         "about.licences" => {
             let bytes = app.licences.get().and_then(|file| std::fs::read(file).ok());

@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use ts_rs::TS;
 
 /// Artefact of a source: the finds of the reader, needed to read its files again.
-const FINDS: &str = "finds.json";
+pub const FINDS: &str = "finds.json";
 /// Artefact of a source: what an import did not take in, and why.
 const REPORT: &str = "import.json";
 /// Name of the version processed in this app.
