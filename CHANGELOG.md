@@ -8,6 +8,11 @@ readable.
 
 ### Fixed
 
+- Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
+  folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
+  please open it again.
+- FIDs of Oxford Instruments had an axis ten times too wide.
+- A Bruker folder converted from Varian data was listed a second time, as an incomplete Varian measurement.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 
 ## [0.1.0] - not yet released
