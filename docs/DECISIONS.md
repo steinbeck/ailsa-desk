@@ -69,7 +69,10 @@ two entries are enough for it, the app names them, after trying that they really
 **D-45 LSD is told apart equal heteroatoms where an entry names one of them.** By a correlation that says nothing, see
 `docs/dev/lsd-behaviour.md`. *Why:* without it, a rule such as "this oxygen carries the methyl group" could lose the right structure
 without a message. *Evidence:* found by comparing LSD with a program that tries everything on two million random inputs; ten of
-690,000 complete runs had missed something, and none of 350,000 afterwards. *Rejected:* giving the atom the symbol of another element (few to choose from, and
+690,000 complete runs had missed something, and none of 350,000 afterwards. A reviewer found the same fault independently with known
+structures. `tests/engines/known/complete.txt` holds 1,280 problems with several equal heteroatoms and their complete answers, worked out
+with Surge and RDKit and without any code of ours; 90,000 more of the kind agree as well. They also showed that "a proton on one of these
+equivalent atoms" was told to LSD as "on each of them" where the symmetry moves the other end of the correlation, too. *Rejected:* giving the atom the symbol of another element (few to choose from, and
 fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
 
 ## Interface
