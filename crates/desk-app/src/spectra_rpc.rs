@@ -9,8 +9,17 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::sync::Arc;
 
-const METHODS: &[&str] =
-    &["spectrum.preview", "spectrum.suggest", "reference.signals", "peaks.preview", "spectrum.resolution"];
+const METHODS: &[&str] = &[
+    "spectrum.preview",
+    "spectrum.suggest",
+    "spectrum.resolution",
+    "spectrum.scans",
+    "reference.signals",
+    "peaks.preview",
+    "formula.suggest",
+    "formula.ions",
+    "hints",
+];
 
 pub fn knows(method: &str) -> bool {
     METHODS.contains(&method)
@@ -36,6 +45,29 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             }
             give(crate::resolution::of(app, &take::<P>(params)?.spectrum)?)
         }
+        "spectrum.scans" => {
+            #[derive(Deserialize)]
+            struct P {
+                spectrum: Id,
+            }
+            give(crate::masses::scans(app, &take::<P>(params)?.spectrum)?)
+        }
+        "formula.ions" => give(case_engine::mass::Ion::COMMON),
+        "formula.suggest" => {
+            #[derive(Deserialize)]
+            struct P {
+                mz: f64,
+                ion: String,
+                tolerance_ppm: f64,
+                #[serde(default)]
+                elements: Option<Vec<crate::masses::Element>>,
+                #[serde(default)]
+                most: Option<usize>,
+            }
+            let p: P = take(params)?;
+            give(crate::masses::formulas(p.mz, &p.ion, p.tolerance_ppm, p.elements, p.most.unwrap_or(200))?)
+        }
+        "hints" => give(crate::hints::of(&*app.state()?)),
         "peaks.preview" => {
             #[derive(Deserialize)]
             struct P {

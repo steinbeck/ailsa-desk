@@ -131,12 +131,13 @@ fn unit_name(unit: Unit) -> &'static str {
 pub fn axes_of(data: &Dataset) -> Vec<AxisInfo> {
     data.axes
         .iter()
-        .map(|a| AxisInfo {
+        .enumerate()
+        .map(|(d, a)| AxisInfo {
             nucleus: a.nucleus.clone(),
             unit: unit_name(a.unit).to_owned(),
             size: a.size,
-            first: a.value(0.0),
-            last: a.value(a.size.saturating_sub(1) as f64),
+            first: crate::place::value(data, d, 0.0),
+            last: crate::place::value(data, d, a.size.saturating_sub(1) as f64),
             mhz: a.reference_mhz,
         })
         .collect()
@@ -408,7 +409,7 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     }
     let shown_data = processed.as_ref().unwrap_or(first);
     let axes = axes_of(shown_data);
-    let noise = spectro_dsp::noise::overall(shown_data).ok().map(|n| n.sigma);
+    let noise = Some(crate::marks::noise(shown_data).sigma).filter(|s| *s > 0.0);
     let finds: Vec<Find> = read.into_iter().map(|(find, _)| find).collect();
     let shown = if own.is_some() { finds.len() } else { 0 };
     Ok(Incoming { finds, shown, own, axes, noise, remarks })
@@ -424,7 +425,7 @@ pub struct Loaded {
 
 impl Loaded {
     pub fn new(data: Dataset) -> Self {
-        let noise = spectro_dsp::noise::overall(&data).unwrap_or_default();
+        let noise = crate::marks::noise(&data);
         let layers = match data.shape().as_slice() {
             [rows, columns] => spectro_dsp::view::pyramid(&data.block.re, *rows, *columns, 1),
             _ => Vec::new(),
@@ -464,7 +465,8 @@ impl Loaded {
         }
         let head = json!({
             "spectrum": id, "axes": axes, "levels": levels, "noise": self.noise.sigma, "offset": self.noise.offset,
-            "low": low, "high": high, "x": data.x,
+            "low": low, "high": high, "x": data.x, "sticks": crate::marks::is_sticks(data),
+            "down": !crate::marks::is_nmr(data) && crate::marks::points_down(data),
         });
         (head, bytes)
     }
@@ -486,6 +488,11 @@ impl SpectrumCache {
     }
 }
 
+/// `spectrum 17`: a single spectrum of a mass spectrometry run.
+pub(crate) fn is_of_run(part: &str) -> bool {
+    part.strip_prefix("spectrum ").is_some_and(|n| n.parse::<u32>().is_ok_and(|n| n > 0))
+}
+
 pub(crate) fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Refusal {
     Refusal {
         code: "not_readable".into(),
@@ -495,7 +502,7 @@ pub(crate) fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Re
 
 impl App {
     /// The files of a source as they were taken in.
-    fn stored_source(&self, source: &Id) -> Result<(MemorySource, Vec<Find>), Refusal> {
+    pub(crate) fn stored_source(&self, source: &Id) -> Result<(MemorySource, Vec<Find>), Refusal> {
         let state = self.state()?;
         let files = state.get::<SourceFiles>(source).cloned().ok_or_else(|| Refusal::not_found(source))?;
         self.with_desk(|desk| {
@@ -511,11 +518,14 @@ impl App {
     /// A version of a spectrum exactly as the file holds it.
     pub fn read_version(&self, spectrum: &Spectrum, part: &str) -> Result<Dataset, Refusal> {
         let (source, finds) = self.stored_source(&spectrum.source)?;
-        let find = finds
-            .iter()
-            .find(|f| f.path == spectrum.path && f.part == part)
-            .ok_or_else(|| unreadable(spectrum, &"this version is missing"))?;
-        spectro_io::read(&source, find).map_err(|e| unreadable(spectrum, &e.message))
+        let known = finds.iter().find(|f| f.path == spectrum.path && f.part == part).cloned();
+        // The single spectra of a run are not listed; the reader finds them by their number.
+        let of_run = || {
+            let run = finds.iter().find(|f| f.path == spectrum.path && f.format == spectro_io::Format::MzMl)?;
+            is_of_run(part).then(|| Find { part: part.to_owned(), ..run.clone() })
+        };
+        let find = known.or_else(of_run).ok_or_else(|| unreadable(spectrum, &"this version is missing"))?;
+        spectro_io::read(&source, &find).map_err(|e| unreadable(spectrum, &e.message))
     }
 
     pub fn raw_version(&self, spectrum: &Spectrum) -> Result<Dataset, Refusal> {

@@ -33,6 +33,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::preview::Suggestion::export_all(&config)?;
     desk_app::solvents::KnownSignal::export_all(&config)?;
     desk_app::resolution::Resolved::export_all(&config)?;
+    desk_app::masses::Scans::export_all(&config)?;
+    desk_app::masses::Formulas::export_all(&config)?;
+    desk_app::hints::Hint::export_all(&config)?;
     let commands: Vec<_> = Command::ALL
         .iter()
         .map(|(name, text, spec)| {
