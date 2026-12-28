@@ -1,0 +1,17 @@
+# Rules of gitleaks (https://github.com/gitleaks/gitleaks), used by the hooks in tools/hooks and by the CI job "No secrets".
+title = "Ailsa-Desk"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "home-folder"
+description = "Path into somebody's home folder"
+regex = '''(?:/Users/|/home/|C:\\Users\\)([A-Za-z][A-Za-z0-9._-]+)[/\\]'''
+secretGroup = 1
+keywords = ["/users/", "/home/", "\\users\\"]
+
+  [[rules.allowlists]]
+  # People who do not exist, and the accounts of build machines. The name has to be exactly one of these.
+  regexTarget = "secret"
+  regexes = ['''(?i)^(ada|anna|erika|user|users|name|you|someone|somebody|me|runner|runneradmin|vsts|public|shared|example|test|tester|linuxbrew)$''']

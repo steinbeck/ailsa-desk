@@ -23,9 +23,12 @@ const PLACES: readonly { host: string; path?: string }[] = [
   { host: "nmrshiftdb.nmr.uni-koeln.de" },
 ];
 
+/** The part between `https://` and the path is the name of the host and nothing else: no account in front of it, no port behind. */
+const isPlain = (url: URL) => url.href.startsWith(`https://${url.hostname}/`);
+
 export function mayOpen(address: string): boolean {
   const url = URL.parse(address);
-  if (url?.protocol !== "https:" || url.username || url.password || url.port) return false;
+  if (!url || !isPlain(url)) return false;
   return PLACES.some(
     p => url.hostname === p.host && (!p.path || url.pathname === p.path || url.pathname.startsWith(`${p.path}/`)),
   );
