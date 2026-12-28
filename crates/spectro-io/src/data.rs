@@ -72,6 +72,9 @@ pub struct Axis {
     pub centre_ppm: Option<f64>,
     /// Points the receiver filter delays the signal by (Bruker GRPDLY, JEOL digital filter); time domain only.
     pub group_delay: Option<f64>,
+    /// Of the indirect dimension of raw data. On the direct dimension it is set only for data without imaginary part:
+    /// [`Encoding2D::Qsec`] for sequential quadrature, [`Encoding2D::Qf`] for a single detector, which cannot tell the
+    /// two sides of the centre apart, [`Encoding2D::Tppi`] if the signs are already changed as [`Block`] describes.
     pub encoding: Option<Encoding2D>,
     /// Which increments of the indirect dimension were recorded, if not all of them.
     pub sampling: Option<Sampling>,

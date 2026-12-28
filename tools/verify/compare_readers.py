@@ -14,9 +14,11 @@ Each source is one laboratory's data set. For every spectrum the program checks
 - values: against nmrglue, relative 1e-6 (docs/dev/tolerances.md);
 - axes: first and last point against nmrglue and ailsa, half a point;
 - peaks: the shift of the five strongest signals against the independent axis, half a point;
-- raw data: transformed here with nothing but what the reader returned (axes, filter delay, encoding, sampling), and laid
-  over the vendor's spectrum of the same measurement: at most one measured point off, and a mirrored axis must fit worse.
-  This judges what no other reader states: centre, width, delay, direction of the axes and order of the rows;
+- raw data: transformed here with nothing but what the reader returned (axes, encoding, sampling), and laid over the
+  vendor's spectrum of the same measurement: at most one measured point off, and a mirrored axis must fit worse. This
+  judges what no other reader states: centre, width, direction of the axes and order of the rows. It compares magnitudes
+  and therefore says nothing about the delay of the digital filter;
+- filter delay: from the phases of the same transform against those of the vendor's spectrum, a quarter of a point;
 - two-dimensional spectra: their projections against the one-dimensional spectra of the same sample;
 - lists of peaks: against the spectrum in the same file.
 
@@ -578,6 +580,51 @@ def compare_projections(s: Spectrum, spectra: list[Spectrum]):
         yield f"{name} axis/1D", hits(own) >= 0.7 and hits(own) > hits(turned) + 0.2, text
 
 
+def first_order_phase(root: Path, s: Spectrum) -> float | None:
+    """PHC1 of the vendor's processing in degrees, from the parameters beside or in the file."""
+    if s.find["format"] == "bruker":
+        path = root / s.find["path"] / s.find["part"] / "procs"
+    elif s.find["format"] == "jcamp_dx" and not s.find["part"]:
+        path = (root if root.is_dir() else root.parent) / s.find["path"]
+    else:
+        return None
+    found = re.search(rb"(?m)^##\$PHC1= *([-+.\deE]+)", path.read_bytes()) if path.is_file() else None
+    return float(found.group(1)) if found else None
+
+
+def compare_delay(root: Path, raw: Spectrum, processed: Spectrum) -> tuple[bool | None, str] | None:
+    """A delay of d points turns the phase d times across the spectrum. What is left of it after the correction must be
+    what the vendor's user corrected by hand (PHC1)."""
+    axis, there = raw.axes[-1], processed.axes[-1]
+    complex_1d = len(raw.axes) == 1 and np.iscomplexobj(raw.data) and np.iscomplexobj(processed.data)
+    if not complex_1d or axis["group_delay"] is None or axis["centre_ppm"] is None or there["unit"] != "ppm":
+        return None
+    by_hand = first_order_phase(root, processed)
+    if by_hand is None:
+        return None
+    s, f = transform_direct(raw.data, axis, 2 * max(axis["size"], processed.data.size))
+    index = np.round((shifts(axis, f) - there["first"]) / there["step"]).astype(int)
+    inside = (index >= 0) & (index < processed.data.size)
+    f, s, vendor = f[inside], s[inside], processed.data[index[inside]]
+    strong = np.abs(vendor) > 0.02 * np.sort(np.abs(vendor))[-3]
+    candidates = np.arange(-80, 80, 0.05)
+    turns = np.exp(2j * np.pi * np.outer(candidates, f[strong]))
+
+    def best(other: np.ndarray) -> tuple[float, float]:
+        product = (s * other)[strong]
+        agreement = np.abs(turns @ product) / np.abs(product).sum()
+        at = int(np.argmax(agreement))
+        return float(candidates[at]), float(agreement[at])
+
+    # The imaginary part of processed data has the opposite sign, see `Block`; so the product needs no conjugation. The
+    # control has it: with a single line or two the phases can be made to agree in any case, and nothing is proven.
+    (delay, agreement), (_, control) = best(vendor), best(np.conj(vendor))
+    rest = delay - by_hand / 360
+    text = f"{rest:+.2f} points beyond the vendor's own correction, phases agree to {agreement:.2f} (control: {control:.2f})"
+    decisive = agreement > 0.8 and agreement > control + 0.2
+    return (abs(rest) <= 0.25 if decisive else None), text
+
+
 def compare_peaks(peaks: Spectrum, spectrum: Spectrum) -> tuple[bool | None, str]:
     """A list of peaks and the spectrum it was made from, both in one file."""
     axis = spectrum.axes[0]
@@ -709,6 +756,9 @@ def check(root: Path, spectra: list[Spectrum]):
             group = [o for o in group if o.find["dimensions"] == s.find["dimensions"] and o.x is None]
             result = compare_raw(s, group[0]) if group else None
             yield s, label, "own transform", *(result or (None, "no vendor's spectrum to compare with"))
+            result = compare_delay(root, s, group[0]) if group else None
+            if result:
+                yield s, label, "filter delay", *result
             continue
         for result in compare_with_1d(s, spectra):
             yield s, label, *result
