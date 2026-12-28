@@ -229,17 +229,22 @@ def _library_versions() -> dict[str, str]:
 
 def main() -> None:
     sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
-    # Keep a private copy of stdout for the protocol and point file descriptor 1 at stderr. Nothing a
-    # library prints, not even from C++, can then get between the messages.
-    protocol = os.dup(1)
+    # Keep private copies of stdin and stdout for the protocol; the standard ones then lead nowhere and to
+    # stderr. Nothing a library prints, not even from C++, can get between the messages. On Windows this
+    # also prevents a deadlock: a library that looks at the standard input while it is loaded would wait
+    # until the main thread's blocking read of the same pipe returns.
+    protocol_in, protocol_out = os.dup(0), os.dup(1)
+    nowhere = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(nowhere, 0)
+    os.close(nowhere)
     os.dup2(2, 1)
     sys.stdout = sys.stderr
     if sys.platform == "win32":
         import msvcrt
 
-        msvcrt.setmode(protocol, os.O_BINARY)
-        msvcrt.setmode(0, os.O_BINARY)
-    Server(Channel(open(protocol, "wb", buffering=0))).run(sys.stdin.buffer)
+        msvcrt.setmode(protocol_in, os.O_BINARY)
+        msvcrt.setmode(protocol_out, os.O_BINARY)
+    Server(Channel(open(protocol_out, "wb", buffering=0))).run(open(protocol_in, "rb"))
     # Skip the teardown of the interpreter: the worker may still be busy loading libraries.
     sys.stderr.flush()
     os._exit(0)

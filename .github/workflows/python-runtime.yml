@@ -51,7 +51,7 @@ jobs:
       - name: Build the runtime
         run: uv run --project python --no-sync python tools/python-runtime/build.py --output dist
       - name: Test the finished runtime
-        run: uv run --no-sync python -m pytest
+        run: uv run --no-sync python -m pytest --maxfail 3
         working-directory: python
         env:
           AILSA_DESK_CHEM_RUNTIME: ${{ github.workspace }}/dist/ailsa-desk-chem-${{ matrix.target }}
