@@ -9,6 +9,8 @@ rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/steinbeck/ailsa-desk"
 authors = ["The Ailsa-Desk contributors"]
+# Publishing on crates.io is a decision of its own.
+publish = false
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive", "rc"] }
