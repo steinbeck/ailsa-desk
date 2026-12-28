@@ -6,6 +6,7 @@ import { around } from "./texts.around";
 import { conditionTexts } from "./texts.conditions";
 import { doubtTexts } from "./texts.doubts";
 import { lookup } from "./texts.lookup";
+import { outsideTexts } from "./texts.outside";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
 
@@ -267,6 +268,7 @@ const main = define({
 export const texts = {
   ...main,
   ...accessTexts,
+  ...outsideTexts,
   ...doubtTexts,
   ...aiTexts,
   ...spectraTexts,

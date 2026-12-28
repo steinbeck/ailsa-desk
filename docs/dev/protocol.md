@@ -159,7 +159,8 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 | `ai.key.set` | `service`, `key` | puts a key into the key store of the operating system; no method gives it back |
 | `ai.key.remove` | `service` | |
 | `ai.needs` | `service` | what would be sent and to whom, in words, and whether the person has agreed for this project |
-| `ai.start` | `service`; `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
+| `ai.start` | `service`, `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
+| `ai.review` | `conclusion`, `service`, `model`, `effort`, `limits`, `language`, all optional | `run`; a second AI tries to refute the conclusion that stands |
 | `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason |
 | `ai.going` | | runs that are going on, with state and use, for a window that was just opened |
 | `ai.transcript` | `run`, `after`: number of a line | what was said since |
@@ -170,6 +171,15 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 | `ai.decide` | `agree`, `remark`, optional | whether the AI may change what a person decided |
 | `ai.limits` | `usd`, `tokens`, both optional | new limits for the run |
 | `ai.stop` | | |
+| `ai.check` | `service` | `Checked`: whether a connection works, in words, and its models; nothing of a project is sent |
+| `ai.try` | `service`, `model` | `Tried`: whether the model calls tools and sees pictures; two very small requests |
+| `ai.service.set` | `service`: `Service`, `id`, none for a new one | `Kept`: its `id` and the settings |
+| `ai.service.remove` | `service` | the settings; its key is removed as well |
+| `ai.key.set` | `service`, `key` | the settings; the key goes into the key store of the system and is never given out |
+| `ai.key.remove` | `service` | the settings |
+| `ai.visitors` | | programs from outside that have knocked, `needs` while one waits for an answer; the answer yes is `consent.give` |
+| `ai.visitor.decline` | `name` | the answer no, for this project |
+| `ai.outside` | | how to make the tools known to other programs |
 
 ### Known compounds
 
@@ -209,6 +219,7 @@ An event is a message without `id`. The interface keeps its copy of the project 
 | `live` | news of the search that follows every change |
 | `job` | progress and end of longer work; `running`, `finished`, `cancelled` or `failed` |
 | `ai` | what happens in an AI run: words, steps, use, questions |
+| `visitor` | a program from outside waits for an answer, or has got one |
 | `chem_ready` | the chemistry service has started or ended |
 | `lookup` | news of the database of known compounds |
 

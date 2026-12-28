@@ -149,6 +149,12 @@ belong to the case, not to the app, and one general “yes” says nothing.
 as known only when the model begins its next answer. *Why:* models call several tools at once, and the second call was decided
 before the result of the first was read.
 
+**D-42 A program from outside is asked about in each project, not once for all.** *Why:* the plan had one permission per program,
+but the next project may be confidential, and the program sends what it reads to a service we do not know. Off by default.
+
+**D-43 The reviewer does not see why an AI made an entry.** It sees who made it and what people wrote. *Why:* reasons lead along
+the same path; what can be checked is in the data.
+
 ## Known compounds
 
 **D-31 Looking up known compounds is no part of elucidation, and the project says when somebody looked.** The search is not a

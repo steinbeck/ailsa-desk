@@ -26,6 +26,7 @@ import { Help } from "./help/Help";
 import { openHelp } from "./help/state";
 import { language, said, tr, useLanguage, useT } from "./i18n";
 import { LookupWindow } from "./lookup/Lookup";
+import { VisitorQuestion } from "./outside/Question";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
@@ -108,6 +109,7 @@ function Workplace() {
     >
       <div className="head" data-help="question">
         <TopBar />
+        <VisitorQuestion />
         <Tour />
       </div>
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>

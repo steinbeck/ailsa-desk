@@ -72,6 +72,12 @@ impl State {
         self.get::<SearchSettings>(&SearchSettings::ID.into()).cloned().unwrap_or_default()
     }
 
+    /// A copy in which these changes were made, to look at. The project itself changes only through [`crate::desk::Desk`].
+    pub fn imagined(&self, changes: &[Change]) -> Option<Self> {
+        let mut copy = self.clone();
+        copy.apply(changes).ok().map(|()| copy)
+    }
+
     /// Applies changes. The state before them must match, which a journal that was only appended to guarantees.
     pub(crate) fn apply(&mut self, changes: &[Change]) -> Result<(), Mismatch> {
         if let Some(bad) = changes.iter().find(|c| self.entities.get(&c.id) != c.before.as_ref()) {
