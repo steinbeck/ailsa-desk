@@ -1,0 +1,7 @@
+CC(C)CC1=CC(C)C(C(=O)O)=CC=C1
+CC(C)CC1=CC=CC(C)C(C(=O)O)=C1
+CC(C)CC=CC1=C(C(=O)O)C(C)C=C1
+CC(C)CC=CC1=C(C(C)C(=O)O)C=C1
+CC(C)Cc1ccc(C(C)C(=O)O)cc1
+CC(C)Cc1cccc(C(C)C(=O)O)c1
+CC=C1C=CC(CC(C)C)=CC1C(=O)O

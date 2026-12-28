@@ -1,0 +1,25 @@
+; Carvone with few correlations. The solutions include many three- and four-membered rings.
+MULT 1 C 3 3
+MULT 2 C 2 0
+MULT 3 C 2 1
+MULT 4 C 3 2
+MULT 5 C 3 1
+MULT 6 C 3 2
+MULT 7 C 2 0
+MULT 8 C 2 0
+MULT 9 C 3 3
+MULT 10 C 2 2
+MULT 11 O 2 0
+HSQC 1 1
+HSQC 3 3
+HSQC 4 4
+HSQC 5 5
+HSQC 6 6
+HSQC 9 9
+HSQC 10 10
+BOND 7 11
+HMBC 3 1
+HMBC 3 4
+HMBC 5 10
+HMBC 7 6
+HMBC 8 9
