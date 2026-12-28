@@ -166,6 +166,16 @@ commit and checksum, are marked as not redistributable and never enter the repos
 are resolved, the case needs judgement (a long-range coupling as strong as the normal ones, overlapping protons, weak peaks that
 contradict each other), and it was solved by hand without knowledge of the answer, so every stage has a reference value.
 
+## The project on GitHub
+
+**D-50 The website is built by a script of our own** (`site/build.py`, one Markdown package). *Why:* installation, help and developer
+documentation are the files people already read on GitHub and in the app; the script only gives them addresses, a frame and working links,
+and stops if a link leads nowhere. *Rejected:* MkDocs, mdBook and Hugo: each wants the documents in its own folder or with its own headers,
+and brings a theme that would have to be undone first. *Price:* about 300 lines to look after, no search.
+
+**D-51 No scripts, fonts or counters from elsewhere on the website.** *Why:* what the app promises about privacy has to hold for its site.
+A content policy in every page enforces it.
+
 ## Review of the plan
 
 A reviewer who knew only the assignment and the plan raised 8 severe and 15 further objections on 2026-12-28. Taken over:
