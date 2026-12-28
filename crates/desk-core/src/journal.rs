@@ -42,6 +42,10 @@ pub struct Entry {
     /// What happened, for people.
     pub text: Text,
     pub changes: Vec<Change>,
+    /// An AI changed what a person had decided; the person was asked and agreed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub agreed: bool,
 }
 
 /// Why a step could not be taken back.

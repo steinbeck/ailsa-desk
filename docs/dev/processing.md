@@ -1,0 +1,145 @@
+# Processing and measuring spectra
+
+How `crates/spectro-dsp` turns raw signals into spectra and what it measures in them, how each part was checked, and what it cannot
+do. Limits for the comparisons are in [tolerances.md](tolerances.md); they were fixed before this code existed.
+
+## From signal to spectrum
+
+Order of the steps: weighting of the direct dimension, zero filling, transform, removal of the receiver delay, phase; then for each
+column the same in the indirect dimension; then baselines (columns before rows).
+
+- **Windows** have the meaning of `LB`, `GB` and `SSB` in Bruker software. Behind a digital filter the signal starts `GRPDLY` points
+  late; the window starts there and is mirrored before it. (For a sine bell this start fits the vendor's spectra, a start at the first
+  stored point does not: residual 0.002 against 0.040 for one HMBC.) `GM` with a positive `LB` leaves the exponential alone; a data set
+  of 1994 that names such settings was in fact processed that way.
+- **Receiver delay:** the spectrum is turned by `-360° · GRPDLY · position`, position 0 at the high-ppm edge. This is what TopSpin does,
+  including the fraction of a point, so `PHC0` and `PHC1` can be used as they are. The points before the start stay in the signal; they
+  are the other half of the filter response.
+- **First point:** halved, except behind a digital filter and where the first point was taken half a step late (`PHC1` near ±180).
+- **Phase:** `phase0 + phase1 · (position - pivot)`, sign as in Bruker software.
+- **Linear prediction** (indirect dimension only, on request: `DimRecipe::predict`) after Burg, with a third as many coefficients as points, at most 32. The vendors'
+  standard settings use it for nearly every 2D spectrum; without it, own spectra look coarser than those people know.
+
+### Encodings of the indirect dimension
+
+`r1`, `r2` are two consecutive rows after the transform of the direct dimension.
+
+| Encoding | Bruker `FnMODE` | Cosine part | Sine part | Direction |
+|---|---|---|---|---|
+| QF | 1 | row, complex | – | mirrored: negative frequencies at high ppm |
+| QSEQ | 2 | row, signs `+ + - -` | – | real transform, frequency 0 at the high-ppm edge |
+| TPPI | 3 | row | – | real transform, frequency 0 at the high-ppm edge |
+| States | 4 | `r1` | `r2` | positive frequencies at high ppm |
+| States-TPPI | 5 | `±r1` | `±r2` | as States; sign changes with each pair |
+| Echo/antiecho | 6 | `i (r1 + r2)` | `r2 - r1` | as States |
+
+The sequential points of old instruments (`AQ_mod qseq`) in the direct dimension are treated like QSEQ.
+
+## Checks
+
+**Step by step** against nmrglue 0.12 and NumPy (`tests/judge/steps.py`): raw values, zero filling, transform, exponential, Gauss, sine and
+squared sine windows, first point, phase, delay, and the complete 2D chain for QF, TPPI, States-TPPI, echo/antiecho and sequential
+acquisition. Largest relative deviation 6e-14.
+
+**Against the spectrum of the vendor** in the same data set (`tests/judge/vendor.py`, vendor's settings; `tests/vendor.rs` with automatic phase
+and baseline). The residual is the norm of the difference relative to the norm of the vendor's spectrum after a common factor. "Position"
+is the largest deviation of the ten (2D) or twenty (1D) strongest lines, in *measured* points, F1 then F2.
+
+| Laboratory, instrument | Experiment | Encoding | Residual | Position |
+|---|---|---|---|---|
+| Tucumán, 300 MHz | 1H; 13C; DEPT-135 | – | 0.002; 0.000; 0.000 | 0.00 |
+| | HSQC | echo/antiecho | 0.009 | 0.00 0.00 |
+| | HMBC | QF | 0.10 | 0.07 0.04 |
+| | COSY (symmetrised by the vendor) | QF | 0.61 | 0.81 0.41 |
+| Tucumán, 400 MHz | 1H; 13C | – | 0.000; 0.000 | 0.00 |
+| | edited HSQC | echo/antiecho | 0.05 | 0.01 0.01 |
+| | HMBC; COSY | QF | 0.12; 0.04 | 0.11 0.26 |
+| | NOESY | TPPI | 0.015 | 0.00 0.00 |
+| Leipzig, DRX | 1H; 13C | – | 0.05; 0.001 | 0.14; 0.00 |
+| | NOESY | States-TPPI | 0.05 | 0.01 0.06 |
+| | HSQC; HMQC (15N) | echo/antiecho | 0.15; 0.05 | 0.01 0.11 |
+| Duisburg-Essen, 500 MHz | 13C; DEPT-135; DEPT-90 | – | 0.002 | 0.00 |
+| | HMQC; HMBC | QF | 0.006; 0.002 | 0.00 0.01 |
+| | COSY (100 coefficients in the vendor's prediction) | QF | 0.30 | 0.41 0.10 |
+| Bonn, AMX 500 (1994) | 1H; 13C | sequential | 0.10; 0.001 | 0.07; 0.00 |
+| | HMQC | TPPI, sequential | 0.35 | 0.32 0.09 |
+| | HMBC | QF, sequential | 0.78 | 0.66 0.10 |
+| Kiel, 400 MHz | COSY (baselines subtracted by the vendor) | QF | 0.28 | 0.00 0.02 |
+
+Where the vendor's software did nothing but transform, residuals are zero within the rounding of its integers. Larger ones have a named
+cause: baselines (`abs`, `abs1`), symmetrisation, another prediction, another table value for the delay (DRX). For the AMX data the window
+settings that belong to the spectra are not certain; two DEPT spectra (residual 0.8 and 1.0) and the 13C spectrum of
+`bruker-spirocyclobutane` (0.99) do not match the parameters stored beside them and prove nothing.
+
+**Automatic phase.** Deviation from the vendor's phase at the strongest five lines, 29 phase-sensitive spectra whose stored phase belongs to
+the spectrum: within 5° at all five lines for 22. The others:
+
+| Spectrum | Largest deviation | Remark |
+|---|---|---|
+| 1H spirocyclobutane; 13C isoflavone | 8.5°; 5.6° | one line each |
+| 13C, HMQC of 1994 | 10.4°; 6.8° | phased by hand then |
+| NOESY 400 MHz | 6.9° | |
+| HSQC, HMQC Leipzig | 15.7°; 6.7° | five and three lines in all; phased by hand with `PHC1` 0 |
+
+An HMBC with echo/antiecho has no common phase in the direct dimension (long-range couplings turn each line differently); use the
+magnitude there.
+
+**Baseline.** Mean of the signal-free regions after correction, in standard deviations of the noise (`tests/judge/flat.py`, 24 spectra,
+fifth-order polynomial): below 0.1 for all 13C and DEPT spectra, below 0.5 for 1H except two (0.51 and 0.64). The outermost 3 % on each side, bent by the receiver filter, are not corrected.
+
+**HMBC evaluated by hand.** Of the example `porella-07` a list of 40 correlations exists that was made by eye. At the crossings of its 14
+carbons and 12 protons:
+
+| Matrix | Listed correlations proposed | Further proposals | of these with a warning | Other maxima, not proposed |
+|---|---|---|---|---|
+| own, without prediction | 40 of 40 | 35 | 16 | 203 |
+| own, predicted to 256 rows | 40 of 40 | 49 | 22 | 999 |
+| vendor | 40 of 40 | 42 | 17 | 443 |
+
+Among the further ones are six of the proton at 2.66 ppm, which the list gives only for its partner at 2.85, and weak ones that are
+probably real.
+Both satellites that coincide with other methyl signals (0.87/19.7 and 1.07/14.6) carry the warning; none of the 40 does as its only
+reading. The splittings come out as 128 and 119 to 131 Hz, and as 201 to 209 Hz for the furan CH beside oxygen.
+The rules were developed on this example; how they do elsewhere is not measured yet.
+
+**Multiplets.** Sixteen synthetic patterns from `s` to `ddt`, with and without roof effect, give the right pattern and couplings within 0.3 Hz.
+On 1H spectra of three laboratories separate signals are read correctly (ibuprofen: q 7.16, d 7.18, sept 6.75, d 7.17, d 6.61 Hz) and
+AA'BB' systems stay `m` with the reason. No independent list of couplings was available for a count.
+
+## Methods worth knowing
+
+- **Phase:** for each line the sum of the absolute real part around it is smallest in pure absorption, whatever its sign. This needs no
+  positive spectrum, so DEPT and edited HSQC need no special case. Every line has the same vote; a solvent line does not decide. The mean
+  of both ends is taken as local zero, otherwise a raised baseline shifts the answer by up to 10°. In the indirect dimension the
+  phase is known up to small deviations (0/0, 90/-180, ...). The sign is decided last and says on what grounds (`SignBasis`).
+- **Noise:** median deviation in the quietest pieces. In 2D also per row and column; a peak that does not stand out from its own column is
+  marked as a streak of t1 noise.
+- **Guided cross-peaks:** a maximum belongs to the nearest crossing within 0.6 of a measured point (F1) or about a line width (F2) plus the
+  extent of the multiplet. Other crossings within reach are listed, not decided.
+- **Satellites:** two lines of similar height, symmetrical around a proton at its own carbon, with a splitting usual for the shift of the
+  carbon. Every line of a multiplet needs its own partner on the other side; a line without one is taken for something real. Without the pairs from the HSQC many real correlations get the warning as well; pass them.
+- **Multiplets:** candidates from the distances between lines, then a fit of the curve. Named only if less than 10 % of the curve is left over,
+  every line is explained and no other pattern of the same complexity does as well.
+
+## Speed
+
+Criterion, `cargo bench -p spectro-dsp`, Apple M2 (loaded machine):
+
+| | Time | Goal |
+|---|---|---|
+| 1D, 64k points: transform, phase, baseline | 4 ms | 20 ms |
+| 1D, automatic phase | 60 ms | – |
+| 2D, 2048 × 2048 from 512 × 2048 points: magnitude; phase-sensitive; the same with prediction; with baselines | 14; 18; 45; 173 ms | 300 ms |
+| 2D, 2048 × 2048: phases turned without a new transform | 7 ms | – |
+| Contours, 2048 × 2048, 2 × 12 levels from 6 σ; from 3 σ (187 000 points) | 2; 6 ms | 150 ms |
+| Cross-peaks at 15 × 15 crossings | 6 ms | – |
+
+## Not covered
+
+- Non-uniform sampling: refused, not reconstructed.
+- States and QSEQ in the indirect dimension are checked with synthetic data (States) or not at all (QSEQ); no public data set with a
+  processed spectrum was found.
+- One-bond satellites of cyclopropanes (160 Hz below 55 ppm) are not recognised.
+- Second-order multiplets are recognised as such only by not fitting.
+- Shoulders without a maximum of their own are not found in 1D spectra.
+- Data of other vendors: the transform relies on the conventions of `spectro-io`; no own spectrum has been compared yet.

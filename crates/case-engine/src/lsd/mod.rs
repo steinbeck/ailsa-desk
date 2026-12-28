@@ -4,6 +4,9 @@
 
 mod input;
 mod output;
+mod run;
 
-pub use input::{Input, Line, write};
+pub use crate::engine::{Input, Line};
+pub use input::write;
 pub use output::{Report, read_report, read_solutions};
+pub use run::Lsd;

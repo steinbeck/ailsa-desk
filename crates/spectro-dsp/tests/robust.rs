@@ -13,20 +13,18 @@ use spectro_io::{Axis, Block, Dataset, Domain, Encoding2D, Experiment, Unit};
 
 fn axis(size: usize, domain: Domain, encoding: Option<Encoding2D>, delay: Option<f64>, known: bool) -> Axis {
     let time = domain == Domain::Time;
-    Axis {
-        size,
-        domain,
-        unit: if time { Unit::Seconds } else { Unit::Ppm },
-        first: if time { 0.0 } else { 10.0 },
-        step: if time { 0.001 } else { -0.01 },
-        nucleus: known.then(|| "1H".into()),
-        reference_mhz: known.then_some(300.0),
-        width_hz: known.then_some(1000.0),
-        centre_ppm: known.then_some(5.0),
-        group_delay: delay,
-        encoding,
-        sampling: None,
-    }
+    let mut axis = if time {
+        Axis::new(size, domain, Unit::Seconds, 0.0, 0.001)
+    } else {
+        Axis::new(size, domain, Unit::Ppm, 10.0, -0.01)
+    };
+    axis.nucleus = known.then(|| "1H".into());
+    axis.reference_mhz = known.then_some(300.0);
+    axis.width_hz = known.then_some(1000.0);
+    axis.centre_ppm = known.then_some(5.0);
+    axis.group_delay = delay;
+    axis.encoding = encoding;
+    axis
 }
 
 /// Ordinary numbers with a few that are none.
@@ -78,6 +76,7 @@ fn dim() -> impl Strategy<Value = DimRecipe> {
             magnitude,
             first_point: None,
             points,
+            predict: None,
             reverse,
         })
 }
@@ -95,7 +94,7 @@ fn encoding() -> impl Strategy<Value = Option<Encoding2D>> {
 }
 
 fn dataset(axes: Vec<Axis>, re: Vec<f64>, im: Option<Vec<f64>>) -> Dataset {
-    Dataset { axes, block: Block { re, im }, experiment: Experiment::unknown(), remarks: vec![], x: None }
+    Dataset::new(axes, Block { re, im }, Experiment::unknown())
 }
 
 fn finite(d: &Dataset) -> bool {
@@ -153,11 +152,11 @@ proptest! {
 
     #[test]
     fn raw_2d(rows in 0..12usize, columns in 0..12usize, pool in proptest::collection::vec((value(), value()), 144), quad in any::<bool>(),
-              encoding in encoding(), d1 in dim(), d2 in dim(), baseline in correction()) {
+              encoding in encoding(), d1 in dim(), d2 in dim(), baseline in correction(), predict in proptest::option::of(0..60usize)) {
         let (re, im): (Vec<f64>, Vec<f64>) = pool.into_iter().take(rows * columns).unzip();
         let axes = vec![axis(rows, Domain::Time, encoding, None, true), axis(columns, Domain::Time, None, None, true)];
         let d = dataset(axes, re, quad.then_some(im));
-        let recipe = Recipe { dims: vec![d1, d2], baseline };
+        let recipe = Recipe { dims: vec![DimRecipe { predict, ..d1 }, d2], baseline };
         let _ = resolution::measured(&d);
         if let Ok(s) = process(&d, &recipe) {
             prop_assert!(s.is_consistent());

@@ -14,6 +14,7 @@ const HELP: &str = "ailsa-desk-core: the core of Ailsa-Desk
 
   ailsa-desk-core serve [--data DIR] [--resources DIR] [--reference DIR]
       speak with the interface over stdin and stdout
+  ailsa-desk-core mcp [--data DIR]                       offer the tools of the running app to an MCP client
   ailsa-desk-core --version";
 
 /// Value of `--name` on the command line, or of the environment variable.
@@ -30,17 +31,19 @@ fn program(folder: Option<&PathBuf>, name: &str, variable: &str) -> Option<PathB
         .filter(|p| p.is_file())
 }
 
+fn data(arguments: &[String]) -> PathBuf {
+    option(arguments, "--data", "AILSA_DESK_DATA").unwrap_or_else(|| std::env::temp_dir().join("ailsa-desk"))
+}
+
 fn places(arguments: &[String]) -> Places {
     let resources = option(arguments, "--resources", "AILSA_DESK_RESOURCES");
-    let data =
-        option(arguments, "--data", "AILSA_DESK_DATA").unwrap_or_else(|| std::env::temp_dir().join("ailsa-desk"));
     let chem = std::env::var_os("AILSA_DESK_CHEM_RUNTIME")
         .map(PathBuf::from)
         .or_else(|| resources.as_ref().map(|r| r.join("chem")))
         .and_then(|folder| ChemProgram::in_folder(&folder).ok());
     Places {
         scratch: std::env::temp_dir().join("ailsa-desk-scratch"),
-        data,
+        data: data(arguments),
         lsd: program(resources.as_ref(), "lsd", "AILSA_DESK_LSD"),
         surge: program(resources.as_ref(), "surge", "AILSA_DESK_SURGE"),
         chem,
@@ -86,6 +89,7 @@ fn serve(arguments: &[String]) -> ExitCode {
     if let Some(folder) = option(arguments, "--reference", "AILSA_DESK_REFERENCE") {
         app.lookup.keep_in(&folder);
     }
+    app.keep_saving();
     {
         let out = out.clone();
         std::thread::spawn(move || {
@@ -133,7 +137,7 @@ fn serve(arguments: &[String]) -> ExitCode {
             }
         }
     }
-    app.close();
+    app.finish();
     app.lookup.pause();
     app.chem.stop();
     drop(out);
@@ -146,6 +150,7 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.first().map(String::as_str) {
         Some("serve") => serve(&arguments),
+        Some("mcp") => desk_ai::mcp::bridge(&data(&arguments)),
         Some("--version") => {
             println!("ailsa-desk-core {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS

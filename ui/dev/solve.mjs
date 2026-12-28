@@ -23,7 +23,7 @@ const press = async name => {
   await say();
 };
 const t0 = Date.now();
-await page.goto("http://127.0.0.1:5199/");
+await page.goto(process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/");
 await page.getByRole("button", { name: "Try the example" }).click();
 await page.waitForSelector(".chip");
 await say();

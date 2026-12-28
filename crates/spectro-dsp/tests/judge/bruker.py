@@ -136,7 +136,10 @@ class Bruker:
         if self.two:
             td = int(number(self.proc2s, "TDeff"))
             linear_prediction = self.proc2s.get("ME_mod", "0") != "0"
-            if td and not linear_prediction:
+            if linear_prediction:
+                # LPfc continues the signal to LPBIN points
+                out[0]["predict"] = int(number(self.proc2s, "LPBIN")) or td
+            elif td:
                 out[0]["points"] = td
             if self.mode == "qf":
                 out[0]["magnitude"] = True

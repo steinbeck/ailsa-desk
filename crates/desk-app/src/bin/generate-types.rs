@@ -23,6 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::app::Event::export_all(&config)?;
     desk_app::rpc::Snapshot::export_all(&config)?;
     desk_app::rpc::Step::export_all(&config)?;
+    desk_app::workspace::Known::export_all(&config)?;
     desk_app::candidates::CandidateList::export_all(&config)?;
     desk_app::lookup::LookupStatus::export_all(&config)?;
     desk_app::lookup::Asked::export_all(&config)?;

@@ -41,17 +41,45 @@ pub fn measured(raw: &Dataset) -> Result<Vec<Resolution>> {
                         Some(_) => 0.5,
                     }
             };
-            of(axis, points)
+            // points of width 1/SW per stored value, needed only if the width is not given
+            let share =
+                if i == last { if direct_is_real { 0.5 } else { 1.0 } } else { points / axis.size.max(1) as f64 };
+            of(axis, points, share)
         })
         .collect()
 }
 
-fn of(axis: &Axis, points: f64) -> Result<Resolution> {
-    let width = axis.width_hz.filter(|w| w.is_finite() && *w > 0.0).unwrap_or(1.0 / axis.step.abs().max(1e-12));
+fn of(axis: &Axis, points: f64, share: f64) -> Result<Resolution> {
+    let width = axis.width_hz.filter(|w| w.is_finite() && *w > 0.0).unwrap_or(share / axis.step.abs().max(1e-12));
     if points <= 0.0 {
         return Err(Error::Empty);
     }
     let hz = width / points;
     let ppm = axis.reference_mhz.filter(|f| f.is_finite() && *f > 0.0).map(|f| hz / f);
     Ok(Resolution { points, seconds: 1.0 / hz, hz, ppm })
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use spectro_io::{Block, Experiment, Unit};
+
+    #[test]
+    fn rows_are_counted_as_the_encoding_says() {
+        // the HMBC of an ordinary natural product: 128 signals over 16778.5 Hz at 75.47 MHz, 2048 complex points
+        for (encoding, points, ppm) in
+            [(Encoding2D::Qf, 128.0, 1.737), (Encoding2D::EchoAntiecho, 64.0, 3.474), (Encoding2D::Tppi, 64.0, 3.474)]
+        {
+            let mut f1 = Axis::new(128, Domain::Time, Unit::Seconds, 0.0, 1e-4);
+            (f1.encoding, f1.width_hz, f1.reference_mhz) = (Some(encoding), Some(16778.5), Some(75.4677));
+            let mut f2 = Axis::new(2048, Domain::Time, Unit::Seconds, 0.0, 1.0 / 3001.2);
+            f2.group_delay = Some(68.0);
+            let block = Block::complex(vec![0.0; 128 * 2048], vec![0.0; 128 * 2048]);
+            let found = measured(&Dataset::new(vec![f1, f2], block, Experiment::unknown())).unwrap();
+            assert_eq!(found[0].points, points);
+            assert!((found[0].ppm.unwrap() - ppm).abs() < 1e-3, "{found:?}");
+            assert!((found[1].hz - 3001.2 / 1980.0).abs() < 1e-6 && found[1].ppm.is_none());
+        }
+    }
 }

@@ -4,9 +4,10 @@ import type { Id } from "./Id";
 import type { JobState } from "./JobState";
 import type { Live } from "./Live";
 import type { LookupStatus } from "./LookupStatus";
+import type { Saved } from "./Saved";
 import type { Text } from "./Text";
 
 /**
  * What the interface is told without asking.
  */
-export type Event = { "event": "committed", entry: Entry, undo: Text | null, redo: Text | null, } | { "event": "project_changed" } | { "event": "job", job: number, kind: string, about: Id | null, state: JobState, } | { "event": "live", live: Live, } | { "event": "chem_ready", ready: boolean, } | { "event": "lookup", status: LookupStatus, };
+export type Event = { "event": "committed", entry: Entry, undo: Text | null, redo: Text | null, } | { "event": "project_changed" } | { "event": "job", job: number, kind: string, about: Id | null, state: JobState, } | { "event": "live", live: Live, } | { "event": "chem_ready", ready: boolean, } | { "event": "lookup", status: LookupStatus, } | { "event": "saved", saved: Saved, };
