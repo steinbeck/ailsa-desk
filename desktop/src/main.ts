@@ -66,7 +66,7 @@ function openLog(): void {
   mkdirSync(dirname(log), { recursive: true });
   if ((statSync(log, { throwIfNoEntry: false })?.size ?? 0) > 1 << 20) renameSync(log, `${log}.old`);
   note(
-    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}`,
+    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}, process ${process.pid}`,
   );
 }
 
