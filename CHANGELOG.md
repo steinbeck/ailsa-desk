@@ -9,6 +9,8 @@ readable.
 ### Fixed
 
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- An uncertain automatic phase is said, with a way to the phase tool and a button for "the phase is right". Where the spectrometer's
+  software stored a phase, that one is used instead. An APT is no longer turned upside down by "Automatic".
 
 ## [0.1.0] - not yet released
 

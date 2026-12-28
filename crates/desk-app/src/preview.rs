@@ -2,13 +2,15 @@
 //! `spectrum.process` does, once the person is content.
 
 use crate::app::{App, lock};
+use crate::phase::phase;
 use crate::spectra::{Loaded, from_dsp, to_dsp, usual_recipe};
 use desk_core::exec::Refusal;
 use desk_core::model::{Id, Recipe, Spectrum};
 use desk_core::text;
+use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use spectro_dsp::{Unphased, autophase, window};
+use spectro_dsp::{Unphased, window};
 use spectro_io::{Axis, Block, Dataset, Encoding2D};
 use std::sync::{Arc, Mutex};
 use ts_rs::TS;
@@ -43,6 +45,9 @@ pub struct Suggestion {
     pub traces: Vec<TraceAt>,
     /// The indirect dimension was recorded without telling the sign of frequencies, so only the magnitude makes sense.
     pub magnitude_only: bool,
+    /// Why a person should look at the phase before using it, and where it comes from if not from the lines.
+    pub doubt: Option<Text>,
+    pub note: Option<Text>,
 }
 
 /// Raw data on the bench and their last transform, so that turning a phase does not begin with reading a file.
@@ -242,13 +247,17 @@ fn interferogram(raw: &Dataset, recipe: &spectro_dsp::Recipe, place: f64) -> spe
 pub fn suggest(app: &App, id: &Id, recipe: Option<&Recipe>) -> Result<Suggestion, Refusal> {
     let spectrum = find(app, id)?;
     let (_, raw) = raw_of(app, &spectrum)?;
-    let recipe = match recipe {
-        None => usual_recipe(&raw).map_err(|e| impossible(&spectrum, &e))?.0,
+    let vendor = || app.vendor_of(&spectrum);
+    let (recipe, phased) = match recipe {
+        None => usual_recipe(&raw, &vendor).map_err(|e| impossible(&spectrum, &e))?,
         Some(recipe) => {
             let mut recipe = to_dsp(recipe);
             let unphased = transformed(app, &spectrum, &from_dsp(&recipe))?;
-            autophase::find(&unphased, &recipe).map_err(|e| impossible(&spectrum, &e))?.apply(&mut recipe);
-            recipe
+            let phased = phase(&unphased, &mut recipe, &vendor);
+            if let Some(e) = &phased.failure {
+                return Err(impossible(&spectrum, e));
+            }
+            (recipe, phased)
         }
     };
     let unphased = transformed(app, &spectrum, &from_dsp(&recipe))?;
@@ -277,5 +286,5 @@ pub fn suggest(app: &App, id: &Id, recipe: Option<&Recipe>) -> Result<Suggestion
     for (d, a) in recipe.dims.iter_mut().zip(axes) {
         d.size = a.size;
     }
-    Ok(Suggestion { recipe, pivots, traces, magnitude_only })
+    Ok(Suggestion { recipe, pivots, traces, magnitude_only, doubt: phased.doubt, note: phased.note })
 }

@@ -102,6 +102,9 @@ pub fn overview(state: &State) -> String {
             let _ = write!(out, ", non-uniformly sampled");
         }
         let _ = writeln!(out, ", version {part}{raw}, {peaks} peaks");
+        if let Some(doubt) = s.versions.get(s.shown as usize).and_then(|v| v.doubt.as_ref()) {
+            let _ = writeln!(out, "    {}", doubt.en);
+        }
     }
     let links = |status: LinkStatus| state.all::<Link>().filter(|l| l.status == status).count();
     let _ = writeln!(

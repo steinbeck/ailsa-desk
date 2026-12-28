@@ -117,6 +117,9 @@ export const spectraTexts = define({
   "process.size": { en: "Points", de: "Punkte" },
   "process.measured": { en: "{n} points were measured.", de: "Gemessen wurden {n} Punkte." },
   "process.phase": { en: "Phase", de: "Phase" },
+  "process.phaseLook": { en: "Look at the phase", de: "Phase ansehen" },
+  "process.phaseKeep": { en: "The phase is right", de: "Die Phase stimmt" },
+  "process.phaseSeen": { en: "looked at the phase and kept it", de: "Phase angesehen und beibehalten" },
   "process.auto": { en: "Automatic", de: "Automatisch" },
   "process.dial": {
     en: "Drag sideways to turn; with Ctrl or Cmd ten times finer",
