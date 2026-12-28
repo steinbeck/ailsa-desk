@@ -266,25 +266,28 @@ impl Guard {
         })
     }
 
-    /// Refuses changes of an AI to what a person decided.
-    pub(crate) fn respects_people(journal: &Journal, actor: &Actor, changes: &[Change]) -> Result<(), Refusal> {
+    /// Refuses changes of an AI to what a person decided, and names the step of that decision.
+    pub(crate) fn respects_people(journal: &Journal, actor: &Actor, changes: &[Change]) -> Result<(), (u64, Refusal)> {
         if !matches!(actor, Actor::Ai { .. }) {
             return Ok(());
         }
         let void = void(journal);
         let Some(entry) = changes.iter().find_map(|c| decided_by_person(journal, &void, c)) else { return Ok(()) };
-        Err(Refusal {
-            code: "human_decision".into(),
-            text: Text::new(
-                format!(
-                    "The user decided this (step {}: {}). It is only changed if the user agrees.",
-                    entry.step, entry.text.en
+        Err((
+            entry.step,
+            Refusal {
+                code: "human_decision".into(),
+                text: Text::new(
+                    format!(
+                        "The user decided this (step {}: {}). It is only changed if the user agrees.",
+                        entry.step, entry.text.en
+                    ),
+                    format!(
+                        "Das hat ein Mensch entschieden (Schritt {}: {}). Es wird nur mit Zustimmung geändert.",
+                        entry.step, entry.text.de
+                    ),
                 ),
-                format!(
-                    "Das hat ein Mensch entschieden (Schritt {}: {}). Es wird nur mit Zustimmung geändert.",
-                    entry.step, entry.text.de
-                ),
-            ),
-        })
+            },
+        ))
     }
 }

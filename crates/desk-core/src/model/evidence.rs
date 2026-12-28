@@ -60,6 +60,27 @@ pub enum AiState {
 pub struct Wish {
     pub command: Command,
     pub text: Text,
+    /// What would change, in words a person can answer; the most important first.
+    #[serde(default)]
+    pub changes: Vec<Altered>,
+    /// How many further changes there are.
+    #[serde(default)]
+    pub more: u32,
+    /// Why the AI wants it.
+    #[serde(default)]
+    pub why: Option<String>,
+    /// The step in which the person decided it.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub step: Option<u64>,
+}
+
+/// One thing before and after.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct Altered {
+    pub what: Text,
+    pub before: Text,
+    pub after: Text,
 }
 
 /// A wish is over with its run. One for a command that no longer exists must not keep the project from opening.

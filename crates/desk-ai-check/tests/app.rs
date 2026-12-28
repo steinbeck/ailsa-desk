@@ -912,3 +912,60 @@ fn services_are_offered_in_the_order_we_recommend_with_what_they_take() {
     desk.ask("settings.set", json!({ "ai": { "services": { "ollama": { "model": "gemma4:cloud" } } } })).unwrap();
     assert!(goes().contains("passes the data on to its own servers (ollama.com)"), "{}", goes());
 }
+
+fn asks(s: &AiState) -> bool {
+    matches!(s, AiState::Asking { .. })
+}
+
+/// Whoever is asked has to see what would change, why, and what they had decided, in both languages and without ids.
+#[test]
+fn the_question_says_what_would_change_and_why() {
+    let bond = json!({ "links": ["l1"], "status": "used", "why": "The cross-peak is as strong as its neighbours." });
+    let methyl = json!({ "atom": "a1", "hydrogens": [3], "why": "Three protons by the integral." });
+    let service = Service::start(
+        Options::default(),
+        [Reply::Calls(vec![call("links_set", &bond)]), Reply::Calls(vec![call("atoms_set", &methyl)])],
+    );
+    let desk = desk(Some(&service));
+    let mut carbon_with = carbon(17.83);
+    if let Command::AtomsAdd { proton_shifts, .. } = &mut carbon_with {
+        *proton_shifts = vec![0.93];
+    }
+    let proton = desk.human(carbon_with).remove(0);
+    let far = desk.human(carbon(163.11)).remove(0);
+    desk.human(Command::LinksAdd {
+        kind: desk_core::model::LinkKind::Hmbc,
+        a: vec![far],
+        b: vec![proton],
+        status: desk_core::model::LinkStatus::Held,
+        reach: None,
+    });
+    desk.agree("claude_api");
+    let id = desk.start();
+    let wish = |run: AiRun| match run.state {
+        AiState::Asking { wants: Some(wish), .. } => *wish,
+        other => panic!("{other:?}"),
+    };
+    let first = wish(desk.wait(&id, "the first question", asks));
+    assert_eq!(first.changes.len(), 1, "{first:?}");
+    let change = &first.changes[0];
+    assert_eq!((change.what.en.as_str(), change.what.de.as_str()), ("HMBC 163.11 / 0.93", "HMBC 163.11 / 0.93"));
+    assert_eq!((change.before.de.as_str(), change.after.de.as_str()), ("zurückgehalten", "verwendet"));
+    assert_eq!((change.before.en.as_str(), change.after.en.as_str()), ("held back", "used"));
+    assert_eq!(first.why.as_deref(), Some("The cross-peak is as strong as its neighbours."));
+    assert_eq!(first.step, Some(3), "the step in which the person decided it");
+    desk.ask("ai.decide", json!({ "agree": false })).unwrap();
+    let second = wish(desk.wait(
+        &id,
+        "the second question",
+        |s| matches!(s, AiState::Asking { wants: Some(w), .. } if matches!(w.command, Command::AtomsSet { .. })),
+    ));
+    let change = &second.changes[0];
+    assert_eq!((change.what.de.as_str(), change.before.de.as_str()), ("C bei 17.83 ppm", "CH2"));
+    assert_eq!(change.after.de, "CH3");
+    for text in [&change.what, &change.before, &change.after] {
+        assert!(!text.en.contains("a1") && !text.en.contains("C1"), "{text:?}");
+    }
+    desk.ask("ai.decide", json!({ "agree": true })).unwrap();
+    desk.end(&id);
+}

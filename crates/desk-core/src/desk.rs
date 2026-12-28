@@ -19,6 +19,8 @@ pub struct Desk {
     state: State,
     clock: Clock,
     guard: Guard,
+    /// What the last command would have changed that was refused because a person decided it, and in which step.
+    objected: Option<(u64, Vec<Change>)>,
     /// Set if the file was damaged and only the part before was opened.
     damage: Option<String>,
 }
@@ -72,7 +74,7 @@ impl Desk {
         let loaded = store.load()?;
         let (journal, state, mismatch) = Journal::replay(loaded.entries);
         let damage = loaded.damage.or_else(|| mismatch.map(|m| m.to_string()));
-        Ok(Self { store, journal, state, clock, guard: Guard::default(), damage })
+        Ok(Self { store, journal, state, clock, guard: Guard::default(), objected: None, damage })
     }
 
     pub fn state(&self) -> &State {
@@ -90,6 +92,11 @@ impl Desk {
     /// The id the next entity of a kind will get, for things stored beside the journal before the step is committed.
     pub fn next_id(&self, kind: crate::model::Kind) -> Id {
         Transaction::new(&self.state).new_id(kind)
+    }
+
+    /// The changes that were refused last because a person decided otherwise, with the step of that decision.
+    pub fn objected(&self) -> Option<&(u64, Vec<Change>)> {
+        self.objected.as_ref()
     }
 
     /// Which AI has heard of what, and what a person agreed to.
@@ -206,10 +213,11 @@ impl Desk {
         }
         let mut agreed = false;
         if kind == EntryKind::Do
-            && let Err(objection) = Guard::respects_people(&self.journal, actor, &changes)
+            && let Err((step, objection)) = Guard::respects_people(&self.journal, actor, &changes)
         {
             agreed = command.known().is_some_and(|c| self.guard.take_agreement(actor, c));
             if !agreed {
+                self.objected = Some((step, changes));
                 return Err(objection);
             }
         }

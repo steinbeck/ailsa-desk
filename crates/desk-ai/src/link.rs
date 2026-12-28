@@ -574,7 +574,7 @@ impl Link {
         if self.inner().question.is_some() {
             return ToolOutput::error("Another question is still open. Ask one at a time.");
         }
-        self.write(Line::Question { text: text.to_owned() });
+        self.write(Line::Question { text: text.to_owned(), wish: None });
         match self.question(Question { text: text.to_owned(), wants: None }, cancel, alive).await {
             Some(Answer::Words(answer)) => {
                 self.write(Line::Answer { text: answer.clone() });
@@ -590,8 +590,9 @@ impl Link {
             return None;
         }
         let text = wish.text.en.clone();
-        self.write(Line::Question { text: text.clone() });
-        let question = Question { text, wants: Some(Box::new(wish)) };
+        let wish = Box::new(wish);
+        self.write(Line::Question { text: text.clone(), wish: Some(wish.clone()) });
+        let question = Question { text, wants: Some(wish) };
         let Some(Answer::Verdict(verdict)) = self.question(question, cancel, alive).await else { return None };
         self.write(Line::Answer {
             text: match &verdict {

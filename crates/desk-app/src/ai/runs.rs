@@ -316,12 +316,10 @@ impl Tools for Tied {
 
 /// Puts the wish of an AI to change what a person decided to that person.
 fn ask_person() -> AskPerson {
-    Arc::new(|command: &Command, text: &Text, call: &Call| {
-        match call.wish(Wish { command: command.clone(), text: text.clone() }) {
-            Some(Verdict::Agreed) => Answer::Yes,
-            Some(Verdict::Declined(remark)) => Answer::No(remark),
-            None => Answer::Nobody,
-        }
+    Arc::new(|wish: Wish, call: &Call| match call.wish(wish) {
+        Some(Verdict::Agreed) => Answer::Yes,
+        Some(Verdict::Declined(remark)) => Answer::No(remark),
+        None => Answer::Nobody,
     })
 }
 
