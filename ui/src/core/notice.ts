@@ -1,0 +1,22 @@
+/** One line at the top that says what did not work and why. It stays until something else happens or it is dismissed. */
+import { create } from "zustand";
+import { said } from "../i18n";
+import { Refused } from "./client";
+
+export const useNotice = create<{ text: string | null }>(() => ({ text: null }));
+
+/** Runs something the user asked for and shows the reason if the core refuses. */
+export async function attempt<T>(work: Promise<T>): Promise<T | null> {
+  try {
+    const result = await work;
+    useNotice.setState({ text: null });
+    return result;
+  } catch (error) {
+    useNotice.setState({ text: error instanceof Refused ? said(error.text) : String(error) });
+    return null;
+  }
+}
+
+export function dismiss(): void {
+  useNotice.setState({ text: null });
+}

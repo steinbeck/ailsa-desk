@@ -1,0 +1,310 @@
+//! One running app: the open project, its jobs, and what the interface hears about them.
+
+use crate::chem::{Chem, ChemProgram};
+use crate::search::{self, LiveSearch};
+use crate::{measure, propose};
+use desk_core::command::Command;
+use desk_core::desk::{Desk, Receipt};
+use desk_core::exec::Refusal;
+use desk_core::model::{Actor, Id};
+use desk_core::state::State;
+use desk_core::store::{Store, StoreError};
+use desk_core::text;
+use desk_core::text::Text;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use ts_rs::TS;
+
+/// Where the parts of the installed app are. Everything the app writes goes below `data`.
+#[derive(Debug, Clone)]
+pub struct Places {
+    /// Projects not yet saved elsewhere, settings, logs.
+    pub data: PathBuf,
+    /// Scratch space for engine runs.
+    pub scratch: PathBuf,
+    pub lsd: Option<PathBuf>,
+    pub surge: Option<PathBuf>,
+    pub chem: Option<ChemProgram>,
+    /// Archive with the spectra of the tour.
+    pub example: Option<PathBuf>,
+}
+
+/// What the interface is told without asking.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "event", rename_all = "snake_case")]
+pub enum Event {
+    /// A step was committed. The changes are exactly those of the journal entry.
+    Committed {
+        entry: Box<desk_core::journal::Entry>,
+        undo: Option<Text>,
+        redo: Option<Text>,
+    },
+    /// Another project is open, or none.
+    ProjectChanged,
+    Job {
+        job: u64,
+        kind: String,
+        about: Option<Id>,
+        state: JobState,
+    },
+    /// News of the search that follows every change.
+    Live {
+        live: search::Live,
+    },
+    ChemReady {
+        ready: bool,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum JobState {
+    Running { done: u64, total: Option<u64>, text: Option<Text> },
+    Finished,
+    Cancelled,
+    Failed { text: Text },
+}
+
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub struct App {
+    pub places: Places,
+    pub chem: Arc<Chem>,
+    desk: Mutex<Option<Desk>>,
+    /// The latest state, readable without waiting for a command in progress.
+    latest: Mutex<Option<Arc<State>>>,
+    events: Mutex<Sender<Event>>,
+    jobs: Mutex<HashMap<u64, (Option<Id>, case_engine::search::Cancel)>>,
+    next_job: AtomicU64,
+    pub live: LiveSearch,
+    pub(crate) candidates: crate::candidates::Cache,
+    pub(crate) spectra: crate::spectra::SpectrumCache,
+}
+
+fn clock() -> desk_core::desk::Clock {
+    Box::new(|| jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+}
+
+pub fn no_project() -> Refusal {
+    Refusal { code: "no_project".into(), text: text!("No project is open.", "Es ist kein Projekt geöffnet.") }
+}
+
+fn cannot_open(e: &StoreError) -> Refusal {
+    let text = match e {
+        StoreError::NotAProject => {
+            text!("This file is not an Ailsa-Desk project.", "Diese Datei ist kein Ailsa-Desk-Projekt.")
+        }
+        StoreError::TooNew { .. } => text!(
+            "This project was written by a newer version of Ailsa-Desk. Please update the app to open it.",
+            "Dieses Projekt stammt aus einer neueren Fassung von Ailsa-Desk. Bitte zum Öffnen die App aktualisieren."
+        ),
+        StoreError::Damaged(what) => text!(
+            "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
+        ),
+        StoreError::Io(what) => text!(
+            "The project file cannot be opened ({}).", "Die Projektdatei lässt sich nicht öffnen ({})."; what
+        ),
+    };
+    Refusal { code: "cannot_open".into(), text }
+}
+
+impl App {
+    pub fn new(places: Places, events: Sender<Event>) -> Arc<Self> {
+        let chem = Arc::new(Chem::new(places.chem.clone()));
+        Arc::new(Self {
+            places,
+            chem,
+            desk: Mutex::new(None),
+            latest: Mutex::new(None),
+            events: Mutex::new(events),
+            jobs: Mutex::default(),
+            next_job: AtomicU64::new(1),
+            live: LiveSearch::default(),
+            candidates: crate::candidates::Cache::default(),
+            spectra: crate::spectra::SpectrumCache::default(),
+        })
+    }
+
+    pub fn tell(&self, event: Event) {
+        // Nobody listening is not an error: the interface may be gone already.
+        let _ = lock(&self.events).send(event);
+    }
+
+    fn install(self: &Arc<Self>, desk: Desk) {
+        self.close();
+        *lock(&self.latest) = Some(Arc::new(desk.state().clone()));
+        *lock(&self.desk) = Some(desk);
+        self.tell(Event::ProjectChanged);
+        self.live.follow(self);
+    }
+
+    /// Starts a project in the app's own folder; it is saved from the first step on.
+    pub fn new_project(self: &Arc<Self>) -> Result<PathBuf, Refusal> {
+        let folder = self.places.data.join("projects");
+        let failed = |e: &dyn std::fmt::Display| Refusal {
+            code: "storage".into(),
+            text: text!("No project could be created: {}.", "Es ließ sich kein Projekt anlegen: {}."; e),
+        };
+        std::fs::create_dir_all(&folder).map_err(|e| failed(&e))?;
+        let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H.%M").to_string();
+        let path = (1..1000)
+            .map(|n| {
+                folder.join(if n == 1 { format!("{stamp}.ailsadesk") } else { format!("{stamp} ({n}).ailsadesk") })
+            })
+            .find(|p| !p.exists())
+            .ok_or_else(|| failed(&"too many projects"))?;
+        let store = Store::create(&path).map_err(|e| failed(&e))?;
+        self.install(Desk::new(store, clock()).map_err(|e| failed(&e))?);
+        Ok(path)
+    }
+
+    pub fn open_project(self: &Arc<Self>, path: &Path) -> Result<(), Refusal> {
+        let store = Store::open(path).map_err(|e| cannot_open(&e))?;
+        let desk = Desk::new(store, clock()).map_err(|e| cannot_open(&e))?;
+        self.install(desk);
+        self.settle_interrupted();
+        Ok(())
+    }
+
+    /// Runs that were going on when the app ended are marked as such.
+    fn settle_interrupted(self: &Arc<Self>) {
+        search::settle_interrupted(self);
+    }
+
+    pub fn save_copy(&self, path: &Path) -> Result<(), Refusal> {
+        self.with_desk(|desk| desk.store().copy_to(path).map_err(Refusal::from))
+    }
+
+    pub fn close(&self) {
+        for (_, (_, cancel)) in lock(&self.jobs).drain() {
+            cancel.cancel();
+        }
+        self.live.stop();
+        self.spectra.clear();
+        *lock(&self.desk) = None;
+        *lock(&self.latest) = None;
+    }
+
+    pub fn with_desk<T>(&self, work: impl FnOnce(&mut Desk) -> Result<T, Refusal>) -> Result<T, Refusal> {
+        work(lock(&self.desk).as_mut().ok_or_else(no_project)?)
+    }
+
+    pub fn state(&self) -> Result<Arc<State>, Refusal> {
+        lock(&self.latest).clone().ok_or_else(no_project)
+    }
+
+    /// Carries out a command for whoever asks and tells the interface what changed.
+    pub fn run(self: &Arc<Self>, actor: &Actor, command: Command, why: Option<String>) -> Result<Receipt, Refusal> {
+        // Before anything is read from disk or started: some commands do their work before they reach the journal.
+        self.with_desk(|desk| desk.admit(actor, &command, why.as_deref()))?;
+        match &command {
+            Command::SearchStart {} => return search::start(self, actor, why),
+            Command::SearchCancel { run } => return search::cancel(self, run),
+            Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
+            Command::PeaksPick { spectrum, min_snr, region } => {
+                return measure::pick(self, actor, why, spectrum, *min_snr, region.as_ref());
+            }
+            Command::PeaksAdd { spectrum, at, snap } => return measure::add(self, actor, why, spectrum, at, *snap),
+            Command::PeaksMove { peak, at } => return measure::move_to(self, actor, why, peak, at),
+            Command::RangesAdd { spectrum, from, to, protons } => {
+                return measure::range_add(self, actor, why, spectrum, (*from, *to), *protons);
+            }
+            Command::RangesDetect { spectrum, min_snr } => {
+                return measure::ranges_detect(self, actor, why, spectrum, *min_snr);
+            }
+            Command::RangesSet { range, from, to, protons, multiplet, atoms } => {
+                return measure::range_set(
+                    self,
+                    actor,
+                    why,
+                    range,
+                    *from,
+                    *to,
+                    *protons,
+                    multiplet.as_ref(),
+                    atoms.as_ref(),
+                );
+            }
+            Command::RangesAnalyse { range } => return measure::range_analyse(self, actor, why, range),
+            Command::SpectrumProcess { spectrum, recipe } => {
+                return measure::process(self, actor, why, spectrum, recipe);
+            }
+            Command::SpectrumAutoPhase { spectrum } => return measure::auto_phase(self, actor, why, spectrum),
+            Command::SpectrumShowVersion { spectrum, part } => {
+                return measure::show_version(self, actor, why, spectrum, part);
+            }
+            Command::SpectrumReference { spectrum, dimension, from, to, linked } => {
+                return measure::reference(self, actor, why, spectrum, *dimension, (*from, *to), *linked);
+            }
+            Command::AtomsPropose {} => return propose::atoms(self, actor, why),
+            Command::LinksPropose { spectrum, tolerance_indirect, tolerance_proton } => {
+                return propose::links(self, actor, why, spectrum, *tolerance_indirect, *tolerance_proton);
+            }
+            _ => {}
+        }
+        self.change(|desk| desk.run(actor, command, why))
+    }
+
+    /// Any change of the project goes through here, so that nobody is left with an old picture.
+    pub fn change(
+        self: &Arc<Self>,
+        work: impl FnOnce(&mut Desk) -> Result<Receipt, Refusal>,
+    ) -> Result<Receipt, Refusal> {
+        let receipt = self.with_desk(|desk| {
+            let receipt = work(desk)?;
+            if let Some(entry) = receipt.step.and_then(|s| desk.journal().entry(s)) {
+                *lock(&self.latest) = Some(Arc::new(desk.state().clone()));
+                self.tell(Event::Committed {
+                    entry: Box::new(entry.clone()),
+                    undo: desk.journal().next_undo().map(|e| e.text.clone()),
+                    redo: desk.journal().next_redo().map(|e| e.text.clone()),
+                });
+            }
+            Ok(receipt)
+        })?;
+        if receipt.step.is_some() {
+            self.live.follow(self);
+        }
+        Ok(receipt)
+    }
+
+    /// Registers a job; the returned flag stops it.
+    pub fn begin_job(&self, kind: &str, about: Option<Id>) -> (u64, case_engine::search::Cancel) {
+        let job = self.next_job.fetch_add(1, Ordering::Relaxed);
+        let cancel = case_engine::search::Cancel::default();
+        lock(&self.jobs).insert(job, (about.clone(), cancel.clone()));
+        self.tell(Event::Job {
+            job,
+            kind: kind.to_owned(),
+            about,
+            state: JobState::Running { done: 0, total: None, text: None },
+        });
+        (job, cancel)
+    }
+
+    pub fn end_job(&self, job: u64, kind: &str, about: Option<Id>, state: JobState) {
+        lock(&self.jobs).remove(&job);
+        self.tell(Event::Job { job, kind: kind.to_owned(), about, state });
+    }
+
+    pub fn cancel_job(&self, job: u64) {
+        if let Some((_, cancel)) = lock(&self.jobs).get(&job) {
+            cancel.cancel();
+        }
+    }
+
+    /// Stops all jobs that work on an entity.
+    pub fn cancel_about(&self, id: &Id) {
+        for (about, cancel) in lock(&self.jobs).values() {
+            if about.as_ref() == Some(id) {
+                cancel.cancel();
+            }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+; C8H14O without any correlation: one sp2 carbon and one sp2 oxygen, two CH, three CH2, two CH3. Compared with Surge.
+MULT 1 C 2 0
+MULT 2 C 3 1
+MULT 3 C 3 1
+MULT 4 C 3 2
+MULT 5 C 3 2
+MULT 6 C 3 2
+MULT 7 C 3 3
+MULT 8 C 3 3
+MULT 9 O 2 0

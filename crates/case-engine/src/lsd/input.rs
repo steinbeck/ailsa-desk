@@ -1,0 +1,316 @@
+//! Writing LSD input files.
+
+use crate::problem::{Assignment, AtomSet, Count, FragmentSpec, LinkKind, LinkSpec, Problem};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Limits of LSD 3.5.3. The manual says 20 lists; the program takes 19 (`docs/dev/lsd-behaviour.md`).
+const MOST_LINKS: usize = 100;
+const MOST_LISTS: usize = 19;
+const MOST_IN_SET: usize = 4;
+
+/// One line of the input and what it came from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Line {
+    pub text: String,
+    /// Id of a link, bond, rule or fragment; `atom:3` for atom 3 of the problem; empty for settings.
+    pub from: String,
+}
+
+/// Everything LSD needs for one combination.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Input {
+    pub lines: Vec<Line>,
+    /// Further files in the same folder: ring and fragment definitions.
+    pub files: BTreeMap<String, String>,
+    /// Ids of what LSD received in a weaker form or not at all; the finished structures are checked for them.
+    pub weakened: Vec<String>,
+}
+
+impl Input {
+    pub fn text(&self) -> String {
+        let mut text = String::new();
+        for line in &self.lines {
+            text.push_str(&line.text);
+            text.push('\n');
+        }
+        text
+    }
+}
+
+struct Writer<'a> {
+    problem: &'a Problem,
+    hydrogens: &'a [u8],
+    lines: Vec<Line>,
+    files: BTreeMap<String, String>,
+    weakened: Vec<String>,
+    lists: Vec<(String, usize)>,
+}
+
+/// Writes the input for one combination of the open alternatives.
+pub fn write(problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Input {
+    let mut w = Writer {
+        problem,
+        hydrogens: &assignment.hydrogens,
+        lines: Vec::new(),
+        files: BTreeMap::new(),
+        weakened: Vec::new(),
+        lists: Vec::new(),
+    };
+    w.say("; written by Ailsa-Desk", "");
+    for (i, atom) in problem.atoms.iter().enumerate() {
+        let symbol = format!("{}{}", atom.element, atom.valence.map(|v| v.to_string()).unwrap_or_default());
+        let charge = if atom.charge == 0 { String::new() } else { format!(" {}", atom.charge) };
+        let shift = atom.shift.map(|s| format!(" {s:.2}")).unwrap_or_default();
+        w.say(
+            &format!(
+                "MULT {} {symbol} {} {}{charge} ; {}{shift}",
+                i + 1,
+                assignment.hybrid.get(i).copied().unwrap_or(3),
+                assignment.hydrogens.get(i).copied().unwrap_or(0),
+                clean(&atom.label),
+            ),
+            &format!("atom:{i}"),
+        );
+    }
+    // Every assignment of the signals is kept: the comparison with the shifts needs them, and so do the checks.
+    w.say("DUPL 1", "");
+    w.say(&format!("MAXS {max_solutions}"), "");
+    if !problem.bredt {
+        w.say("BRUL 0", "");
+    }
+    for i in 0..problem.atoms.len() {
+        if w.carries(i) {
+            w.say(&format!("HSQC {} {}", i + 1, i + 1), &format!("atom:{i}"));
+        }
+    }
+    w.links();
+    for bond in &problem.bonds {
+        w.say(&format!("BOND {} {}", bond.a + 1, bond.b + 1), &bond.id);
+    }
+    w.rules();
+    w.filters();
+    for line in problem.extra_lsd.lines().filter(|l| !l.trim().is_empty()) {
+        w.say(line.trim_end(), "extra");
+    }
+    w.say("EXIT", "");
+    Input { lines: w.lines, files: w.files, weakened: w.weakened }
+}
+
+/// Comments must not contain characters LSD or outlsd react to.
+fn clean(text: &str) -> String {
+    text.chars().map(|c| if c.is_ascii_graphic() && !matches!(c, '#' | ';' | '"') { c } else { '_' }).collect()
+}
+
+impl Writer<'_> {
+    fn say(&mut self, text: &str, from: &str) {
+        self.lines.push(Line { text: text.to_owned(), from: from.to_owned() });
+    }
+
+    fn carries(&self, atom: usize) -> bool {
+        self.hydrogens.get(atom).is_some_and(|h| *h > 0)
+    }
+
+    fn whole_class(&self, side: &[usize]) -> bool {
+        let class = side.first().and_then(|i| self.problem.atoms.get(*i)).and_then(|a| a.class);
+        class.is_some() && self.problem.atoms.iter().enumerate().all(|(i, a)| (a.class == class) == side.contains(&i))
+    }
+
+    /// Lines for one link, or `None` if LSD has no words for it.
+    fn link(&self, link: &LinkSpec) -> Option<Vec<String>> {
+        let command = match link.kind {
+            LinkKind::OneBond => return Some(Vec::new()), // follows from MULT and HSQC
+            LinkKind::Hmbc => "HMBC",
+            LinkKind::Cosy => "COSY",
+        };
+        let a: Vec<usize> =
+            link.a.iter().copied().filter(|i| link.kind != LinkKind::Cosy || self.carries(*i)).collect();
+        let b: Vec<usize> = link.b.iter().copied().filter(|i| self.carries(*i)).collect();
+        let reach = link.reach.map(|(from, to)| format!(" {from} {to}")).unwrap_or_default();
+        let set = |side: &[usize]| match side {
+            [one] => (one + 1).to_string(),
+            many => format!("({})", many.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(" ")),
+        };
+        let fits = |side: &[usize]| !side.is_empty() && side.len() <= MOST_IN_SET;
+        if b.len() == 1 && fits(&a) {
+            return Some(vec![format!("{command} {} {}{reach}", set(&a), b[0] + 1)]);
+        }
+        // The second place takes one proton only. For COSY the two sides can be exchanged.
+        if link.kind == LinkKind::Cosy && a.len() == 1 && fits(&b) {
+            return Some(vec![format!("{command} {} {}{reach}", set(&b), a[0] + 1)]);
+        }
+        // Protons equivalent by symmetry: what holds for one holds for each, with a partner of its own.
+        if self.whole_class(&link.b) && fits(&a) && (link.a.len() == 1 || self.whole_class(&link.a)) {
+            let lines = b.iter().map(|b| {
+                let others: Vec<usize> = a.iter().copied().filter(|a| a != b).collect();
+                (!others.is_empty()).then(|| format!("{command} {} {}{reach}", set(&others), b + 1))
+            });
+            return lines.collect();
+        }
+        None
+    }
+
+    fn links(&mut self) {
+        let used: Vec<&LinkSpec> = self.problem.links.iter().filter(|l| l.used).collect();
+        let mut written = 0;
+        let mut longest = 0;
+        let mut exceptions = u32::from(self.problem.long_range);
+        if exceptions > 0 {
+            longest = self.problem.long_range_reach.max(4);
+        }
+        for link in used {
+            let lines = self.link(link);
+            match lines {
+                Some(lines) if written + lines.len() <= MOST_LINKS => {
+                    written += lines.len();
+                    if let Some((_, to)) = link.reach.filter(|(_, to)| *to > link.kind.usual_reach().1) {
+                        // Without ELIM a reach beyond the usual one is cut without a message, and each link beyond it
+                        // uses up one exception. ELIM counts bonds as in an HMBC correlation, COSY gets one more.
+                        exceptions += u32::try_from(lines.len()).unwrap_or(1);
+                        longest = longest.max(if link.kind == LinkKind::Cosy { to.saturating_sub(1) } else { to });
+                        // LSD may spend the exception on another link.
+                        self.weakened.push(link.id.clone());
+                    }
+                    for line in lines {
+                        self.say(&line, &link.id);
+                    }
+                }
+                _ => {
+                    self.say(
+                        &format!("; {} cannot be expressed here and is checked afterwards", clean(&link.id)),
+                        &link.id,
+                    );
+                    self.weakened.push(link.id.clone());
+                }
+            }
+        }
+        if exceptions > 0 {
+            self.say(&format!("ELIM {exceptions} {longest}"), "");
+        }
+    }
+
+    /// Number of a list with this definition (`ELEM * O`), creating it if necessary.
+    fn list(&mut self, definition: &str, from: &str) -> Option<usize> {
+        if let Some((_, n)) = self.lists.iter().find(|(d, _)| d == definition) {
+            return Some(*n);
+        }
+        if self.lists.len() >= MOST_LISTS {
+            return None;
+        }
+        let n = self.lists.len() + 1;
+        self.lists.push((definition.to_owned(), n));
+        self.say(&definition.replace('*', &format!("L{n}")), from);
+        Some(n)
+    }
+
+    fn rules(&mut self) {
+        for rule in &self.problem.rules {
+            let numbers = |list: &[usize]| list.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(" ");
+            let of = match &rule.of {
+                AtomSet::Atoms(list) => format!("LIST * {}", numbers(list)),
+                AtomSet::Element(e) => format!("ELEM * {e}"),
+                AtomSet::Hybrid(1) => "SP   *".into(),
+                AtomSet::Hybrid(h) => format!("SP{h}  *"),
+                AtomSet::CarbonWithHydrogens(0) => "QUAT *".into(),
+                AtomSet::CarbonWithHydrogens(1) => "CH   *".into(),
+                AtomSet::CarbonWithHydrogens(n) => format!("CH{n}  *"),
+            };
+            // An element symbol covers only atoms of usual valence; name the atoms instead.
+            let of = match &rule.of {
+                AtomSet::Element(e) if self.problem.atoms.iter().any(|a| a.element == *e && a.valence.is_some()) => {
+                    let all: Vec<usize> =
+                        (0..self.problem.atoms.len()).filter(|i| self.problem.atoms[*i].element == *e).collect();
+                    format!("LIST * {}", numbers(&all))
+                }
+                _ => of,
+            };
+            let (n, sign) = match (rule.count, rule.n) {
+                (Count::AtLeast, 0) => continue,
+                (Count::AtLeast, n) => (n, " +"),
+                (Count::AtMost, n) => (n, " -"),
+                // A plain 0 means "all" to LSD.
+                (Count::Exactly, 0) => (0, " -"),
+                (Count::Exactly, n) => (n, ""),
+            };
+            let target = self.list(&of, &rule.id);
+            for atom in &rule.atoms {
+                match target {
+                    Some(l) => self.say(&format!("PROP {} {n} L{l}{sign}", atom + 1), &rule.id),
+                    None => self.weakened.push(rule.id.clone()),
+                }
+            }
+        }
+    }
+
+    fn filters(&mut self) {
+        let mut terms = Vec::new();
+        let mut number = 1;
+        for size in &self.problem.forbidden_rings {
+            let name = format!("ring{size}");
+            self.files.insert(name.clone(), ring_file(*size));
+            self.say(&format!("DEFF F{number} \"{name}\""), "");
+            terms.push(format!("NOT F{number}"));
+            number += 1;
+        }
+        for fragment in &self.problem.fragments {
+            // LSD knows neither bond orders nor resonance in a fragment. For a required fragment that is a weaker
+            // statement and fine; for a forbidden one it would forbid too much.
+            let orders = fragment.bonds.iter().any(|b| b.2 != 0);
+            // A single sub-atom matches every structure, whatever its element.
+            let single = fragment.bonds.is_empty();
+            if orders || single {
+                self.weakened.push(fragment.id.clone());
+                if !fragment.required || single {
+                    self.say(&format!("; {} is checked afterwards", clean(&fragment.id)), &fragment.id);
+                    continue;
+                }
+            }
+            let name = format!("fragment_{}", clean(&fragment.id));
+            self.files.insert(name.clone(), fragment_file(fragment));
+            self.say(&format!("DEFF F{number} \"{name}\""), &fragment.id);
+            terms.push(format!("{}F{number}", if fragment.required { "" } else { "NOT " }));
+            number += 1;
+        }
+        if !terms.is_empty() {
+            self.say(&format!("FEXP \"{}\"", terms.join(" AND ")), "");
+        }
+    }
+}
+
+fn ring_file(size: u8) -> String {
+    let mut text = format!("; a ring of {size} atoms\n");
+    for i in 1..=size {
+        text.push_str(&format!("SSTR S{i} A (1 2 3) (0 1 2)\n"));
+    }
+    for i in 1..=size {
+        text.push_str(&format!("LINK S{i} S{}\n", i % size + 1));
+    }
+    text
+}
+
+fn fragment_file(fragment: &FragmentSpec) -> String {
+    let set = |values: &[u8], all: &str| match values {
+        [] => all.to_owned(),
+        [one] => one.to_string(),
+        many => format!("({})", many.iter().map(u8::to_string).collect::<Vec<_>>().join(" ")),
+    };
+    let mut text = String::new();
+    for (i, atom) in fragment.atoms.iter().enumerate() {
+        text.push_str(&format!(
+            "SSTR S{} {} {} {}\n",
+            i + 1,
+            atom.element.as_deref().unwrap_or("A"),
+            set(&atom.hybrid, "(1 2 3)"),
+            set(&atom.hydrogens, "(0 1 2 3)")
+        ));
+    }
+    for (a, b, _) in &fragment.bonds {
+        text.push_str(&format!("LINK S{} S{}\n", a + 1, b + 1));
+    }
+    for (i, atom) in fragment.atoms.iter().enumerate() {
+        if let Some(is) = atom.is {
+            text.push_str(&format!("ASGN S{} {}\n", i + 1, is + 1));
+        }
+    }
+    text
+}

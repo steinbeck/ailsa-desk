@@ -1,0 +1,430 @@
+//! What is asked of an engine.
+//!
+//! Atoms are addressed by their position in [`Problem::atoms`]; engines that number from 1 add one.
+
+use crate::formula::valence;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Problem {
+    pub atoms: Vec<AtomSpec>,
+    /// Hydrogens of the molecular formula; `None` if the formula is not known.
+    pub hydrogens: Option<u32>,
+    pub links: Vec<LinkSpec>,
+    pub bonds: Vec<BondSpec>,
+    pub rules: Vec<RuleSpec>,
+    pub fragments: Vec<FragmentSpec>,
+    /// Ring sizes no structure may contain.
+    pub forbidden_rings: Vec<u8>,
+    /// Refuse double bonds at bridgeheads.
+    pub bredt: bool,
+    /// How many links without a reach of their own may be longer than usual.
+    pub long_range: u8,
+    /// How long those may be, in bonds between the coupled nuclei.
+    pub long_range_reach: u8,
+    /// Lines for the LSD input, unchanged.
+    pub extra_lsd: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AtomSpec {
+    pub element: String,
+    /// For comments and messages: `C7`.
+    pub label: String,
+    pub shift: Option<f64>,
+    /// Allowed numbers of attached hydrogens, at least one.
+    pub hydrogens: Vec<u8>,
+    /// Allowed hybridisations as 1 (sp), 2 (sp2), 3 (sp3), at least one.
+    pub hybrid: Vec<u8>,
+    pub charge: i8,
+    /// Deviating valence: 4 or 6 for sulfur, 5 for nitrogen and phosphorus.
+    #[serde(default)]
+    pub valence: Option<u8>,
+    /// Atoms with the same number are equivalent by symmetry.
+    pub class: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkKind {
+    OneBond,
+    Hmbc,
+    Cosy,
+}
+
+impl LinkKind {
+    /// Bonds between the coupled nuclei that count as usual.
+    pub fn usual_reach(self) -> (u8, u8) {
+        match self {
+            Self::OneBond => (1, 1),
+            Self::Hmbc => (2, 3),
+            Self::Cosy => (3, 3),
+        }
+    }
+
+    /// Bonds between the nuclei that are not between the two atoms carrying them.
+    pub fn outside(self) -> u8 {
+        if self == Self::Cosy { 2 } else { 1 }
+    }
+}
+
+/// "One of `a` and a proton on one of `b` are `reach` bonds apart."
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LinkSpec {
+    /// Id in the project, for messages and for the origin of an input line.
+    pub id: String,
+    pub kind: LinkKind,
+    pub a: Vec<usize>,
+    pub b: Vec<usize>,
+    /// Imposed on the structures; otherwise only reported.
+    pub used: bool,
+    /// Deviating reach of this link alone.
+    pub reach: Option<(u8, u8)>,
+}
+
+impl LinkSpec {
+    pub fn effective_reach(&self) -> (u8, u8) {
+        self.reach.unwrap_or_else(|| self.kind.usual_reach())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BondSpec {
+    pub id: String,
+    pub a: usize,
+    pub b: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Count {
+    Exactly,
+    AtLeast,
+    AtMost,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AtomSet {
+    Atoms(Vec<usize>),
+    Element(String),
+    Hybrid(u8),
+    CarbonWithHydrogens(u8),
+}
+
+/// "Each of `atoms` has exactly / at least / at most `n` neighbours among `of`."
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleSpec {
+    pub id: String,
+    pub atoms: Vec<usize>,
+    pub count: Count,
+    pub n: u8,
+    pub of: AtomSet,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FragmentSpec {
+    pub id: String,
+    pub name: String,
+    /// `true`: every structure must contain it; `false`: none may.
+    pub required: bool,
+    pub atoms: Vec<FragmentAtom>,
+    /// Pairs of atom positions with the bond order, 0 for any.
+    pub bonds: Vec<(usize, usize, u8)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FragmentAtom {
+    /// `None`: any element.
+    pub element: Option<String>,
+    /// Empty: any.
+    pub hybrid: Vec<u8>,
+    /// Empty: any.
+    pub hydrogens: Vec<u8>,
+    pub is: Option<usize>,
+}
+
+/// One decision for every open question: hydrogens and hybridisation of each atom.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Assignment {
+    pub hydrogens: Vec<u8>,
+    pub hybrid: Vec<u8>,
+}
+
+/// All ways to answer the open questions that agree with formula and valences.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Combinations {
+    pub list: Vec<Combination>,
+    /// Possible ones beyond the limit; at least this many if `more` is set.
+    pub skipped: u32,
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Combination {
+    pub assignment: Assignment,
+    /// Only the answers to questions that were open: `C5: CH2`.
+    pub choices: Vec<String>,
+}
+
+/// Bonds an atom has left for other atoms after hydrogens and double bonds, or `None` if impossible.
+///
+/// A positive charge on N, P (ammonium) and O, S (oxonium) adds a bond, on C and B it removes one; a negative charge
+/// removes one, except on B.
+fn neighbours(element: &str, special: Option<u8>, charge: i8, hydrogens: u8, hybrid: u8) -> Option<u8> {
+    let usual = special.map_or_else(|| valence(element), |v| Some(i32::from(v)))?;
+    let charge = i32::from(charge);
+    let total = match element {
+        "N" | "P" | "O" | "S" | "F" | "Cl" | "Br" | "I" => usual + charge,
+        "B" => usual - charge,
+        _ => usual - charge.abs(),
+    };
+    let pi = i32::from(3u8.checked_sub(hybrid)?);
+    // Each double bond takes one valence more than the neighbour it leads to.
+    let left = total - i32::from(hydrogens) - pi;
+    let needed = i32::from(pi > 0);
+    (left >= needed).then(|| u8::try_from(left).ok()).flatten()
+}
+
+impl Problem {
+    /// Lists every combination of the open alternatives that is possible, up to `limit`.
+    ///
+    /// Combinations are dropped if the hydrogens do not add up to the formula, if the number of sp2 atoms is odd, if an
+    /// atom would exceed its valence, or if a used link needs a proton on an atom that has none. Interchangeable atoms
+    /// (same element and alternatives, no shift, mentioned nowhere) are not permuted.
+    pub fn combinations(&self, limit: usize) -> Combinations {
+        let options: Vec<Vec<(u8, u8)>> = self
+            .atoms
+            .iter()
+            .map(|a| {
+                let mut list = Vec::new();
+                for &h in &a.hydrogens {
+                    for &y in &a.hybrid {
+                        let alone = self.atoms.len() == 1;
+                        if neighbours(&a.element, a.valence, a.charge, h, y).is_some_and(|n| n > 0 || alone) {
+                            list.push((h, y));
+                        }
+                    }
+                }
+                list
+            })
+            .collect();
+        // For each atom an earlier one that has to make the same choice (symmetry) or not a smaller one (interchangeable).
+        let same: Vec<Option<usize>> = (0..self.atoms.len())
+            .map(|i| self.atoms[i].class.and_then(|c| (0..i).find(|&j| self.atoms[j].class == Some(c))))
+            .collect();
+        let after: Vec<Option<usize>> =
+            (0..self.atoms.len()).map(|i| (0..i).rev().find(|&j| self.is_interchangeable(i, j))).collect();
+        let count = |f: fn(&(u8, u8)) -> u32, pick: fn(u32, u32) -> u32| -> Vec<u32> {
+            let mut rest = vec![0u32; options.len() + 1];
+            for i in (0..options.len()).rev() {
+                let best = options[i].iter().map(f).reduce(pick).unwrap_or(0);
+                rest[i] = rest[i + 1] + best;
+            }
+            rest
+        };
+        let search = Search {
+            problem: self,
+            options: &options,
+            same: &same,
+            after: &after,
+            least_h: count(|o| u32::from(o.0), u32::min),
+            most_h: count(|o| u32::from(o.0), u32::max),
+            limit,
+        };
+        let mut found = Combinations::default();
+        let mut picked = Vec::with_capacity(self.atoms.len());
+        let mut budget = 2_000_000u32;
+        search.descend(&mut picked, 0, &mut found, &mut budget);
+        found.more = budget == 0;
+        found
+    }
+
+    fn is_interchangeable(&self, i: usize, j: usize) -> bool {
+        let (a, b) = (&self.atoms[i], &self.atoms[j]);
+        a.element == b.element
+            && a.shift.is_none()
+            && b.shift.is_none()
+            && a.hydrogens == b.hydrogens
+            && a.hybrid == b.hybrid
+            && a.charge == b.charge
+            && a.valence == b.valence
+            && a.class.is_none()
+            && b.class.is_none()
+            && !self.mentions(i)
+            && !self.mentions(j)
+    }
+
+    fn mentions(&self, atom: usize) -> bool {
+        self.links.iter().any(|l| l.a.contains(&atom) || l.b.contains(&atom))
+            || self.bonds.iter().any(|b| b.a == atom || b.b == atom)
+            || self
+                .rules
+                .iter()
+                .any(|r| r.atoms.contains(&atom) || matches!(&r.of, AtomSet::Atoms(list) if list.contains(&atom)))
+            || self.fragments.iter().any(|f| f.atoms.iter().any(|a| a.is == Some(atom)))
+            || !self.extra_lsd.trim().is_empty()
+    }
+
+    fn has_carrier_for_every_link(&self, picked: &[(u8, u8)]) -> bool {
+        self.links.iter().filter(|l| l.used).all(|l| {
+            let carries = |side: &[usize]| side.iter().any(|&i| picked.get(i).is_some_and(|p| p.0 > 0));
+            carries(&l.b) && (l.kind != LinkKind::Cosy || carries(&l.a))
+        })
+    }
+}
+
+struct Search<'a> {
+    problem: &'a Problem,
+    options: &'a [Vec<(u8, u8)>],
+    same: &'a [Option<usize>],
+    after: &'a [Option<usize>],
+    least_h: Vec<u32>,
+    most_h: Vec<u32>,
+    limit: usize,
+}
+
+impl Search<'_> {
+    fn descend(&self, picked: &mut Vec<(u8, u8)>, hydrogens: u32, found: &mut Combinations, budget: &mut u32) {
+        if *budget == 0 {
+            return;
+        }
+        *budget -= 1;
+        let i = picked.len();
+        if let Some(total) = self.problem.hydrogens
+            && (hydrogens + self.least_h[i] > total || hydrogens + self.most_h[i] < total)
+        {
+            return;
+        }
+        let Some(options) = self.options.get(i) else {
+            let sp2 = picked.iter().filter(|p| p.1 == 2).count();
+            if sp2.is_multiple_of(2) && self.problem.has_carrier_for_every_link(picked) {
+                if found.list.len() < self.limit {
+                    found.list.push(self.describe(picked));
+                } else {
+                    found.skipped += 1;
+                }
+            }
+            return;
+        };
+        for &option in options {
+            if self.same[i].is_some_and(|j| picked[j] != option) || self.after[i].is_some_and(|j| option < picked[j]) {
+                continue;
+            }
+            picked.push(option);
+            self.descend(picked, hydrogens + u32::from(option.0), found, budget);
+            picked.pop();
+        }
+    }
+
+    fn describe(&self, picked: &[(u8, u8)]) -> Combination {
+        let mut choices = Vec::new();
+        for (atom, &(h, y)) in self.problem.atoms.iter().zip(picked) {
+            let mut said = Vec::new();
+            if atom.hydrogens.len() > 1 {
+                said.push(match h {
+                    0 => atom.element.clone(),
+                    1 => format!("{}H", atom.element),
+                    n => format!("{}H{n}", atom.element),
+                });
+            }
+            if atom.hybrid.len() > 1 {
+                said.push(["sp", "sp2", "sp3"][usize::from(y.clamp(1, 3)) - 1].to_owned());
+            }
+            if !said.is_empty() {
+                choices.push(format!("{}: {}", atom.label, said.join(" ")));
+            }
+        }
+        Combination {
+            assignment: Assignment {
+                hydrogens: picked.iter().map(|p| p.0).collect(),
+                hybrid: picked.iter().map(|p| p.1).collect(),
+            },
+            choices,
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    pub fn atom(element: &str, hydrogens: &[u8], hybrid: &[u8]) -> AtomSpec {
+        AtomSpec {
+            element: element.into(),
+            label: element.into(),
+            shift: None,
+            hydrogens: hydrogens.to_vec(),
+            hybrid: hybrid.to_vec(),
+            charge: 0,
+            valence: None,
+            class: None,
+        }
+    }
+
+    #[test]
+    fn decided_problem_has_one_combination_without_choices() {
+        let problem = Problem {
+            atoms: vec![atom("C", &[3], &[3]), atom("C", &[1], &[2]), atom("O", &[0], &[2])],
+            hydrogens: Some(4),
+            ..Problem::default()
+        };
+        let found = problem.combinations(10);
+        assert_eq!(found.list.len(), 1);
+        assert!(found.list[0].choices.is_empty());
+    }
+
+    #[test]
+    fn formula_and_parity_prune() {
+        // C2H4O2 with one carbon open between CH2 and CH3, oxygens open: acetic acid pattern, methyl formate pattern ...
+        let problem = Problem {
+            atoms: vec![
+                atom("C", &[2, 3], &[3]),
+                atom("C", &[0, 1], &[2]),
+                atom("O", &[0, 1], &[2, 3]),
+                atom("O", &[0, 1], &[2, 3]),
+            ],
+            hydrogens: Some(4),
+            ..Problem::default()
+        };
+        let found = problem.combinations(100);
+        // CH3 + C + OH + O=, CH3 + CH + O + O=, CH2 + CH + OH + O=. The two oxygens are interchangeable.
+        assert_eq!(found.list.len(), 3, "{:#?}", found.list);
+        for c in &found.list {
+            assert_eq!(c.assignment.hydrogens.iter().map(|h| u32::from(*h)).sum::<u32>(), 4);
+        }
+    }
+
+    #[test]
+    fn limit_counts_what_it_skips() {
+        let problem = Problem { atoms: vec![atom("C", &[1, 2, 3], &[3]); 6], ..Problem::default() };
+        let mut distinct = problem.clone();
+        for (i, a) in distinct.atoms.iter_mut().enumerate() {
+            a.shift = Some(f64::from(u8::try_from(i).unwrap()));
+        }
+        // 3^6 with distinguishable atoms, multisets C(8,2) = 28 with interchangeable ones.
+        let all = distinct.combinations(100);
+        assert_eq!(all.list.len() + all.skipped as usize, 729);
+        assert_eq!(problem.combinations(100).list.len(), 28);
+    }
+
+    #[test]
+    fn equivalent_atoms_choose_together() {
+        let mut a = atom("C", &[1, 2], &[2, 3]);
+        a.class = Some(1);
+        let problem = Problem { atoms: vec![a.clone(), a], ..Problem::default() };
+        assert_eq!(problem.combinations(100).list.len(), 4);
+    }
+
+    #[test]
+    fn valences_with_charge() {
+        assert_eq!(neighbours("N", None, 1, 3, 3), Some(1)); // R-NH3+
+        assert_eq!(neighbours("O", None, -1, 0, 3), Some(1)); // R-O-
+        assert_eq!(neighbours("O", None, 0, 1, 2), None); // no =O-H
+        assert_eq!(neighbours("O", None, 0, 0, 2), Some(1)); // C=O
+        assert_eq!(neighbours("C", None, 0, 0, 1), Some(2)); // alkyne or allene carbon
+        assert_eq!(neighbours("N", None, 1, 0, 2), Some(3)); // nitro N
+        assert_eq!(neighbours("S", Some(6), 0, 0, 1), Some(4)); // sulfone
+    }
+}
