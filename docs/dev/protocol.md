@@ -151,6 +151,12 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 
 | Method | Parameters | Answer |
 |---|---|---|
+| `ai.check` | `service` | whether the service could start: installed, signed in, reachable, in words; nothing of the project is sent |
+| `ai.try` | `service`, `model` | a tiny request to see whether the model answers, calls tools and sees pictures |
+| `ai.service.set` | `id`, optional, `service`: `Service` | adds or changes a connection |
+| `ai.service.remove` | `service` | removes a connection and its key |
+| `ai.key.set` | `service`, `key` | puts a key into the key store of the operating system; no method gives it back |
+| `ai.key.remove` | `service` | |
 | `ai.needs` | `service` | what would be sent and to whom, in words, and whether the person has agreed for this project |
 | `ai.start` | `service`; `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
 | `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason |
