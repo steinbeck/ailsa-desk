@@ -67,14 +67,14 @@ impl From<&Entry> for Step {
     }
 }
 
-fn take<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {
+pub(crate) fn take<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {
     serde_json::from_value(params).map_err(|e| Refusal {
         code: "bad_request".into(),
         text: text!("The request does not make sense: {}.", "Die Anfrage ergibt keinen Sinn: {}."; e),
     })
 }
 
-fn give(value: impl Serialize) -> Result<Reply, Refusal> {
+pub(crate) fn give(value: impl Serialize) -> Result<Reply, Refusal> {
     serde_json::to_value(value)
         .map(Reply::Json)
         .map_err(|e| Refusal { code: "internal".into(), text: text!("Internal error: {}.", "Interner Fehler: {}."; e) })
@@ -255,10 +255,15 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.cancel_job(take::<P>(params)?.job);
             give(Value::Null)
         }
-        _ => Err(Refusal {
-            code: "unknown_method".into(),
-            text: text!("There is no method “{}”.", "Es gibt keine Methode „{}“."; method),
-        }),
+        _ if method.starts_with("lookup.") => crate::lookup::handle(app, method, params),
+        _ => Err(unknown(method)),
+    }
+}
+
+pub(crate) fn unknown(method: &str) -> Refusal {
+    Refusal {
+        code: "unknown_method".into(),
+        text: text!("There is no method “{}”.", "Es gibt keine Methode „{}“."; method),
     }
 }
 

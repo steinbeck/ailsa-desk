@@ -24,6 +24,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::rpc::Snapshot::export_all(&config)?;
     desk_app::rpc::Step::export_all(&config)?;
     desk_app::candidates::CandidateList::export_all(&config)?;
+    desk_app::lookup::LookupStatus::export_all(&config)?;
+    desk_app::lookup::Asked::export_all(&config)?;
+    desk_app::lookup::Answer::export_all(&config)?;
+    desk_app::lookup::Suggestion::export_all(&config)?;
+    desk_app::lookup::Drawing::export_all(&config)?;
+    lookup::Reading::export_all(&config)?;
     let commands: Vec<_> = Command::ALL
         .iter()
         .map(|(name, text, spec)| {

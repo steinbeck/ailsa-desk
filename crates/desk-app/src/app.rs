@@ -58,6 +58,10 @@ pub enum Event {
     ChemReady {
         ready: bool,
     },
+    /// News of the database of known compounds.
+    Lookup {
+        status: Box<crate::lookup::LookupStatus>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -85,6 +89,8 @@ pub struct App {
     pub live: LiveSearch,
     pub(crate) candidates: crate::candidates::Cache,
     pub(crate) spectra: crate::spectra::SpectrumCache,
+    /// The database of known compounds. It is there or not, whatever project is open.
+    pub lookup: crate::lookup::Library,
 }
 
 fn clock() -> desk_core::desk::Clock {
@@ -117,6 +123,7 @@ fn cannot_open(e: &StoreError) -> Refusal {
 impl App {
     pub fn new(places: Places, events: Sender<Event>) -> Arc<Self> {
         let chem = Arc::new(Chem::new(places.chem.clone()));
+        let lookup = crate::lookup::Library::new(&places.data);
         Arc::new(Self {
             places,
             chem,
@@ -128,6 +135,7 @@ impl App {
             live: LiveSearch::default(),
             candidates: crate::candidates::Cache::default(),
             spectra: crate::spectra::SpectrumCache::default(),
+            lookup,
         })
     }
 

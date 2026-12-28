@@ -12,7 +12,8 @@ use std::sync::mpsc::{Sender, channel};
 
 const HELP: &str = "ailsa-desk-core: the core of Ailsa-Desk
 
-  ailsa-desk-core serve [--data DIR] [--resources DIR]   speak with the interface over stdin and stdout
+  ailsa-desk-core serve [--data DIR] [--resources DIR] [--reference DIR]
+      speak with the interface over stdin and stdout
   ailsa-desk-core --version";
 
 /// Value of `--name` on the command line, or of the environment variable.
@@ -82,6 +83,9 @@ fn serve(arguments: &[String]) -> ExitCode {
     });
     let (tell, events) = channel::<Event>();
     let app = App::new(places(arguments), tell);
+    if let Some(folder) = option(arguments, "--reference", "AILSA_DESK_REFERENCE") {
+        app.lookup.keep_in(&folder);
+    }
     {
         let out = out.clone();
         std::thread::spawn(move || {
@@ -130,6 +134,7 @@ fn serve(arguments: &[String]) -> ExitCode {
         }
     }
     app.close();
+    app.lookup.pause();
     app.chem.stop();
     drop(out);
     // Threads of finished requests may still hold the channel; the process ends anyway.
