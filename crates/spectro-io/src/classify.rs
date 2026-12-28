@@ -30,6 +30,19 @@ pub struct Verdict {
     pub kind: ExperimentKind,
     pub basis: String,
     pub edited: Option<bool>,
+    pub indirect: Indirect,
+}
+
+/// What the second dimension of an experiment stands for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Indirect {
+    /// A chemical shift.
+    #[default]
+    Shift,
+    /// A coupling in Hz (J-resolved spectra).
+    Coupling,
+    /// Nothing with an evenly spaced axis: a list of delays, gradients or times. Rows are single spectra.
+    Series,
 }
 
 pub fn classify(clues: &Clues) -> Verdict {
@@ -69,6 +82,7 @@ fn one_dimensional(clues: &Clues, key: &str, shown: &str) -> Verdict {
         kind,
         basis: if why.is_empty() { shown.to_owned() } else { format!("{shown}: {why}") },
         edited: None,
+        indirect: Indirect::Shift,
     };
     let other = |why: &str| verdict(Other1d, why);
     let nucleus = clues.direct.unwrap_or("");
@@ -175,9 +189,15 @@ fn two_dimensional(clues: &Clues, key: &str, description: &str, shown: &str) -> 
                 kind: Other2d,
                 basis: format!("{shown}: does not fit the nuclei {direct} and {indirect} stated in the file"),
                 edited: None,
+                indirect: Indirect::Shift,
             };
         }
     }
+    let indirect = match why {
+        J_RESOLVED => Indirect::Coupling,
+        DIFFUSION | SERIES => Indirect::Series,
+        _ => Indirect::Shift,
+    };
     let mut basis = shown.to_owned();
     if !why.is_empty() {
         basis = format!("{basis}: {why}");
@@ -185,8 +205,12 @@ fn two_dimensional(clues: &Clues, key: &str, description: &str, shown: &str) -> 
     if edited == Some(true) {
         basis.push_str(", with multiplicity editing");
     }
-    Verdict { kind, basis, edited }
+    Verdict { kind, basis, edited, indirect }
 }
+
+const J_RESOLVED: &str = "J-resolved spectrum, the indirect dimension shows couplings";
+const DIFFUSION: &str = "diffusion measurement";
+const SERIES: &str = "series of one-dimensional spectra";
 
 /// Recognises the name of a two-dimensional sequence. The order matters: combined experiments contain the names of their
 /// parts.
@@ -236,10 +260,10 @@ fn correlation(key: &str) -> Option<(ExperimentKind, &'static str)> {
         return Some((Inadequate, ""));
     }
     if is(&["jres", "homo2dj", "hetero2dj", "jspectrum"]) {
-        return Some((Other2d, "J-resolved spectrum, the indirect dimension shows couplings"));
+        return Some((Other2d, J_RESOLVED));
     }
     if is(&["dosy", "ledbp", "stebp", "dstebp", "diffusion", "dbppste", "bpp_led"]) {
-        return Some((Other2d, "diffusion measurement"));
+        return Some((Other2d, DIFFUSION));
     }
     if is(&["hoesy"]) {
         return Some((Other2d, "HOESY, heteronuclear NOE"));
@@ -263,7 +287,7 @@ fn correlation(key: &str) -> Option<(ExperimentKind, &'static str)> {
         return Some((Cosy, ""));
     }
     if is(&["t1ir", "invrec", "cpmg", "satrec", "t1rho", "kinetic", "zg2d"]) {
-        return Some((Other2d, "series of one-dimensional spectra"));
+        return Some((Other2d, SERIES));
     }
     None
 }
@@ -339,6 +363,42 @@ pub fn nucleus(raw: &str) -> Option<String> {
     };
     let mass = digits.trim_start_matches('0');
     (!mass.is_empty() && mass.len() <= 3).then(|| format!("{mass}{element}"))
+}
+
+/// Resonance frequencies relative to protons in percent (IUPAC recommendations 2001 and 2008).
+const FREQUENCY_RATIOS: &[(&str, f64)] = &[
+    ("1H", 100.0),
+    ("2H", 15.350_609),
+    ("6Li", 14.716_086),
+    ("7Li", 38.863_797),
+    ("10B", 10.743_658),
+    ("11B", 32.083_974),
+    ("13C", 25.145_020),
+    ("14N", 7.226_317),
+    ("15N", 10.136_767),
+    ("17O", 13.556_457),
+    ("19F", 94.094_011),
+    ("23Na", 26.451_900),
+    ("27Al", 26.056_859),
+    ("29Si", 19.867_187),
+    ("31P", 40.480_742),
+    ("77Se", 19.071_513),
+    ("119Sn", 37.290_632),
+    ("195Pt", 21.496_784),
+];
+
+/// Proton frequency of a magnet in which `nucleus` resonates at `mhz`.
+pub fn proton_mhz(nucleus: &str, mhz: f64) -> Option<f64> {
+    let (_, ratio) = FREQUENCY_RATIOS.iter().find(|(name, _)| *name == nucleus)?;
+    let proton = mhz / ratio * 100.0;
+    (proton.is_finite() && proton > 0.0).then_some(proton)
+}
+
+/// The nucleus that resonates at `mhz` in a magnet with the given proton frequency, if there is one within 0.1 %.
+pub fn nucleus_at(mhz: f64, proton_mhz: f64) -> Option<&'static str> {
+    let percent = mhz / proton_mhz * 100.0;
+    let close = |ratio: f64| (percent / ratio - 1.0).abs() < 1e-3;
+    FREQUENCY_RATIOS.iter().find(|(_, ratio)| close(*ratio)).map(|(name, _)| *name)
 }
 
 #[cfg(test)]
@@ -460,6 +520,15 @@ mod tests {
         });
         assert_eq!((v.kind, v.edited), (Hsqc, Some(true)));
         assert!(v.basis.contains("HSQ_mine"));
+    }
+
+    #[test]
+    fn nuclei_and_frequencies() {
+        assert_eq!(proton_mhz("13C", 100.61).map(f64::round), Some(400.0));
+        assert_eq!(nucleus_at(125.77, 500.13), Some("13C"));
+        assert_eq!(nucleus_at(60.82, 600.13), Some("15N"));
+        assert_eq!(nucleus_at(300.0, 500.13), None);
+        assert_eq!(nucleus_at(100.0, 0.0), None);
     }
 
     #[test]
