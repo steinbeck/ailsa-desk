@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stops a commit that contains a secret, a path into somebody's home folder, build output or a large file.
+# Switch on once per clone:  git config core.hooksPath tools/hooks
+set -eu
+here=$(git rev-parse --show-toplevel)/tools/hooks
+if ! command -v gitleaks > /dev/null; then
+  echo "pre-commit: gitleaks is missing, so nothing can be checked. Install it: https://github.com/gitleaks/gitleaks#installing" >&2
+  exit 1
+fi
+if ! gitleaks git --staged --redact --no-banner --log-level error -v . >&2; then
+  echo "pre-commit: this looks like a secret or a private path. If it is one, take it out; if it was ever pushed, revoke it as well." >&2
+  exit 1
+fi
+"$here/check-files" --staged

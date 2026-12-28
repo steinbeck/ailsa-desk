@@ -1,0 +1,13 @@
+#!/bin/sh
+# Looks once more at everything that is about to leave: commits made without the first hook are caught here.
+set -eu
+command -v gitleaks > /dev/null || { echo "pre-push: gitleaks is missing" >&2; exit 1; }
+zero=0000000000000000000000000000000000000000
+while read -r _local sha _remote known; do
+  [ "$sha" = "$zero" ] && continue
+  if [ "$known" = "$zero" ]; then range="$sha --not --remotes"; else range="$known..$sha"; fi
+  if ! gitleaks git --redact --no-banner --log-level error -v --log-opts="$range" . >&2; then
+    echo "pre-push: a commit contains what looks like a secret or a private path. Nothing was sent." >&2
+    exit 1
+  fi
+done
