@@ -106,7 +106,39 @@ function Find({ spectrum }: { spectrum: Spectrum }) {
       </div>
       <p className="small soft">{t("signals.kept")}</p>
       {failure && !two ? <p className="attention small">{failure}</p> : null}
+      <AddSignal spectrum={spectrum} />
     </section>
+  );
+}
+
+/** The same as a click with the tool, for the keyboard: `142.8`, or `142.8 / 7.31` in a 2D spectrum. */
+function AddSignal({ spectrum }: { spectrum: Spectrum }) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const at = text
+    .split(/[/;]|\s+/)
+    .filter(Boolean)
+    .map(v => Number(v.replace(",", ".").replace("−", "-")));
+  const ready = at.length === spectrum.axes.length && at.every(Number.isFinite);
+  return (
+    <form
+      className="row range-form"
+      onSubmit={async e => {
+        e.preventDefault();
+        if (ready && (await attempt(run("peaks.add", { spectrum: spectrum.id, at, snap: true })))) setText("");
+      }}
+    >
+      <input
+        className="field"
+        value={text}
+        onChange={e => setText(e.target.value)}
+        placeholder={t(spectrum.axes.length === 2 ? "signals.addTwo" : "signals.addOne")}
+        aria-label={t("signals.addAt")}
+      />
+      <Button small type="submit" isDisabled={!ready}>
+        {t("integrals.add")}
+      </Button>
+    </form>
   );
 }
 

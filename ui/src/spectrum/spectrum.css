@@ -125,6 +125,7 @@
   display: flex;
   align-items: center;
   color: var(--mark);
+  background: color-mix(in srgb, var(--chart) 78%, transparent);
 }
 .slice-left .slice-name {
   inset: -22px auto auto 0;

@@ -129,6 +129,23 @@ check(
   (await page.locator(".slice-top .slice-name").textContent()).includes(slice.at.toFixed(1)),
 );
 
+await page.locator(".plot-area").focus();
+await page.keyboard.press("ArrowUp");
+await page.waitForTimeout(200);
+const above = await page.locator(".slice-top .slice-name").textContent();
+check("an arrow goes to the next row", near(Number(above.match(/[\d.]+$/)[0]) - slice.at, 0.87, 0.06), above);
+// What the evaluation by hand saw: at 163.1 two lines of the AB pair answer, at 57.9 a hump between them
+await lookAt(page, spectra.HMBC.id, [2.95, 2.5], [170, 155]);
+await page.mouse.click(...(await pixelOf(page, spectra.HMBC.id, 2.66, 163.1)));
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${out}/slice-163.png` });
+await lookAt(page, spectra.HMBC.id, [2.95, 2.5], [65, 50]);
+await page.waitForTimeout(200);
+await page.locator(".slice-name button").click();
+await page.mouse.click(...(await pixelOf(page, spectra.HMBC.id, 2.66, 57.9)));
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${out}/slice-58.png` });
+
 // Phasing a 2D spectrum by several lines
 await choose(page, "HSQC");
 await page.waitForSelector(".phase-line");
