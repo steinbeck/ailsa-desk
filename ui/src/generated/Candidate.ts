@@ -29,6 +29,6 @@ support: number | null,
  */
 tied: boolean, 
 /**
- * Carbons outside the range in which nine of ten measured shifts lie, and carbons compared.
+ * Carbons further off than 95 % of the carbons of right structures, and carbons compared. One or two are normal.
  */
 outside: number, compared: number, atoms: Array<CandidateAtom>, bonds: Array<CandidateBond>, };

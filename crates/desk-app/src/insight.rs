@@ -1,0 +1,197 @@
+//! Questions about the problem as it stands: what a doubtful correlation changes, and why nothing fits.
+//!
+//! The counting is done by `case_engine::insight`; this module puts names to it.
+
+use crate::app::App;
+use crate::search::{Scratch, parallel};
+use case_engine::insight::{self, ConflictOptions, Lab, Reading};
+use case_engine::lsd::Lsd;
+use case_engine::problem::Statement;
+use case_engine::search::{Cancel, Limits};
+use desk_core::exec::Refusal;
+use desk_core::model::{Atom, Bond, Fragment, Id, Link, NeighbourRule, Peak, SearchOutcome};
+use desk_core::problem_of::{LONG_RANGE_REACH, Posed, pose};
+use desk_core::state::State;
+use desk_core::text;
+use desk_core::text::Text;
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use ts_rs::TS;
+
+/// Longest time a question may take while somebody waits for the answer.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// What is left if a correlation is read in one way.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Left {
+    /// Largest number of bonds it may span; none if it is not used at all.
+    pub bonds: Option<u8>,
+    pub structures: u32,
+    /// Otherwise there may be more.
+    pub complete: bool,
+    pub outcome: SearchOutcome,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct WhatIf {
+    pub link: Id,
+    /// Over two or three bonds, up to four, not used.
+    pub left: Vec<Left>,
+}
+
+/// Something that was entered and may be wrong.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Culprit {
+    /// None for settings such as a forbidden ring size.
+    pub id: Option<Id>,
+    pub text: Text,
+}
+
+/// Why nothing fits.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Blame {
+    /// Something fits after all; the rest is empty.
+    pub fits: bool,
+    /// Without any one of these something fits.
+    pub alone: Vec<Culprit>,
+    /// Without one of these groups something fits.
+    pub together: Vec<Vec<Culprit>>,
+    /// Entries that exclude each other whatever the others say.
+    pub core: Vec<Culprit>,
+    /// Every question was answered in time.
+    pub complete: bool,
+}
+
+fn no_engine() -> Refusal {
+    Refusal { code: "missing".into(), text: text!("LSD is not installed.", "LSD ist nicht installiert.") }
+}
+
+fn count(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+fn with_lab<T>(app: &App, work: impl FnOnce(&Lab<'_>) -> Result<T, insight::InsightError>) -> Result<T, Refusal> {
+    let lsd = Lsd::new(app.places.lsd.as_deref().ok_or_else(no_engine)?);
+    let trouble = |e: &dyn std::fmt::Display| Refusal {
+        code: "engine".into(),
+        text: text!("The question could not be answered: {}.", "Die Frage ließ sich nicht beantworten: {}."; e),
+    };
+    let scratch = Scratch::new(app).map_err(|e| trouble(&e))?;
+    let cancel = Cancel::default();
+    let lab = Lab {
+        engine: &lsd,
+        folder: scratch.path(),
+        limits: Limits { time: PATIENCE, solutions: 3000, combinations: 24, parallel: parallel() },
+        cancel: &cancel,
+    };
+    work(&lab).map_err(|e| trouble(&e))
+}
+
+/// Counts for each correlation what each reading of it would leave.
+pub fn what_if(app: &App, state: &State, links: &[Id]) -> Result<Vec<WhatIf>, Refusal> {
+    let Posed { problem, .. } = pose(state);
+    let ids: Vec<String> = links.iter().map(ToString::to_string).collect();
+    let answers = with_lab(app, |lab| insight::what_if(lab, &problem, &ids, &[LONG_RANGE_REACH], &|_| {}))?;
+    Ok(answers
+        .into_iter()
+        .map(|a| WhatIf {
+            link: Id::from(a.link.as_str()),
+            left: a
+                .readings
+                .into_iter()
+                .map(|r| Left {
+                    bonds: match r.reading {
+                        Reading::Ordinary => Some(3),
+                        Reading::UpTo { bonds } => Some(bonds),
+                        Reading::NotUsed => None,
+                    },
+                    structures: count(r.count.structures),
+                    complete: r.count.outcome.is_complete(),
+                    outcome: crate::search::outcome(r.count.outcome),
+                })
+                .collect(),
+        })
+        .collect())
+}
+
+/// Looks for the entries that exclude every structure.
+pub fn blame(app: &App, state: &State) -> Result<Blame, Refusal> {
+    let posed = pose(state);
+    let found = with_lab(app, |lab| insight::conflict(lab, &posed.problem, &ConflictOptions::default(), &|_| {}))?;
+    let name = |s: &Statement| culprit(state, &posed, s);
+    let fits = matches!(found.whole, Some(insight::Answer::Fits));
+    Ok(Blame {
+        fits,
+        alone: found.singles.list.iter().map(name).collect(),
+        together: found.together.list.iter().map(|g| g.iter().map(name).collect()).collect(),
+        core: found.core.iter().flat_map(|c| &c.statements).map(name).collect(),
+        complete: found.complete,
+    })
+}
+
+/// `HMBC H-9 – 5 (0.93/163.11)`.
+pub fn name_of_link(state: &State, link: &Link) -> String {
+    let names = |ids: &[Id]| {
+        let label = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone());
+        ids.iter().map(label).collect::<Vec<_>>().join("/")
+    };
+    let at = link
+        .peak
+        .as_ref()
+        .and_then(|p| state.get::<Peak>(p))
+        .and_then(|p| Some(format!(" ({:.2}/{:.2})", p.at.get(1)?, p.at.first()?)))
+        .unwrap_or_default();
+    let kind = match link.kind {
+        desk_core::model::LinkKind::OneBond => "HSQC",
+        desk_core::model::LinkKind::Hmbc => "HMBC",
+        desk_core::model::LinkKind::Cosy => "COSY",
+    };
+    format!("{kind} H-{} – {}{at}", names(&link.b), names(&link.a))
+}
+
+fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Culprit {
+    let label = |atom: usize| {
+        posed.atoms.get(atom).and_then(|id| state.get::<Atom>(id)).map_or_else(String::new, |a| a.label.clone())
+    };
+    let known = |id: &String, text: Text| Culprit { id: Some(Id::from(id.as_str())), text };
+    match statement {
+        Statement::Link { id } => {
+            let name = state.get::<Link>(&Id::from(id.as_str())).map_or_else(|| id.clone(), |l| name_of_link(state, l));
+            known(id, Text::same(&name))
+        }
+        Statement::Bond { id } => {
+            let name = state.get::<Bond>(&Id::from(id.as_str())).map_or_else(
+                || id.clone(),
+                |b| {
+                    let of = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone());
+                    format!("{}–{}", of(&b.a), of(&b.b))
+                },
+            );
+            known(id, text!("bond {}", "Bindung {}"; name))
+        }
+        Statement::Rule { id } => {
+            let about = state
+                .get::<NeighbourRule>(&Id::from(id.as_str()))
+                .map(|r| {
+                    let of = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone());
+                    r.atoms.iter().map(of).collect::<Vec<_>>().join(", ")
+                })
+                .unwrap_or_default();
+            known(id, text!("rule about the neighbours of {}", "Regel über die Nachbarn von {}"; about))
+        }
+        Statement::Fragment { id } => {
+            let name = state.get::<Fragment>(&Id::from(id.as_str())).map_or_else(|| id.clone(), |f| f.name.clone());
+            known(id, text!("fragment “{}”", "Fragment „{}“"; name))
+        }
+        Statement::Ring { size } => Culprit { id: None, text: text!("no rings of {}", "keine {}-Ringe"; size) },
+        Statement::Hydrogens { atom } => Culprit {
+            id: posed.atoms.get(*atom).cloned(),
+            text: text!("number of hydrogens on {}", "Wasserstoffzahl an {}"; label(*atom)),
+        },
+        Statement::Hybridisation { atom } => Culprit {
+            id: posed.atoms.get(*atom).cloned(),
+            text: text!("hybridisation of {}", "Hybridisierung von {}"; label(*atom)),
+        },
+        other => Culprit { id: None, text: Text::same(format!("{other:?}")) },
+    }
+}

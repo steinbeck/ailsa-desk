@@ -1,42 +1,13 @@
 //! Writing LSD input files.
 
-use crate::problem::{Assignment, AtomSet, Count, FragmentSpec, LinkKind, LinkSpec, Problem};
-use serde::{Deserialize, Serialize};
+use crate::engine::{Input, Line};
+use crate::problem::{Assignment, AtomSet, BondSpec, Count, FragmentSpec, LinkKind, LinkSpec, Problem};
 use std::collections::BTreeMap;
 
 /// Limits of LSD 3.5.3. The manual says 20 lists; the program takes 19 (`docs/dev/lsd-behaviour.md`).
 const MOST_LINKS: usize = 100;
 const MOST_LISTS: usize = 19;
 const MOST_IN_SET: usize = 4;
-
-/// One line of the input and what it came from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Line {
-    pub text: String,
-    /// Id of a link, bond, rule or fragment; `atom:3` for atom 3 of the problem; empty for settings.
-    pub from: String,
-}
-
-/// Everything LSD needs for one combination.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Input {
-    pub lines: Vec<Line>,
-    /// Further files in the same folder: ring and fragment definitions.
-    pub files: BTreeMap<String, String>,
-    /// Ids of what LSD received in a weaker form or not at all; the finished structures are checked for them.
-    pub weakened: Vec<String>,
-}
-
-impl Input {
-    pub fn text(&self) -> String {
-        let mut text = String::new();
-        for line in &self.lines {
-            text.push_str(&line.text);
-            text.push('\n');
-        }
-        text
-    }
-}
 
 struct Writer<'a> {
     problem: &'a Problem,
@@ -85,7 +56,12 @@ pub fn write(problem: &Problem, assignment: &Assignment, max_solutions: u32) -> 
         }
     }
     w.links();
-    for bond in &problem.bonds {
+    for (i, bond) in problem.bonds.iter().enumerate() {
+        // LSD rejects a bond stated twice.
+        let ends = |b: &BondSpec| (b.a.min(b.b), b.a.max(b.b));
+        if problem.bonds[..i].iter().any(|b| ends(b) == ends(bond)) {
+            continue;
+        }
         w.say(&format!("BOND {} {}", bond.a + 1, bond.b + 1), &bond.id);
     }
     w.rules();
@@ -116,6 +92,14 @@ impl Writer<'_> {
         class.is_some() && self.problem.atoms.iter().enumerate().all(|(i, a)| (a.class == class) == side.contains(&i))
     }
 
+    /// The reach LSD is told for a COSY link under the general tolerance. ELIM does not cover COSY: LSD turns such a link
+    /// into a bond while reading. So each of them gets the longer reach, and the check counts how many use it.
+    fn loosened(&self, link: &LinkSpec) -> Option<(u8, u8)> {
+        let (from, to) = link.kind.usual_reach();
+        let longer = self.problem.long_range > 0 && self.problem.long_range_reach > to;
+        (link.kind == LinkKind::Cosy && link.reach.is_none() && longer).then_some((from, self.problem.long_range_reach))
+    }
+
     /// Lines for one link, or `None` if LSD has no words for it.
     fn link(&self, link: &LinkSpec) -> Option<Vec<String>> {
         let command = match link.kind {
@@ -126,7 +110,8 @@ impl Writer<'_> {
         let a: Vec<usize> =
             link.a.iter().copied().filter(|i| link.kind != LinkKind::Cosy || self.carries(*i)).collect();
         let b: Vec<usize> = link.b.iter().copied().filter(|i| self.carries(*i)).collect();
-        let reach = link.reach.map(|(from, to)| format!(" {from} {to}")).unwrap_or_default();
+        let reach =
+            link.reach.or_else(|| self.loosened(link)).map(|(from, to)| format!(" {from} {to}")).unwrap_or_default();
         let set = |side: &[usize]| match side {
             [one] => (one + 1).to_string(),
             many => format!("({})", many.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(" ")),
@@ -163,12 +148,16 @@ impl Writer<'_> {
             match lines {
                 Some(lines) if written + lines.len() <= MOST_LINKS => {
                     written += lines.len();
-                    if let Some((_, to)) = link.reach.filter(|(_, to)| *to > link.kind.usual_reach().1) {
-                        // Without ELIM a reach beyond the usual one is cut without a message, and each link beyond it
-                        // uses up one exception. ELIM counts bonds as in an HMBC correlation, COSY gets one more.
+                    // LSD takes a COSY link of up to four bonds as it stands.
+                    let plain = if link.kind == LinkKind::Cosy { 4 } else { link.kind.usual_reach().1 };
+                    if let Some((_, to)) = link.reach.filter(|(_, to)| *to > plain) {
+                        // Without ELIM a longer reach is cut without a message, and each link beyond the usual one uses
+                        // up one exception. ELIM counts bonds as in an HMBC correlation, COSY gets one more.
                         exceptions += u32::try_from(lines.len()).unwrap_or(1);
                         longest = longest.max(if link.kind == LinkKind::Cosy { to.saturating_sub(1) } else { to });
                         // LSD may spend the exception on another link.
+                        self.weakened.push(link.id.clone());
+                    } else if self.loosened(link).is_some() {
                         self.weakened.push(link.id.clone());
                     }
                     for line in lines {
