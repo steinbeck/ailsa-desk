@@ -81,9 +81,14 @@ impl Params {
 
     /// Element of a numeric array `(0..63)` followed by its values.
     pub fn element(&self, name: &str, index: usize) -> Option<f64> {
-        let (_, values) = self.raw(name)?.split_once(')')?;
-        parse_number(values.split_whitespace().nth(index)?)
+        array_element(self.raw(name)?, index)
     }
+}
+
+/// Element of an array written as `(0..63)` and its values.
+pub fn array_element(raw: &str, index: usize) -> Option<f64> {
+    let (_, values) = raw.split_once(')')?;
+    parse_number(values.split_whitespace().nth(index)?)
 }
 
 fn parse_number(word: &str) -> Option<f64> {

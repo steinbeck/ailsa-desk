@@ -27,15 +27,25 @@ pub enum Unit {
 }
 
 /// How the indirect dimension of raw 2D data encodes sign discrimination.
+///
+/// The variants also fix the order and the sense of the rows. `ν` is the distance of a signal from the centre of the
+/// indirect dimension in Hz, positive towards higher shift, `t1` the evolution time of an increment and `k` its number.
+/// Readers of formats with another order or sense exchange, negate or conjugate rows, so that every consumer can rely on
+/// this. (Established by transforming raw data of ten laboratories and comparing with the vendor's spectra.)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Encoding2D {
-    /// No quadrature: magnitude spectra.
+    /// No quadrature, for magnitude spectra. One row per increment, modulated with `exp(-2πi ν t1)`.
     Qf,
+    /// Sequential quadrature: rows alternate between cosine and sine, each half an increment later than the one before.
     Qsec,
+    /// One row per half increment, modulated with a cosine of the frequency `SW/2 - ν`: zero is the highest shift.
     Tppi,
+    /// Row `2k` is modulated with `cos(2π ν t1)`, row `2k + 1` with `sin(2π ν t1)`.
     States,
+    /// Like [`Encoding2D::States`], with both rows multiplied by `(-1)^k`.
     StatesTppi,
+    /// Row `2k` is modulated with `exp(-2πi ν t1)`, row `2k + 1` with `exp(+2πi ν t1)`.
     EchoAntiecho,
 }
 
@@ -106,6 +116,16 @@ impl Axis {
 }
 
 /// Numbers in row-major order; the last axis is the directly detected one and varies fastest.
+///
+/// Signs are the same for all formats; readers negate the imaginary part where a format has the opposite convention:
+///
+/// - **Time domain, complex.** A signal `ν` Hz from the centre, positive towards higher shift, turns as `exp(+2πi ν t)`.
+///   A Fourier transform with `exp(-2πi f t)` therefore finds it at `f = ν`.
+/// - **Time domain, without imaginary part.** Sequential quadrature, as on consoles without digital filter: value `2k` is
+///   `cos(2π ν t)`, value `2k + 1` is `sin(2π ν t)`, each `step` later than the one before. After changing the sign of
+///   values 2 and 3 of every four, a real transform finds the signal at `SW/2 - ν`, as its complex conjugate (which
+///   matters for the sense of rotation in the indirect dimension).
+/// - **Frequency domain.** The imaginary part is minus the Hilbert transform of the real part along increasing index.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Block {
     pub re: Vec<f64>,

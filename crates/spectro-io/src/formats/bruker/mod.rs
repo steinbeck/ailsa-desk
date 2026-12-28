@@ -28,12 +28,13 @@ mod raw;
 
 use crate::bytes::{Endian, f64s, file_name, i32s, join, natural, parent, text};
 use crate::classify::{Clues, Indirect, Verdict, classify, nucleus, nucleus_at, proton_mhz};
-use crate::data::{Dataset, Domain};
+use crate::data::{Dataset, Domain, Encoding2D};
 use crate::error::{Error, ErrorKind, Result};
 use crate::experiment::{Experiment, ExperimentKind};
 use crate::scan::{Find, FindStatus, Format};
 use crate::source::Source;
 use params::Params;
+pub(super) use params::array_element;
 use std::collections::BTreeSet;
 
 /// Parameter files are read up to this size; real ones have some ten kilobytes.
@@ -346,6 +347,29 @@ fn iso_date(seconds: i64) -> Option<String> {
     let month = if month_index < 10 { month_index + 3 } else { month_index - 9 };
     let year = year_of_era + era * 400 + i64::from(month <= 2);
     Some(format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", time / 3600, time / 60 % 60, time % 60))
+}
+
+/// Delay of the digital filter from the parameters `GRPDLY`, `DSPFVS` and `DECIM`; nothing if there was no filter or the
+/// combination is unknown.
+pub(super) fn group_delay(stated: Option<f64>, firmware: Option<f64>, decimation: Option<f64>) -> Option<f64> {
+    if let Some(delay) = stated.filter(|d| *d > 0.0) {
+        return (delay < 1e4).then_some(delay);
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    filter::delay(firmware? as i64, decimation? as u32)
+}
+
+/// Meaning of `FnMODE`.
+pub(super) fn encoding(mode: f64) -> Option<Encoding2D> {
+    Some(match mode {
+        1.0 => Encoding2D::Qf,
+        2.0 => Encoding2D::Qsec,
+        3.0 => Encoding2D::Tppi,
+        4.0 => Encoding2D::States,
+        5.0 => Encoding2D::StatesTppi,
+        6.0 => Encoding2D::EchoAntiecho,
+        _ => return None,
+    })
 }
 
 /// How numbers are stored in a binary file.
