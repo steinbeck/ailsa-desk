@@ -247,6 +247,7 @@ function Several<T extends string>({
 
 function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
   const t = useT();
+  const [name, setName] = useState(atom.label);
   const [shift, setShift] = useState(atom.shift === null ? "" : ppm(atom.shift));
   const [hydrogens, setHydrogens] = useState(atom.hydrogens.allowed.map(String));
   const [hybrid, setHybrid] = useState<Hybrid[]>(atom.hybrid.allowed);
@@ -258,7 +259,10 @@ function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
     const done = await attempt(
       run("atoms.set", { atom: atom.id, shift: value, hydrogens: hydrogens.map(Number), hybrid }, why || undefined),
     );
-    if (done) close();
+    if (!done) return;
+    const label = name.trim();
+    if (label && label !== atom.label && !(await attempt(run("atoms.name", { atom: atom.id, label })))) return;
+    close();
   };
   return (
     <form
@@ -269,6 +273,10 @@ function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
       }}
     >
       <h3>{atom.label}</h3>
+      <TextField className="line" value={name} onChange={setName}>
+        <Label className="line-label">{t("atoms.name")}</Label>
+        <Input className="field short" maxLength={12} />
+      </TextField>
       <TextField className="line" value={shift} onChange={setShift}>
         <Label className="line-label">{t("atoms.shift")}</Label>
         <Input className="field short" inputMode="decimal" />

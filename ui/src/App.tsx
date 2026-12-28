@@ -42,6 +42,8 @@ import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
+import { Report } from "./stage/Report";
+import { JournalWindow } from "./stage/report/JournalSheet";
 import { Spectra } from "./stage/Spectra";
 import { useTouring } from "./tour/state";
 import { Tour } from "./tour/Tour";
@@ -82,6 +84,7 @@ export function App() {
       <DiagnosticsWindow />
       <UpdateWindow />
       <ConcludeWindow />
+      <JournalWindow />
       <ConditionsWindow />
       <AiStartWindow />
     </I18nProvider>
@@ -152,7 +155,9 @@ function Workplace() {
             </Safe>
           </TabPanel>
           <TabPanel id="report" className="view">
-            <p className="empty soft">{t("report.notYet")}</p>
+            <Safe>
+              <Report />
+            </Safe>
           </TabPanel>
         </Tabs>
       </main>

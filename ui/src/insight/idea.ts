@@ -6,6 +6,7 @@ import { Refused, request } from "../core/client";
 import { useProject } from "../core/project";
 import type { Idea } from "../generated/Idea";
 import { said } from "../i18n";
+import type { Drawn as Drawing } from "../molecule/edits";
 
 /** SMILES or InChI as written, or a drawing as `python/PROTOCOL.md` describes it. */
 export type Drawn =
@@ -20,6 +21,8 @@ export type Drawn =
 interface IdeaState {
   /** What stands in the field. */
   text: string;
+  /** What is drawn instead of written; none while the area is closed. */
+  drawing: Drawing | null;
   asked: Drawn | null;
   idea: Idea | null;
   busy: boolean;
@@ -28,7 +31,15 @@ interface IdeaState {
   basis: string | null;
 }
 
-const nothing: IdeaState = { text: "", asked: null, idea: null, busy: false, failure: null, basis: null };
+const nothing: IdeaState = {
+  text: "",
+  drawing: null,
+  asked: null,
+  idea: null,
+  busy: false,
+  failure: null,
+  basis: null,
+};
 export const useIdea = create<IdeaState>(() => nothing);
 
 /** Changes whenever the answer could be another one: entries, shifts, solvent, result. */

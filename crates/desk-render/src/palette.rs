@@ -17,6 +17,8 @@ pub struct Palette {
     pub beach: &'static str,
     /// Chosen or entered.
     pub mark: &'static str,
+    /// Behind what is chosen.
+    pub mark_soft: &'static str,
 }
 
 impl Palette {
@@ -31,6 +33,7 @@ impl Palette {
         sand: "#85560a",
         beach: "#f6e8c4",
         mark: "#9c1f68",
+        mark_soft: "#f5dcea",
     };
 
     /// For journals that print without colour: everything measured and entered is black, areas are light grey.
@@ -45,5 +48,6 @@ impl Palette {
         sand: "#000000",
         beach: "#eeeeee",
         mark: "#000000",
+        mark_soft: "#eeeeee",
     };
 }

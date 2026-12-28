@@ -19,28 +19,34 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Process and measure**: window, zero filling, transform, phase, baseline, referencing; signals, integrals, multiplets, cross-peaks;
   several spectra in one picture. The original data are never changed.
 - **Elucidate by hand**: atoms and correlations proposed from the spectra, open alternatives, correlations used, held back or rejected
-  with a reason. The search runs again after every change and lists all structures that agree, with LSD 3.5.3 by Jean-Marc
+  with a reason, rules and known bonds, the LSD input line by line, Surge as second engine. The search runs again after every change and lists all structures that agree, with LSD 3.5.3 by Jean-Marc
   Nuzillard.
 - **Judge**: ranking by predicted 13C shifts with the deviation of each atom, comparison side by side, what follows if a correlation is
-  read differently, which entries contradict each other, a list of what a result rests on.
+  read differently, which entries contradict each other, why a structure of your own is excluded, a list of what a result rests on.
 - **Work with an AI, if you want**: Claude Code with your own account, the Claude API, local models or other services. It works with the
   same commands as you, you see each step, can pause it, ask it, correct it and take over. Nothing is sent before you agree in the project;
   titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside
   can use the tools as well (Model Context Protocol), asked about in each project.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **AI**: a model of your choice works on the case with the same commands as you, through Claude Code, the Claude API, a service with the
-  interface of OpenAI or a model on your own computer. Every step can be watched, stopped and corrected; names, titles and paths of
-  your data are not sent.
-- **Record**: every step with its reason, undo and redo without limit, one project file with everything in it, recovery after a crash.
+  interface of OpenAI or a model on your own computer. Every step can be watched, stopped and corrected; you see beforehand what is
+  sent, and names, titles and paths of your data are not. Programs from outside can use the same commands (MCP) if you allow it.
+- **Record**: every step with its reason, undo and redo without limit, one project file with everything in it, recovery after a crash and
+  of damaged files.
 - **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
   put together again.
-- English and German, light and dark, operation by keyboard.
+- **Updates**: the app asks once whether it may look for new versions; what it loads is checked against a signature of our own.
+- A tour through the example, help, English and German, light and dark, operation by keyboard.
 
 ### Known limits
 
 - Constitution only, no stereochemistry.
+- The proposals for atoms and correlations were made with few examples.
+- How often an AI finds the right structure of an unknown compound has not been measured yet. Of the AI services only Claude Code and
+  Ollama were tried for real; the others were tested against a stand-in.
+- Tried on build machines, hardly on ordinary computers. No version for Macs with an Intel processor or Windows on ARM.
 - Non-uniformly sampled 2D data are recognised but not reconstructed.
-- The packages for macOS and Windows are not signed; both systems warn at the first start.
+- The packages for macOS and Windows are not signed; both systems warn at the first start, and Windows with Smart App Control refuses.
 - [All known gaps](https://github.com/steinbeck/ailsa-desk/issues?q=is%3Aissue+is%3Aopen+label%3A%22known+gap%22)
 
 [Unreleased]: https://github.com/steinbeck/ailsa-desk/commits/main

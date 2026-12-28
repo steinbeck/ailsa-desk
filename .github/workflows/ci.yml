@@ -78,6 +78,7 @@ jobs:
             echo "AILSA_DESK_${name%%:*}=$program" >> "$GITHUB_ENV"
           done
           echo "AILSA_DESK_REQUIRE_ENGINES=1" >> "$GITHUB_ENV"
+          echo "AILSA_DESK_REQUIRE_CHEM=1" >> "$GITHUB_ENV"
           tar -xzf chemistry-ci/ailsa-desk-chem-${{ matrix.target }}.tar.gz -C chemistry-ci
           echo "AILSA_DESK_CHEM_RUNTIME=$GITHUB_WORKSPACE/chemistry-ci/ailsa-desk-chem-${{ matrix.target }}" >> "$GITHUB_ENV"
       - name: A disk that can be filled up

@@ -139,6 +139,8 @@ export default async function flow({ start, step, shot }) {
     await page.mouse.down();
     await page.mouse.move(all.x.at(10), y + 60, { steps: 12 });
     await page.mouse.up();
+    // Off the plot, or the line of the crosshair is taken for a signal.
+    await page.mouse.move(all.area.x + 40, 5);
     await sleep(700);
     const said = await carbonLines(
       page,

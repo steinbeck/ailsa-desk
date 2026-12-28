@@ -175,8 +175,15 @@
     "why": true
   },
   {
+    "name": "atoms.name",
+    "text": "Gives an atom another name, such as its position number in the literature (`C-4a`). Changes nothing else.",
+    "undoable": true,
+    "ai": true,
+    "why": false
+  },
+  {
     "name": "atoms.renumber",
-    "text": "Numbers the atoms anew: carbons by falling shift, then the other elements.",
+    "text": "Numbers the atoms anew: carbons by falling shift, then the other elements. Names given by somebody stay.",
     "undoable": true,
     "ai": true,
     "why": false
@@ -292,6 +299,13 @@
     "undoable": false,
     "ai": true,
     "why": false
+  },
+  {
+    "name": "rounds.restore",
+    "text": "Goes back to the entries an earlier search was made with: atoms, correlations, bonds, rules, fragments and settings become what they were then. Peaks, formula, notes and conclusions stay. One step, which undo takes back.",
+    "undoable": true,
+    "ai": true,
+    "why": true
   },
   {
     "name": "candidates.rank",
