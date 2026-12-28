@@ -14,6 +14,7 @@ compiled unchanged; see third_party/lsd/README.md and third_party/surge/README.m
 import argparse
 import gzip
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -21,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -58,13 +60,14 @@ def fetch_one(entry, folder):
         return target
     folder.mkdir(parents=True, exist_ok=True)
     problems = []
-    for url in entry["urls"]:
-        for _attempt in range(3):
+    for pause in (0, 5, 20, 60):  # servers are busy at times: go round all addresses again, more slowly
+        time.sleep(pause)
+        for url in entry["urls"]:
             try:
                 request = urllib.request.Request(url, headers={"User-Agent": "engine-build"})
                 with urllib.request.urlopen(request, timeout=120) as reply, open(target, "wb") as handle:
                     shutil.copyfileobj(reply, handle)
-            except OSError as problem:
+            except (OSError, http.client.HTTPException) as problem:
                 problems.append(f"{url}: {problem}")
                 continue
             found = sha256(target)
@@ -72,7 +75,6 @@ def fetch_one(entry, folder):
                 return target
             target.unlink()
             problems.append(f"{url}: SHA-256 is {found}, expected {entry['sha256']}")
-            break
     raise SystemExit("download failed\n  " + "\n  ".join(problems))
 
 

@@ -7,7 +7,8 @@
       "homepage": "https://nuzillard.github.io/LSD/",
       "file": "LSD-3.5.3.tar.gz",
       "urls": [
-        "https://raw.githubusercontent.com/nuzillard/LSD/d75f1842573c98fe0aa34d05cfb5dc5af3b47a0b/LSD-3.5.3.tar.gz"
+        "https://raw.githubusercontent.com/nuzillard/LSD/d75f1842573c98fe0aa34d05cfb5dc5af3b47a0b/LSD-3.5.3.tar.gz",
+        "https://nuzillard.github.io/LSD/LSD-3.5.3.tar.gz"
       ],
       "sha256": "31cb9a11224f70487eae12f0e5fb062b081a939f38f4c21f35b1ef7ba3d26223"
     },
