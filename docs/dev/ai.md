@@ -99,15 +99,23 @@ Implement `Provider` and `Session`. Translate only: give texts, use and tool cal
 each request, wait for `stopped` beside everything else, and give each failure its `StopCause`. Then run the cases in
 `crates/desk-ai-check/tests/network.rs` with it.
 
+## Asking before a decision of a person is changed
+
+The core refuses such a command with `human_decision` and keeps the changes it would have made (`Desk::objected`).
+`desk-app/src/ai/wish.rs` puts them into words, `Wish` carries them with the reason to the window, and the same command goes
+through once if the person agrees. Tell a new kind of entry there how it is called and what it says.
+
 ## Tests
 
 - `network.rs`, `conductor.rs`: against a scripted service, every ending, streams cut at every place.
 - `claude_code.rs`: against `fake-claude`, on all systems.
-- `claude_code_itself.rs`: the installed Claude Code against the scripted service, with decoys, without an account. Skipped where
-  it is not installed. Worth running daily, because Claude Code changes daily.
+- `claude_code_itself.rs`: the installed Claude Code against the scripted service, with decoys, without an account. Listed as
+  ignored where it is not installed. Worth running daily, because Claude Code changes daily.
+- `review.rs`: a wrong structure is put forward; what the reviewer is shown refutes it, and its verdict reaches the report.
 - `app.rs`: runs through the whole app: consent, project, record, wish, pause, kill and restart, change of service, Claude Code
   through the bridge.
 - `mcp.rs`: the bridge as a program. `tools/check-mcp.py` compares its messages with the official schemas.
 - `examples/live.rs`: a small task for a real service.
-- `ui/dev/ai-live.mjs`, `ui/dev/visit-live.mjs`: the whole core with the installed Claude Code on made-up data, as solver, as
-  reviewer and as a program from outside. `ui/dev/access.mjs` and `ui/dev/outside.mjs` take pictures of the interface.
+- `ui/dev/ai-live.mjs`, `ui/dev/talk-live.mjs`, `ui/dev/visit-live.mjs`: the whole core with the installed Claude Code on made-up
+  data, as solver, as reviewer, with a person who speaks and takes over in the middle, and as a program from outside.
+- `ui/dev/review-live.mjs`: a real model against a wrong structure for the example. Says whether it found the mistake. `ui/dev/access.mjs` and `ui/dev/outside.mjs` take pictures of the interface.
