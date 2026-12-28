@@ -154,7 +154,7 @@ fn pill(svg: &mut Svg, x: f64, y: f64, line: Line, p: &Palette) {
     let (x, y) = (number(x, 2), number(y, 2));
     let shape = format!("M{x} {y}m-1 -5.5h2a5.5 5.5 0 0 1 0 11h-2a5.5 5.5 0 0 1 0 -11z");
     // A rim of paper, so that the sign can be told from strong contours without colour as well.
-    let rim = Pen::new(p.paper, 3.4).opacity(0.8);
+    let rim = Pen::new(p.paper, 3.4).opacity(0.6);
     match line {
         Line::Open => svg.line(&format!("M{x} {y}m-4.5 0h9m-4.5 -4.5v9"), rim),
         _ => svg.line(&shape, rim),
