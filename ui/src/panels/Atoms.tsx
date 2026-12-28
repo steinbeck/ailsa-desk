@@ -92,7 +92,10 @@ function Solvent() {
   const solvent = useSample()?.solvent ?? "";
   const spectra = useAll("spectrum");
   const [other, setOther] = useState("");
+  const named = (name: string) =>
+    name === "Acetone-d6" ? t("sample.acetone") : name === "Pyridine-d5" ? t("sample.pyridine") : subscripts(name);
   if (spectra.length === 0 && !solvent) return null;
+  const shown = solvent ? t("sample.in", { solvent: named(solvent) }) : t("sample.noSolvent");
   const set = async (name: string, close: () => void) => {
     if (await attempt(run("sample.set", { solvent: name }))) close();
   };
@@ -100,13 +103,8 @@ function Solvent() {
     <Disclose
       label={t("sample.solvent")}
       button={
-        <Button
-          look="quiet"
-          small
-          className="solvent"
-          aria-label={t("sample.solventChange", { solvent: solvent || "–" })}
-        >
-          {solvent ? t("sample.in", { solvent: subscripts(solvent) }) : t("sample.noSolvent")}
+        <Button look="quiet" small className="solvent" aria-label={t("sample.solventChange", { shown })}>
+          {shown}
         </Button>
       }
     >
@@ -122,7 +120,7 @@ function Solvent() {
           <div className="choices">
             {SOLVENTS.map(s => (
               <Button key={s} small look={s === solvent ? "primary" : "plain"} onPress={() => void set(s, close)}>
-                {subscripts(s)}
+                {named(s)}
               </Button>
             ))}
           </div>

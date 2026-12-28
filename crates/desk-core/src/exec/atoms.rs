@@ -381,8 +381,14 @@ pub fn remove(tx: &mut Transaction<'_>, ids: &[Id]) -> Result {
     let others = remove_with_dependants(tx, base, ids).saturating_sub(ids.len());
     let mut text = Text::new(format!("Removed {}", names.en), format!("{} entfernt", names.de));
     if others > 0 {
-        text.en.push_str(&format!(" and {others} correlation(s) or rule(s) that depended on it"));
-        text.de.push_str(&format!(", dazu {others} davon abhängige Korrelation(en) oder Regel(n)"));
+        let en = super::counted(others, "correlation or rule", "correlations or rules");
+        let de = super::counted(
+            others,
+            "davon abhängige Korrelation oder Regel",
+            "davon abhängige Korrelationen oder Regeln",
+        );
+        text.en.push_str(&format!(" and {en} that depended on it"));
+        text.de.push_str(&format!(", dazu {de}"));
     }
     Ok(Done::new(text))
 }

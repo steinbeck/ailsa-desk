@@ -17,11 +17,13 @@ const main = define({
   "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
   "sample.in": { en: "in {solvent}", de: "in {solvent}" },
   "sample.noSolvent": { en: "Solvent unknown", de: "Lösungsmittel unbekannt" },
-  "sample.solventChange": { en: "Solvent: {solvent}. Change", de: "Lösungsmittel: {solvent}. Ändern" },
+  "sample.solventChange": { en: "{shown}, change the solvent", de: "{shown}, Lösungsmittel ändern" },
   "sample.solventHint": {
     en: "It decides which lines are struck out as solvent, and shifts are predicted for it. Lines already picked keep their role.",
     de: "Davon hängt ab, welche Linien als Lösungsmittel gestrichen werden, und die Vorhersage der Verschiebungen richtet sich danach. Schon ausgewählte Linien behalten ihre Rolle.",
   },
+  "sample.acetone": { en: "Acetone-d6", de: "Aceton-d6" },
+  "sample.pyridine": { en: "Pyridine-d5", de: "Pyridin-d5" },
   "sample.solventOther": { en: "Other", de: "Anderes" },
   "save.as": { en: "Save as…", de: "Sichern als…" },
   "save.unnamed": {
@@ -245,9 +247,9 @@ const main = define({
   },
   "guide.surplusMany": {
     en: "Look for the solvent first: several lines at even distances. Weak lines may well be carbons without hydrogen.",
-    de: "Sieh zuerst nach dem Lösungsmittel: mehrere Linien in gleichen Abständen. Schwache Linien können gut Kohlenstoffe ohne Wasserstoff sein.",
+    de: "Meist ist es das Lösungsmittel: Linien in gleichen Abständen. Schwache Linien können auch C ohne H sein.",
   },
-  "guide.surplusList": { en: "Open the list of signals", de: "Liste der Signale öffnen" },
+  "guide.surplusList": { en: "Open the list of signals", de: "Signalliste öffnen" },
   "guide.missing": {
     en: "The atoms have {what} fewer than the formula.",
     de: "Den Atomen fehlen {what} bis zur Summenformel.",
