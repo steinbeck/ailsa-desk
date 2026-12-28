@@ -58,17 +58,13 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
   });
 
   await step("undo from the keyboard reaches the core", async () => {
+    await page.getByRole("tab", { name: "Spectra" }).click();
+    await until("six spectra", async () => (await spectra()) === 6);
     await desk("front", child.pid);
     await desk("keys", "mod+z");
-    await until(
-      "no spectra",
-      async () => (await page.locator(".record li, .steps li").count()) >= 0 && (await spectra()) === 0,
-    );
+    await until("no spectra", async () => (await spectra()) === 0);
     await desk("keys", "mod+shift+z");
-    await until("the spectra again", async () => {
-      await page.getByRole("tab", { name: "Spectra" }).click();
-      return (await spectra()) === 6;
-    });
+    await until("the spectra again", async () => (await spectra()) === 6);
   });
 
   await step("a folder dropped on the window is read", async () => {

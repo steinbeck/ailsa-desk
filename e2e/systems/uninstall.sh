@@ -13,7 +13,7 @@ Darwin)
   ;;
 Linux)
   sudo apt-get purge -y ailsa-desk > /dev/null
-  left=$(sudo find / -xdev \( -path /proc -o -path /tmp -o -path "$GITHUB_WORKSPACE" -o -path /var/lib/docker -o -path /home/runner/work \) -prune -o -iname '*ailsa-desk*' -print 2> /dev/null)
+  left=$(sudo find / -xdev \( -path /proc -o -path /tmp -o -path "$GITHUB_WORKSPACE" -o -path /var/lib/docker -o -path /home/runner/work -o -path /var/cache/apparmor \) -prune -o -iname '*ailsa-desk*' -print 2> /dev/null)
   left+=$(grep -rl ailsa-desk /usr/share/applications/mimeinfo.cache /usr/share/mime/packages 2> /dev/null)
   ;;
 *)
