@@ -14,6 +14,7 @@ import { goTo, useStage, type View } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Link } from "../generated/Link";
 import { ppm } from "../i18n";
+import { show } from "../spectrum/views";
 
 export interface TourStep {
   /** Part of the keys of its texts: `tour.<name>.title`. */
@@ -165,7 +166,9 @@ export const STEPS: readonly TourStep[] = [
   {
     name: "compare",
     target: () => (useStage.getState().view === "compare" ? null : '.view-list [role=tab][data-key="compare"]'),
-    done: () => useStage.getState().view === "compare" && best(1) !== undefined,
+    // Without the chemistry part there is nothing to compare; the tour goes on all the same.
+    done: () =>
+      useStage.getState().view === "compare" && (best(1) !== undefined || useCandidates.getState().failure !== null),
     values: () => ({
       best: digits(best(0)?.mean),
       second: digits(best(1)?.mean),
@@ -230,6 +233,7 @@ async function propose(kind: "cosy" | "hmbc"): Promise<void> {
   const spectrum = allOf(entities(), "spectrum").find(s => s.kind === kind);
   if (!spectrum) return;
   await attempt(run("links.propose", { spectrum: spectrum.id, tolerance_indirect: 0, tolerance_proton: 0 }));
+  show(spectrum.id, false);
 }
 
 async function join(shift: number, nth: number): Promise<void> {

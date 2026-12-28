@@ -46,7 +46,7 @@ const file: Action[] = [
     id: "example.open",
     group: "file",
     name: () => tr("action.example"),
-    also: ["demo", "sample data", "Beispieldaten", "tutorial"],
+    also: ["demo", "sample data", "Beispieldaten"],
     act: openExample,
   },
   {

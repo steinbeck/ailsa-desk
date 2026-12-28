@@ -7,7 +7,7 @@ const args = process.argv.slice(2);
 const keyboard = args.includes("--keyboard");
 const out = args.find(a => !a.startsWith("--"));
 const [width, height] = (process.env.AILSA_DESK_SIZE ?? "1280x800").split("x").map(Number);
-const browser = await chromium.launch({ args: ["--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ args: ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width, height }, locale: process.env.AILSA_DESK_LOCALE ?? "en-GB" });
 const problems = [];
 page.on("console", m => m.type() === "error" && problems.push(m.text()));
@@ -163,7 +163,10 @@ for (const [name, perform] of steps) {
   await use(next);
 }
 await page.waitForSelector(".tour", { state: "detached" });
-const first = await page.locator(".candidate").first().textContent();
+// Without the chemistry part the structures are counted but not shown.
+const first = (await page.locator(".candidate").count())
+  ? await page.locator(".candidate").first().textContent()
+  : "no shifts";
 console.log(
   `${keyboard ? "keyboard only" : "mouse"}, ${width} x ${height}, ${Math.round((Date.now() - started) / 1000)} s; ${first}`,
 );

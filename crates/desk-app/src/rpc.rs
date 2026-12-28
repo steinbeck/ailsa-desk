@@ -1,6 +1,6 @@
 //! The methods the interface can call. See `docs/dev/protocol.md`.
 
-use crate::app::{App, no_project};
+use crate::app::{App, Event, no_project};
 use crate::candidates::{self, CandidateList};
 use crate::checks;
 use crate::conclude;
@@ -211,6 +211,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         }
         "project.close" => {
             app.finish();
+            app.tell(Event::ProjectChanged);
             give(Value::Null)
         }
         "snapshot" => {
