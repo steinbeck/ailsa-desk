@@ -125,6 +125,7 @@ impl Reading {
             }
             "content_block_start" => {
                 self.parts.insert(index, self.link.next_part());
+                self.announce(&event["content_block"]);
             }
             "content_block_delta" => {
                 let Some(part) = self.parts.get(&index).copied() else { return };
@@ -140,6 +141,12 @@ impl Reading {
                 self.tokens = Tokens::default();
             }
             _ => {}
+        }
+    }
+
+    fn announce(&self, block: &Value) {
+        if let (Some("tool_use"), Some(id)) = (block["type"].as_str(), block["id"].as_str()) {
+            self.link.announce(id);
         }
     }
 
@@ -173,6 +180,7 @@ impl Reading {
             return;
         }
         for block in message["content"].as_array().into_iter().flatten() {
+            self.announce(block);
             self.link.text_done(block["text"].as_str().unwrap_or_default());
             self.link.thought_done(block["thinking"].as_str().unwrap_or_default());
         }
