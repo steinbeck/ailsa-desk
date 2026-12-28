@@ -178,7 +178,8 @@ def play(core_command, env, case, out, minutes):
         clock.cancel()
         answer["ended"] = run["state"]["state"]
         entities = core.ask("snapshot")["entities"]
-        stated = [e for e in entities if e["type"] == "conclusion" and not e.get("withdrawn")]
+        # What the program calls an outcome is the conclusion people see.
+        stated = [e for e in entities if e["type"] == "outcome" and not e.get("withdrawn")]
         if stated:
             answer["conclusion"] = stated[-1]["kind"]
             answer["proposed"] = stated[-1]["smiles"]
