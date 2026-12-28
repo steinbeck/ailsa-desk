@@ -107,7 +107,7 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
         })),
         "project.new" => {
             app.new_project()?;
-            give(Value::Null)
+            give(app.saved())
         }
         "project.open" => {
             app.open_project(&take::<PathParam>(params)?.path)?;
@@ -119,7 +119,7 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
         }
         "project.resume" => {
             app.resume(&take::<PathParam>(params)?.path)?;
-            give(Value::Null)
+            give(app.saved())
         }
         "project.forget_unsaved" => {
             app.forget_unsaved(&take::<PathParam>(params)?.path);

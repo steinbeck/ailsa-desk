@@ -2,6 +2,7 @@
 
 use crate::command::Command;
 use crate::exec::{self, Context, Done, Refusal};
+use crate::guard::Guard;
 use crate::journal::{Entry, EntryKind, HistoryError, Journal};
 use crate::model::{Actor, Id};
 use crate::state::{Change, State, Transaction};
@@ -17,6 +18,7 @@ pub struct Desk {
     journal: Journal,
     state: State,
     clock: Clock,
+    guard: Guard,
     /// Set if the file was damaged and only the part before was opened.
     damage: Option<String>,
 }
@@ -70,7 +72,7 @@ impl Desk {
         let loaded = store.load()?;
         let (journal, state, mismatch) = Journal::replay(loaded.entries);
         let damage = loaded.damage.or_else(|| mismatch.map(|m| m.to_string()));
-        Ok(Self { store, journal, state, clock, damage })
+        Ok(Self { store, journal, state, clock, guard: Guard::default(), damage })
     }
 
     pub fn state(&self) -> &State {
@@ -88,6 +90,20 @@ impl Desk {
     /// The id the next entity of a kind will get, for things stored beside the journal before the step is committed.
     pub fn next_id(&self, kind: crate::model::Kind) -> Id {
         Transaction::new(&self.state).new_id(kind)
+    }
+
+    /// Which AI has heard of what, and what a person agreed to.
+    pub fn guard(&mut self) -> &mut Guard {
+        &mut self.guard
+    }
+
+    /// What others changed since an AI was last told, oldest first.
+    pub fn news<'a>(&'a self, actor: &'a Actor) -> Vec<&'a Entry> {
+        let seen = match actor {
+            Actor::Ai { run, .. } => self.guard.seen(run),
+            Actor::Human | Actor::App => self.journal.last_step(),
+        };
+        self.journal.since(seen, actor).collect()
     }
 
     pub fn damage(&self) -> Option<&str> {
@@ -144,6 +160,7 @@ impl Desk {
                     "Bitte in einem Satz begründen (`why`)."
                 )));
             }
+            self.guard.up_to_date(&self.journal, actor)?;
         }
         Ok(())
     }
@@ -162,6 +179,15 @@ impl Desk {
         if changes.is_empty() {
             return Ok(Receipt { step: None, text, created, changes });
         }
+        let mut agreed = false;
+        if kind == EntryKind::Do
+            && let Err(objection) = Guard::respects_people(&self.journal, actor, &changes)
+        {
+            agreed = self.guard.take_agreement(actor, &command);
+            if !agreed {
+                return Err(objection);
+            }
+        }
         let entry = Entry {
             step: self.journal.last_step() + 1,
             at: (self.clock)(),
@@ -171,6 +197,7 @@ impl Desk {
             why,
             text: text.clone(),
             changes: changes.clone(),
+            agreed,
         };
         // Order matters: check, then disk, then memory.
         let mut next = self.state.clone();
