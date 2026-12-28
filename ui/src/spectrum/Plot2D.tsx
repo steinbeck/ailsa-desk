@@ -28,7 +28,7 @@ import { type Axis, fromPixel, indexAt, limited, type Span, toPixel, valueAt, wh
 import { drawTrace, largest } from "./trace";
 import { type Handlers, usePointer } from "./usePointer";
 import { useSize } from "./useSize";
-import { keepSlice, look, lookBack, moveCursor, movePlace, setLevel, setTraceGain, useViews } from "./views";
+import { keepSlice, look, lookBack, moveCursor, movePlace, setLevel, setTraceGain, useViews, useZoomBy } from "./views";
 
 /** Largest value of every column (or row), for an edge without a 1D spectrum of its own. */
 function projection(data: SpectrumData, onto: "x" | "y"): Float32Array {
@@ -139,6 +139,9 @@ export function Plot2D({
       if (tool === "zoom") lookBack(viewKey);
     },
   };
+  useZoomBy(viewKey, factor =>
+    set(zoomed(x, (x[0] + x[1]) / 2, factor, xAxis), zoomed(y, (y[0] + y[1]) / 2, factor, yAxis), true),
+  );
   const pointer = usePointer(area, handlers, setBox, `${x} ${y} ${width} ${height}`);
 
   const peaks = useAll("peak");

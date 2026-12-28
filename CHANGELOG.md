@@ -6,9 +6,19 @@ readable.
 
 ## [Unreleased]
 
+### Added
+
+- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out.
+
 ### Fixed
 
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
+  smaller than usual, and with finely stepped wheels.
+- Help opens while a window is open, and what was entered there stays.
+- The tour stays away once it was left, and the line at the top says what to do when only the result is left to look at.
+- The report about problems no longer repeats names of folders that could not be opened, or keys.
+- The list of licences names the fonts and the ported code.
 
 ## [0.1.0] - not yet released
 

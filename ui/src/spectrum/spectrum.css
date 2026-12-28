@@ -97,6 +97,11 @@
 .plot-head > .soft {
   flex-shrink: 1000000;
 }
+/* As a width and not as a basis, or the group would be too small for it and the words beside it would pay. */
+.plot-level .slider {
+  flex: 0 1000 auto;
+  width: 130px;
+}
 @container plot (max-width: 600px) {
   .plot-level .slider {
     flex: none;

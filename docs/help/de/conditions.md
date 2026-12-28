@@ -1,7 +1,7 @@
 ---
 title: Bedingungen der Suche
 order: 10
-places:
+places: conditions
 words: Fragment, Teilstruktur, Nachbar, Regel, Bindung, Ring, Bredt, Surge, LSD-Eingabe, PROP, LIST, DEFF, GOODLIST, BADLIST, Skelett, Terpen, SMILES, SMARTS
 ---
 Neben den Korrelationen kannst Du mehr von einer Struktur verlangen. Das Fenster mit [den Bedingungen](action:conditions.rules) öffnest Du aus **Was übrig bleibt**. Neben jeder Bedingung steht, wie viele Strukturen es ohne sie gäbe. Passt nichts mehr, fallen die Bedingungen auf, ohne die noch etwas passen würde.

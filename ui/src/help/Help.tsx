@@ -1,6 +1,7 @@
 /** Help beside the work: the article for the place one is at, all others, the glossary, and a search over everything. */
 import { useMemo, useState } from "react";
 import { Input, Label, SearchField } from "react-aria-components";
+import { createPortal } from "react-dom";
 import { useStage } from "../core/stage";
 import { shell } from "../core/transport";
 import { useLanguage, useT } from "../i18n";
@@ -26,9 +27,11 @@ function Panel({ name }: { name: string }) {
     followHelp(to, shell.openExternal);
   };
   if (!shown) return null;
-  return (
+  return createPortal(
     <aside
       className="help"
+      // Can be read and left while a window is open. That keeps everything on the page out of reach, so help stands beside it.
+      data-react-aria-top-layer="true"
       aria-label={t("help.title")}
       onKeyDown={e => {
         if (e.key !== "Escape") return;
@@ -84,6 +87,7 @@ function Panel({ name }: { name: string }) {
           </nav>
         </div>
       )}
-    </aside>
+    </aside>,
+    document.body,
   );
 }

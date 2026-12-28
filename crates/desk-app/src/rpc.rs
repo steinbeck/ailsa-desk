@@ -129,6 +129,7 @@ pub fn is_change(method: &str) -> bool {
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
+    let places = diagnostics::places_in(&params);
     let reply = carry_out(app, method, params);
     if let Err(refusal) = &reply
         && !diagnostics::is_ordinary(refusal)
@@ -137,6 +138,7 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             Ok(state) => diagnostics::without_names(&refusal.text.en, &state),
             Err(_) => refusal.text.en.clone(),
         };
+        let text = places.iter().fold(text, |text, name| text.replace(name, "…"));
         app.problems.note(method, &refusal.code, &text);
     }
     reply

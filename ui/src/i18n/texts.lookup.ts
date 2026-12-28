@@ -6,7 +6,7 @@ export const lookup = define({
   "lookup.title": { en: "Search known compounds", de: "Bekannte Verbindungen suchen" },
   "lookup.what": {
     en: "Compares your ¹³C signals with the shifts of 1.1 million known compounds. It finds only what is already described, and it proves no structure.",
-    de: "Vergleicht Deine ¹³C-Signale mit den Verschiebungen von 1,1 Millionen bekannten Verbindungen. Gefunden wird nur, was schon beschrieben ist, und bewiesen wird damit keine Struktur.",
+    de: "Vergleicht Deine ¹³C-Signale mit den Verschiebungen von 1.1 Millionen bekannten Verbindungen. Gefunden wird nur, was schon beschrieben ist, und bewiesen wird damit keine Struktur.",
   },
   "lookup.apart": {
     en: "This is not part of the elucidation. Nothing found here goes into your project; it only notes that you looked. An AI has no access.",
