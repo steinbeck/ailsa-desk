@@ -163,6 +163,29 @@ fn only_our_tools_and_words_reach_the_model() {
     assert!(last.to_string().contains("image/png"), "the picture reached the model");
 }
 
+/// Claude Code keeps copies of pictures beside its transcripts and could tell the model where. Such a path contains the name
+/// of the account on this computer.
+#[test]
+fn no_place_on_this_computer_reaches_the_model_and_nothing_is_kept() {
+    let script = vec![call("mcp__ailsa__view_picture", "{}"), Reply::Text("I see.")];
+    let Some(real) = Real::with_key(Options::default(), script) else { return };
+    assert_eq!(real.stage.play(real.provider.clone(), plan(MODEL)), StopCause::Finished);
+    let config = real.folder.path().join("config");
+    let mut kept = Vec::new();
+    let mut open = vec![config.join("projects")];
+    while let Some(folder) = open.pop() {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            if entry.path().is_dir() { open.push(entry.path()) } else { kept.push(entry.path()) }
+        }
+    }
+    let told: String = real.service.asked().iter().map(|s| s.body.to_string()).collect();
+    let place = real.folder.path().file_name().unwrap().to_string_lossy().into_owned();
+    let around = told.find(&place).map(|i| told[i.saturating_sub(200)..(i + 300).min(told.len())].to_owned());
+    eprintln!("KEPT {kept:?}");
+    assert_eq!(around, None, "a place on this computer reached the model");
+    assert_eq!(kept, Vec::<PathBuf>::new());
+}
+
 #[test]
 fn a_refusal_stays_a_refusal() {
     let refusal = || Reply::Refusal { said_before: "" };

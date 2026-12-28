@@ -732,6 +732,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "ts-rs",
+ "uuid",
  "zip",
 ]
 

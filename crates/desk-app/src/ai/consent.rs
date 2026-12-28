@@ -1,12 +1,17 @@
-//! Nothing of a project goes to an AI service before a person has agreed to it: to whom, to which address and what.
+//! Nothing of a project goes to an AI service before the person at this computer has agreed to it: to whom, to which address
+//! and what. An agreement that came with the file of somebody else is shown and does not count, see [`super::agreements`].
 
 use super::services::{self, Destination, Reach};
 use crate::app::App;
-use desk_core::exec::Refusal;
-use desk_core::model::{Consent, DataKind};
+use desk_core::command::Command;
+use desk_core::desk::Receipt;
+use desk_core::exec::{Refusal, take_down_consent};
+use desk_core::model::{Actor, Consent, DataKind, Id};
 use desk_core::state::State;
+use desk_core::text;
 use desk_core::text::Text;
 use serde::Serialize;
+use std::sync::Arc;
 use ts_rs::TS;
 
 /// What a run with a service would send, for the question to the person. `consent.give` with these values is the answer.
@@ -17,18 +22,70 @@ pub struct Needs {
     pub kinds: Vec<DataKind>,
     /// The model runs on this computer; nothing leaves it, and nobody has to agree.
     pub here: bool,
-    /// A person has agreed in this project, or does not have to.
+    /// The person has agreed in this project, or does not have to.
     pub agreed: bool,
+    /// Somebody agreed to the same in this project before, but not here. Said when the person is asked.
+    pub elsewhere: Option<Text>,
     pub text: Text,
 }
 
 /// Everything the tools can give out. One more kind in a later version is one more thing to be asked for.
 const SENT: [DataKind; 5] = DataKind::ALL;
 
-pub(crate) fn is_agreed(state: &State, recipient: &str, address: &str) -> bool {
-    state
-        .all::<Consent>()
-        .any(|c| c.recipient == recipient && c.address == address && SENT.iter().all(|k| c.kinds.contains(k)))
+/// Agreements of the project to this recipient at this address, whoever gave them.
+fn given<'s>(state: &'s State, recipient: &str, address: &str) -> impl Iterator<Item = &'s Consent> {
+    state.all::<Consent>().filter(move |c| c.recipient == recipient && c.address == address)
+}
+
+pub(crate) fn is_agreed(app: &App, state: &State, recipient: &str, address: &str) -> bool {
+    given(state, recipient, address).any(|c| SENT.iter().all(|k| c.kinds.contains(k)) && app.ai.agreements.knows(c))
+}
+
+fn elsewhere(app: &App, state: &State, recipient: &str, address: &str) -> Option<Text> {
+    given(state, recipient, address).any(|c| !app.ai.agreements.knows(c)).then(|| {
+        text!(
+            "Somebody has agreed to this in this project before, but not in this app on this computer. That does not count \
+             here, so you are asked.",
+            "Jemand hat dem in diesem Projekt schon einmal zugestimmt, aber nicht in dieser App auf diesem Rechner. Hier gilt \
+             das nicht, deshalb wirst Du gefragt."
+        )
+    })
+}
+
+/// Takes down an agreement of the person at this computer.
+pub(crate) fn give(app: &Arc<App>, actor: &Actor, command: &Command, why: Option<String>) -> Result<Receipt, Refusal> {
+    let Command::ConsentGive { recipient, address, kinds } = command else {
+        return Err(Refusal::invalid(text!("This is no agreement.", "Das ist keine Zustimmung.")));
+    };
+    let agreements = &app.ai.agreements;
+    app.change(|desk| {
+        let mut wanted = kinds.clone();
+        wanted.sort_unstable();
+        wanted.dedup();
+        // Saying the same twice is one fact.
+        let own = given(desk.state(), recipient.trim(), address.trim()).find(|c| agreements.knows(c));
+        let mark = own
+            .filter(|c| c.kinds == wanted)
+            .map_or_else(|| uuid::Uuid::new_v4().simple().to_string(), |c| c.mark.clone());
+        let receipt = desk.record(actor, command.clone(), why, |tx| {
+            take_down_consent(tx, (recipient, address), kinds, &mark, &|c| agreements.knows(c))
+        })?;
+        if let Some(step) = receipt.step {
+            agreements.add(desk.store(), step, &mark);
+        }
+        Ok(receipt)
+    })
+}
+
+pub(crate) fn withdraw(app: &Arc<App>, actor: &Actor, consent: &Id) -> Result<Receipt, Refusal> {
+    let mark = app.state()?.get::<Consent>(consent).map(|c| c.mark.clone());
+    app.change(|desk| {
+        let receipt = desk.run(actor, Command::ConsentWithdraw { consent: consent.clone() }, None)?;
+        if let Some(mark) = &mark {
+            app.ai.agreements.forget(mark);
+        }
+        Ok(receipt)
+    })
 }
 
 fn words(to: &Destination) -> Text {
@@ -79,10 +136,12 @@ fn words(to: &Destination) -> Text {
 pub fn needs(app: &App, service: &str, model: Option<&str>) -> Result<Needs, Refusal> {
     let service = services::find(app, service)?;
     let to = service.destination(model.unwrap_or(&service.model));
-    let agreed = may_send(&*app.state()?, &to);
+    let state = app.state()?;
+    let agreed = may_send(app, &state, &to);
     Ok(Needs {
         text: words(&to),
         agreed,
+        elsewhere: if agreed { None } else { elsewhere(app, &state, &to.recipient, &to.address) },
         kinds: SENT.to_vec(),
         here: to.reach == Reach::Here,
         recipient: to.recipient,
@@ -91,13 +150,13 @@ pub fn needs(app: &App, service: &str, model: Option<&str>) -> Result<Needs, Ref
 }
 
 /// Somebody has agreed, or nothing leaves this computer.
-pub(crate) fn may_send(state: &State, to: &Destination) -> bool {
-    to.reach == Reach::Here || is_agreed(state, &to.recipient, &to.address)
+pub(crate) fn may_send(app: &App, state: &State, to: &Destination) -> bool {
+    to.reach == Reach::Here || is_agreed(app, state, &to.recipient, &to.address)
 }
 
 /// Refuses if nobody has agreed. Asked again in the same moment in which a run is recorded.
-pub(crate) fn require(state: &State, to: &Destination) -> Result<(), Refusal> {
-    if may_send(state, to) {
+pub(crate) fn require(app: &App, state: &State, to: &Destination) -> Result<(), Refusal> {
+    if may_send(app, state, to) {
         return Ok(());
     }
     Err(Refusal { code: "consent".into(), text: words(to) })
@@ -107,7 +166,7 @@ pub(crate) fn require(state: &State, to: &Destination) -> Result<(), Refusal> {
 pub(crate) const OUTSIDE: &str = "MCP";
 
 /// The question about a program from outside. `name` is what it calls itself.
-pub(crate) fn needs_outside(name: &str) -> Needs {
+pub(crate) fn needs_outside(app: &App, state: &State, name: &str) -> Needs {
     let what = |pick: fn(Text) -> String| SENT.iter().map(|k| pick(k.text())).collect::<Vec<_>>().join(", ");
     let text = Text::new(
         format!(
@@ -129,6 +188,7 @@ pub(crate) fn needs_outside(name: &str) -> Needs {
         kinds: SENT.to_vec(),
         here: false,
         agreed: false,
+        elsewhere: elsewhere(app, state, name, OUTSIDE),
         text,
     }
 }

@@ -442,7 +442,7 @@ impl Ready {
         }
         let to = service.destination(&model);
         // Said before the key is taken out of its store, which may ask the person for permission.
-        consent::require(&*app.state()?, &to)?;
+        consent::require(app, &*app.state()?, &to)?;
         let effort = effort.or_else(|| service.effort.clone()).filter(|e| !e.trim().is_empty());
         let provider = services::provider(app, id, &service)?;
         Ok(Self { service_id: id.to_owned(), service, to, provider, model, effort })
@@ -534,7 +534,7 @@ impl App {
         let to = ready.to.clone();
         let mut going = None;
         self.change(|desk| {
-            consent::require(desk.state(), &to)?;
+            consent::require(self, desk.state(), &to)?;
             let id = desk.next_id(Kind::AiRun);
             let now = desk.journal().last_step();
             let new = Arc::new(Going {
@@ -621,7 +621,7 @@ impl App {
         let to = ready.to.clone();
         let mut found = None;
         self.change(|desk| {
-            consent::require(desk.state(), &to)?;
+            consent::require(self, desk.state(), &to)?;
             let run = desk.state().get::<AiRun>(&id).cloned().ok_or_else(|| Refusal::not_found(&id))?;
             let new = Arc::new(Going {
                 id: id.clone(),
@@ -792,7 +792,7 @@ impl App {
         }
         let Ok(state) = self.state() else { return };
         for g in going {
-            if !consent::may_send(&state, &g.to)
+            if !consent::may_send(self, &state, &g.to)
                 && let Some(run) = g.run()
             {
                 run.stop();

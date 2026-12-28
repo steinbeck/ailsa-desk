@@ -244,6 +244,18 @@ impl Store {
         }
     }
 
+    /// One number for everything that happened up to a step, to recognise it by: another project, or one whose past was
+    /// changed, has another one. What comes later does not matter.
+    pub fn seal(&self, step: u64) -> Result<String> {
+        let mut steps = self.db.prepare("SELECT entry FROM journal WHERE step <= ?1 ORDER BY step")?;
+        let mut rows = steps.query([i64::try_from(step).unwrap_or(i64::MAX)])?;
+        let mut sums = String::new();
+        while let Some(row) = rows.next()? {
+            sums.push_str(&sha256_hex(row.get::<_, String>(0)?.as_bytes()));
+        }
+        Ok(sha256_hex(sums.as_bytes()))
+    }
+
     /// Stores a file under its SHA-256 and returns the hash. The same content is kept once.
     pub fn put_file(&self, content: &[u8]) -> Result<String> {
         let hash = sha256_hex(content);
