@@ -4,6 +4,7 @@ const paths = {
   redo: "M12.5 6.5h-6a3.5 3.5 0 0 0 0 7H9M12.5 6.5l-3-3M12.5 6.5l-3 3",
   add: "M8 3.5v9M3.5 8h9",
   close: "M4.5 4.5l7 7M11.5 4.5l-7 7",
+  check: "M3.5 8.5l3 3 6-7",
   more: "M3.6 8h.01M8 8h.01M12.4 8h.01",
 } as const;
 

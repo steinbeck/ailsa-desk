@@ -1,21 +1,37 @@
-/** A 1D spectrum with its peaks. */
+/** A 1D spectrum with everything that is marked in it. */
 import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
-import { hover, pick, useHoverLit, useLit } from "../core/selection";
+import { pick } from "../core/selection";
 import type { Peak } from "../generated/Peak";
+import type { Range } from "../generated/Range";
 import type { Spectrum } from "../generated/Spectrum";
 import { ppm } from "../i18n";
+import { AssignHere, assign, chosenAtom } from "./AssignHere";
 import { AxisLine, axisName } from "./AxisLine";
 import { askHere } from "./ask";
 import { Crosshair } from "./Crosshair";
 import { useColours } from "./colours";
 import type { SpectrumData } from "./data";
+import { INTEGRAL_ROOM, Integrals } from "./Integrals";
+import {
+  arriveSoon,
+  chosenIn,
+  moveSignal,
+  openMenu,
+  pickSignals,
+  removeChosen,
+  stayWhereItWas,
+  USUAL_THRESHOLD,
+  useMarking,
+} from "./marking";
+import { PeakLabels } from "./PeakLabels";
 import { Pivot } from "./Pivot";
-import { nearestTop } from "./place";
+import { nearestTop, type Place } from "./place";
 import { ReferenceHere } from "./ReferenceHere";
 import { type Axis, fromPixel, limited, type Span, toPixel, whole, zoomed } from "./scale";
+import { Threshold } from "./Threshold";
 import { drawTrace } from "./trace";
 import { usePointer } from "./usePointer";
 import { useSize } from "./useSize";
@@ -37,6 +53,7 @@ export function Plot1D({
   const x = seen?.x ?? whole(axis);
   const gain = useViews(s => s.level[id]) ?? 1;
   const tool = useViews(s => s.tool);
+  const integrals = useAll("range").some(r => r.spectrum === id);
   const area = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height, ratio } = useSize(area);
@@ -44,9 +61,15 @@ export function Plot1D({
   const [box, setBox] = useState<string | null>(null);
   // Room for the numbers above the lines and, with negative signals, below zero.
   const room = 58;
-  const depth = preview ? 0.3 : data.low < -0.12 * data.high ? 0.5 : 0.05;
-  const zero = height * depth;
-  const scale = ((height - zero - room) / Math.max(data.high, -data.low * (depth > 0.1 ? 1 : 0), 1e-30)) * gain;
+  const share = preview ? 0.3 : data.low < -0.12 * data.high ? 0.5 : 0.05;
+  const depth = Math.max(height * share, integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0);
+  const most = Math.max(data.high, share > 0.1 ? -data.low : 0, 1e-30);
+  const scale = ((height - depth - room) / most) * gain;
+  const [left, right] = x;
+  const place: Place = useMemo(
+    () => ({ x: [left, right], width, height, base: height - depth, scale }),
+    [left, right, width, height, depth, scale],
+  );
 
   useLayoutEffect(() => {
     const element = canvas.current;
@@ -63,12 +86,26 @@ export function Plot1D({
       context.strokeStyle = colours.sea;
       context.lineWidth = 1.1;
       context.lineJoin = "round";
-      drawTrace(context, data.values, axis, x, { width, height }, scale, zero);
+      drawTrace(context, data.values, axis, place.x, { width, height }, scale, depth);
     });
     return () => cancelAnimationFrame(frame);
   });
 
   const set = (next: Span, remember: boolean) => look(id, { x: limited(next, axis), y: null }, remember);
+  const top = (px: number, reach: number) =>
+    nearestTop(data.values, axis, fromPixel(x, width, px), Math.abs(x[1] - x[0]) * (reach / width));
+  const ask = (signal: Peak | Range, at: number, px: number, py = 60) => {
+    const atom = chosenAtom();
+    if (atom) {
+      void assign(signal.id, [atom], true);
+      return;
+    }
+    pick(signal.id);
+    askHere({ kind: "assign", spectrum: id, signal: signal.id, at: [at], x: px, y: py });
+  };
+  const analyse = async (range: string) => {
+    if (await attempt(run("ranges.analyse", { range }))) pick(range);
+  };
   const pointer = usePointer(
     area,
     {
@@ -81,17 +118,24 @@ export function Plot1D({
       intensity: factor => setLevel(id, gain * factor),
       box: (a, b, zoom) => {
         const next: Span = [fromPixel(x, width, Math.min(a[0], b[0])), fromPixel(x, width, Math.max(a[0], b[0]))];
-        if (tool === "peak" && !zoom) {
+        if (zoom) set(next, true);
+        else if (tool === "peak") {
           // The lower edge of the box is the threshold, as in other programs.
-          const value = (height - zero - Math.max(a[1], b[1])) / scale;
+          const value = (place.base - Math.max(a[1], b[1])) / scale - data.offset;
           const snr = Math.max(3, Math.abs(value) / (data.noise || 1));
           void attempt(run("peaks.pick", { spectrum: id, min_snr: snr, region: [[next[0], next[1]]] }));
+        } else if (tool === "integral" || tool === "multiplet") {
+          void attempt(run("ranges.add", { spectrum: id, from: next[0], to: next[1] })).then(done => {
+            const made = done?.created[0];
+            if (!made) return;
+            if (tool === "multiplet") void analyse(made);
+            else pick(made);
+          });
         } else set(next, true);
       },
       click: (px, py, event) => {
         if (tool === "reference") {
-          const reach = Math.abs(x[1] - x[0]) * (12 / width);
-          const at = nearestTop(data.values, axis, fromPixel(x, width, px), reach);
+          const at = top(px, 12);
           askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
         }
         if (tool === "peak")
@@ -99,16 +143,30 @@ export function Plot1D({
       },
       move: px => moveCursor(axis.nucleus ? { [axis.nucleus]: fromPixel(x, width, px) } : {}),
       leave: () => moveCursor({}),
-      back: () => lookBack(id),
+      back: () => {
+        if (tool === "zoom") lookBack(id);
+      },
     },
     setBox,
   );
+  const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const step = (x[1] - x[0]) * (e.shiftKey ? 0.4 : 0.12);
+    // In the signal tool the arrows push the chosen signal; everywhere else they move the view.
+    const chosen = tool === "peak" ? chosenIn(id).peaks : [];
+    const pushed = chosen.length === 1 ? peaks.find(p => p.id === chosen[0]) : undefined;
+    const push = (direction: number) => {
+      if (!pushed) return false;
+      const now = useMarking.getState().moving;
+      const from = (now?.id === pushed.id ? now.at[0] : pushed.at[0]) ?? 0;
+      moveSignal(pushed.id, [from + ((x[1] - x[0]) / width) * direction * (e.shiftKey ? 10 : 1)]);
+      arriveSoon();
+      return true;
+    };
     const actions: Record<string, () => void> = {
-      ArrowLeft: () => set([x[0] - step, x[1] - step], false),
-      ArrowRight: () => set([x[0] + step, x[1] + step], false),
+      ArrowLeft: () => push(-1) || set([x[0] - step, x[1] - step], false),
+      ArrowRight: () => push(1) || set([x[0] + step, x[1] + step], false),
       ArrowUp: () => setLevel(id, gain * 1.25),
       ArrowDown: () => setLevel(id, gain / 1.25),
       "+": () => setLevel(id, gain * 1.25),
@@ -116,7 +174,22 @@ export function Plot1D({
       "-": () => setLevel(id, gain / 1.25),
       f: () => lookAtAll(id),
       F: () => lookAtAll(id),
+      Delete: () => void removeChosen(id),
+      Backspace: () => void removeChosen(id),
+      Enter: () => {
+        if (tool === "peak") void pickSignals(id, useMarking.getState().threshold[id] ?? USUAL_THRESHOLD);
+      },
+      ContextMenu: () => {
+        const { peaks: ids } = chosenIn(id);
+        const at = area.current?.getBoundingClientRect();
+        const first = peaks.find(p => p.id === ids[0]);
+        if (at && first) openMenu(ids, at.left + toPixel(x, width, first.at[0] ?? 0), at.top + 50);
+      },
     };
+    if (e.key === "Escape" && stayWhereItWas()) {
+      e.stopPropagation();
+      return;
+    }
     const action = actions[e.key];
     if (action) {
       e.preventDefault();
@@ -139,13 +212,33 @@ export function Plot1D({
       >
         <canvas ref={canvas} aria-hidden="true" />
         <svg className="overlay" width={width} height={height} aria-hidden="true">
+          <Integrals
+            id={id}
+            data={data}
+            place={place}
+            movable={tool === "integral" || tool === "multiplet"}
+            onPick={
+              tool === "assign"
+                ? (range, at) => ask(range, (range.from + range.to) / 2, at, place.base)
+                : tool === "multiplet"
+                  ? range => void analyse(range.id)
+                  : null
+            }
+          />
+          {tool === "peak" ? <Threshold id={id} data={data} place={place} /> : null}
           <PeakLabels
-            spectrum={spectrum}
-            x={x}
-            width={width}
-            base={height - zero}
-            scale={scale}
+            id={id}
+            data={data}
+            place={place}
             digits={axis.nucleus === "1H" ? 2 : 1}
+            movable={tool === "peak"}
+            onPick={
+              tool === "assign"
+                ? (peak, at) => ask(peak, peak.at[0] ?? 0, at)
+                : tool === "reference"
+                  ? (peak, at) => askHere({ kind: "reference", spectrum: id, at: peak.at, x: at, y: 60 })
+                  : null
+            }
           />
           <Pivot spectrum={id} dimension={0} axis={axis} span={x} length={width} height={height} />
           <Crosshair x={{ nucleus: axis.nucleus, span: x, length: width }} y={null} />
@@ -153,126 +246,18 @@ export function Plot1D({
             <rect
               className="zoom-box"
               x={Math.min(from[0], to[0])}
-              y={0}
+              y={tool === "peak" ? Math.min(from[1], to[1]) : 0}
               width={Math.abs(to[0] - from[0])}
-              height={height}
+              height={tool === "peak" ? Math.abs(to[1] - from[1]) : height}
             />
           ) : null}
         </svg>
         <ReferenceHere spectrum={spectrum} />
+        <AssignHere spectrum={spectrum} />
       </div>
       <div className="plot-bottom">
         <AxisLine span={x} length={width} side="bottom" name={axisName(axis.nucleus, axis.unit)} />
       </div>
     </div>
   );
-}
-
-/** Numbers above the lines, moved apart where lines are close. */
-function PeakLabels({
-  spectrum,
-  x,
-  width,
-  base,
-  scale,
-  digits,
-}: {
-  spectrum: Spectrum;
-  x: Span;
-  width: number;
-  base: number;
-  scale: number;
-  digits: number;
-}) {
-  const all = useAll("peak");
-  const lit = useLit();
-  const near = useHoverLit();
-  const peaks = useMemo(
-    () => all.filter(p => p.spectrum === spectrum.id).sort((a, b) => (b.at[0] ?? 0) - (a.at[0] ?? 0)),
-    [all, spectrum.id],
-  );
-  const visible = peaks
-    .map(peak => ({ peak, at: toPixel(x, width, peak.at[0] ?? 0) }))
-    .filter(p => p.at >= 0 && p.at <= width)
-    .sort((a, b) => a.at - b.at);
-  const places = spread(
-    visible.map(p => p.at),
-    13,
-    width,
-  );
-  return (
-    <g className="peak-labels">
-      {visible.map(({ peak, at }, i) => (
-        <PeakLabel
-          key={peak.id}
-          peak={peak}
-          at={at}
-          label={places[i] ?? at}
-          tip={Math.max(48, base - peak.height * scale)}
-          digits={digits}
-          lit={lit.has(peak.id)}
-          near={near.has(peak.id)}
-        />
-      ))}
-    </g>
-  );
-}
-
-function PeakLabel({
-  peak,
-  at,
-  label,
-  tip,
-  digits,
-  lit,
-  near,
-}: {
-  peak: Peak;
-  at: number;
-  label: number;
-  tip: number;
-  digits: number;
-  lit: boolean;
-  near: boolean;
-}) {
-  const down = peak.height < 0;
-  return (
-    <g
-      className="peak-label"
-      data-role={peak.role}
-      data-lit={lit || undefined}
-      data-near={near || undefined}
-      onPointerDown={e => {
-        if (e.button !== 0) return;
-        e.stopPropagation();
-        pick(peak.id, e.metaKey || e.ctrlKey ? "toggle" : "only");
-      }}
-      onPointerEnter={() => hover(peak.id)}
-      onPointerLeave={() => hover(null)}
-    >
-      <path d={`M${label.toFixed(1)} 40V44L${at.toFixed(1)} 50${down ? "" : `V${Math.min(tip - 2, 54).toFixed(1)}`}`} />
-      <text transform={`translate(${(label + 4).toFixed(1)} 38) rotate(-90)`}>{ppm(peak.at[0] ?? 0, digits)}</text>
-    </g>
-  );
-}
-
-/** Moves positions apart until none are closer than `gap`, keeping their order and staying near where they belong. */
-export function spread(positions: readonly number[], gap: number, length: number): number[] {
-  const groups: { sum: number; count: number }[] = [];
-  for (const p of positions) {
-    groups.push({ sum: p, count: 1 });
-    for (;;) {
-      const [b, a] = [groups.at(-1), groups.at(-2)];
-      if (!a || !b) break;
-      const endOfA = a.sum / a.count + ((a.count - 1) * gap) / 2;
-      const startOfB = b.sum / b.count - ((b.count - 1) * gap) / 2;
-      if (startOfB - endOfA >= gap) break;
-      groups.splice(-2, 2, { sum: a.sum + b.sum, count: a.count + b.count });
-    }
-  }
-  return groups.flatMap(g => {
-    const width = (g.count - 1) * gap;
-    const start = Math.min(Math.max(g.sum / g.count - width / 2, 6), Math.max(6, length - width - 6));
-    return Array.from({ length: g.count }, (_, i) => start + i * gap);
-  });
 }
