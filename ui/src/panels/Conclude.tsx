@@ -4,7 +4,8 @@ import { Checkbox, Radio, RadioGroup } from "react-aria-components";
 import { useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
-import { useAll, useProject } from "../core/project";
+import { useAll } from "../core/project";
+import { rankedRun } from "../core/ranked";
 import { pickMany } from "../core/selection";
 import { openDialog, useStage } from "../core/stage";
 import type { ConclusionKind } from "../generated/ConclusionKind";
@@ -25,26 +26,6 @@ export function ConcludeWindow() {
       {open ? <ConcludeForm /> : null}
     </Window>
   );
-}
-
-/** Waits until the search made for the record is ranked. */
-async function rankedRun(): Promise<boolean> {
-  const receipt = await attempt(run("search.start", { long_range: null }));
-  const id = receipt?.created[0];
-  if (!id) return false;
-  return new Promise(resolve => {
-    const look = () => {
-      const { entities, jobs } = useProject.getState();
-      const ranked = [...entities.values()].some(e => e.type === "ranking" && e.run === id);
-      const busy = [...jobs.values()].some(j => j.about === id);
-      const entity = entities.get(id);
-      if (!ranked && (busy || (entity?.type === "run" && entity.state === "running"))) return;
-      stop();
-      resolve(ranked);
-    };
-    const stop = useProject.subscribe(look);
-    look();
-  });
 }
 
 function ConcludeForm() {

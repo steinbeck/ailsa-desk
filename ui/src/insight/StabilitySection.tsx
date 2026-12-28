@@ -3,7 +3,7 @@
 import { hover, pick } from "../core/selection";
 import { goTo } from "../core/stage";
 import type { Stage } from "../generated/Stage";
-import { ppm, said, useT } from "../i18n";
+import { count, ppm, said, useT } from "../i18n";
 import { Structure } from "../molecule/Structure";
 import { Button } from "../parts";
 import { testIdea, useIdea } from "./idea";
@@ -64,9 +64,7 @@ function Row({ stage, before }: { stage: Stage; before: Stage | null }) {
   const t = useT();
   const { first, allowed } = stage;
   const names = [t("stability.none"), t("stability.one"), t("stability.two")];
-  const number = stage.complete
-    ? stage.structures.toLocaleString()
-    : t("doubts.atLeast", { n: stage.structures.toLocaleString() });
+  const number = stage.complete ? count(stage.structures) : t("doubts.atLeast", { n: stage.structures });
   const other = stage.stays === false && first !== null;
   // Drawn once is enough.
   const known = other && before?.stays === false && before.first?.key === first.key;

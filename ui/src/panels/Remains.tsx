@@ -13,6 +13,7 @@ import { goTo, openDialog } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import { ppm, said, useT } from "../i18n";
+import { JudgeMark } from "../insight/JudgeLine";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
 import { ConclusionNow } from "./Conclude";
@@ -187,6 +188,7 @@ function CandidateItem({
             {t("candidates.outside", { n: candidate.outside, m: candidate.compared })}
           </p>
         ) : null}
+        <JudgeMark candidate={candidate.key} />
         {candidate.tied ? <p className="attention">{t("candidates.tied")}</p> : null}
         <ToggleButton className="button quiet small" isSelected={chosen} onChange={() => choose(candidate.key)}>
           {t("candidates.compare")}

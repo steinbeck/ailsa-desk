@@ -9,6 +9,7 @@ import type { EngineRun } from "../generated/EngineRun";
 import type { Entity } from "../generated/Entity";
 import type { Event as CoreEvent } from "../generated/Event";
 import type { Fragment } from "../generated/Fragment";
+import type { Judgement } from "../generated/Judgement";
 import type { Link } from "../generated/Link";
 import type { Live } from "../generated/Live";
 import type { NeighbourRule } from "../generated/NeighbourRule";
@@ -150,6 +151,7 @@ interface ByKind {
   peak: Peak;
   range: Range;
   run: EngineRun;
+  judgement: Judgement;
 }
 
 const cache = new WeakMap<ReadonlyMap<string, Entity>, Map<Kind, Entity[]>>();

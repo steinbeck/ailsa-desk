@@ -126,6 +126,8 @@ export function Structure({
   lit: litHere,
   ringed,
   onAtom,
+  marked,
+  open,
 }: {
   candidate: Candidate;
   label: string;
@@ -136,6 +138,9 @@ export function Structure({
   lit?: ReadonlySet<number> | undefined;
   ringed?: ReadonlySet<number>;
   onAtom?: (position: number | null) => void;
+  /** Bonds to underlay, and bonds drawn as uncertain, as `a-b` with the positions of the candidate. */
+  marked?: ReadonlySet<string> | undefined;
+  open?: ReadonlySet<string> | undefined;
 }) {
   const drawing = useMemo(() => draw(candidate), [candidate]);
   const lit = useLit();
@@ -173,9 +178,23 @@ export function Structure({
           </g>
         );
       })}
+      {marked && marked.size > 0 ? (
+        <g className="bonds-marked">
+          {drawing.lines
+            .filter(line => marked.has(`${line.a}-${line.b}`))
+            .map(({ a, b }) => {
+              const [p, q] = [drawing.points[a] as Point, drawing.points[b] as Point];
+              return <path key={`${a}-${b}`} d={`M${p.x} ${p.y}L${q.x} ${q.y}`} />;
+            })}
+        </g>
+      ) : null}
       <g className="bonds">
         {drawing.lines.map(line => (
-          <path key={`${line.a}-${line.b}`} d={line.paths.join("")} />
+          <path
+            key={`${line.a}-${line.b}`}
+            d={line.paths.join("")}
+            data-open={open?.has(`${line.a}-${line.b}`) || undefined}
+          />
         ))}
       </g>
       <g className="atom-names">

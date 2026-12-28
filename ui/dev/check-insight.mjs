@@ -1,13 +1,22 @@
 // Development only: what a result rests on, operated on the example: testing a structure of one's own, the searches one after
-// another, and whether the first candidate stays first.
+// another, whether the first candidate stays first, and what separates candidates or is common to all of them.
 //   AILSA_DESK_PAGE=… node dev/check-insight.mjs <folder for pictures> [light|dark] [en-GB|de-DE]
+import AxeBuilder from "@axe-core/playwright";
 import { check, finish, project, start, until } from "./operate.mjs";
 
 const [out = ".", scheme = "light", locale = "en-GB"] = process.argv.slice(2);
 const german = locale.startsWith("de");
 const word = (en, de) => (german ? de : en);
 const { browser, page } = await start({ scheme, locale, ratio: 2 });
-const shot = name => page.screenshot({ path: `${out}/insight-${name}-${scheme}-${locale.slice(0, 2)}.png` });
+const findings = [];
+/** A picture to look at, and the rules for accessibility on the same view. */
+const shot = async name => {
+  await page.screenshot({ path: `${out}/insight-${name}-${scheme}-${locale.slice(0, 2)}.png` });
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  for (const v of violations) findings.push(`${name}: ${v.id} ${v.nodes.map(n => n.target.join(" ")).join("; ")}`);
+};
 const button = (name, within = page) => within.getByRole("button", { name, exact: true });
 const tab = name => page.getByRole("tab", { name }).click();
 const settled = () =>
@@ -79,7 +88,7 @@ check("a misleading peak alone excludes it", (await entries.count()) === 1, awai
 check("it stands beside the candidates", (await page.locator(".idea-name").count()) === 1);
 await page.waitForTimeout(400);
 await shot("idea-excluded");
-await button(word("Show signal", "Signal zeigen")).click();
+await button(word("Show signal", "Signal zeigen"), answer).click();
 await page.locator('.plot-frame[aria-label="HMBC"] canvas').first().waitFor();
 await page.waitForTimeout(500);
 await shot("idea-signal");
@@ -195,4 +204,63 @@ const same = word("The same.", "Derselbe.");
 check("without it the first one stays", (await stability.getByText(same).count()) === 2);
 await page.waitForTimeout(300);
 await shot("stability-same");
+
+// Comparison: what separates the first two, judging one of them
+await tab(word("Compare", "Vergleich"));
+const between = page.locator(".differing");
+await between.waitFor();
+await until(page, async () => (await import("/src/core/project.ts")).useProject.getState().jobs.size === 0);
+const lines = between.locator("tbody tr");
+check("correlations that separate the two", (await lines.count()) > 0, await lines.allTextContents());
+check(
+  "one of the two is out of reach in each",
+  (await lines.locator("strong.attention").count()) >= (await lines.count()),
+);
+check("bonds only one of them has are underlaid", (await page.locator(".bonds-marked path").count()) > 1);
+await page.locator(".compare").evaluate(e => e.scrollTo(0, 0));
+await page.waitForTimeout(200);
+await shot("compare");
+const second = page.locator(".compare-structures figure").nth(1);
+await button(word("Reject…", "Verwerfen…"), second).click();
+const reason = word("Four-membered ring with strain", "Gespannter Vierring");
+await page.keyboard.type(reason);
+await shot("compare-reason");
+await page.keyboard.press("Enter");
+await second.locator('.judged[data-verdict="rejected"]').waitFor();
+check("the reason stands beside the structure", (await second.textContent()).includes(reason));
+check("and in the list of candidates", (await page.locator(".candidate .judged").textContent()).includes(reason));
+await shot("compare-judged");
+await tab(word("Report", "Bericht"));
+await page.getByText(reason).first().waitFor({ timeout: 20_000 });
+check("and in the report", true);
+await tab(word("Compare", "Vergleich"));
+await page.getByRole("radio", { name: word("All 6", "Alle 6") }).check({ force: true });
+await page.locator(".shared").waitFor();
+await page.waitForTimeout(300);
+await shot("shared-few");
+
+// More than a thousand: without COSY and the weaker part of the HMBC
+const peaks = new Map((await project(page, "peak")).list.map(p => [p.id, p]));
+const all = (await project(page, "link")).list;
+const hmbc = all.filter(l => l.kind === "hmbc" && l.status === "used");
+hmbc.sort((a, b) => (peaks.get(b.peak)?.snr ?? 0) - (peaks.get(a.peak)?.snr ?? 0));
+const weak = hmbc.slice(Math.floor(hmbc.length * 0.45));
+await act("links.set", { links: [...weak, ...all.filter(l => l.kind === "cosy")].map(l => l.id), status: "held" });
+await settled();
+await page.waitForFunction(() => /[1-9]\u202f\d{3}/.test(document.querySelector(".shared h3")?.textContent ?? ""));
+const count = await page.locator(".shared h3").first().textContent();
+check("more than 1000 are summed up, unasked", true, count);
+check("solid and dashed bonds", (await page.locator(".shared .bonds path[data-open]").count()) > 3);
+const measure = page.locator(".shared .link-table tbody tr");
+check("measurements that would divide them", (await measure.count()) > 3, await measure.first().textContent());
+await page.waitForTimeout(300);
+await shot("shared-many");
+await button(
+  word("Look there", "Dort nachsehen"),
+  measure.filter({ hasText: word("not entered", "nicht eingetragen") }).first(),
+).click();
+await page.locator('.plot-frame[aria-label="HMBC"] canvas, .plot-frame[aria-label="COSY"] canvas').first().waitFor();
+await page.waitForTimeout(500);
+await shot("shared-place");
+check("every view is accessible", findings.length === 0, findings.join("\n       "));
 await finish(browser);
