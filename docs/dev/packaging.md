@@ -19,6 +19,7 @@ only a native program can: menu, dialogs, files opened from outside. It holds no
 - **Nothing from `node_modules` is shipped with the shell.** esbuild bundles our own code; Electron is the only foreign part.
 - **The page is not trusted more than necessary.** No Node, sandbox, isolated context, no network, no navigation, no new
   windows, no permissions except copying to the clipboard. The shell answers only the main frame of its own page.
+- **Every new session starts without spelling languages.** Otherwise Chromium loads a dictionary from Google, whatever the windows say.
 - **At the end the core is asked, not killed.** The shell closes its input and waits up to ten seconds; the core then writes the
   user's file. A core that was killed offers to restore the work at the next start.
 - **The packaged app uses only what it brought along.** Variables `AILSA_DESK_*` count during development only.

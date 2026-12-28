@@ -127,6 +127,13 @@ for (const name of names.sort()) {
     writeFileSync(join(folder, "desktop.log"), app.log());
     app.kill();
   }
+  // What a person agreed to is named by the flow.
+  const hosts = running.flatMap(app => app.asked()).filter(host => !flow.agreed?.includes(host));
+  const quiet = hosts.length === 0;
+  const what = "nothing is asked of the network without consent";
+  steps.push({ what, ok: quiet, ms: 0, ...(quiet ? {} : { note: hosts.join(", ") }) });
+  console.log(quiet ? `  ok    ${what}` : `  FAIL  ${what}: ${hosts.join(", ")}`);
+  ok &&= quiet;
   keep({ id, title: flow.title, ok, steps });
 }
 const bad = results.filter(r => !r.ok);
