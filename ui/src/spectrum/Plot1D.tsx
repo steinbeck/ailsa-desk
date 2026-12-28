@@ -1,5 +1,5 @@
 /** A 1D spectrum with everything that is marked in it. */
-import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
@@ -15,6 +15,8 @@ import { Crosshair } from "./Crosshair";
 import { useColours } from "./colours";
 import type { SpectrumData } from "./data";
 import { INTEGRAL_ROOM, Integrals } from "./Integrals";
+import { common, type Layer, STROKES } from "./layers";
+import { Measure, type Stretch } from "./Measure";
 import {
   arriveSoon,
   chosenIn,
@@ -35,36 +37,54 @@ import { Threshold } from "./Threshold";
 import { drawTrace } from "./trace";
 import { usePointer } from "./usePointer";
 import { useSize } from "./useSize";
-import { look, lookAtAll, lookBack, moveCursor, setLevel, useViews } from "./views";
+import { look, lookBack, moveCursor, setLevel, useViews } from "./views";
 
 export function Plot1D({
   spectrum,
   data,
+  others = [],
+  stacked = false,
+  viewKey = spectrum.id,
   preview = false,
 }: {
+  /** The spectrum the tools act on. */
   spectrum: Spectrum;
   data: SpectrumData;
+  /** Further spectra on the same axis. */
+  others?: readonly Layer[];
+  /** One above the other instead of on top of each other; the one the tools act on lies uppermost. */
+  stacked?: boolean;
+  /** Under which name the visible part is kept, so that all of them move together. */
+  viewKey?: string;
   /** Settings are being tried out: signals may point down any moment, so the zero line stays put. */
   preview?: boolean;
 }) {
   const id = spectrum.id;
   const axis = data.axes[0] as Axis;
-  const seen = useViews(s => s.seen[id]);
-  const x = seen?.x ?? whole(axis);
+  const frame = useMemo(() => common([axis, ...others.map(o => o.data.axes[0] as Axis)]), [axis, others]);
+  const seen = useViews(s => s.seen[viewKey]);
+  const x = seen?.x ?? whole(frame);
   const gain = useViews(s => s.level[id]) ?? 1;
   const tool = useViews(s => s.tool);
   const integrals = useAll("range").some(r => r.spectrum === id);
   const area = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { width, height, ratio } = useSize(area);
+  const { width, height: full, ratio } = useSize(area);
+  // Stacked, each spectrum has a slot of its own; everything marked belongs to the uppermost.
+  const slots = stacked ? others.length + 1 : 1;
+  const height = full / slots;
   const colours = useColours();
   const [box, setBox] = useState<string | null>(null);
+  const [stretch, setStretch] = useState<Stretch | null>(null);
+  // Another part, another tool: the measured distance no longer means anything.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: they are the reason, not used
+  useEffect(() => setStretch(null), [seen, tool]);
   // Room for the numbers above the lines and, with negative signals, below zero.
   const room = 58;
   const share = preview ? 0.3 : data.low < -0.12 * data.high ? 0.5 : 0.05;
   const depth = Math.max(height * share, integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0);
   const most = Math.max(data.high, share > 0.1 ? -data.low : 0, 1e-30);
-  const scale = ((height - depth - room) / most) * gain;
+  const scale = (Math.max(10, height - depth - room) / most) * gain;
   const [left, right] = x;
   const place: Place = useMemo(
     () => ({ x: [left, right], width, height, base: height - depth, scale }),
@@ -76,22 +96,38 @@ export function Plot1D({
     const context = element?.getContext("2d");
     if (!element || !context || width === 0) return;
     const frame = requestAnimationFrame(() => {
-      const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
+      const [w, h] = [Math.round(width * ratio), Math.round(full * ratio)];
       if (element.width !== w || element.height !== h) {
         element.width = w;
         element.height = h;
       }
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      context.clearRect(0, 0, width, height);
-      context.strokeStyle = colours.sea;
+      context.clearRect(0, 0, width, full);
       context.lineWidth = 1.1;
       context.lineJoin = "round";
+      others.forEach((other, i) => {
+        const values = other.data;
+        const tallest = Math.max(values.high, values.low < -0.12 * values.high ? -values.low : 0, 1e-30);
+        const below = stacked ? height * (values.low < -0.12 * values.high ? 0.45 : 0.08) : depth;
+        const above = stacked ? 16 : room;
+        context.save();
+        context.beginPath();
+        context.rect(0, stacked ? height * (i + 1) : 0, width, height);
+        context.clip();
+        context.translate(0, stacked ? height * (i + 1) : 0);
+        context.strokeStyle = colours.soft;
+        context.setLineDash([...(STROKES[(i + 1) % STROKES.length] ?? [])]);
+        const size = ((height - below - above) / tallest) * gain;
+        drawTrace(context, values.values, values.axes[0] as Axis, place.x, { width, height }, size, below);
+        context.restore();
+      });
+      context.strokeStyle = colours.sea;
       drawTrace(context, data.values, axis, place.x, { width, height }, scale, depth);
     });
     return () => cancelAnimationFrame(frame);
   });
 
-  const set = (next: Span, remember: boolean) => look(id, { x: limited(next, axis), y: null }, remember);
+  const set = (next: Span, remember: boolean) => look(viewKey, { x: limited(next, frame), y: null }, remember);
   const top = (px: number, reach: number) =>
     nearestTop(data.values, axis, fromPixel(x, width, px), Math.abs(x[1] - x[0]) * (reach / width));
   const ask = (signal: Peak | Range, at: number, px: number, py = 60) => {
@@ -110,7 +146,7 @@ export function Plot1D({
     area,
     {
       zoom: (px, _py, factor) =>
-        set(zoomed(x, fromPixel(x, width, Math.min(Math.max(px, 0), width)), factor, axis), false),
+        set(zoomed(x, fromPixel(x, width, Math.min(Math.max(px, 0), width)), factor, frame), false),
       pan: dx => {
         const m = (-dx / width) * (x[1] - x[0]);
         set([x[0] + m, x[1] + m], false);
@@ -134,6 +170,7 @@ export function Plot1D({
         } else set(next, true);
       },
       click: (px, py, event) => {
+        setStretch(null);
         if (tool === "reference") {
           const at = top(px, 12);
           askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
@@ -141,10 +178,11 @@ export function Plot1D({
         if (tool === "peak")
           void attempt(run("peaks.add", { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }));
       },
+      measure: (a, b) => setStretch([a, b]),
       move: px => moveCursor(axis.nucleus ? { [axis.nucleus]: fromPixel(x, width, px) } : {}),
       leave: () => moveCursor({}),
       back: () => {
-        if (tool === "zoom") lookBack(id);
+        if (tool === "zoom") lookBack(viewKey);
       },
     },
     setBox,
@@ -172,8 +210,6 @@ export function Plot1D({
       "+": () => setLevel(id, gain * 1.25),
       "=": () => setLevel(id, gain * 1.25),
       "-": () => setLevel(id, gain / 1.25),
-      f: () => lookAtAll(id),
-      F: () => lookAtAll(id),
       Delete: () => void removeChosen(id),
       Backspace: () => void removeChosen(id),
       Enter: () => {
@@ -186,6 +222,7 @@ export function Plot1D({
         if (at && first) openMenu(ids, at.left + toPixel(x, width, first.at[0] ?? 0), at.top + 50);
       },
     };
+    if (e.key === "Escape") setStretch(null);
     if (e.key === "Escape" && stayWhereItWas()) {
       e.stopPropagation();
       return;
@@ -211,7 +248,21 @@ export function Plot1D({
         {...pointer}
       >
         <canvas ref={canvas} aria-hidden="true" />
-        <svg className="overlay" width={width} height={height} aria-hidden="true">
+        <svg className="overlay" width={width} height={full} aria-hidden="true">
+          {stacked
+            ? others.map((o, i) => (
+                <g
+                  key={o.spectrum.id}
+                  className="slot-name"
+                  transform={`translate(0 ${(height * (i + 1)).toFixed(1)})`}
+                >
+                  <path d={`M0 0H${width}`} />
+                  <text x={6} y={15}>
+                    {o.spectrum.label}
+                  </text>
+                </g>
+              ))
+            : null}
           <Integrals
             id={id}
             data={data}
@@ -242,13 +293,20 @@ export function Plot1D({
           />
           <Pivot spectrum={id} dimension={0} axis={axis} span={x} length={width} height={height} />
           <Crosshair x={{ nucleus: axis.nucleus, span: x, length: width }} y={null} />
+          {stretch ? (
+            <Measure
+              stretch={stretch}
+              x={{ axis: { ...axis, mhz: data.axes[0]?.mhz ?? null }, span: x, length: width }}
+              y={null}
+            />
+          ) : null}
           {from && to ? (
             <rect
               className="zoom-box"
               x={Math.min(from[0], to[0])}
               y={tool === "peak" ? Math.min(from[1], to[1]) : 0}
               width={Math.abs(to[0] - from[0])}
-              height={tool === "peak" ? Math.abs(to[1] - from[1]) : height}
+              height={tool === "peak" ? Math.abs(to[1] - from[1]) : full}
             />
           ) : null}
         </svg>

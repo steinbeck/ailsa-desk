@@ -2,6 +2,13 @@
 import { define } from "./define";
 
 export const spectraTexts = define({
+  "action.tool": { en: "Tool: {what}", de: "Werkzeug: {what}" },
+  "action.panel": { en: "Details: {what}", de: "Einzelheiten: {what}" },
+  "action.arrange": { en: "Spectra: {what}", de: "Spektren: {what}" },
+  "action.lookAtAll": { en: "Show the whole spectrum", de: "Ganzes Spektrum zeigen" },
+  "action.lookBack": { en: "One zoom step back", de: "Eine Zoomstufe zurück" },
+  "action.crosshair": { en: "Crosshair: on, mirrored, off", de: "Fadenkreuz: an, gespiegelt, aus" },
+  "action.autoPhase": { en: "Phase {what} automatically", de: "{what} automatisch phasieren" },
   "tools.slice": { en: "Slice", de: "Schnitt" },
   "tools.sliceHint": {
     en: "Row and column under the pointer; click to keep them",
@@ -39,6 +46,37 @@ export const spectraTexts = define({
   "panel.signals": { en: "Signals", de: "Signale" },
   "panel.integrals": { en: "Integrals", de: "Integrale" },
   "panel.process": { en: "Processing", de: "Verarbeitung" },
+
+  "panel.about": { en: "About", de: "Info" },
+
+  "about.kind": { en: "Experiment", de: "Experiment" },
+  "about.because": { en: "Recognised by: {basis}", de: "Erkannt an: {basis}" },
+  "about.byYou": { en: "Set by you", de: "Von Dir festgelegt" },
+  "about.place": { en: "Place", de: "Ort" },
+  "about.name": { en: "Title", de: "Titel" },
+  "about.sequence": { en: "Pulse sequence", de: "Pulsfolge" },
+  "about.frequency": { en: "Frequency", de: "Frequenz" },
+  "about.points": { en: "Points", de: "Punkte" },
+  "about.remarks": { en: "Remarks", de: "Hinweise" },
+  "about.resolution": { en: "Real resolution", de: "Wirkliche Auflösung" },
+  "about.resolved": {
+    en: "{axis}: {n} points measured, {ppm} ppm apart; {m} drawn",
+    de: "{axis}: {n} Punkte gemessen, {ppm} ppm auseinander; {m} gezeichnet",
+  },
+  "about.noResolution": {
+    en: "Without raw data it cannot be told.",
+    de: "Ohne Rohdaten lässt sie sich nicht sagen.",
+  },
+  "about.close": {
+    en: "Closer than this spectrum can tell apart:",
+    de: "Enger, als dieses Spektrum auseinanderhält:",
+  },
+  "kind.other1d": { en: "Other 1D", de: "Anderes 1D" },
+  "kind.other2d": { en: "Other 2D", de: "Anderes 2D" },
+  "kind.mass_spectrum": { en: "Mass spectrum", de: "Massenspektrum" },
+  "kind.infrared": { en: "Infrared", de: "Infrarot" },
+  "kind.uv_vis": { en: "UV/Vis", de: "UV/Vis" },
+  "kind.unknown": { en: "Unknown", de: "Unbekannt" },
 
   "versions.title": { en: "Version in use", de: "Verwendete Fassung" },
   "versions.vendor": { en: "From the spectrometer", de: "Vom Spektrometer" },
@@ -104,6 +142,27 @@ export const spectraTexts = define({
     de: "Wähle das Schnitt-Werkzeug und klicke weit auseinanderliegende starke Signale an; ihre Linien erscheinen hier.",
   },
   "process.dropLine": { en: "Remove the line at {at} ppm", de: "Linie bei {at} ppm entfernen" },
+
+  "overlay.title": { en: "Arrangement", de: "Anordnung" },
+  "overlay.beside": { en: "Side by side", de: "Nebeneinander" },
+  "overlay.over": { en: "On top of each other", de: "Übereinandergelegt" },
+  "overlay.stacked": { en: "Stacked", de: "Gestapelt" },
+  "overlay.hint": {
+    en: "Click further spectra with Cmd, Ctrl or Shift to show several",
+    de: "Weitere Spektren mit Cmd, Strg oder Umschalt anklicken, um mehrere zu zeigen",
+  },
+  "overlay.legend": {
+    en: "Spectra in this picture; the tools act on the one chosen",
+    de: "Spektren in diesem Bild; die Werkzeuge wirken auf das gewählte",
+  },
+  "resolution.text": {
+    en: "Really resolved: {axis} {ppm} ppm, {other} {otherPpm} ppm. Closer signals are one to this measurement.",
+    de: "Wirklich aufgelöst: {axis} {ppm} ppm, {other} {otherPpm} ppm. Was enger liegt, ist für diese Messung eins.",
+  },
+  "resolution.close": {
+    en: "{a} and {b} lie {by} ppm apart, closer than this spectrum resolves",
+    de: "{a} und {b} liegen {by} ppm auseinander, enger als dieses Spektrum auflöst",
+  },
 
   "role.signal": { en: "Signal", de: "Signal" },
   "role.solvent": { en: "Solvent", de: "Lösungsmittel" },
