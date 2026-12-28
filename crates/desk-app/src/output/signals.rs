@@ -383,13 +383,20 @@ pub fn multiplets(state: &State, positions: &[Position]) -> Vec<Multiplet> {
         for p in positions {
             let one = (p.protons.len() == 1).then(|| p.hydrogens.first().copied()).flatten();
             for h in &p.protons {
+                let protons = one.map_or(1.0, f64::from) * p.atoms.len() as f64;
+                // Different protons in one place are one signal of the list.
+                if let Some(same) = out.iter_mut().find(|m| (m.shift - h.shift).abs() < 0.005) {
+                    same.protons = same.protons.map(|n| n + protons);
+                    same.positions = sorted_names(same.positions.drain(..).chain([p.name.clone()]));
+                    continue;
+                }
                 out.push(Multiplet {
                     shift: h.shift,
                     from: h.shift,
                     to: h.shift,
                     pattern: None,
                     couplings: Vec::new(),
-                    protons: Some(one.map_or(1.0, f64::from) * p.atoms.len() as f64),
+                    protons: Some(protons),
                     positions: vec![p.name.clone()],
                     range: None,
                 });

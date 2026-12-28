@@ -315,9 +315,20 @@ Undo: yes. AI: yes. Reason: yes.
 | `atom` | id |
 | `count` | integer |
 
+### atoms.name
+
+Gives an atom another name, such as its position number in the literature (`C-4a`). Changes nothing else.
+
+Undo: yes. AI: yes. Reason: no.
+
+| Name | Type |
+|---|---|
+| `atom` | id |
+| `label` | string |
+
 ### atoms.renumber
 
-Numbers the atoms anew: carbons by falling shift, then the other elements.
+Numbers the atoms anew: carbons by falling shift, then the other elements. Names given by somebody stay.
 
 Undo: yes. AI: yes. Reason: no.
 
@@ -514,6 +525,18 @@ Undo: no. AI: yes. Reason: no.
 Stops a running search. What was found so far is kept and marked as incomplete.
 
 Undo: no. AI: yes. Reason: no.
+
+| Name | Type |
+|---|---|
+| `run` | id |
+
+## rounds
+
+### rounds.restore
+
+Goes back to the entries an earlier search was made with: atoms, correlations, bonds, rules, fragments and settings become what they were then. Peaks, formula, notes and conclusions stay. One step, which undo takes back.
+
+Undo: yes. AI: yes. Reason: yes.
 
 | Name | Type |
 |---|---|
@@ -724,7 +747,7 @@ What is sent to an AI service. Agreed to one by one, so that a kind added later 
 |---|---|---|
 | `a` | integer |  |
 | `b` | integer |  |
-| `order` | integer | 1, 2, 3; 0: any. |
+| `order` | integer | 1, 2, 3; 4: part of an aromatic ring; 0: any. |
 
 ### FragmentUse
 

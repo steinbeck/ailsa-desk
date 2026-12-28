@@ -13,6 +13,7 @@ use crate::classify::{Clues, Indirect, classify, nucleus, proton_mhz};
 use crate::data::{Axis, Block, Dataset, Domain, Encoding2D, Sampling, Unit};
 use crate::error::{Error, Result};
 use crate::experiment::{Experiment, ExperimentKind};
+use crate::formats::pairs;
 use crate::formats::quadrants::{IMAGINARY_ROWS_LEFT_OUT, Quadrants};
 use crate::scan::{Find, FindStatus, Format};
 use crate::source::Source;
@@ -110,9 +111,23 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
             let encoding = match indirect.kind {
                 // Pairs of echo and antiecho; the software calls them N and P type and reverses the axis.
                 Kind::Complex if indirect.reversed => Encoding2D::EchoAntiecho,
+                // Otherwise the file does not say which kind of pairs these are.
                 Kind::Complex => {
-                    data.negate_imaginary_rows();
-                    Encoding2D::States
+                    let found = pairs::recognise(&data, direct.is_time());
+                    if found.is_none() {
+                        remarks.push(
+                            "the file does not state how the indirect dimension was recorded, and the data do not tell; if signals appear twice, mirrored about the middle of the axis, it was echo/antiecho"
+                                .into(),
+                        );
+                    }
+                    if found == Some(Encoding2D::EchoAntiecho) {
+                        // Here the antiecho comes first.
+                        data.exchange_rows_of_pairs();
+                        Encoding2D::EchoAntiecho
+                    } else {
+                        data.negate_imaginary_rows();
+                        Encoding2D::States
+                    }
                 }
                 Kind::Tppi => Encoding2D::Tppi,
                 Kind::Real | Kind::RealComplex | Kind::Envelope => Encoding2D::Qf,

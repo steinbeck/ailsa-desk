@@ -2,7 +2,7 @@
 
 Where Ailsa-Desk is going, and in which order. No dates: a stage is done when it has been checked in the running app. The details are in
 [docs/PLAN.md](docs/PLAN.md), the state of single behaviours in [features.json](features.json), open work in the
-[milestones](https://github.com/steinbeck/ailsa-desk/milestones).
+[milestones](https://github.com/steinbeck/ailsa-desk/milestones), what has been shown so far in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
 
 ## 0.1: prototype
 

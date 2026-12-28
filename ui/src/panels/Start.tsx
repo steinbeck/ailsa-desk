@@ -35,7 +35,12 @@ export function Start() {
         </div>
         <p className="start-example">
           {going ? (
-            <Button onPress={() => void resumeTour()}>{t("tour.resume")}</Button>
+            <>
+              <Button onPress={() => void resumeTour()}>{t("tour.resume")}</Button>
+              <Button look="quiet" onPress={() => void beginTour()}>
+                {t("tour.again")}
+              </Button>
+            </>
           ) : (
             <Button onPress={() => void beginTour()}>{t("start.example")}</Button>
           )}

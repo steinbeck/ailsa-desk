@@ -84,16 +84,34 @@ part of each release.
 **D-14 Surge as second engine**, to prove that the interface carries more than one. It counts isomers of small formulas and
 says that it ignores 2D correlations.
 
-**D-31 An LSD input written by hand stands apart.** While it is in place, the search takes this text and nothing else, runs only on
+**D-34 An LSD input written by hand stands apart.** While it is in place, the search takes this text and nothing else, runs only on
 demand and in a folder of its own, and its structures are not checked against the entries. Panel, record and list of doubts say
 so, no conclusion can be drawn from it, and one press returns to the generated input. An AI can neither write nor run it.
 *Why:* a mixture of text and entries would leave nobody able to say what a result rests on. *Rejected:* checking the structures
 against the entries all the same (whoever edits the text usually wants to get past one of them).
 
-**D-32 LSD never writes outside the folder of its run.** `COUF` names a file that LSD overwrites; tried out, it replaced an existing
+**D-35 LSD never writes outside the folder of its run.** `COUF` names a file that LSD overwrites; tried out, it replaced an existing
 file without a word. A project may come from somebody else, and the search starts by itself when it is opened. So a path in `COUF` is
 refused, in a text by hand as well as in lines added to the generated input. Reading elsewhere (`DEFF`, `PATH`, `STOF`) is allowed
 and said.
+
+**D-36 A drawing editor of our own** (`ui/src/molecule/Editor.tsx`, about 700 lines, no new dependency). *Why:* in a fragment most
+things may stay open (hydrogens, hybridisation, element, bond), and an atom can be a signal of the spectrum; no editor for whole
+molecules knows that. It has to work with keys alone, in both languages, in light, dark and contrast themes. *Rejected* after trying it
+in the browser: OpenChemLib JS 9.26.0 (BSD-3-Clause, no dependencies, 2.4 MB), whose editor is two unlabelled canvases without
+keyboard focus, always white and only in English; it stays the first choice should stereo drawing be wanted. *Rejected* by size and
+interface: Ketcher (Apache-2.0, over 100 MB unpacked), Kekule.js (MIT, 42 MB), JSME (BSD, compiled from Java, look not adjustable).
+*Price:* no stereo bonds and no import of drawn files; places in the plane come from RDKit ("Tidy up").
+
+**D-37 "Aromatic" is counted ring by ring: six electrons in a flat ring of five to seven atoms.** LSD knows no aromatic bonds, so the app
+decides after the search. *Evidence:* the same answer as RDKit in 63,352 comparisons (all isomers of C7H8O, C5H5NO, C6H6S and C8H6O without
+rings of three and four, eight patterns). Two kinds are left out because the difference is meant: RDKit also calls rings with a C=C
+pointing outwards aromatic (2,3-dimethylidene-2,3-dihydrofuran) and finds benzene in bicyclo[2.2.2]octatrienes. *Price:* systems that
+are aromatic only as a whole, such as azulene, are not found; draw them with "any bond".
+
+**D-38 The skeletons that come with LSD are read where LSD is installed.** 481 terpene skeletons by Jean-Marc Nuzillard, offered by
+name. *Why:* the files are part of LSD (GPL) and stay in its package; the app reads them like any other data and copies nothing into
+its own source. The 42 building blocks beside them are ours.
 
 **D-15 Long-range couplings are tried in steps, not asked for.** *Why:* every CASE program asks for the maximum number of long
 couplings, which nobody knows. The app runs 0, 1 and 2 and shows whether the first candidate stays first. *Evidence:*

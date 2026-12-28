@@ -295,6 +295,9 @@ ol {
   font-weight: 600;
 }
 .section > header .end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-inline-start: auto;
 }
 .scroll {

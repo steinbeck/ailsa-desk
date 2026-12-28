@@ -102,8 +102,12 @@ distribution, and file types are registered by the packages only.
 
 ## Updates
 
-Unsigned preview versions are replaced by newer ones often. Read the [changelog](../CHANGELOG.md) before an update. Project files of an
-older version stay readable; a newer project file is refused by an older app with an explanation.
+The app asks once whether it may look for new versions. Until then, and after a "no", it does not. If there is one, it shows what changed
+and waits for your word. What it loads is checked against a signature of our own, so nobody else can pass you an update. The old version stays until the new one has started. Installed as `.deb` or `.rpm`, the app only tells you and leads to
+the page of the release.
+
+Project files of an older version stay readable; a newer project file is refused by an older app with an explanation. What changed is in
+the [changelog](../CHANGELOG.md).
 
 ## Removing it
 

@@ -2,7 +2,11 @@
 import type { EnginePart } from "./EnginePart";
 import type { Id } from "./Id";
 
-export type EngineRecord = { run: Id, 
+export type EngineRecord = { 
+/**
+ * None for the search that follows every change; it leaves no numbers behind.
+ */
+run: Id | null, 
 /**
  * Atom of the project behind each number of the engine, starting at 1.
  */

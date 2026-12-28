@@ -138,11 +138,24 @@ pub fn name_of_link(state: &State, link: &Link) -> String {
         let label = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone());
         ids.iter().map(label).collect::<Vec<_>>().join("/")
     };
+    // The shift is the name of an atom, so the atoms speak here; the peak lies a few hundredths beside them. Only what
+    // the peak decides is taken from it: which of the two protons of a CH2 it is, or everything if several atoms fit.
     let at = link
         .peak
         .as_ref()
         .and_then(|p| state.get::<Peak>(p))
-        .and_then(|p| Some(format!(" ({:.2}/{:.2})", p.at.get(1)?, p.at.first()?)))
+        .and_then(|p| {
+            let (proton, carbon) = (*p.at.get(1)?, *p.at.first()?);
+            let atom = |ids: &[Id]| if let [one] = ids { state.get::<Atom>(one) } else { None };
+            let nearest =
+                |list: &[f64], to: f64| list.iter().copied().min_by(|a, b| (a - to).abs().total_cmp(&(b - to).abs()));
+            let h = atom(&link.b).and_then(|a| nearest(&a.proton_shifts, proton)).unwrap_or(proton);
+            let c = match link.kind {
+                desk_core::model::LinkKind::Cosy => atom(&link.a).and_then(|a| nearest(&a.proton_shifts, carbon)),
+                _ => atom(&link.a).and_then(|a| a.shift),
+            };
+            Some(format!(" ({h:.2}/{:.2})", c.unwrap_or(carbon)))
+        })
         .unwrap_or_default();
     let kind = match link.kind {
         desk_core::model::LinkKind::OneBond => "HSQC",

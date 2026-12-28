@@ -22,7 +22,7 @@ use ts_rs::TS;
 const COUNTING: Duration = Duration::from_secs(8);
 
 /// Name for people and version of an engine.
-fn title(engine: &str) -> (&'static str, &'static str) {
+pub fn title(engine: &str) -> (&'static str, &'static str) {
     if engine == "surge" { ("Surge", "2.0") } else { ("LSD", "3.5.3") }
 }
 

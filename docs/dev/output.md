@@ -32,6 +32,18 @@ takes the conclusion that counts; without one it shows the first candidate and s
 claim, check and row carries the ids it rests on. The view leads from there to the peak in its spectrum (a small picture from
 `picture`), to the correlation, and to the line the engine was given for it (`engine.record`).
 
+**PDF.** The core makes one HTML document (`output/html.rs`, request `report.html`): style for paper with page numbers and
+rules for page breaks, fonts and drawings inside, no script, no address, and a policy that forbids both. The window prints it
+without script and network (`savePdf` in `ui/src/core/transport.ts`). There is no typesetter of our own: Chromium is on board
+anyway, and typst would have needed exceptions for known vulnerabilities in what it depends on. Everything that comes from
+people, files or an AI goes through one function; a test puts markup into every such place, and `check_output.py` looks at the
+result with an HTML parser. To look at the pages without the window:
+
+    node ui/dev/report-pdf.mjs report.html report.pdf
+
+`e2e/flows/03-solve.mjs` goes the whole way in the installed app: solves the example, draws the conclusion, follows a statement
+to its peak and saves the PDF through the dialog of the system. The PDF is kept with the pictures of the run.
+
 Numbers of bonds in the table of correlations are counted in the structure of the report. Where a correlation fits several
 atoms, the shortest way counts.
 

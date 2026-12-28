@@ -98,6 +98,9 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
+| `rounds` | | `Round[]`, oldest first: each search with what changed since the one before, how many structures dropped out or are new, and whether its entries are those of now |
+| `stability` | | `Stability`: the result with none, one and two long-range couplings, and whether the first candidate stays first |
+| `stability.start` | | makes the searches that are missing for it, as a job of the kind `stability` |
 | `idea` | `text`: SMILES or InChI, or `mol`: atoms and bonds | `Idea`: whether this structure satisfies the entries, its place among the candidates, what excludes it, its deviation from the shifts |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |
@@ -114,6 +117,10 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `conditions.try` | `command`: `Command` | `Effect`: what would be left after a command, without carrying it out |
 | `engine.input` | `combination`, from 0, optional | `EngineInput`: what the engine is given, with the origin of each line |
 | `lsd.check` | `text` | `InputByHand`: why an LSD input written by hand cannot be used, and which places outside its folder it opens |
+| `fragments.blocks` | | list of `Block`: building blocks of the app and the skeletons that come with LSD |
+| `fragments.block` | `key` | `Sketch`: one of them with coordinates |
+| `fragments.read` | `text` | `Sketch` from SMILES with the part of SMARTS a fragment can hold |
+| `fragments.arrange` | `atoms`, `bonds` | the atoms with new coordinates |
 | `lsd.save` | `path`, `text`, `combination` | writes an LSD input with the files it names beside it; other files are never replaced |
 
 ### Spectra
@@ -133,7 +140,8 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `hints` | – | list of `Hint`: marked peaks of mass, infrared and UV spectra and what they fit |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
 | `report` | none | `Report`: claims with what they rest on, checks, rival, assignment, correlations, searches, programs |
-| `engine.record` | `run` | `EngineRecord`: what the engine was given, line by line with the entity each line was written for, and how it ended |
+| `report.html` | `language`, `paper`: `a4` or `letter` | `html`: the report as one document without script and addresses, to be printed or saved |
+| `engine.record` | `run` (none: the present entries) | `EngineRecord`: what the engine was given, line by line with the entity each line was written for, and how it ended |
 | `journal_text` | `style`, `positions` | `JournalText`: text for the supporting information, and what does not add up |
 | `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format |
 | `project.save_clean` | `path` | `Cleaned`: writes a copy without AI transcripts and names from the files; what may still name something |

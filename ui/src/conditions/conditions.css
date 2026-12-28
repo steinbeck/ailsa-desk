@@ -59,6 +59,80 @@
   align-items: baseline;
   gap: 2px 10px;
 }
+.fragment-list li {
+  grid-template-columns: 104px minmax(0, 1fr) auto auto auto auto;
+}
+.fragment-list .structure {
+  max-height: 60px;
+}
+.fragment-list li[data-off] .structure,
+.fragment-list li[data-off] .condition-text {
+  opacity: 0.6;
+}
+.fragment-list li[data-chosen] {
+  background: var(--mark-soft);
+}
+.fragment-sources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+}
+.fragment-sources > p {
+  grid-column: 1 / -1;
+}
+.block-pick,
+.fragment-text .react-aria-TextField {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fragment-text .field,
+.block-search .field {
+  width: 100%;
+}
+.block-search {
+  padding: 4px 4px 6px;
+}
+.block-none {
+  padding: 6px 10px;
+}
+.block-menu {
+  min-height: 0;
+  width: 340px;
+  max-height: 320px;
+  overflow: auto;
+}
+.menu-title {
+  padding: 6px 10px 2px;
+  color: var(--ink-soft);
+  font-size: var(--small);
+  font-weight: 600;
+}
+.fragment-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.fragment-entry {
+  display: grid;
+  grid-template-columns: 180px auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px 12px;
+}
+.fragment-entry .choose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.fragment-entry .choose-name {
+  font-size: var(--small);
+}
+.fragment-entry .trial {
+  grid-column: 1 / -1;
+  min-height: 17px;
+}
 .sentence {
   display: grid;
   grid-template-columns: minmax(200px, 360px) auto minmax(0, 1fr);
@@ -92,7 +166,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* In a low window the list gets shorter instead of leaving its frame. */
+.popover > .dialog:has(> .atom-menu, > .block-menu) {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
 .atom-menu {
+  min-height: 0;
   max-height: 300px;
   overflow: auto;
 }
@@ -245,11 +326,27 @@ pre.lsd-text {
   padding: 8px 10px;
   border: 1px solid var(--rule);
 }
-.remains-conditions {
-  margin-inline-start: -8px;
-}
 .remains-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+@media (max-width: 860px) {
+  .fragment-sources,
+  .fragment-entry {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .fragment-sources > *,
+  .fragment-entry .why {
+    width: 100%;
+  }
+  .fragment-list li {
+    grid-template-columns: 84px minmax(0, 1fr) auto auto;
+  }
+  .fragment-list .carries,
+  .fragment-list li[data-off] > span:empty {
+    grid-column: 2 / -1;
+    order: 1;
+  }
 }
