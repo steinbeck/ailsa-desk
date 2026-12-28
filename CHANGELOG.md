@@ -13,16 +13,24 @@ readable.
 - The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
 - The model is named in the bar as long as a run is on show; its instructions can be read in the app, with their version, which is
   also in the record.
+- A second AI can be asked to refute the conclusion, beside the conclusion and under *Doubts*, with a model of your choice. Its
+  objections stand beside the conclusion and in the report.
+- The AI bar shows how much of your subscription is used, as Claude Code reports it.
+- The limit of an AI run can be changed while it works, and raised to go on when it is reached.
 
 ### Changed
 
 - What is sent to an AI service and what is not stand side by side before you agree, on a small screen as well.
 - A used-up quota is told with the day it is renewed, not only the time.
+- When an AI wants to change what you decided, the question names the signal, what it is and what it would be, and why.
+- An AI service whose price is not known is no longer called free, and a run there stops after a million tokens unless you say
+  otherwise.
 
 ### Fixed
 
 - After opening a project again, the task the app gives an AI no longer stands there as words of yours.
-
+- After a refusal of the model the window says what that means and what you can do, not only the category.
+- The limit in tokens and the number shown count the same.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 
 ## [0.1.0] - not yet released

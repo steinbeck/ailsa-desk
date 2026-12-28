@@ -2,7 +2,7 @@
 //! them, and a person can read what was said.
 
 use crate::tools::Png;
-use desk_core::model::{AiState, Usage};
+use desk_core::model::{AiState, Usage, Wish};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
@@ -62,6 +62,9 @@ pub enum Line {
     },
     Question {
         text: String,
+        /// Set if it was about a decision of a person.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wish: Option<Box<Wish>>,
     },
     Answer {
         text: String,
@@ -178,7 +181,7 @@ impl Past {
                     told.push(format!("You called {tool} {}", short(&input.to_string(), 400)))
                 }
                 Line::Result { text, .. } => told.push(format!("Result: {}", short(text, 400))),
-                Line::Question { text } => told.push(format!("You asked: {text}")),
+                Line::Question { text, .. } => told.push(format!("You asked: {text}")),
                 Line::Answer { text } => told.push(format!("The user answered: {text}")),
                 _ => {}
             }

@@ -25,9 +25,10 @@ export function InstructionsWindow() {
   );
 }
 
-export function Instructions({ run }: { run: string | null }) {
+/** `first`: whose instructions are shown before anybody chooses, if it is not about a run. */
+export function Instructions({ run, first = "solver" }: { run: string | null; first?: AiRole }) {
   const t = useT();
-  const [role, setRole] = useState<AiRole>("solver");
+  const [role, setRole] = useState<AiRole>(first);
   const [found, setFound] = useState<Text | null>(null);
   useEffect(() => {
     let current = true;

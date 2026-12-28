@@ -2,9 +2,13 @@
 import { create } from "zustand";
 import { isLook, isQuestion, type Look } from "../ai/looks";
 import type { AiRun } from "../generated/AiRun";
+import type { Limits } from "../generated/Limits";
+import type { PlanUse } from "../generated/PlanUse";
 import type { RunEvent } from "../generated/RunEvent";
 import type { Said as Line } from "../generated/Said";
 import type { Usage } from "../generated/Usage";
+import type { Wish } from "../generated/Wish";
+import { said as inWords, language, tr } from "../i18n";
 import { onEvent, request } from "./client";
 import { catchUp, goAhead, looksAway, turnTo, wait } from "./gaze";
 import { attempt } from "./notice";
@@ -16,8 +20,8 @@ export interface Said {
   text: string;
   /** The last step of the record when this was said, so that words and steps can be shown in one order. */
   after: number;
-  /** Still being written. */
-  open?: boolean;
+  /** Still being written: the part of the answer it belongs to. The core counts anew whenever a run goes on. */
+  open?: number;
   /** Not words, but something it looked at or could not change; the text is empty then. */
   look?: Look;
 }
@@ -28,8 +32,8 @@ interface AiState {
   tool: Look | null;
   /** Its latest considerations, if the service tells them. */
   thought: string;
-  /** Used share of a subscription, 0 to 1. */
-  plan: number | null;
+  /** How much of a subscription is used, for each window of time the service names. */
+  plan: readonly PlanUse[];
   /** Why it is waiting for the service. */
   retrying: boolean;
   /** More recent than the one in the project, which is written when the state changes. */
@@ -38,14 +42,31 @@ interface AiState {
   follow: boolean;
 }
 
-const nothing: AiState = { said: [], tool: null, thought: "", plan: null, retrying: false, usage: null, follow: true };
+const nothing: AiState = { said: [], tool: null, thought: "", plan: [], retrying: false, usage: null, follow: true };
 export const useAi = create<AiState>(() => nothing);
 
 const lastStep = () => useProject.getState().steps.at(-1)?.step ?? 0;
 
-function add(by: Said["by"], text: string, key: string): void {
+let counter = 0;
+const newKey = () => {
+  counter += 1;
+  return `heard ${counter}`;
+};
+
+function add(by: Said["by"], text: string): void {
   if (!text.trim()) return;
-  useAi.setState(s => ({ said: [...s.said, { key, by, text, after: lastStep() }] }));
+  useAi.setState(s => ({ said: [...s.said, { key: newKey(), by, text, after: lastStep() }] }));
+}
+
+/** Nothing is being written any more. */
+const closed = (said: readonly Said[]) => said.map(({ open: _, ...rest }) => rest);
+
+/** What an AI wants to change of a person's decisions, in one line. */
+export function wishWords(wish: Wish): string {
+  const changes = wish.changes.map(c => `${inWords(c.what)}: ${inWords(c.before)} → ${inWords(c.after)}`);
+  if (changes.length === 0) return [inWords(wish.text), wish.why].filter(Boolean).join(" ");
+  const more = wish.more > 0 ? ` (+ ${wish.more})` : "";
+  return [`${changes.join("; ")}${more}.`, wish.why].filter(Boolean).join(" ");
 }
 
 /** Whether the window goes where the AI looks. Whoever begins to follow is taken there at once. */
@@ -58,22 +79,18 @@ export function follow(on: boolean): void {
 const pending = new Map<string, Look>();
 
 function addLook(look: Look): void {
-  const key = `${look.run} call ${look.call}`;
-  useAi.setState(s => ({ said: [...s.said, { key, by: "ai", text: "", after: lastStep(), look }] }));
+  useAi.setState(s => ({ said: [...s.said, { key: newKey(), by: "ai", text: "", after: lastStep(), look }] }));
 }
-
-let counter = 0;
 
 function hear(run: string, news: RunEvent): void {
   switch (news.is) {
     case "text": {
-      const key = `${run} ${news.part}`;
       useAi.setState(s => {
-        const known = s.said.findIndex(x => x.key === key && x.open);
+        const known = s.said.findIndex(x => x.open === news.part);
         if (known < 0) {
           return {
             retrying: false,
-            said: [...s.said, { key, by: "ai", text: news.more, after: lastStep(), open: true }],
+            said: [...s.said, { key: newKey(), by: "ai", text: news.more, after: lastStep(), open: news.part }],
           };
         }
         const said = [...s.said];
@@ -86,7 +103,7 @@ function hear(run: string, news: RunEvent): void {
       useAi.setState(s => ({ thought: (s.thought + news.more).slice(-600), retrying: false }));
       break;
     case "withdrawn":
-      useAi.setState(s => ({ said: s.said.filter(x => x.key !== `${run} ${news.part}` || !x.open) }));
+      useAi.setState(s => ({ said: s.said.filter(x => x.open !== news.part) }));
       break;
     case "call": {
       turnTo(news.tool, news.input, useAi.getState().follow);
@@ -95,7 +112,7 @@ function hear(run: string, news: RunEvent): void {
         tool: look,
         thought: "",
         retrying: false,
-        said: s.said.map(x => (x.open ? { ...x, key: `${x.key} done`, open: false } : x)),
+        said: closed(s.said),
       }));
       if (isLook(news.tool)) addLook(look);
       else if (!isQuestion(news.tool)) pending.set(news.call, look);
@@ -114,7 +131,12 @@ function hear(run: string, news: RunEvent): void {
       useAi.setState({ usage: news.usage });
       break;
     case "plan":
-      useAi.setState({ plan: news.plan.used });
+      useAi.setState(s => {
+        const known = s.plan.some(p => p.window === news.plan.window);
+        return {
+          plan: known ? s.plan.map(p => (p.window === news.plan.window ? news.plan : p)) : [...s.plan, news.plan],
+        };
+      });
       break;
     case "retrying":
       useAi.setState({ retrying: true });
@@ -128,8 +150,11 @@ function hear(run: string, news: RunEvent): void {
           tool: null,
           thought: "",
           retrying: false,
-          said: s.said.map(x => (x.open ? { ...x, key: `${x.key} done`, open: false } : x)),
+          said: closed(s.said),
         }));
+      }
+      if (news.state.state === "asking") {
+        add("ai", news.state.wants ? wishWords(news.state.wants) : news.state.question);
       }
       break;
   }
@@ -144,10 +169,19 @@ onEvent(event => {
   }
 });
 
+/** The answer to a wish, as the buttons call it. */
+function verdict(agreed: boolean, remark?: string): string {
+  return [`${tr(agreed ? "ai.yes" : "ai.no")}.`, remark].filter(Boolean).join(" ");
+}
+
 /** What a line of the transcript says to people; most lines are about tools and usage. */
-function spokenIn(line: Line): Pick<Said, "by" | "text"> | null {
+function spokenIn(line: Line, wished: boolean): Pick<Said, "by" | "text"> | null {
+  if (line.line === "answer" && wished) {
+    const [word = "", ...remark] = line.text.split(": ");
+    return { by: "user", text: verdict(word === "agreed", remark.join(": ")) };
+  }
   if (line.line === "text" && line.text.trim()) return { by: "ai", text: line.text };
-  if (line.line === "question") return { by: "ai", text: line.text };
+  if (line.line === "question") return { by: "ai", text: line.wish ? wishWords(line.wish) : line.text };
   if (line.line === "answer") return { by: "user", text: line.text };
   if (line.line === "said" && line.by === "user") return { by: "user", text: line.text };
   return null;
@@ -182,9 +216,11 @@ async function recall(): Promise<void> {
       if (entity.type !== "ai_run") continue;
       const lines = await request<Line[]>("ai.transcript", { run: entity.id }).catch(() => []);
       const looks = looksIn(entity.id, lines);
+      let wished = false;
       for (const line of lines) {
         const look = looks.get(line.n);
-        const words = look ? { by: "ai" as const, text: "", look } : spokenIn(line);
+        const words = look ? { by: "ai" as const, text: "", look } : spokenIn(line, wished);
+        if (line.line === "question") wished = Boolean(line.wish);
         if (!words) continue;
         said.push({ key: `${entity.id} line ${line.n}`, after: line.after_step, ...words });
       }
@@ -207,15 +243,28 @@ export const goOn = () => attempt(request("ai.go_on"));
 export const takeOver = () => attempt(request("ai.take_over"));
 export const handBack = (note?: string) => attempt(request("ai.hand_back", note ? { note } : {}));
 export const stop = () => attempt(request("ai.stop"));
-export const resume = (run: string, message?: string) =>
-  attempt(request("ai.resume", message ? { run, message } : { run }));
-export const decide = (agree: boolean, remark?: string) =>
-  attempt(request("ai.decide", remark ? { agree, remark } : { agree }));
+/** Goes on where the run ended; with other limits if they are given. */
+export const resume = (run: string, limits?: Limits) =>
+  attempt(request("ai.resume", limits ? { run, limits } : { run }));
+export const setLimits = (limits: Limits) => attempt(request("ai.limits", limits));
+export async function decide(agree: boolean, remark = ""): Promise<void> {
+  const words = remark.trim();
+  const params = words ? { agree, remark: words } : { agree };
+  if (await attempt(request("ai.decide", params).then(() => true))) add("user", verdict(agree, words));
+}
+/** Asks an AI that has not seen the reasoning to refute a conclusion. */
+export const review = (wanted: {
+  conclusion: string;
+  service: string;
+  model: string;
+  /** Empty: the model knows no such setting. */
+  effort: string;
+  limits: Limits;
+}) => attempt(request<{ run: string }>("ai.review", { ...wanted, language: language() }));
 
 /** What the person wrote before the run began, for the record on the screen; the core keeps it in the transcript. */
 export function saidBefore(text: string): void {
-  counter += 1;
-  add("user", text.trim(), `mine ${counter}`);
+  add("user", text.trim());
 }
 
 /** A message or the answer to a question. */
@@ -223,7 +272,6 @@ export async function say(text: string): Promise<boolean> {
   const words = text.trim();
   if (!words) return false;
   const done = (await attempt(request("ai.say", { text: words }).then(() => true))) ?? false;
-  counter += 1;
-  if (done) add("user", words, `mine ${counter}`);
+  if (done) add("user", words);
   return done;
 }

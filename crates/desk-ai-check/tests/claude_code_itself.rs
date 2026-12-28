@@ -1,5 +1,6 @@
 //! The real Claude Code against the scripted service: no account, no cost, no network. Runs where the program `claude` is
-//! installed and is skipped elsewhere. Claude Code changes almost daily; this shows when a change breaks the isolation.
+//! installed; elsewhere the harness lists the tests as ignored and says why, see `build.rs`. Claude Code changes almost
+//! daily; this shows when a change breaks the isolation.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -69,16 +70,8 @@ struct Real {
 }
 
 impl Real {
-    /// None if Claude Code is not installed here.
-    fn new(
-        options: Options,
-        script: Vec<Reply>,
-        account: impl FnOnce(&Path) -> Vec<(OsString, OsString)>,
-    ) -> Option<Self> {
-        let Some(program) = Surroundings::here().find(None) else {
-            eprintln!("skipped: Claude Code is not installed");
-            return None;
-        };
+    fn new(options: Options, script: Vec<Reply>, account: impl FnOnce(&Path) -> Vec<(OsString, OsString)>) -> Self {
+        let program = Surroundings::here().find(None).expect("Claude Code is installed");
         let stage = Stage::default();
         let service = Service::start(options, script);
         let folder = tempfile::tempdir().unwrap();
@@ -91,10 +84,10 @@ impl Real {
         extra.extend(account(&config));
         let bridge = (PathBuf::from(env!("CARGO_BIN_EXE_sample-bridge")), vec!["unused".into()]);
         let provider = Arc::new(ClaudeCode::new(Settings { program: Some(program), bridge, extra }, front.clone()));
-        Some(Self { stage, service, folder, _front: front, provider })
+        Self { stage, service, folder, _front: front, provider }
     }
 
-    fn with_key(options: Options, script: Vec<Reply>) -> Option<Self> {
+    fn with_key(options: Options, script: Vec<Reply>) -> Self {
         Self::new(options, script, |_| vec![("ANTHROPIC_API_KEY".into(), "sk-made-up".into())])
     }
 
@@ -109,8 +102,9 @@ fn call(tool: &'static str, input: &str) -> Reply {
 
 /// Without our switches all decoys arrive. If this fails, the test below proves nothing.
 #[test]
+#[cfg_attr(not(claude_code_is_here), ignore = "skipped: Claude Code is not installed")]
 fn the_decoys_work() {
-    let Some(real) = Real::with_key(Options::default(), vec![]) else { return };
+    let real = Real::with_key(Options::default(), vec![]);
     let work = real.folder.path().join("work");
     std::fs::create_dir_all(&work).unwrap();
     let status = Command::new(Surroundings::here().find(None).unwrap())
@@ -133,13 +127,14 @@ fn the_decoys_work() {
 }
 
 #[test]
+#[cfg_attr(not(claude_code_is_here), ignore = "skipped: Claude Code is not installed")]
 fn only_our_tools_and_words_reach_the_model() {
     let script = vec![
         call("mcp__ailsa__view_picture", "{}"),
         call("mcp__ailsa__links_set", r#"{"id":"l1"}"#),
         Reply::Text("It is camphor."),
     ];
-    let Some(real) = Real::with_key(Options::default(), script) else { return };
+    let real = Real::with_key(Options::default(), script);
     assert_eq!(real.stage.play(real.provider.clone(), plan(MODEL)), StopCause::Finished);
     assert_eq!(real.stage.bench.names(), ["view.picture", "links.set"]);
     assert_eq!(real.stage.shown(), "It is camphor.");
@@ -164,9 +159,10 @@ fn only_our_tools_and_words_reach_the_model() {
 }
 
 #[test]
+#[cfg_attr(not(claude_code_is_here), ignore = "skipped: Claude Code is not installed")]
 fn a_refusal_stays_a_refusal() {
     let refusal = || Reply::Refusal { said_before: "" };
-    let Some(real) = Real::with_key(Options::default(), vec![refusal(), refusal(), refusal()]) else { return };
+    let real = Real::with_key(Options::default(), vec![refusal(), refusal(), refusal()]);
     let cause = real.stage.play(real.provider.clone(), plan(MODEL));
     assert_eq!(
         cause,
@@ -176,9 +172,10 @@ fn a_refusal_stays_a_refusal() {
 }
 
 #[test]
+#[cfg_attr(not(claude_code_is_here), ignore = "skipped: Claude Code is not installed")]
 fn a_message_in_the_middle_and_the_news_arrive() {
     let script = vec![call("mcp__ailsa__engine_run", r#"{"ms":600}"#), Reply::Text("I see.")];
-    let Some(real) = Real::with_key(Options::default(), script) else { return };
+    let real = Real::with_key(Options::default(), script);
     let run = real.stage.start(real.provider.clone(), plan(MODEL));
     real.stage.wait_until("the engine", |e| e.iter().any(|e| matches!(e, RunEvent::CallProgress { .. })));
     run.say("Mind the ring strain.");
@@ -189,10 +186,9 @@ fn a_message_in_the_middle_and_the_news_arrive() {
 }
 
 #[test]
+#[cfg_attr(not(claude_code_is_here), ignore = "skipped: Claude Code is not installed")]
 fn stopping_and_going_on_later() {
-    let Some(real) = Real::with_key(Options::default(), vec![call("mcp__ailsa__engine_run", r#"{"ms":60000}"#)]) else {
-        return;
-    };
+    let real = Real::with_key(Options::default(), vec![call("mcp__ailsa__engine_run", r#"{"ms":60000}"#)]);
     let run = real.stage.start(real.provider.clone(), plan(MODEL));
     real.stage.wait_until("the engine", |e| e.iter().any(|e| matches!(e, RunEvent::CallProgress { .. })));
     run.stop();
@@ -218,19 +214,18 @@ fn stopping_and_going_on_later() {
 
 /// A key helper is set up in the user's settings. Reading them must not let the rest in.
 #[test]
+#[cfg_attr(not(claude_code_is_here), ignore = "skipped: Claude Code is not installed")]
 fn signing_in_with_a_key_helper_works_and_stays_isolated() {
     let account = |config: &Path| {
         let path = config.join("settings.json");
         let mut settings: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         settings["apiKeyHelper"] = "echo sk-from-helper".into();
         std::fs::write(path, settings.to_string()).unwrap();
-        vec![]
+        // A key in the environment of whoever tests would win over the helper.
+        vec![("ANTHROPIC_API_KEY".into(), "".into())]
     };
     let script = vec![call("mcp__ailsa__links_set", r#"{"id":"l1"}"#)];
-    let Some(real) = Real::new(Options::default(), script, account) else { return };
-    if std::env::var_os("ANTHROPIC_API_KEY").is_some() {
-        return;
-    }
+    let real = Real::new(Options::default(), script, account);
     assert_eq!(real.stage.play(real.provider.clone(), plan(MODEL)), StopCause::Finished);
     assert_eq!(real.stage.bench.names(), ["links.set"]);
     let sent: String = real.service.asked().iter().map(|s| s.raw.clone()).collect();
