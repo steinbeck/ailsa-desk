@@ -128,6 +128,9 @@ function Workplace() {
               <Compare />
             </Safe>
           </TabPanel>
+          <TabPanel id="report" className="view">
+            <p className="empty soft">{t("report.notYet")}</p>
+          </TabPanel>
         </Tabs>
       </main>
       <aside className="side" id="side-right" data-help="remains" hidden={!open.right} aria-label={t("remains.title")}>
