@@ -56,11 +56,47 @@ export default async function flow({ start, step, shot, folder }) {
     await page.locator(".ai-kinds li").first().waitFor({ timeout: 30_000 });
     assert.ok(await begin.isDisabled(), "it can start without agreement");
     await shot(page, "consent");
-    await page.locator(".offers .check").click();
+    // Both lists lie above the buttons without scrolling: what is sent, and what is not.
+    const buttons = await page.locator(".conclude-end").boundingBox();
+    for (const list of [".ai-kinds", ".ai-keeps"]) {
+      const box = await page.locator(list).boundingBox();
+      assert.ok(box && buttons && box.y + box.height <= buttons.y, `${list} is not in sight`);
+    }
+    await page.locator(".ai-agree").click();
     await begin.click();
     await bar.waitFor({ timeout: 60_000 });
     return (await page.locator(".ai-bar").innerText()).split("\n")[0];
   });
+
+  await step("the model is named, its instructions can be read, and the version is in the record", async () => {
+    const model = bar.locator(".ai-model");
+    const name = await model.innerText();
+    await model.click();
+    await page.locator(".ai-instructions-text .prose").waitFor();
+    const words = await page.locator(".ai-instructions").innerText();
+    const version = words.match(/\b[0-9a-f]{12}\b/)?.[0];
+    assert.ok(version && words.includes(name), words.slice(0, 300));
+    await shot(page, "instructions");
+    await page.keyboard.press("Escape");
+    await page.locator(".ai-instructions").waitFor({ state: "detached" });
+    assert.ok(
+      (await record()).some(line => line.includes(version)),
+      "the version is not in the record",
+    );
+    return `${name}, ${version}`;
+  });
+
+  // The real one looks where it likes.
+  if (!REAL) {
+    await step("the window goes to the part of the spectrum the AI looks at, with a frame around it", async () => {
+      await page.locator(".gaze-frame").waitFor({ timeout: 60_000 });
+      const seen = (await page.locator(".plot-area").first().getAttribute("aria-label")) ?? "";
+      const [from, to] = seen.match(/-?\d+\.\d/g)?.map(Number) ?? [];
+      assert.ok(from > 35 && from < 45 && to < 14 && to > 5, seen);
+      await shot(page, "looks");
+      return seen;
+    });
+  }
 
   let place = "";
   let before = "";
@@ -137,6 +173,19 @@ export default async function flow({ start, step, shot, folder }) {
     );
     assert.ok(said.length > 0, "the AI never mentions it");
     return { step: lines[at], said: said.slice(0, 3) };
+  });
+
+  await step("behind a step is what was asked and answered, and looks stand between the steps", async () => {
+    const looks = page.locator(".record .look");
+    assert.ok((await looks.count()) > 0, "nothing it looked at is in the record");
+    const own = page.locator('.record .step[data-who="ai"]').first();
+    await own.locator(".twist").first().click();
+    await own.locator(".details .twist").click();
+    await own.locator(".exact").nth(1).waitFor();
+    await shot(page, "details");
+    const words = await own.locator(".details").innerText();
+    await own.locator(".twist").first().click();
+    return words.split("\n").filter(Boolean).slice(0, 6).join(" ");
   });
 
   await step("the published structure is on rank 1", async () => {

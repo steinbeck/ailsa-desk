@@ -13,7 +13,8 @@ Wähle ein Spektrum mit den Knöpfen darüber. Mit gehaltener Strg-, Cmd- oder U
 | alles zu sehen | `F` |
 | schwache Signale zu zeigen | Mausrad, oder `+` und `-` |
 | am Zeiger zu zoomen | Strg oder Cmd und Mausrad, oder zwei Finger spreizen |
-| zu verschieben | mit der rechten Taste ziehen, oder Pfeiltasten |
+| ohne Maus zu zoomen | `Z`, mit Umschalt wieder hinaus |
+| zu verschieben | mit der rechten Taste ziehen, mit zwei Fingern seitwärts wischen, oder Pfeiltasten |
 
 Wenn Du CcpNmr gewohnt bist, kann das Mausrad auch zoomen: [Maus und Tasten](action:keys).
 

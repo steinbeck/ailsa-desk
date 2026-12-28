@@ -1,7 +1,7 @@
 ---
 title: Doubts
 order: 7
-places: doubts
+places: doubts, conclude
 words: objection, caution, what if, why nothing fits, contradiction, wrong structure, proof, confidence, stability, long-range, four bonds, robust, assumption, Bredt, bridgehead
 ---
 This view asks the questions a careful reviewer would ask. It gives no percentages, because a percentage only distributes certainty among the structures in the list. If the right one is missing, that number is worthless.

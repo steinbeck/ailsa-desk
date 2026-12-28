@@ -14,6 +14,7 @@ import { setTraces, useBench } from "./bench";
 import { Crosshair } from "./Crosshair";
 import { type Colours, useColours } from "./colours";
 import { type SpectrumData, useSpectrumData } from "./data";
+import { GazeFrame } from "./GazeFrame";
 import type { Layer } from "./layers";
 import { usualLevel } from "./level";
 import { Map2D } from "./Map2D";
@@ -29,7 +30,7 @@ import { type Axis, fromPixel, indexAt, limited, type Span, toPixel, valueAt, wh
 import { drawTrace, largest } from "./trace";
 import { type Handlers, usePointer } from "./usePointer";
 import { useSize } from "./useSize";
-import { keepSlice, look, lookBack, moveCursor, movePlace, setLevel, setTraceGain, useViews } from "./views";
+import { keepSlice, look, lookBack, moveCursor, movePlace, setLevel, setTraceGain, useViews, useZoomBy } from "./views";
 
 /** Largest value of every column (or row), for an edge without a 1D spectrum of its own. */
 function projection(data: SpectrumData, onto: "x" | "y"): Float32Array {
@@ -140,7 +141,10 @@ export function Plot2D({
     mayBeDouble: () => tool !== "zoom" && (useViews.getState().back[viewKey]?.length ?? 0) > 0,
     back: () => lookBack(viewKey),
   };
-  const pointer = usePointer(area, handlers, setBox);
+  useZoomBy(viewKey, factor =>
+    set(zoomed(x, (x[0] + x[1]) / 2, factor, xAxis), zoomed(y, (y[0] + y[1]) / 2, factor, yAxis), true),
+  );
+  const pointer = usePointer(area, handlers, setBox, `${x} ${y} ${width} ${height}`);
 
   const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {
@@ -275,6 +279,7 @@ export function Plot2D({
             y={{ nucleus: yAxis.nucleus, span: y, length: height }}
           />
           <RealResolution spectrum={spectrum} x={x} y={y} width={width} height={height} />
+          <GazeFrame id={id} x={x} y={y} width={width} height={height} />
           {stretch ? (
             <Measure
               stretch={stretch}

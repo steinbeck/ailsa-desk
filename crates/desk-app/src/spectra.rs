@@ -381,8 +381,8 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 if let Some(recipe) = one.own {
                     versions.push(Version { part: OWN.into(), raw: false, recipe: Some(recipe) });
                 }
-                if let Some(solvent) = experiment.solvent.clone().filter(|s| !s.trim().is_empty()) {
-                    solvents.insert(solvent);
+                if let Some(text) = experiment.solvent.as_deref().filter(|s| !s.trim().is_empty()) {
+                    solvents.insert(crate::solvents::known(text));
                 }
                 tx.put(Spectrum {
                     id: id.clone(),
@@ -407,8 +407,9 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 });
                 created.push(id);
             }
-            // One solvent in all spectra: that is the solvent of the sample, unless somebody said otherwise.
-            if let (1, Some(solvent)) = (solvents.len(), solvents.into_iter().next()) {
+            // One solvent in all spectra: that is the solvent of the sample, unless somebody said otherwise. Another text in
+            // that place stays with the spectrum, where people can read it.
+            if let (1, Some(Some(solvent))) = (solvents.len(), solvents.into_iter().next()) {
                 let mut sample = tx.get::<Sample>(&"sample".into()).cloned().unwrap_or_else(|| tx.base().sample());
                 if sample.solvent.is_none() {
                     sample.solvent = Some(solvent);
@@ -419,17 +420,16 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
             if let Some(record) = records.first() {
                 created.extend(crate::output::nmredata::take_in(tx, record)?);
                 let what = crate::output::nmredata::summary(record);
+                let spectra = text!("{} ⟨spectrum|spectra⟩", "{} ⟨Spektrum|Spektren⟩"; count);
                 let text = Text::new(
-                    format!("Opened “{name}”: {}, {count} spectra", what.en),
-                    format!("„{name}“ geöffnet: {}, {count} Spektren", what.de),
+                    format!("Opened “{name}”: {}, {}", what.en, spectra.en),
+                    format!("„{name}“ geöffnet: {}, {}", what.de, spectra.de),
                 );
                 return Ok(Done::with(text, created));
             }
-            let text = if count == 1 {
-                text!("Opened “{}”: 1 spectrum", "„{}“ geöffnet: 1 Spektrum"; name)
-            } else {
-                text!("Opened “{}”: {} spectra", "„{}“ geöffnet: {} Spektren"; name, count)
-            };
+            let text = text!(
+                "Opened “{}”: {} ⟨spectrum|spectra⟩", "„{}“ geöffnet: {} ⟨Spektrum|Spektren⟩"; name, count
+            );
             Ok(Done::with(text, created))
         })
     })

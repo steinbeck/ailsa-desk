@@ -111,6 +111,15 @@ export default async function flow({ start, step, shot, folder }) {
     // Every step of the record marks what it was about; every button of the frame says what it does.
     for (const row of (await page.locator(".record .step-main").all()).slice(-30)) await row.click();
     await harmless(page, "the record");
+    // What stands behind them is told in full, with the exchange between AI and app.
+    for (const row of (await page.locator(".record :is(.step, .look)").all()).slice(-30)) {
+      await row.locator(".twist").first().click();
+      const inner = row.locator(":is(.details, .looks) .twist");
+      for (let n = (await inner.count()) - 1; n >= 0; n--) await inner.nth(n).click();
+    }
+    await sleep(600);
+    await harmless(page, "the details of the record");
+    await shot(page, "details");
     for (const button of (
       await page.locator(".atom-row .atom-main, .side button[aria-haspopup], .conclusion button").all()
     ).slice(0, 12)) {

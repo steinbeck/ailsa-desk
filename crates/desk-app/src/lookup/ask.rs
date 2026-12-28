@@ -179,8 +179,8 @@ fn note(app: &Arc<App>, actor: &Actor, asked: &Asked, formula: Option<String>, d
             conclusion,
         };
         let text = text!(
-            "Compared {} signals with known compounds",
-            "{} Signale mit bekannten Verbindungen verglichen";
+            "Compared {} ⟨signal|signals⟩ with known compounds",
+            "{} ⟨Signal|Signale⟩ mit bekannten Verbindungen verglichen";
             signals
         );
         // Looking twice at the same thing is one fact.

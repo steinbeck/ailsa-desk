@@ -205,7 +205,7 @@ fn kind_of(a: &Atom) -> Text {
         words.push_str(&format!(", {:+}", a.charge));
     }
     match a.valence {
-        Some(v) => text!("{}, {} bonds", "{}, {} Bindungen"; words, v),
+        Some(v) => text!("{}, {} ⟨bond|bonds⟩", "{}, {} ⟨Bindung|Bindungen⟩"; words, v),
         None => Text::same(words),
     }
 }

@@ -1,6 +1,7 @@
 /** Access to AI services: which there are, which is used, how far a run may go. Keys never go into the settings. */
 import { Menu, MenuItem, MenuTrigger, Popover, Radio, RadioGroup } from "react-aria-components";
 import { setPreferences, usePreferences } from "../core/preferences";
+import { openDialog } from "../core/stage";
 import type { AiOffer } from "../generated/AiOffer";
 import type { Service } from "../generated/Service";
 import { said, useT } from "../i18n";
@@ -49,6 +50,11 @@ export function AiAccess() {
         ))}
       </RadioGroup>
       <Limits />
+      <div>
+        <Button small onPress={() => openDialog("instructions")}>
+          {t("ai.instructionsOpen")}
+        </Button>
+      </div>
       <Outside />
     </>
   );

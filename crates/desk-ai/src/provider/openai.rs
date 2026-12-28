@@ -130,9 +130,13 @@ impl OpenAi {
     }
 
     fn is_free(&self, model: &str) -> bool {
-        self.settings.price.is_none()
-            && is_loopback(&self.settings.base)
-            && !(self.settings.profile == Profile::Ollama && is_passed_on(model))
+        // Any other program on this computer may pass the question on to a service that charges for it.
+        let runs_models = match self.settings.profile {
+            Profile::Ollama => !is_passed_on(model),
+            Profile::LmStudio | Profile::Vllm => true,
+            Profile::OpenAi | Profile::OpenRouter | Profile::Other => false,
+        };
+        self.settings.price.is_none() && runs_models && is_loopback(&self.settings.base)
     }
 
     fn head(&self, model: &str, effort: Option<&str>) -> Map<String, Value> {

@@ -23,6 +23,7 @@ only a native program can: menu, dialogs, files opened from outside. It holds no
   electron-builder writes, adds `--no-sandbox`. Because of `app.enableSandbox()` the filter for system calls stays; what is missing is
   the view of its own on processes and files. The log and the details for a problem report then say "sandbox without namespaces".
   The deb brings a profile for AppArmor and has both.
+- **Every new session starts without spelling languages.** Otherwise Chromium loads a dictionary from Google, whatever the windows say.
 - **At the end the core is asked, not killed.** The shell closes its input and waits up to ten seconds; the core then writes the
   user's file. A core that was killed offers to restore the work at the next start.
 - **The packaged app uses only what it brought along.** Variables `AILSA_DESK_*` count during development only.

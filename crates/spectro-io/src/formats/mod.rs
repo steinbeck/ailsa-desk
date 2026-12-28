@@ -30,5 +30,6 @@ pub mod nmrml;
 pub mod nmrpipe;
 mod pairs;
 mod quadrants;
+mod rotation;
 pub mod varian;
 pub mod vendor;

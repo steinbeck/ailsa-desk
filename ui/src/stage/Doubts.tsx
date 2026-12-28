@@ -1,5 +1,6 @@
 /** What speaks against the result, and what would be left if a doubtful correlation were read differently. */
 import { useEffect, useMemo, useState } from "react";
+import { Reviews } from "../ai/Reviews";
 import { act } from "../core/actionList";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
@@ -12,10 +13,11 @@ import type { Culprit } from "../generated/Culprit";
 import type { Left } from "../generated/Left";
 import type { Link } from "../generated/Link";
 import type { WhatIf } from "../generated/WhatIf";
-import { ppm, said, useT } from "../i18n";
+import { count, ppm, said, useT } from "../i18n";
 import { AssumptionsSection } from "../insight/AssumptionsSection";
 import { StabilitySection } from "../insight/StabilitySection";
 import { findStability } from "../insight/stability";
+import { useConclusion } from "../panels/Conclude";
 import { Button } from "../parts";
 import "./doubts.css";
 
@@ -24,8 +26,15 @@ export function Doubts() {
   const checks = useChecks(s => s.list);
   const nothing = useProject(s => s.live?.state.is === "done" && s.live.state.outcome === "no_solution");
   const links = useAll("link");
+  const conclusion = useConclusion();
   return (
     <div className="scroll doubts">
+      {conclusion ? (
+        <section aria-labelledby="doubts-review">
+          <h2 id="doubts-review">{t("report.review")}</h2>
+          <Reviews of={conclusion} />
+        </section>
+      ) : null}
       {checks.length === 0 ? <p className="soft">{t("doubts.nothing")}</p> : null}
       {nothing ? <WhyNothing /> : null}
       {checks.length > 0 ? (
@@ -267,7 +276,7 @@ function Reading({
   if (!left) return <td className="soft">…</td>;
   // Nothing found by a search that did not end says nothing at all.
   if (!left.complete && left.structures === 0) return <td className="soft">–</td>;
-  const number = left.complete ? left.structures.toLocaleString() : t("doubts.atLeast", { n: left.structures });
+  const number = left.complete ? count(left.structures) : t("doubts.atLeast", { n: left.structures });
   const reading = bonds === null ? t("doubts.notUsed") : bonds > 3 ? t("doubts.upTo", { n: bonds }) : t("doubts.usual");
   if (now) {
     return (

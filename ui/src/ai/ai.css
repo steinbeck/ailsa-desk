@@ -81,6 +81,7 @@
 .ai-choice {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px 16px;
 }
 .ai-limit {
@@ -91,9 +92,75 @@
 .ai-limit input {
   width: 7em;
 }
+/* As tall as its content where there is room: what is sent and what is not are to be seen without scrolling. */
+.window:has(.ai-begin) {
+  height: auto;
+  max-height: 100%;
+}
+.ai-begin {
+  gap: 12px;
+}
+.ai-choice-more {
+  display: flex;
+}
+.ai-leaves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ai-leaves section {
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.ai-leaves h3 {
+  font-size: inherit;
+  font-weight: 600;
+}
+.ai-leaves ul {
+  margin: 2px 0;
+  padding-inline-start: 16px;
+}
 .ai-kinds {
-  margin: 0;
-  padding-inline-start: 18px;
+  list-style: disc;
+}
+/* Not sent: another mark, so that the two lists differ in more than their place. */
+.ai-leaves .ai-keeps {
+  padding-inline-start: 13px;
+  list-style: "–  ";
+}
+.ai-instructions-text {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+}
+.ai-in-use {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.ai-in-use-head {
+  display: flex;
+}
+.ai-in-use-head .button,
+.ai-head .ai-model {
+  min-height: 24px;
+  padding: 0 4px;
+}
+/* The question comes first; the name beside it is there to be found. */
+.ai-head .ai-model {
+  color: var(--ink-soft);
+}
+.ai-model {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .spoken {
   padding: 5px 12px;
@@ -109,4 +176,55 @@
 /* Always in sight: without it the run cannot begin. */
 .ai-agree {
   margin-inline-end: auto;
+}
+.ai-limit label {
+  display: contents;
+}
+.ai-cost {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+/* Under the name of the model, in one line: the bar stays two lines high. */
+.ai-in-use .ai-cost {
+  flex-direction: row;
+  gap: 10px;
+  padding-inline-end: 4px;
+}
+.ai-changes {
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.ai-changes del {
+  color: var(--ink-soft);
+}
+.ai-changes ins {
+  font-weight: 600;
+  text-decoration: none;
+}
+.ai-reviews {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ai-review {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--rule-strong);
+}
+/* The words say it; the line only leads the eye to what needs an answer. */
+.ai-review[data-verdict="objections"] {
+  border-inline-start-color: var(--mark);
+}
+.ai-review[data-verdict="refuted"] {
+  border-inline-start-style: double;
+  border-inline-start-width: 6px;
+  border-inline-start-color: var(--mark);
+}
+.ai-review ul {
+  margin: 4px 0 0;
+  padding-inline-start: 16px;
+  list-style: disc;
 }

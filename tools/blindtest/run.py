@@ -124,6 +124,20 @@ class Transcript:
             self.line(f"**{entry['actor']['who']}**: {entry['text']['en']}{why}")
 
 
+def concluded(entities):
+    """What is claimed at the end, and the order it was taken from: that of the search the conclusion names, which need not be the last."""
+    # What the program calls an outcome is the conclusion people see.
+    stated = [e for e in entities if e["type"] == "outcome" and not e.get("withdrawn")]
+    orders = {e["id"]: e for e in entities if e["type"] == "ranking"}
+    order = orders.get(stated[-1]["ranking"]) if stated else None
+    if order is None and orders:
+        order = list(orders.values())[-1]
+    result = {"list": [c["smiles"] for c in order["best"]] if order else [], "of": order["total"] if order else 0}
+    if stated:
+        result.update(conclusion=stated[-1]["kind"], proposed=stated[-1]["smiles"])
+    return result
+
+
 def play(core_command, env, case, out, minutes):
     """One run. Returns what is written into answer.json."""
     info = json.loads((case / "info.json").read_text())
@@ -177,18 +191,7 @@ def play(core_command, env, case, out, minutes):
         answer["minutes"] = round((time.monotonic() - began) / 60, 1)
         clock.cancel()
         answer["ended"] = run["state"]["state"]
-        entities = core.ask("snapshot")["entities"]
-        # What the program calls an outcome is the conclusion people see.
-        stated = [e for e in entities if e["type"] == "outcome" and not e.get("withdrawn")]
-        if stated:
-            answer["conclusion"] = stated[-1]["kind"]
-            answer["proposed"] = stated[-1]["smiles"]
-        try:
-            ranked = core.ask("candidates", {"most": 200}) or {}
-        except RuntimeError:
-            ranked = {}
-        answer["list"] = [c["smiles"] for c in ranked.get("items", [])]
-        answer["complete"] = ranked.get("total") == len(answer["list"])
+        answer.update(concluded(core.ask("snapshot")["entities"]))
         core.ask("project.close")
     except (EOFError, OSError, RuntimeError) as error:
         answer["minutes"] = round((time.monotonic() - began) / 60, 1)

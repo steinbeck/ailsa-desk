@@ -63,6 +63,11 @@ impl Params {
         parse_number(self.raw(name)?.split_whitespace().next()?)
     }
 
+    /// `yes` as TopSpin writes it.
+    pub fn is_yes(&self, name: &str) -> bool {
+        self.text(name).is_some_and(|value| value.eq_ignore_ascii_case("yes"))
+    }
+
     pub fn positive(&self, name: &str) -> Option<f64> {
         self.number(name).filter(|v| *v > 0.0)
     }

@@ -1,7 +1,7 @@
 ---
 title: Wenn etwas nicht geht
 order: 12
-places:
+places: diagnostics, about, update
 words: Fehler, Problem, melden, Datenschutz, Netz, Protokoll, langsam, offline
 ---
 **Das Spektrum sieht anders aus als in meinem Programm.** Öffne **Einzelheiten** und sieh nach, welche Fassung gezeigt wird. In einem Ordner können mehrere verarbeitete Fassungen liegen. Eigene Verarbeitung ist immer als solche benannt.
