@@ -8,13 +8,13 @@ mod common;
 use case_engine::check::violation;
 use case_engine::graph::Structure;
 use case_engine::insight::{
-    Answer, Conflict, ConflictOptions, Group, Lab, Obstacle, Reading, assumptions, common as shared, compare, conflict,
-    next_evidence, stability, support, what_if,
+    Answer, Conflict, ConflictOptions, Group, Lab, Obstacle, Reading, Verdict, assumptions, common as shared, compare,
+    conflict, hypothesis, next_evidence, stability, support, what_if,
 };
 use case_engine::lsd::Lsd;
 use case_engine::problem::{LinkKind, Problem, Statement};
 use case_engine::search::{Cancel, Candidate, Outcome, SearchResult, search_with};
-use common::{LIMITS, Naive, atom, bond, held, hmbc, is_right, link, program, round, with};
+use common::{LIMITS, Naive, atom, bond, drawn, held, hmbc, is_right, link, program, round, with};
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
@@ -436,6 +436,72 @@ fn what_no_measurement_supports() {
         found.not_seen.iter().filter(|e| !e.held.is_empty()).map(|e| (e.a + 1, e.b + 1)).collect();
     assert_eq!(held, [(1, 5), (13, 10)]);
     assert!(found.not_seen.iter().any(|e| (e.a + 1, e.b + 1, e.bonds) == (7, 8, 2) && e.held.is_empty()));
+}
+
+#[test]
+fn a_drawn_structure_is_looked_for() {
+    let Some(desk) = Desk::new() else { return };
+    let result = desk.search(&round(6));
+    let [right, wrong] = both(&result).map(|c| drawn(&c.assignments[0], 5));
+    // Both are solutions of round 6.
+    for (structure, candidate) in [&right, &wrong].into_iter().zip(both(&result)) {
+        let found = hypothesis(&desk.lab(), &round(6), structure).unwrap();
+        assert_eq!((found.verdict, found.confirmed, found.complete), (Verdict::Fits, Some(true), true));
+        assert_eq!(found.assignments, candidate.assignments);
+    }
+    // The misleading weak peak 2.66 / 107.20 leaves the wrong one only, and it alone excludes the right one.
+    for (pair, excluded, other) in [((5, 10), &right, &wrong), ((1, 5), &wrong, &right)] {
+        let p = with(round(6), hmbc(&[pair]));
+        assert_eq!(hypothesis(&desk.lab(), &p, other).unwrap().verdict, Verdict::Fits);
+        let found = hypothesis(&desk.lab(), &p, excluded).unwrap();
+        assert_eq!((found.verdict, found.at_least, found.complete), (Verdict::Excluded, 1, true));
+        let [objection] = &found.objections[..] else { panic!("{found:?}") };
+        let [against] = &objection.against[..] else { panic!("{found:?}") };
+        assert_eq!(against.statement, Statement::Link { id: format!("hmbc-{}-{}", pair.0, pair.1) });
+        assert_eq!((against.bonds, against.reach), (Some(4), Some((2, 3))));
+    }
+}
+
+#[test]
+fn drawn_structures_fit_exactly_if_the_search_finds_them() {
+    let Some(desk) = Desk::new() else { return };
+    // The 45 structures of round 1 against the later rounds.
+    let first = desk.search(&round(1));
+    for number in [1, 2, 3, 4, 6] {
+        let p = round(number);
+        let left = desk.search(&p);
+        for (i, candidate) in first.candidates.iter().enumerate().skip(usize::from(number) % 3).step_by(3) {
+            let found = hypothesis(&desk.lab(), &p, &drawn(&candidate.assignments[0], i)).unwrap();
+            let listed = left.candidates.iter().find(|c| c.identity == candidate.identity);
+            assert_eq!(found.verdict == Verdict::Fits, listed.is_some(), "round {number}, structure {i}: {found:?}");
+            assert!(found.complete);
+            // Leaving out what is named makes it a solution.
+            for objection in found.objections.iter().take(1) {
+                let less = objection.against.iter().fold(p.clone(), |p, a| p.without(&a.statement));
+                let free = hypothesis(&desk.lab(), &less, &drawn(&candidate.assignments[0], i + 3)).unwrap();
+                assert_eq!((free.verdict, free.confirmed), (Verdict::Fits, Some(true)));
+            }
+        }
+    }
+}
+
+#[test]
+fn only_the_engine_knows_bredts_rule() {
+    let Some(desk) = Desk::new() else { return };
+    // C7H10 with two rings and one double bond, no correlations.
+    let mut p = Problem { hydrogens: Some(10), ..Problem::default() };
+    for (h, y) in [(1, 2), (0, 2), (1, 3), (2, 3), (2, 3), (2, 3), (2, 3)] {
+        let label = format!("C{}", p.atoms.len() + 1);
+        p.atoms.push(atom("C", &label, Some(f64::from(u8::try_from(p.atoms.len()).unwrap())), &[h], &[y]));
+    }
+    let strict = Problem { bredt: true, ..p.clone() };
+    let (all, allowed) = (desk.search(&p), desk.search(&strict));
+    let refused = all.candidates.iter().find(|c| allowed.candidates.iter().all(|a| a.identity != c.identity)).unwrap();
+    let found = hypothesis(&desk.lab(), &strict, &drawn(&refused.assignments[0], 2)).unwrap();
+    assert_eq!((found.verdict, found.confirmed), (Verdict::Excluded, Some(true)));
+    assert_eq!(found.objections[0].against[0].statement, Statement::Bredt);
+    let found = hypothesis(&desk.lab(), &strict, &drawn(&allowed.candidates[0].assignments[0], 2)).unwrap();
+    assert_eq!((found.verdict, found.confirmed), (Verdict::Fits, Some(true)));
 }
 
 #[test]

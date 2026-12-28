@@ -131,6 +131,18 @@ pub fn is_right(structure: &Structure) -> bool {
     structure.bonds.iter().any(|b| (b.0, b.1) == (0, 3))
 }
 
+/// As if drawn: the atoms in another order, no names.
+pub fn drawn(structure: &Structure, seed: usize) -> Structure {
+    let n = structure.nodes.len();
+    let step = (seed % n..).find(|s| (1..=n).filter(|k| (k * s) % n == 0).count() == 1).unwrap();
+    let place = |i: usize| (i * step + seed) % n;
+    let mut nodes = structure.nodes.clone();
+    for (i, node) in structure.nodes.iter().enumerate() {
+        nodes[place(i)] = node.clone();
+    }
+    Structure::new(nodes, structure.bonds.iter().map(|(a, b, o)| (place(*a), place(*b), *o)), false)
+}
+
 /// An engine that tries every way to connect the atoms. Good for seven atoms, hopeless for fifteen.
 ///
 /// It uses the decided hydrogens and hybridisations and leaves everything else to the check of the app.

@@ -143,7 +143,7 @@ pub fn violated(problem: &Problem, structure: &Structure) -> Vec<Statement> {
     list
 }
 
-fn satisfies(structure: &Structure, near: &[Vec<(usize, u8)>], rule: &RuleSpec) -> bool {
+pub(crate) fn satisfies(structure: &Structure, near: &[Vec<(usize, u8)>], rule: &RuleSpec) -> bool {
     rule.atoms.iter().all(|atom| {
         let among = near
             .get(*atom)

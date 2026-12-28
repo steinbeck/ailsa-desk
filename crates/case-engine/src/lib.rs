@@ -1,5 +1,6 @@
 //! Structure generators behind one interface.
 
+mod assign;
 pub mod check;
 pub mod engine;
 pub mod formula;
