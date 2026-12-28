@@ -187,7 +187,7 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
           <thead>
             <tr>
               <th scope="col">{t("doubts.correlation")}</th>
-              <th scope="col" className="number">
+              <th scope="col" className="strength">
                 {t("doubts.strength")}
               </th>
               <th scope="col">{t("doubts.usual")}</th>
@@ -213,7 +213,7 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
                       {name}
                     </button>
                   </th>
-                  <td className="number">{peak?.snr ? Math.round(peak.snr) : "–"}</td>
+                  <td className="strength">{peak?.snr ? Math.round(peak.snr) : "–"}</td>
                   {[3, 4, null].map(bonds => (
                     <Reading
                       key={String(bonds)}
