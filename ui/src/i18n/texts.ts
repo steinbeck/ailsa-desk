@@ -8,6 +8,7 @@ import { doubtTexts } from "./texts.doubts";
 import { insightTexts } from "./texts.insight";
 import { lookup } from "./texts.lookup";
 import { outsideTexts } from "./texts.outside";
+import { recordTexts } from "./texts.record";
 import { reportTexts } from "./texts.report";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
@@ -172,16 +173,6 @@ const main = define({
     de: "Zuoberst stehen die Zeilen, in denen sich die Kandidaten am meisten unterscheiden.",
   },
 
-  "record.title": { en: "Record", de: "Verlauf" },
-  "record.none": {
-    en: "Every step appears here and can be taken back.",
-    de: "Hier erscheint jeder Schritt und lässt sich zurücknehmen.",
-  },
-  "record.ai": { en: "AI", de: "KI" },
-  "record.fold": { en: "Fold the record", de: "Verlauf einklappen" },
-  "record.unfold": { en: "Unfold the record", de: "Verlauf aufklappen" },
-  "record.withdraw": { en: "Take back this step", de: "Diesen Schritt zurücknehmen" },
-
   "stage.spectra": { en: "Spectra", de: "Spektren" },
   "stage.links": { en: "Correlations", de: "Korrelationen" },
   "stage.compare": { en: "Compare", de: "Vergleich" },
@@ -319,6 +310,7 @@ export const texts = {
   ...around,
   ...reportTexts,
   ...lookup,
+  ...recordTexts,
   ...tour,
   ...update,
   ...conditionTexts,

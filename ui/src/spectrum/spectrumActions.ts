@@ -52,6 +52,8 @@ export function activeSpectrum(): Spectrum | undefined {
 export const hasDiagonal = (s: Spectrum): boolean => s.axes.length === 2 && s.axes[0]?.nucleus === s.axes[1]?.nucleus;
 
 export const isUseful = (tool: (typeof TOOLS)[number], spectra: readonly Spectrum[]): boolean =>
+  // The past can be looked at, but nothing entered.
+  (useProject.getState().past === null || tool.id === "zoom" || tool.id === "slice") &&
   spectra.some(s => (!tool.only || s.axes.length === tool.only) && (!tool.ppm || s.axes[0]?.unit === "ppm"));
 
 const onStage = () => useStage.getState().view === "spectra" && shownSpectra().length > 0;

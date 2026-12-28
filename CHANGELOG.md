@@ -40,6 +40,8 @@ The first preview. It is a prototype: please check its results, and expect error
   of damaged files.
 - **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
   reach outside their folder, and nothing connects to the network without being asked.
+- **Look back**: the project as it was after each step, one by one or played, with what the AI said; the record can be searched by words,
+  by person, AI or app, and by atom or signal.
 - **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
   put together again.
 - **Updates**: the app asks once whether it may look for new versions; what it loads is checked against a signature of our own.

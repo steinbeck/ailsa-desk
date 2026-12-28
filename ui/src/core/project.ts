@@ -41,6 +41,10 @@ interface ProjectState {
   undo: Text | null;
   redo: Text | null;
   live: Live | null;
+  /** The earlier step the window shows, see `past.ts`; null: the present. */
+  past: number | null;
+  /** The present, while the window shows the past. */
+  present: Pick<ProjectState, "entities" | "undo" | "redo" | "live"> | null;
   jobs: ReadonlyMap<number, Extract<CoreEvent, { event: "job" }>>;
   chemReady: boolean;
 }
@@ -55,6 +59,8 @@ export const useProject = create<ProjectState>(() => ({
   undo: null,
   redo: null,
   live: null,
+  past: null,
+  present: null,
   jobs: new Map(),
   chemReady: false,
 }));
@@ -71,9 +77,19 @@ function apply(entities: ReadonlyMap<string, Entity>, changes: readonly Change[]
 /** Counts the projects opened, so that nothing fetched for one is taken for another. */
 let opened = 0;
 
+/** All steps; the core hands them out in portions. */
+async function allSteps(): Promise<Step[]> {
+  const steps: Step[] = [];
+  for (;;) {
+    const more = await request<Step[]>("journal", { after: steps.length, limit: 5000 });
+    steps.push(...more);
+    if (more.length < 5000) return steps;
+  }
+}
+
 async function load(): Promise<void> {
   try {
-    const [snapshot, steps] = await Promise.all([request<Snapshot>("snapshot"), request<Step[]>("journal", {})]);
+    const [snapshot, steps] = await Promise.all([request<Snapshot>("snapshot"), allSteps()]);
     useProject.setState({
       status: "open",
       opened: ++opened,
@@ -101,18 +117,21 @@ onEvent(event => {
       useProject.setState(s => {
         // An event may arrive while the first snapshot is still on its way; the snapshot then already holds it.
         const known = (s.steps.at(-1)?.step ?? 0) >= entry.step;
-        if (known) return { undo: event.undo, redo: event.redo };
-        return {
-          entities: apply(s.entities, changes),
-          steps: [...s.steps, { ...rest, command: command.cmd, about: changes.map(c => c.id) }],
+        const present = s.present ?? s;
+        const now = {
+          entities: known ? present.entities : apply(present.entities, changes),
           undo: event.undo,
           redo: event.redo,
+        };
+        return {
+          ...(s.present ? { present: { ...s.present, ...now } } : now),
+          steps: known ? s.steps : [...s.steps, { ...rest, command: command.cmd, about: changes.map(c => c.id) }],
         };
       });
       break;
     }
     case "live":
-      useProject.setState({ live: event.live });
+      useProject.setState(s => (s.present ? { present: { ...s.present, live: event.live } } : { live: event.live }));
       break;
     case "job":
       useProject.setState(s => {
@@ -174,6 +193,17 @@ export function allOf<K extends keyof ByKind>(entities: ReadonlyMap<string, Enti
 
 export function useAll<K extends keyof ByKind>(kind: K): readonly ByKind[K][] {
   return useProject(s => allOf(s.entities, kind));
+}
+
+/** For requests about something that may have been different then. */
+export function asOf(): { after?: number } {
+  const { past } = useProject.getState();
+  return past === null ? {} : { after: past };
+}
+
+/** While the window shows the past there is nothing to enter. */
+export function useIsPast(): boolean {
+  return useProject(s => s.past !== null);
 }
 
 export function useSample(): Sample | null {

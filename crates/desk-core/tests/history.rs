@@ -210,11 +210,22 @@ proptest! {
     #[test]
     fn history_holds(acts in prop::collection::vec(act(), 1..60)) {
         let mut desk = desk();
+        let mut seen = vec![desk.state().clone()];
         for a in &acts {
             play(&mut desk, a);
             no_dangling(desk.state());
+            if desk.journal().last_step() == seen.len() as u64 {
+                seen.push(desk.state().clone());
+            }
         }
         let end = desk.state().clone();
+
+        // Looking back shows each step as it was, the last one as it is.
+        prop_assert_eq!(seen.len() as u64, desk.journal().last_step() + 1);
+        for (step, state) in seen.iter().enumerate() {
+            prop_assert_eq!(&desk.journal().state_after(step as u64).unwrap(), state);
+        }
+        prop_assert!(desk.journal().state_after(seen.len() as u64).is_err());
 
         // The file alone gives the same state.
         let loaded = desk.store().load().unwrap();
@@ -236,6 +247,24 @@ proptest! {
         }
         prop_assert_eq!(desk.state().entities().collect::<Vec<_>>(), end.entities().collect::<Vec<_>>());
     }
+}
+
+#[test]
+fn the_steps_about_an_atom_include_its_correlations() {
+    let mut desk = desk();
+    let mut add = || desk.run(&Actor::Human, add_atom("C", vec![1]), None).unwrap().created.remove(0);
+    let (a, b, c) = (add(), add(), add());
+    let link = desk.run(&Actor::Human, hmbc(a.clone(), b.clone(), LinkStatus::Used), None).unwrap().created.remove(0);
+    desk.run(&Actor::Human, Command::LinksRemove { links: vec![link.clone()] }, None).unwrap();
+    desk.run(&Actor::Human, Command::AtomsRemove { atoms: vec![b.clone()] }, None).unwrap();
+    let about = |ids: &[&Id]| desk.journal().about(&ids.iter().map(|id| (*id).clone()).collect::<Vec<_>>());
+    assert_eq!(about(&[&a]), [1, 4, 5]);
+    // Also of what no longer exists.
+    assert_eq!(about(&[&b]), [2, 4, 5, 6]);
+    assert_eq!(about(&[&link]), [4, 5]);
+    assert_eq!(about(&[&a, &c]), [1, 3, 4, 5]);
+    assert!(about(&[]).is_empty());
+    assert_eq!(desk.journal().last_known(&b).map(|e| e.id().clone()), Some(b));
 }
 
 #[test]

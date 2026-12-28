@@ -4,7 +4,7 @@ import { Checkbox, Radio, RadioGroup } from "react-aria-components";
 import { useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
-import { useAll } from "../core/project";
+import { useAll, useIsPast, useProject } from "../core/project";
 import { rankedRun } from "../core/ranked";
 import { pickMany } from "../core/selection";
 import { openDialog, useStage } from "../core/stage";
@@ -178,6 +178,7 @@ export function useConclusion(): Conclusion | undefined {
 /** The conclusion in one or two lines, with a way back. The candidate it names is marked in the list. */
 export function ConclusionNow() {
   const t = useT();
+  const past = useIsPast();
   const now = useConclusion();
   const place = useCandidates(s => (now?.key ? (s.list?.items.findIndex(c => c.key === now.key) ?? -1) : -1));
   if (!now) return null;
@@ -191,9 +192,11 @@ export function ConclusionNow() {
         <Button look="quiet" small onPress={() => pickMany([...now.support, ...now.open].flatMap(s => s.refs))}>
           {t("doubts.show")}
         </Button>
-        <Button look="quiet" small onPress={() => void attempt(run("conclusion.withdraw", { conclusion: now.id }))}>
-          {t("conclude.withdraw")}
-        </Button>
+        {past ? null : (
+          <Button look="quiet" small onPress={() => void attempt(run("conclusion.withdraw", { conclusion: now.id }))}>
+            {t("conclude.withdraw")}
+          </Button>
+        )}
       </div>
     </div>
   );

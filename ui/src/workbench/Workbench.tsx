@@ -1,5 +1,6 @@
 /** The panel beside the plots: everything that is about one spectrum. */
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { useProject } from "../core/project";
 import type { Spectrum } from "../generated/Spectrum";
 import { useT } from "../i18n";
 import { openPanel, type Panel, useViews } from "../spectrum/views";
@@ -19,8 +20,10 @@ function panelsOf(spectrum: Spectrum): readonly Panel[] {
 export function Workbench({ spectrum }: { spectrum: Spectrum }) {
   const t = useT();
   const wanted = useViews(s => s.panel);
+  const past = useProject(s => s.past !== null);
   if (!wanted) return null;
-  const panels = panelsOf(spectrum);
+  // Settings are tried out on the present data.
+  const panels = panelsOf(spectrum).filter(p => p !== "process" || !past);
   const panel = panels.includes(wanted) ? wanted : (panels[0] as Panel);
   return (
     <aside className="workbench" aria-label={t("panel.title", { spectrum: spectrum.label })}>
