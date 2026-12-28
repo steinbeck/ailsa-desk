@@ -161,18 +161,13 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 
 | Method | Parameters | Answer |
 |---|---|---|
-| `ai.check` | `service` | whether the service could start: installed, signed in, reachable, in words; nothing of the project is sent |
-| `ai.try` | `service`, `model` | a tiny request to see whether the model answers, calls tools and sees pictures |
-| `ai.service.set` | `id`, optional, `service`: `Service` | adds or changes a connection |
-| `ai.service.remove` | `service` | removes a connection and its key |
-| `ai.key.set` | `service`, `key` | puts a key into the key store of the operating system; no method gives it back |
-| `ai.key.remove` | `service` | |
-| `ai.needs` | `service` | what would be sent and to whom, in words, and whether the person has agreed for this project |
+| `ai.services` | | list of `AiOffer`: the connections in the order we recommend, with what each takes and costs |
+| `ai.needs` | `service`; `model`, optional | what would be sent and to whom, in words, and whether the person has agreed for this project; `here` if the model runs on this computer and nobody has to agree |
 | `ai.start` | `service`, `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
 | `ai.review` | `conclusion`, `service`, `model`, `effort`, `limits`, `language`, all optional | `run`; a second AI tries to refute the conclusion that stands |
 | `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason |
 | `ai.going` | | runs that are going on, with state and use, for a window that was just opened |
-| `ai.transcript` | `run`, `after`: number of a line | what was said since |
+| `ai.transcript` | `run`, `after`: number of a line | what was said since; `after_step` is the last step of the record at that moment |
 | `ai.pause`, `ai.go_on` | | holds the next step, lets it happen |
 | `ai.take_over` | | the person goes on by hand |
 | `ai.hand_back` | `note`, optional | the AI goes on and is told what changed |

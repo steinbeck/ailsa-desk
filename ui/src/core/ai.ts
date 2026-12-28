@@ -161,9 +161,7 @@ async function recall(): Promise<void> {
       for (const line of lines) {
         const words = spokenIn(line);
         if (!words) continue;
-        // The last step taken before this was said.
-        const after = s.steps.findLast(x => x.at <= line.at)?.step ?? 0;
-        said.push({ key: `${entity.id} line ${line.n}`, after, ...words });
+        said.push({ key: `${entity.id} line ${line.n}`, after: line.after_step, ...words });
       }
     }
     if (said.length > 0) useAi.setState(now => ({ said: [...said, ...now.said] }));

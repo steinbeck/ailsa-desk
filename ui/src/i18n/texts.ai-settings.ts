@@ -15,7 +15,6 @@ export const accessTexts = define({
   "access.other": { en: "Another service", de: "Anderer Dienst" },
   "access.use": { en: "Use {name} for new runs", de: "{name} für neue Läufe benutzen" },
   "access.usual": { en: "used for new runs", de: "für neue Läufe" },
-  "access.unchecked": { en: "Not checked yet", de: "Noch nicht geprüft" },
   "access.checking": { en: "Checking…", de: "Wird geprüft…" },
   "access.setUp": { en: "Set up", de: "Einrichten" },
   "access.close": { en: "Close", de: "Schließen" },

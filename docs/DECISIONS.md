@@ -172,8 +172,10 @@ every client, 60 seconds until the first answer).
 functions.
 
 **D-40 Agreement to send is part of the project** and names recipient, address and each kind of data. Another service, another
-address or a kind of data added in a later version is asked for again, also for a service on the same computer. *Why:* the data
-belong to the case, not to the app, and one general “yes” says nothing.
+address or a kind of data added in a later version is asked for again. *Why:* the data belong to the case, not to the app, and one
+general “yes” says nothing. Nobody is asked for a model that runs on this computer, because nothing leaves it. That holds only for
+Ollama, LM Studio and vLLM at a local address: Ollama passes models with “cloud” in their tag on to its maker
+(<https://docs.ollama.com/cloud>), and any other local program may be a gateway.
 
 **D-41 An AI is told, then it knows, then it may act.** The core refuses a command that rests on an outdated picture; news count
 as known only when the model begins its next answer. *Why:* models call several tools at once, and the second call was decided

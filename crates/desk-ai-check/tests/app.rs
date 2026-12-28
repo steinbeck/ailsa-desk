@@ -189,7 +189,7 @@ fn nothing_is_sent_before_a_person_has_agreed() {
 
     // For one address and less than what would be sent: still no.
     let needs = desk.ask("ai.needs", json!({ "service": "claude_api" })).unwrap();
-    assert_eq!((&needs["agreed"], &needs["here"]), (&json!(false), &json!(true)));
+    assert_eq!((&needs["agreed"], &needs["here"]), (&json!(false), &json!(false)), "it may pass the data on");
     let args = json!({ "recipient": needs["recipient"], "address": needs["address"], "kinds": ["peaks"] });
     desk.ask("run", json!({ "command": { "cmd": "consent.give", "args": args } })).unwrap();
     assert_eq!(desk.ask("ai.start", json!({ "service": "claude_api" })).unwrap_err().code, "consent");
@@ -245,6 +245,14 @@ fn a_run_works_on_the_project_and_is_recorded() {
     let said = desk.ask("ai.transcript", json!({ "run": id })).unwrap();
     let kinds: Vec<&str> = said.as_array().unwrap().iter().map(|l| l["line"].as_str().unwrap()).collect();
     assert!(kinds.contains(&"call") && kinds.contains(&"text") && !kinds.contains(&"message"), "{kinds:?}");
+    // Words and steps can be put into one order: the model spoke after the atom was added.
+    let added = desk.app.with_desk(|d| Ok(d.journal().entries().iter().find(|e| e.why.is_some()).map(|e| e.step)));
+    let added = added.unwrap().unwrap();
+    let after = |line: &str| {
+        let all = said.as_array().unwrap().iter().filter(|l| l["line"] == line);
+        all.map(|l| l["after_step"].as_u64().unwrap()).collect::<Vec<_>>()
+    };
+    assert_eq!((after("text"), after("call")), (vec![added], vec![added - 1, added - 1]));
     let last = said.as_array().unwrap().last().unwrap()["n"].as_u64().unwrap();
     assert_eq!(desk.ask("ai.transcript", json!({ "run": id, "after": last })).unwrap(), json!([]));
 
@@ -470,7 +478,7 @@ fn closing_the_project_interrupts_and_another_service_can_take_over() {
     assert!(desk.journal().ends_with("AI interrupted, because the project was closed"), "{}", desk.journal());
 
     let other = Service::start(Options::default(), [Reply::Calls(vec![note("With another model.")])]);
-    let way = json!({ "by": "open_ai", "profile": "ollama", "address": format!("{}/v1", other.address) });
+    let way = json!({ "by": "open_ai", "profile": "other", "address": format!("{}/v1", other.address) });
     let mine = json!({ "name": "My computer", "way": way, "model": "gemma4:26b" });
     desk.ask("settings.set", json!({ "ai": { "services": { "mine": mine } } })).unwrap();
     let go = json!({ "run": id, "service": "mine", "message": "Go on." });
@@ -847,4 +855,55 @@ fn a_reviewer_sees_the_case_but_not_the_reasons() {
     let review = desk.app.state().unwrap().all::<Review>().next().cloned().unwrap();
     assert_eq!((&review.of, review.findings.len()), (&conclusion.id, 1));
     assert_eq!(desk.app.state().unwrap().all::<Note>().count(), 2);
+}
+
+#[test]
+fn a_model_on_this_computer_needs_no_agreement_unless_it_is_somewhere_else() {
+    let service = Service::start(Options::default(), []);
+    let desk = desk(None);
+    let way = json!({ "by": "open_ai", "profile": "ollama", "address": format!("{}/v1", service.address) });
+    let mine = json!({ "name": "Ollama", "way": way, "model": "gemma4:26b" });
+    desk.ask("ai.service.set", json!({ "service": mine })).unwrap();
+    let needs = |model: Option<&str>| desk.ask("ai.needs", json!({ "service": "ollama", "model": model })).unwrap();
+    assert_eq!((&needs(None)["here"], &needs(None)["agreed"]), (&json!(true), &json!(true)));
+    let id: Id =
+        serde_json::from_value(desk.ask("ai.start", json!({ "service": "ollama" })).unwrap()["run"].clone()).unwrap();
+    // A change of the project looks at the agreements again; a run that needs none goes on.
+    desk.human(carbon(30.0));
+    let run = desk.end(&id);
+    assert_eq!((run.state, run.usage.basis), (AiState::Finished, CostBasis::Free));
+
+    // Ollama passes these on to the computers of its maker, although the address is the same.
+    let asked = service.asked().len();
+    for model in ["gemma4:cloud", "gpt-oss:120b-cloud"] {
+        let there = needs(Some(model));
+        assert_eq!((&there["here"], &there["agreed"]), (&json!(false), &json!(false)), "{model}");
+        assert_eq!(there["address"], "ollama.com");
+        let start = json!({ "service": "ollama", "model": model });
+        assert_eq!(desk.ask("ai.start", start).unwrap_err().code, "consent", "{model}");
+        let go_on = json!({ "run": id, "model": model });
+        assert_eq!(desk.ask("ai.resume", go_on).unwrap_err().code, "consent", "{model}");
+    }
+    assert_eq!(service.asked().len(), asked);
+    // A program that is not known to run models itself may be a gateway.
+    let way = json!({ "by": "open_ai", "profile": "other", "address": format!("{}/v1", service.address) });
+    desk.ask("ai.service.set", json!({ "service": { "name": "Gateway", "way": way, "model": "m" } })).unwrap();
+    let needs = desk.ask("ai.needs", json!({ "service": "other" })).unwrap();
+    assert!(needs["here"] == false && needs["text"]["en"].as_str().unwrap().contains("is not known here"), "{needs}");
+}
+
+#[test]
+fn services_are_offered_in_the_order_we_recommend_with_what_they_take() {
+    let desk = desk(None);
+    for (profile, name) in [("other", "Lab"), ("open_ai", "OpenAI"), ("ollama", "Ollama")] {
+        let address = (profile == "other").then_some("https://lab.example.org/v1");
+        let way = json!({ "by": "open_ai", "profile": profile, "address": address });
+        desk.ask("ai.service.set", json!({ "service": { "name": name, "way": way, "model": "m" } })).unwrap();
+    }
+    let all = desk.ask("ai.services", json!({})).unwrap();
+    let names: Vec<&str> = all.as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Claude Code", "Claude API", "Ollama", "OpenAI", "Lab"]);
+    let says = |i: usize| all[i]["says"]["en"].as_str().unwrap();
+    assert!(says(0).contains("quota") && says(1).contains("billed") && says(2).contains("Costs nothing"));
+    assert_eq!((&all[2]["here"], &all[3]["here"]), (&json!(true), &json!(false)));
 }
