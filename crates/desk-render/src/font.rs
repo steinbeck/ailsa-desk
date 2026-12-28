@@ -1,7 +1,9 @@
 //! The fonts that pictures and reports bring along, and how wide a text gets.
 
-use resvg::usvg::fontdb;
-use std::sync::{Arc, LazyLock};
+use resvg::usvg::{FontdbResolver, fontdb};
+use skrifa::instance::{LocationRef, Size};
+use skrifa::{FontRef, MetadataProvider};
+use std::sync::LazyLock;
 
 /// Family of the text in pictures. Programs without it take the next one.
 pub const FAMILY: &str = "Source Sans 3, Helvetica, Arial, sans-serif";
@@ -17,20 +19,23 @@ pub const FILES: [(&str, &[u8]); 6] = [
 ];
 
 /// Only these fonts, never those of the computer, so that a picture looks the same everywhere.
-pub(crate) static DATABASE: LazyLock<Arc<fontdb::Database>> = LazyLock::new(|| {
+pub(crate) static RESOLVER: LazyLock<FontdbResolver> = LazyLock::new(|| FontdbResolver::new(database));
+
+fn database() -> fontdb::Database {
     let mut fonts = fontdb::Database::new();
     for (_, content) in FILES {
         fonts.load_font_data(content.to_vec());
     }
     fonts.set_sans_serif_family("Source Sans 3");
     fonts.set_serif_family("Source Serif 4");
-    Arc::new(fonts)
-});
+    fonts
+}
 
 /// Advance widths in thousandths of the size for the characters up to U+2FFF, 0 where the font has none.
 static WIDTHS: LazyLock<Vec<u16>> = LazyLock::new(|| {
-    let Ok(face) = ttf_parser::Face::parse(FILES[0].1, 0) else { return Vec::new() };
-    let of = |c: u32| face.glyph_hor_advance(face.glyph_index(char::from_u32(c)?)?);
+    let Ok(font) = FontRef::new(FILES[0].1) else { return Vec::new() };
+    let (glyphs, metrics) = (font.charmap(), font.glyph_metrics(Size::unscaled(), LocationRef::default()));
+    let of = |c: u32| metrics.advance_width(glyphs.map(c)?).map(|w| w as u16);
     (0..0x3000).map(|c| of(c).unwrap_or(0)).collect()
 });
 
@@ -55,6 +60,6 @@ mod tests {
 
     #[test]
     fn all_fonts_are_readable() {
-        assert_eq!(DATABASE.len(), FILES.len());
+        assert_eq!(database().len(), FILES.len());
     }
 }
