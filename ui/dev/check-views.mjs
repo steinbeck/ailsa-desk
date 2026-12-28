@@ -70,12 +70,12 @@ check("Alt + drag measures", near(Number(text.match(/([\d.]+) Hz/)[1]), 18.3, 0.
 check("and does not zoom", near((await span("1H")).x[0], 2.95, 1e-6));
 
 // Letters off
-await page.evaluate(async () => (await import("/src/core/preferences.ts")).prefer({ singleKeys: false }));
+await page.evaluate(async () => (await import("/src/core/preferences.ts")).setPreferences({ letter_keys: false }));
 await plot.focus();
 await page.keyboard.press("k");
 check("letters can be switched off", (await views()).tool === "zoom");
 await page.evaluate(async () =>
-  (await import("/src/core/preferences.ts")).prefer({ singleKeys: true, wheel: "ccpnmr" }),
+  (await import("/src/core/preferences.ts")).setPreferences({ letter_keys: true, wheel: "zoom" }),
 );
 await page.mouse.move(...middle);
 const before = (await views()).level[proton];
@@ -91,7 +91,7 @@ await page.mouse.wheel(0, -120);
 await page.keyboard.up("Shift");
 await rest();
 check("like CcpNmr: Shift + wheel changes the intensity", (await views()).level[proton] > before * 1.1);
-await page.evaluate(async () => (await import("/src/core/preferences.ts")).prefer({ wheel: "usual" }));
+await page.evaluate(async () => (await import("/src/core/preferences.ts")).setPreferences({ wheel: "level" }));
 
 // Overlay and stack of three spectra
 await choose(page, "13C");

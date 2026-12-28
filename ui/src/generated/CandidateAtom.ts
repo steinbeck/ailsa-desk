@@ -11,10 +11,10 @@ id: Id | null, element: string, h: number, charge: number, x: number, y: number,
  */
 deviation: number | null, 
 /**
- * Outside the range in which nine of ten measured shifts lie.
+ * Further off than 95 % of such carbons in right structures.
  */
 outside: boolean, 
 /**
- * The predictor knows few or no similar surroundings.
+ * The predictor knows no similar surroundings.
  */
 uncertain: boolean, };

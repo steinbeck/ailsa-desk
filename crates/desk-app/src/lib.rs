@@ -2,13 +2,17 @@
 
 pub mod app;
 pub mod candidates;
+pub mod checks;
 pub mod chem;
+pub mod insight;
 pub mod measure;
+pub mod picture;
 pub mod preview;
 pub mod propose;
 pub mod resolution;
 pub mod rpc;
 pub mod search;
+pub mod settings;
 pub mod solvents;
 pub mod spectra;
 pub mod spectra_rpc;

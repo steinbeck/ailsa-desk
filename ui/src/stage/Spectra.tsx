@@ -9,8 +9,8 @@ import {
   Tooltip,
   TooltipTrigger,
 } from "react-aria-components";
+import { actionForKey, keyHint } from "../core/actionList";
 import { Refused } from "../core/client";
-import { usePreferences } from "../core/preferences";
 import { useAll } from "../core/project";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, said, useT } from "../i18n";
@@ -25,12 +25,12 @@ import { PhaseLines } from "../spectrum/PhaseLines";
 import { Plot1D } from "../spectrum/Plot1D";
 import { Plot2D } from "../spectrum/Plot2D";
 import { SignalMenu } from "../spectrum/SignalMenu";
+import { isUseful, TOOLS } from "../spectrum/spectrumActions";
 import { useLayers } from "../spectrum/useLayers";
 import {
   activate,
   arrange,
   lookAtAll,
-  nextCrosshair,
   openPanel,
   type Panel,
   setLevel,
@@ -40,19 +40,6 @@ import {
   useViews,
 } from "../spectrum/views";
 import { Workbench } from "../workbench/Workbench";
-
-/** Tools with the letter that chooses them while a spectrum has the focus. */
-const TOOLS = [
-  { id: "zoom", key: "Esc", text: "tools.zoom", hint: "tools.zoomHint" },
-  { id: "peak", key: "K", text: "tools.peak", hint: "tools.peakHint" },
-  { id: "integral", key: "I", text: "tools.integral", hint: "tools.integralHint", only: 1 },
-  { id: "multiplet", key: "J", text: "tools.multiplet", hint: "tools.multipletHint", only: 1 },
-  { id: "slice", key: "S", text: "tools.slice", hint: "tools.sliceHint", only: 2 },
-  { id: "reference", key: "R", text: "tools.reference", hint: "tools.referenceHint" },
-  { id: "assign", key: "A", text: "tools.assign", hint: "tools.assignHint" },
-] as const satisfies readonly { id: Tool; key: string; text: Key; hint: Key; only?: 1 | 2 }[];
-
-const hasDiagonal = (s: Spectrum) => s.axes.length === 2 && s.axes[0]?.nucleus === s.axes[1]?.nucleus;
 
 /** What the panel opens with. */
 const PANEL_OF: Record<Tool, Panel> = {
@@ -73,7 +60,6 @@ export function Spectra() {
   const panel = useViews(s => s.panel);
   const touched = useViews(s => s.active);
   const arrangement = useViews(s => s.arrangement);
-  const singleKeys = usePreferences(s => s.singleKeys);
   const visible = shown.map(id => spectra.find(s => s.id === id)).filter(s => s !== undefined);
   // The first spectrum worth looking at: the carbons are counted before anything else.
   useEffect(() => {
@@ -82,17 +68,21 @@ export function Spectra() {
       if (first) show(first.id, false);
     }
   }, [visible.length, spectra]);
-  if (spectra.length === 0) return <p className="empty soft">{t("spectra.none")}</p>;
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).tagName === "INPUT") return;
-    if (e.key === "Escape") setTool("zoom");
-    if (!singleKeys) return;
-    if (e.key.toLowerCase() === "c") nextCrosshair(visible.some(hasDiagonal));
-    const next = TOOLS.find(x => x.key.toLowerCase() === e.key.toLowerCase());
-    if (next) setTool(next.id);
+  const hint = (tool: Tool) => {
+    const [what, key] = [t(`tools.${tool}Hint` as Key), keyHint(`spectrum.tool.${tool}`)];
+    return key ? t("tools.key", { what, key }) : what;
   };
-  // Only what the spectra on the stage can be asked: a slice needs two dimensions.
-  const tools = TOOLS.filter(x => !("only" in x) || visible.some(s => s.axes.length === x.only));
+  if (spectra.length === 0) return <p className="empty soft">{t("spectra.none")}</p>;
+  // Keys work while a spectrum has the focus; which ones, says the common list of actions.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    const action = actionForKey(e, "spectrum");
+    if (!action || action.can?.() === false) return;
+    e.preventDefault();
+    void action.act();
+  };
+  // Only what the spectra on the stage can be asked.
+  const tools = TOOLS.filter(x => isUseful(x, visible));
   const groups = grouped(visible, arrangement);
   const active = visible.find(s => s.id === touched) ?? visible.at(-1);
   return (
@@ -137,10 +127,10 @@ export function Spectra() {
           {tools.map(x => (
             <TooltipTrigger key={x.id} delay={500}>
               <ToggleButton id={x.id} className="segment">
-                {t(x.text)}
+                {t(`tools.${x.id}` as Key)}
               </ToggleButton>
               <Tooltip className="popover hint" offset={6}>
-                {t("tools.key", { what: t(x.hint), key: x.key })}
+                {hint(x.id)}
               </Tooltip>
             </TooltipTrigger>
           ))}

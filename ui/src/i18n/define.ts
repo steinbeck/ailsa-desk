@@ -1,9 +1,9 @@
-/** One text in both languages; `one` is for the number 1. */
 export interface Entry {
   en: string;
   de: string;
+  /** Used if the value `n` is 1. */
   one?: { en: string; de: string };
 }
 
-/** Keeps the names of the entries, so that a misspelt key is an error. */
+/** Both languages are required by the type; `npm run check` looks at the content as well. */
 export const define = <K extends string>(entries: Record<K, Entry>): Record<K, Entry> => entries;

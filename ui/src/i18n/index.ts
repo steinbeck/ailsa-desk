@@ -6,16 +6,15 @@ import { texts } from "./texts";
 export type Language = "en" | "de";
 export type Key = keyof typeof texts;
 
-function preferred(): Language {
-  const saved = localStorage.getItem("language");
-  if (saved === "en" || saved === "de") return saved;
+export function systemLanguage(): Language {
   return navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
 }
 
-export const useLanguage = create<{ language: Language }>(() => ({ language: preferred() }));
+export const useLanguage = create<{ language: Language }>(() => ({ language: systemLanguage() }));
 
-export function setLanguage(language: Language): void {
-  localStorage.setItem("language", language);
+/** Shows everything in a language; null: that of the system. The choice itself is kept in the settings. */
+export function applyLanguage(chosen: Language | null): void {
+  const language = chosen ?? systemLanguage();
   document.documentElement.lang = language;
   useLanguage.setState({ language });
 }

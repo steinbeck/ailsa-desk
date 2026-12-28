@@ -2,6 +2,13 @@
 import { define } from "./define";
 
 export const spectraTexts = define({
+  "action.tool": { en: "Tool: {what}", de: "Werkzeug: {what}" },
+  "action.panel": { en: "Details: {what}", de: "Einzelheiten: {what}" },
+  "action.arrange": { en: "Spectra: {what}", de: "Spektren: {what}" },
+  "action.lookAtAll": { en: "Show the whole spectrum", de: "Ganzes Spektrum zeigen" },
+  "action.lookBack": { en: "One zoom step back", de: "Eine Zoomstufe zurück" },
+  "action.crosshair": { en: "Crosshair: on, mirrored, off", de: "Fadenkreuz: an, gespiegelt, aus" },
+  "action.autoPhase": { en: "Phase {what} automatically", de: "{what} automatisch phasieren" },
   "tools.slice": { en: "Slice", de: "Schnitt" },
   "tools.sliceHint": {
     en: "Row and column under the pointer; click to keep them",

@@ -37,7 +37,7 @@ import { Threshold } from "./Threshold";
 import { drawTrace } from "./trace";
 import { usePointer } from "./usePointer";
 import { useSize } from "./useSize";
-import { look, lookAtAll, lookBack, moveCursor, setLevel, useViews } from "./views";
+import { look, lookBack, moveCursor, setLevel, useViews } from "./views";
 
 export function Plot1D({
   spectrum,
@@ -210,8 +210,6 @@ export function Plot1D({
       "+": () => setLevel(id, gain * 1.25),
       "=": () => setLevel(id, gain * 1.25),
       "-": () => setLevel(id, gain / 1.25),
-      f: () => lookAtAll(viewKey),
-      F: () => lookAtAll(viewKey),
       Delete: () => void removeChosen(id),
       Backspace: () => void removeChosen(id),
       Enter: () => {

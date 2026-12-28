@@ -177,8 +177,9 @@ commands! {
     /// Replaces the generated LSD input by a text of your own, or returns to the generated one with an empty text.
     "search.set_manual_lsd" SearchSetManualLsd { text: String } [decision],
     /// Starts a search for all structures that satisfy atoms, used links, bonds, rules and fragments. Returns at once;
-    /// the outcome appears in the run.
-    "search.start" SearchStart {} [fact],
+    /// the outcome appears in the run. `long_range` tries this once with so many used links that may span more bonds
+    /// than usual, without changing the settings.
+    "search.start" SearchStart { #[serde(default)] long_range: Option<u8> } [fact],
     /// Stops a running search. What was found so far is kept and marked as incomplete.
     "search.cancel" SearchCancel { run: Id } [fact],
 

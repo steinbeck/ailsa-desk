@@ -1,18 +1,22 @@
 /** What is left: the number of structures after every step, always with its unit and never looking more certain than it is. */
 import { ToggleButton } from "react-aria-components";
+import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
+import { useChecks } from "../core/checks";
 import { useProject } from "../core/project";
+import { goTo } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import type { LiveState } from "../generated/LiveState";
 import { type Key, ppm, said, useT } from "../i18n";
 import { Structure } from "../molecule/Structure";
-import { Section } from "../parts";
+import { Button, Section } from "../parts";
 
 type Tone = "plain" | "attention" | "alarm";
 
 function headline(state: LiveState | null): { key: Key; values?: Record<string, number>; tone: Tone; more?: Key } {
   if (!state || state.is === "idle") return { key: "remains.idle", tone: "plain" };
+  if (state.is === "off") return { key: "remains.off", tone: "plain", more: "remains.offText" };
   if (state.is === "searching") return { key: "remains.searching", tone: "plain" };
   const n = state.structures;
   const s = Math.round(state.seconds);
@@ -57,10 +61,42 @@ export function RemainsPanel() {
           <p className="small soft">{t("remains.assignments", { n: state.assignments })}</p>
         ) : null}
         {more ? <p className="small">{t(more)}</p> : null}
+        {state?.is === "off" ? (
+          <p>
+            <Button small onPress={() => act("search.now")}>
+              {t("action.searchNow")}
+            </Button>
+          </p>
+        ) : null}
         {state?.is === "done" && state.message ? <p className="small soft selectable">{state.message}</p> : null}
       </div>
+      <Objections />
       <Candidates />
     </Section>
+  );
+}
+
+/** The gravest things in full, the rest as a number: whoever sees the result has to see these. */
+function Objections() {
+  const t = useT();
+  const list = useChecks(s => s.list);
+  // What the headline already says is not said twice.
+  const grave = list.filter(c => c.weight === "objection" && c.kind !== "incomplete" && c.kind !== "nothing_fits");
+  const rest = list.filter(c => c.weight !== "note").length - grave.slice(0, 2).length;
+  if (grave.length === 0 && rest <= 0) return null;
+  return (
+    <div className="objections">
+      {grave.slice(0, 2).map(c => (
+        <p key={c.kind} className="objection small">
+          {said(c.text)}
+        </p>
+      ))}
+      {rest > 0 ? (
+        <Button look="quiet" small onPress={() => goTo("doubts")}>
+          {t(grave.length > 0 ? "doubts.more" : "doubts.some", { n: rest })}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -79,6 +115,7 @@ function Candidates() {
             key={candidate.key}
             candidate={candidate}
             place={i + 1}
+            usual={list.usual_outside ?? 0}
             chosen={chosen.includes(candidate.key)}
           />
         ))}
@@ -88,7 +125,18 @@ function Candidates() {
   );
 }
 
-function CandidateItem({ candidate, place, chosen }: { candidate: Candidate; place: number; chosen: boolean }) {
+function CandidateItem({
+  candidate,
+  place,
+  chosen,
+  usual,
+}: {
+  candidate: Candidate;
+  place: number;
+  chosen: boolean;
+  /** So many carbons outside their range are nothing special in a right structure. */
+  usual: number;
+}) {
   const t = useT();
   const at = useProject(s => {
     const entity = candidate.largest_at ? s.entities.get(candidate.largest_at) : undefined;
@@ -107,7 +155,9 @@ function CandidateItem({ candidate, place, chosen }: { candidate: Candidate; pla
           <p>{t("candidates.largest", { largest: ppm(candidate.largest, 1), at: ppm(at) })}</p>
         ) : null}
         {candidate.outside > 0 ? (
-          <p className="attention">{t("candidates.outside", { n: candidate.outside, m: candidate.compared })}</p>
+          <p className={candidate.outside > usual ? "attention" : "soft"}>
+            {t("candidates.outside", { n: candidate.outside, m: candidate.compared })}
+          </p>
         ) : null}
         {candidate.tied ? <p className="attention">{t("candidates.tied")}</p> : null}
         <ToggleButton className="button quiet small" isSelected={chosen} onChange={() => choose(candidate.key)}>

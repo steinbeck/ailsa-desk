@@ -69,11 +69,11 @@ export function usePointer(
       else if (y < 0 && !pinched) latest.current.trace?.("top", stronger);
       else if (x < 0 && !pinched) latest.current.trace?.("left", stronger);
       else if (pinched) zoom("both");
-      else if (like === "ccpnmr" && e.shiftKey) {
+      else if (like === "zoom" && e.shiftKey) {
         // Some systems turn the wheel sideways while Shift is held.
         latest.current.intensity(Math.exp(-(dy || dx) * 0.0021));
       } else if (isTrackpad(e) && !e.altKey) latest.current.pan(-dx, -dy, true);
-      else if (like === "ccpnmr" && !e.altKey) zoom("both");
+      else if (like === "zoom" && !e.altKey) zoom("both");
       else latest.current.intensity(stronger);
     };
     const onKey = (e: KeyboardEvent) => {
