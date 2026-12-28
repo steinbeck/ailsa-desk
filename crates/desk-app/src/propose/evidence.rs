@@ -49,6 +49,10 @@ pub struct Signal {
     /// An HSQC was measured and covers this shift.
     pub in_hsqc: bool,
     pub cross: Vec<Cross>,
+    /// Cross-peaks given to a neighbour although this signal is within reach: they may be of this one.
+    pub shared: Vec<Cross>,
+    /// No line in the 13C spectrum, only a cross-peak in the HSQC: under the solvent or too weak.
+    pub unseen: bool,
 }
 
 /// A stretch of the 1H spectrum and the carbons whose protons lie in it.
@@ -70,6 +74,8 @@ pub struct Member {
     pub of: u8,
     /// The strongest one is among them.
     pub main: bool,
+    /// The cross-peak may as well be that of a neighbour.
+    pub maybe: bool,
 }
 
 /// Everything the proposal of atoms rests on.
@@ -322,6 +328,51 @@ fn is_dispersive(loaded: &Loaded) -> bool {
     strongest.len() >= 4 && 2 * halved > strongest.len()
 }
 
+/// What an HSQC says besides the cross-peaks of each signal.
+#[derive(Default)]
+struct HsqcRead {
+    edited: bool,
+    snr: f64,
+    blur: f64,
+    in_one: f64,
+    /// Clear cross-peaks where the 13C spectrum has no line.
+    orphans: Vec<Cross>,
+}
+
+/// The rest of the undeuterated solvent has a cross-peak as well.
+fn is_solvent(solvent: Option<&str>, at: [f64; 2], axis_error: f64) -> bool {
+    let known = |nucleus: &str, ppm: f64| crate::solvents::solvent_signal(solvent, Some(nucleus), ppm).is_some();
+    let near = |nucleus: &str, ppm: f64, step: f64| (-5..=5).any(|k| known(nucleus, ppm + step * f64::from(k)));
+    near("13C", at[0] - axis_error, 0.1) && near("1H", at[1], 0.02)
+}
+
+/// Cross-peaks at one 13C shift belong to one carbon: a signal the 13C spectrum does not show.
+fn unseen(orphans: &[Cross], template: &Signal) -> Vec<Signal> {
+    let mut places: Vec<(f64, f64)> = Vec::new();
+    let mut sorted: Vec<&Cross> = orphans.iter().collect();
+    sorted.sort_by(|a, b| b.height.abs().total_cmp(&a.height.abs()));
+    for c in sorted {
+        // side lobes in the indirect dimension lie beside the strongest
+        if !places.iter().any(|p| (p.0 - c.at[0]).abs() < 1.0) {
+            places.push((c.at[0], c.height));
+        }
+    }
+    places.truncate(4);
+    let signal = |(ppm, _): (f64, f64)| Signal {
+        ppm,
+        height: 0.0,
+        dept135: None,
+        dept90: None,
+        apt: None,
+        in_hsqc: true,
+        cross: Vec::new(),
+        shared: Vec::new(),
+        unseen: true,
+        peak: template.peak.clone(),
+    };
+    places.into_iter().map(signal).collect()
+}
+
 /// Reads the one-bond correlations and lays them on the carbon signals.
 #[allow(clippy::too_many_arguments)]
 fn read_hsqc(
@@ -333,7 +384,8 @@ fn read_hsqc(
     offsets: &mut Vec<(String, f64)>,
     carbons: usize,
     solvent: Option<&str>,
-) -> Result<(bool, f64, f64, f64), Refusal> {
+    axis_error: f64,
+) -> Result<HsqcRead, Refusal> {
     let options = CrossOptions { min_snr: 7.0, limit: 300, ..CrossOptions::default() };
     let peaks = spectro_dsp::cross_peaks::pick(&seen.loaded.data, &options)
         .map_err(|e| Refusal {
@@ -341,7 +393,7 @@ fn read_hsqc(
             text: text!("{}: {}.", "{}: {}."; seen.spectrum.label, e),
         })?
         .peaks;
-    let [f1, f2] = seen.loaded.data.axes.as_slice() else { return Ok((false, 0.0, 0.0, 0.0)) };
+    let [f1, f2] = seen.loaded.data.axes.as_slice() else { return Ok(HsqcRead::default()) };
     let blur = indirect_resolution(app, &seen.spectrum).unwrap_or(f1.step.abs() * 3.0);
     // Some spectrometers split every signal in the indirect dimension by half a one-bond coupling, 0.4 ppm to each side.
     let reach = (0.6 * blur).clamp(0.5, 1.2);
@@ -377,6 +429,7 @@ fn read_hsqc(
         .unwrap_or(0.0);
     // The middle of a multiplet may lie in a gap between two stretches.
     let margin = 12.0 / f2.reference_mhz.unwrap_or(400.0);
+    let mut orphans: Vec<Cross> = Vec::new();
     for cross in &peaks {
         let streak = cross.hints.iter().any(|h| matches!(h, CrossHint::Streak));
         let at = [cross.at[0] + shift, cross.at[1]];
@@ -422,9 +475,26 @@ fn read_hsqc(
             };
             near.iter().copied().find(|(_, k)| higher(*k)).unwrap_or((d, i))
         });
-        let Some((distance, i)) = chosen else { continue };
+        let made = |rival| Cross { peak: cross.clone(), at, height: cross.height, doubt: doubt.clone(), rival };
+        // beside a stronger one with the same proton: a side lobe in the indirect dimension
+        let lobe = peaks.iter().any(|q| {
+            let away = (q.at[0] - cross.at[0]).abs();
+            (q.at[1] - cross.at[1]).abs() < 0.03 && away > 0.0 && away < 3.0 && q.height.abs() > 1.5 * size
+        });
+        let Some((distance, i)) = chosen else {
+            if doubt.is_none() && !lobe && !is_solvent(solvent, at, axis_error) {
+                orphans.push(made(false));
+            }
+            continue;
+        };
         let rival = near.iter().any(|(d, k)| *k != i && carries(*k) && *d < 2.0 * distance + 0.15 * reach);
-        signals[i].cross.push(Cross { peak: cross.clone(), at, height: cross.height, doubt, rival });
+        let close = |d: f64| d < 2.0 * distance + 0.35 * reach;
+        let others: Vec<usize> =
+            near.iter().filter(|n| close(n.0)).map(|n| n.1).filter(|k| *k != i && carries(*k)).collect();
+        for k in others {
+            signals[k].shared.push(made(true));
+        }
+        signals[i].cross.push(made(rival));
     }
     // What is usual is measured at the strongest carbon signals, as many as the formula has: the others may be impurities.
     let mut by_height: Vec<&Signal> = signals.iter().collect();
@@ -435,10 +505,14 @@ fn read_hsqc(
     }))
     .or_else(|| median(signals.iter().flat_map(|s| &s.cross).map(|c| c.height.abs())))
     .unwrap_or(1.0);
+    orphans.iter_mut().for_each(|c| c.height /= usual);
+    orphans.retain(|c| c.height.abs() > 0.5);
     for s in signals.iter_mut() {
-        for c in &mut s.cross {
+        for c in s.cross.iter_mut().chain(&mut s.shared) {
             c.height /= usual;
         }
+        s.shared.retain(|c| c.doubt.is_none() && c.height.abs() > 0.2);
+        s.shared.sort_by(|a, b| b.height.abs().total_cmp(&a.height.abs()));
         // The highest first, but one with a doubt has to be much higher to come before one without.
         let rank = |c: &Cross| c.height.abs() * if c.doubt.is_some() { 0.1 } else { 1.0 };
         s.cross.sort_by(|a, b| rank(b).total_cmp(&rank(a)));
@@ -462,7 +536,35 @@ fn read_hsqc(
             .any(|c| c.doubt.is_none() && (c.height > 0.0) == up && c.height.abs() > 0.2)
     };
     let snr = seen.loaded.noise.ratio(usual + seen.loaded.noise.offset);
-    Ok((seen.spectrum.edited != Some(false) && strong(true) && strong(false), snr, blur, in_one))
+    Ok(HsqcRead {
+        edited: seen.spectrum.edited != Some(false) && strong(true) && strong(false),
+        snr,
+        blur,
+        in_one,
+        orphans,
+    })
+}
+
+impl Evidence {
+    /// Without the carbons the 13C spectrum does not show.
+    pub fn with_a_line(&self) -> Self {
+        let mut place = 0;
+        let new: Vec<Option<usize>> = self
+            .signals
+            .iter()
+            .map(|s| {
+                let own = (!s.unseen).then_some(place);
+                place += usize::from(!s.unseen);
+                own
+            })
+            .collect();
+        let mut kept = self.clone();
+        kept.signals.retain(|s| !s.unseen);
+        for stretch in &mut kept.stretches {
+            stretch.members.retain_mut(|m| new[m.signal].map(|k| m.signal = k).is_some());
+        }
+        kept
+    }
 }
 
 /// Collects what the spectra say about the signals marked in the 13C spectrum.
@@ -488,22 +590,12 @@ pub fn gather(
                 apt: is_apt.then_some(p.height.signum()),
                 in_hsqc: false,
                 cross: Vec::new(),
+                shared: Vec::new(),
+                unseen: false,
             })
         })
         .collect();
     signals.sort_by(|a, b| b.ppm.total_cmp(&a.ppm));
-    let mut offsets = Vec::new();
-    let mut names = (None, None);
-    if let Some(dept) = best(app, state, &[SpectrumKind::Dept135]) {
-        let read = read_dept(&dept, &signals, &mut offsets);
-        signals.iter_mut().zip(read).for_each(|(s, v)| s.dept135 = v);
-        names.0 = Some(dept.spectrum.label);
-    }
-    if let Some(dept) = best(app, state, &[SpectrumKind::Dept90]) {
-        let read = read_dept(&dept, &signals, &mut offsets);
-        signals.iter_mut().zip(read).for_each(|(s, v)| s.dept90 = v);
-        names.1 = Some(dept.spectrum.label);
-    }
     let solvent = carbon.spectrum.solvent.clone().or_else(|| state.sample().solvent);
     let lines: Vec<(f64, f64)> = state
         .all::<Peak>()
@@ -525,19 +617,48 @@ pub fn gather(
         None => Vec::new(),
     };
     let hsqc = best(app, state, &[SpectrumKind::Hsqc, SpectrumKind::Hmqc]);
-    let (edited, hsqc_snr, hsqc_blur, in_one) = match &hsqc {
-        Some(seen) => read_hsqc(
-            app,
-            seen,
-            &mut signals,
-            &ranges,
-            one.as_ref(),
-            &mut offsets,
-            carbons as usize,
-            solvent.as_deref(),
-        )?,
-        None => (false, 0.0, 0.0, 0.0),
-    };
+    // Which carbons carry hydrogen decides between neighbours in the HSQC, so the DEPT comes first; again at the end for new ones.
+    if let Some(dept) = best(app, state, &[SpectrumKind::Dept135]) {
+        let read = read_dept(&dept, &signals, &mut Vec::new());
+        signals.iter_mut().zip(read).for_each(|(s, v)| s.dept135 = v);
+    }
+    let mut offsets = Vec::new();
+    let mut read = HsqcRead::default();
+    if let Some(seen) = &hsqc {
+        let mut lay = |signals: &mut [Signal]| {
+            let mut own = Vec::new();
+            let (carbons, solvent) = (carbons as usize, solvent.as_deref());
+            let read = read_hsqc(app, seen, signals, &ranges, one.as_ref(), &mut own, carbons, solvent, axis_error)?;
+            offsets = own;
+            Ok::<_, Refusal>(read)
+        };
+        read = lay(&mut signals)?;
+        if let (false, Some(first)) = (read.orphans.is_empty(), signals.first()) {
+            // Once more with the carbons only this spectrum shows, so that all cross-peaks are shared out among all.
+            let more = unseen(&read.orphans, first);
+            signals.extend(more);
+            signals.sort_by(|a, b| b.ppm.total_cmp(&a.ppm));
+            for s in &mut signals {
+                s.cross.clear();
+                s.shared.clear();
+            }
+            read = lay(&mut signals)?;
+        }
+    }
+    let HsqcRead { edited, snr: hsqc_snr, blur: hsqc_blur, in_one, .. } = read;
+    let mut names = (None, None);
+    if let Some(dept) = best(app, state, &[SpectrumKind::Dept135]) {
+        let read = read_dept(&dept, &signals, &mut offsets);
+        signals.iter_mut().zip(read).for_each(|(s, v)| s.dept135 = v);
+        names.0 = Some(dept.spectrum.label);
+    }
+    if let Some(dept) = best(app, state, &[SpectrumKind::Dept90]) {
+        let read = read_dept(&dept, &signals, &mut offsets);
+        signals.iter_mut().zip(read).for_each(|(s, v)| s.dept90 = v);
+        names.1 = Some(dept.spectrum.label);
+    }
+    // A carbon with hydrogen that hides under the solvent in the 13C spectrum shows in the DEPT, where the solvent does not.
+    signals.retain(|s| !s.unseen || s.dept135.is_none_or(|v| v.abs() > 0.1));
     // Neighbouring stretches may overlap by their margins; a shift belongs to the one with the larger area.
     let home = |ppm: f64| {
         ranges
@@ -556,17 +677,14 @@ pub fn gather(
                 .enumerate()
                 .filter_map(|(i, s)| {
                     // at most two shifts belong to one carbon
-                    let here: Vec<bool> = s
-                        .cross
-                        .iter()
-                        .filter(|c| c.doubt.is_none())
-                        .take(2)
-                        .map(|c| home(c.at[1] + in_one) == Some(k))
-                        .collect();
+                    let own: Vec<&Cross> = s.cross.iter().filter(|c| c.doubt.is_none()).take(2).collect();
+                    let maybe = own.is_empty();
+                    let list = if maybe { s.shared.iter().take(1).collect() } else { own };
+                    let here: Vec<bool> = list.iter().map(|c| home(c.at[1] + in_one) == Some(k)).collect();
                     let n = here.iter().filter(|h| **h).count();
                     let count = |n: usize| u8::try_from(n).unwrap_or(2);
                     let main = here.first() == Some(&true);
-                    (n > 0).then(|| Member { signal: i, shifts: count(n), of: count(here.len()), main })
+                    (n > 0).then(|| Member { signal: i, shifts: count(n), of: count(here.len()), main, maybe })
                 })
                 .collect();
             Some(Stretch { from: r.from, to: r.to, area: r.protons?, members })
