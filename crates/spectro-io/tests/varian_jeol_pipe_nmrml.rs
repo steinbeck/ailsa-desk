@@ -174,6 +174,44 @@ fn varian_files_that_belong_together_are_asked_for() {
 }
 
 #[test]
+fn a_j_resolved_spectrum_has_couplings_and_no_shifts_in_the_indirect_dimension() {
+    let varian_2d = varian(
+        8,
+        &[
+            ("seqfil", "\"HOMO2DJ\""),
+            ("tn", "\"H1\""),
+            ("sfrq", "400"),
+            ("reffrq", "399.998"),
+            ("rfl", "10500"),
+            ("ni", "8"),
+            ("sw1", "50"),
+            ("reffrq1", "399.998"),
+            ("rfl1", "25"),
+        ],
+        8,
+    );
+    let (source, all) = finds(&varian_2d);
+    let data = spectro_io::read(&source, &all[0]).unwrap();
+    assert!(all[0].experiment.basis.contains("couplings"), "{}", all[0].experiment.basis);
+    assert_eq!((data.axes[0].centre_ppm, data.axes[0].width_hz), (None, Some(50.0)));
+    assert!(data.axes[1].centre_ppm.is_some());
+    assert!(data.remarks.iter().all(|r| !r.contains("reference")), "{:?}", data.remarks);
+
+    // The JEOL sample as if it were J-resolved; only the name in the program is changed, to the same length.
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/jeol/quercetin-cosy/cosy.jdf");
+    let mut cosy = std::fs::read(path).unwrap();
+    let at = cosy.windows(12).position(|w| w == b"cosy_pfg.jxp").unwrap();
+    let last = cosy.windows(12).rposition(|w| w == b"cosy_pfg.jxp").unwrap();
+    for start in [at, last] {
+        cosy[start..start + 12].copy_from_slice(b"homo_2dj.jxp");
+    }
+    let (source, all) = finds(&[("j.jdf".into(), cosy)]);
+    let data = spectro_io::read(&source, &all[0]).unwrap();
+    assert_eq!((data.axes[0].centre_ppm, data.axes[0].unit), (None, Unit::Seconds));
+    assert_eq!(data.axes[1].centre_ppm, Some(5.0));
+}
+
+#[test]
 fn an_experiment_open_in_vnmrj_offers_its_raw_data_or_says_what_to_do() {
     let move_to = |folder: &str| {
         let files = varian(1, &[], 1).into_iter().map(move |(name, b)| (name.replace("a.fid", folder), b));

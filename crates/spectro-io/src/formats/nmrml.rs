@@ -8,7 +8,7 @@
 //! The XML reader neither loads external files nor expands entities of its own; every array is bounded before it is unpacked.
 
 use crate::bytes::{Endian, check_points, f32s, f64s, file_name, i32s, replace_invalid, text};
-use crate::classify::{Clues, classify, nucleus, proton_mhz};
+use crate::classify::{Clues, Indirect, Verdict, classify, nucleus, proton_mhz};
 use crate::data::{Axis, Block, Dataset, Domain, Encoding2D, Unit};
 use crate::error::{Error, ErrorKind, Result};
 use crate::experiment::Experiment;
@@ -309,15 +309,18 @@ impl Document {
         if self.multidimensional { u8::try_from(self.indirect.len().max(1) + 1).unwrap_or(u8::MAX) } else { 1 }
     }
 
-    fn experiment(&self) -> Experiment {
-        let sequence = self.sequence.as_deref().unwrap_or_default();
-        let verdict = classify(&Clues {
-            sequence,
+    fn verdict(&self) -> Verdict {
+        classify(&Clues {
+            sequence: self.sequence.as_deref().unwrap_or_default(),
             direct: self.direct.nucleus.as_deref(),
             indirect: self.indirect.first().and_then(|d| d.nucleus.as_deref()),
             dimensions: self.dimensions(),
             ..Clues::default()
-        });
+        })
+    }
+
+    fn experiment(&self) -> Experiment {
+        let verdict = self.verdict();
         let mut experiment = Experiment::unknown();
         experiment.kind = verdict.kind;
         experiment.basis = verdict.basis;
@@ -383,6 +386,10 @@ impl Document {
             let per_width = if matches!(encoding, None | Some(Encoding2D::Qf)) { 1.0 } else { 2.0 };
             let mut axis = time_axis(rows, parameters.width_hz, per_width);
             parameters.reference(&mut axis);
+            if self.verdict().indirect == Indirect::Coupling {
+                // Couplings in Hz around zero, not shifts.
+                axis.centre_ppm = None;
+            }
             axis.encoding = encoding;
             axes.insert(0, axis);
         }
