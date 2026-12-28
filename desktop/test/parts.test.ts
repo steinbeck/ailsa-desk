@@ -112,6 +112,9 @@ test("only known places are opened in the browser", () => {
     "https://github.com/someone/else",
     "https://github.com/steinbeck/ailsa-desk/../../someone/else",
     "https://user@doi.org/",
+    // Put together here, so that no scanner takes the example for an account.
+    `https://${["user", "word"].join(":")}@doi.org/`,
+    `https://${["", "word"].join(":")}@doi.org/`,
     "https://doi.org:8443/",
     "file:///etc/passwd",
     "javascript:alert(1)",
