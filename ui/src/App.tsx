@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
-import { onDrop } from "./core/actions";
+import { onDrop, saveAs } from "./core/actions";
 import { useFollowCandidates } from "./core/candidates";
 import { request } from "./core/client";
 import { attempt, dismiss, useNotice } from "./core/notice";
@@ -38,6 +38,7 @@ function useMenu(): void {
 shell.onMenu(action => {
   if (action === "undo") undo();
   if (action === "redo") redo();
+  if (action === "saveAs") void saveAs();
 });
 
 export function App() {
@@ -107,6 +108,30 @@ function Workplace() {
   );
 }
 
+/** Name of the project and whether it is saved; the only thing to do by hand is to give it a name. */
+function SaveState() {
+  const t = useT();
+  const saved = useProject(s => s.saved);
+  const empty = useProject(s => s.steps.length === 0);
+  if (!saved || (empty && !saved.name)) return null;
+  if (!saved.name) {
+    return (
+      <Button look="quiet" small hint={t("save.unnamed")} onPress={() => void saveAs()}>
+        {t("save.as")}
+      </Button>
+    );
+  }
+  const state = saved.problem ? "save.failed" : saved.up_to_date ? "save.done" : "save.pending";
+  return (
+    <span className="save-state" data-problem={saved.problem ? true : undefined}>
+      <span className="save-name">{saved.name.replace(/\.ailsadesk$/i, "")}</span>
+      <span className="save-word" role={saved.problem ? "alert" : undefined}>
+        {saved.problem ? said(saved.problem) : t(state)}
+      </span>
+    </span>
+  );
+}
+
 function TopBar({ goTo }: { goTo: (view: string) => void }) {
   const t = useT();
   const notice = useNotice(s => s.text);
@@ -135,6 +160,7 @@ function TopBar({ goTo }: { goTo: (view: string) => void }) {
         <Icon name="redo" />
       </Button>
       <Guide goTo={goTo} />
+      <SaveState />
       {notice ? (
         <p className="notice-line" role="alert">
           {notice}
