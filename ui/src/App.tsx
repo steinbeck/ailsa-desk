@@ -27,6 +27,7 @@ import { LookupWindow } from "./lookup/Lookup";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
+import { Hints } from "./panels/Hints";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
@@ -37,7 +38,16 @@ import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
+
+<<<<<<< HEAD
+
 import { Tour } from "./tour/Tour";
+
+=======
+
+import { FormulaDialog } from "./workbench/FormulaDialog";
+
+>>>>>>> origin/ui/other-spectra
 
 export function App() {
   const t = useT();
@@ -68,6 +78,7 @@ export function App() {
       <Help />
       <LookupWindow />
       <ActionSearch />
+      <FormulaDialog />
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
@@ -104,6 +115,7 @@ function Workplace() {
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
         <Safe>
           <AtomsPanel />
+          <Hints />
         </Safe>
         <Splitter side="left" />
       </aside>
