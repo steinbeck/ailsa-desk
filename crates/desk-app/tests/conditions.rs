@@ -379,6 +379,23 @@ fn an_atom_of_a_fragment_can_be_a_signal() {
 }
 
 #[test]
+fn a_fragment_keeps_its_reason_while_it_is_switched_off() {
+    let s = session();
+    let drawn: Sketch = ask(&s, "fragments.block", json!({ "key": "ester" })).unwrap();
+    let (name, mode) = ("Ester".into(), FragmentUse::Required);
+    let add = Command::FragmentsAdd { name, mode, atoms: drawn.atoms, bonds: drawn.bonds };
+    let id = s.app.run(&Actor::Human, add, Some("IR 1735".into())).unwrap().created.remove(0);
+    let turn = |mode| {
+        let (name, atoms, bonds) = (None, None, None);
+        s.run(Command::FragmentsSet { fragment: id.clone(), name, mode: Some(mode), atoms, bonds }).unwrap();
+        s.app.state().unwrap().get::<desk_core::model::Fragment>(&id).unwrap().basis.en.clone()
+    };
+    assert_eq!(turn(FragmentUse::Off), "IR 1735");
+    assert_eq!(turn(FragmentUse::Required), "IR 1735");
+    assert_eq!(turn(FragmentUse::Forbidden), "");
+}
+
+#[test]
 fn building_blocks_and_skeletons_are_at_hand() {
     let s = session();
     let blocks: Vec<Block> = ask(&s, "fragments.blocks", json!({})).unwrap();

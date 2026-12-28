@@ -216,6 +216,14 @@ pub fn fragment_set(
     if let Some(name) = name {
         name.trim().clone_into(&mut fragment.name);
     }
+    // Switching off and on again needs no new reason. What was a reason to require it is none to forbid it.
+    let opposite = matches!(
+        (fragment.mode, mode),
+        (FragmentUse::Required, Some(FragmentUse::Forbidden)) | (FragmentUse::Forbidden, Some(FragmentUse::Required))
+    );
+    if opposite || !cx.why.trim().is_empty() {
+        fragment.basis = Text::same(cx.why.trim());
+    }
     if let Some(mode) = mode {
         fragment.mode = mode;
     }
@@ -226,7 +234,6 @@ pub fn fragment_set(
         fragment.bonds.clone_from(bonds);
     }
     check_fragment(tx, &fragment.atoms, &fragment.bonds)?;
-    fragment.basis = Text::same(cx.why.trim());
     fragment.origin = cx.origin();
     let how = mode_name(fragment.mode);
     let text = Text::new(

@@ -252,7 +252,7 @@ pub fn blocks(app: &App) -> Vec<Block> {
 
 /// `7,9,10TRINOR-PINANE` in small letters; the places of the atoms stay as they are.
 fn readable(name: &str) -> String {
-    let small = name.to_lowercase();
+    let small = name.to_lowercase().replace("->", "→");
     let first = small.find(|c: char| c.is_alphabetic());
     match first {
         Some(0) => small[..1].to_uppercase() + &small[1..],
@@ -296,6 +296,7 @@ mod tests {
     fn names_of_skeletons_become_readable() {
         assert_eq!(readable("BORNANE"), "Bornane");
         assert_eq!(readable("7,9,10TRINOR-PINANE"), "7,9,10trinor-pinane");
+        assert_eq!(readable("7(->6)-BORNANE"), "7(→6)-bornane");
     }
 
     #[test]

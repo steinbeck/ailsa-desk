@@ -10,9 +10,10 @@ import type { Command } from "../generated/Command";
 import type { Count } from "../generated/Count";
 import { said, useT } from "../i18n";
 import { Button } from "../parts";
+import { AtomPick } from "../parts/AtomPick";
 import { Choose } from "../parts/Choose";
 import { useConditions } from "./data";
-import { AtomPick, Basis, Carries, RemoveButton, Trial, Why } from "./parts";
+import { Basis, Carries, RemoveButton, Trial, Why } from "./parts";
 
 const COUNTS: readonly Count[] = ["exactly", "at_least", "at_most"];
 
@@ -90,7 +91,7 @@ function AddBond() {
           label={t("bonds.first")}
           empty={t("bonds.choose")}
           value={a ? [a] : []}
-          without={b}
+          only={o => o.id !== b}
           onChange={v => setEnds([v[0], b])}
         />
         <span>{t("bonds.second")}</span>
@@ -98,7 +99,7 @@ function AddBond() {
           label={t("bonds.second")}
           empty={t("bonds.choose")}
           value={b ? [b] : []}
-          without={a}
+          only={o => o.id !== a}
           onChange={v => setEnds([a, v[0]])}
         />
       </div>
