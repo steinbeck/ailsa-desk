@@ -171,10 +171,73 @@ function Detail({ family: { hit, others }, predictor }: { family: Family; predic
   // Counted from 1 in the order of the SMILES, as in the database.
   const [atom, setAtom] = useState<number | null>(null);
   const lit = rows.find(r => atom !== null && r.atoms.includes(atom));
-  const unseen = rows.filter(r => r.signal === null);
+  const unseen = useMemo(() => rows.filter(r => r.signal === null), [rows]);
   const shifts = rows.flatMap(r => (r.reference ? [r.reference] : []));
   const unsure = shifts.filter(r => r.unsure).length;
   const unfit = useMemo(() => new Set(unseen.flatMap(r => r.atoms.map(a => a - 1))), [unseen]);
+  return (
+    <section className="lookup-detail scroll" aria-label={name}>
+      <header>
+        <h3 className="selectable">{name}</h3>
+        <p>
+          {t("lookup.fit", { n: paired(hit), m: hit.lines.length })}
+          {hit.mean === null || hit.largest === null
+            ? null
+            : `, ${t("lookup.mean", { mean: ppm(hit.mean) })}, ${t("lookup.largest", { largest: ppm(hit.largest) })}`}
+          {unseen.length > 0 ? `; ${t("lookup.unseen", { n: unseen.length })}` : null}
+        </p>
+        <p className="small soft">
+          {hit.source === "nmrshiftdb"
+            ? t("lookup.measuredLong")
+            : t("lookup.predictedLong", { predictor: predictor ?? "shiftpred" })}
+          {hit.source === "coconut" && /^CNP[\d.]+$/.test(hit.name) ? (
+            <>
+              {". "}
+              <Link to={`https://coconut.naturalproducts.net/compounds/${hit.name}`}>{t("lookup.openCoconut")}</Link>
+            </>
+          ) : null}
+        </p>
+        {unsure > 0 ? <p className="small soft">{t("lookup.unsure", { n: unsure, m: shifts.length })}</p> : null}
+      </header>
+      <Sticks rows={rows} />
+      <div className="lookup-pair">
+        <table className="lookup-lines" aria-label={t("lookup.lines")}>
+          <thead>
+            <tr>
+              <th scope="col">{t("lookup.signal")}</th>
+              <th scope="col">{t("lookup.compound")}</th>
+              <th scope="col">{t("lookup.difference")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <Pair key={i} row={row} lit={row === lit} onAtom={setAtom} />
+            ))}
+          </tbody>
+        </table>
+        <div className="lookup-structure">
+          {drawing ? (
+            <>
+              <Structure
+                candidate={drawing}
+                label={t("lookup.structure", { name })}
+                lit={lit ? new Set(lit.atoms.map(a => a - 1)) : undefined}
+                ringed={unfit}
+                onAtom={i => setAtom(i === null ? null : i + 1)}
+              />
+              <p className="small soft">{t("lookup.constitution")}</p>
+            </>
+          ) : null}
+          <p className="small soft selectable lookup-code">{drawing ? hit.inchikey : hit.smiles || hit.inchi}</p>
+        </div>
+      </div>
+      {others.length > 0 ? (
+        <p className="small soft selectable lookup-code">
+          {t("lookup.moreNames", { names: others.map(o => o.name || o.inchikey).join(", ") })}
+        </p>
+      ) : null}
+    </section>
+  );
 }
 
 function Pair({ row, lit, onAtom }: { row: Row; lit: boolean; onAtom: (atom: number | null) => void }) {

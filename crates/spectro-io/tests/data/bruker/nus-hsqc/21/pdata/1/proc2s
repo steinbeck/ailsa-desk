@@ -1,0 +1,17 @@
+##TITLE= Parameter file, TopSpin 3.6.2
+##JCAMPDX= 5.0
+##DATATYPE= Parameter Values
+##$AXNUC= <13C>
+##$BYTORDP= 0
+##$DTYPP= 0
+##$FT_mod= 6
+##$MC2= 5
+##$NC_proc= -9
+##$OFFSET= 157.4875
+##$SF= 125.757788526
+##$SI= 2048
+##$STSI= 2048
+##$STSR= 0
+##$SW_p= 20746.887966805
+##$XDIM= 128
+##END=

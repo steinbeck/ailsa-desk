@@ -24,6 +24,7 @@ spectro-dsp = { path = "../spectro-dsp" }
 desk-net = { path = "../desk-net" }
 lookup = { path = "../lookup" }
 zip.workspace = true
+desk-render = { path = "../desk-render" }
 
 [dev-dependencies]
 tempfile = "3"

@@ -159,7 +159,8 @@ impl App {
     pub fn new_project(self: &Arc<Self>) -> Result<(), Refusal> {
         let copy = self.fresh_copy()?;
         let store = Store::create(&copy).map_err(|e| storage(&e))?;
-        let desk = Desk::new(store, crate::app::clock()).map_err(|e| storage(&e))?;
+        let mut desk = Desk::new(store, crate::app::clock()).map_err(|e| storage(&e))?;
+        self.limit(&mut desk)?;
         let card = Card { file: None, seen: None, saved_step: 0, step: 0, title: String::new(), opened_at: now() };
         self.take(desk, copy, card)
     }

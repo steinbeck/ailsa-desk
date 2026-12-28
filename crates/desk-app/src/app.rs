@@ -2,11 +2,11 @@
 
 use crate::chem::{Chem, ChemProgram};
 use crate::search::{self, LiveSearch};
-use crate::{measure, propose};
+use crate::{measure, propose, settings};
 use desk_core::command::Command;
 use desk_core::desk::{Desk, Receipt};
-use desk_core::exec::Refusal;
-use desk_core::model::{Actor, Id};
+use desk_core::exec::{Done, Refusal};
+use desk_core::model::{Actor, Id, SearchSettings};
 use desk_core::state::State;
 use desk_core::store::StoreError;
 use desk_core::text;
@@ -91,11 +91,13 @@ pub struct App {
     jobs: Mutex<HashMap<u64, (Option<Id>, case_engine::search::Cancel)>>,
     next_job: AtomicU64,
     pub live: LiveSearch,
+    pub settings: settings::Keeper,
     pub(crate) candidates: crate::candidates::Cache,
     pub(crate) spectra: crate::spectra::SpectrumCache,
     /// The database of known compounds. It is there or not, whatever project is open.
     pub lookup: crate::lookup::Library,
     pub(crate) workspace: crate::workspace::Workspace,
+    pub(crate) bench: crate::preview::Bench,
 }
 
 pub(crate) fn clock() -> desk_core::desk::Clock {
@@ -129,6 +131,7 @@ impl App {
     pub fn new(places: Places, events: Sender<Event>) -> Arc<Self> {
         let chem = Arc::new(Chem::new(places.chem.clone()));
         let lookup = crate::lookup::Library::new(&places.data);
+        let settings = settings::Keeper::new(&places.data);
         Arc::new(Self {
             places,
             chem,
@@ -137,11 +140,13 @@ impl App {
             events: Mutex::new(events),
             jobs: Mutex::default(),
             next_job: AtomicU64::new(1),
-            live: LiveSearch::default(),
+            live: LiveSearch::new(settings.now().live),
+            settings,
             candidates: crate::candidates::Cache::default(),
             spectra: crate::spectra::SpectrumCache::default(),
             lookup,
             workspace: crate::workspace::Workspace::default(),
+            bench: crate::preview::Bench::default(),
         })
     }
 
@@ -159,6 +164,28 @@ impl App {
         self.live.follow(self);
     }
 
+    /// Limits of the search other than the usual ones are recorded in the new project, where everybody can see them.
+    pub(crate) fn limit(&self, desk: &mut Desk) -> Result<(), Refusal> {
+        let (limits, usual) = (self.settings.now().search, settings::SearchLimits::default());
+        if limits == usual {
+            return Ok(());
+        }
+        desk.record(&Actor::App, Command::AppRecord { what: "limits".into() }, None, |tx| {
+            tx.put(SearchSettings {
+                time_limit_s: limits.seconds,
+                max_solutions: limits.solutions,
+                max_combinations: limits.combinations,
+                ..SearchSettings::default()
+            });
+            Ok(Done::new(text!(
+                "Limits of the search as set for new projects: {} s, {} solutions, {} combinations",
+                "Grenzen der Suche wie für neue Projekte eingestellt: {} s, {} Lösungen, {} Kombinationen";
+                limits.seconds, limits.solutions, limits.combinations
+            )))
+        })
+        .map(|_| ())
+    }
+
     /// Runs that were going on when the app ended are marked as such.
     fn settle_interrupted(self: &Arc<Self>) {
         search::settle_interrupted(self);
@@ -170,6 +197,7 @@ impl App {
         }
         self.live.stop();
         self.spectra.clear();
+        self.bench.clear();
         *lock(&self.desk) = None;
         *lock(&self.latest) = None;
     }
@@ -187,7 +215,8 @@ impl App {
         // Before anything is read from disk or started: some commands do their work before they reach the journal.
         self.with_desk(|desk| desk.admit(actor, &command, why.as_deref()))?;
         match &command {
-            Command::SearchStart {} => return search::start(self, actor, why),
+            Command::SearchStart { long_range } => return search::start(self, actor, why, *long_range),
+            Command::CandidatesRank { run } => return crate::candidates::record(self, actor, why, run),
             Command::SearchCancel { run } => return search::cancel(self, run),
             Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
             Command::PeaksPick { spectrum, min_snr, region } => {

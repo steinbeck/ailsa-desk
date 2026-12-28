@@ -13,32 +13,33 @@ import {
   ToggleButtonGroup,
 } from "react-aria-components";
 import { useProject } from "../core/project";
+import { openDialog, useStage } from "../core/stage";
 import { useT } from "../i18n";
 import { Button } from "../parts";
 import { Icon } from "../parts/icons";
 import { AboutData, GetDatabase } from "./Database";
-import { closeLookup, useLookupWindow } from "./open";
+import "./open";
 import { Results } from "./Results";
 import { begin, search, takeFromProject, useLookup, write } from "./state";
 import "./lookup.css";
 
 export function LookupWindow() {
   const t = useT();
-  const open = useLookupWindow(s => s.open);
+  const open = useStage(s => s.dialog === "lookup");
   const project = useProject(s => s.opened);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another project brings other signals
   useEffect(() => {
     if (open) void begin();
   }, [open, project]);
   return (
-    <ModalOverlay className="lookup-veil" isOpen={open} onOpenChange={o => o || closeLookup()} isDismissable>
+    <ModalOverlay className="lookup-veil" isOpen={open} onOpenChange={o => o || openDialog(null)} isDismissable>
       <Modal className="popover lookup-window">
         <Dialog className="dialog lookup">
           <header className="lookup-head">
             <Heading slot="title" level={2}>
               {t("lookup.title")}
             </Heading>
-            <Button look="quiet" small aria-label={t("close")} onPress={closeLookup}>
+            <Button look="quiet" small aria-label={t("close")} onPress={() => openDialog(null)}>
               <Icon name="close" />
             </Button>
             <p>{t("lookup.what")}</p>

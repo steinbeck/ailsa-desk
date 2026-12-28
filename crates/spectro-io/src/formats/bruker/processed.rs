@@ -152,8 +152,8 @@ impl<'a> Plan<'a> {
     fn shift_axis(&mut self, size: usize, procs: &Params, acqus: &Params) -> Axis {
         let carrier = acqus.positive("SFO1").or_else(|| acqus.positive("BF1"));
         let plausible = |sf: &f64| carrier.is_none_or(|c| (c / sf - 1.0).abs() < 2e-3);
-        let reference =
-            procs.positive("SF").filter(plausible).or_else(|| acqus.positive("BF1").filter(plausible)).or(carrier);
+        let stated = procs.positive("SF");
+        let reference = stated.filter(plausible).or_else(|| acqus.positive("BF1").filter(plausible)).or(carrier);
         let width = procs.positive("SW_p").or_else(|| acqus.positive("SW_h"));
         let (Some(sf), Some(width)) = (reference, width) else {
             self.remarks.push(
@@ -171,8 +171,11 @@ impl<'a> Plan<'a> {
             );
             return Axis::new(size, Domain::Frequency, Unit::Points, 0.0, 1.0);
         }
-        let first = procs.number("OFFSET").filter(|o| o.abs() < 1e6).unwrap_or_else(|| {
-            self.remarks.push("the position of the first point (OFFSET) is not stated; the axis was derived from the frequency of the transmitter".to_owned());
+        // An offset belongs to its reference frequency; if that one is wrong, for example taken from the settings of
+        // another spectrometer, so is the other.
+        let offset = procs.number("OFFSET").filter(|o| o.abs() < 1e6 && reference == stated);
+        let first = offset.unwrap_or_else(|| {
+            self.remarks.push("the position of the first point (OFFSET) is missing or belongs to a wrong reference frequency; the axis was derived from the frequency of the transmitter".to_owned());
             carrier.map_or(0.0, |c| (c - sf) / sf * 1e6) + ppm / 2.0
         });
         let mut axis = Axis::new(size, Domain::Frequency, Unit::Ppm, first, step);

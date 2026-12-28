@@ -47,6 +47,8 @@ struct Inner {
     ended: Option<StopCause>,
     published: Option<AiState>,
     parts: u64,
+    /// Tool calls under way.
+    running: u32,
 }
 
 /// A result as every provider passes it on.
@@ -65,6 +67,23 @@ pub struct Link {
     inner: Mutex<Inner>,
     bell: watch::Sender<()>,
     stop: CancellationToken,
+}
+
+/// Counts a tool call for as long as it exists.
+struct UnderWay<'a>(&'a Link);
+
+impl<'a> UnderWay<'a> {
+    fn new(link: &'a Link) -> Self {
+        link.inner().running += 1;
+        Self(link)
+    }
+}
+
+impl Drop for UnderWay<'_> {
+    fn drop(&mut self) {
+        self.0.inner().running -= 1;
+        self.0.bell.send_replace(());
+    }
 }
 
 fn now() -> String {
@@ -131,6 +150,7 @@ impl Link {
                 ended: None,
                 published: None,
                 parts: 0,
+                running: 0,
             }),
             bell: watch::Sender::new(()),
             stop: CancellationToken::new(),
@@ -202,6 +222,24 @@ impl Link {
         self.inner().wanted.get_or_insert(cause);
         self.stop.cancel();
         self.bell.send_replace(());
+    }
+
+    /// Stops whatever is still going on, without giving a reason.
+    pub(crate) fn halt(&self) {
+        self.stop.cancel();
+        self.bell.send_replace(());
+    }
+
+    /// Waits until no tool is at work any more, so that nothing happens after the end of a run. Tools that do not notice
+    /// that they were stopped are left behind after a while.
+    pub(crate) async fn quiet(&self) {
+        let mut bell = self.bell.subscribe();
+        let all_done = async {
+            while self.inner().running > 0 {
+                let _ = bell.changed().await;
+            }
+        };
+        let _ = tokio::time::timeout(GRACE * 2, all_done).await;
     }
 
     /// Settles the end of the run. Whatever the provider says, the reason we stopped it for goes first.
@@ -322,6 +360,7 @@ impl Link {
         cancel: Cancel,
         on_progress: Option<OnProgress>,
     ) -> Rendered {
+        let _under_way = UnderWay::new(self);
         let shown = input.clone().unwrap_or_else(Value::String);
         self.write(Line::Call { call: id.to_owned(), tool: tool.to_owned(), input: shown.clone() });
         self.tell(RunEvent::Call { call: id.to_owned(), tool: tool.to_owned(), input: shown });

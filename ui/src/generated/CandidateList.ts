@@ -14,4 +14,12 @@ predictor: string | null, solvent: string | null,
 /**
  * Why there is no ranking.
  */
-unranked: Text | null, items: Array<Candidate>, };
+unranked: Text | null, 
+/**
+ * 95 % of right structures of this size have a smaller mean deviation, in ppm.
+ */
+usual_mean: number | null, 
+/**
+ * 95 % of right structures of this size have no more carbons outside their usual range.
+ */
+usual_outside: number | null, items: Array<Candidate>, };

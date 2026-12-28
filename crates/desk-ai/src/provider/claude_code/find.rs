@@ -142,7 +142,7 @@ impl Launch {
         #[cfg(windows)]
         {
             // CREATE_NO_WINDOW
-            wrap.wrap(process_wrap::tokio::CreationFlags(windows_flags(0x0800_0000)));
+            wrap.wrap(process_wrap::tokio::CreationFlags(0x0800_0000));
             wrap.wrap(process_wrap::tokio::JobObject);
         }
         wrap
@@ -184,11 +184,6 @@ impl Launch {
         }
         Ok(account)
     }
-}
-
-#[cfg(windows)]
-fn windows_flags(bits: u32) -> process_wrap::tokio::ProcessCreationFlags {
-    process_wrap::tokio::ProcessCreationFlags(bits)
 }
 
 pub(super) fn parse_version(text: &str) -> Option<[u64; 3]> {
