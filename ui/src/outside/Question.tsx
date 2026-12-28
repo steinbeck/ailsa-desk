@@ -15,6 +15,7 @@ export function VisitorQuestion() {
           .map(line => (
             <p key={line}>{line}</p>
           ))}
+        {visitor.needs.elsewhere ? <p>{said(visitor.needs.elsewhere)}</p> : null}
       </div>
       <div className="visitor-answer">
         <Button onPress={() => void admit(visitor)}>{t("outside.admit")}</Button>

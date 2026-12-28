@@ -95,6 +95,8 @@ function Solvent() {
   const solvent = useSample()?.solvent ?? "";
   const spectra = useAll("spectrum");
   const [other, setOther] = useState("");
+  // Only a known solvent is taken over from the files. What else they say, a person can judge.
+  const inFiles = [...new Set(spectra.flatMap(s => s.solvent?.trim() || []))];
   const named = (name: string) =>
     name === "Acetone-d6" ? t("sample.acetone") : name === "Pyridine-d5" ? t("sample.pyridine") : subscripts(name);
   if (spectra.length === 0 && !solvent) return null;
@@ -120,6 +122,9 @@ function Solvent() {
           }}
         >
           <h3>{t("sample.solvent")}</h3>
+          {!solvent && inFiles.length > 0 ? (
+            <p className="small">{t("sample.solventInFiles", { text: inFiles.join(", ") })}</p>
+          ) : null}
           <div className="choices">
             {SOLVENTS.map(s => (
               <Button key={s} small look={s === solvent ? "primary" : "plain"} onPress={() => void set(s, close)}>

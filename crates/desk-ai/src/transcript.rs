@@ -31,10 +31,6 @@ pub enum Line {
         prefix: String,
         resumed: bool,
     },
-    /// Name of the conversation at the provider.
-    Session {
-        id: String,
-    },
     /// Text sent to the model outside of a tool result.
     Said {
         by: Speaker,
@@ -118,7 +114,6 @@ pub struct Past {
     pub system: Option<String>,
     pub(crate) provider: Option<String>,
     pub(crate) prefix: Option<String>,
-    pub session: Option<String>,
     pub usage: Usage,
     pub(crate) history: Vec<String>,
     pub(crate) lines: Vec<Line>,
@@ -141,7 +136,6 @@ impl Past {
                     past.system = Some(system.clone());
                     past.prefix = Some(prefix.clone());
                 }
-                Line::Session { id } => past.session = Some(id.clone()),
                 Line::Usage { usage } => past.usage = usage.clone(),
                 Line::Message { raw } => past.history.push(raw.clone()),
                 _ => {}
@@ -160,7 +154,7 @@ impl Past {
 
     /// The run so far as text, for a provider that no longer has the conversation.
     pub(crate) fn retell(&self) -> String {
-        const MOST: usize = 60_000;
+        const MOST: usize = 100_000;
         let mut told = Vec::new();
         for line in &self.lines {
             let short = |s: &str, n: usize| {
@@ -175,9 +169,9 @@ impl Past {
                 Line::Said { by: Speaker::App, text } => told.push(format!("App: {}", short(text, 2000))),
                 Line::Text { text } => told.push(format!("You: {text}")),
                 Line::Call { tool, input, .. } => {
-                    told.push(format!("You called {tool} {}", short(&input.to_string(), 400)))
+                    told.push(format!("You called {tool} {}", short(&input.to_string(), 1000)))
                 }
-                Line::Result { text, .. } => told.push(format!("Result: {}", short(text, 400))),
+                Line::Result { text, .. } => told.push(format!("Result: {}", short(text, 1000))),
                 Line::Question { text } => told.push(format!("You asked: {text}")),
                 Line::Answer { text } => told.push(format!("The user answered: {text}")),
                 _ => {}
@@ -210,13 +204,13 @@ mod tests {
         let line = |l: Line| serde_json::to_string(&Record { at: "2026-01-01T00:00:00Z".into(), line: l }).unwrap();
         let raw = "{\"role\":\"user\",\"content\":\"a  b\",\"n\":0.1000}".to_owned();
         let lines = [
-            line(Line::Session { id: "s1".into() }),
+            // Written by an earlier version.
+            r#"{"at":"2026-01-01T00:00:00Z","line":"session","id":"s1"}"#.to_owned(),
             line(Line::Message { raw: raw.clone() }),
             line(Line::Text { text: "Hello".into() }),
             line(Line::Text { text: "Torn".into() })[..30].to_owned(),
         ];
         let past = Past::read(lines.iter().map(String::as_str));
-        assert_eq!(past.session.as_deref(), Some("s1"));
         assert_eq!(past.history, [raw]);
         assert!(past.retell().ends_with("You: Hello"));
     }

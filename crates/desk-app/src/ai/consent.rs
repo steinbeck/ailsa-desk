@@ -26,6 +26,8 @@ pub struct Needs {
     pub agreed: bool,
     /// Somebody agreed to the same in this project before, but not here. Said when the person is asked.
     pub elsewhere: Option<Text>,
+    /// What the program on the way adds by itself. The app cannot take it out, so it says it.
+    pub adds: Option<Text>,
     pub text: Text,
 }
 
@@ -88,6 +90,20 @@ pub(crate) fn withdraw(app: &Arc<App>, actor: &Actor, consent: &Id) -> Result<Re
     })
 }
 
+/// Seen in the requests of Claude Code 2.1.355; the address of the account in its transcripts.
+fn adds(to: &Destination) -> Option<Text> {
+    (to.address == services::CLAUDE_CODE).then(|| {
+        text!(
+            "Claude Code itself adds which Claude account you use, possibly with its mail address, your operating system, the \
+             date and the path of an empty folder. It is told not to keep the conversation on this computer; you find it in \
+             your project.",
+            "Claude Code fügt selbst hinzu, welches Claude-Konto Du benutzt, möglicherweise mit dessen E-Mail-Adresse, dazu \
+             Dein Betriebssystem, das Datum und den Pfad eines leeren Ordners. Es ist angewiesen, das Gespräch nicht auf \
+             diesem Rechner zu behalten; Du findest es in Deinem Projekt."
+        )
+    })
+}
+
 fn words(to: &Destination) -> Text {
     let what = |pick: fn(Text) -> String| SENT.iter().map(|k| pick(k.text())).collect::<Vec<_>>().join(", ");
     let (en, de) = (what(|t| t.en), what(|t| t.de));
@@ -97,7 +113,7 @@ fn words(to: &Destination) -> Text {
             format!("{recipient} on this computer ({address}); the data do not leave it"),
             format!("{recipient} auf diesem Rechner ({address}); die Daten verlassen ihn nicht"),
         )
-    } else if address == "Claude Code" {
+    } else if address == services::CLAUDE_CODE {
         (
             format!("{recipient}, through Claude Code with the account you use there"),
             format!("{recipient}, über Claude Code mit dem Konto, das Du dort benutzt"),
@@ -119,7 +135,8 @@ fn words(to: &Destination) -> Text {
     } else {
         (format!("{recipient} ({address})"), format!("{recipient} ({address})"))
     };
-    Text::new(
+    let more = adds(to).map_or_else(Text::default, |t| Text::new(format!("\n{}", t.en), format!("\n{}", t.de)));
+    let mut text = Text::new(
         format!(
             "The AI needs data of this project. They go to: {to_en}.\nSent are: {en}, and what you write to the AI.\n\
              Not sent are titles, file names, folders and comments of the data; they often name the compound."
@@ -129,7 +146,10 @@ fn words(to: &Destination) -> Text {
              schreibst.\nNicht gesendet werden Titel, Dateinamen, Ordner und Kommentare der Daten; sie nennen oft die \
              Verbindung."
         ),
-    )
+    );
+    text.en += &more.en;
+    text.de += &more.de;
+    text
 }
 
 /// `model`: if another one than usual is meant; it can decide where the data go.
@@ -140,6 +160,7 @@ pub fn needs(app: &App, service: &str, model: Option<&str>) -> Result<Needs, Ref
     let agreed = may_send(app, &state, &to);
     Ok(Needs {
         text: words(&to),
+        adds: adds(&to),
         agreed,
         elsewhere: if agreed { None } else { elsewhere(app, &state, &to.recipient, &to.address) },
         kinds: SENT.to_vec(),
@@ -172,13 +193,13 @@ pub(crate) fn needs_outside(app: &App, state: &State, name: &str) -> Needs {
         format!(
             "A program that calls itself “{name}” wants to work on this project. It would get: {}; and it could change \
              the project, except what a person decided.\nIt has an AI and tools of its own, which this app does not see: it may send data \
-             elsewhere or look the compound up. What it does is marked as not isolated.",
+             elsewhere, keep them or look the compound up. What it does is marked as not isolated.",
             what(|t| t.en)
         ),
         format!(
             "Ein Programm, das sich „{name}“ nennt, möchte an diesem Projekt arbeiten. Es bekäme: {}; und es könnte das \
              Projekt ändern, außer dem, was ein Mensch entschieden hat.\nEs hat eine eigene KI und eigene Werkzeuge, die diese App nicht sieht: Es kann \
-             Daten weitergeben oder die Verbindung nachschlagen. Was es tut, wird als nicht isoliert gekennzeichnet.",
+             Daten weitergeben, aufbewahren oder die Verbindung nachschlagen. Was es tut, wird als nicht isoliert gekennzeichnet.",
             what(|t| t.de)
         ),
     );
@@ -189,6 +210,7 @@ pub(crate) fn needs_outside(app: &App, state: &State, name: &str) -> Needs {
         here: false,
         agreed: false,
         elsewhere: elsewhere(app, state, name, OUTSIDE),
+        adds: None,
         text,
     }
 }

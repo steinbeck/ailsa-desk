@@ -134,7 +134,9 @@ function StartForm() {
                   <li key={k}>{t(`ai.data.${k}`)}</li>
                 ))}
               </ul>
+              {needs.adds ? <p className="small">{said(needs.adds)}</p> : null}
               <p className="small soft">{t("ai.stays")}</p>
+              {needs.elsewhere ? <p className="small">{said(needs.elsewhere)}</p> : null}
               {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
             </>
           )}
