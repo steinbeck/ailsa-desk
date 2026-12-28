@@ -1,0 +1,35 @@
+# Fuzzing of the file readers with cargo-fuzz. A workspace of its own, because it needs a nightly compiler.
+# cargo +nightly fuzz run jcamp -- -max_total_time=600
+[workspace]
+
+[package]
+name = "ailsa-desk-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+spectro-io = { path = "../crates/spectro-io" }
+
+[profile.release]
+debug = "line-tables-only"
+
+# One target per reader; keep the entries sorted.
+[[bin]]
+name = "bruker"
+path = "fuzz_targets/bruker.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jcamp"
+path = "fuzz_targets/jcamp.rs"
+test = false
+doc = false
+bench = false

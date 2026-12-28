@@ -18,11 +18,14 @@ pub struct Limits {
     pub file_bytes: u64,
     /// Decompressed bytes of a whole archive.
     pub total_bytes: u64,
+    /// Values of one spectrum, real and imaginary part counted separately. Readers check this before they allocate
+    /// ([`crate::bytes::check_points`]), because a header of a few bytes can promise any size.
+    pub points: usize,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { entries: 200_000, depth: 24, file_bytes: 1 << 30, total_bytes: 8 << 30 }
+        Self { entries: 200_000, depth: 24, file_bytes: 1 << 30, total_bytes: 8 << 30, points: 1 << 28 }
     }
 }
 
@@ -51,6 +54,10 @@ pub trait Source: Send + Sync {
     fn size(&self, path: &str) -> Option<u64> {
         let found = self.entries().binary_search_by(|e| e.path.as_str().cmp(path)).ok()?;
         self.entries().get(found).map(|e| e.bytes)
+    }
+    /// The bounds readers have to keep when they allocate memory for this source.
+    fn limits(&self) -> Limits {
+        Limits::default()
     }
 }
 
@@ -141,6 +148,9 @@ impl Source for FolderSource {
     fn name(&self) -> &str {
         &self.name
     }
+    fn limits(&self) -> Limits {
+        self.limits
+    }
     fn entries(&self) -> &[Entry] {
         &self.entries
     }
@@ -169,6 +179,9 @@ impl SingleFile {
 impl Source for SingleFile {
     fn name(&self) -> &str {
         &self.name
+    }
+    fn limits(&self) -> Limits {
+        self.limits
     }
     fn entries(&self) -> &[Entry] {
         &self.entries
@@ -290,6 +303,9 @@ impl Source for ZipSource {
     fn name(&self) -> &str {
         &self.name
     }
+    fn limits(&self) -> Limits {
+        self.limits
+    }
     fn entries(&self) -> &[Entry] {
         &self.entries
     }
@@ -332,6 +348,7 @@ pub struct MemorySource {
     name: String,
     entries: Vec<Entry>,
     files: BTreeMap<String, Vec<u8>>,
+    limits: Limits,
 }
 
 impl MemorySource {
@@ -339,13 +356,23 @@ impl MemorySource {
         let files: BTreeMap<_, _> =
             files.into_iter().filter_map(|(path, bytes)| Some((clean_name(&path)?, bytes))).collect();
         let entries = files.iter().map(|(p, b)| Entry { path: p.clone(), bytes: b.len() as u64 }).collect();
-        Self { name: name.into(), entries, files }
+        Self { name: name.into(), entries, files, limits: Limits::default() }
+    }
+
+    /// The same files with other bounds, for tests with untrusted content.
+    #[must_use]
+    pub fn with_limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
     }
 }
 
 impl Source for MemorySource {
     fn name(&self) -> &str {
         &self.name
+    }
+    fn limits(&self) -> Limits {
+        self.limits
     }
     fn entries(&self) -> &[Entry] {
         &self.entries
