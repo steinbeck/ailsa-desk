@@ -190,7 +190,9 @@ impl<'a> Plan<'a> {
             return Axis::new(self.rows, Domain::Time, Unit::Points, 0.0, 1.0);
         }
         let carrier = m.acqu2s.positive("SFO1").or_else(|| m.acqu2s.positive("BF1"));
-        let width = m.acqu2s.positive("SW_h").or_else(|| Some(m.acqu2s.positive("SW")? * carrier?));
+        // The width in ppm is what the user set. The one in Hz is not kept up to date by some versions of TopSpin (often
+        // 2000 whatever was measured), as a comparison with the processed spectra of 3500 measurements showed.
+        let width = m.acqu2s.positive("SW").zip(carrier).map(|(ppm, mhz)| ppm * mhz).or(m.acqu2s.positive("SW_h"));
         let Some(width) = width.filter(|w| (1e-3..1e12).contains(w)) else {
             self.remarks
                 .push("the spectral width of the indirect dimension is unknown; its axis counts increments".to_owned());

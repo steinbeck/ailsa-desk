@@ -166,6 +166,30 @@ fn encoding_from_processing_if_the_measurement_does_not_say() {
 }
 
 #[test]
+fn leftovers_in_the_parameters_do_not_move_the_axes() {
+    // TopSpin does not always update SW_h of the indirect dimension; SW in ppm is right.
+    let acqu2s = with(ACQU2S, &[("SW_h", "2000"), ("SW", "200")]);
+    // Processed with the reference frequency of another spectrometer.
+    let procs = with(PROCS, &[("SF", "500.18"), ("OFFSET", "-200000")]);
+    let files = vec![
+        ("acqus", with(ACQUS, HSQC)),
+        ("acqu2s", acqu2s),
+        ("ser", ser(4, 8)),
+        ("pdata/1/procs", procs),
+        ("pdata/1/proc2s", PROC2S.into()),
+        ("pdata/1/2rr", ints(0..32)),
+    ];
+    let source = source(files);
+    let finds = spectro_io::scan(&source).finds;
+    let raw = spectro_io::read(&source, &finds[1]).unwrap();
+    assert_eq!(raw.axes[0].width_hz, Some(200.0 * 100.01));
+    let processed = spectro_io::read(&source, &finds[0]).unwrap();
+    assert!((processed.axes[1].first - 10.0).abs() < 1e-3, "{}", processed.axes[1].first);
+    assert_eq!(processed.axes[1].reference_mhz, Some(400.0));
+    assert!(processed.remarks[0].contains("OFFSET"));
+}
+
+#[test]
 fn a_leftover_list_is_no_non_uniform_sampling() {
     let files = |kind: &str| {
         let mut changes = HSQC.to_vec();

@@ -53,7 +53,8 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
     let number = find.part.strip_prefix("block ").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
     let spectrum =
         number.checked_sub(1).and_then(|n| spectra.get(n)).ok_or_else(|| no_spectrum(&find.path, &content))?;
-    Reader { source, path: &find.path, spectrum, remarks: Vec::new() }.read()
+    let decimal_comma = spectrum.block.has_decimal_comma();
+    Reader { source, path: &find.path, spectrum, decimal_comma, remarks: Vec::new() }.read()
 }
 
 /// Decides by the beginning of the file. Parameter files and audit trails of Bruker have the same syntax but no spectrum.
@@ -307,6 +308,7 @@ struct Reader<'a> {
     source: &'a dyn Source,
     path: &'a str,
     spectrum: &'a Spectrum<'a>,
+    decimal_comma: bool,
     remarks: Vec<String>,
 }
 
@@ -357,8 +359,7 @@ impl<'a> Reader<'a> {
     }
 
     fn decode(&mut self, record: &str) -> Result<Table> {
-        let table = table::ordinates(record, self.limit(), self.block().has_decimal_comma())
-            .map_err(|TooMany| self.too_large())?;
+        let table = table::ordinates(record, self.limit(), self.decimal_comma).map_err(|TooMany| self.too_large())?;
         if table.values.is_empty() {
             return Err(Error::new(ErrorKind::Truncated, self.path, "the data table is empty"));
         }
@@ -578,9 +579,8 @@ impl<'a> Reader<'a> {
     #[allow(clippy::cast_precision_loss)]
     fn points_of(&mut self, label: &str) -> Result<Dataset> {
         let block = self.block();
-        let (points, incomplete) =
-            table::points(block.raw(label).unwrap_or(""), self.limit(), block.has_decimal_comma())
-                .map_err(|TooMany| self.too_large())?;
+        let (points, incomplete) = table::points(block.raw(label).unwrap_or(""), self.limit(), self.decimal_comma)
+            .map_err(|TooMany| self.too_large())?;
         if points.is_empty() {
             return Err(Error::new(ErrorKind::Truncated, self.path, "the data table is empty"));
         }
@@ -845,7 +845,9 @@ impl<'a> Reader<'a> {
     ) -> Result<Axis> {
         let block = self.block();
         let encoding = self.encoding();
-        let width = block.nth_number("$SWH", 1).filter(|w| *w > 0.0);
+        // The width in Hz is not reliable, see the reader for Bruker folders.
+        let by_ppm = block.nth_number("$SW", 1).zip(carrier).map(|(ppm, mhz)| ppm * mhz);
+        let width = by_ppm.or_else(|| block.nth_number("$SWH", 1)).filter(|w| *w > 0.0);
         let single = matches!(encoding, None | Some(Encoding2D::Qf));
         let step = width.map_or(grid.step, |w| if single { 1.0 / w } else { 0.5 / w });
         if !step.is_finite() || step <= 0.0 {
