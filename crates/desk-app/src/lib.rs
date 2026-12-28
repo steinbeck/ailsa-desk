@@ -2,6 +2,7 @@
 
 pub mod ai;
 pub mod app;
+pub mod bonds;
 pub mod candidates;
 pub mod checks;
 pub mod chem;

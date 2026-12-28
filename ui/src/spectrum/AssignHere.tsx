@@ -104,11 +104,19 @@ function OneSignal({ ask, nucleus }: { ask: Ask; nucleus: string | null }) {
   const list = useMemo(() => candidatesAt(atoms, nucleus, ask.at[0] ?? 0), [atoms, nucleus, ask.at]);
   if (!signal) return null;
   const now = signal.type === "range" ? signal.atoms : atoms.filter(a => a.peak === signal.id).map(a => a.id);
-  // An integral may hold the protons of several atoms; a line belongs to one.
+  // An integral may hold the protons of several atoms. A line mostly belongs to one, so a click moves it; that it belongs to
+  // one more is said with a button of its own.
   const several = signal.type === "range";
+  const together = atoms.filter(a => now.includes(a.id));
+  const lonely = together.length > 1 && together.every(a => a.equivalent === null);
   return (
     <>
       {several ? <p className="small soft">{t("assign.several")}</p> : null}
+      {lonely && !several ? (
+        <p className="small soft assign-text">
+          {t("assign.sameLine", { list: together.map(a => a.label).join(", ") })}
+        </p>
+      ) : null}
       <ul className="assign-list">
         {list.slice(0, 8).map(({ atom, by }) => (
           <AtomChoice
@@ -124,6 +132,9 @@ function OneSignal({ ask, nucleus }: { ask: Ask; nucleus: string | null }) {
                   : [atom.id];
               void assign(signal.id, next, !several);
             }}
+            {...(!several && now.length > 0 && !now.includes(atom.id)
+              ? { onAlso: () => void assign(signal.id, [...now, atom.id], false) }
+              : {})}
           />
         ))}
       </ul>
@@ -136,12 +147,16 @@ function AtomChoice({
   by,
   isChosen,
   onChoose,
+  onAlso,
 }: {
   atom: Atom;
   by: number | null;
   isChosen: boolean;
   onChoose: () => void;
+  /** Takes this atom in addition to the present ones. */
+  onAlso?: () => void;
 }) {
+  const t = useT();
   return (
     <li onPointerEnter={() => hover(atom.id)} onPointerLeave={() => hover(null)}>
       <Button look="quiet" className="assign-atom" aria-pressed={isChosen} onPress={onChoose}>
@@ -151,6 +166,18 @@ function AtomChoice({
         <span className="soft small">{atom.label}</span>
         <span className="small assign-distance">{by === null ? "" : tr("assign.away", { by: ppm(by) })}</span>
       </Button>
+      {onAlso ? (
+        <Button
+          look="quiet"
+          small
+          className="assign-also"
+          aria-label={t("assign.alsoLong", { label: atom.label })}
+          hint={t("assign.alsoLong", { label: atom.label })}
+          onPress={onAlso}
+        >
+          {t("assign.also")}
+        </Button>
+      ) : null}
     </li>
   );
 }

@@ -34,6 +34,7 @@ pub fn atom(element: &str, label: &str, shift: Option<f64>, hydrogens: &[u8], hy
         hybrid: hybrid.to_vec(),
         charge: 0,
         valence: None,
+        or_valences: Vec::new(),
         class: None,
     }
 }
@@ -180,14 +181,12 @@ impl Engine for Naive {
             .zip(&task.assignment.hydrogens)
             .zip(&pi)
             .map(|((a, h), pi)| {
-                let valence = if a.element == "C" {
-                    4
-                } else if a.element == "N" {
-                    3
-                } else {
-                    2
+                let usual = match a.element.as_str() {
+                    "C" => 4,
+                    "N" | "P" => 3,
+                    _ => 2,
                 };
-                valence - h - pi
+                a.valence.unwrap_or(usual) - h - pi
             })
             .collect();
         let n = room.len();

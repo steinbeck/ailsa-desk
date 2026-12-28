@@ -6,6 +6,7 @@ import { type ReactNode, useMemo } from "react";
 import { create } from "zustand";
 import { toggleSide } from "../around/layout";
 import { openSpectra } from "../core/actions";
+import { leftOut, openBonds, others, settleBonds, unsaidBonds, usualBonds } from "../core/bonds";
 import { run } from "../core/client";
 import { balance, mayCarry, ON_HETERO, parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
@@ -66,14 +67,13 @@ function carbonyls(c: Case): { atom: Atom; oxygen: Atom }[] {
 }
 
 function* questions(c: Case): Generator<Question> {
-  if (c.spectra.length === 0) {
-    if (c.atoms.length === 0) {
-      yield {
-        key: "spectra",
-        text: tr("guide.spectra"),
-        actions: [{ label: tr("start.openFolder"), primary: true, act: openSpectra }],
-      };
-    }
+  // Whoever enters atoms by hand is asked about them all the same.
+  if (c.spectra.length === 0 && c.atoms.length === 0) {
+    yield {
+      key: "spectra",
+      text: tr("guide.spectra"),
+      actions: [{ label: tr("start.openFolder"), primary: true, act: openSpectra }],
+    };
     return;
   }
   const formula = c.sample?.formula ? parseFormula(c.sample.formula) : null;
@@ -219,6 +219,26 @@ function* questions(c: Case): Generator<Question> {
             window.setTimeout(() => document.querySelector<HTMLElement>(".atom-main")?.focus(), 60);
           },
         },
+      ],
+    };
+  }
+  // Sulfur with two bonds excludes every sulfone for good. Nobody would notice, so it is asked before anything is searched.
+  for (const { element, atoms } of c.atoms.length > 0 ? unsaidBonds(c.atoms, formula) : []) {
+    yield {
+      key: `bonds ${element} ${atoms.length}`,
+      text: tr("guide.bonds", {
+        list: atoms.map(a => a.label).join(", "),
+        n: usualBonds(element) ?? 0,
+        what: leftOut(element),
+      }),
+      why: tr("guide.bondsWhy"),
+      actions: [
+        {
+          label: tr("guide.bondsDo", { what: others(element) }),
+          primary: true,
+          act: () => attempt(openBonds(atoms, formula, tr("guide.bondsReason"))),
+        },
+        { label: tr("guide.bondsKnown"), act: () => attempt(settleBonds(atoms)) },
       ],
     };
   }

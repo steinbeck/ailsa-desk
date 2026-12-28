@@ -58,6 +58,7 @@ fn read(text: &str) -> Vec<Known> {
                 hybrid: numbers(fields[4]),
                 hydrogens: numbers(fields[5]),
                 shift: maybe(6).map(f64::from),
+                or_valences: Vec::new(),
                 class: maybe(7).map(u32::from),
             }),
             "hydrogens" => p.hydrogens = Some(fields[1].parse().unwrap()),

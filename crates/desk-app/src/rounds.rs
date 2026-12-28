@@ -204,8 +204,11 @@ fn kind_of(a: &Atom) -> Text {
     if a.charge != 0 {
         words.push_str(&format!(", {:+}", a.charge));
     }
-    match a.valence {
-        Some(v) => text!("{}, {} bonds", "{}, {} Bindungen"; words, v),
+    match &a.valence {
+        Some(v) => {
+            let v = desk_core::exec::bonds_named(&v.allowed);
+            Text::new(format!("{words}, {} bonds", v.en), format!("{words}, {} Bindungen", v.de))
+        }
         None => Text::same(words),
     }
 }

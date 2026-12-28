@@ -8,7 +8,7 @@ use crate::candidates::{Candidate, CandidateList};
 use crate::search::StoredCandidates;
 use case_engine::graph::Structure;
 use case_engine::insight::{compare, next_evidence, support};
-use case_engine::problem::LinkKind as Kind;
+use case_engine::problem::{LinkKind as Kind, Statement};
 use desk_core::model::{
     Atom, Conclusion, EngineRun, Id, Link, LinkStatus, Origin, Peak, PeakRole, SearchOutcome, Spectrum, SpectrumKind,
 };
@@ -57,6 +57,8 @@ pub enum CheckKind {
     Ambiguous,
     Unsupported,
     Assumed,
+    /// Atoms taken with their usual number of bonds although another one is common and possible, and nobody said so.
+    BondsAssumed,
     NotSeen,
     FormulaUnsupported,
     SingleIsNoProof,
@@ -96,7 +98,7 @@ fn listed(names: &[String], and: &str, more: &str) -> String {
     }
 }
 
-fn both(names: &[String]) -> (String, String) {
+pub(crate) fn both(names: &[String]) -> (String, String) {
     (listed(names, "and", "more"), listed(names, "und", "weitere"))
 }
 
@@ -139,6 +141,9 @@ pub fn of(state: &State, result: &Result<'_>) -> Vec<Check> {
     let mut list = Vec::new();
     basis(&view, &mut list);
     completeness(&view, &mut list);
+    if !result.stored.by_hand {
+        bonds_assumed(&view, &mut list);
+    }
     fit(&view, &mut list);
     separation(&view, &mut list);
     // What follows compares the entries with the structures, atom by atom.
@@ -269,6 +274,38 @@ fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
                 "Halte zuerst schwache Korrelationen zurück; oft sind es Kopplungen über vier Bindungen."
             )),
             vec![],
+        ));
+    }
+}
+
+/// Sulfur with two bonds excludes every sulfone, and no spectrum used here would object.
+fn bonds_assumed(view: &View<'_>, list: &mut Vec<Check>) {
+    for statement in view.posed.problem.statements() {
+        let Statement::Valence { element } = statement else { continue };
+        let atoms = view.posed.atoms.iter().zip(&view.posed.problem.atoms);
+        let unsaid: Vec<&Atom> = atoms
+            .filter(|(_, spec)| spec.element == element && spec.charge == 0 && spec.or_valences.is_empty())
+            .filter_map(|(id, _)| view.state.get::<Atom>(id))
+            .filter(|a| a.valence.is_none())
+            .collect();
+        if unsaid.is_empty() {
+            continue;
+        }
+        let (en, de) = both(&unsaid.iter().map(|a| a.label.clone()).collect::<Vec<_>>());
+        let (what, usual) = (crate::bonds::left_out(&element), crate::bonds::usual(&element));
+        let (was, wurde) = if unsaid.len() == 1 { ("was", "wurde") } else { ("were", "wurden") };
+        list.push(check(
+            CheckKind::BondsAssumed,
+            Weight::Caution,
+            Text::new(
+                format!("{en} {was} taken with {usual} bonds: {}. The formula would allow it, and nobody has said that it is not so.", what.en),
+                format!("{de} {wurde} mit {usual} Bindungen angenommen: {}. Die Summenformel ließe es zu, und niemand hat gesagt, dass es nicht so ist.", what.de),
+            ),
+            Some(text!(
+                "Allow the other numbers of bonds as well, or enter that you know it.",
+                "Lass auch die anderen Bindungszahlen zu oder trag ein, dass Du es weißt."
+            )),
+            unsaid.iter().map(|a| a.id.clone()).collect(),
         ));
     }
 }

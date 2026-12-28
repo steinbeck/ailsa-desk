@@ -189,9 +189,14 @@ pub(crate) fn explore(
     let combinations = if abilities.assigns_atoms {
         problem.combinations(limits.combinations)
     } else {
-        // Such an engine sees the formula only, which is the same for every combination.
-        let open = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
-        Combinations { list: vec![Combination { assignment: open, choices: Vec::new() }], ..Combinations::default() }
+        // Such an engine sees the formula only, which is the same for every combination with the same numbers of bonds.
+        let (readings, all) = problem.readings();
+        let list = readings.into_iter().map(|r| Combination {
+            assignment: Assignment { hydrogens: Vec::new(), hybrid: Vec::new() },
+            choices: r.choices,
+            valences: r.valences,
+        });
+        Combinations { list: list.collect(), more: !all, ..Combinations::default() }
     };
     let ended = |outcome, message: String| SearchResult {
         skipped: combinations.skipped,
@@ -201,8 +206,9 @@ pub(crate) fn explore(
     };
     // What the engine cannot work on at all is said first: an unknown element also has no combination.
     let none = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
-    let first = combinations.list.first().map_or(&none, |c| &c.assignment);
-    if let Err(why) = engine.input(problem, first, limits.solutions) {
+    let first = combinations.list.first();
+    let settled = first.map_or(std::borrow::Cow::Borrowed(problem), |c| problem.with_valences(&c.valences));
+    if let Err(why) = engine.input(&settled, first.map_or(&none, |c| &c.assignment), limits.solutions) {
         return ended(Outcome::Refused, why);
     }
     if combinations.list.is_empty() {
@@ -229,6 +235,8 @@ pub(crate) fn explore(
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(combination) = combinations.list.get(i) else { return };
+                    // From here on the numbers of bonds are no question any more.
+                    let problem = &problem.with_valences(&combination.valences);
                     let job = Job { engine, problem, combination, deadline, limits, cancel };
                     let result = job.run(&folder.join(format!("{:03}", i + 1)), &counters[i], &found);
                     if first_only && result.kept > 0 {

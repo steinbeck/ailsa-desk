@@ -1,6 +1,6 @@
 //! Atoms of the molecule.
 
-use super::{Context, Done, Refusal, Result, find, labels, remove_with_dependants};
+use super::{Context, Done, Refusal, Result, bonds, find, labels, remove_with_dependants};
 use crate::model::{Atom, Choice, Hybrid, Id, Kind, Link, Peak};
 use crate::state::Transaction;
 use crate::text;
@@ -159,11 +159,11 @@ pub fn set(
     hydrogens: &Option<Vec<u8>>,
     hybrid: &Option<Vec<Hybrid>>,
     charge: Option<i8>,
-    valence: Option<u8>,
+    valence: &Option<Vec<u8>>,
     proton_shifts: &Option<Vec<f64>>,
 ) -> Result {
     let first = find::<Atom>(tx, id)?;
-    let mut said: Vec<String> = Vec::new();
+    let mut said: Vec<Text> = Vec::new();
     // Equivalent atoms share everything measured, so a change applies to all of them.
     let group: Vec<Atom> = match &first.equivalent {
         Some(name) => tx.all::<Atom>().into_iter().filter(|a| a.equivalent.as_ref() == Some(name)).cloned().collect(),
@@ -174,12 +174,12 @@ pub fn set(
         if let Some(shift) = shift {
             check_shift(shift)?;
             atom.shift = Some(shift);
-            said.push(format!("{shift:.2} ppm"));
+            said.push(Text::same(format!("{shift:.2} ppm")));
         }
         if let Some(list) = hydrogens {
             check_hydrogens(&atom.element, list)?;
             atom.hydrogens = Choice { allowed: sorted(list), basis: basis(cx), origin: cx.origin() };
-            said.push(hydrogens_name(&atom.element, &atom.hydrogens.allowed));
+            said.push(Text::same(hydrogens_name(&atom.element, &atom.hydrogens.allowed)));
             if atom.hydrogens.allowed == [0] {
                 atom.proton_shifts.clear();
             }
@@ -192,7 +192,7 @@ pub fn set(
                 )));
             }
             atom.hybrid = Choice { allowed: sorted(list), basis: basis(cx), origin: cx.origin() };
-            said.push(atom.hybrid.allowed.iter().map(|h| hybrid_name(*h)).collect::<Vec<_>>().join("/"));
+            said.push(Text::same(atom.hybrid.allowed.iter().map(|h| hybrid_name(*h)).collect::<Vec<_>>().join("/")));
         }
         if let Some(charge) = charge {
             if !(-1..=2).contains(&charge) {
@@ -202,38 +202,56 @@ pub fn set(
                 )));
             }
             atom.charge = charge;
-            said.push(format!("{charge:+}"));
-        }
-        if let Some(v) = valence {
-            let usual = formula::valence(&atom.element).unwrap_or(0);
-            let special: &[u8] = match atom.element.as_str() {
-                "S" => &[4, 6],
-                "N" | "P" => &[5],
-                _ => &[],
-            };
-            atom.valence = if i32::from(v) == usual {
-                None
-            } else if special.contains(&v) {
-                Some(v)
+            said.push(if charge == 0 {
+                text!("no charge", "keine Ladung")
             } else {
-                return Err(Refusal::invalid(
-                    text!("{} cannot have {} bonds.", "{} kann keine {} Bindungen haben."; atom.element, v),
-                ));
-            };
-            said.push(format!("{}({v})", atom.element));
+                text!("charge {}", "Ladung {}"; format!("{charge:+}"))
+            });
         }
+        if let Some(list) = valence {
+            bonds::set(&mut atom, cx, list, hybrid.is_some())?;
+            let list = bonds::named(list);
+            said.push(Text::new(format!("{} bonds", list.en), format!("{} Bindungen", list.de)));
+        }
+        bonds::check(&atom)?;
         if let Some(list) = proton_shifts {
             for s in list {
                 check_shift(*s)?;
             }
             atom.proton_shifts.clone_from(list);
-            said.push(format!("H {}", list.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(", ")));
+            said.push(Text::same(format!(
+                "H {}",
+                list.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(", ")
+            )));
         }
         atom.origin = cx.origin();
         tx.put(atom);
     }
-    let said = said.join(", ");
-    Ok(Done::new(text!("Set {} to {}", "{} gesetzt: {}"; first.label, said)))
+    let list = |side: fn(&Text) -> &String| said.iter().map(|t| side(t).as_str()).collect::<Vec<_>>().join(", ");
+    Ok(Done::new(Text::new(
+        format!("Set {} to {}", first.label, list(|t| &t.en)),
+        format!("{} gesetzt: {}", first.label, list(|t| &t.de)),
+    )))
+}
+
+/// True for an atom about which nothing is known but its element: it could be the equivalent of `picked`.
+fn is_blank(tx: &Transaction<'_>, atom: &Atom, picked: &Atom) -> bool {
+    atom.id != picked.id
+        && atom.element == picked.element
+        && (atom.shift, &atom.peak, &atom.equivalent) == (None, &None, &None)
+        && atom.proton_shifts.is_empty()
+        && !atom.named
+        && ![&atom.origin, &atom.hydrogens.origin, &atom.hybrid.origin].iter().any(|o| o.is_decision())
+        && picked.hydrogens.allowed.iter().all(|h| atom.hydrogens.allowed.contains(h))
+        && picked.hybrid.allowed.iter().all(|h| atom.hybrid.allowed.contains(h))
+        && !super::is_mentioned(tx, &atom.id)
+}
+
+/// `C7'`, `C7''`: the next one nobody has.
+fn free_name(tx: &Transaction<'_>, group: &[Atom], name: &str, from: usize) -> String {
+    let taken =
+        |label: &String| tx.all::<Atom>().iter().any(|a| a.label == *label) || group.iter().any(|a| a.label == *label);
+    (from..).map(|n| format!("{name}{}", "'".repeat(n))).find(|l| !taken(l)).unwrap_or_default()
 }
 
 pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, count: u8) -> Result {
@@ -251,8 +269,18 @@ pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, coun
         .filter(|a| a.id == picked.id || a.equivalent.as_deref() == Some(name.as_str()))
         .cloned()
         .collect();
-    let have = group.len();
     let want = usize::from(count);
+    // An atom of the formula without a signal of its own is most likely one of these; a copy would be one atom too many.
+    let blank: Vec<Atom> = tx.all::<Atom>().into_iter().filter(|a| is_blank(tx, a, &picked)).cloned().collect();
+    let mut taken = Vec::new();
+    for spare in blank.into_iter().take(want.saturating_sub(group.len())) {
+        let label = free_name(tx, &group, &name, 1);
+        taken.push(spare.label);
+        group.push(Atom { id: spare.id, label, named: false, origin: cx.origin(), ..picked.clone() });
+    }
+    // The atom somebody chose stays when some have to go.
+    group.sort_by_key(|a| a.id != picked.id);
+    let have = group.len();
     let mut created = Vec::new();
     if want > have {
         if tx.all::<Atom>().len() + want - have > MOST_ATOMS {
@@ -263,7 +291,8 @@ pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, coun
         for n in have..want {
             let mut copy = picked.clone();
             copy.id = tx.new_id(Kind::Atom);
-            copy.label = format!("{name}{}", "'".repeat(n));
+            copy.label = free_name(tx, &group, &name, n);
+            copy.named = false;
             copy.origin = cx.origin();
             created.push(copy.id.clone());
             group.push(copy);
@@ -299,10 +328,13 @@ pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, coun
         let base = tx.base();
         remove_with_dependants(tx, base, &surplus);
     }
-    Ok(Done::with(
-        text!("{} stands for {} equivalent atoms", "{} steht für {} gleichwertige Atome"; name, count),
-        created,
-    ))
+    let mut text = text!("{} stands for {} equivalent atoms", "{} steht für {} gleichwertige Atome"; name, count);
+    if !taken.is_empty() {
+        let names = super::list(&taken);
+        text.en.push_str(&format!("; {} without a signal of its own became part of them", names.en));
+        text.de.push_str(&format!("; {} ohne eigenes Signal gehört jetzt dazu", names.de));
+    }
+    Ok(Done::with(text, created))
 }
 
 /// Order of the atoms in lists and engine files: carbons by falling shift, then the other elements.

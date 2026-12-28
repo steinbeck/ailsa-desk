@@ -139,7 +139,8 @@ fn part_of(statement: &Statement) -> Part {
         Statement::Equivalent { .. } => Part::Symmetry,
         Statement::Extra => Part::Extra,
         Statement::Hydrogens { .. } => Part::Hydrogens,
-        Statement::Hybridisation { .. } => Part::Hybridisation,
+        // Double bonds and bonds are counted together: what an engine knows about one it knows about the other.
+        Statement::Hybridisation { .. } | Statement::Valence { .. } => Part::Hybridisation,
     }
 }
 

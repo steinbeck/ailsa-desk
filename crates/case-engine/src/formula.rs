@@ -24,12 +24,85 @@ pub fn valence(element: &str) -> Option<i32> {
     ELEMENTS.iter().find(|e| e.0 == element).map(|e| e.1)
 }
 
+/// Numbers of bonds that are common beside the usual one: 4 in a sulfoxide, 6 in a sulfone, 5 for nitrogen in a nitro group or
+/// an N-oxide written without charges, 5 for phosphorus in phosphates and phosphine oxides.
+pub fn other_valences(element: &str) -> &'static [u8] {
+    match element {
+        "S" => &[4, 6],
+        "N" | "P" => &[5],
+        _ => &[],
+    }
+}
+
+/// Hybridisation (1 for sp, 2 for sp2, 3 for sp3) in the groups [`other_valences`] stands for: one double bond in a sulfoxide,
+/// two in a sulfone, one or two at the nitrogen of an N-oxide, one at P=O. Empty for the usual number of bonds.
+pub fn hybrid_with(element: &str, valence: u8) -> &'static [u8] {
+    match (element, valence) {
+        ("S", 4) | ("P", 5) => &[2],
+        ("S", 6) => &[1],
+        ("N", 5) => &[1, 2],
+        _ => &[],
+    }
+}
+
+/// The elements the double bonds of an unusual number of bonds lead to, and how many there are at least: S=O and S=N in
+/// sulfoxides, sulfones and sulfoximines, N=O in nitro groups and N-oxides, P=O and its relatives. Ylides are written with
+/// charges. Each list begins with the one before it.
+pub fn group(element: &str, valence: u8) -> Option<(&'static [&'static str], u8)> {
+    match (element, valence) {
+        ("S", 4) => Some((&["O", "N"], 1)),
+        ("S", 6) => Some((&["O", "N"], 2)),
+        ("N", 5) => Some((&["O"], 1)),
+        ("P", 5) => Some((&["O", "N", "S"], 1)),
+        _ => None,
+    }
+}
+
 pub fn monoisotopic_mass(element: &str) -> Option<f64> {
     ELEMENTS.iter().find(|e| e.0 == element).map(|e| e.2)
 }
 
 pub fn is_known_element(element: &str) -> bool {
     valence(element).is_some()
+}
+
+/// Takes the charge off the end of a formula: `C5H14NO+`, `[C5H14NO]+`, `C5H14NO⁺`, `C4H4O4-2`, `C4H4O4^2-`, `C4H4O4 2-`. In
+/// `C5H9N2+` the 2 belongs to the nitrogen. Without a sign at the end there is nothing to take off.
+pub fn split_charge(text: &str) -> (String, Option<i8>) {
+    let plain: String = text
+        .trim()
+        .chars()
+        .map(|c| match c {
+            '⁺' | '＋' => '+',
+            '⁻' | '−' | '–' => '-',
+            _ => c,
+        })
+        .collect();
+    let sign = |c: char| match c {
+        '+' => Some(1),
+        '-' => Some(-1),
+        _ => None,
+    };
+    let superscript = |c: char| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|s| s == c).and_then(|n| i8::try_from(n).ok());
+    let small = |c: char| c.to_digit(10).and_then(|n| i8::try_from(n).ok());
+    let end = |rest: &str| rest.trim().trim_start_matches('[').trim_end_matches(']').trim().to_owned();
+    let Some((at, last)) = plain.char_indices().last() else { return (plain, None) };
+    // The number behind the sign: C4H4O4-2, C4H4O4⁻²
+    if let Some(n) = small(last).or_else(|| superscript(last))
+        && let Some((before, s)) = plain[..at].char_indices().last()
+        && let Some(s) = sign(s)
+    {
+        return (end(&plain[..before]), Some(s * n));
+    }
+    let Some(s) = sign(last) else { return (plain, None) };
+    let rest = &plain[..at];
+    let Some((before, c)) = rest.char_indices().last() else { return (plain, None) };
+    // The number in front of it, if it cannot belong to an element: C4H4O4²⁻, C4H4O4^2-, C4H4O4 2-
+    let apart = rest[..before].chars().last().is_some_and(|c| c == '^' || c == ']' || c.is_whitespace());
+    match superscript(c).or_else(|| small(c).filter(|_| apart)) {
+        Some(n) => (end(rest[..before].trim_end_matches('^')), Some(s * n)),
+        None => (end(rest), Some(s)),
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +214,26 @@ mod tests {
         assert_eq!(Formula::parse("ClH").unwrap().to_string(), "ClH");
         for bad in ["", "c6h6", "C0", "C10H14O2+", "Xx2", "12"] {
             assert!(Formula::parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn takes_the_charge_off() {
+        for (text, formula, charge) in [
+            ("C10H14O2", "C10H14O2", None),
+            ("C5H9N2+", "C5H9N2", Some(1)),
+            (" C5H14NO⁺ ", "C5H14NO", Some(1)),
+            ("[C5H14NO]+", "C5H14NO", Some(1)),
+            ("C7H5O2−", "C7H5O2", Some(-1)),
+            ("C4H4O4-2", "C4H4O4", Some(-2)),
+            ("C4H4O4²⁻", "C4H4O4", Some(-2)),
+            ("C4H4O4^2-", "C4H4O4", Some(-2)),
+            ("C4H4O4 2-", "C4H4O4", Some(-2)),
+            ("[C10H24N2]2+", "C10H24N2", Some(2)),
+            ("", "", None),
+            ("+", "+", None),
+        ] {
+            assert_eq!(split_charge(text), (formula.to_owned(), charge), "{text}");
         }
     }
 

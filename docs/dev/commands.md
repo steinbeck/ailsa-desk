@@ -30,7 +30,7 @@ Undo: yes. AI: no. Reason: no.
 
 ### sample.set
 
-Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass. Fields left out stay as they are.
+Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass. For a salt give the formula of the ion alone, with its charge: `C5H14NO+` for choline. Fields left out stay as they are.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -290,7 +290,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### atoms.set
 
-Changes an atom. Fields left out stay as they are; more than one value leaves a question open. `valence` is only needed for sulfur with 4 or 6 bonds and nitrogen or phosphorus with 5; the usual value returns to normal.
+Changes an atom. Fields left out stay as they are; more than one value leaves a question open, and every combination is searched. `valence` is the number of bonds, where more than one is common: 2, 4 (sulfoxide) or 6 (sulfone, sulfonamide) for sulfur, 3 or 5 (nitro group, N-oxide; both written with N=O and without charges) for nitrogen, 3 or 5 (phosphate, phosphine oxide) for phosphorus. If nobody says anything, the usual number is assumed. `hybrid` speaks about the usual number; with 4, 5 or 6 bonds the double bonds follow from the group. `charge` is that of this atom; those of all atoms must add up to the charge of the substance. A nitrogen with a charge of +1 has four bonds, an oxygen with -1 has one.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -301,12 +301,12 @@ Undo: yes. AI: yes. Reason: yes.
 | `hydrogens` | list of integer, *optional* |
 | `hybrid` | list of [Hybrid](#hybrid), *optional* |
 | `charge` | integer, *optional* |
-| `valence` | integer, *optional* |
+| `valence` | list of integer, *optional* |
 | `proton_shifts` | list of number, *optional* |
 
 ### atoms.set_equivalents
 
-Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Copies are created or removed accordingly, with the links they share.
+Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Atoms of the same element about which nothing is known yet are taken for it first, then copies are created. With a smaller number the surplus is removed. All of them share the links.
 
 Undo: yes. AI: yes. Reason: yes.
 

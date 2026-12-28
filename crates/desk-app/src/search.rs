@@ -79,6 +79,7 @@ fn reason(v: &Violation) -> String {
         Violation::Atoms => "atoms".into(),
         Violation::Ring { size } => format!("ring:{size}"),
         Violation::Symmetry { class } => format!("equivalent:{class}"),
+        Violation::Valence { element } => format!("valence:{element}"),
     }
 }
 

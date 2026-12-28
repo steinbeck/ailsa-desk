@@ -14,6 +14,20 @@ use ts_rs::TS;
 /// A stretch in each dimension, slowest first, in axis units: 1D `[[200, 160]]`, HMBC `[[13C from, to], [1H from, to]]`.
 pub type Region = Vec<[f64; 2]>;
 
+/// `5` as well as `[3, 5]`.
+fn one_or_more<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Vec<u8>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        One(u8),
+        More(Vec<u8>),
+    }
+    Ok(Option::<Either>::deserialize(from)?.map(|either| match either {
+        Either::One(n) => vec![n],
+        Either::More(list) => list,
+    }))
+}
+
 macro_rules! commands {
     ($( $(#[doc = $doc:literal])+ $name:literal $variant:ident $args:tt $flags:tt ),+ $(,)?) => {
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
@@ -56,7 +70,8 @@ pub struct Spec {
 commands! {
     /// Sets the title or the remarks of the project.
     "project.set" ProjectSet { title: Option<String>, remarks: Option<String> } [human],
-    /// Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass.
+    /// Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass. For a salt give the
+    /// formula of the ion alone, with its charge: `C5H14NO+` for choline.
     /// Fields left out stay as they are.
     "sample.set" SampleSet {
         formula: Option<String>, charge: Option<i8>, solvent: Option<String>, exact_mass: Option<ExactMass>
@@ -120,14 +135,20 @@ commands! {
         element: String, shift: Option<f64>, hydrogens: Vec<u8>, hybrid: Vec<Hybrid>, proton_shifts: Vec<f64>,
         peak: Option<Id>
     } [decision],
-    /// Changes an atom. Fields left out stay as they are; more than one value leaves a question open. `valence` is only
-    /// needed for sulfur with 4 or 6 bonds and nitrogen or phosphorus with 5; the usual value returns to normal.
+    /// Changes an atom. Fields left out stay as they are; more than one value leaves a question open, and every
+    /// combination is searched.
+    /// `valence` is the number of bonds, where more than one is common: 2, 4 (sulfoxide) or 6 (sulfone, sulfonamide) for
+    /// sulfur, 3 or 5 (nitro group, N-oxide; both written with N=O and without charges) for nitrogen, 3 or 5 (phosphate,
+    /// phosphine oxide) for phosphorus. If nobody says anything, the usual number is assumed. `hybrid` speaks about the usual
+    /// number; with 4, 5 or 6 bonds the double bonds follow from the group. `charge` is that of this atom; those of all atoms
+    /// must add up to the charge of the substance. A nitrogen with a charge of +1 has four bonds, an oxygen with -1 has one.
     "atoms.set" AtomsSet {
         atom: Id, shift: Option<f64>, hydrogens: Option<Vec<u8>>, hybrid: Option<Vec<Hybrid>>, charge: Option<i8>,
-        valence: Option<u8>, proton_shifts: Option<Vec<f64>>
+        #[serde(default, deserialize_with = "one_or_more")] valence: Option<Vec<u8>>, proton_shifts: Option<Vec<f64>>
     } [decision],
     /// Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring).
-    /// Copies are created or removed accordingly, with the links they share.
+    /// Atoms of the same element about which nothing is known yet are taken for it first, then copies are created. With a
+    /// smaller number the surplus is removed. All of them share the links.
     "atoms.set_equivalents" AtomsSetEquivalents { atom: Id, count: u8 } [decision],
     /// Gives an atom another name, such as its position number in the literature (`C-4a`). Changes nothing else.
     "atoms.name" AtomsName { atom: Id, label: String } [step],

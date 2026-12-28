@@ -2,8 +2,9 @@
 //!
 //! Atoms are addressed by their position in [`Problem::atoms`]; engines that number from 1 add one.
 
-use crate::formula::valence;
+use crate::formula::{group, hybrid_with, other_valences, valence};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Problem {
@@ -40,6 +41,10 @@ pub struct AtomSpec {
     /// Deviating valence: 4 or 6 for sulfur, 5 for nitrogen and phosphorus.
     #[serde(default)]
     pub valence: Option<u8>,
+    /// Further numbers of bonds that are possible. Then `valence` is one of several answers, and `hydrogens` and `hybrid` speak
+    /// about the usual number only: with 4, 5 or 6 bonds the atom belongs to a group whose double bonds are known.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub or_valences: Vec<u8>,
     /// Atoms with the same number are equivalent by symmetry: they make the same choice among their alternatives and take
     /// each other's place in every structure.
     pub class: Option<u32>,
@@ -180,9 +185,14 @@ pub enum Statement {
     Hybridisation {
         atom: usize,
     },
+    /// The number of bonds of the atoms of an element, where another one is common and would be possible.
+    Valence {
+        element: String,
+    },
 }
 
-/// The id of a link, bond, rule or fragment; `ring:4`, `bredt`, `equivalent:1`, `extra`, `hydrogens:3`, `hybridisation:3` (atoms from 0).
+/// The id of a link, bond, rule or fragment; `ring:4`, `bredt`, `equivalent:1`, `extra`, `hydrogens:3`, `hybridisation:3` (atoms from 0),
+/// `valence:S`.
 impl std::fmt::Display for Statement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -193,6 +203,7 @@ impl std::fmt::Display for Statement {
             Self::Extra => f.write_str("extra"),
             Self::Hydrogens { atom } => write!(f, "hydrogens:{atom}"),
             Self::Hybridisation { atom } => write!(f, "hybridisation:{atom}"),
+            Self::Valence { element } => write!(f, "valence:{element}"),
         }
     }
 }
@@ -216,9 +227,39 @@ pub struct Combinations {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Combination {
     pub assignment: Assignment,
-    /// Only the answers to questions that were open: `C5: CH2`.
+    /// Only the answers to questions that were open: `C5: CH2`, `S1: 6 bonds`.
+    pub choices: Vec<String>,
+    /// The number of bonds chosen for each atom, as in [`AtomSpec::valence`]. Empty if none was open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub valences: Vec<Option<u8>>,
+}
+
+impl AtomSpec {
+    /// The number of bonds as [`AtomSpec::valence`] states it: `None` for the usual one.
+    fn stated(&self, bonds: u8) -> Option<u8> {
+        other_valences(&self.element).contains(&bonds).then_some(bonds)
+    }
+
+    /// Allows every common number of bonds. What the double bonds of a group said about the atom is given up with it.
+    fn open_valence(&mut self) {
+        if self.valence.take().is_some() {
+            self.hybrid = vec![2, 3];
+        }
+        self.or_valences = other_valences(&self.element).to_vec();
+    }
+}
+
+/// One answer to the open numbers of bonds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reading {
+    /// For every atom, or empty if there was no question.
+    pub valences: Vec<Option<u8>>,
+    /// `S1: S(VI)`
     pub choices: Vec<String>,
 }
+
+/// More answers than this to the open numbers of bonds are not looked at.
+const MOST_READINGS: usize = 1024;
 
 /// Bonds an atom has left for other atoms after hydrogens and double bonds, or `None` if impossible.
 ///
@@ -248,6 +289,8 @@ impl Problem {
         }
         list.extend(self.forbidden_rings.iter().map(|size| Statement::Ring { size: *size }));
         list.extend(self.classes().into_iter().map(|(class, _)| Statement::Equivalent { class }));
+        let assumed = ["N", "P", "S"].into_iter().filter(|e| !self.unquestioned(e).is_empty());
+        list.extend(assumed.map(|e| Statement::Valence { element: e.to_owned() }));
         list.extend(self.fragments.iter().map(|f| Statement::Fragment { id: f.id.clone() }));
         list.extend(self.rules.iter().map(|r| Statement::Rule { id: r.id.clone() }));
         list.extend(self.bonds.iter().map(|b| Statement::Bond { id: b.id.clone() }));
@@ -298,8 +341,116 @@ impl Problem {
                     a.hybrid = vec![1, 2, 3];
                 }
             }
+            Statement::Valence { element } => {
+                for i in self.unquestioned(element) {
+                    if let Some(a) = p.atoms.get_mut(i) {
+                        a.open_valence();
+                    }
+                }
+            }
         }
         p
+    }
+
+    /// Atoms of an element whose number of bonds is settled although another common one would be possible: it takes an oxygen,
+    /// or for sulfur and phosphorus a nitrogen, that is not yet spoken for.
+    fn unquestioned(&self, element: &str) -> Vec<usize> {
+        let partners: &[&str] = match element {
+            "N" => &["O"],
+            "S" => &["O", "N"],
+            "P" => &["O", "S", "N"],
+            _ => return Vec::new(),
+        };
+        if !self.atoms.iter().any(|a| partners.contains(&a.element.as_str())) {
+            return Vec::new();
+        }
+        let settled = |a: &AtomSpec| a.element == element && a.charge == 0 && a.or_valences.is_empty();
+        (0..self.atoms.len()).filter(|i| settled(&self.atoms[*i])).collect()
+    }
+
+    /// All answers to the open numbers of bonds for which there are enough partners for the double bonds; one without content if
+    /// there is no question. `false` if there were too many.
+    pub fn readings(&self) -> (Vec<Reading>, bool) {
+        if self.atoms.iter().all(|a| a.or_valences.is_empty()) {
+            return (vec![Reading { valences: Vec::new(), choices: Vec::new() }], true);
+        }
+        let twin = |i: usize| (0..i).rev().find(|&j| self.is_interchangeable(i, j));
+        let class = |i: usize| self.atoms[i].class.and_then(|c| (0..i).find(|&j| self.atoms[j].class == Some(c)));
+        let mut list: Vec<Vec<Option<u8>>> = vec![Vec::new()];
+        for (i, atom) in self.atoms.iter().enumerate() {
+            let also = atom.or_valences.iter().map(|v| atom.stated(*v));
+            let mut answers: Vec<Option<u8>> = std::iter::once(atom.valence).chain(also).collect();
+            answers.sort_unstable();
+            answers.dedup();
+            let (twin, class) = (twin(i), class(i));
+            let fits = |before: &[Option<u8>], v: &Option<u8>| {
+                class.is_none_or(|j| before[j] == *v) && twin.is_none_or(|j| before[j] <= *v)
+            };
+            list = list
+                .iter()
+                .flat_map(|before| {
+                    answers
+                        .iter()
+                        .filter(|v| fits(before, v))
+                        .map(|v| [&before[..], &[*v]].concat())
+                        .collect::<Vec<_>>()
+                })
+                .filter(|valences| {
+                    let known = |i: usize| valences.get(i).copied().flatten();
+                    self.has_partners(known, |i| self.atoms[i].hydrogens.contains(&0))
+                })
+                .collect();
+            if list.len() > MOST_READINGS {
+                return (Vec::new(), false);
+            }
+        }
+        let roman = |a: &AtomSpec, v: Option<u8>| {
+            let n = v.map_or_else(|| valence(&a.element).unwrap_or(0), i32::from);
+            ["", "I", "II", "III", "IV", "V", "VI"].get(usize::try_from(n).unwrap_or(0)).copied().unwrap_or("")
+        };
+        let choices = |valences: &[Option<u8>]| {
+            let open = self.atoms.iter().zip(valences).filter(|(a, _)| !a.or_valences.is_empty());
+            open.map(|(a, v)| format!("{}: {}({})", a.label, a.element, roman(a, *v))).collect()
+        };
+        (list.into_iter().map(|valences| Reading { choices: choices(&valences), valences }).collect(), true)
+    }
+
+    /// Are there as many atoms for the double bonds of the groups as they need? `valence` may be unknown for the last atoms;
+    /// `takes` says whether an atom without an unusual number of bonds can have a double bond.
+    fn has_partners(&self, valence: impl Fn(usize) -> Option<u8>, takes: impl Fn(usize) -> bool) -> bool {
+        let groups = || self.atoms.iter().enumerate().filter_map(|(i, a)| group(&a.element, valence(i)?));
+        // Whoever takes nitrogen takes oxygen as well, and whoever takes sulfur takes both.
+        let mut needed = 0;
+        (1..=3).all(|n| {
+            let these = groups().filter(|(partners, _)| partners.len() == n);
+            needed += these.map(|(_, least)| usize::from(least)).sum::<usize>();
+            let free = |(i, a): &(usize, &AtomSpec)| {
+                ["O", "N", "S"][..n].contains(&a.element.as_str()) && valence(*i).is_none() && takes(*i)
+            };
+            needed == 0 || needed <= self.atoms.iter().enumerate().filter(free).count()
+        })
+    }
+
+    /// The problem with these numbers of bonds and no question about them left. An atom that belongs to a group has the double
+    /// bonds of the group and, unless it is phosphorus, no hydrogen.
+    pub fn with_valences(&self, valences: &[Option<u8>]) -> Cow<'_, Self> {
+        if valences.is_empty() {
+            return Cow::Borrowed(self);
+        }
+        let mut p = self.clone();
+        for (atom, v) in p.atoms.iter_mut().zip(valences) {
+            if std::mem::take(&mut atom.or_valences).is_empty() {
+                continue;
+            }
+            atom.valence = *v;
+            if let Some(v) = v {
+                atom.hybrid = hybrid_with(&atom.element, *v).to_vec();
+                if atom.element != "P" {
+                    atom.hydrogens.retain(|h| *h == 0);
+                }
+            }
+        }
+        Cow::Owned(p)
     }
 
     /// Classes of equivalent atoms with more than one member.
@@ -328,9 +479,27 @@ impl Problem {
     /// Lists every combination of the open alternatives that is possible, up to `limit`.
     ///
     /// Combinations are dropped if the hydrogens do not add up to the formula, if the number of sp2 atoms is odd, if an
-    /// atom would exceed its valence, or if a used link needs a proton on an atom that has none. Interchangeable atoms
+    /// atom would exceed its valence, if a sulfone and its like lack atoms for their double bonds, or if a used link needs a
+    /// proton on an atom that has none. Interchangeable atoms
     /// (same element and alternatives, no shift, mentioned nowhere) are not permuted.
     pub fn combinations(&self, limit: usize) -> Combinations {
+        let mut found = Combinations::default();
+        let mut budget = 2_000_000u32;
+        let (readings, all) = self.readings();
+        for reading in readings {
+            let before = found.list.len();
+            self.with_valences(&reading.valences).combine(limit, &mut found, &mut budget);
+            for combination in &mut found.list[before..] {
+                combination.valences.clone_from(&reading.valences);
+                combination.choices.splice(0..0, reading.choices.iter().cloned());
+            }
+        }
+        found.more = budget == 0 || !all;
+        found
+    }
+
+    /// The combinations of hydrogens and hybridisations for settled numbers of bonds.
+    fn combine(&self, limit: usize, found: &mut Combinations, budget: &mut u32) {
         let options: Vec<Vec<(u8, u8)>> = self
             .atoms
             .iter()
@@ -370,12 +539,7 @@ impl Problem {
             most_h: count(|o| u32::from(o.0), u32::max),
             limit,
         };
-        let mut found = Combinations::default();
-        let mut picked = Vec::with_capacity(self.atoms.len());
-        let mut budget = 2_000_000u32;
-        search.descend(&mut picked, 0, &mut found, &mut budget);
-        found.more = budget == 0;
-        found
+        search.descend(&mut Vec::with_capacity(self.atoms.len()), 0, found, budget);
     }
 
     fn is_interchangeable(&self, i: usize, j: usize) -> bool {
@@ -387,6 +551,7 @@ impl Problem {
             && a.hybrid == b.hybrid
             && a.charge == b.charge
             && a.valence == b.valence
+            && a.or_valences == b.or_valences
             && a.class.is_none()
             && b.class.is_none()
             && !self.mentions(i)
@@ -436,7 +601,11 @@ impl Search<'_> {
         }
         let Some(options) = self.options.get(i) else {
             let sp2 = picked.iter().filter(|p| p.1 == 2).count();
-            if sp2.is_multiple_of(2) && self.problem.has_carrier_for_every_link(picked) {
+            let doubles = |i: usize| picked.get(i).is_some_and(|p| p.1 < 3);
+            if sp2.is_multiple_of(2)
+                && self.problem.has_carrier_for_every_link(picked)
+                && self.problem.has_partners(|i| self.problem.atoms[i].valence, doubles)
+            {
                 if found.list.len() < self.limit {
                     found.list.push(self.describe(picked));
                 } else {
@@ -479,6 +648,7 @@ impl Search<'_> {
                 hybrid: picked.iter().map(|p| p.1).collect(),
             },
             choices,
+            valences: Vec::new(),
         }
     }
 }
@@ -497,6 +667,7 @@ mod tests {
             hybrid: hybrid.to_vec(),
             charge: 0,
             valence: None,
+            or_valences: Vec::new(),
             class: None,
         }
     }
