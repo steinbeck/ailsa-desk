@@ -7,6 +7,11 @@ name: Python runtime
 
 on:
   workflow_call:
+    inputs:
+      comparison:
+        description: Set to "no" to leave out the comparison with PyTorch and SciPy, which takes several minutes
+        type: string
+        default: "yes"
   workflow_dispatch:
 
 permissions:
@@ -32,21 +37,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The archive depends only on the recipe, so an unchanged recipe reuses the one that was built and tested before.
+      - name: Look for a finished build of this recipe
+        id: built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/ailsa-desk-chem-${{ matrix.target }}.tar.gz
+          key: chem-${{ matrix.target }}-${{ matrix.os }}-${{ hashFiles('python/**', 'tools/python-runtime/**', '.github/workflows/python-runtime.yml') }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.built.outputs.cache-hit != 'true'
         with:
           version: "0.11.19"
           enable-cache: true
           cache-dependency-glob: python/uv.lock
       - name: Install the build and test tools
+        if: steps.built.outputs.cache-hit != 'true'
         run: uv sync --project python --locked --group build --group measure
       - name: Build the runtime
+        if: steps.built.outputs.cache-hit != 'true'
         run: uv run --project python --no-sync python tools/python-runtime/build.py --output dist
       - name: Test the finished runtime
+        if: steps.built.outputs.cache-hit != 'true'
         run: uv run --no-sync python -m pytest --maxfail 3
         working-directory: python
         env:
           AILSA_DESK_CHEM_RUNTIME: ${{ github.workspace }}/dist/ailsa-desk-chem-${{ matrix.target }}
       - name: Measure start-up, speed and memory
+        if: steps.built.outputs.cache-hit != 'true'
         run: uv run --project python --no-sync python tools/python-runtime/measure.py dist/ailsa-desk-chem-${{ matrix.target }}.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -57,6 +74,7 @@ jobs:
 
   original:
     name: Comparison with PyTorch and SciPy
+    if: ${{ inputs.comparison != 'no' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
