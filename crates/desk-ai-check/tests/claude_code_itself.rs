@@ -158,6 +158,37 @@ fn only_our_tools_and_words_reach_the_model() {
     assert!(last.to_string().contains("image/png"), "the picture reached the model");
 }
 
+/// Claude Code keeps copies of pictures beside its transcripts and could tell the model where. Such a path contains the name
+/// of the account on this computer.
+#[test]
+fn no_place_on_this_computer_reaches_the_model_and_nothing_is_kept() {
+    let script = vec![call("mcp__ailsa__view_picture", "{}"), Reply::Text("I see.")];
+    let Some(real) = Real::with_key(Options::default(), script) else { return };
+    assert_eq!(real.stage.play(real.provider.clone(), plan(MODEL)), StopCause::Finished);
+    let mut kept = Vec::new();
+    let mut open = vec![real.folder.path().join("config")];
+    while let Some(folder) = open.pop() {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                open.push(path);
+                continue;
+            }
+            let content = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
+            let picture = path.extension().is_some_and(|e| e == "png");
+            if picture || ["Solve this.", "I see.", "view_picture"].iter().any(|said| content.contains(said)) {
+                kept.push(path);
+            }
+        }
+    }
+    let told: String = real.service.asked().iter().map(|s| s.body.to_string()).collect();
+    let place = real.folder.path().file_name().unwrap().to_string_lossy().into_owned();
+    let around = told.find(&place).map(|i| told[i.saturating_sub(200)..(i + 300).min(told.len())].to_owned());
+    assert!(told.contains("\"image\""), "the picture was sent");
+    assert_eq!(around, None, "a place on this computer reached the model");
+    assert_eq!(kept, Vec::<PathBuf>::new());
+}
+
 #[test]
 #[cfg_attr(not(claude_code_is_here), ignore = "skipped: Claude Code is not installed")]
 fn a_refusal_stays_a_refusal() {
@@ -198,18 +229,12 @@ fn stopping_and_going_on_later() {
     let lines = real.stage.lines.lock().unwrap().clone();
     let past = desk_ai::Past::read(lines.iter().map(String::as_str));
     let host = real.stage.host();
-    let run =
-        real.stage.engine.resume(real.provider.clone(), plan(MODEL), host.clone(), past.clone(), Some("Go on.".into()));
+    let run = real.stage.engine.resume(real.provider.clone(), plan(MODEL), host, past, Some("Go on.".into()));
     assert_eq!(run.wait(Duration::from_secs(30)), Some(StopCause::Finished));
     let last = real.service.asked().pop().unwrap().raw;
-    assert!(last.contains("Solve this.") && last.contains("Go on."), "the conversation went on: {last}");
-
-    // A conversation Claude Code no longer knows is told again.
-    let mut lost = past;
-    lost.session = Some("00000000-0000-4000-8000-000000000000".into());
-    let run = real.stage.engine.resume(real.provider.clone(), plan(MODEL), host, lost, None);
-    assert_eq!(run.wait(Duration::from_secs(30)), Some(StopCause::Finished));
-    assert!(real.service.asked().pop().unwrap().raw.contains("continues in a new conversation"));
+    for part in ["Solve this.", "You called engine_run", "continues in a new conversation", "Go on."] {
+        assert!(last.contains(part), "{part} is missing: {last}");
+    }
 }
 
 /// A key helper is set up in the user's settings. Reading them must not let the rest in.

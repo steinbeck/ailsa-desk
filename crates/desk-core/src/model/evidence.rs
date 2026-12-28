@@ -208,7 +208,8 @@ impl DataKind {
     }
 }
 
-/// Agreement to send data of this project to one recipient at one address.
+/// Agreement to send data of this project to one recipient at one address: the record that somebody gave it. It counts only
+/// for the app that took it down, on that computer. A project file is passed on, an agreement is not.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 pub struct Consent {
     pub id: Id,
@@ -217,4 +218,7 @@ pub struct Consent {
     /// Where they go: `api.anthropic.com`, `localhost:11434`.
     pub address: String,
     pub kinds: Vec<DataKind>,
+    /// Drawn at random when it was given; the app that asked keeps the same mark in its own folder. Empty in older files.
+    #[serde(default)]
+    pub mark: String,
 }

@@ -439,6 +439,10 @@ fn a_run_goes_on_after_the_app_was_killed() {
     let left = tempfile::tempdir().unwrap();
     let file = left.path().join("left.ailsadesk");
     std::fs::copy(copy, &file).unwrap();
+    // The same app on the same computer: it knows what was agreed to.
+    std::fs::create_dir(left.path().join("data")).unwrap();
+    let known = "data/agreements.json";
+    std::fs::copy(desk.folder.path().join(known), left.path().join(known)).unwrap();
     desk.ask("ai.stop", json!({})).unwrap();
     desk.end(&id);
     let (app, _events) = app_in(left.path());

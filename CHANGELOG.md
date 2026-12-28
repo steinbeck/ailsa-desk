@@ -18,6 +18,7 @@ readable.
 - When an AI wants to change what you decided, the question names the signal, what it is and what it would be, and why.
 - An AI service whose price is not known is no longer called free, and a run there stops after a million tokens unless you say
   otherwise.
+- A help article about working with an AI: what it gets, what it does not, and what an agreement covers.
 
 ### Fixed
 
@@ -29,6 +30,11 @@ readable.
 - After a refusal of the model the window says what that means and what you can do, not only the category.
 - The limit in tokens and the number shown count the same.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- Agreeing to an AI counts only in the app and on the computer where you agreed. A project from somebody else brought its agreement along.
+- A solvent, a folder name or an error text from a data file could reach an AI unchecked. Only known solvents are taken over from files
+  now; anything else is shown to you and to nobody else.
+- Claude Code no longer keeps a copy of the conversation and the pictures on your computer. Where you agree, the app now says what Claude
+  Code adds by itself.
 
 ## [0.1.0] - not yet released
 

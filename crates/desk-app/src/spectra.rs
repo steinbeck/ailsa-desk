@@ -381,8 +381,8 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 if let Some(recipe) = one.own {
                     versions.push(Version { part: OWN.into(), raw: false, recipe: Some(recipe) });
                 }
-                if let Some(solvent) = experiment.solvent.clone().filter(|s| !s.trim().is_empty()) {
-                    solvents.insert(solvent);
+                if let Some(text) = experiment.solvent.as_deref().filter(|s| !s.trim().is_empty()) {
+                    solvents.insert(crate::solvents::known(text));
                 }
                 tx.put(Spectrum {
                     id: id.clone(),
@@ -407,8 +407,9 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 });
                 created.push(id);
             }
-            // One solvent in all spectra: that is the solvent of the sample, unless somebody said otherwise.
-            if let (1, Some(solvent)) = (solvents.len(), solvents.into_iter().next()) {
+            // One solvent in all spectra: that is the solvent of the sample, unless somebody said otherwise. Another text in
+            // that place stays with the spectrum, where people can read it.
+            if let (1, Some(Some(solvent))) = (solvents.len(), solvents.into_iter().next()) {
                 let mut sample = tx.get::<Sample>(&"sample".into()).cloned().unwrap_or_else(|| tx.base().sample());
                 if sample.solvent.is_none() {
                     sample.solvent = Some(solvent);
