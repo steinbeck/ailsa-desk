@@ -139,7 +139,7 @@ export function Plot2D({
       if (tool === "zoom") lookBack(viewKey);
     },
   };
-  const pointer = usePointer(area, handlers, setBox);
+  const pointer = usePointer(area, handlers, setBox, `${x} ${y} ${width} ${height}`);
 
   const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {

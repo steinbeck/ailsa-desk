@@ -203,7 +203,11 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
             onChange={part => void attempt(run("spectrum.show_version", { spectrum: spectrum.id, part }))}
           />
         ) : null}
-        {spectrum.edited ? <span className="small soft">{t("spectra.edited")}</span> : null}
+        {spectrum.edited ? (
+          <span className="small soft" title={t("spectra.edited")}>
+            {t("spectra.edited")}
+          </span>
+        ) : null}
         <span className="plot-level">
           {two ? <span className="small soft">{t("spectra.level", { n: Math.round(now) })}</span> : null}
           <Slider

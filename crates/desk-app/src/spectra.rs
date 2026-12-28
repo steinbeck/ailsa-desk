@@ -419,17 +419,16 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
             if let Some(record) = records.first() {
                 created.extend(crate::output::nmredata::take_in(tx, record)?);
                 let what = crate::output::nmredata::summary(record);
+                let spectra = text!("{} ⟨spectrum|spectra⟩", "{} ⟨Spektrum|Spektren⟩"; count);
                 let text = Text::new(
-                    format!("Opened “{name}”: {}, {count} spectra", what.en),
-                    format!("„{name}“ geöffnet: {}, {count} Spektren", what.de),
+                    format!("Opened “{name}”: {}, {}", what.en, spectra.en),
+                    format!("„{name}“ geöffnet: {}, {}", what.de, spectra.de),
                 );
                 return Ok(Done::with(text, created));
             }
-            let text = if count == 1 {
-                text!("Opened “{}”: 1 spectrum", "„{}“ geöffnet: 1 Spektrum"; name)
-            } else {
-                text!("Opened “{}”: {} spectra", "„{}“ geöffnet: {} Spektren"; name, count)
-            };
+            let text = text!(
+                "Opened “{}”: {} ⟨spectrum|spectra⟩", "„{}“ geöffnet: {} ⟨Spektrum|Spektren⟩"; name, count
+            );
             Ok(Done::with(text, created))
         })
     })

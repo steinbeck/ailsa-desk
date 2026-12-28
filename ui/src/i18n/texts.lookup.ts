@@ -67,6 +67,7 @@ export const lookup = define({
   "lookup.best": {
     en: "The best {n} constitutions are shown.",
     de: "Gezeigt werden die besten {n} Konstitutionen.",
+    one: { en: "Only the best constitution is shown.", de: "Gezeigt wird nur die beste Konstitution." },
   },
   "lookup.noFormula": {
     en: "The database has no compound with {formula}. That does not mean yours is new.",
@@ -77,8 +78,8 @@ export const lookup = define({
     de: "Keine Verbindung hat eine Verschiebung in der Nähe dieser Signale.",
   },
   "lookup.poor": {
-    en: "None explains more than {n} of {m} signals. Your compound is probably not in the database.",
-    de: "Keine erklärt mehr als {n} von {m} Signalen. Deine Verbindung ist vermutlich nicht in der Datenbank.",
+    en: "None explains more than {n} of {m} ⟨signal|signals⟩. Your compound is probably not in the database.",
+    de: "Keine erklärt mehr als {n} von {m} ⟨Signal|Signalen⟩. Deine Verbindung ist vermutlich nicht in der Datenbank.",
   },
   "lookup.predictedNote": {
     en: "Predicted shifts are off by about 1 ppm on average, so related compounds often fit equally well.",
@@ -89,7 +90,7 @@ export const lookup = define({
     de: "Dein Projekt vermerkt, dass Du nachgesehen hast, nicht was Du gefunden hast.",
   },
   "lookup.results": { en: "Compounds", de: "Verbindungen" },
-  "lookup.fit": { en: "{n} of {m} signals", de: "{n} von {m} Signalen" },
+  "lookup.fit": { en: "{n} of {m} ⟨signal|signals⟩", de: "{n} von {m} ⟨Signal|Signalen⟩" },
   "lookup.mean": { en: "{mean} ppm mean deviation", de: "{mean} ppm mittlere Abweichung" },
   "lookup.largest": { en: "largest {largest} ppm", de: "größte {largest} ppm" },
   "lookup.unseen": {
@@ -134,6 +135,10 @@ export const lookup = define({
   "lookup.unsure": {
     en: "{n} of its {m} predicted shifts rest on few similar surroundings.",
     de: "{n} ihrer {m} vorhergesagten Verschiebungen beruhen auf wenigen ähnlichen Umgebungen.",
+    one: {
+      en: "{n} of its {m} predicted shifts rests on few similar surroundings.",
+      de: "{n} ihrer {m} vorhergesagten Verschiebungen beruht auf wenigen ähnlichen Umgebungen.",
+    },
   },
   "lookup.otherHydrogens": { en: "other number of hydrogens", de: "andere Zahl von Wasserstoffen" },
   "lookup.sticks": {

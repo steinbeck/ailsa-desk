@@ -80,7 +80,10 @@ const main = define({
   "atoms.isOpen": { en: "left open", de: "offen gelassen" },
   "atoms.missing": { en: "{what} missing", de: "{what} zu wenig" },
   "atoms.surplus": { en: "{what} too many", de: "{what} zu viel" },
-  "atoms.dbe": { en: "{n} double bond equivalents", de: "{n} Doppelbindungsäquivalente" },
+  "atoms.dbe": {
+    en: "{n} ⟨double bond equivalent|double bond equivalents⟩",
+    de: "{n} ⟨Doppelbindungsäquivalent|Doppelbindungsäquivalente⟩",
+  },
   "atoms.edit": { en: "Edit {label}", de: "{label} bearbeiten" },
   "atoms.hydrogens": { en: "Hydrogens", de: "Wasserstoffe" },
   "atoms.hybrid": { en: "Hybridisation", de: "Hybridisierung" },
@@ -110,19 +113,19 @@ const main = define({
     de: "Mindestens ein Eintrag muss falsch sein, oder eine Kopplung reicht weiter als angenommen.",
   },
   "remains.time": {
-    en: "More than {n} structures; stopped after {s} s",
-    de: "Mehr als {n} Strukturen; nach {s} s beendet",
+    en: "More than {n} ⟨structure|structures⟩; stopped after {s} s",
+    de: "Mehr als {n} ⟨Struktur|Strukturen⟩; nach {s} s beendet",
   },
   "remains.timeNone": { en: "Nothing found yet; stopped after {s} s", de: "Noch nichts gefunden; nach {s} s beendet" },
-  "remains.limit": { en: "At least {n} structures", de: "Mindestens {n} Strukturen" },
+  "remains.limit": { en: "At least {n} ⟨structure|structures⟩", de: "Mindestens {n} ⟨Struktur|Strukturen⟩" },
   "remains.limitNone": { en: "Nothing found so far", de: "Bisher nichts gefunden" },
   "remains.incomplete": {
     en: "The search was cut short, so this says nothing about what else fits. More entries make it complete.",
     de: "Die Suche wurde vorzeitig beendet und sagt nichts darüber, was sonst noch passt. Mehr Einträge machen sie vollständig.",
   },
   "remains.combinations": {
-    en: "{n} structures so far; not every combination was searched",
-    de: "Bisher {n} Strukturen; nicht jede Kombination durchsucht",
+    en: "{n} ⟨structure|structures⟩ so far; not every combination was searched",
+    de: "Bisher {n} ⟨Struktur|Strukturen⟩; nicht jede Kombination durchsucht",
   },
   "remains.refused": { en: "The entries contradict each other", de: "Die Einträge widersprechen sich" },
   "remains.refusedText": {
@@ -132,8 +135,8 @@ const main = define({
   "remains.failed": { en: "The search failed", de: "Die Suche ist fehlgeschlagen" },
   "remains.notRun": { en: "The engine is missing", de: "Die Engine fehlt" },
   "remains.cancelled": {
-    en: "Stopped; {n} structures until then",
-    de: "Angehalten; bis dahin {n} Strukturen",
+    en: "Stopped; {n} ⟨structure|structures⟩ until then",
+    de: "Angehalten; bis dahin {n} ⟨Struktur|Strukturen⟩",
   },
   "remains.single": {
     en: "One structure is no proof. Look at its deviations and at what was left out.",
@@ -229,8 +232,8 @@ const main = define({
   },
   "guide.pickDo": { en: "Pick above 8 × noise", de: "Ab 8 × Rauschen auswählen" },
   "guide.surplus": {
-    en: "{n} signals for {m} carbons. Which do not belong to the substance?",
-    de: "{n} Signale für {m} Kohlenstoffe. Welche gehören nicht zur Substanz?",
+    en: "{n} ⟨signal|signals⟩ for {m} ⟨carbon|carbons⟩. Which do not belong to the substance?",
+    de: "{n} ⟨Signal|Signale⟩ für {m} ⟨Kohlenstoff|Kohlenstoffe⟩. Welche gehören nicht zur Substanz?",
   },
   "guide.surplusWhy": {
     en: "Weak lines may be impurity, but carbons without hydrogen are weak as well. The weakest: {list} ppm.",
@@ -261,8 +264,8 @@ const main = define({
   "guide.toAtoms": { en: "Go to the atoms", de: "Zu den Atomen" },
   "guide.surplusDo": { en: "{list} is impurity", de: "{list} ist Verunreinigung" },
   "guide.atoms": {
-    en: "{n} signals for {m} carbons. What kind of carbon is each?",
-    de: "{n} Signale für {m} Kohlenstoffe. Was für ein Kohlenstoff ist jeder?",
+    en: "{n} ⟨signal|signals⟩ for {m} ⟨carbon|carbons⟩. What kind of carbon is each?",
+    de: "{n} ⟨Signal|Signale⟩ für {m} ⟨Kohlenstoff|Kohlenstoffe⟩. Was für ein Kohlenstoff ist jeder?",
   },
   "guide.atomsWhy": {
     en: "DEPT, HSQC and the integrals tell. What they leave open stays open.",

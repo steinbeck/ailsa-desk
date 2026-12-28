@@ -265,10 +265,10 @@ export const spectraTexts = define({
   },
   "mass.deviation": { en: "Deviation", de: "Abweichung" },
   "mass.unsaturation": { en: "Rings and double bonds", de: "Ringe und Doppelbindungen" },
-  "mass.found": { en: "{n} formulas fit.", de: "{n} Formeln passen." },
+  "mass.found": { en: "{n} ⟨formula fits|formulas fit⟩.", de: "{n} ⟨Formel passt|Formeln passen⟩." },
   "mass.impossible": {
-    en: "{n} more fit the mass, but no molecule can have them.",
-    de: "{n} weitere passen zur Masse, aber kein Molekül kann sie haben.",
+    en: "{n} ⟨more fits the mass, but no molecule can have it|more fit the mass, but no molecule can have them⟩.",
+    de: "{n} ⟨weitere passt|weitere passen⟩ zur Masse, aber kein Molekül kann sie haben.",
   },
   "mass.incomplete": {
     en: "Too many combinations: the list is not complete. Limit the elements.",

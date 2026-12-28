@@ -158,6 +158,7 @@ export function Plot1D({
   const pointer = usePointer(
     area,
     {
+      flat: true,
       zoom: (px, _py, factor) =>
         set(zoomed(x, fromPixel(x, width, Math.min(Math.max(px, 0), width)), factor, frame), false),
       pan: dx => {
@@ -207,6 +208,7 @@ export function Plot1D({
       },
     },
     setBox,
+    `${x} ${width}`,
   );
   const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {
