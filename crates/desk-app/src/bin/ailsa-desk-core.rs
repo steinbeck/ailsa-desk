@@ -86,17 +86,6 @@ fn serve(arguments: &[String]) -> ExitCode {
     });
     let (tell, events) = channel::<Event>();
     let app = App::new(places(arguments), tell);
-    if let Some(folder) = option(arguments, "--reference", "AILSA_DESK_REFERENCE") {
-        app.lookup.keep_in(&folder);
-    }
-    // For trying out the download without the real one: a file with another offer. Not in released builds.
-    #[cfg(debug_assertions)]
-    if let Some(offer) = std::env::var_os("AILSA_DESK_LOOKUP_OFFER")
-        .and_then(|file| std::fs::read(file).ok())
-        .and_then(|text| serde_json::from_slice(&text).ok())
-    {
-        app.lookup.offer_instead(offer);
-    }
     let resources = option(arguments, "--resources", "AILSA_DESK_RESOURCES");
     let licences = std::env::var_os("AILSA_DESK_LICENCES").map(PathBuf::from);
     if let Some(file) = licences.or_else(|| resources.map(|r| r.join("licences.json"))) {
@@ -115,6 +104,17 @@ fn serve(arguments: &[String]) -> ExitCode {
             }
             usual(info);
         }));
+    }
+    if let Some(folder) = option(arguments, "--reference", "AILSA_DESK_REFERENCE") {
+        app.lookup.keep_in(&folder);
+    }
+    // For trying out the download without the real one: a file with another offer. Not in released builds.
+    #[cfg(debug_assertions)]
+    if let Some(offer) = std::env::var_os("AILSA_DESK_LOOKUP_OFFER")
+        .and_then(|file| std::fs::read(file).ok())
+        .and_then(|text| serde_json::from_slice(&text).ok())
+    {
+        app.lookup.offer_instead(offer);
     }
     app.keep_saving();
     {

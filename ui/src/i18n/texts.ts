@@ -6,6 +6,7 @@ import { lookup } from "./texts.lookup";
 import { spectraTexts } from "./texts.spectra";
 
 const main = define({
+  "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
   "save.as": { en: "Save as…", de: "Sichern als…" },
   "save.unnamed": {
     en: "Not named yet. Every step is kept, even if the app ends.",

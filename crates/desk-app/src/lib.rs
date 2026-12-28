@@ -13,6 +13,7 @@ pub mod measure;
 pub mod picture;
 pub mod preview;
 pub mod propose;
+pub mod resolution;
 pub mod rpc;
 pub mod search;
 pub mod settings;
