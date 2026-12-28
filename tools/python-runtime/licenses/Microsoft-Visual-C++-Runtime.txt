@@ -1,0 +1,4 @@
+vcruntime140.dll, vcruntime140_1.dll and msvcp140.dll are unmodified redistributable files of Microsoft
+Visual Studio, Copyright (c) Microsoft Corporation. They are distributed under the "Distributable Code"
+terms of the Microsoft Visual Studio licence:
+https://learn.microsoft.com/visualstudio/releases/2022/redistribution

@@ -6,6 +6,7 @@
 pub mod command;
 pub mod desk;
 pub mod exec;
+pub mod guard;
 pub mod journal;
 pub mod model;
 pub mod problem_of;

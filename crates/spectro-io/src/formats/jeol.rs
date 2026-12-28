@@ -449,9 +449,13 @@ impl File {
 
     /// True if the second dimension is a list of delays or the like.
     fn is_series(&self) -> bool {
+        let indirect = self.verdict().indirect;
         self.dimensions.get(1).is_some_and(|y| {
+            if indirect == Indirect::Coupling {
+                return false;
+            }
             let is_shift = y.scale.quantity == Quantity::Ppm || self.nucleus_of(y).is_some() || y.kind == Kind::Complex;
-            !is_shift || (self.verdict().indirect == Indirect::Series && y.kind == Kind::Real)
+            !is_shift || (indirect == Indirect::Series && y.kind == Kind::Real)
         })
     }
 
@@ -569,6 +573,15 @@ impl File {
         axis.reference_mhz = mhz;
         axis.centre_ppm = parameter("offset").filter(|c| c.is_finite() && c.abs() < 1e5);
         axis.encoding = encoding;
+        if dimension.letter != 'x' && self.verdict().indirect == Indirect::Coupling {
+            // Couplings in Hz around zero, not shifts.
+            axis.centre_ppm = None;
+            if let (Unit::Ppm, Some(mhz)) = (axis.unit, mhz) {
+                axis.unit = Unit::Hertz;
+                axis.first *= mhz;
+                axis.step *= mhz;
+            }
+        }
         axis
     }
 

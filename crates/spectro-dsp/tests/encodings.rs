@@ -13,20 +13,12 @@ type C = Complex<f64>;
 const POINTS: usize = 256;
 
 fn time_axis(size: usize, width: f64, mhz: f64, centre: f64, nucleus: &str) -> Axis {
-    Axis {
-        size,
-        domain: Domain::Time,
-        unit: Unit::Seconds,
-        first: 0.0,
-        step: 1.0 / width,
-        nucleus: Some(nucleus.into()),
-        reference_mhz: Some(mhz),
-        width_hz: Some(width),
-        centre_ppm: Some(centre),
-        group_delay: None,
-        encoding: None,
-        sampling: None,
-    }
+    let mut axis = Axis::new(size, Domain::Time, Unit::Seconds, 0.0, 1.0 / width);
+    axis.nucleus = Some(nucleus.into());
+    axis.reference_mhz = Some(mhz);
+    axis.width_hz = Some(width);
+    axis.centre_ppm = Some(centre);
+    axis
 }
 
 /// Lines as (ppm in F1, ppm in F2, height); 100 MHz / 20000 Hz around 100 ppm and 400 MHz / 4000 Hz around 5 ppm.
@@ -75,7 +67,7 @@ fn data(encoding: Encoding2D, lines: &[(f64, f64, f64)], delay: f64, half_step: 
     let mut experiment = Experiment::unknown();
     experiment.kind = ExperimentKind::Hsqc;
     let block = Block { re: values.iter().map(|z| z.re).collect(), im: Some(values.iter().map(|z| z.im).collect()) };
-    Dataset { axes, block, experiment, remarks: vec![], x: None }
+    Dataset::new(axes, block, experiment)
 }
 
 fn recipe(magnitude: bool, half_step: bool) -> Recipe {
@@ -177,4 +169,30 @@ fn automatic_phases_in_both_dimensions() {
     let direct = process(&raw, &turned).unwrap();
     let largest = direct.block.re.iter().fold(0.0f64, |a, v| a.max(v.abs()));
     assert!(d.block.re.iter().zip(&direct.block.re).all(|(a, b)| (a - b).abs() < 1e-5 * largest));
+}
+
+/// Signals of both signs, turned by 50 - 60 x degrees, on a baseline raised by a broken first point.
+#[test]
+fn a_raised_baseline_does_not_shift_the_automatic_phase() {
+    let n = 8192;
+    let places: [f64; 8] = [0.07, 0.21, 0.34, 0.45, 0.58, 0.71, 0.83, 0.93];
+    let mut values = vec![C::default(); n];
+    for (k, x) in places.iter().enumerate() {
+        let phase = (50.0 - 60.0 * x).to_radians();
+        let height = if k % 3 == 2 { -1.0 } else { 1.0 };
+        for (t, v) in values.iter_mut().enumerate() {
+            *v += height * C::from_polar((-(t as f64) / 1500.0).exp(), phase + TAU * (0.5 - x) * t as f64);
+        }
+    }
+    // a line is about 1500 high after the transform
+    values[0] += C::new(20.0, -8.0);
+    let axis = time_axis(n, 4000.0, 400.0, 5.0, "1H");
+    let block = Block::complex(values.iter().map(|z| z.re).collect(), values.iter().map(|z| z.im).collect());
+    let raw = Dataset::new(vec![axis], block, Experiment::unknown());
+    let settings = Recipe { dims: vec![DimRecipe::default()], ..Recipe::default() };
+    let found = autophase::find(&Unphased::new(&raw, &settings).unwrap(), &settings).unwrap();
+    for x in places {
+        let off = found.dims[0].phase0 + found.dims[0].phase1 * x - (50.0 - 60.0 * x);
+        assert!(off.abs() < 1.0, "{off} at {x}: {found:?}");
+    }
 }

@@ -9,10 +9,17 @@ use std::io::BufRead;
 pub struct Report {
     /// `error 250 - ...` with its explanation, if the input was rejected.
     pub error: Option<String>,
+    /// The error does not mean that the input is malformed, but that nothing can satisfy it.
+    pub contradiction: bool,
     /// Stopped by its own clock (MAXT) or by a stop file.
     pub stopped: bool,
     pub solutions: Option<u32>,
 }
+
+/// Errors by which LSD says that there is no solution, as observed with version 3.5.3: an atom needs more neighbours than
+/// it has room for (283), odd number of sp2 atoms (390), odd sum of valences (391), too few bonds to connect all atoms
+/// (392), a bond that closes a part of the molecule off (420).
+const CONTRADICTIONS: [u32; 5] = [283, 390, 391, 392, 420];
 
 /// Reads the messages on stdout and stderr.
 pub fn read_report(messages: &str) -> Report {
@@ -23,6 +30,8 @@ pub fn read_report(messages: &str) -> Report {
         if report.error.is_none() && lower.starts_with("error") && lower.chars().any(|c| c.is_ascii_digit()) {
             let more = lines[i + 1..].iter().find(|l| !l.is_empty()).copied().unwrap_or("");
             report.error = Some(format!("{line} {more}").trim().to_owned());
+            let number = lower.split_whitespace().nth(1).and_then(|n| n.parse().ok());
+            report.contradiction = number.is_some_and(|n| CONTRADICTIONS.contains(&n));
         }
         if lower.contains("aborted by user") || lower.contains("time limit") {
             report.stopped = true;
@@ -147,7 +156,11 @@ mod tests {
     #[test]
     fn messages_are_told_apart() {
         let error = read_report("error 250 - 12 commands read\nH-5 is not defined by an HMQC command\n");
+        assert!(!error.contradiction);
         assert!(error.error.unwrap().contains("H-5 is not defined"));
+        let full =
+            read_report("error 283 - 63 commands read\nAttempting to bind atoms 8 and 14 but 14 has already reached\n");
+        assert!(full.contradiction && full.error.is_some());
         assert_eq!(read_report("172 solutions found.").solutions, Some(172));
         assert_eq!(read_report("No solution found.\nmax stack level: 12").solutions, Some(0));
         assert!(read_report("Aborted by user (time limit) after 17 solutions.").stopped);

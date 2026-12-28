@@ -11,20 +11,13 @@ use std::f64::consts::TAU;
 use std::hint::black_box;
 
 fn axis(size: usize, width: f64, mhz: f64, encoding: Option<Encoding2D>) -> Axis {
-    Axis {
-        size,
-        domain: Domain::Time,
-        unit: Unit::Seconds,
-        first: 0.0,
-        step: 1.0 / width,
-        nucleus: Some("1H".into()),
-        reference_mhz: Some(mhz),
-        width_hz: Some(width),
-        centre_ppm: Some(5.0),
-        group_delay: None,
-        encoding,
-        sampling: None,
-    }
+    let mut axis = Axis::new(size, Domain::Time, Unit::Seconds, 0.0, 1.0 / width);
+    axis.nucleus = Some("1H".into());
+    axis.reference_mhz = Some(mhz);
+    axis.width_hz = Some(width);
+    axis.centre_ppm = Some(5.0);
+    axis.encoding = encoding;
+    axis
 }
 
 fn random(state: &mut u64) -> f64 {
@@ -53,13 +46,7 @@ fn signal_1d(points: usize) -> Dataset {
         .unzip();
     let mut experiment = Experiment::unknown();
     experiment.kind = ExperimentKind::Proton;
-    Dataset {
-        axes: vec![axis(points, 8000.0, 400.0, None)],
-        block: Block { re, im: Some(im) },
-        experiment,
-        remarks: vec![],
-        x: None,
-    }
+    Dataset::new(vec![axis(points, 8000.0, 400.0, None)], Block::complex(re, im), experiment)
 }
 
 /// Sums of separable signals, built from tables to keep the setup short.
@@ -93,7 +80,7 @@ fn signal_2d(rows: usize, points: usize, encoding: Encoding2D) -> Dataset {
         }
     }
     let axes = vec![axis(rows, 4000.0, 400.0, Some(encoding)), axis(points, 4000.0, 400.0, None)];
-    Dataset { axes, block: Block { re, im: Some(im) }, experiment: Experiment::unknown(), remarks: vec![], x: None }
+    Dataset::new(axes, Block::complex(re, im), Experiment::unknown())
 }
 
 fn recipe_2d(magnitude: bool) -> Recipe {
@@ -129,6 +116,10 @@ fn benches(c: &mut Criterion) {
     group.bench_function("2048x2048 states", |b| b.iter(|| process(black_box(&states), &recipe_2d(false)).unwrap()));
     let corrected = Recipe { baseline: Baseline::Polynomial { order: 3 }, ..recipe_2d(false) };
     group.bench_function("2048x2048 states, baseline", |b| b.iter(|| process(black_box(&states), &corrected).unwrap()));
+    let mut predicted = recipe_2d(false);
+    predicted.dims[0].predict = Some(1024);
+    group
+        .bench_function("2048x2048 states, predicted", |b| b.iter(|| process(black_box(&states), &predicted).unwrap()));
     let raw = Unphased::new(&states, &recipe_2d(false)).unwrap();
     group.bench_function("2048x2048 autophase", |b| {
         b.iter(|| autophase::find(black_box(&raw), &recipe_2d(false)).unwrap())
@@ -140,6 +131,10 @@ fn benches(c: &mut Criterion) {
     let level = noise::matrix(&matrix).unwrap().overall;
     for first in [6.0, 3.0] {
         let levels = contours::levels(&level, first, 1.4, 12, true);
+        let drawn = contours::of(&matrix, &levels).unwrap();
+        let count = |c: &contours::Contours| c.levels.iter().flat_map(|l| &l.lines).map(Vec::len).sum::<usize>();
+        eprintln!("{} points in the contours from {first} sigma", count(&drawn));
+        assert!(count(&drawn) > 10_000 && drawn.left_out.is_empty());
         group.bench_function(format!("2048x2048 contours 2x12 from {first} sigma"), |b| {
             b.iter(|| contours::of(black_box(&matrix), &levels).unwrap())
         });

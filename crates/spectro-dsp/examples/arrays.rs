@@ -5,6 +5,7 @@
 //! arrays auto <case> <recipe.json> <out>      the same with automatic phases, printed as JSON
 //! arrays peaks <case>                         peaks of a 1D spectrum as JSON
 //! arrays multiplets <case> <gap in Hz>        ranges, areas and patterns of a 1D spectrum, one JSON line each
+//! arrays svg <case> <first level> <out.svg>   contour lines, first level in standard deviations of the noise
 //! arrays free <case> <options>                cross-peaks of a 2D spectrum as JSON
 //! arrays guided <case> <guide.json>           cross-peaks at known positions; the file holds [guide, options]
 //! ```
@@ -17,7 +18,7 @@ use spectro_dsp::cross_peaks::{self, CrossOptions, Guide};
 use spectro_dsp::integrals;
 use spectro_dsp::multiplets::{self, MultipletOptions};
 use spectro_dsp::peaks::{self, PeakOptions};
-use spectro_dsp::{Recipe, Unphased, autophase, process};
+use spectro_dsp::{Recipe, Unphased, autophase, contours, noise, process};
 use spectro_io::{Axis, Block, Dataset, Experiment};
 use std::path::Path;
 use std::time::Instant;
@@ -41,7 +42,7 @@ fn load(folder: &Path) -> Dataset {
     let meta: Meta = serde_json::from_slice(&std::fs::read(folder.join("meta.json")).unwrap()).unwrap();
     let im = folder.join("im.f64");
     let block = Block { re: numbers(&folder.join("re.f64")), im: im.exists().then(|| numbers(&im)) };
-    Dataset { axes: meta.axes, block, experiment: meta.experiment, remarks: Vec::new(), x: None }
+    Dataset::new(meta.axes, block, meta.experiment)
 }
 
 fn save(folder: &Path, data: &Dataset) {
@@ -106,8 +107,30 @@ fn main() {
             let found = cross_peaks::pick(&load(Path::new(case)), &options).unwrap();
             println!("{}", serde_json::to_string(&found).unwrap());
         }
+        ["svg", case, first, out] => {
+            let data = load(Path::new(case));
+            let start = Instant::now();
+            let noise = noise::matrix(&data).unwrap().overall;
+            let levels = contours::levels(&noise, first.parse().unwrap(), 1.6, 12, true);
+            let found = contours::of(&data, &levels).unwrap();
+            let (rows, columns) = (data.axes[0].size as f32, data.axes[1].size as f32);
+            let place = |p: [f32; 2]| [p[0] / columns * 1200.0, p[1] / rows * 900.0];
+            let mut svg = String::from(
+                "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 900'><rect width='1200' height='900' fill='white'/>",
+            );
+            for level in &found.levels {
+                let colour = if level.value > noise.offset { "#1b4f8f" } else { "#b3261e" };
+                let d = contours::svg_path(&level.lines, 0.2, place);
+                svg += &format!("<path d='{d}' fill='none' stroke='{colour}' stroke-width='0.7'/>");
+            }
+            svg += "</svg>";
+            eprintln!("{:.1} ms, {} kB", start.elapsed().as_secs_f64() * 1e3, svg.len() / 1024);
+            std::fs::write(out, svg).unwrap();
+        }
         _ => {
-            eprintln!("usage: arrays process|auto|peaks|free|guided <case> ... (see the head of the source)");
+            eprintln!(
+                "usage: arrays process|auto|peaks|multiplets|free|guided|svg <case> ... (see the head of the source)"
+            );
             std::process::exit(2);
         }
     }
