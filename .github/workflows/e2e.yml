@@ -56,6 +56,7 @@ jobs:
           npm ci --prefix e2e --no-audit --no-fund
           python -m pip install -q --require-hashes -r e2e/requirements.txt
           if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -qq
             sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 \
               xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend python3-gi gir1.2-gtk-3.0 tcpdump > /dev/null
           fi

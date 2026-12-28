@@ -178,8 +178,15 @@ def keep(target: str, most: int) -> int:
     code = fuzz("cmin", "--features", "fuzzing", target, str(found), "--", "-timeout=20", "-rss_limit_mb=2048")
     if code:
         return code
-    chosen, total = [], 0
+    # What once did harm stays for ever.
+    chosen = [f for f in sorted((WORK / target / "findings").iterdir()) if f.name.startswith(("crash-", "oom-", "timeout-"))]
+    packed = FUZZ / "corpus" / f"{target}.zip"
+    earlier = {n for n in zipfile.ZipFile(packed).namelist() if n.startswith(("crash-", "oom-", "timeout-"))} if packed.is_file() else set()
+    chosen += [found / n for n in sorted(earlier - {f.name for f in chosen}) if (found / n).is_file()]
+    total = 0
     for file in sorted(found.iterdir(), key=lambda p: (p.stat().st_size, p.name)):
+        if file.name in {f.name for f in chosen}:
+            continue
         total += file.stat().st_size
         if total > most:
             break
@@ -187,8 +194,9 @@ def keep(target: str, most: int) -> int:
     (FUZZ / "corpus").mkdir(exist_ok=True)
     with zipfile.ZipFile(FUZZ / "corpus" / f"{target}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for file in chosen:
-            # The same time for all, so that the same inputs give the same archive.
-            archive.writestr(zipfile.ZipInfo(file.name, (2026, 1, 1, 0, 0, 0)), file.read_bytes(), zipfile.ZIP_DEFLATED)
+            # The same time for all, so that the same inputs give the same archive. Names are checksums; their start is enough.
+            name = file.name if "-" in file.name else file.name[:12]
+            archive.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), file.read_bytes(), zipfile.ZIP_DEFLATED)
     print(f"{target}: {len(chosen)} of {sum(1 for _ in found.iterdir())} inputs kept, {total} bytes")
     return 0
 
@@ -198,7 +206,7 @@ def main() -> int:
     parser.add_argument("what", choices=["run", "keep"])
     parser.add_argument("target", choices=[*TARGETS, "all"])
     parser.add_argument("--seconds", type=int, default=60)
-    parser.add_argument("--most", type=int, default=400_000, help="bytes of a corpus before packing")
+    parser.add_argument("--most", type=int, default=200_000, help="bytes of a corpus before packing")
     given = parser.parse_args()
     failed = []
     for target in TARGETS if given.target == "all" else [given.target]:
