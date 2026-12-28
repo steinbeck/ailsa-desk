@@ -14,6 +14,7 @@ engines or Python.
 | `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React |
 | `src/molecule/` | drawing of structures |
 | `src/parts/` | small controls on top of React Aria, icons |
+| `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |
 | `src/around/` | what surrounds the work: search for actions, settings, help, tour |
 | `src/i18n/texts*.ts` | every visible text in English and German; a file for each larger area, joined in `texts.ts` |
 | `dev/` | for development and tests only |
@@ -39,6 +40,11 @@ engines or Python.
   typable, live regions for results. Controls come from `react-aria-components`.
 - **1280 × 800** has to be enough.
 - Numbers use a decimal point in both languages, as in the literature; shifts of 1H and 13C with two digits.
+
+## Texts
+
+`npm run check` runs `dev/check-texts.mjs`: both languages, the same values in both, "Du", the right quotation marks, no key
+twice or unused, no text written into a component. Names and units that are the same everywhere are listed there.
 
 ## Trying it out
 

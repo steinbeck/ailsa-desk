@@ -50,8 +50,8 @@ fn steps_after_the_last_save_survive_a_crash() {
     first.write_through();
     note(&first, "two");
     assert_eq!(notes(&file), 1, "the user's file follows later");
-    // The process is gone without a word.
-    std::mem::forget(first);
+    // The process is gone without a word: nothing is finished, and the system takes its locks away.
+    drop(first);
 
     let (second, _events) = app(folder.path());
     assert_eq!(second.unsaved().len(), 1);

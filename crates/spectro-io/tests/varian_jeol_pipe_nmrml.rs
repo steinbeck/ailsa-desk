@@ -249,7 +249,8 @@ fn jeol_1d_raw() {
 #[test]
 fn jeol_2d_with_non_uniform_sampling() {
     let data = sample("jeol/limonene-hsqc-nus");
-    assert_eq!(data.shape(), [64, 32]);
+    assert_eq!(data.shape(), [64, 64]);
+    assert_close(at(&data, 63, 63), (-0.008642874623178785, 0.0871462211758911));
     assert_close(at(&data, 63, 31), (0.041784836098156426, -0.07612186267395146));
     assert_close(at(&data, 1, 8), (-3.380611741765833e-05, -3.499498102270619e-05));
     let [f1, _] = &data.axes[..] else { panic!() };

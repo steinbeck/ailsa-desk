@@ -4,13 +4,14 @@ import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
 import { useChecks } from "../core/checks";
 import { useProject } from "../core/project";
-import { goTo } from "../core/stage";
+import { goTo, openDialog } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import type { LiveState } from "../generated/LiveState";
 import { type Key, ppm, said, useT } from "../i18n";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
+import { ConclusionNow } from "./Conclude";
 
 type Tone = "plain" | "attention" | "alarm";
 
@@ -54,7 +55,17 @@ export function RemainsPanel() {
   const state = useProject(s => s.live?.state ?? null);
   const { key, values, tone, more } = headline(state);
   return (
-    <Section title={t("remains.title")} grow={3}>
+    <Section
+      title={t("remains.title")}
+      grow={3}
+      end={
+        state?.is === "done" ? (
+          <Button look="quiet" small onPress={() => openDialog("conclude")}>
+            {t("conclude.open")}
+          </Button>
+        ) : undefined
+      }
+    >
       <div className="remains" aria-live="polite">
         <p className={`remains-number ${tone === "plain" ? "" : tone}`}>{t(key, values)}</p>
         {state?.is === "done" && state.outcome === "solutions" && state.assignments > state.structures ? (
@@ -70,6 +81,7 @@ export function RemainsPanel() {
         ) : null}
         {state?.is === "done" && state.message ? <p className="small soft selectable">{state.message}</p> : null}
       </div>
+      <ConclusionNow />
       <Objections />
       <Candidates />
     </Section>
