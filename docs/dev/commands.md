@@ -519,6 +519,18 @@ Undo: no. AI: yes. Reason: no.
 |---|---|
 | `run` | id |
 
+## rounds
+
+### rounds.restore
+
+Goes back to the entries an earlier search was made with: atoms, correlations, bonds, rules, fragments and settings become what they were then. Peaks, formula, notes and conclusions stay. One step, which undo takes back.
+
+Undo: yes. AI: yes. Reason: yes.
+
+| Name | Type |
+|---|---|
+| `run` | id |
+
 ## candidates
 
 ### candidates.rank

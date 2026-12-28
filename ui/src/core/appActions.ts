@@ -309,6 +309,14 @@ const work: Action[] = [
     act: () => attempt(request("live.once")),
   },
   {
+    id: "search.record",
+    group: "case",
+    name: () => tr("rounds.record"),
+    also: ["round", "Runde", "LSD", "snapshot", "Zwischenstand", "history"],
+    can: () => atoms().length > 0,
+    act: () => attempt(run("search.start", { long_range: null })),
+  },
+  {
     id: "idea.test",
     group: "case",
     name: () => tr("idea.action"),

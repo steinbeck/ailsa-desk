@@ -4,6 +4,7 @@ use crate::candidates::{Candidate, CandidateList};
 use crate::checks::Check;
 use crate::idea::{Idea, IdeaVerdict};
 use crate::insight::name_of_link;
+use crate::rounds::{Round, ShiftKind};
 use desk_core::command::Command;
 use desk_core::exec::in_order;
 use desk_core::journal::Entry;
@@ -317,6 +318,46 @@ pub fn candidate(state: &State, c: &Candidate) -> String {
         let mark = if a.outside { "  OUTSIDE the usual range" } else { "" };
         let unknown = if a.uncertain { "  no similar surroundings known" } else { "" };
         let _ = writeln!(out, "{}  {seen:.1}  {expected:.1}  {off:+.1}{mark}{unknown}", name(i));
+    }
+    out
+}
+
+/// The searches one after another, newest last.
+pub fn rounds(list: &[Round]) -> String {
+    if list.is_empty() {
+        return "No search was started yet.".into();
+    }
+    let mut out = String::new();
+    for r in list {
+        let long = match r.long_range {
+            0 => String::new(),
+            n => format!(", {n} long-range coupling(s) allowed"),
+        };
+        let now = if r.current { ", same entries as now" } else { "" };
+        let _ = writeln!(
+            out,
+            "{} (after step {}): {} structures, {}{long}{now}",
+            r.run,
+            r.step,
+            r.structures,
+            says(r.outcome)
+        );
+        for c in &r.changes {
+            let how = match c.how {
+                ShiftKind::Added => "+",
+                ShiftKind::Removed => "-",
+                ShiftKind::Changed => "~",
+            };
+            let _ = writeln!(out, "  {how} {}", c.text.en);
+        }
+        if let (Some(gone), Some(new)) = (r.gone, r.new) {
+            let first = match r.first_stays {
+                Some(true) => "; the first candidate is the same",
+                Some(false) => "; another candidate is first",
+                None => "",
+            };
+            let _ = writeln!(out, "  effect: {gone} structures dropped out, {new} are new{first}");
+        }
     }
     out
 }

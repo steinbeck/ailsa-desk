@@ -22,6 +22,7 @@ pub mod place;
 pub mod preview;
 pub mod propose;
 pub mod resolution;
+pub mod rounds;
 pub mod rpc;
 pub mod search;
 pub mod settings;

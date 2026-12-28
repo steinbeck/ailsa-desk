@@ -294,6 +294,13 @@
     "why": false
   },
   {
+    "name": "rounds.restore",
+    "text": "Goes back to the entries an earlier search was made with: atoms, correlations, bonds, rules, fragments and settings become what they were then. Peaks, formula, notes and conclusions stay. One step, which undo takes back.",
+    "undoable": true,
+    "ai": true,
+    "why": true
+  },
+  {
     "name": "candidates.rank",
     "text": "Ranks the structures of a run by their predicted 13C shifts, atom by atom.",
     "undoable": false,

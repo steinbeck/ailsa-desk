@@ -1,5 +1,6 @@
 /** The common record of people and AI: every step, and what was said in between. */
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Radio, RadioGroup } from "react-aria-components";
 import { SayLine } from "../ai/AiBar";
 import { useAi } from "../core/ai";
 import { request } from "../core/client";
@@ -8,10 +9,45 @@ import { useProject } from "../core/project";
 import { hover, pickMany } from "../core/selection";
 import type { Step } from "../generated/Step";
 import { said, useT } from "../i18n";
+import { RoundList } from "../insight/RoundList";
 import { Button, Section } from "../parts";
 import { Icon } from "../parts/icons";
 
+type Shown = "steps" | "rounds";
+
+/** Every step, or the searches with what changed between them. */
 export function RecordPanel() {
+  const t = useT();
+  const [shown, setShown] = useState<Shown>("steps");
+  return (
+    <Section
+      title={t("record.title")}
+      grow={2}
+      help="record"
+      end={
+        <RadioGroup
+          className="segments small"
+          aria-label={t("rounds.which")}
+          orientation="horizontal"
+          value={shown}
+          onChange={v => setShown(v as Shown)}
+        >
+          <Radio value="steps" className="segment segment-radio">
+            {t("rounds.steps")}
+          </Radio>
+          <Radio value="rounds" className="segment segment-radio">
+            {t("rounds.title")}
+          </Radio>
+        </RadioGroup>
+      }
+    >
+      {shown === "steps" ? <Steps /> : <RoundList />}
+      <SayLine />
+    </Section>
+  );
+}
+
+function Steps() {
   const t = useT();
   const steps = useProject(s => s.steps);
   const words = useAi(s => s.said);
@@ -25,7 +61,7 @@ export function RecordPanel() {
   const first = shown[0]?.step ?? 0;
   const between = (after: number) => words.filter(w => w.after === after || (after === first && w.after < first));
   return (
-    <Section title={t("record.title")} grow={2} help="record">
+    <>
       {steps.length === 0 ? (
         <p className="empty soft">{t("record.none")}</p>
       ) : (
@@ -43,8 +79,7 @@ export function RecordPanel() {
           ))}
         </ol>
       )}
-      <SayLine />
-    </Section>
+    </>
   );
 }
 

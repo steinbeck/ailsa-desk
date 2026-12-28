@@ -542,8 +542,8 @@
    "title": "Out-of-date results",
    "behaviour": "Candidates that no longer match the current atoms and correlations are marked as out of date.",
    "check": "Performed in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated with ui/dev/check-insight.mjs on 2026-12-28: after a change the candidate list is marked until the new one is there, and each recorded search says whether its entries are those of now; crates/desk-app/tests/rounds.rs"
   },
   {
    "id": "solve-19",
@@ -646,8 +646,8 @@
    "title": "Rounds",
    "behaviour": "Each search shows what was added or removed since the one before and what that did to the candidates; the state of an earlier search can be restored.",
    "check": "Performed in the app; restored state equals the earlier one.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/rounds.rs (changes, effect, restored problem has the same fingerprint and the same structures), crates/desk-core/tests/history.rs (restoring within random histories, undo); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German"
   },
   {
    "id": "solve-32",

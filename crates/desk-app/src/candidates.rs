@@ -12,7 +12,7 @@ use desk_core::state::State;
 use desk_core::text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use ts_rs::TS;
@@ -97,6 +97,28 @@ pub struct Cache {
     lists: Mutex<Vec<Cached>>,
     /// One ranking at a time: the second one asking for the same list finds it in the cache.
     busy: Mutex<()>,
+    /// Constitutions found by each run.
+    found: Mutex<HashMap<Id, Arc<BTreeSet<String>>>>,
+}
+
+impl Cache {
+    /// Another project numbers its searches from 1 again.
+    pub(crate) fn clear(&self) {
+        lock(&self.lists).clear();
+        lock(&self.found).clear();
+    }
+}
+
+/// The constitutions a run found, as text that is equal for equal structures; none if they were not kept.
+pub(crate) fn constitutions(app: &App, run: &Id) -> Option<Arc<BTreeSet<String>>> {
+    if let Some(known) = lock(&app.candidates.found).get(run) {
+        return Some(Arc::clone(known));
+    }
+    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), crate::search::CANDIDATES)?)).ok()??;
+    let stored: StoredCandidates = serde_json::from_slice(&bytes).ok()?;
+    let found: Arc<BTreeSet<String>> = Arc::new(stored.candidates.into_iter().map(|c| c.identity).collect());
+    lock(&app.candidates.found).insert(run.clone(), Arc::clone(&found));
+    Some(found)
 }
 
 fn count(n: usize) -> u32 {

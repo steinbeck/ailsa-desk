@@ -116,7 +116,13 @@ impl Desk {
         self.admit(actor, &command, why.as_deref())?;
         let mut tx = Transaction::new(&self.state);
         let cx = Context { actor, why: why.as_deref().unwrap_or("") };
-        let Done { text, created } = exec::apply(&mut tx, &command, &cx)?;
+        let Done { text, created } = match &command {
+            Command::RoundsRestore { run } => {
+                let run = exec::find::<crate::model::EngineRun>(&tx, run)?;
+                exec::rounds::restore(&mut tx, &self.journal.state_at(run.of_step), &run)?
+            }
+            _ => exec::apply(&mut tx, &command, &cx)?,
+        };
         let changes = tx.finish();
         self.commit(actor, EntryKind::Do, command, why, text, created, changes)
     }
