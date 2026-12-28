@@ -183,7 +183,7 @@ pub(crate) fn list(names: &[String]) -> Text {
 }
 
 /// Removes entities together with everything that would point to nothing without them.
-pub(crate) fn remove_with_dependants(tx: &mut Transaction<'_>, base: &State, ids: &[Id]) -> usize {
+pub fn remove_with_dependants(tx: &mut Transaction<'_>, base: &State, ids: &[Id]) -> usize {
     let mut open: Vec<Id> = ids.to_vec();
     let mut removed = 0;
     while let Some(id) = open.pop() {
