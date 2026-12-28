@@ -342,3 +342,79 @@
   padding-inline-start: 8px;
   border-inline-start: 5px solid var(--alarm);
 }
+
+/* Conclusion */
+.conclusion {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 12px 10px;
+  padding: 8px 10px;
+  border-inline-start: 5px solid var(--mark);
+  background: var(--mark-soft);
+}
+.conclusion-end {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: -8px;
+}
+.conclude {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px 18px 0;
+  overflow: auto;
+}
+.conclude .check {
+  align-items: flex-start;
+}
+.conclude .check-box {
+  flex: none;
+  margin-top: 1px;
+}
+/* What cannot be left out is a statement, not a choice. */
+.conclude .check[data-disabled] .check-box {
+  border-style: dashed;
+  opacity: 0.6;
+}
+.conclude .check[data-disabled] {
+  opacity: 1;
+}
+.offers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.offers legend {
+  padding: 0 0 4px;
+  font-weight: 600;
+}
+.conclude-own {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.conclude-end {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 -18px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--rule);
+  background: var(--panel-raised);
+}
+.conclude-own textarea {
+  padding: 6px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}

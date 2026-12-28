@@ -15,6 +15,8 @@ pub enum Error {
     NotFrequency,
     #[error("recorded with gaps in the indirect dimension; an ordinary transform would be wrong")]
     NonUniform,
+    #[error("recorded with a single detector, which cannot tell the two sides of the carrier apart")]
+    SingleDetector,
     #[error("unusable setting: {0}")]
     Setting(String),
     #[error("the result would have {points} points, the limit is {limit}")]

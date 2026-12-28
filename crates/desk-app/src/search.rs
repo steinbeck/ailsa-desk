@@ -271,11 +271,17 @@ fn summary(outcome: Outcome, n: usize) -> Text {
     }
 }
 
-pub fn cancel(app: &Arc<App>, run: &Id) -> Result<Receipt, Refusal> {
+pub fn cancel(app: &Arc<App>, actor: &Actor, run: &Id) -> Result<Receipt, Refusal> {
     let state = app.state()?;
     let running = state.get::<EngineRun>(run).ok_or_else(|| Refusal::not_found(run))?;
     if running.state == RunState::Done {
         return Err(Refusal::invalid(text!("This search has already ended.", "Diese Suche ist schon beendet.")));
+    }
+    if matches!(actor, Actor::Ai { .. }) && running.origin != Origin::of(actor) {
+        return Err(Refusal::not_allowed(text!(
+            "This search was started by somebody else.",
+            "Diese Suche hat jemand anderes gestartet."
+        )));
     }
     app.cancel_about(run);
     Ok(Receipt {
@@ -390,6 +396,10 @@ impl LiveSearch {
 
     pub fn now(&self) -> Option<(Live, Arc<StoredCandidates>)> {
         lock(&self.inner).found.clone()
+    }
+
+    pub fn is_on(&self) -> bool {
+        lock(&self.inner).limits.on
     }
 
     /// Looks whether the problem changed and, if so, searches again.

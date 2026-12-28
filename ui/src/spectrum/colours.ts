@@ -8,6 +8,9 @@ export interface Colours {
   mark: string;
   soft: string;
   rule: string;
+  /** The two for a spectrum that lies below another one. */
+  mark3: [number, number, number];
+  sand3: [number, number, number];
   positive: [number, number, number];
   negative: [number, number, number];
 }
@@ -32,11 +35,11 @@ function read(): Colours {
   };
   const [sea, positive] = of("--sea");
   const [sand, negative] = of("--sand");
-  const [mark] = of("--mark");
+  const [mark, mark3] = of("--mark");
   const [soft] = of("--ink-soft");
   const [rule] = of("--rule");
   probe.remove();
-  return { sea, sand, mark, soft, rule, positive, negative };
+  return { sea, sand, mark, soft, rule, positive, negative, mark3, sand3: negative };
 }
 
 /** Changes with the appearance of the system or of the app. */

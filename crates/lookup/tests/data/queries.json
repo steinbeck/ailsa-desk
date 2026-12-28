@@ -1,0 +1,1546 @@
+[
+ {
+  "signals": [
+   {
+    "shift": 60.7,
+    "hydrogens": null
+   },
+   {
+    "shift": 71.4,
+    "hydrogens": null
+   },
+   {
+    "shift": 104.4,
+    "hydrogens": null
+   },
+   {
+    "shift": 73.1,
+    "hydrogens": null
+   },
+   {
+    "shift": 79.0,
+    "hydrogens": null
+   },
+   {
+    "shift": 95.3,
+    "hydrogens": null
+   },
+   {
+    "shift": 72.2,
+    "hydrogens": null
+   },
+   {
+    "shift": 65.9,
+    "hydrogens": null
+   },
+   {
+    "shift": 78.95,
+    "hydrogens": null
+   },
+   {
+    "shift": 69.6,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C6H12O6",
+  "tolerance": null,
+  "drawn_from": 903
+ },
+ {
+  "signals": [
+   {
+    "shift": 61.37,
+    "hydrogens": null
+   },
+   {
+    "shift": 17.83,
+    "hydrogens": null
+   },
+   {
+    "shift": 26.36,
+    "hydrogens": null
+   },
+   {
+    "shift": 48.13,
+    "hydrogens": null
+   },
+   {
+    "shift": 21.32,
+    "hydrogens": null
+   },
+   {
+    "shift": 40.15,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C10H16O",
+  "tolerance": null,
+  "drawn_from": 901
+ },
+ {
+  "signals": [
+   {
+    "shift": 31.81,
+    "hydrogens": null
+   },
+   {
+    "shift": 61.54,
+    "hydrogens": null
+   },
+   {
+    "shift": 29.7,
+    "hydrogens": null
+   },
+   {
+    "shift": 77.16,
+    "hydrogens": null
+   },
+   {
+    "shift": 20.49,
+    "hydrogens": null
+   },
+   {
+    "shift": 45.44,
+    "hydrogens": null
+   },
+   {
+    "shift": 11.66,
+    "hydrogens": null
+   },
+   {
+    "shift": 25.63,
+    "hydrogens": null
+   },
+   {
+    "shift": 47.64,
+    "hydrogens": null
+   },
+   {
+    "shift": 19.01,
+    "hydrogens": null
+   },
+   {
+    "shift": 40.02,
+    "hydrogens": null
+   },
+   {
+    "shift": 214.11,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C10H16O",
+  "tolerance": null,
+  "drawn_from": 900
+ },
+ {
+  "signals": [
+   {
+    "shift": 131.42,
+    "hydrogens": null
+   },
+   {
+    "shift": 120.34,
+    "hydrogens": null
+   },
+   {
+    "shift": 127.12,
+    "hydrogens": null
+   },
+   {
+    "shift": 156.54,
+    "hydrogens": null
+   },
+   {
+    "shift": 21.68,
+    "hydrogens": null
+   },
+   {
+    "shift": 27.97,
+    "hydrogens": null
+   },
+   {
+    "shift": 112.0,
+    "hydrogens": null
+   },
+   {
+    "shift": 136.57,
+    "hydrogens": null
+   }
+  ],
+  "formula": null,
+  "tolerance": null,
+  "drawn_from": 902
+ },
+ {
+  "signals": [
+   {
+    "shift": 116.18,
+    "hydrogens": null
+   },
+   {
+    "shift": 109.24,
+    "hydrogens": null
+   },
+   {
+    "shift": 161.72,
+    "hydrogens": null
+   },
+   {
+    "shift": 156.5,
+    "hydrogens": null
+   },
+   {
+    "shift": 124.33,
+    "hydrogens": null
+   },
+   {
+    "shift": 61.0,
+    "hydrogens": null
+   },
+   {
+    "shift": 156.49,
+    "hydrogens": null
+   },
+   {
+    "shift": 129.35,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C15H10O6",
+  "tolerance": null,
+  "drawn_from": 1262118
+ },
+ {
+  "signals": [
+   {
+    "shift": 55.41,
+    "hydrogens": 2
+   },
+   {
+    "shift": 102.0,
+    "hydrogens": 2
+   },
+   {
+    "shift": 55.97,
+    "hydrogens": 3
+   },
+   {
+    "shift": 121.74,
+    "hydrogens": 1
+   },
+   {
+    "shift": 153.07,
+    "hydrogens": 0
+   },
+   {
+    "shift": 149.15,
+    "hydrogens": 0
+   },
+   {
+    "shift": 109.81,
+    "hydrogens": 1
+   },
+   {
+    "shift": 152.74,
+    "hydrogens": 0
+   },
+   {
+    "shift": 150.78,
+    "hydrogens": 0
+   },
+   {
+    "shift": 128.49,
+    "hydrogens": 0
+   },
+   {
+    "shift": 124.53,
+    "hydrogens": 0
+   },
+   {
+    "shift": 107.15,
+    "hydrogens": 1
+   },
+   {
+    "shift": 104.63,
+    "hydrogens": 1
+   },
+   {
+    "shift": 27.31,
+    "hydrogens": 2
+   },
+   {
+    "shift": 56.08,
+    "hydrogens": 3
+   },
+   {
+    "shift": 137.05,
+    "hydrogens": 0
+   },
+   {
+    "shift": 120.26,
+    "hydrogens": 0
+   },
+   {
+    "shift": 146.77,
+    "hydrogens": 1
+   },
+   {
+    "shift": 140.06,
+    "hydrogens": 0
+   },
+   {
+    "shift": 111.24,
+    "hydrogens": 1
+   }
+  ],
+  "formula": "C20H18NO4+",
+  "tolerance": null,
+  "drawn_from": 1223606
+ },
+ {
+  "signals": [
+   {
+    "shift": 22.22,
+    "hydrogens": null
+   },
+   {
+    "shift": 25.95,
+    "hydrogens": null
+   },
+   {
+    "shift": 131.47,
+    "hydrogens": null
+   },
+   {
+    "shift": 209.36,
+    "hydrogens": null
+   },
+   {
+    "shift": 28.35,
+    "hydrogens": null
+   },
+   {
+    "shift": 62.64,
+    "hydrogens": null
+   },
+   {
+    "shift": 28.94,
+    "hydrogens": null
+   },
+   {
+    "shift": 38.91,
+    "hydrogens": null
+   },
+   {
+    "shift": 135.2,
+    "hydrogens": null
+   },
+   {
+    "shift": 65.58,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C10H14O",
+  "tolerance": null,
+  "drawn_from": 1108720
+ },
+ {
+  "signals": [
+   {
+    "shift": 77.16,
+    "hydrogens": null
+   },
+   {
+    "shift": 211.12,
+    "hydrogens": 0
+   },
+   {
+    "shift": 29.7,
+    "hydrogens": 2
+   },
+   {
+    "shift": 55.93,
+    "hydrogens": 1
+   },
+   {
+    "shift": 34.04,
+    "hydrogens": 1
+   },
+   {
+    "shift": 28.18,
+    "hydrogens": 2
+   },
+   {
+    "shift": 20.81,
+    "hydrogens": 3
+   },
+   {
+    "shift": 50.09,
+    "hydrogens": 2
+   },
+   {
+    "shift": 144.97,
+    "hydrogens": 0
+   },
+   {
+    "shift": 21.17,
+    "hydrogens": 3
+   },
+   {
+    "shift": 32.32,
+    "hydrogens": 2
+   },
+   {
+    "shift": 114.67,
+    "hydrogens": 2
+   }
+  ],
+  "formula": null,
+  "tolerance": null,
+  "drawn_from": 947486
+ },
+ {
+  "signals": [
+   {
+    "shift": 20.02,
+    "hydrogens": null
+   },
+   {
+    "shift": 23.96,
+    "hydrogens": null
+   },
+   {
+    "shift": 126.72,
+    "hydrogens": null
+   },
+   {
+    "shift": 52.34,
+    "hydrogens": null
+   },
+   {
+    "shift": 24.27,
+    "hydrogens": null
+   },
+   {
+    "shift": 27.1,
+    "hydrogens": null
+   },
+   {
+    "shift": 201.45,
+    "hydrogens": null
+   },
+   {
+    "shift": 20.02,
+    "hydrogens": null
+   },
+   {
+    "shift": 161.84,
+    "hydrogens": null
+   },
+   {
+    "shift": 30.98,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C10H16O",
+  "tolerance": 0.3,
+  "drawn_from": 947551
+ },
+ {
+  "signals": [
+   {
+    "shift": 72.15,
+    "hydrogens": 1
+   },
+   {
+    "shift": 19.06,
+    "hydrogens": 3
+   },
+   {
+    "shift": 175.54,
+    "hydrogens": 0
+   },
+   {
+    "shift": 73.77,
+    "hydrogens": 1
+   },
+   {
+    "shift": 71.5,
+    "hydrogens": 1
+   },
+   {
+    "shift": 68.1,
+    "hydrogens": 1
+   }
+  ],
+  "formula": "C6H12O6",
+  "tolerance": 0.3,
+  "drawn_from": 981358
+ },
+ {
+  "signals": [
+   {
+    "shift": 27.71,
+    "hydrogens": null
+   },
+   {
+    "shift": 15.95,
+    "hydrogens": null
+   },
+   {
+    "shift": 33.98,
+    "hydrogens": null
+   },
+   {
+    "shift": 22.62,
+    "hydrogens": null
+   },
+   {
+    "shift": 141.6,
+    "hydrogens": null
+   },
+   {
+    "shift": 20.63,
+    "hydrogens": null
+   },
+   {
+    "shift": 134.81,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C10H14O",
+  "tolerance": 0.3,
+  "drawn_from": 970419
+ },
+ {
+  "signals": [
+   {
+    "shift": 122.95,
+    "hydrogens": 1
+   },
+   {
+    "shift": 131.29,
+    "hydrogens": 1
+   },
+   {
+    "shift": 68.35,
+    "hydrogens": 0
+   },
+   {
+    "shift": 128.77,
+    "hydrogens": 1
+   },
+   {
+    "shift": 148.07,
+    "hydrogens": 1
+   },
+   {
+    "shift": 147.44,
+    "hydrogens": 1
+   },
+   {
+    "shift": 168.01,
+    "hydrogens": 0
+   },
+   {
+    "shift": 148.24,
+    "hydrogens": 1
+   },
+   {
+    "shift": 183.04,
+    "hydrogens": 0
+   }
+  ],
+  "formula": null,
+  "tolerance": 0.3,
+  "drawn_from": 1115710
+ },
+ {
+  "signals": [
+   {
+    "shift": 15.38,
+    "hydrogens": null
+   },
+   {
+    "shift": 154.18,
+    "hydrogens": null
+   },
+   {
+    "shift": 77.16,
+    "hydrogens": null
+   },
+   {
+    "shift": 23.95,
+    "hydrogens": null
+   },
+   {
+    "shift": 23.95,
+    "hydrogens": null
+   },
+   {
+    "shift": 148.1,
+    "hydrogens": null
+   },
+   {
+    "shift": 33.81,
+    "hydrogens": null
+   },
+   {
+    "shift": 29.7,
+    "hydrogens": null
+   },
+   {
+    "shift": 113.12,
+    "hydrogens": null
+   },
+   {
+    "shift": 118.09,
+    "hydrogens": null
+   },
+   {
+    "shift": 130.67,
+    "hydrogens": null
+   },
+   {
+    "shift": 120.97,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C10H14O",
+  "tolerance": 2.0,
+  "drawn_from": 967342
+ },
+ {
+  "signals": [
+   {
+    "shift": 131.35,
+    "hydrogens": 0
+   },
+   {
+    "shift": 23.22,
+    "hydrogens": 3
+   },
+   {
+    "shift": 18.92,
+    "hydrogens": 1
+   },
+   {
+    "shift": 131.24,
+    "hydrogens": 0
+   },
+   {
+    "shift": 22.11,
+    "hydrogens": 2
+   },
+   {
+    "shift": 25.09,
+    "hydrogens": 2
+   },
+   {
+    "shift": 21.42,
+    "hydrogens": 3
+   },
+   {
+    "shift": 20.04,
+    "hydrogens": 0
+   },
+   {
+    "shift": 38.17,
+    "hydrogens": 2
+   },
+   {
+    "shift": 124.53,
+    "hydrogens": 1
+   },
+   {
+    "shift": 18.04,
+    "hydrogens": 3
+   },
+   {
+    "shift": 21.29,
+    "hydrogens": 3
+   }
+  ],
+  "formula": "C15H24",
+  "tolerance": 2.0,
+  "drawn_from": 933245
+ },
+ {
+  "signals": [
+   {
+    "shift": 61.5,
+    "hydrogens": null
+   },
+   {
+    "shift": 72.01,
+    "hydrogens": null
+   },
+   {
+    "shift": 70.43,
+    "hydrogens": null
+   },
+   {
+    "shift": 95.62,
+    "hydrogens": null
+   },
+   {
+    "shift": 75.54,
+    "hydrogens": null
+   },
+   {
+    "shift": 74.54,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C6H12O6",
+  "tolerance": 2.0,
+  "drawn_from": 931892
+ },
+ {
+  "signals": [
+   {
+    "shift": 147.02,
+    "hydrogens": 0
+   },
+   {
+    "shift": 22.45,
+    "hydrogens": 3
+   },
+   {
+    "shift": 50.66,
+    "hydrogens": 1
+   },
+   {
+    "shift": 114.11,
+    "hydrogens": 2
+   },
+   {
+    "shift": 35.31,
+    "hydrogens": 2
+   },
+   {
+    "shift": 108.17,
+    "hydrogens": 2
+   },
+   {
+    "shift": 42.81,
+    "hydrogens": 2
+   },
+   {
+    "shift": 31.09,
+    "hydrogens": 2
+   },
+   {
+    "shift": 146.51,
+    "hydrogens": 0
+   },
+   {
+    "shift": 71.86,
+    "hydrogens": 1
+   }
+  ],
+  "formula": null,
+  "tolerance": 2.0,
+  "drawn_from": 990018
+ },
+ {
+  "signals": [
+   {
+    "shift": 149.38,
+    "hydrogens": null
+   },
+   {
+    "shift": 94.54,
+    "hydrogens": null
+   },
+   {
+    "shift": 113.02,
+    "hydrogens": null
+   },
+   {
+    "shift": 116.92,
+    "hydrogens": null
+   },
+   {
+    "shift": 99.26,
+    "hydrogens": null
+   },
+   {
+    "shift": 106.41,
+    "hydrogens": null
+   },
+   {
+    "shift": 149.8,
+    "hydrogens": null
+   },
+   {
+    "shift": 158.06,
+    "hydrogens": null
+   },
+   {
+    "shift": 120.63,
+    "hydrogens": null
+   },
+   {
+    "shift": 104.7,
+    "hydrogens": null
+   },
+   {
+    "shift": 164.58,
+    "hydrogens": null
+   },
+   {
+    "shift": 163.15,
+    "hydrogens": null
+   },
+   {
+    "shift": 181.7,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C15H10O6",
+  "tolerance": null,
+  "drawn_from": 1068540
+ },
+ {
+  "signals": [
+   {
+    "shift": 54.71,
+    "hydrogens": 1
+   },
+   {
+    "shift": 119.63,
+    "hydrogens": 1
+   },
+   {
+    "shift": 77.16,
+    "hydrogens": null
+   },
+   {
+    "shift": 167.32,
+    "hydrogens": 0
+   },
+   {
+    "shift": 168.83,
+    "hydrogens": 0
+   },
+   {
+    "shift": 44.69,
+    "hydrogens": 2
+   },
+   {
+    "shift": 129.63,
+    "hydrogens": 0
+   },
+   {
+    "shift": 135.79,
+    "hydrogens": 1
+   },
+   {
+    "shift": 29.7,
+    "hydrogens": 2
+   },
+   {
+    "shift": 28.85,
+    "hydrogens": 2
+   }
+  ],
+  "formula": "C8H10N4O2",
+  "tolerance": null,
+  "drawn_from": 977152
+ },
+ {
+  "signals": [
+   {
+    "shift": 112.82,
+    "hydrogens": null
+   },
+   {
+    "shift": 97.12,
+    "hydrogens": null
+   },
+   {
+    "shift": 56.44,
+    "hydrogens": null
+   },
+   {
+    "shift": 166.15,
+    "hydrogens": null
+   },
+   {
+    "shift": 136.89,
+    "hydrogens": null
+   },
+   {
+    "shift": 149.66,
+    "hydrogens": null
+   },
+   {
+    "shift": 114.44,
+    "hydrogens": null
+   },
+   {
+    "shift": 159.04,
+    "hydrogens": null
+   },
+   {
+    "shift": 114.47,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C9H8O4",
+  "tolerance": null,
+  "drawn_from": 1364614
+ },
+ {
+  "signals": [
+   {
+    "shift": 32.07,
+    "hydrogens": 2
+   },
+   {
+    "shift": 24.52,
+    "hydrogens": 1
+   },
+   {
+    "shift": 15.64,
+    "hydrogens": 3
+   },
+   {
+    "shift": 22.63,
+    "hydrogens": 2
+   },
+   {
+    "shift": 43.02,
+    "hydrogens": 1
+   },
+   {
+    "shift": 35.93,
+    "hydrogens": 1
+   },
+   {
+    "shift": 21.62,
+    "hydrogens": 3
+   },
+   {
+    "shift": 30.53,
+    "hydrogens": 2
+   },
+   {
+    "shift": 15.91,
+    "hydrogens": 3
+   },
+   {
+    "shift": 46.69,
+    "hydrogens": 0
+   },
+   {
+    "shift": 15.47,
+    "hydrogens": 3
+   },
+   {
+    "shift": 17.84,
+    "hydrogens": 1
+   }
+  ],
+  "formula": null,
+  "tolerance": null,
+  "drawn_from": 941338
+ },
+ {
+  "signals": [
+   {
+    "shift": 75.7,
+    "hydrogens": null
+   },
+   {
+    "shift": 104.64,
+    "hydrogens": null
+   },
+   {
+    "shift": 64.14,
+    "hydrogens": null
+   },
+   {
+    "shift": 62.51,
+    "hydrogens": null
+   },
+   {
+    "shift": 73.75,
+    "hydrogens": null
+   },
+   {
+    "shift": 82.37,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C6H12O6",
+  "tolerance": null,
+  "drawn_from": 961589
+ },
+ {
+  "signals": [
+   {
+    "shift": 108.85,
+    "hydrogens": 1
+   },
+   {
+    "shift": 103.35,
+    "hydrogens": 1
+   },
+   {
+    "shift": 107.52,
+    "hydrogens": 1
+   },
+   {
+    "shift": 108.95,
+    "hydrogens": 1
+   },
+   {
+    "shift": 99.24,
+    "hydrogens": 1
+   },
+   {
+    "shift": 146.22,
+    "hydrogens": 0
+   },
+   {
+    "shift": 137.88,
+    "hydrogens": 0
+   },
+   {
+    "shift": 159.24,
+    "hydrogens": 0
+   },
+   {
+    "shift": 155.29,
+    "hydrogens": 0
+   },
+   {
+    "shift": 108.73,
+    "hydrogens": 0
+   },
+   {
+    "shift": 129.48,
+    "hydrogens": 1
+   },
+   {
+    "shift": 162.26,
+    "hydrogens": 0
+   },
+   {
+    "shift": 176.91,
+    "hydrogens": 0
+   },
+   {
+    "shift": 124.2,
+    "hydrogens": 0
+   },
+   {
+    "shift": 162.78,
+    "hydrogens": 0
+   }
+  ],
+  "formula": "C15H10O6",
+  "tolerance": null,
+  "drawn_from": 975561
+ },
+ {
+  "signals": [
+   {
+    "shift": 77.16,
+    "hydrogens": null
+   },
+   {
+    "shift": 29.7,
+    "hydrogens": null
+   },
+   {
+    "shift": 74.49,
+    "hydrogens": null
+   },
+   {
+    "shift": 33.61,
+    "hydrogens": null
+   },
+   {
+    "shift": 39.43,
+    "hydrogens": null
+   },
+   {
+    "shift": 18.55,
+    "hydrogens": null
+   },
+   {
+    "shift": 108.7,
+    "hydrogens": null
+   },
+   {
+    "shift": 27.05,
+    "hydrogens": null
+   },
+   {
+    "shift": 150.79,
+    "hydrogens": null
+   },
+   {
+    "shift": 133.41,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C10H16O",
+  "tolerance": null,
+  "drawn_from": 952025
+ },
+ {
+  "signals": [
+   {
+    "shift": 34.4,
+    "hydrogens": 2
+   },
+   {
+    "shift": 27.8,
+    "hydrogens": 2
+   },
+   {
+    "shift": 129.34,
+    "hydrogens": 1
+   },
+   {
+    "shift": 127.88,
+    "hydrogens": 1
+   },
+   {
+    "shift": 129.09,
+    "hydrogens": 1
+   },
+   {
+    "shift": 62.39,
+    "hydrogens": 2
+   },
+   {
+    "shift": 125.87,
+    "hydrogens": 1
+   },
+   {
+    "shift": 129.83,
+    "hydrogens": 1
+   },
+   {
+    "shift": 31.96,
+    "hydrogens": 2
+   },
+   {
+    "shift": 143.75,
+    "hydrogens": 0
+   }
+  ],
+  "formula": null,
+  "tolerance": null,
+  "drawn_from": 1040346
+ },
+ {
+  "signals": [
+   {
+    "shift": 124.62,
+    "hydrogens": null
+   },
+   {
+    "shift": 32.39,
+    "hydrogens": null
+   },
+   {
+    "shift": 26.22,
+    "hydrogens": null
+   },
+   {
+    "shift": 102.27,
+    "hydrogens": null
+   },
+   {
+    "shift": 28.51,
+    "hydrogens": null
+   },
+   {
+    "shift": 21.33,
+    "hydrogens": null
+   },
+   {
+    "shift": 131.39,
+    "hydrogens": null
+   },
+   {
+    "shift": 35.06,
+    "hydrogens": null
+   },
+   {
+    "shift": 34.42,
+    "hydrogens": null
+   },
+   {
+    "shift": 21.33,
+    "hydrogens": null
+   },
+   {
+    "shift": 17.44,
+    "hydrogens": null
+   },
+   {
+    "shift": 15.97,
+    "hydrogens": null
+   },
+   {
+    "shift": 36.07,
+    "hydrogens": null
+   },
+   {
+    "shift": 29.89,
+    "hydrogens": null
+   },
+   {
+    "shift": 153.23,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C15H24",
+  "tolerance": 0.3,
+  "drawn_from": 931767
+ },
+ {
+  "signals": [
+   {
+    "shift": 131.04,
+    "hydrogens": 1
+   },
+   {
+    "shift": 39.78,
+    "hydrogens": 2
+   },
+   {
+    "shift": 154.98,
+    "hydrogens": 0
+   },
+   {
+    "shift": 127.55,
+    "hydrogens": 0
+   },
+   {
+    "shift": 28.95,
+    "hydrogens": 1
+   },
+   {
+    "shift": 22.56,
+    "hydrogens": 3
+   },
+   {
+    "shift": 127.37,
+    "hydrogens": 1
+   }
+  ],
+  "formula": "C10H14O",
+  "tolerance": 0.3,
+  "drawn_from": 1130966
+ },
+ {
+  "signals": [
+   {
+    "shift": 125.87,
+    "hydrogens": null
+   },
+   {
+    "shift": 23.03,
+    "hydrogens": null
+   },
+   {
+    "shift": 71.27,
+    "hydrogens": null
+   },
+   {
+    "shift": 36.33,
+    "hydrogens": null
+   },
+   {
+    "shift": 135.51,
+    "hydrogens": null
+   },
+   {
+    "shift": 132.33,
+    "hydrogens": null
+   },
+   {
+    "shift": 21.25,
+    "hydrogens": null
+   },
+   {
+    "shift": 119.45,
+    "hydrogens": null
+   },
+   {
+    "shift": 65.36,
+    "hydrogens": null
+   },
+   {
+    "shift": 21.52,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C10H16O",
+  "tolerance": 0.3,
+  "drawn_from": 949079
+ },
+ {
+  "signals": [
+   {
+    "shift": 19.28,
+    "hydrogens": 1
+   },
+   {
+    "shift": 29.7,
+    "hydrogens": 2
+   },
+   {
+    "shift": 20.13,
+    "hydrogens": 3
+   },
+   {
+    "shift": 119.26,
+    "hydrogens": 1
+   },
+   {
+    "shift": 137.07,
+    "hydrogens": 0
+   },
+   {
+    "shift": 31.02,
+    "hydrogens": 0
+   },
+   {
+    "shift": 40.19,
+    "hydrogens": 2
+   },
+   {
+    "shift": 27.82,
+    "hydrogens": 3
+   },
+   {
+    "shift": 27.28,
+    "hydrogens": 3
+   },
+   {
+    "shift": 13.28,
+    "hydrogens": 2
+   },
+   {
+    "shift": 28.1,
+    "hydrogens": 3
+   },
+   {
+    "shift": 19.07,
+    "hydrogens": 2
+   },
+   {
+    "shift": 40.66,
+    "hydrogens": 2
+   },
+   {
+    "shift": 77.16,
+    "hydrogens": null
+   },
+   {
+    "shift": 42.13,
+    "hydrogens": 2
+   },
+   {
+    "shift": 30.93,
+    "hydrogens": 0
+   },
+   {
+    "shift": 32.0,
+    "hydrogens": 0
+   }
+  ],
+  "formula": null,
+  "tolerance": 0.3,
+  "drawn_from": 939588
+ },
+ {
+  "signals": [
+   {
+    "shift": 29.33,
+    "hydrogens": null
+   },
+   {
+    "shift": 17.33,
+    "hydrogens": null
+   },
+   {
+    "shift": 23.05,
+    "hydrogens": null
+   },
+   {
+    "shift": 38.52,
+    "hydrogens": null
+   },
+   {
+    "shift": 120.66,
+    "hydrogens": null
+   },
+   {
+    "shift": 20.29,
+    "hydrogens": null
+   },
+   {
+    "shift": 16.07,
+    "hydrogens": null
+   },
+   {
+    "shift": 38.74,
+    "hydrogens": null
+   },
+   {
+    "shift": 30.47,
+    "hydrogens": null
+   },
+   {
+    "shift": 22.14,
+    "hydrogens": null
+   },
+   {
+    "shift": 25.52,
+    "hydrogens": null
+   },
+   {
+    "shift": 143.08,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C15H24",
+  "tolerance": 2.0,
+  "drawn_from": 932094
+ },
+ {
+  "signals": [
+   {
+    "shift": 73.05,
+    "hydrogens": 1
+   },
+   {
+    "shift": 73.04,
+    "hydrogens": 1
+   },
+   {
+    "shift": 72.99,
+    "hydrogens": 1
+   },
+   {
+    "shift": 73.06,
+    "hydrogens": 1
+   },
+   {
+    "shift": 72.99,
+    "hydrogens": 1
+   },
+   {
+    "shift": 73.07,
+    "hydrogens": 1
+   }
+  ],
+  "formula": "C6H12O6",
+  "tolerance": 2.0,
+  "drawn_from": 941742
+ },
+ {
+  "signals": [
+   {
+    "shift": 159.0,
+    "hydrogens": null
+   },
+   {
+    "shift": 140.21,
+    "hydrogens": null
+   },
+   {
+    "shift": 141.92,
+    "hydrogens": null
+   },
+   {
+    "shift": 134.1,
+    "hydrogens": null
+   },
+   {
+    "shift": 124.78,
+    "hydrogens": null
+   },
+   {
+    "shift": 20.8,
+    "hydrogens": null
+   },
+   {
+    "shift": 134.93,
+    "hydrogens": null
+   },
+   {
+    "shift": 123.99,
+    "hydrogens": null
+   }
+  ],
+  "formula": "C8H10N4O2",
+  "tolerance": 2.0,
+  "drawn_from": 1469576
+ },
+ {
+  "signals": [
+   {
+    "shift": 125.26,
+    "hydrogens": 0
+   },
+   {
+    "shift": 121.45,
+    "hydrogens": 1
+   },
+   {
+    "shift": 25.79,
+    "hydrogens": 2
+   },
+   {
+    "shift": 21.43,
+    "hydrogens": 2
+   },
+   {
+    "shift": 131.57,
+    "hydrogens": 0
+   },
+   {
+    "shift": 31.0,
+    "hydrogens": 2
+   },
+   {
+    "shift": 130.13,
+    "hydrogens": 0
+   },
+   {
+    "shift": 22.76,
+    "hydrogens": 3
+   },
+   {
+    "shift": 39.78,
+    "hydrogens": 1
+   },
+   {
+    "shift": 21.89,
+    "hydrogens": 3
+   },
+   {
+    "shift": 16.68,
+    "hydrogens": 3
+   },
+   {
+    "shift": 31.01,
+    "hydrogens": 2
+   }
+  ],
+  "formula": null,
+  "tolerance": 2.0,
+  "drawn_from": 939888
+ }
+]

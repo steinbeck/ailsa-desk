@@ -7,6 +7,7 @@ export const around = define({
   "menu.view": { en: "View", de: "Darstellung" },
   "menu.spectra": { en: "Spectra", de: "Spektren" },
   "menu.case": { en: "Elucidation", de: "Aufklärung" },
+  "menu.tools": { en: "Tools", de: "Werkzeuge" },
   "menu.help": { en: "Help", de: "Hilfe" },
 
   "action.newProject": { en: "New project", de: "Neues Projekt" },

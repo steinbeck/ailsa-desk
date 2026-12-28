@@ -54,6 +54,12 @@ pub struct AutoPhase {
 }
 
 impl AutoPhase {
+    /// Whether the lines gave too little to go by: turning the spectrum a quarter turn further would hardly look worse. A person should
+    /// look before such a phase is used.
+    pub fn is_doubtful(&self) -> bool {
+        self.dims.iter().any(|p| p.lines > 0 && p.contrast < 0.15)
+    }
+
     /// Writes the phases into a recipe.
     pub fn apply(&self, recipe: &mut Recipe) {
         for (d, p) in recipe.dims.iter_mut().zip(&self.dims) {
@@ -136,8 +142,8 @@ fn average(regions: &[Region], phase0: f64, phase1: f64) -> f64 {
 
 /// What is known about a dimension before looking at the lines.
 struct Expected {
-    /// Likely pairs of `phase0` and `phase1`.
-    pairs: &'static [(f64, f64)],
+    /// Likely pairs of `phase0` and `phase1`, each with what it costs to choose it.
+    pairs: &'static [(f64, f64, f64)],
     /// How far `phase1` may be from them.
     reach: f64,
     /// Deviation of the phase in the middle of the lines, and of `phase1`, that costs one hundredth. The difference
@@ -146,15 +152,25 @@ struct Expected {
 }
 
 /// Direct dimension: anything is possible, small `phase1` more likely.
-const ANY: Expected = Expected { pairs: &[(0.0, 0.0)], reach: 540.0, cost: (f64::INFINITY, 360.0) };
+const ANY: Expected = Expected { pairs: &[(0.0, 0.0, 0.0)], reach: 540.0, cost: (f64::INFINITY, 360.0) };
 
 /// Direct dimension of 2D data: as above, but fewer lines, so no wild values.
-const MODERATE: Expected = Expected { pairs: &[(0.0, 0.0)], reach: 180.0, cost: (f64::INFINITY, 120.0) };
+const MODERATE: Expected = Expected { pairs: &[(0.0, 0.0, 0.0)], reach: 180.0, cost: (f64::INFINITY, 120.0) };
 
-/// Indirect dimension: the pulse sequence fixes the phase, as the first point is taken at time zero or half a step late.
+/// Indirect dimension: the pulse sequence fixes the phase, as the first point is taken at time zero or half a step late. Some
+/// sequences with echo and antiecho add a quarter turn (seen in a sensitivity-enhanced HSQC of a Varian spectrometer).
 const INDIRECT: Expected = Expected {
-    pairs: &[(0.0, 0.0), (90.0, -180.0), (-90.0, 180.0), (0.0, 360.0), (0.0, -360.0)],
-    reach: 40.0,
+    pairs: &[
+        (0.0, 0.0, 0.0),
+        (90.0, -180.0, 0.0),
+        (-90.0, 180.0, 0.0),
+        (90.0, 0.0, 0.03),
+        (0.0, -180.0, 0.03),
+        (0.0, 180.0, 0.03),
+        (0.0, 360.0, 0.03),
+        (0.0, -360.0, 0.03),
+    ],
+    reach: 60.0,
     cost: (15.0, 60.0),
 };
 
@@ -164,17 +180,17 @@ fn fit(regions: &[Region], expected: &Expected) -> Phase {
     let middle = regions.iter().map(|r| r.weight * r.x).sum::<f64>() / weight;
     let Expected { pairs, reach, cost: (cost0, cost1) } = *expected;
     let objective = |at_middle: f64, p1: f64| {
-        let penalty = pairs.iter().map(|(e0, e1)| {
+        let penalty = pairs.iter().map(|(e0, e1, extra)| {
             // the sign is open, so a half turn is no deviation
             let away = (at_middle - e0 - e1 * middle + 90.0).rem_euclid(180.0) - 90.0;
-            (away / cost0).powi(2) + ((p1 - e1) / cost1).powi(2) + 0.1 * (p1 - e1).abs() / cost1
+            extra + 0.01 * ((away / cost0).powi(2) + ((p1 - e1) / cost1).powi(2) + 0.1 * (p1 - e1).abs() / cost1)
         });
-        average(regions, at_middle - p1 * middle, p1) + 0.01 * penalty.fold(f64::INFINITY, f64::min)
+        average(regions, at_middle - p1 * middle, p1) + penalty.fold(f64::INFINITY, f64::min)
     };
     // coarse grid, then the best places in detail; the middle of the lines is what the data determine best
     let slopes: Vec<f64> = pairs
         .iter()
-        .flat_map(|(_, e1)| {
+        .flat_map(|(_, e1, _)| {
             let steps = (reach / 12.0).ceil().max(1.0) as i32;
             (-steps..=steps).map(move |i| e1 + f64::from(i) * reach / f64::from(steps))
         })
