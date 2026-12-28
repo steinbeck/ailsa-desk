@@ -346,11 +346,12 @@ pub fn steps<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> String {
             Actor::App => "app",
         };
         // These sentences contain names of files or titles.
-        let text = match &e.command {
-            Command::DataImport { .. } => "changed which data are open",
-            Command::DataRemove { .. } => "removed data",
-            Command::ProjectSet { .. } => "changed title or remarks",
-            _ => &e.text.en,
+        let text = match e.command.known() {
+            Some(Command::DataImport { .. }) => "changed which data are open",
+            Some(Command::DataRemove { .. }) => "removed data",
+            Some(Command::ProjectSet { .. }) => "changed title or remarks",
+            Some(_) => &e.text.en,
+            None => "did something this version of the app does not know",
         };
         let _ = write!(out, "{} {who}: {text}", e.step);
         if let Some(why) = &e.why {

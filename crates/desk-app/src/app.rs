@@ -131,6 +131,10 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
             "This project was written by a newer version of Ailsa-Desk. Please update the app to open it.",
             "Dieses Projekt stammt aus einer neueren Fassung von Ailsa-Desk. Bitte zum Öffnen die App aktualisieren."
         ),
+        StoreError::Old { .. } => text!(
+            "This project was written by an older version of Ailsa-Desk and could not be upgraded.",
+            "Dieses Projekt stammt aus einer älteren Fassung von Ailsa-Desk und ließ sich nicht umstellen."
+        ),
         StoreError::Damaged(what) => text!(
             "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
         ),
