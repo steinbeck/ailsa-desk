@@ -10,6 +10,7 @@
 //! - The different zero points of frequency axes (`axis.rs`).
 //! - The private parameters of Bruker files (`$OFFSET`, `$SF`, `$GRPDLY`, ...), which come once per dimension, the direct
 //!   one first.
+//! - FIDs that turn the other way (`$REVERSE`), as Magritek and Oxford Instruments write them (`rotation.rs`).
 //! - Files with a decimal comma.
 //!
 //! The assignment of private parameters to dimensions and the anchoring of the axes follow ailsa (`readers/jcamp.py`,
@@ -25,6 +26,7 @@ use crate::data::{Axis, Block as Values, Dataset, Domain, Encoding2D, Unit};
 use crate::error::{Error, ErrorKind, Result};
 use crate::experiment::{Experiment, ExperimentKind};
 use crate::formats::bruker;
+use crate::formats::rotation::{Reverse, reverse};
 use crate::scan::{Find, FindStatus, Format};
 use crate::source::Source;
 use axis::{Grid, Quantity, Reference};
@@ -340,6 +342,12 @@ impl<'a> Reader<'a> {
             (Form::Pages, _) => self.two_dimensions()?,
         };
         self.describe_ordinate(&data);
+        if self.spectrum.is_fid {
+            // One entry per dimension like all parameters of Bruker, the direct one first.
+            let is_yes = |n| self.block().nth("$REVERSE", n).is_some_and(|value| value.eq_ignore_ascii_case("yes"));
+            let wanted = Reverse { direct: is_yes(0), indirect: is_yes(1) };
+            self.remarks.extend(reverse(&mut data.block, &data.axes, wanted).map(str::to_owned));
+        }
         data.remarks = self.remarks;
         Ok(data)
     }
@@ -479,8 +487,23 @@ impl<'a> Reader<'a> {
         {
             candidates.push(Grid { size, first: last, step: (first - last) / intervals });
         }
-        // From the lines themselves, as a last resort.
         let ends = lines.first().zip(lines.last()).filter(|(a, b)| b.index > a.index);
+        // Oxford Instruments states a factor of 0.1 for a table that needs none. It would make the spectrum ten times as wide.
+        let header = candidates.first().copied().filter(|_| first.is_some() && last.is_some() && factor != 1.0);
+        let fits_header = |factor: f64| {
+            header.zip(ends).is_some_and(|(grid, (a, b))| {
+                let near = (0.01 * (grid.last() - grid.first).abs()).max(2.0 * grid.step.abs());
+                [a, b].iter().all(|l| (l.x * factor - grid.at(l.index as f64)).abs() <= near)
+            })
+        };
+        let needless = fits_header(1.0) && !fits_header(factor);
+        if needless {
+            self.remarks.push(format!(
+                "the factor stated for the horizontal axis ({factor}) fits neither the header nor the table and was left out"
+            ));
+        }
+        let factor = if needless { 1.0 } else { factor };
+        // From the lines themselves, as a last resort.
         if let Some((a, b)) = ends {
             let step = (b.x - a.x) * factor / (b.index - a.index) as f64;
             candidates.push(Grid { size, first: a.x * factor - a.index as f64 * step, step });
@@ -509,13 +532,24 @@ impl<'a> Reader<'a> {
         let Some(grid) = candidates.get(chosen).copied() else {
             return Err(self.missing("the horizontal axis (FIRSTX, LASTX)"));
         };
-        if chosen > 0 && first.is_some() && last.is_some() {
+        // Rounding alone is no contradiction.
+        let alike = |stated: &Grid| {
+            (stated.step / grid.step - 1.0).abs() < 1e-3 && (stated.first - grid.first).abs() <= 2.0 * grid.step.abs()
+        };
+        if chosen > 0 && first.is_some() && last.is_some() && !candidates.first().is_some_and(alike) {
             self.remarks.push(
                 "the horizontal axis in the header contradicts the data table; the one in the table was used"
                     .to_owned(),
             );
         }
-        let off = off(&grid);
+        // Rounded positions drift away from the header over a long table. That is no gap as long as they are even themselves.
+        let even = ends.is_some_and(|(a, b)| {
+            let step = (b.x - a.x) * factor / (b.index - a.index) as f64;
+            let own = Grid { size, first: a.x * factor - a.index as f64 * step, step };
+            (step / grid.step - 1.0).abs() < 1e-3
+                && lines.iter().all(|l| (l.x * factor - own.at(l.index as f64)).abs() <= step.abs())
+        });
+        let off = if even { 0 } else { off(&grid) };
         if off > 0 {
             self.remarks.push(format!(
                 "{off} of {} table lines not beginning where they should: lines are missing or were altered, and positions may be shifted",
@@ -548,6 +582,13 @@ impl<'a> Reader<'a> {
             Quantity::Time => {
                 if grid.step <= 0.0 {
                     return Err(Error::malformed(self.path, "the time axis runs backwards"));
+                }
+                let by_carrier = reference.sf.zip(carrier).is_some_and(|(sf, carrier)| (sf - carrier).abs() > 1e-9);
+                if nmr && reference.anonymous && !by_carrier {
+                    self.remarks.push(
+                        "the file states where a known shift lies, but names no standard; compare with the solvent and set the reference if it does not fit"
+                            .to_owned(),
+                    );
                 }
                 let mut axis = Axis::new(grid.size, Domain::Time, Unit::Seconds, grid.first, grid.step);
                 if nmr && complex {

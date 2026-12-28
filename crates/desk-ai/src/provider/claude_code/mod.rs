@@ -16,7 +16,6 @@ use crate::mcp::{Front, Pass};
 use crate::prices::PriceList;
 use crate::stop::StopCause;
 use crate::tools::append;
-use crate::transcript::Line;
 use async_trait::async_trait;
 use process_wrap::tokio::ChildWrapper;
 use serde_json::{Value, json};
@@ -84,7 +83,6 @@ impl ClaudeCode {
         account: &Account,
         task: &Task,
         link: &Arc<Link>,
-        session: &Talk,
     ) -> Result<Conversation, StopCause> {
         let trouble = |what: &str, e: &std::io::Error| StopCause::Unexpected(format!("{what}: {e}"));
         let pass = self.front.pass(link.clone());
@@ -116,6 +114,9 @@ impl ClaudeCode {
                 .args(["--tools", "", "--strict-mcp-config", "--allowedTools", &format!("mcp__{SERVER}__*")])
                 .args(["--permission-mode", "dontAsk", "--permission-prompts", "none"])
                 .args(["--disable-slash-commands", "--no-chrome", "--setting-sources", account.setting_sources()])
+                // Our transcript is the record. Claude Code would keep another one for weeks, with the pictures as files,
+                // and would tell the model where on this computer they lie.
+                .arg("--no-session-persistence")
                 .arg("--system-prompt-file")
                 .arg(system)
                 .arg("--mcp-config")
@@ -125,10 +126,6 @@ impl ClaudeCode {
             if let Some(effort) = &task.effort {
                 c.args(["--effort", effort]);
             }
-            match session {
-                Talk::New(id) => c.args(["--session-id", id]),
-                Talk::Old(id) => c.args(["--resume", id]),
-            };
             c.envs(SWITCHES);
             c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         });
@@ -175,11 +172,6 @@ impl ClaudeCode {
     }
 }
 
-enum Talk {
-    New(String),
-    Old(String),
-}
-
 #[async_trait]
 impl Provider for ClaudeCode {
     fn name(&self) -> String {
@@ -202,26 +194,11 @@ impl Provider for ClaudeCode {
         let account = launch.account().await?;
         link.set_basis(if account.is_plan() { CostBasis::ListPrice } else { CostBasis::Billed });
 
-        if let Some(old) = &task.past.session {
-            let mut conversation = self.start(&launch, &account, &task, &link, &Talk::Old(old.clone())).await?;
-            match conversation.prepare().await {
-                Ok(()) => return Ok(Box::new(conversation)),
-                // Claude Code deletes conversations after some weeks. Ours is the record that counts.
-                Err(StopCause::Unexpected(why)) if why.contains("No conversation found") => {}
-                Err(cause) => {
-                    conversation.close().await;
-                    return Err(cause);
-                }
-            }
-            conversation.close().await;
-        }
-        let id = uuid::Uuid::new_v4().to_string();
-        let mut conversation = self.start(&launch, &account, &task, &link, &Talk::New(id.clone())).await?;
+        let mut conversation = self.start(&launch, &account, &task, &link).await?;
         if let Err(cause) = conversation.prepare().await {
             conversation.close().await;
             return Err(cause);
         }
-        link.write(Line::Session { id });
         if !task.past.lines.is_empty() {
             conversation.preface = Some(task.past.retell());
         }
@@ -240,7 +217,7 @@ struct Conversation {
     /// Our messages that no finished turn has dealt with.
     open: HashSet<String>,
     asked: u64,
-    /// Told before the first message if the old conversation is lost.
+    /// Told before the first message of a run that goes on: Claude Code keeps no conversation.
     preface: Option<String>,
     _files: tempfile::TempDir,
     _pass: Pass,

@@ -168,11 +168,11 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 
 | Method | Parameters | Answer |
 |---|---|---|
-| `ai.services` | | list of `AiOffer`: the connections in the order we recommend, with what each takes and costs |
-| `ai.needs` | `service`; `model`, optional | what would be sent and to whom, in words, and whether the person has agreed for this project; `here` if the model runs on this computer and nobody has to agree |
+| `ai.services` | | list of `AiOffer`: the connections in the order we recommend, with what each takes and costs, and the limits a run starts with |
+| `ai.needs` | `service`; `model`, optional | what would be sent and to whom, in words, and whether the person has agreed for this project, in this app on this computer; `elsewhere` if only somebody else has; `adds` what a program on the way adds by itself; `here` if the model runs on this computer and nobody has to agree |
 | `ai.start` | `service`, `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
 | `ai.review` | `conclusion`, `service`, `model`, `effort`, `limits`, `language`, all optional | `run`; a second AI tries to refute the conclusion that stands |
-| `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason |
+| `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason. After a limit (`limit`) it needs a higher one |
 | `ai.going` | | runs that are going on, with state and use, for a window that was just opened |
 | `ai.transcript` | `run`, `after`: number of a line | what was said since; `after_step` is the last step of the record at that moment |
 | `ai.pause`, `ai.go_on` | | holds the next step, lets it happen |

@@ -30,9 +30,10 @@ What concerns the user is implemented once, in `link.rs`, for all services:
 | Transcript | one JSON object per line, cleaned of keys; a run is continued from it |
 
 The app writes the transcript into the project. For the network services it contains the messages exactly as sent, because
-Claude's thinking is only valid if every byte before it is unchanged. Claude Code keeps its own conversation. If that is gone, or
-if the model, the service, the instructions or the tools are others than before (a new version of the app), the run is told again
-in words from the transcript.
+Claude's thinking is only valid if every byte before it is unchanged. Claude Code is told to keep nothing, so a run that goes on
+there after the app was closed or the run was stopped is told again in words from the transcript. A pause does not need that: the
+program stays. The same happens with every service if the model, the service, the instructions or the tools are others than before
+(a new version of the app).
 
 ## In the app
 
@@ -42,7 +43,9 @@ in words from the transcript.
 |---|---|
 | `services.rs` | connections as kept in the settings, without keys; from there to a `Provider` |
 | `access.rs` | setting up: check a connection (nothing of a project is sent), try a model, keys. A key goes into the key store of the system together with the address it was entered for; at another address it is not used. No method gives it out |
-| `consent.rs` | what would go where; `ai.start` and `ai.resume` refuse with the code `consent` until the project holds an agreement for this recipient, this address and every kind of data. Checked again in the step that records the run, and after every change: taking the agreement back ends the run |
+| `consent.rs` | what would go where; `ai.start` and `ai.resume` refuse with the code `consent` until the person at this computer has agreed in this project to this recipient, this address and every kind of data. Checked again in the step that records the run, and after every change: taking the agreement back ends the run |
+| `agreements.rs` | which agreements were given here. The entry in the project is a record and travels with the file; it counts only if `agreements.json` in the data folder of the app holds its random mark together with the seal of the project at that step (`Store::seal`). The file holds neither names nor recipients |
+| `words.rs` | texts out of data files on their way to an AI: a solvent from the table in `solvents.rs`, a nucleus, the name of a version, or nothing. New text from a file needs its word here; `tests/ai_words.rs` marks every text field and looks for the marks |
 | `visitors.rs` | programs from outside. Off until switched on in the settings; then such a program is asked about in each project (`consent.give` with the address `MCP`), its steps carry the name `mcp:<name>`, and the interface marks them as not isolated. What was delivered counts as read, because these programs do not tell when their model begins an answer. While an AI of the app works, they only look |
 | `blind.rs` | the case without the reasons an AI gave, for the reviewer |
 | `runs.rs` | one run at a time, solver or reviewer (`ai.review`). A reviewer gets the conclusion as one sentence, sees data and entries but no reasons and no record, asks nobody and can only record its verdict. The entity `AiRun` is written by the app when the state changes; use of tokens in between is only in the transcript, from which it is read after a crash |
@@ -75,9 +78,14 @@ the bridge below. Before anything is sent, its list of tools is compared with ou
 | `switchModelsOnFlag: false`, `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK`, `…_MODEL_ACCESS_FALLBACK` | no other model after a refusal |
 | `MCP_TOOL_TIMEOUT`, `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | a paused run waits as long as it takes |
 | instructions, tools and settings in files | other users can read a command line, and Windows limits its length |
-| an empty folder with a neutral name | Claude Code tells the model where it works |
+| `--no-session-persistence` | it would keep each conversation for 30 days below the folder of the account, with the pictures as files, and tell the model the path of each picture, with the name of the account in it. The price: `--resume` finds nothing |
+| an empty folder with a neutral name | Claude Code tells the model where it works. On Windows it lies in `ProgramData`, because the temporary folder there is inside that of the account |
 
 `--bare` would do much of this at once but shuts out subscriptions.
+
+What Claude Code adds and no switch removes: platform, shell and version of the system, date and that folder (seen in its requests),
+and the mail address of the account (seen by a reviewer in its transcripts, not in a request). `Needs::adds` says it where people agree, and the help article *Working with an AI* repeats it. Look at a request again
+when the oldest supported version changes (`claude_code_itself.rs`, `no_place_on_this_computer…`).
 
 ## Tools for others: the bridge
 
@@ -99,15 +107,23 @@ Implement `Provider` and `Session`. Translate only: give texts, use and tool cal
 each request, wait for `stopped` beside everything else, and give each failure its `StopCause`. Then run the cases in
 `crates/desk-ai-check/tests/network.rs` with it.
 
+## Asking before a decision of a person is changed
+
+The core refuses such a command with `human_decision` and keeps the changes it would have made (`Desk::objected`).
+`desk-app/src/ai/wish.rs` puts them into words, `Wish` carries them with the reason to the window, and the same command goes
+through once if the person agrees. Tell a new kind of entry there how it is called and what it says.
+
 ## Tests
 
 - `network.rs`, `conductor.rs`: against a scripted service, every ending, streams cut at every place.
 - `claude_code.rs`: against `fake-claude`, on all systems.
-- `claude_code_itself.rs`: the installed Claude Code against the scripted service, with decoys, without an account. Skipped where
-  it is not installed. Worth running daily, because Claude Code changes daily.
+- `claude_code_itself.rs`: the installed Claude Code against the scripted service, with decoys, without an account. Listed as
+  ignored where it is not installed. Worth running daily, because Claude Code changes daily.
+- `review.rs`: a wrong structure is put forward; what the reviewer is shown refutes it, and its verdict reaches the report.
 - `app.rs`: runs through the whole app: consent, project, record, wish, pause, kill and restart, change of service, Claude Code
   through the bridge.
 - `mcp.rs`: the bridge as a program. `tools/check-mcp.py` compares its messages with the official schemas.
 - `examples/live.rs`: a small task for a real service.
-- `ui/dev/ai-live.mjs`, `ui/dev/visit-live.mjs`: the whole core with the installed Claude Code on made-up data, as solver, as
-  reviewer and as a program from outside. `ui/dev/access.mjs` and `ui/dev/outside.mjs` take pictures of the interface.
+- `ui/dev/ai-live.mjs`, `ui/dev/talk-live.mjs`, `ui/dev/visit-live.mjs`: the whole core with the installed Claude Code on made-up
+  data, as solver, as reviewer, with a person who speaks and takes over in the middle, and as a program from outside.
+- `ui/dev/review-live.mjs`: a real model against a wrong structure for the example. Says whether it found the mistake. `ui/dev/access.mjs` and `ui/dev/outside.mjs` take pictures of the interface.

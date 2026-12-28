@@ -1,0 +1,15 @@
+##TITLE= Parameter file
+##JCAMPDX= 5.0
+##$SF= 600.15
+##$OFFSET= 14.04175
+##$SW_p= 9652.50965250967
+##$SI= 4096
+##$REVERSE= no
+##$PH_mod= 0
+##$AXNUC= <1H>
+##$MC2= 0
+##$FT_mod= 6
+##$BYTORDP= 0
+##$DTYPP= 0
+##$NC_proc= -7
+##END=

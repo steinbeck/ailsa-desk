@@ -62,6 +62,8 @@ pub struct Reference {
     pub offset: Option<f64>,
     /// Point, counted from 1, and its shift.
     pub point: Option<(f64, f64)>,
+    /// `point` names no substance.
+    pub anonymous: bool,
     /// Position of 0 ppm on the axis as written, in Hz.
     pub zero: Option<f64>,
 }
@@ -72,11 +74,13 @@ impl Reference {
         let plausible = |sf: &f64| *sf > 0.0 && carrier.is_none_or(|c| (c / sf - 1.0).abs() < 2e-3);
         let candidates = [block.nth_number("$SF", n), block.nth_number("$BF1", n)];
         let is_jeol = block.first("ORIGIN").is_some_and(|o| o.to_ascii_uppercase().contains("JEOL"));
-        let point = if n == 0 { block.first(".SHIFTREFERENCE").and_then(|line| shift_reference(&line)) } else { None };
+        let stated = block.first(".SHIFTREFERENCE").filter(|_| n == 0);
+        let point = stated.as_deref().and_then(shift_reference);
         Self {
             sf: candidates.into_iter().flatten().find(plausible).or(carrier.filter(|_| is_jeol)),
             carrier,
             offset: block.nth_number("$OFFSET", n).filter(|o| o.abs() < 1e5),
+            anonymous: point.is_some() && stated.is_some_and(|line| !names_a_standard(&line)),
             point,
             zero: if n == 0 { block.number("$REFERENCEPOINT") } else { None },
         }
@@ -90,6 +94,12 @@ fn shift_reference(line: &str) -> Option<(f64, f64)> {
     let shift = entries.next()??;
     let point = entries.next()??;
     (point >= 1.0 && shift.abs() < 1e5).then_some((point, shift))
+}
+
+/// The substance stands before the point and its shift: `INTERNAL, TMS, 1, 12.5`.
+fn names_a_standard(line: &str) -> bool {
+    let line = line.trim().trim_start_matches('(').trim_end_matches(')');
+    line.rsplit(',').nth(2).is_some_and(|name| !name.trim().is_empty())
 }
 
 /// An evenly spaced abscissa in the units of the file.
@@ -238,6 +248,8 @@ mod tests {
         assert_eq!(shift_reference("INTERNAL, CDCl3, 1, 225.0244"), Some((1.0, 225.0244)));
         assert_eq!(shift_reference("(INTERNAL, Methanol, 16384, 4.74)"), Some((16384.0, 4.74)));
         assert_eq!(shift_reference("INTERNAL, TMS"), None);
+        assert!(names_a_standard("(INTERNAL, Methanol, 16384, 4.74)"));
+        assert!(!names_a_standard("INTERNAL,  ,20000.5  ,0"));
     }
 
     #[test]

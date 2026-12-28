@@ -107,7 +107,7 @@ fn a_run_uses_our_tools_and_reports_what_it_costs() {
     let results: Vec<Value> = play.log().into_iter().filter(|l| l.get("result").is_some()).collect();
     assert_eq!(results[0]["result"]["content"][1]["type"], "image");
     let transcript = play.stage.transcript();
-    for part in ["\"line\":\"session\"", "\"call\":\"toolu_2\"", "It is camphor.", "\"strategy\":\"test-1\""] {
+    for part in ["\"call\":\"toolu_2\"", "It is camphor.", "\"strategy\":\"test-1\""] {
         assert!(transcript.contains(part), "{part}");
     }
     assert!(!transcript.contains("ada@example.org"), "nothing about the account is written down");
@@ -184,14 +184,16 @@ fn every_failure_has_its_own_ending() {
         { "result": error(Some(429), "usage_limit_reached", "You've hit your 5-hour limit") }
     ]]);
     let at = Some("2026-12-28T13:09:41Z".to_owned());
+    let flagged =
+        StopCause::Refused { category: Some("bio".into()), explanation: Some("This request was flagged.".into()) };
     let busy = StopCause::Unavailable { status: Some(529) };
     let unknown = StopCause::NoSuchModel { model: MODEL.into() };
     let cases: Vec<(&str, Value, StopCause, AiState)> = vec![
         (
             "refusal",
             refused,
-            StopCause::Refused { category: Some("bio".into()), explanation: Some("This request was flagged.".into()) },
-            AiState::Refused { explanation: "This request was flagged.".into() },
+            flagged.clone(),
+            AiState::Refused { explanation: "This request was flagged.".into(), text: flagged.explain() },
         ),
         (
             "plan used up",
@@ -343,32 +345,25 @@ fn pausing_and_stopping_work_across_the_programs() {
 }
 
 #[test]
-fn a_run_continues_its_conversation_or_tells_it_again() {
+fn a_run_that_goes_on_is_told_what_happened_before() {
     let first = Play::turns(&json!([[{ "call": "links_set", "input": { "id": "l7" } }, { "text": "Held back." }]]));
     assert_eq!(first.run(), StopCause::Finished);
+    assert!(first.log()[0]["arguments"].to_string().contains("\"--no-session-persistence\""));
     let lines = first.stage.lines.lock().unwrap().clone();
     let past = Past::read(lines.iter().map(String::as_str));
-    let id = past.session.clone().unwrap();
 
     let second = Play::new(&json!({}));
-    let run = second.stage.engine.resume(second.provider.clone(), plan(MODEL), second.stage.host(), past.clone(), None);
+    let (host, message) = (second.stage.host(), Some("Go on.".into()));
+    let run = second.stage.engine.resume(second.provider.clone(), plan(MODEL), host, past, message);
     assert_eq!(run.wait(LONG), Some(StopCause::Finished));
-    assert!(second.log()[0]["arguments"].to_string().contains(&format!("\"--resume\",\"{id}\"")));
-    assert_eq!(second.told().len(), 1);
     assert_eq!(run.usage().requests, 3, "use is added up");
-
-    // Claude Code has deleted the conversation meanwhile.
-    let third = Play::new(&json!({ "forgotten": id }));
-    let run =
-        third.stage.engine.resume(third.provider.clone(), plan(MODEL), third.stage.host(), past, Some("Go on.".into()));
-    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
-    let told = &third.told()[0];
+    let arguments = second.log()[0]["arguments"].to_string();
+    assert!(!arguments.contains("--resume") && !arguments.contains("--session-id"), "{arguments}");
+    let told = &second.told()[0];
     for part in ["continues in a new conversation", "You called links_set {\"id\":\"l7\"}", "You: Held back.", "Go on."]
     {
         assert!(told.contains(part), "{part} is missing in: {told}");
     }
-    let session = Past::read(third.stage.lines.lock().unwrap().iter().map(String::as_str)).session;
-    assert!(session.is_some_and(|s| s != id));
 }
 
 fn is_alive(process: u64) -> bool {
