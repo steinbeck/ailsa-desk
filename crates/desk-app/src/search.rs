@@ -53,6 +53,7 @@ fn reason(v: &Violation) -> String {
             id.clone()
         }
         Violation::TooManyLong => "long_range".into(),
+        Violation::Atoms => "atoms".into(),
         Violation::Ring { size } => format!("ring:{size}"),
     }
 }
@@ -153,20 +154,10 @@ fn run_engine(
     cancel: &Cancel,
     watch: &(dyn Fn(case_engine::search::Progress) + Sync),
 ) -> SearchResult {
-    let failed = |outcome, message: String| SearchResult {
-        outcome,
-        combinations: Vec::new(),
-        skipped: 0,
-        uncounted: false,
-        candidates: Vec::new(),
-        removed: Vec::new(),
-        seconds: 0.0,
-        message: Some(message),
-    };
-    let Some(lsd) = &app.places.lsd else { return failed(Outcome::NotRun, "LSD is not installed".into()) };
+    let Some(lsd) = &app.places.lsd else { return SearchResult::without_run(Outcome::NotRun, "LSD is not installed") };
     match Scratch::new(app) {
         Ok(scratch) => search(&posed.problem, lsd, &scratch.0, limits, cancel, watch),
-        Err(e) => failed(Outcome::Failed, format!("no room for the files of the engine: {e}")),
+        Err(e) => SearchResult::without_run(Outcome::Failed, format!("no room for the files of the engine: {e}")),
     }
 }
 
