@@ -35,4 +35,8 @@ valence: number | null,
 /**
  * Atoms with the same value here are equivalent by symmetry and share their signal.
  */
-equivalent: string | null, origin: Origin, };
+equivalent: string | null, 
+/**
+ * The label was given by somebody, such as the position in the literature, and stays when atoms are numbered anew.
+ */
+named?: boolean, origin: Origin, };

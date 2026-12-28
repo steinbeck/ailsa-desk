@@ -490,6 +490,7 @@ fn put_carbon(tx: &mut Transaction<'_>, e: &Evidence) -> Id {
         charge: 0,
         valence: None,
         equivalent: None,
+        named: false,
         origin,
     };
     let id = atom.id.clone();
@@ -600,6 +601,7 @@ fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, cr
                 charge: 0,
                 valence,
                 equivalent: None,
+                named: false,
                 origin,
             });
             created.push(id);
