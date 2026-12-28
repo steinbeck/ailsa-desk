@@ -53,6 +53,7 @@ def digest(data):
 class Checks:
     def __init__(self, folder):
         self.lsd, self.outlsd, self.surge = (folder / f"{name}{EXE}" for name in ("lsd", "outlsd", "surge"))
+        self.skeletons = folder.parent / "share/lsd/Filters"
         self.facts, self.measured, self.failures = {}, {}, []
 
     def expect(self, name, value, wanted):
@@ -127,8 +128,12 @@ class Checks:
     # -- filters and paths ----------------------------------------------------------------------------------------
 
     def ring_filter(self, base, unfiltered):
-        """DEFF/FEXP with the fragment files in a folder with a space and an umlaut in its name."""
-        folder = base / "Pr\u00fcf ordner"
+        """DEFF/FEXP with the fragment files in a folder with a space and an umlaut in its name.
+
+        The name also has a Polish and a Greek letter: no old Windows code page holds all three, so
+        this only works if the programs really use UTF-8."""
+        name = "Pr\u00fcf ordner \u0141\u03b2"
+        folder = base / name
         folder.mkdir()
         (folder / "ring 3.txt").write_text(RING3, newline="\n")
         (folder / "ring 4.txt").write_text(RING4.replace("\n", "\r\n"), newline="")
@@ -138,7 +143,7 @@ class Checks:
             if not any(len(ring) < 5 for ring in Chem.GetSymmSSSR(Chem.MolFromSmiles(s)))
         )
         places = {
-            "relative": (base, "Pr\u00fcf ordner/"),
+            "relative": (base, f"{name}/"),
             "relative to a working folder with an umlaut": (folder, ""),
             "absolute": (base, folder.as_posix() + "/"),
         }
@@ -146,7 +151,7 @@ class Checks:
             places["absolute with backslashes"] = (base, str(folder) + "\\")
         for label, (working, prefix) in places.items():
             head = f'DEFF F1 "{prefix}ring 3.txt"\nDEFF F2 "{prefix}ring 4.txt"\nFEXP "NOT F1 AND NOT F2"\n'
-            source = working / "gefiltert \u00e4.lsd"
+            source = working / "gefiltert \u00e4\u0142.lsd"
             source.write_text(head + text, encoding="utf-8", newline="\n")
             reply = self.run_lsd(working, source.name)
             structures = sorted({canonical(s) for s in self.smiles(source.with_suffix(".sol"))})
@@ -164,6 +169,17 @@ class Checks:
         (base / "one-atom.lsd").write_text('DEFF F1 "one-atom.txt"\nFEXP "F1"\n' + ETHANOL, newline="\n")
         self.expect("a fragment without LINK matches every structure, even with an absent element",
                     self.run_lsd(base, "one-atom.lsd").returncode, 1)
+
+    def skeleton_library(self, base):
+        """SKEL with PATH pointing to the library in the engine archive: camphor is a bornane, not a pinane."""
+        if not self.skeletons.exists():
+            print("no skeleton library next to this folder, its check is skipped")
+            return
+        text = (HERE / "lsd/camphor.lsd").read_text(encoding="utf-8")
+        for name, code in (("BORNANE", 1), ("PINANE", 0)):
+            head = f'PATH "{self.skeletons.as_posix()}"\nSKEL F1 "{name}"\nFEXP "F1"\n'
+            (base / "skeleton.lsd").write_text(head + text, encoding="utf-8", newline="\n")
+            self.expect(f"SKEL {name} on camphor: return code", self.run_lsd(base, "skeleton.lsd").returncode, code)
 
     def paths(self, base):
         folder = base / "paths"
@@ -284,6 +300,12 @@ class Checks:
                 self.facts["outlsd 10: output"] = digest(reply.stdout.replace(b"\r\n", b"\n"))
             elif mode >= 6:
                 self.measured[f"outlsd {mode} on {count} solutions: output"] = digest(reply.stdout.replace(b"\r\n", b"\n"))
+
+        # A limit that equals the number of solutions looks like an abort; one more shows that the list is complete.
+        vanillin = (HERE / "lsd/vanillin.lsd").read_text(encoding="utf-8")
+        for limit, closing in ((43, "Aborted by user (too many solutions) after 43 solutions."), (44, "43 solutions found.")):
+            (folder / "exact.lsd").write_text(f"MAXS {limit}\n" + vanillin, encoding="utf-8", newline="\n")
+            self.expect(f"MAXS {limit} with 43 solutions: closing line", self.status(self.run_lsd(folder, "exact.lsd").stderr), closing)
 
         write("maxt", "MAXT 2\n")
         start = time.monotonic()
@@ -454,6 +476,7 @@ def main():
         known.mkdir()
         found = checks.known_molecules(known, args.write_expected)
         checks.ring_filter(base, found["carvone"])
+        checks.skeleton_library(base)
         checks.paths(base)
         checks.errors(base)
         checks.output_modes(base)

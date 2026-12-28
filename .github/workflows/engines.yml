@@ -53,7 +53,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist
-          key: engines-${{ matrix.target }}-${{ matrix.runner }}-${{ hashFiles('third_party/**', 'tools/engines/**') }}
+          key: engines-${{ matrix.target }}-${{ matrix.runner }}-${{ hashFiles('third_party/engines.lock.json', 'third_party/windows-compat/**', 'tools/engines/**') }}
 
       - name: Keep the verified downloads
         if: steps.built.outputs.cache-hit != 'true'

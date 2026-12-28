@@ -13,8 +13,9 @@ def main(paths):
     names = sorted(set().union(*(r["facts"] for r in results.values())))
     different = 0
     for name in names:
-        # The upstream reference build has no Surge; everything else must be there.
-        values = {s: r["facts"].get(name, "missing") for s, r in results.items() if name in r["facts"] or not name.startswith("Surge")}
+        # The upstream reference build has neither Surge nor a skeleton library; everything else must be there.
+        optional = name.startswith(("Surge", "SKEL"))
+        values = {s: r["facts"].get(name, "missing") for s, r in results.items() if name in r["facts"] or not optional}
         if len({json.dumps(v) for v in values.values()}) > 1:
             different += 1
             print(f"DIFFERENT  {name}")
