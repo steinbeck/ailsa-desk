@@ -53,8 +53,8 @@ export interface Shell {
   send(frame: Uint8Array): void;
   onFrame(listener: (frame: Uint8Array) => void): void;
   onClosed(listener: () => void): void;
-  /** Native dialogs; an empty list or null if cancelled. */
-  pickData(folders: boolean): Promise<string[]>;
+  /** Native dialogs; an empty list or null if cancelled. Only the Mac can offer files and folders at once: "either". */
+  pickData(what: "either" | "folders" | "files"): Promise<string[]>;
   pickProject(): Promise<string | null>;
   saveAs(suggested: string, extensions: string[]): Promise<string | null>;
   /** Path of something dropped on the window. */
