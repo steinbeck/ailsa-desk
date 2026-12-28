@@ -1,9 +1,10 @@
 //! All shifts of the database in one compact file, so that a search without a formula takes a moment instead of a minute.
 //!
 //! The file is made once after the download and can be made again at any time. Layout, little endian:
-//! magic (8 bytes), number of compounds n (u32), number of shifts m (u64), then the columns row id (u32 × n), carbon atoms
-//! (u16 × n), shifts per compound (u16 × n) and the shifts (i32 × m). A shift is stored in units of 0.0001 ppm, times 8, plus
-//! the number of hydrogens (7: unknown). Dividing by 10000 gives back exactly the number that the database holds.
+//! magic (8 bytes), number of compounds n (u32), number of shifts m (u64), then the columns row id (u32 × n), shifts per
+//! compound (u16 × n) and the shifts (i32 × m). A shift is stored in units of 0.0001 ppm, times 8, plus the number of
+//! hydrogens (7: unknown). Dividing by 10000 gives back exactly the number that the database holds. Equal shifts of a
+//! compound are stored once, see [`crate::compare::distinct`].
 
 use crate::Problem;
 use crate::compare::{Fit, Observed, Pairs, Signal, compare, highest_score, order, same};
@@ -14,7 +15,7 @@ use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-const MAGIC: &[u8; 8] = b"ADSHIFT1";
+const MAGIC: &[u8; 8] = b"ADSHIFT2";
 const HEAD: u64 = 8 + 4 + 8;
 const UNKNOWN: i32 = 7;
 /// Compounds per piece of work.
@@ -49,17 +50,14 @@ pub fn build(
     told: &mut dyn FnMut(u64, u64),
 ) -> Result<(), Problem> {
     let connection = database.connection();
-    let mut compounds: Vec<(u32, u16)> = Vec::new();
+    let mut compounds: Vec<u32> = Vec::new();
     let mut place: HashMap<i64, u32> = HashMap::new();
-    let mut read = connection.prepare("SELECT id, carbon_count FROM compounds ORDER BY id")?;
+    let mut read = connection.prepare("SELECT id FROM compounds ORDER BY id")?;
     let mut rows = read.query([])?;
     while let Some(row) = rows.next()? {
-        let (id, carbons): (i64, i64) = (row.get(0)?, row.get(1)?);
+        let id: i64 = row.get(0)?;
         place.insert(id, u32::try_from(compounds.len()).map_err(|_| damaged("too many compounds"))?);
-        compounds.push((
-            u32::try_from(id).map_err(|_| damaged("a row number is too large"))?,
-            u16::try_from(carbons).unwrap_or(u16::MAX),
-        ));
+        compounds.push(u32::try_from(id).map_err(|_| damaged("a row number is too large"))?);
     }
     // The first and last row numbers bound the count closely and cost nothing.
     let total: i64 = connection.query_row("SELECT COALESCE(MAX(id) - MIN(id) + 1, 0) FROM shifts", [], |r| r.get(0))?;
@@ -98,31 +96,39 @@ pub fn build(
         runs.iter().zip(ends).map(|((c, start), end)| (*c, *start, end)).collect();
     pieces.sort_by_key(|(compound, start, _)| (*compound, *start));
     let mut lengths = vec![0_usize; compounds.len()];
+    let mut stored: Vec<i32> = Vec::with_capacity(values.len());
+    let mut last = None;
+    let mut begin = 0;
     for (compound, start, end) in &pieces {
+        if last != Some(*compound) {
+            last = Some(*compound);
+            begin = stored.len();
+        }
+        for value in values.get(*start..*end).unwrap_or_default() {
+            if !stored.get(begin..).unwrap_or_default().contains(value) {
+                stored.push(*value);
+            }
+        }
         if let Some(length) = lengths.get_mut(*compound as usize) {
-            *length += end - start;
+            *length = stored.len() - begin;
         }
     }
+    drop(values);
 
     let part = to.with_extension("part");
     let mut out = BufWriter::with_capacity(1 << 20, File::create(&part)?);
     let written = (|| -> Result<(), Problem> {
         out.write_all(MAGIC)?;
         out.write_all(&u32::try_from(compounds.len()).map_err(|_| damaged("too many compounds"))?.to_le_bytes())?;
-        out.write_all(&(values.len() as u64).to_le_bytes())?;
-        for (id, _) in &compounds {
+        out.write_all(&(stored.len() as u64).to_le_bytes())?;
+        for id in &compounds {
             out.write_all(&id.to_le_bytes())?;
-        }
-        for (_, carbons) in &compounds {
-            out.write_all(&carbons.to_le_bytes())?;
         }
         for length in &lengths {
             out.write_all(&u16::try_from(*length).map_err(|_| damaged("too many shifts"))?.to_le_bytes())?;
         }
-        for (_, start, end) in &pieces {
-            for value in values.get(*start..*end).unwrap_or_default() {
-                out.write_all(&value.to_le_bytes())?;
-            }
+        for value in &stored {
+            out.write_all(&value.to_le_bytes())?;
         }
         out.flush()?;
         out.get_ref().sync_all()?;
@@ -166,16 +172,15 @@ pub fn best(
     }
     let n = u32::from_le_bytes(n.try_into().unwrap_or_default());
     let m = u64::from_le_bytes(m.try_into().unwrap_or_default());
-    let columns = u64::from(n) * 8;
+    let columns = u64::from(n) * 6;
     // Checked before memory is reserved.
     if m.checked_mul(4).and_then(|b| b.checked_add(HEAD + columns)) != Some(file.metadata()?.len()) {
         return Err(damaged("the length is wrong"));
     }
     let n = n as usize;
-    let mut bytes = vec![0_u8; n * 8];
+    let mut bytes = vec![0_u8; n * 6];
     file.read_exact(&mut bytes)?;
-    let (ids, rest) = bytes.split_at(n * 4);
-    let (carbons, lengths) = rest.split_at(n * 2);
+    let (ids, lengths) = bytes.split_at(n * 4);
     let number = |column: &[u8], i: usize| -> u16 {
         column.get(i * 2..i * 2 + 2).and_then(|b| b.try_into().ok()).map_or(0, u16::from_le_bytes)
     };
@@ -214,11 +219,10 @@ pub fn best(
                 continue;
             }
             compared += 1;
-            let carbons = u32::from(number(carbons, i));
-            if highest_score(observed, known.len(), carbons) < enough {
+            if highest_score(observed, known.len()) < enough {
                 continue;
             }
-            let fit = compare(observed, known, carbons, &mut pairs);
+            let fit = compare(observed, known, None, &mut pairs);
             if fit.pairs > 0 {
                 fits.push((i, fit));
             }

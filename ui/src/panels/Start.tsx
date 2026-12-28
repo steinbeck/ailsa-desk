@@ -2,6 +2,7 @@ import { onDrop, openExample, openProject, openSpectra } from "../core/actions";
 import { request } from "../core/client";
 import { attempt, useNotice } from "../core/notice";
 import { useT } from "../i18n";
+import { openLookup } from "../lookup/open";
 import { Button } from "../parts";
 
 /** What is there before a project is: the way in. */
@@ -21,6 +22,9 @@ export function Start() {
           <Button onPress={() => void openProject()}>{t("start.openProject")}</Button>
           <Button look="quiet" onPress={() => void attempt(request("project.new"))}>
             {t("start.empty")}
+          </Button>
+          <Button look="quiet" onPress={openLookup}>
+            {t("lookup.open")}
           </Button>
         </div>
         <p className="start-example">

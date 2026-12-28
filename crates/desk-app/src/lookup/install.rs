@@ -67,7 +67,7 @@ impl Offer {
             doi: "10.6084/m9.figshare.31073554".into(),
             host: "figshare.com".into(),
             unpacked: 4_591_173_632,
-            list: 134_500_000,
+            list: 117_500_000,
             piece: 64 << 20,
             reserve: 200_000_000,
             thrifty: false,

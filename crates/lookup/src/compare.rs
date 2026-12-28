@@ -77,8 +77,13 @@ pub struct Pairs {
     taken: Vec<bool>,
 }
 
-/// Compares the signals with the shifts of one compound with `carbons` carbon atoms.
-pub fn compare(observed: &Observed, known: &[Signal], carbons: u32, pairs: &mut Pairs) -> Fit {
+/// Compares the signals with the shifts of one compound.
+///
+/// With the same formula, `carbons` is the number of its carbon atoms: fewer signals then mean that some coincide, and
+/// shifts that are missing weigh less. That is how AILSA counts, which always asks for a formula. Without a formula there
+/// is no such excuse, and large molecules with something near every signal would come first. `None` therefore lets every
+/// shift count; `known` then holds the [`distinct`] ones.
+pub fn compare(observed: &Observed, known: &[Signal], carbons: Option<u32>, pairs: &mut Pairs) -> Fit {
     pairs.of_signal.clear();
     pairs.taken.clear();
     pairs.taken.resize(known.len(), false);
@@ -112,10 +117,15 @@ pub fn compare(observed: &Observed, known: &[Signal], carbons: u32, pairs: &mut 
     }
 }
 
-/// No compound with `known` shifts and `carbons` carbon atoms can score higher than this.
-pub fn highest_score(observed: &Observed, known: usize, carbons: u32) -> f64 {
+/// Positions of the shifts that differ from all before them: equivalent carbon atoms give one signal.
+pub fn distinct(known: &[Signal]) -> Vec<usize> {
+    (0..known.len()).filter(|i| known.get(*i).is_some_and(|k| !known.iter().take(*i).any(|o| o == k))).collect()
+}
+
+/// No compound with this number of distinct shifts can score higher, if no formula is given.
+pub fn highest_score(observed: &Observed, known: usize) -> f64 {
     let signals = observed.signals.len();
-    score(signals.min(known), signals, known, carbons, None)
+    score(signals.min(known), signals, known, None, None)
 }
 
 fn real(n: usize) -> f64 {
@@ -123,13 +133,13 @@ fn real(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-fn score(found: usize, signals: usize, known: usize, carbons: u32, same_hydrogens: Option<usize>) -> f64 {
+fn score(found: usize, signals: usize, known: usize, carbons: Option<u32>, same_hydrogens: Option<usize>) -> f64 {
     if signals == 0 || known == 0 {
         return 0.0;
     }
     let (found, signals) = (real(found), real(signals));
     // Fewer signals than carbons is normal, because signals coincide; missing shifts then weigh less.
-    let overlap = if carbons > 0 { f64::min(1.0, signals / f64::from(carbons)) } else { 1.0 };
+    let overlap = carbons.filter(|c| *c > 0).map_or(1.0, |c| f64::min(1.0, signals / f64::from(c)));
     let expected = real(known) * overlap;
     let of_known = if expected > 0.0 { f64::min(1.0, found / expected) } else { 0.0 };
     let mut score = (found / signals * of_known).sqrt();
@@ -183,15 +193,20 @@ mod tests {
         shifts.iter().map(|s| Signal { shift: *s, hydrogens: None }).collect()
     }
 
-    fn fit(observed: &[f64], known: &[f64], carbons: u32) -> Fit {
-        compare(&Observed::new(&signals(observed), Tolerance::Usual), &signals(known), carbons, &mut Pairs::default())
+    fn fit(observed: &[f64], known: &[f64], carbons: impl Into<Option<u32>>) -> Fit {
+        compare(
+            &Observed::new(&signals(observed), Tolerance::Usual),
+            &signals(known),
+            carbons.into(),
+            &mut Pairs::default(),
+        )
     }
 
     #[test]
     fn a_signal_takes_the_nearest_free_shift() {
         let observed = Observed::new(&signals(&[20.5, 20.1]), Tolerance::Usual);
         let mut pairs = Pairs::default();
-        let f = compare(&observed, &signals(&[20.6, 20.4]), 2, &mut pairs);
+        let f = compare(&observed, &signals(&[20.6, 20.4]), Some(2), &mut pairs);
         // 20.1 chooses first and takes 20.4, although 20.5 is as near to it.
         assert_eq!(pairs.of_signal, [Some(1), Some(0)]);
         assert_eq!(f.pairs, 2);
@@ -218,6 +233,17 @@ mod tests {
     }
 
     #[test]
+    fn without_a_formula_size_is_no_excuse() {
+        let small = [20.0, 50.0, 128.0];
+        let large: Vec<f64> = (0..200).map(f64::from).collect();
+        // With the carbon count of the large one, its many shifts would not be held against it.
+        assert!((fit(&small, &large, 200).score - 1.0).abs() < 1e-12);
+        assert!(fit(&small, &large, None).score < 0.2);
+        assert!((fit(&small, &small, None).score - 1.0).abs() < 1e-12);
+        assert_eq!(distinct(&signals(&[20.0, 50.0, 20.0, 50.1])), [0, 1, 3]);
+    }
+
+    #[test]
     fn sums_are_those_of_python() {
         // Python 3.12 and later: sum([0.1] * 10) == 1.0; adding one after another gives 0.9999999999999999.
         let mut sum = Sum::default();
@@ -231,7 +257,7 @@ mod tests {
     fn different_hydrogens_cost_up_to_a_fifth() {
         let observed = Observed::new(&[Signal { shift: 20.0, hydrogens: Some(3) }], Tolerance::Usual);
         let known = |h| [Signal { shift: 20.0, hydrogens: h }];
-        let score = |h| compare(&observed, &known(h), 1, &mut Pairs::default()).score;
+        let score = |h| compare(&observed, &known(h), Some(1), &mut Pairs::default()).score;
         assert!((score(Some(3)) - 1.0).abs() < 1e-12);
         assert!((score(Some(2)) - 0.8).abs() < 1e-12);
         assert!((score(None) - 0.8).abs() < 1e-12);

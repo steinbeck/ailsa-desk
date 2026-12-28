@@ -1,12 +1,7 @@
-interface Entry {
-  en: string;
-  de: string;
-  one?: { en: string; de: string };
-}
+import { define } from "./define";
+import { lookup } from "./texts.lookup";
 
-const define = <K extends string>(entries: Record<K, Entry>): Record<K, Entry> => entries;
-
-export const texts = define({
+const main = define({
   "save.as": { en: "Save as…", de: "Sichern als…" },
   "save.unnamed": {
     en: "Not named yet. Every step is kept, even if the app ends.",
@@ -257,3 +252,5 @@ export const texts = define({
   cancel: { en: "Cancel", de: "Abbrechen" },
   apply: { en: "Apply", de: "Übernehmen" },
 });
+
+export const texts = { ...main, ...lookup };

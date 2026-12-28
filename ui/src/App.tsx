@@ -8,6 +8,8 @@ import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
 import { shell } from "./core/transport";
 import { said, useLanguage, useT } from "./i18n";
+import { LookupWindow } from "./lookup/Lookup";
+import { openLookup } from "./lookup/open";
 import { AtomsPanel } from "./panels/Atoms";
 import { Guide } from "./panels/Guide";
 import { RecordPanel } from "./panels/Record";
@@ -38,6 +40,7 @@ function useMenu(): void {
 shell.onMenu(action => {
   if (action === "undo") undo();
   if (action === "redo") redo();
+  if (action === "lookup.open") openLookup();
   if (action === "saveAs") void saveAs();
 });
 
@@ -54,7 +57,12 @@ export function App() {
       </main>
     );
   }
-  return status === "none" ? <Start /> : <Workplace />;
+  return (
+    <>
+      {status === "none" ? <Start /> : <Workplace />}
+      <LookupWindow />
+    </>
+  );
 }
 
 function Workplace() {

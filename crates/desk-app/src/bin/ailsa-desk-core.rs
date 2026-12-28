@@ -89,6 +89,14 @@ fn serve(arguments: &[String]) -> ExitCode {
     if let Some(folder) = option(arguments, "--reference", "AILSA_DESK_REFERENCE") {
         app.lookup.keep_in(&folder);
     }
+    // For trying out the download without the real one: a file with another offer. Not in released builds.
+    #[cfg(debug_assertions)]
+    if let Some(offer) = std::env::var_os("AILSA_DESK_LOOKUP_OFFER")
+        .and_then(|file| std::fs::read(file).ok())
+        .and_then(|text| serde_json::from_slice(&text).ok())
+    {
+        app.lookup.offer_instead(offer);
+    }
     app.keep_saving();
     {
         let out = out.clone();

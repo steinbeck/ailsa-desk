@@ -1,6 +1,6 @@
 //! The reference database: an SQLite file with the tables `compounds`, `shifts` and `schema_meta`, only ever read.
 
-use crate::compare::{Fit, Observed, Pairs, Signal, Tolerance, compare, order, same};
+use crate::compare::{Fit, Observed, Pairs, Signal, Tolerance, compare, distinct, order, same};
 use crate::formula::Formula;
 use crate::{Problem, index};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row};
@@ -214,9 +214,9 @@ impl Database {
         let mut without_shifts = 0;
         let mut all: Vec<(Compound, Vec<Known>, Fit)> = Vec::new();
         let mut pairs = Pairs::default();
+        let with_formula = query.formula.is_some();
         let mut add = |compound: Compound, known: Vec<Known>| {
-            let shifts: Vec<Signal> = known.iter().map(Known::signal).collect();
-            let fit = compare(&observed, &shifts, compound.carbons, &mut pairs);
+            let (_, fit) = fit_of(&observed, &compound, &known, with_formula, &mut pairs);
             all.push((compound, known, fit));
         };
         if let Some(formula) = &query.formula {
@@ -257,7 +257,7 @@ impl Database {
                 group += 1;
                 last = Some(fit);
             }
-            hits.push(hit(compound, &known, fit, group, &observed));
+            hits.push(hit(compound, &known, with_formula, group, &observed));
         }
         Ok(Found { compared, without_shifts, hits })
     }
@@ -308,17 +308,36 @@ impl Known {
     }
 }
 
-fn hit(compound: Compound, known: &[Known], fit: Fit, group: u32, observed: &Observed) -> Hit {
-    let shifts: Vec<Signal> = known.iter().map(Known::signal).collect();
+/// Compares a compound, and says which of its shifts were compared.
+fn fit_of(
+    observed: &Observed,
+    compound: &Compound,
+    known: &[Known],
+    with_formula: bool,
+    pairs: &mut Pairs,
+) -> (Vec<usize>, Fit) {
+    let all: Vec<Signal> = known.iter().map(Known::signal).collect();
+    if with_formula {
+        let fit = compare(observed, &all, Some(compound.carbons), pairs);
+        return ((0..all.len()).collect(), fit);
+    }
+    let rated = distinct(&all);
+    let shifts: Vec<Signal> = rated.iter().filter_map(|i| all.get(*i).copied()).collect();
+    let fit = compare(observed, &shifts, None, pairs);
+    (rated, fit)
+}
+
+fn hit(compound: Compound, known: &[Known], with_formula: bool, group: u32, observed: &Observed) -> Hit {
     let mut pairs = Pairs::default();
-    compare(observed, &shifts, compound.carbons, &mut pairs);
+    let (rated, fit) = fit_of(observed, &compound, known, with_formula, &mut pairs);
+    let of_signal: Vec<Option<usize>> = pairs.of_signal.iter().map(|i| i.and_then(|i| rated.get(i).copied())).collect();
     // Atom numbers follow the SMILES. nmrshiftdb2 entries come without one, so their numbers point nowhere.
     let numbered = !compound.smiles.is_empty();
     let told = |i: usize| known.get(i).map(|k| Reference { atom: k.atom.filter(|_| numbered), ..k.clone() });
     let mut lines: Vec<Line> = observed
         .signals
         .iter()
-        .zip(&pairs.of_signal)
+        .zip(&of_signal)
         .map(|(signal, i)| {
             let reference = i.and_then(told);
             Line {
@@ -331,7 +350,7 @@ fn hit(compound: Compound, known: &[Known], fit: Fit, group: u32, observed: &Obs
         .collect();
     lines.sort_by(|a, b| b.signal.shift.total_cmp(&a.signal.shift));
     let mut missing: Vec<Reference> =
-        (0..known.len()).filter(|i| !pairs.of_signal.contains(&Some(*i))).filter_map(told).collect();
+        (0..known.len()).filter(|i| !of_signal.contains(&Some(*i))).filter_map(told).collect();
     missing.sort_by(|a, b| b.shift.total_cmp(&a.shift));
     Hit {
         id: compound.id,
