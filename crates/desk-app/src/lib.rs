@@ -1,11 +1,15 @@
 //! The core program without its `main`: open projects, jobs, events and the protocol of [`wire`].
 
+pub mod ai;
 pub mod app;
 pub mod candidates;
 pub mod checks;
 pub mod chem;
+pub mod conclude;
+pub mod diagnostics;
 pub mod hints;
 pub mod insight;
+pub mod lookup;
 pub mod marks;
 pub mod masses;
 pub mod measure;

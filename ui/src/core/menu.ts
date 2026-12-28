@@ -54,19 +54,21 @@ export function useMenuAndKeys(): void {
     const stop = [useProject, useSelection, usePreferences, useLanguage, useStage].map(store => store.subscribe(later));
     refresh();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
+      // While a new key is being chosen in the settings, no key means anything else.
+      if (e.defaultPrevented || e.isComposing || document.querySelector("[data-listening]")) return;
       const action = actionForKey(e, "window");
       if (!action) return;
-      const plain = !(e.metaKey || e.ctrlKey || e.altKey) && e.key.length === 1;
-      // In a text field undo belongs to the text.
-      if (isWriting(e.target) && (plain || action.id === "undo" || action.id === "redo")) return;
+      // In a text field undo belongs to the text, and what writes a sign writes it.
+      const writes = !(e.metaKey || e.ctrlKey) && e.key.length === 1;
+      if (isWriting(e.target) && (writes || action.id === "undo" || action.id === "redo")) return;
       if (act(action.id)) e.preventDefault();
     };
-    window.addEventListener("keydown", onKeyDown);
+    // Before the controls see it: many of them keep every key to themselves.
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.clearTimeout(waiting);
       for (const end of stop) end();
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, []);
 }

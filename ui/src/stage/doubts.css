@@ -13,7 +13,7 @@
 .doubts h2 {
   font-size: var(--figure);
 }
-.checks,
+.doubt-list,
 .culprits {
   display: flex;
   flex-direction: column;
@@ -21,7 +21,7 @@
   padding: 0;
   list-style: none;
 }
-.check {
+.doubt {
   display: grid;
   grid-template-columns: 74px minmax(0, 1fr) auto;
   gap: 10px;
@@ -30,26 +30,26 @@
   border-top: 1px solid var(--rule);
 }
 /* The kind of line tells how serious it is, colour only repeats it. */
-.check-weight {
+.doubt-weight {
   padding-inline-start: 8px;
   border-inline-start: 3px dotted var(--rule-strong);
   color: var(--ink-soft);
 }
-.check[data-weight="caution"] .check-weight {
+.doubt[data-weight="caution"] .doubt-weight {
   border-inline-start: 3px dashed var(--sand);
   color: var(--sand);
 }
-.check[data-weight="objection"] .check-weight {
+.doubt[data-weight="objection"] .doubt-weight {
   border-inline-start: 5px solid var(--alarm);
   color: var(--alarm);
   font-weight: 600;
 }
-.check-text {
+.doubt-text {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-.check-actions {
+.doubt-actions {
   display: flex;
   gap: 4px;
 }

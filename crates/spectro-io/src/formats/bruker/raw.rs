@@ -157,6 +157,11 @@ impl<'a> Plan<'a> {
         let (procs, _) = parameters(m.source, &join(&m.folder, "pdata/1"), ["procs", "proc"]);
         self.reference(&mut axis, carrier, [procs.positive("SF"), m.acqus.positive("BF1")]);
         axis.group_delay = self.group_delay();
+        if !self.complex {
+            // One detector alone cannot tell the sign of a frequency; two in turn can.
+            let sequential = m.acqus.integer("AQ_mod") == Some(2);
+            axis.encoding = Some(if sequential { Encoding2D::Qsec } else { Encoding2D::Qf });
+        }
         Ok(axis)
     }
 

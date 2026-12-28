@@ -241,6 +241,9 @@ export const spectraTexts = define({
 
   "scans.single": { en: "The file holds only this spectrum.", de: "Die Datei enthält nur dieses Spektrum." },
   "scans.near": { en: "Near", de: "Bei" },
+  "scans.minutes": { en: "min", de: "min" },
+  "scans.at": { en: "{time} min", de: "{time} min" },
+  "scans.level": { en: "MS{level} {sign}", de: "MS{level} {sign}" },
   "scans.sum": { en: "Sum", de: "Summe" },
   "scans.count": { en: "of {n} spectra", de: "von {n} Spektren" },
   "scans.more": {

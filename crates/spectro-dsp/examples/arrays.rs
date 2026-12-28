@@ -1,6 +1,7 @@
 //! Runs parts of the crate on plain numbers, for comparisons with other programs.
 //!
 //! ```text
+//! arrays dump <file or folder> <time|frequency> <case>   read with spectro-io, write as a case
 //! arrays process <case> <recipe.json> <out>   transform, write the spectrum
 //! arrays auto <case> <recipe.json> <out>      the same with automatic phases, printed as JSON
 //! arrays peaks <case>                         peaks of a 1D spectrum as JSON
@@ -19,7 +20,7 @@ use spectro_dsp::integrals;
 use spectro_dsp::multiplets::{self, MultipletOptions};
 use spectro_dsp::peaks::{self, PeakOptions};
 use spectro_dsp::{Recipe, Unphased, autophase, contours, noise, process};
-use spectro_io::{Axis, Block, Dataset, Experiment};
+use spectro_io::{Axis, Block, Dataset, Domain, Experiment};
 use std::path::Path;
 use std::time::Instant;
 
@@ -59,6 +60,13 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
+        ["dump", path, domain, out] => {
+            let source = spectro_io::source::open(path.as_ref()).unwrap();
+            let wanted = if *domain == "time" { Domain::Time } else { Domain::Frequency };
+            let scan = spectro_io::scan(source.as_ref());
+            let find = scan.finds.iter().find(|f| f.domain == wanted).expect("nothing of this kind in the source");
+            save(Path::new(out), &spectro_io::read(source.as_ref(), find).unwrap());
+        }
         ["process", case, recipe, out] => {
             let data = load(Path::new(case));
             let recipe: Recipe = serde_json::from_slice(&std::fs::read(recipe).unwrap()).unwrap();

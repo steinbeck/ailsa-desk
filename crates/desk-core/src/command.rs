@@ -84,7 +84,7 @@ commands! {
     "peaks.pick" PeaksPick { spectrum: Id, min_snr: f64, region: Option<Region> } [decision],
     /// Adds a peak. With `snap` it moves to the nearest maximum.
     "peaks.add" PeaksAdd { spectrum: Id, at: Vec<f64>, snap: bool } [decision],
-    /// Moves a peak.
+    /// Moves a peak to another position in ppm.
     "peaks.move" PeaksMove { peak: Id, at: Vec<f64> } [decision],
     /// Says what peaks are taken for: signal, solvent, impurity, artefact, unsure.
     "peaks.set_role" PeaksSetRole { peaks: Vec<Id>, role: PeakRole } [decision],
@@ -145,7 +145,7 @@ commands! {
     "links.set" LinksSet {
         links: Vec<Id>, status: Option<LinkStatus>, a: Option<Vec<Id>>, b: Option<Vec<Id>>, reach: Option<[u8; 2]>
     } [decision],
-    /// Removes links.
+    /// Removes links for good; `links.set` with the status `rejected` keeps them visible.
     "links.remove" LinksRemove { links: Vec<Id> } [decision],
 
     /// Fixes a bond between two atoms.
@@ -154,7 +154,7 @@ commands! {
     "bonds.remove" BondsRemove { bonds: Vec<Id> } [decision],
     /// Adds a rule: each of `atoms` has exactly, at least or at most `n` neighbours among `of`.
     "rules.add" RulesAdd { atoms: Vec<Id>, count: Count, n: u8, of: AtomSet } [decision],
-    /// Removes rules.
+    /// Removes rules about neighbours.
     "rules.remove" RulesRemove { rules: Vec<Id> } [decision],
     /// Adds a fragment that every candidate must or must not contain.
     "fragments.add" FragmentsAdd {
@@ -175,7 +175,7 @@ commands! {
         forbidden_rings: Option<Vec<u8>>, bredt: Option<bool>, max_combinations: Option<u32>, extra_lsd: Option<String>
     } [decision],
     /// Replaces the generated LSD input by a text of your own, or returns to the generated one with an empty text.
-    "search.set_manual_lsd" SearchSetManualLsd { text: String } [decision],
+    "search.set_manual_lsd" SearchSetManualLsd { text: String } [human],
     /// Starts a search for all structures that satisfy atoms, used links, bonds, rules and fragments. Returns at once;
     /// the outcome appears in the run. `long_range` tries this once with so many used links that may span more bonds
     /// than usual, without changing the settings.

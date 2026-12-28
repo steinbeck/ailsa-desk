@@ -56,7 +56,7 @@ export function Scans({ spectrum }: { spectrum: Spectrum }) {
             inputMode="decimal"
             value={text}
             onChange={e => setText(e.target.value)}
-            placeholder="min"
+            placeholder={t("scans.minutes")}
           />
         </label>
       </div>
@@ -95,11 +95,15 @@ function ScanRow({ scan, isShown, onShow }: { scan: Scan; isShown: boolean; onSh
       onClick={onShow}
     >
       <span className="signal-at">
-        {scan.minutes === null ? count(scan.scan ?? 0) : `${scan.minutes.toFixed(2)} min`}
+        {scan.minutes === null ? count(scan.scan ?? 0) : t("scans.at", { time: scan.minutes.toFixed(2) })}
       </span>
       <span>
-        {scan.level === null ? "" : `MS${scan.level === 1 ? "" : scan.level}`}
-        {scan.positive === null ? "" : scan.positive ? " +" : " −"}
+        {scan.level === null
+          ? ""
+          : t("scans.level", {
+              level: scan.level === 1 ? "" : String(scan.level),
+              sign: scan.positive === null ? "" : scan.positive ? "+" : "−",
+            })}
       </span>
       <span className="small soft">{scan.base_peak ? scan.base_peak[0].toFixed(3) : ""}</span>
       {scan.fragments_of === null ? null : (

@@ -1,6 +1,7 @@
 /** The signals of a spectrum as a list: what each is taken for, what speaks against it, and the threshold to find them. */
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { run } from "../core/client";
+import { keyLabel } from "../core/keys";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
 import { hover, pick, pickMany, useHoverLit, useLit } from "../core/selection";
@@ -203,7 +204,13 @@ function Actions({ spectrum, chosen }: { spectrum: Spectrum; chosen: readonly Pe
             {t(`role.${role}`)}
           </Button>
         ))}
-        <Button small look="quiet" isDisabled={none} hint="Delete" onPress={() => void removeChosen(spectrum.id)}>
+        <Button
+          small
+          look="quiet"
+          isDisabled={none}
+          hint={keyLabel("Delete")}
+          onPress={() => void removeChosen(spectrum.id)}
+        >
           {t("signals.remove")}
         </Button>
       </div>

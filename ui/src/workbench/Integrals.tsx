@@ -13,6 +13,9 @@ import { askHere } from "../spectrum/ask";
 import { multipletName, protonsOf, readCouplings } from "../spectrum/integral";
 import { USUAL_THRESHOLD, useMarking } from "../spectrum/marking";
 
+/** A doublet of doublets, written the same in every language. */
+const USUAL_PATTERN = "dd";
+
 export function IntegralsPanel({ spectrum }: { spectrum: Spectrum }) {
   const t = useT();
   const all = useAll("range");
@@ -175,7 +178,7 @@ function RangeForm({ range }: { range: Range }) {
           className="field pattern"
           value={pattern}
           onChange={e => setPattern(e.target.value)}
-          placeholder="dd"
+          placeholder={USUAL_PATTERN}
           aria-label={t("integrals.pattern")}
         />
         <input
