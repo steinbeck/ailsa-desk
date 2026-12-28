@@ -648,8 +648,8 @@ pub fn links(
         }
         _ => {
             return Err(Refusal::invalid(text!(
-                "Links can be proposed from HMBC and COSY spectra. {} is neither.",
-                "Verknüpfungen lassen sich aus HMBC- und COSY-Spektren vorschlagen. {} ist keines von beiden.";
+                "Correlations can be proposed from HMBC and COSY spectra. {} is neither.",
+                "Korrelationen lassen sich aus HMBC- und COSY-Spektren vorschlagen. {} ist keines von beiden.";
                 spectrum.label
             )));
         }
@@ -703,7 +703,7 @@ pub fn links(
             let (n, held) = (created.len(), created.len() - used);
             Ok(Done::with(
                 text!(
-                    "{}: {} links proposed, {} of them not used at first", "{}: {} Verknüpfungen vorgeschlagen, {} davon zunächst nicht verwendet";
+                    "{}: {} correlations proposed, {} of them not used at first", "{}: {} Korrelationen vorgeschlagen, {} davon zunächst nicht verwendet";
                     spectrum.label, n, held
                 ),
                 created,

@@ -9,8 +9,8 @@ use crate::text::Text;
 fn check(tx: &Transaction<'_>, kind: LinkKind, a: &[Id], b: &[Id], reach: Option<[u8; 2]>) -> Result<()> {
     if a.is_empty() || b.is_empty() {
         return Err(Refusal::invalid(text!(
-            "A link needs at least one atom on each side.",
-            "Eine Verknüpfung braucht auf jeder Seite mindestens ein Atom."
+            "A correlation needs at least one atom on each side.",
+            "Eine Korrelation braucht auf jeder Seite mindestens ein Atom."
         )));
     }
     for id in a {
@@ -21,24 +21,24 @@ fn check(tx: &Transaction<'_>, kind: LinkKind, a: &[Id], b: &[Id], reach: Option
         let atom = find::<Atom>(tx, id)?;
         if atom.hydrogens.allowed == [0] {
             return Err(Refusal::invalid(text!(
-                "{} has no hydrogen, so no proton of it can take part in a link.",
-                "{} trägt keinen Wasserstoff, also kann kein Proton davon an einer Verknüpfung beteiligt sein.";
+                "{} has no hydrogen, so no proton of it can take part in a correlation.",
+                "{} trägt keinen Wasserstoff, also kann kein Proton davon an einer Korrelation beteiligt sein.";
                 atom.label
             )));
         }
     }
     if a.len() == 1 && a == b && kind != LinkKind::OneBond {
         return Err(Refusal::invalid(text!(
-            "A link between an atom and its own proton says nothing about the neighbours.",
-            "Eine Verknüpfung eines Atoms mit seinem eigenen Proton sagt nichts über die Nachbarn."
+            "A correlation between an atom and its own proton says nothing about the neighbours.",
+            "Eine Korrelation eines Atoms mit seinem eigenen Proton sagt nichts über die Nachbarn."
         )));
     }
     if let Some([from, to]) = reach {
         let least = if kind == LinkKind::Cosy { 3 } else { 2 };
         if kind == LinkKind::OneBond || from < least || to < from || to > 9 {
             return Err(Refusal::invalid(text!(
-                "{} to {} bonds is not possible for this kind of link (at least {}).",
-                "{} bis {} Bindungen sind für diese Art Verknüpfung nicht möglich (mindestens {}).";
+                "{} to {} bonds is not possible for this kind of correlation (at least {}).",
+                "{} bis {} Bindungen sind für diese Art Korrelation nicht möglich (mindestens {}).";
                 from, to, least
             )));
         }
@@ -118,12 +118,12 @@ pub fn set(
     reach: Option<[u8; 2]>,
 ) -> Result {
     if ids.is_empty() {
-        return Err(Refusal::invalid(text!("No link was named.", "Es wurde keine Verknüpfung genannt.")));
+        return Err(Refusal::invalid(text!("No correlation was named.", "Es wurde keine Korrelation genannt.")));
     }
     if ids.len() > 1 && (a.is_some() || b.is_some()) {
         return Err(Refusal::invalid(text!(
-            "The atoms of a link can only be changed one link at a time.",
-            "Die Atome lassen sich nur für eine Verknüpfung auf einmal ändern."
+            "The atoms of a correlation can only be changed one at a time.",
+            "Die Atome lassen sich nur für eine Korrelation auf einmal ändern."
         )));
     }
     let mut lines = Vec::new();

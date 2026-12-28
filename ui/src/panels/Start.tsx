@@ -1,6 +1,6 @@
+import { onDrop, openExample, openProject, openSpectra } from "../core/actions";
 import { request } from "../core/client";
 import { attempt, useNotice } from "../core/notice";
-import { shell } from "../core/transport";
 import { useT } from "../i18n";
 import { Button } from "../parts";
 
@@ -9,27 +9,24 @@ export function Start() {
   const t = useT();
   const notice = useNotice(s => s.text);
   return (
-    <main className="start">
+    <main className="start" onDragOver={e => e.preventDefault()} onDrop={onDrop}>
       <Island />
       <div className="start-text">
         <h1>{t("start.title")}</h1>
         <p>{t("start.lead")}</p>
         <div className="start-actions">
-          <Button look="primary" onPress={() => void shell.pickData(true)}>
+          <Button look="primary" onPress={() => void openSpectra()}>
             {t("start.openFolder")}
           </Button>
-          <Button
-            onPress={async () => {
-              const path = await shell.pickProject();
-              if (path) await attempt(request("project.open", { path }));
-            }}
-          >
-            {t("start.openProject")}
-          </Button>
+          <Button onPress={() => void openProject()}>{t("start.openProject")}</Button>
           <Button look="quiet" onPress={() => void attempt(request("project.new"))}>
             {t("start.empty")}
           </Button>
         </div>
+        <p className="start-example">
+          <Button onPress={() => void openExample()}>{t("start.example")}</Button>
+          <span className="small soft">{t("start.exampleText")}</span>
+        </p>
         {notice ? (
           <p role="alert" className="alarm">
             {notice}

@@ -237,7 +237,7 @@ const INPUT: &str = "problem.lsd";
 impl Job<'_> {
     fn run(&self, folder: &Path, counter: &AtomicU32, found: &Mutex<Found>) -> CombinationResult {
         let started = Instant::now();
-        let input = lsd::write(self.problem, &self.combination.assignment, self.limits.solutions);
+        let input = lsd::write(self.problem, &self.combination.assignment, self.limits.solutions.saturating_add(1));
         let mut result = CombinationResult {
             choices: self.combination.choices.clone(),
             outcome: Outcome::NotRun,
@@ -289,7 +289,8 @@ impl Job<'_> {
         result.outcome = match stop {
             Stop::User => Outcome::Cancelled,
             Stop::Clock => Outcome::TimeLimit,
-            Stop::No if result.solutions >= self.limits.solutions => Outcome::SolutionLimit,
+            // One more than wanted was asked for: only then can a complete list be told from one cut short.
+            Stop::No if result.solutions > self.limits.solutions => Outcome::SolutionLimit,
             Stop::No => match (broken, report.solutions) {
                 // Without a list only an explicit "no solution" counts as none; anything else is a failure.
                 (Some(_), Some(0)) => Outcome::NoSolution,

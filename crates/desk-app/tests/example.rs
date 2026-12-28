@@ -8,7 +8,7 @@ use desk_app::search::{CANDIDATES, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::model::{
-    Actor, Atom, EngineRun, Hybrid, Id, Link, LinkKind, LinkStatus, Peak, PeakRole, RunState, SearchOutcome, Spectrum,
+    Actor, Atom, EngineRun, Id, Link, LinkKind, LinkStatus, Peak, PeakRole, RunState, SearchOutcome, Spectrum,
     SpectrumKind,
 };
 use std::path::PathBuf;
@@ -49,6 +49,7 @@ fn session() -> Session {
         lsd: std::env::var_os("AILSA_DESK_LSD").map(PathBuf::from).filter(|p| p.is_file()),
         surge: None,
         chem: None,
+        example: None,
     };
     let app = App::new(places, tell);
     app.live.switch(&app, false);

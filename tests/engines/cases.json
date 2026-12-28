@@ -1,0 +1,12 @@
+{
+  "camphor": {"truth": "CC1(C)C2CCC1(C)C(=O)C2", "return_code": 1, "status": "1 solution found."},
+  "vanillin": {"truth": "COc1cc(C=O)ccc1O", "return_code": 1, "status": "43 solutions found."},
+  "menthol-crlf": {"truth": "CC1CCC(C(C)C)C(O)C1", "return_code": 1, "status": "145 solutions found."},
+  "nitrotoluene": {"truth": "Cc1ccccc1[N+](=O)[O-]", "return_code": 1, "status": "2 solutions found."},
+  "caffeine": {"truth": "Cn1cnc2c1c(=O)n(C)c(=O)n2C", "return_code": 1, "status": "2295 solutions found."},
+  "limonene-4j": {"truth": null, "return_code": 0, "status": "No solution found."},
+  "limonene-4j-elim": {"truth": "CC1=CCC(CC1)C(C)=C", "return_code": 1, "status": "1 solution found."},
+  "carvone": {"truth": "CC1=CCC(CC1=O)C(C)=C", "return_code": 1, "status": "90 solutions found."},
+  "ibuprofen-prop": {"truth": "CC(C)Cc1ccc(cc1)C(C)C(=O)O", "return_code": 1, "status": "7 solutions found."},
+  "c8h14o-free": {"truth": null, "return_code": 1, "status": "52 solutions found."}
+}

@@ -1,0 +1,171 @@
+# Builds the structure engines (LSD, outlsd, Surge) for the three desktop systems, checks them there and
+# offers them as artifacts: engines-<target> (one tar.gz each) and lsd-corresponding-source.
+#
+# ci.yml calls this workflow in every run and tests the application with the result. With an unchanged recipe
+# the programs come from the cache. Another workflow of this repository uses it the same way:
+#   jobs:
+#     engines:
+#       uses: ./.github/workflows/engines.yml
+#     app:
+#       needs: engines
+#       steps:
+#         - uses: actions/download-artifact@...
+#           with: { name: engines-macos-arm64 }
+name: Engines
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos-arm64, runner: macos-15, python: python3 }
+          - { target: windows-x86_64, runner: windows-2025, python: python }
+          - { target: linux-x86_64, runner: ubuntu-24.04, python: python3 }
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHON: ${{ matrix.python }}
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The archive depends only on the recipe, so an unchanged recipe reuses it and nothing is compiled.
+      - name: Look for a finished build of this recipe
+        id: built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: engines-${{ matrix.target }}-${{ matrix.runner }}-${{ hashFiles('third_party/engines.lock.json', 'third_party/windows-compat/**', 'tools/engines/**') }}
+
+      - name: Keep the verified downloads
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/engines/downloads
+          key: engine-downloads-${{ matrix.target }}-${{ hashFiles('third_party/engines.lock.json') }}
+
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        run: tools/engines/build.sh ${{ matrix.target }} target/engines dist
+
+      - name: Unpack the archive as a user of it would
+        run: |
+          mkdir -p unpacked
+          tar -xzf dist/engines-${{ matrix.target }}.tar.gz -C unpacked
+          cat unpacked/SOURCES.json
+          find unpacked -type f -not -path '*/Filters/TERPENES/*' -exec ls -l {} +
+
+      - name: What the programs need from the system (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          for program in unpacked/bin/*; do
+            lipo -archs "$program"
+            otool -L "$program" | tail -n +2 | tee libraries.txt
+            if grep -v /usr/lib/libSystem libraries.txt; then echo "unexpected library"; exit 1; fi
+            vtool -show-build "$program" | grep minos | tee minimum.txt
+            grep -q 'minos 11.0' minimum.txt
+            codesign -v "$program"
+          done
+
+      - name: What the programs need from the system (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          for program in unpacked/bin/*; do
+            file "$program"
+            objdump -p "$program" | grep NEEDED | tee libraries.txt
+            if grep -v -E 'libc\.so\.6|libm\.so\.6' libraries.txt; then echo "unexpected library"; exit 1; fi
+            newest=$(objdump -T "$program" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+            echo "newest glibc symbol: $newest"
+            printf '%s\n%s\n' "$newest" GLIBC_2.17 | sort -CV
+          done
+
+      - name: What the programs need from the system (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          # Only the system's own libraries: KERNEL32 and the Universal C Runtime (part of Windows 10 and later).
+          objdump=$(ls target/engines/toolchain/mingw64/bin/objdump.exe 2>/dev/null || command -v objdump)
+          for program in unpacked/bin/*.exe; do
+            "$objdump" -p "$program" | grep 'DLL Name' | sort -u | tee libraries.txt
+            if grep -v -i -E 'KERNEL32\.dll|api-ms-win-crt-[a-z0-9-]*\.dll' libraries.txt; then echo "unexpected library"; exit 1; fi
+          done
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/engines/requirements.txt
+
+      - name: Check the programs
+        run: |
+          python -m pip install --quiet --require-hashes --only-binary :all: -r tests/engines/requirements.txt
+          python tests/engines/check_engines.py --bin unpacked/bin --results results/results-${{ matrix.target }}.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: engine-results-${{ matrix.target }}
+          path: results/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engines-${{ matrix.target }}
+          path: dist/engines-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+
+  source:
+    name: LSD source archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Keep the verified downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/engines/downloads
+          key: engine-downloads-source-${{ hashFiles('third_party/engines.lock.json') }}
+      - run: python3 tools/engines/engines.py source --out dist
+      - name: Rebuild LSD from nothing but this archive
+        run: |
+          mkdir again && tar -xzf dist/lsd-*-corresponding-source.tar.gz -C again --strip-components=1
+          mkdir again/src && tar -xzf again/LSD-3.5.3.tar.gz -C again/src
+          sh -eu -c "$(sed -n '/^```sh$/,/^```$/p' again/BUILD.md | sed '/^```/d')" < /dev/null
+        env:
+          LSD_SOURCE: again/src/LSD-3.5.3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lsd-corresponding-source
+          path: dist/lsd-*-corresponding-source.tar.gz
+          if-no-files-found: error
+
+  compare:
+    name: Same results on all systems
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: engine-results-*
+          path: results
+          merge-multiple: true
+      - run: python3 tests/engines/compare_results.py results/results-*.json

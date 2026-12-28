@@ -1,0 +1,57 @@
+{
+  "sources": {
+    "lsd": {
+      "name": "LSD (Logic for Structure Determination)",
+      "version": "3.5.3",
+      "license": "GPL-2.0-or-later",
+      "homepage": "https://nuzillard.github.io/LSD/",
+      "file": "LSD-3.5.3.tar.gz",
+      "urls": [
+        "https://raw.githubusercontent.com/nuzillard/LSD/d75f1842573c98fe0aa34d05cfb5dc5af3b47a0b/LSD-3.5.3.tar.gz",
+        "https://nuzillard.github.io/LSD/LSD-3.5.3.tar.gz"
+      ],
+      "sha256": "31cb9a11224f70487eae12f0e5fb062b081a939f38f4c21f35b1ef7ba3d26223"
+    },
+    "surge": {
+      "name": "Surge",
+      "version": "2.0",
+      "license": "Apache-2.0",
+      "homepage": "https://github.com/StructureGenerator/surge",
+      "file": "surge-3f8ad4c9ce96f6eef22ff5f25c30bfbdacc09911.tar.gz",
+      "urls": [
+        "https://github.com/StructureGenerator/surge/archive/3f8ad4c9ce96f6eef22ff5f25c30bfbdacc09911.tar.gz"
+      ],
+      "sha256": "d06144420b8586e9cc733a86f344b4ed2631ea457c6e62922adead3de2c53d14"
+    },
+    "nauty": {
+      "name": "nauty and Traces",
+      "version": "2.9.3",
+      "license": "Apache-2.0",
+      "homepage": "https://users.cecs.anu.edu.au/~bdm/nauty/",
+      "file": "nauty2_9_3.tar.gz",
+      "urls": [
+        "https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_9_3.tar.gz",
+        "https://pallini.di.uniroma1.it/nauty2_9_3.tar.gz"
+      ],
+      "sha256": "9fc4edae04f88a0f5883985be3b39cf7f898fd6cc96e96b9ee25452743cc1b5b"
+    }
+  },
+  "toolchains": {
+    "windows-x86_64": {
+      "name": "MinGW-w64 GCC 16.2.0, UCRT, runtime v14 (niXman/mingw-builds-binaries)",
+      "file": "x86_64-16.2.0-release-win32-seh-ucrt-rt_v14-rev1.7z",
+      "urls": [
+        "https://github.com/niXman/mingw-builds-binaries/releases/download/16.2.0-rt_v14-rev1/x86_64-16.2.0-release-win32-seh-ucrt-rt_v14-rev1.7z"
+      ],
+      "sha256": "c9ae8e4a3afa667b3301dd28c567109d174a0fa0856a2eeaa85a91b89569a50b"
+    },
+    "linux-x86_64": {
+      "name": "manylinux2014 container (GCC 10.2.1, glibc 2.17)",
+      "image": "quay.io/pypa/manylinux2014_x86_64@sha256:f81113e126974508e12937930bb5a5bcee46584068c63bad39b0c2f55b9ed302"
+    },
+    "macos-arm64": {
+      "name": "Apple clang of the GitHub runner image",
+      "deployment_target": "11.0"
+    }
+  }
+}

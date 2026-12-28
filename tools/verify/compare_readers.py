@@ -24,12 +24,16 @@ The exit code is 1 if a comparison fails. `--json <file>` writes all results.
 """
 
 import argparse
+import base64
+import copy
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import warnings
+import zlib
 from pathlib import Path
 
 import nmrglue as ng
@@ -181,6 +185,93 @@ def jcamp_ailsa(path: Path, s: Spectrum):
         return f"ailsa: {type(problem).__name__}: {problem}"
 
 
+# Varian, JEOL and NMRPipe: nmrglue returns the numbers with the signs of the file, the reader with those defined at `Block`
+# and `Encoding2D` in crates/spectro-io/src/data.rs. The peers return the data as they are; `compare_signs` says which of the
+# allowed changes connects the two. Whether that change is right is judged by the comparison with processed spectra.
+
+
+def varian_peer(root: Path, s: Spectrum):
+    folder = root / s.find["path"]
+    dic, data = ng.varian.read(str(folder), as_2d=True)
+    p = {k: v["values"] for k, v in dic["procpar"].items()}
+    if s.find["part"]:
+        row = int(s.find["part"].split()[1]) - 1
+        data = data[row]
+
+    def number(name):
+        try:
+            return float(p[name][0])
+        except (KeyError, ValueError):
+            return None
+
+    # The centre from the frequency of the transmitter; the reader takes it from the reference line (`rfl`, `rfp`). Home-made
+    # experiments may leave the reference of another nucleus in the parameters, then there is nothing to compare with.
+    def axis(width, zero, channels):
+        zero = number(zero)
+        near = [f for f in map(number, channels) if f and zero and abs(f / zero - 1) < 2e-3]
+        fits = near and abs(near[0] / s.axes[0 if width == "sw1" else -1]["reference_mhz"] - 1) < 2e-3
+        return {"width": number(width), "mhz": zero, "centre": (near[0] - zero) / zero * 1e6} if fits else None
+
+    axes = [axis("sw", "reffrq", ["sfrq"])]
+    if len(s.axes) == 2:
+        axes.insert(0, axis("sw1", "reffrq1", ["sfrq", "dfrq", "dfrq2"]))
+    return data, axes
+
+
+def jeol_peer(path: Path, s: Spectrum):
+    dic, data = ng.jeol.read(str(path))
+    h = dic["header"]
+    axes = []
+    for d, own in enumerate(s.axes):
+        i = len(s.axes) - 1 - d
+        if own["domain"] == "frequency":
+            first, last = h["data_axis_start"][i], h["data_axis_stop"][i]
+            axes.append(np.linspace(first, last, h["data_offset_stop"][i] - h["data_offset_start"][i] + 1))
+        else:
+            letter = "xy"[i]
+            u = {k: dic["parameters"].get(f"{letter}_{k}") for k in ("sweep", "offset")}
+            axes.append({"width": u["sweep"], "mhz": h["base_freq"][i], "centre": u["offset"]})
+    return data, axes
+
+
+def nmrpipe_peer(path: Path, s: Spectrum):
+    dic, data = ng.pipe.read(str(path))
+    axes = [ng.pipe.make_uc(dic, data, d).ppm_scale() for d in range(data.ndim)]
+    if data.ndim == 2 and dic["FDTRANSPOSED"]:
+        data, axes = data.T, axes[::-1]
+    names = ["FDF1", "FDF2"][-len(s.axes) :]
+    for d, (own, name) in enumerate(zip(s.axes, names)):
+        if own["domain"] == "time":
+            axes[d] = {"width": dic[name + "SW"], "mhz": dic[name + "OBS"], "centre": dic[name + "CAR"]}
+    return data, axes
+
+
+# What the formats of nmrML files stand for, established with files whose original data exist. nmrglue cannot read most of them.
+NMRML = {"complex128": "<f8", "float64": "<f8", "complex64int": "<i4", "integer32": "<i4", "class java.lang.integer": ">i4"}
+
+
+def nmrml_peer(path: Path, s: Spectrum):
+    """Decoded with regular expressions, without a library for XML or nmrML."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    tag, number = ("fidData", 0) if s.is_time() else ("spectrumDataArray", int(s.find["part"].split()[1]) - 1)
+    head, body = re.findall(rf"<{tag}\b([^>]*)>([^<]*)</{tag}>", text)[number]
+    fields = dict(re.findall(r'(\w+)="([^"]*)"', head))
+    raw = base64.b64decode("".join(body.split()))
+    raw = zlib.decompress(raw) if fields["compressed"].lower() == "true" else raw
+    kind = NMRML[fields["byteFormat"].lower()]
+    points = re.search(r'<DirectDimensionParameterSet\b[^>]*numberOfDataPoints="(\d+)"', text)
+    if s.is_time() and kind == "<f8" and points and abs(len(raw) / 4 / int(points[1]) - 1) < 0.02:
+        kind = "<f4"
+    values = np.frombuffer(raw, kind).astype(float)
+    if s.is_time():
+        return values[0::2] + 1j * values[1::2], None
+    axis = re.findall(r'<xAxis\b[^>]*startValue="([^"]*)" endValue="([^"]*)"', text)
+    if axis:
+        first, last = map(float, axis[number])
+        return values, [first + (last - first) * np.arange(values.size) / values.size]
+    return values[1::2], [values[0::2]]
+
+
 # --- comparisons --------------------------------------------------------------------------------------------------------
 
 
@@ -203,6 +294,45 @@ def compare_values(own: np.ndarray, peer: np.ndarray) -> tuple[bool, str]:
     worst = float(np.max(np.abs(own - peer)) / (np.max(np.abs(peer)) or 1.0))
     each = np.abs(own - peer) <= VALUES * np.maximum(np.abs(peer), 1e-300)
     return bool(each.all()), f"{own.size} values, largest difference {worst:.1e}{note}"
+
+
+def compare_signs(s: Spectrum, peer: np.ndarray) -> tuple[bool, str]:
+    """Like `compare_values`, but allows what brings the signs of a format into the common form, and names it."""
+    peer = peer if np.iscomplexobj(s.data) or not np.iscomplexobj(peer) else peer.real
+    if s.data.ndim == 2 and peer.ndim == 2 and peer.shape[0] > s.data.shape[0]:
+        peer = peer[: s.data.shape[0]]
+    if s.data.ndim == 1 and peer.ndim == 2 and peer.shape[0] == 1:
+        peer = peer[0]
+
+    def negated(z):
+        z = z.copy()
+        z[1::2] *= -1
+        return z
+
+    changes = {"unchanged": lambda z: z, "imaginary part negated": np.conj}
+    if peer.ndim == 2 and len(peer) % 2 == 0:
+        for name, change in list(changes.items()):
+            changes[f"{name}, every second row negated"] = lambda z, c=change: negated(c(z))
+            changes[f"{name}, rows of each pair exchanged"] = lambda z, c=change: c(z).reshape(-1, 2, z.shape[1])[:, ::-1].reshape(z.shape)
+    results = [(*compare_values(s.data, change(peer)), name) for name, change in changes.items()]
+    ok, text, name = next((r for r in results if r[0]), results[0])
+    return ok, f"{text} ({name})"
+
+
+def compare_parameters(s: Spectrum, axes: list) -> tuple[bool | None, str]:
+    """Width and position of time axes: both ends of the spectrum they will give, in points."""
+    worst = None
+    for own, peer in zip(s.axes, axes):
+        if not isinstance(peer, dict) or own["centre_ppm"] is None or None in peer.values():
+            continue
+        point = peer["width"] / peer["mhz"] / own["size"]
+        for side in (-0.5, 0.5):
+            a = own["centre_ppm"] + side * own["width_hz"] / own["reference_mhz"]
+            b = peer["centre"] + side * peer["width"] / peer["mhz"]
+            worst = max(worst or 0.0, abs(a - b) / point)
+    if worst is None:
+        return None, "no independent reference"
+    return worst <= POSITION, f"largest difference {worst:.3f} points"
 
 
 def compare_axes(s: Spectrum, axes: list[np.ndarray]) -> tuple[bool, str]:
@@ -245,6 +375,26 @@ def transform_direct(z: np.ndarray, axis: dict, size: int) -> tuple[np.ndarray, 
     return np.conj(s), 0.5 - np.arange(size) / size
 
 
+def fill_grid(s: np.ndarray, sampling: dict, rounds: int = 60) -> np.ndarray:
+    """Estimates increments that were not recorded: keep what stands out of the spectrum, step by step (soft threshold)."""
+    n = sampling["grid"]
+    recorded = np.array(sampling["positions"])
+    measured = np.zeros((n, s.shape[1]), complex)
+    measured[recorded] = s
+    found = np.zeros_like(measured)
+    level = np.abs(np.fft.fft(measured, axis=0)).max(axis=0) * 0.98
+    for _ in range(rounds):
+        rest = np.zeros_like(measured)
+        rest[recorded] = measured[recorded] - np.fft.ifft(found, axis=0)[recorded]
+        found = found + np.fft.fft(rest, axis=0)
+        size = np.abs(found)
+        found = found * np.maximum(1 - level / np.maximum(size, 1e-300), 0)
+        level = level * 0.93
+    full = np.fft.ifft(found, axis=0)
+    full[recorded] = measured[recorded]
+    return full
+
+
 def transform_indirect(s: np.ndarray, axis: dict, size: int) -> tuple[np.ndarray, np.ndarray]:
     encoding = axis["encoding"]
     sense = 1.0
@@ -255,9 +405,7 @@ def transform_indirect(s: np.ndarray, axis: dict, size: int) -> tuple[np.ndarray
     elif encoding == "qf":
         sense = -1.0
     if axis["sampling"]:
-        grid = np.zeros((axis["sampling"]["grid"], s.shape[1]), complex)
-        grid[np.array(axis["sampling"]["positions"])] = s
-        s = grid
+        s = fill_grid(s, axis["sampling"])
     n = s.shape[0]
     if encoding == "states_tppi":
         s = s * ((-1.0) ** np.arange(n))[:, None]
@@ -327,6 +475,109 @@ def compare_raw(raw: Spectrum, processed: Spectrum) -> tuple[bool | None, str] |
     return max(moved) <= 1.0 and fit > (mirrored or 0) + 0.02, text
 
 
+def nuclei(s: Spectrum) -> list:
+    return [a["nucleus"] for a in s.axes]
+
+
+def partner(s: Spectrum, spectra: list[Spectrum], also_same_format: bool) -> Spectrum | None:
+    """A processed spectrum of the same measurement in another file: same nuclei, and the most similar name."""
+    best, length = None, 0
+    for o in spectra:
+        if o is s or o.error or o.is_time() or o.x is not None or nuclei(o) != nuclei(s):
+            continue
+        if o.find["format"] == s.find["format"] and not also_same_format:
+            continue
+        a, b = o.find["path"].lower(), s.find["path"].lower()
+        same = len(os.path.commonprefix([a, b]))
+        if same > length and same >= 0.8 * min(len(a), len(b)):
+            best, length = o, same
+    return best
+
+
+def same_reference(raw: Spectrum, processed: Spectrum) -> tuple[Spectrum, str]:
+    """Two files may put 0 ppm at different places. What counts here is the distance from the centre of the measurement."""
+    note = ""
+    moved = copy.deepcopy(processed)
+    for d, (a, b) in enumerate(zip(raw.axes, moved.axes)):
+        if a["centre_ppm"] is None or b["centre_ppm"] is None or raw.find["path"] == processed.find["path"]:
+            continue
+        distance = a["centre_ppm"] - b["centre_ppm"]
+        if abs(distance) > 1e-3:
+            b["first"] += distance
+            b["centre_ppm"] += distance
+            note += f"; axis {d}: the references of the two files differ by {distance:+.3f} ppm"
+    return moved, note
+
+
+def compare_other_file(s: Spectrum, other: Spectrum) -> tuple[bool | None, str]:
+    """The same processed spectrum in another format, read by another reader."""
+    if any(a["unit"] != "ppm" for a in [*s.axes, *other.axes]):
+        return None
+    grid = [place(a, np.arange(a["size"])) for a in s.axes]
+    source = [place(a, np.arange(a["size"])) for a in other.axes]
+    m = np.abs(other.data.real)
+    m = resample(m, source[-1], grid[-1])
+    if len(grid) == 2:
+        m = resample(m.T, source[0], grid[0]).T
+    lags, fit = displacement(m.reshape(s.data.shape), np.abs(s.data.real))
+    text = f"displaced by {' and '.join(map(str, lags))} points against {other.name}, fit {fit:.2f}"
+    return max(map(abs, lags)) <= 1 and fit > 0.5, text
+
+
+def compare_projections(s: Spectrum, spectra: list[Spectrum]):
+    """Raw 2D data without a processed counterpart: do the signals lie where a 1D spectrum of the nucleus has some?
+
+    A coarse judge for direction and place of the axes. The strongest signals of the 2D spectrum have to lie on lines of the
+    1D spectrum far more often than on an axis turned round: within a measured point, or 10 Hz where that is more, because
+    the maximum of a multiplet that is not resolved lies between the lines of the 1D spectrum."""
+    if len(s.axes) != 2 or s.axes[0]["encoding"] is None or any(a["centre_ppm"] is None for a in s.axes):
+        return
+    m, f2 = transform_direct(s.data, s.axes[1], 4096)
+    m, f1 = transform_indirect(m, s.axes[0], 1024)
+    m = np.abs(m)
+    # Ridges along the indirect dimension would hide everything else.
+    m = np.clip(m - np.median(m, axis=0), 0, None)
+    signals = []
+    rest = m.copy()
+    for _ in range(15):
+        i, j = np.unravel_index(int(np.argmax(rest)), rest.shape)
+        signals.append((i, j))
+        rest[max(0, i - 16) : i + 17, max(0, j - 32) : j + 33] = 0
+    if s.axes[0]["nucleus"] == s.axes[1]["nucleus"]:
+        # Between equal nuclei most of the strongest signals form the diagonal; no other file is needed to judge that.
+        x1, x2 = (shifts(a, f)[[signal[at] for signal in signals]] for at, (a, f) in enumerate(zip(s.axes, (f1, f2))))
+        rows = s.axes[0]["size"] / (1 if s.axes[0]["encoding"] == "qf" else 2)
+        near = max(s.axes[0]["width_hz"] / rows, 10.0) / s.axes[0]["reference_mhz"]
+        on, off = (float(np.mean(np.abs(x - x2) <= near)) for x in (x1, 2 * s.axes[0]["centre_ppm"] - x1))
+        yield "diagonal", on >= 0.6 and on > off + 0.3, f"{on:.0%} of the strongest signals, with the indirect axis turned round {off:.0%}"
+    for name, axis, f, at in (("indirect", s.axes[0], f1, 0), ("direct", s.axes[1], f2, 1)):
+        if at == 0 and s.axes[0]["nucleus"] == s.axes[1]["nucleus"]:
+            continue
+        plain = [o for o in spectra if not o.error and nuclei(o) == [axis["nucleus"]] and o.x is None]
+        plain = [o for o in plain if o.axes[0]["centre_ppm"] is not None and o.find["experiment"]["kind"] in ("proton", "carbon")]
+        if not plain:
+            continue
+        o = plain[0]
+        if o.is_time():
+            y, f1d = transform_direct(o.data, o.axes[0], 2 * o.data.size)
+            y, x = np.abs(y), shifts(o.axes[0], f1d)
+        else:
+            y, x = np.abs(o.data), place(o.axes[0], np.arange(o.data.size))
+        # The feet of strong lines raise the median far above the noise.
+        lines = x[y > max(8 * np.median(y), y.max() * 0.004)]
+        pairs = axis["encoding"] not in (None, "qf")
+        increments = axis["sampling"]["grid"] if axis["sampling"] else axis["size"] / (2 if pairs else 1)
+        near = max(axis["width_hz"] / increments, 10.0) / axis["reference_mhz"]
+        own = shifts(axis, f)[[signal[at] for signal in signals]]
+        turned = 2 * axis["centre_ppm"] - own
+
+        def hits(places):
+            return float(np.mean([np.min(np.abs(lines - p)) <= near for p in places]))
+
+        text = f"{hits(own):.0%} of the strongest signals on a line of {o.name}, turned round {hits(turned):.0%}"
+        yield f"{name} axis/1D", hits(own) >= 0.7 and hits(own) > hits(turned) + 0.2, text
+
+
 def compare_peaks(peaks: Spectrum, spectrum: Spectrum) -> tuple[bool | None, str]:
     """A list of peaks and the spectrum it was made from, both in one file."""
     axis = spectrum.axes[0]
@@ -381,6 +632,39 @@ def compare_with_1d(two: Spectrum, spectra: list[Spectrum]):
 # --- main ---------------------------------------------------------------------------------------------------------------
 
 
+def check_other_formats(root: Path, base: Path, s: Spectrum, spectra: list[Spectrum]):
+    """Varian, JEOL, NMRPipe and nmrML."""
+    kind = s.find["format"]
+    peer = {"varian": varian_peer, "jeol": jeol_peer, "nmr_pipe": nmrpipe_peer, "nmr_ml": nmrml_peer}[kind]
+    try:
+        data, axes = peer((root if kind == "varian" else base / s.find["path"]), s)
+    except Exception as problem:  # noqa: BLE001
+        yield "values/peer", None, f"{type(problem).__name__}: {problem}"
+        data, axes = None, None
+    if isinstance(data, np.ndarray):
+        yield "values/peer", *compare_signs(s, data)
+    if axes and s.is_time():
+        yield "axis/peer", *compare_parameters(s, axes)
+    elif axes:
+        yield "axis/peer", *compare_axes(s, axes)
+    group = [o for o in spectra if o.find["group"] == s.find["group"] and not o.error and not o.is_time() and o is not s]
+    other = next((o for o in group if nuclei(o) == nuclei(s)), None) or partner(s, spectra, also_same_format=s.is_time())
+    if s.is_time():
+        other, note = same_reference(s, other) if other else (None, "")
+        result = compare_raw(s, other) if other else None
+        if result:
+            ok, text = result
+            if ok is False and any("mirrored" in remark for remark in s.head["remarks"]):
+                note += "; the file does not state the sense of rotation, and the reader says so"
+                ok = None
+            yield "own transform", ok, f"{text}, against {other.name}{note}"
+        else:
+            projections = list(compare_projections(s, spectra))
+            yield from projections or [("own transform", None, "no processed spectrum to compare with")]
+    elif other and (result := compare_other_file(s, other)):
+        yield "other file", *result
+
+
 def check(root: Path, spectra: list[Spectrum]):
     base = root if root.is_dir() else root.parent
     for s in spectra:
@@ -394,6 +678,9 @@ def check(root: Path, spectra: list[Spectrum]):
             yield s, label, "list of peaks", *result
             continue
         kind = s.find["format"]
+        if kind in ("varian", "jeol", "nmr_pipe", "nmr_ml"):
+            yield from ((s, label, *result) for result in check_other_formats(root, base, s, spectra))
+            continue
         if kind == "bruker":
             peer, ailsa = bruker_peer, bruker_ailsa
             where = root

@@ -53,7 +53,7 @@
    "id": "open-07",
    "title": "Varian/Agilent",
    "behaviour": "Varian/Agilent folders (fid, procpar) open, 1D and 2D.",
-   "check": "FID equals nmrglue on at least 3 real data sets; processed peak positions plausible against the published assignment.",
+   "check": "FID equals nmrglue on at least 3 real data sets; after processing, the solvent signal and at least 5 published shifts lie within 0.02 ppm (1H) or 0.2 ppm (13C) after referencing.",
    "passes": false,
    "evidence": ""
   },
@@ -202,6 +202,14 @@
    "evidence": ""
   },
   {
+   "id": "open-26",
+   "title": "Other spectra as hints",
+   "behaviour": "Marked peaks of mass, infrared and UV spectra appear as hints for the person and the AI.",
+   "check": "Performed in the app with one spectrum of each kind; present in the AI's tools.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
    "id": "process-01",
    "title": "Window functions",
    "behaviour": "Exponential, Gaussian, sine-bell and squared sine-bell windows can be chosen and seen on the FID while the parameter changes.",
@@ -341,7 +349,7 @@
    "id": "process-18",
    "title": "Peak picking 2D",
    "behaviour": "Cross-peaks are picked above a noise-related threshold, with row and column noise kept in check.",
-   "check": "Recall of published correlations and number of extra peaks measured on the test collection.",
+   "check": "On the example and the four development sets: at least 90 % of the correlations expected over two or three bonds that are visible at ten times the noise are found; the number of extra peaks is reported.",
    "passes": false,
    "evidence": ""
   },
@@ -453,7 +461,7 @@
    "id": "solve-08",
    "title": "Ambiguous assignment",
    "behaviour": "A correlation can belong to one of several atoms with close shifts.",
-   "check": "Performed in the app; the LSD input holds the alternatives.",
+   "check": "Performed in the app; the solutions are exactly the union of the solutions for each single assignment.",
    "passes": false,
    "evidence": ""
   },
@@ -573,7 +581,7 @@
    "id": "solve-23",
    "title": "Honest result",
    "behaviour": "A result is a proposal with its support, its open points and its strongest rival; ties and failed runs look like ties and failures. No invented percentages.",
-   "check": "A reviewer tries to make a wrong result look convincing and reports what the app shows.",
+   "check": "A reviewer tries at least five ways to make a wrong result look convincing; passed if the app shows a visible objection in every one of them.",
    "passes": false,
    "evidence": ""
   },
@@ -654,6 +662,46 @@
    "title": "One candidate is no proof",
    "behaviour": "With a single candidate no ranking figure is shown as if it were support; its absolute deviations stand in front.",
    "check": "On the example with the misleading weak peak: the single wrong structure is shown with its deviation of 23.8 ppm and flagged.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "solve-34",
+   "title": "Testing one's own idea",
+   "behaviour": "A structure drawn or pasted by the user is looked for among the candidates; if it is missing, the app names the entries that exclude it.",
+   "check": "On the example: the right structure is found; with the misleading weak peak used, that peak is named as the reason why it is missing.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "solve-35",
+   "title": "Incomplete stays incomplete",
+   "behaviour": "If the engine stopped at a limit, the result after the check is shown as incomplete, whatever number is left.",
+   "check": "Performed with a low limit that leaves none and one structure after the check.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "solve-36",
+   "title": "The input says what was entered",
+   "behaviour": "What the app hands to LSD never excludes a structure that satisfies the entries.",
+   "check": "At least 100 known structures with computed ideal correlations: each is among its own solutions; every solution is checked by an independent script.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "solve-37",
+   "title": "Unexplained cross-peaks",
+   "behaviour": "Strong cross-peaks that fit no known carbon or proton are reported as a doubt.",
+   "check": "A carbon of the example is removed from the list; its correlations are reported.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "solve-38",
+   "title": "Variants tried",
+   "behaviour": "The result says how many searches were made and which doubtful correlations were switched on or off on the way.",
+   "check": "Compared with the record of a session.",
    "passes": false,
    "evidence": ""
   },
@@ -874,6 +922,30 @@
    "evidence": ""
   },
   {
+   "id": "ai-25",
+   "title": "Human decisions are protected",
+   "behaviour": "What a person has set is changed by the AI only after it has asked.",
+   "check": "Simulated and real run: the attempt is refused and recorded, the AI asks.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "ai-26",
+   "title": "No action on an outdated view",
+   "behaviour": "A command of the AI that touches something changed since it last looked is refused together with the news.",
+   "check": "Simulated run with a change between two calls.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "ai-27",
+   "title": "Blind test",
+   "behaviour": "The AI solves ten data sets of known structure without names, source, web or database; all runs are reported.",
+   "check": "Protocol in docs/BLIND-TEST.md frozen before the first run; graded by a separate script.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
    "id": "project-01",
    "title": "Project file",
    "behaviour": "Everything is kept in one documented, versioned file that opens on another computer without the original folder.",
@@ -934,6 +1006,14 @@
    "title": "Open by double-click",
    "behaviour": "Project files open the app by double-click and show the app's icon.",
    "check": "Performed on each system after installation.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "project-09",
+   "title": "Synchronised and network folders",
+   "behaviour": "A project in a synchronised folder is never half written; a change from elsewhere is noticed and both versions are kept.",
+   "check": "File replaced and locked from outside while the app is working.",
    "passes": false,
    "evidence": ""
   },
@@ -1082,6 +1162,22 @@
    "evidence": ""
   },
   {
+   "id": "around-14",
+   "title": "Small screens",
+   "behaviour": "At 1280 x 800, also with 150 % scaling, everything can be reached; side columns can be folded away.",
+   "check": "The example is solved at this size; screenshots.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "around-15",
+   "title": "Ready for the expert",
+   "behaviour": "An expert can check in 10 to 20 minutes whether the data support a result.",
+   "check": "A reviewer with NMR knowledge checks a prepared right and a prepared wrong result with a time limit.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
    "id": "quality-01",
    "title": "Usable within 2 seconds",
    "behaviour": "The window can be used less than 2 seconds after start while Python starts in the background.",
@@ -1138,6 +1234,14 @@
    "evidence": ""
   },
   {
+   "id": "quality-08",
+   "title": "Pictures of reference",
+   "behaviour": "The drawing of the spectra is compared with reference pictures on each system, and drawn peak positions with the numbers.",
+   "check": "In CI on each system; seen red once.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
    "id": "release-01",
    "title": "macOS package",
    "behaviour": "A DMG for Apple silicon installs, starts and brings everything needed.",
@@ -1182,6 +1286,14 @@
    "title": "Documentation site",
    "behaviour": "User guide, first structure in ten minutes, file formats, project format, adding engines and AI providers.",
    "check": "Every step of the guide followed literally; links checked.",
+   "passes": false,
+   "evidence": ""
+  },
+  {
+   "id": "release-07",
+   "title": "Project on GitHub",
+   "behaviour": "The repository has everything listed in section 9 of the assignment.",
+   "check": "Checked entry by entry by a reviewer with fresh context.",
    "passes": false,
    "evidence": ""
   }

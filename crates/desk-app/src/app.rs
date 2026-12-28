@@ -29,6 +29,8 @@ pub struct Places {
     pub lsd: Option<PathBuf>,
     pub surge: Option<PathBuf>,
     pub chem: Option<ChemProgram>,
+    /// Archive with the spectra of the tour.
+    pub example: Option<PathBuf>,
 }
 
 /// What the interface is told without asking.

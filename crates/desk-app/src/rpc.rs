@@ -82,7 +82,7 @@ fn give(value: impl Serialize) -> Result<Reply, Refusal> {
 
 /// Methods that change the project; they are carried out one after another in the order of their arrival.
 pub fn is_change(method: &str) -> bool {
-    matches!(method, "run" | "undo" | "redo" | "withdraw") || method.starts_with("project.")
+    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open") || method.starts_with("project.")
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
@@ -205,6 +205,15 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
                 }
             };
             give(&*list)
+        }
+        "example.open" => {
+            let example = app.places.example.clone().ok_or_else(|| Refusal {
+                code: "missing".into(),
+                text: text!("The example is not installed.", "Das Beispiel ist nicht installiert."),
+            })?;
+            let command = Command::DataImport { paths: vec![example.to_string_lossy().into_owned()] };
+            let receipt = app.run(&human, command, None)?;
+            give(json!({ "step": receipt.step, "text": receipt.text, "created": receipt.created }))
         }
         "spectrum.data" => {
             #[derive(Deserialize)]
