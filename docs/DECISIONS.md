@@ -12,9 +12,12 @@ two actors (`crates/desk-core/tests/history.rs`); it found two real errors on it
 a separate log (two truths that drift apart); inverse commands for undo (each command would need a second one that is
 tested less).
 
-**D-02 Shell: Tauri 2 or Electron, decided by experiment.** Same core, same page, both packaged on all systems. Criteria in
-this order: the installed app can be operated and looked at by an agent on all three systems; rendering is right and fluent
-everywhere; package, signature and update work; then size and start time. *Result: pending.*
+**D-02 Shell: Electron, decided by experiment.** Tauri 2 and Electron were built with the same core and the same page and packaged
+on all systems. Criteria in this order: the installed app can be operated and looked at by an agent on all three systems;
+rendering is right and fluent everywhere; package, signature and update work; then size and start time. *Result:* the unchanged,
+hardened Electron package can be operated with real input on all three systems. For Tauri on macOS that needs a special build
+whose input consists of artificial events; dragging and sliders failed. Under Linux Tauri reported a graphics card that was not
+there. Both can be updated without an Apple certificate with a signature of our own. *Price:* about 110 MB more.
 
 **D-03 The core is a program of its own**, written in Rust, without a window, usable from the command line. *Why:* the
 shell stays exchangeable, everything of substance is tested without a window, and the MCP bridge talks to the same core.
@@ -78,6 +81,20 @@ Molecules 2023, 28, 3796).
 example from 45 to 15 structures. It is an assumption about chemistry, wrong for every epoxide and cyclopropane, and a default
 would hide it. The app offers it when there are many solutions, with its effect, and keeps it as an entry like any other.
 
+**D-24 Only the accurate tier of shiftpred, computed without PyTorch.** On 1,400 unassigned published peak lists it puts the right
+structure first in 67.6 % of the cases, the fast tier in 31.6 %; on 1,348 assigned spectra 83.5 % against 79.2 %. Its network is
+evaluated in NumPy (largest difference to PyTorch 7.6e-5 ppm over 78,520 carbons), so the runtime needs 37 MB (macOS, packed)
+instead of several hundred.
+
+**D-25 A proposal holds weak correlations back.** A cross-peak below 40 % of the strongest correlation of the same proton starts as
+*held back*. *Why:* couplings over four bonds are usually weaker than those over two and three, and a wrong hard condition
+excludes the right structure for good, while a held one only leaves more candidates. *Evidence:* on the example this holds back all
+six correlations over four bonds and three of 33 ordinary ones. One data set; to be checked on the development sets.
+
+**D-26 A person's own idea can be tested.** The expert draws or pastes a structure and learns whether it is among the candidates
+and, if not, which entries exclude it. *Why:* missing from the first plan; it is the question experts ask first and the best
+protection against an error of the app.
+
 ## AI
 
 **D-16 The user's own Claude Code, unmodified, as a subprocess**, with only the app's tools. Sign-in stays in Claude Code; the
@@ -107,8 +124,22 @@ commit and checksum, are marked as not redistributable and never enter the repos
 are resolved, the case needs judgement (a long-range coupling as strong as the normal ones, overlapping protons, weak peaks that
 contradict each other), and it was solved by hand without knowledge of the answer, so every stage has a reference value.
 
+## Review of the plan
+
+A reviewer who knew only the assignment and the plan raised 8 severe and 15 further objections on 2026-12-28. Taken over:
+completeness of checked results; proof of the LSD input with known structures; refusal of commands based on an outdated view and
+protection of human decisions; working copy instead of a database in a synchronised folder; frozen protocol of the blind test;
+budget of AI runs; testing one's own idea (D-26); "correlation" instead of "link" in the interface; "I don't know" as a full
+answer; cross-peaks that fit no carbon are reported as a doubt; raw LSD text only from people, never from an AI. Not taken over:
+splitting ambiguous protons into separate runs from the start (D-06 stays; it is done when a limit is reached). Already in place
+when the review arrived: searches and their results outside undo, equivalent atoms, charges, sp atoms and protons on O and N.
+
 ## Changes to the feature list
 
 - 2026-12-28: 13 entries added after the evaluation by hand and the comparison of programs (slices, real resolution, cross-peaks at
   known positions, familiar handling, what-if, live search, single reach, stability, counts, assumptions, rounds, units of
   counts, single candidate). Nothing removed.
+- 2026-12-28, after the review of the plan: pass marks fixed for open-07, process-18 and solve-23, and solve-08 checked at the set of
+  solutions instead of the input file, because LSD cannot express ambiguous protons. 14 entries added (own idea, incomplete
+  after checking, proof of the input, unexplained cross-peaks, variants tried, human decisions protected, outdated view, narrow
+  window, working copy, reference pictures, other spectra as hints, expert review, blind test, project on GitHub).

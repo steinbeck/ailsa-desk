@@ -75,7 +75,8 @@ combination of open alternatives that is consistent with the formula**, and the 
 ### 2.3 Problem and engines
 
 `case-engine` takes a **problem**: atoms with allowed hydrogen counts and hybridisations, links with allowed path lengths,
-bonds, neighbour rules, fragments (required, forbidden), ring rules, number of links that may be broken. An engine declares
+bonds, neighbour rules, fragments (required, forbidden), ring rules, number of links that may be broken. Because the check comes after the engine, **completeness is a property of the checked result**, not of the engine run: if
+the engine stopped at a limit, the result reads "at least n, search incomplete", also for n = 0 or 1. An engine declares
 what it can use (Surge: formula and ring limits only), what it could not express is reported, and everything an engine
 cannot express is checked on the finished structures by the app, visibly. Two such cases are known for LSD: a proton signal
 that may belong to either of two atoms, and a single link that may span four bonds while all others keep to three. The
@@ -89,7 +90,9 @@ by calling it many times with small changes and by comparing structures, never b
 
 ### 2.4 Project file
 
-One SQLite file (`.ailsadesk`): journal, source files (compressed, content-addressed, unchanged), engine inputs and
+One SQLite file (`.ailsadesk`). The app works on a copy in its own folder, where every step is on disk at once, and writes the
+user's file as a whole, atomically, when things are quiet and at the end. So the file can lie in a synchronised or network
+folder; if somebody else changed it in the meantime, the app says so and keeps both. Content: journal, source files (compressed, content-addressed, unchanged), engine inputs and
 outputs, AI transcript. Each committed transaction is on disk before the interface shows it as done. Format documented in
 `docs/project-format.md`, readable with any SQLite tool.
 
@@ -106,6 +109,11 @@ reference database. Its strategy is a set of readable, versioned text files in `
 (running, paused, waiting for an answer, stopped by limit, refused, quota used up, offline, finished). Pausing holds the
 next tool call. Human changes are reported with the next tool result. Before a proposal becomes a result, a second session
 with its own context and read-only tools tries to refute it.
+
+Which commands an AI may use is part of the definition of each command; one without this mark does not compile. An AI acts
+on what it has seen: a command that touches something a person changed since is refused together with the news, and what a
+person has set the AI changes only after asking. A client from outside (MCP) needs the user's permission once and is marked
+as *not isolated*, because it brings its own tools.
 
 The tool host is the same for all providers: it carries out commands, holds them while paused, adds the news, counts
 cost. Claude Code reaches it through the app's MCP server, the two network providers directly. Titles, comments and paths
@@ -166,6 +174,9 @@ in what the AI and its reviewer get.
 
 ## 5. Order of work
 
+*Changed after the review of the plan:* the checks of section 4 come before the AI; a thin AI slice follows directly after
+slice 1; both languages and accessibility checks from the first slice on.
+
 Vertical slices; `main` always runs. Each slice ends with the app being operated and looked at.
 
 1. **Slice 1, from folder to ranking.** Bruker reader, 1D and 2D view, peaks, atoms, links, LSD, ranking, one window,
@@ -194,6 +205,11 @@ command layer, the model and the interface frame are in one hand.
 | Packages work | machines without development tools |
 | The interface is understood | an agent that knows only the interface; later people |
 
+Drawing (reference pictures per system, drawn positions against numbers), ported code (the original, numerically) and security
+(fuzzing, hostile data) have judges of their own in `docs/dev/`. For each entry of the feature list the evidence says per
+system whether the app was *operated* there, *simulated* or *not tried*: CI machines have no trackpad and no graphics card, and
+a subscription does not belong into CI.
+
 ## 7. Risks
 
 | Risk | Answer |
@@ -206,3 +222,9 @@ command layer, the model and the interface frame are in one hand.
 | Overfitting to the example | development sets and blind sets are separate; blind sets are chosen by rule before the first run |
 | The search explodes with open alternatives | combinations are counted and limited, skipped ones are named in the result |
 | Too much at once | every slice is complete and shippable; gaps are listed, not hidden |
+| The app writes the wrong LSD input and nobody notices | at least 100 known structures with ideal correlations: the right one must be among the solutions, and an independent script checks every solution against every condition |
+| People turn doubts until "1" is left | the number of variants tried is part of the result; one candidate is never shown as success |
+| The example shapes the rules | two more worked cases (symmetrical, with nitrogen), four development sets, and a wrong structure with small deviations |
+| The blind test deceives itself | protocol frozen before the first run (`docs/BLIND-TEST.md`): selection rule, yardstick, overlap with the training data of the shift prediction, control with formula and shifts only |
+| Not enough AI runs | 20 are allowed: 4 for development, 3 for acceptance (each covering several entries), 10 blind, 3 in reserve |
+| Unsigned packages are blocked | the test sets the mark of a downloaded file, uses a user name with umlaut and space, and records what the system says |
