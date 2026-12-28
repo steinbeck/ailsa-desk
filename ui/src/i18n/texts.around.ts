@@ -21,6 +21,8 @@ export const around = define({
   "action.closeProject": { en: "Close project", de: "Projekt schließen" },
   "action.selectNothing": { en: "Clear selection", de: "Auswahl aufheben" },
   "action.show": { en: "Show {what}", de: "{what} zeigen" },
+  "action.pickPeaks": { en: "Pick signals above 8 × noise", de: "Signale ab 8 × Rauschen auswählen" },
+  "action.detectRanges": { en: "Find and integrate signals", de: "Signale finden und integrieren" },
   "action.dark": { en: "Dark appearance", de: "Dunkles Erscheinungsbild" },
   "action.formula": { en: "Enter molecular formula", de: "Summenformel eingeben" },
   "action.link.used": { en: "Use selected correlation", de: "Ausgewählte Korrelation verwenden" },

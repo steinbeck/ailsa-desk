@@ -13,6 +13,7 @@ import "./spectrum/spectrum.css";
 import "./stage/stage.css";
 import "./tour/tour.css";
 import "./workbench/workbench.css";
+import "./contrast.css";
 
 window.addEventListener("error", e => noteFault(e.error ?? e.message));
 window.addEventListener("unhandledrejection", e => noteFault(e.reason));

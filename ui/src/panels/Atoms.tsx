@@ -136,6 +136,10 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
         >
           {partners.length > 0 ? partners.length : ""}
           {many ? "!" : ""}
+          {/* What the figures mean, for those who hear the row. */}
+          {partners.length > 0 ? <span className="visually-hidden"> {t("atoms.partners")}</span> : null}
+          {many ? <span className="visually-hidden">, {t("atoms.tooMany")}</span> : null}
+          {open ? <span className="visually-hidden">, {t("atoms.isOpen")}</span> : null}
         </span>
       </button>
       <Disclose

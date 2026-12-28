@@ -144,6 +144,10 @@ for (const [name, perform] of steps) {
   const shot = part =>
     out && page.screenshot({ path: `${out}/tour-${String(n).padStart(2, "0")}-${name}-${part}.png` });
   n++;
+  await page.waitForFunction(
+    n => /\d+/.exec(document.querySelector(".tour-about p")?.textContent ?? "")?.[0] === String(n),
+    n,
+  );
   await page.waitForTimeout(350);
   await shot("a");
   await perform();
