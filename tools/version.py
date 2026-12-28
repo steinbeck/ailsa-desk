@@ -18,6 +18,7 @@ LOCK = re.compile(r'(\A\{\s*"name": "[^"]+",\s*"version": ")([^"]+)(")')
 LOCK_ROOT = re.compile(r'("packages": \{\s*"": \{\s*"name": "[^"]+",\s*"version": ")([^"]+)(")')
 PLACES = [
     ("Cargo.toml", re.compile(r'(\[workspace\.package\]\s*version = ")([^"]+)(")')),
+    ("CITATION.cff", re.compile(r"(?m)(^version: )(\S+)($)")),
     ("ui/package.json", JSON),
     ("ui/package-lock.json", LOCK),
     ("ui/package-lock.json", LOCK_ROOT),
