@@ -625,6 +625,47 @@ def compare_delay(root: Path, raw: Spectrum, processed: Spectrum) -> tuple[bool 
     return (abs(rest) <= 0.25 if decisive else None), text
 
 
+def compare_own_phases(raw: Spectrum) -> tuple[bool | None, str] | None:
+    """The filter delay without a vendor's phase to compare with: after a correct delay the lines of a simple spectrum have
+    the same phase everywhere. What is searched for is the delay that would still be needed to get there.
+
+    Phases count twice their value, so that lines pointing down (DEPT) do not disturb."""
+    if len(raw.axes) != 1 or not np.iscomplexobj(raw.data) or raw.axes[0]["unit"] != "seconds":
+        return None
+    n = raw.data.size
+    size = 8 * n
+    f = np.fft.fftshift(np.fft.fftfreq(size))
+    delay = raw.axes[0]["group_delay"] or 0.0
+    s = np.fft.fftshift(np.fft.fft(raw.data * np.exp(-4 * np.arange(n) / n), size)) * np.exp(2j * np.pi * f * delay)
+    height = np.abs(s)
+    rest = height.copy()
+    floor = max(20 * np.median(rest), 0.03 * rest.max())
+    lines = []
+    while len(lines) < 14 and rest.max() > floor:
+        i = int(np.argmax(rest))
+        around = slice(max(0, i - size // 150), i + size // 150)
+        rest[around] = 0
+        # A broad background, as from fluorine in the probe, is no line: it lasts a few points only, and its phase tells
+        # where the middle of these lies, not where the signal begins.
+        if height[i] > 4 * np.median(height[around]):
+            lines.append(i)
+    if len(lines) < 5 or np.ptp(f[lines]) < 0.25:
+        return None, "too few lines or too close together to judge the delay"
+    candidates = np.arange(-6, 6.001, 0.02)
+    turns = np.exp(2j * (np.angle(s[lines]) + 2 * np.pi * np.outer(candidates, f[lines])))
+    weights = np.abs(s[lines])
+    agreement = np.abs(turns @ weights) / weights.sum()
+    at, now = int(np.argmax(agreement)), float(agreement[np.argmin(np.abs(candidates))])
+    text = (
+        f"{len(lines)} lines, phases agree to {now:.2f} with the delay stated ({delay:.2f} points), "
+        f"at best to {agreement[at]:.2f} with {candidates[at]:+.2f} points more"
+    )
+    if agreement[at] < 0.9:
+        return None, f"{text}: phases differ for other reasons"
+    # Near the best value the curve is flat; a rest counts only if it improves the agreement.
+    return abs(candidates[at]) <= 0.5 or now > agreement[at] - 0.05, text
+
+
 def compare_peaks(peaks: Spectrum, spectrum: Spectrum) -> tuple[bool | None, str]:
     """A list of peaks and the spectrum it was made from, both in one file."""
     axis = spectrum.axes[0]
@@ -692,7 +733,9 @@ def check_other_formats(root: Path, base: Path, s: Spectrum, spectra: list[Spect
         yield "values/peer", *compare_signs(s, data)
     if axes and s.is_time():
         yield "axis/peer", *compare_parameters(s, axes)
-    elif axes:
+    if s.is_time() and (result := compare_own_phases(s)):
+        yield "delay", *result
+    if axes and not s.is_time():
         yield "axis/peer", *compare_axes(s, axes)
     group = [o for o in spectra if o.find["group"] == s.find["group"] and not o.error and not o.is_time() and o is not s]
     other = next((o for o in group if nuclei(o) == nuclei(s)), None) or partner(s, spectra, also_same_format=s.is_time())
