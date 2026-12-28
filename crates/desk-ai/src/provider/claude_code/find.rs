@@ -228,19 +228,48 @@ impl Account {
 
 /// Claude Code tells the model the folder it works in. Ours is empty and names neither the user nor the substance.
 pub(super) fn neutral_folder() -> PathBuf {
-    let folder = std::env::temp_dir().join("ailsa-desk-agent");
-    if own(&folder) {
-        return folder;
+    let variable = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
+    let temp = std::env::temp_dir();
+    for base in neutral_places(cfg!(windows), variable("ProgramData"), variable("HOME"), &temp) {
+        // Someone else may have that name in a shared folder.
+        for name in ["ailsa-desk-agent".to_owned(), format!("ailsa-desk-agent-{}", std::process::id())] {
+            let folder = base.join(name);
+            if own(&folder) {
+                return folder;
+            }
+        }
     }
-    // Someone else has that name in a shared folder.
-    let other = std::env::temp_dir().join(format!("ailsa-desk-agent-{}", std::process::id()));
-    if own(&other) { other } else { std::env::temp_dir() }
+    temp
+}
+
+/// Where that folder may lie, best place first. The temporary folder of Windows is inside the folder of the account, which
+/// is called like the person; on other systems that is so if somebody has set it that way.
+fn neutral_places(windows: bool, shared: Option<PathBuf>, home: Option<PathBuf>, temp: &Path) -> Vec<PathBuf> {
+    let mut places: Vec<PathBuf> = Vec::new();
+    if windows {
+        places.extend(shared);
+    } else if home.is_some_and(|h| temp.starts_with(h)) {
+        places.push("/tmp".into());
+    }
+    places.push(temp.to_owned());
+    places
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_folder_of_the_run_does_not_name_the_account() {
+        let first = |windows, shared: Option<&str>, home: &str, temp: &str| {
+            neutral_places(windows, shared.map(PathBuf::from), Some(home.into()), Path::new(temp)).remove(0)
+        };
+        let windows = first(true, Some(r"C:\ProgramData"), r"C:\Users\Ada", r"C:\Users\Ada\AppData\Local\Temp");
+        assert_eq!(windows, PathBuf::from(r"C:\ProgramData"));
+        assert_eq!(first(false, None, "/Users/ada", "/var/folders/x/T"), PathBuf::from("/var/folders/x/T"));
+        assert_eq!(first(false, None, "/home/ada", "/home/ada/tmp"), PathBuf::from("/tmp"));
+    }
 
     #[test]
     fn windows_places_end_in_a_real_program() {

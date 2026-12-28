@@ -32,6 +32,9 @@ pub struct StoredCandidates {
     /// Found with an input written by hand: nothing else in the project has a part in them.
     #[serde(default)]
     pub by_hand: bool,
+    /// Entries that exclude each other all by themselves, by the names the engine crate gives them.
+    #[serde(default)]
+    pub clash: Vec<String>,
 }
 
 impl StoredCandidates {
@@ -41,6 +44,7 @@ impl StoredCandidates {
             candidates: result.candidates,
             unused: engines::unused(&result.unused),
             by_hand: posed.by_hand.is_some(),
+            clash: result.clash,
         }
     }
 
@@ -527,7 +531,8 @@ impl LiveSearch {
                     structures: count(result.candidates.len()),
                     assignments: count(result.assignments()),
                     seconds: result.seconds,
-                    message: result.message.clone(),
+                    // The list of doubts names the entries better than the engine its atoms.
+                    message: result.message.clone().filter(|_| result.clash.is_empty()),
                 },
             };
             let stored = Arc::new(StoredCandidates::of(&posed, posed.atoms.clone(), result));

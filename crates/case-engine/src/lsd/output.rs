@@ -1,7 +1,7 @@
 //! Reading what LSD leaves behind.
 
 use crate::graph::Structure;
-use crate::problem::{Assignment, Problem};
+use crate::problem::{Assignment, LinkKind, Problem, Statement};
 use std::io::BufRead;
 
 /// What LSD said on its way.
@@ -16,10 +16,12 @@ pub struct Report {
     pub solutions: Option<u32>,
 }
 
-/// Errors by which LSD says that there is no solution, as observed with version 3.5.3: two correlations of the same atoms
-/// ask for different lengths (258), an atom needs more neighbours than it has room for (283), odd number of sp2 atoms (390), odd sum of valences (391), too few bonds to connect all atoms
-/// (392), a bond that closes a part of the molecule off (420).
-const CONTRADICTIONS: [u32; 6] = [258, 283, 390, 391, 392, 420];
+/// Errors by which LSD says that there is no solution, as observed with version 3.5.3 (`docs/dev/lsd-behaviour.md`): two
+/// correlations of the same atoms ask for different lengths (258), a correlation asks for more bonds than a known bond (259) or
+/// two of them (290) leave, an atom needs more neighbours than it has room for (283), a rule asks for more neighbours than the
+/// atom has (331) or for others than the known ones (340), odd number of sp2 atoms (390), odd sum of valences (391), too few
+/// bonds to connect all atoms (392), a bond that closes a part of the molecule off (420).
+const CONTRADICTIONS: [u32; 10] = [258, 259, 283, 290, 331, 340, 390, 391, 392, 420];
 
 /// Reads the messages on stdout and stderr.
 pub fn read_report(messages: &str) -> Report {
@@ -47,6 +49,39 @@ pub fn read_report(messages: &str) -> Report {
         }
     }
     report
+}
+
+/// The entries about the atoms an error message names: `Correlation 19 H-11 [3-3] is conflicting with bond 11-19.`
+pub fn blamed(problem: &Problem, words: &str) -> Vec<Statement> {
+    // The number of the error and of the commands read come first; lengths and counts stand in brackets.
+    let words = words.split_once("read").map_or(words, |(_, rest)| rest);
+    let mut depth = 0u32;
+    let outside: String = words
+        .chars()
+        .filter(|c| {
+            depth += u32::from(matches!(c, '[' | '('));
+            let keep = depth == 0;
+            depth = depth.saturating_sub(u32::from(matches!(c, ']' | ')')));
+            keep
+        })
+        .collect();
+    let mut atoms: Vec<usize> = outside
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter_map(|w| w.parse::<usize>().ok()?.checked_sub(1))
+        .filter(|i| *i < problem.atoms.len())
+        .collect();
+    atoms.sort_unstable();
+    atoms.dedup();
+    let named = |i: &usize| atoms.contains(i);
+    let between =
+        |a: &[usize], b: &[usize]| a.iter().filter(|i| named(i)).any(|i| b.iter().any(|j| j != i && named(j)));
+    let links = problem.links.iter().filter(|l| l.used && l.kind != LinkKind::OneBond && between(&l.a, &l.b));
+    let bonds = problem.bonds.iter().filter(|b| named(&b.a) && named(&b.b));
+    let rules = problem.rules.iter().filter(|r| r.atoms.iter().any(named));
+    let mut list: Vec<Statement> = bonds.map(|b| Statement::Bond { id: b.id.clone() }).collect();
+    list.extend(rules.map(|r| Statement::Rule { id: r.id.clone() }));
+    list.extend(links.map(|l| Statement::Link { id: l.id.clone() }));
+    list
 }
 
 /// Reads the solutions of a `.sol` file one by one and hands each to `take`, which returns `false` to stop.

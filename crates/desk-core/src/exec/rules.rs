@@ -121,7 +121,13 @@ fn check_fragment(tx: &Transaction<'_>, atoms: &[FragmentAtom], bonds: &[Fragmen
             "Ein Fragment hat 1 bis 60 Atome und höchstens 60 Bindungen."
         )));
     }
-    for atom in atoms {
+    for (i, atom) in atoms.iter().enumerate() {
+        if let Some(id) = atom.is.as_ref().filter(|_| atoms[..i].iter().any(|a| a.is == atom.is)) {
+            let label = &find::<Atom>(tx, id)?.label;
+            return Err(Refusal::invalid(text!(
+                "{} cannot be two atoms of the fragment.", "{} kann nicht zwei Atome des Fragments sein."; label
+            )));
+        }
         if atom.element != "*" && (atom.element == "H" || !case_engine::formula::is_known_element(&atom.element)) {
             return Err(Refusal::invalid(text!(
                 "“{}” is not possible in a fragment.", "„{}“ ist in einem Fragment nicht möglich."; atom.element

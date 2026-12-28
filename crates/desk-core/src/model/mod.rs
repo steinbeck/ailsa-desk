@@ -139,6 +139,7 @@ macro_rules! entities {
         /// Anything a project contains.
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
         #[serde(tag = "type", rename_all = "snake_case")]
+        #[allow(clippy::large_enum_variant)] // an atom is the largest, and a project has thousands of entities at most
         pub enum Entity { $( $(#[$doc])* $variant($type) ),+ }
 
         /// The kinds of [`Entity`].

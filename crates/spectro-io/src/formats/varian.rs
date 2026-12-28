@@ -51,6 +51,8 @@ pub fn scan(source: &dyn Source) -> Vec<Find> {
                     });
                 }
             }
+            // TopSpin keeps the parameters of converted data beside the processed spectrum.
+            "procpar" if source.exists(&join(dir, "procs")) || source.exists(&join(dir, "proc")) => {}
             "procpar" if !source.exists(&join(dir, "fid")) && !is_open_experiment(source, dir) => {
                 let message = "only the parameters (procpar) are here, the file fid with the measured data is missing";
                 finds.push(damaged(dir, Error::new(ErrorKind::NotAccessible, &entry.path, message)));

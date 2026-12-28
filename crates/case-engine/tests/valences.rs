@@ -8,7 +8,7 @@ use case_engine::engine::Engine;
 use case_engine::graph::{Node, Structure};
 use case_engine::insight::{ConflictOptions, Lab, Verdict, assumptions, conflict, hypothesis};
 use case_engine::lsd::Lsd;
-use case_engine::problem::{AtomSpec, Problem, Statement};
+use case_engine::problem::{AtomSet, AtomSpec, Count, Problem, RuleSpec, Statement};
 use case_engine::search::{Cancel, Outcome, SearchResult, search_with};
 use case_engine::surge::Surge;
 use common::{LIMITS, Naive, atom, bond, program};
@@ -240,4 +240,26 @@ fn an_unquestioned_number_of_bonds_is_named_as_the_reason() {
     assert_eq!((with.outcome, carried[0].without.structures), (Outcome::NoSolution, 1));
     // Without a partner for a double bond nothing else is possible, and nothing is assumed.
     assert!(!problem(vec![atom("C", "C1", None, &[3], &[3]), open("S", "S1", &[])], 4).statements().contains(&sulfur));
+}
+
+/// LSD refuses to look for three neighbours of sulfur with two bonds. The rule alone is not to blame: a sulfoxide obeys it.
+#[test]
+fn a_contradiction_that_rests_on_the_usual_number_names_it() {
+    let Some(lsd) = program("AILSA_DESK_LSD") else { return };
+    let lsd = Lsd::new(&lsd);
+    let mut atoms = methyls(2);
+    atoms.extend([atom("S", "S1", None, &[0], &[3]), atom("O", "O1", None, &[0], &[2, 3])]);
+    let neighbours = |n| {
+        let of = AtomSet::Atoms(vec![0, 1, 3]);
+        let rule = RuleSpec { id: "rule".into(), atoms: vec![2], count: Count::AtLeast, n, of };
+        Problem { rules: vec![rule], ..problem(atoms.clone(), 6) }
+    };
+    let found = run(&lsd, &neighbours(3));
+    assert_eq!((found.outcome, found.clash), (Outcome::NoSolution, vec!["valence:S".into(), "rule".into()]));
+    // More neighbours than there are other atoms are too many for every number of bonds, and with an oxygen that has no
+    // double bond there is no sulfoxide either.
+    assert_eq!(run(&lsd, &neighbours(4)).clash, ["rule"]);
+    let mut single = neighbours(3);
+    single.atoms[3].hybrid = vec![3];
+    assert_eq!(run(&lsd, &single).clash, ["rule"]);
 }

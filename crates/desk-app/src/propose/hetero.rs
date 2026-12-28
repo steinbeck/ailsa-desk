@@ -79,7 +79,7 @@ pub fn put_charge(tx: &mut Transaction<'_>, charge: i8) {
     let elements: &[&str] = if charge > 0 { &["N", "P", "S", "O"] } else { &["O", "S", "N"] };
     for _ in 0..charge.unsigned_abs() {
         let free = |e: &&str| tx.all::<Atom>().into_iter().find(|a| a.element == **e && a.charge == 0).cloned();
-        let Some(mut atom) = elements.iter().find_map(|e| free(e)) else { return };
+        let Some(mut atom) = elements.iter().find_map(free) else { return };
         let why = text!(
             "the substance has a charge, and {} carries it most often",
             "die Substanz hat eine Ladung, meist trägt sie {}"; atom.element

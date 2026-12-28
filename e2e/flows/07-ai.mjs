@@ -56,7 +56,7 @@ export default async function flow({ start, step, shot, folder }) {
     await page.locator(".ai-kinds li").first().waitFor({ timeout: 30_000 });
     assert.ok(await begin.isDisabled(), "it can start without agreement");
     await shot(page, "consent");
-    await page.locator(".offers .check").click();
+    await page.locator(".ai-agree").click();
     await begin.click();
     await bar.waitFor({ timeout: 60_000 });
     return (await page.locator(".ai-bar").innerText()).split("\n")[0];

@@ -3,7 +3,8 @@ import type { DataKind } from "./DataKind";
 import type { Id } from "./Id";
 
 /**
- * Agreement to send data of this project to one recipient at one address.
+ * Agreement to send data of this project to one recipient at one address: the record that somebody gave it. It counts only
+ * for the app that took it down, on that computer. A project file is passed on, an agreement is not.
  */
 export type Consent = { id: Id, 
 /**
@@ -13,4 +14,8 @@ recipient: string,
 /**
  * Where they go: `api.anthropic.com`, `localhost:11434`.
  */
-address: string, kinds: Array<DataKind>, };
+address: string, kinds: Array<DataKind>, 
+/**
+ * Drawn at random when it was given; the app that asked keeps the same mark in its own folder. Empty in older files.
+ */
+mark: string, };

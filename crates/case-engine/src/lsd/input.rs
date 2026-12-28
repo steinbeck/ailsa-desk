@@ -2,13 +2,17 @@
 
 use crate::engine::{Input, Line};
 use crate::formula::{group, is_known_element};
-use crate::problem::{Assignment, AtomSet, AtomSpec, BondSpec, Count, FragmentSpec, LinkKind, LinkSpec, Problem};
+use crate::problem::{
+    Assignment, AtomSet, AtomSpec, BondSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem,
+};
 use std::collections::BTreeMap;
 
 /// Limits of LSD 3.5.3. The manual says 20 lists; the program takes 19 (`docs/dev/lsd-behaviour.md`).
 const MOST_ATOMS: usize = 99;
 const MOST_LINKS: usize = 100;
 const MOST_LISTS: usize = 19;
+/// More than any way through a molecule LSD can take.
+const MAX_LENGTH: u8 = 100;
 pub(super) const MOST_IN_SET: usize = 4;
 
 struct Writer<'a> {
@@ -19,6 +23,8 @@ struct Writer<'a> {
     files: BTreeMap<String, String>,
     weakened: Vec<String>,
     lists: Vec<(String, usize)>,
+    /// Atoms that need a correlation that says nothing, see [`Writer::told_apart`].
+    apart: Vec<usize>,
 }
 
 /// Writes the input for one combination of the open alternatives.
@@ -31,7 +37,9 @@ pub fn write(problem: &Problem, assignment: &Assignment, max_solutions: u32) -> 
         files: BTreeMap::new(),
         weakened: Vec::new(),
         lists: Vec::new(),
+        apart: Vec::new(),
     };
+    w.apart = w.told_apart();
     w.say("; written by Ailsa-Desk", "");
     for (i, atom) in problem.atoms.iter().enumerate() {
         let symbol = symbol(&atom.element, atom.valence);
@@ -97,6 +105,29 @@ pub(super) fn unknown_atom(problem: &Problem) -> Option<String> {
     Some(format!("LSD does not know the element {}{valence} ({})", odd.element, odd.label))
 }
 
+/// Why the entries cannot be told without losing structures, or `None` if they can.
+pub(super) fn cannot_tell_apart(problem: &Problem, assignment: &Assignment) -> Option<String> {
+    let w = Writer {
+        problem,
+        hydrogens: &assignment.hydrogens,
+        hybrid: &assignment.hybrid,
+        lines: Vec::new(),
+        files: BTreeMap::new(),
+        weakened: Vec::new(),
+        lists: Vec::new(),
+        apart: Vec::new(),
+    };
+    if assignment.hydrogens.is_empty() {
+        // Nothing is decided: there is no combination of the alternatives, and that is the better thing to say.
+        return None;
+    }
+    let lost = w.told_apart().into_iter().find(|i| w.partner(*i).is_none())?;
+    Some(format!(
+        "LSD cannot tell {} from equal atoms, because no other atom carries a proton",
+        problem.atoms[lost].label
+    ))
+}
+
 /// The longest reach of a link if LSD needs an exception for it. It takes a COSY link of up to four bonds as it stands.
 pub(super) fn beyond(link: &LinkSpec) -> Option<u8> {
     let plain = if link.kind == LinkKind::Cosy { 4 } else { link.kind.usual_reach().1 };
@@ -138,7 +169,8 @@ impl Writer<'_> {
     /// The reach LSD is told for an HMBC link while others have a longer one. A stated range is never exceeded, so the
     /// exceptions stay with the links they are meant for.
     fn stated(&self, link: &LinkSpec) -> Option<(u8, u8)> {
-        let others = self.problem.long_range == 0 && self.problem.links.iter().any(|l| l.used && beyond(l).is_some());
+        let longer = !self.apart.is_empty() || self.problem.links.iter().any(|l| l.used && beyond(l).is_some());
+        let others = self.problem.long_range == 0 && longer;
         (link.kind == LinkKind::Hmbc && others).then(|| link.kind.usual_reach())
     }
 
@@ -152,7 +184,14 @@ impl Writer<'_> {
         let a: Vec<usize> =
             link.a.iter().copied().filter(|i| link.kind != LinkKind::Cosy || self.carries(*i)).collect();
         let b: Vec<usize> = link.b.iter().copied().filter(|i| self.carries(*i)).collect();
-        let reach = link.reach.or_else(|| self.loosened(link)).or_else(|| self.stated(link));
+        let mut reach = link.reach.or_else(|| self.loosened(link)).or_else(|| self.stated(link));
+        if let (LinkKind::Cosy, Some((from, to))) = (link.kind, reach) {
+            // Protons on two atoms are three bonds apart at least, and LSD refuses to hear of two.
+            if to < 3 {
+                return None;
+            }
+            reach = Some((from.max(3), to));
+        }
         let reach = reach.map(|(from, to)| format!(" {from} {to}")).unwrap_or_default();
         let set = |side: &[usize]| match side {
             [one] => (one + 1).to_string(),
@@ -181,12 +220,96 @@ impl Writer<'_> {
         None
     }
 
+    /// More bonds than there can be between a proton and an atom.
+    fn farthest(&self) -> u8 {
+        u8::try_from(self.problem.atoms.len() + 1).unwrap_or(MAX_LENGTH).clamp(4, MAX_LENGTH)
+    }
+
+    /// An atom with a proton, other than this one.
+    fn partner(&self, atom: usize) -> Option<usize> {
+        (0..self.problem.atoms.len()).find(|i| *i != atom && self.carries(*i))
+    }
+
+    /// Equal atoms that an entry tells apart. Two ether oxygens without correlations are the same to LSD, and of the ways to
+    /// exchange them it lists one. If a rule then names one of them, structures are missing: "C1 has O5 as its neighbour"
+    /// gives nothing where "C1 has O4" gives three. An atom with a correlation is no longer taken for another one.
+    /// Carbons are always told apart (`CCLA 0`, the default).
+    fn told_apart(&self) -> Vec<usize> {
+        let atoms = &self.problem.atoms;
+        // What LSD goes by.
+        let kind = |i: usize| {
+            (&atoms[i].element, atoms[i].valence, atoms[i].charge, self.hydrogens.get(i), self.hybrid.get(i))
+        };
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        for i in (0..atoms.len()).filter(|i| atoms[*i].element != "C") {
+            match groups.iter_mut().find(|g| kind(g[0]) == kind(i)) {
+                Some(group) => group.push(i),
+                None => groups.push(vec![i]),
+            }
+        }
+        groups.retain(|g| g.len() > 1);
+        if groups.is_empty() {
+            return Vec::new();
+        }
+        let sides = self.sides();
+        let mut apart = Vec::new();
+        for group in groups {
+            // Atoms that every entry treats alike may stay together.
+            let mut alike: Vec<Vec<usize>> = Vec::new();
+            for i in group {
+                let same = |j: usize| sides.iter().all(|side| side.contains(&i) == side.contains(&j));
+                match alike.iter_mut().find(|a| same(a[0])) {
+                    Some(list) => list.push(i),
+                    None => alike.push(vec![i]),
+                }
+            }
+            // One lot needs no mark: it is what is left.
+            let largest = (0..alike.len()).rev().max_by_key(|k| alike[*k].len());
+            apart.extend(alike.into_iter().enumerate().filter(|(k, _)| Some(*k) != largest).flat_map(|(_, list)| list));
+        }
+        apart.sort_unstable();
+        apart
+    }
+
+    /// The lists of atoms in entries that do not make LSD tell its atoms apart by themselves, as bonds and correlations do.
+    fn sides(&self) -> Vec<Vec<usize>> {
+        let mut sides: Vec<Vec<usize>> = Vec::new();
+        for rule in &self.problem.rules {
+            sides.push(rule.atoms.clone());
+            if let AtomSet::Atoms(of) = &rule.of {
+                sides.push(of.clone());
+            }
+        }
+        // Two of three equal oxygens are equivalent by symmetry: which two, is the question.
+        sides.extend(self.problem.classes().into_iter().map(|(_, atoms)| atoms));
+        let parts = self.problem.fragments.iter().flat_map(|f| &f.atoms);
+        sides.extend(parts.filter_map(|a| a.is).map(|i| vec![i]));
+        // A correlation LSD cannot be told is only looked at afterwards.
+        for link in self.problem.links.iter().filter(|l| l.used && self.link(l).is_none()) {
+            sides.extend([link.a.clone(), link.b.clone()]);
+        }
+        // Numbers in lines written by hand may be atoms.
+        let words = self.problem.extra_lsd.split(|c: char| !c.is_ascii_alphanumeric());
+        sides.extend(words.filter_map(|w| w.parse::<usize>().ok()?.checked_sub(1)).map(|i| vec![i]));
+        sides
+    }
+
     fn links(&mut self) {
         let used: Vec<&LinkSpec> = self.problem.links.iter().filter(|l| l.used).collect();
         let tolerance = u32::from(self.problem.long_range);
         let mut written = 0;
         let mut longest = if tolerance > 0 { self.problem.long_range_reach.max(4) } else { 0 };
         let mut exceptions = 0;
+        for atom in self.apart.clone() {
+            let Some(partner) = self.partner(atom) else { continue };
+            let to = self.farthest();
+            let id = format!("atom:{atom}");
+            self.say(&format!("HMBC {} {} 2 {to}", atom + 1, partner + 1), &id);
+            self.note(&id, "says nothing; LSD would take this atom for another one of its kind");
+            written += 1;
+            exceptions += 1;
+            longest = longest.max(to);
+        }
         // Equivalent protons get a line each, and each line needs an exception of its own.
         let mut most_lines = 1;
         for link in used {
@@ -321,6 +444,15 @@ impl Writer<'_> {
         })
     }
 
+    /// Whether an atom of the problem has what a part of a fragment asks for.
+    fn can_be(&self, part: &FragmentAtom, atom: usize) -> bool {
+        let fits = |wanted: &[u8], has: &[u8]| wanted.is_empty() || has.get(atom).is_some_and(|h| wanted.contains(h));
+        let element = self.problem.atoms.get(atom).map(|a| &a.element);
+        part.element.as_ref().is_none_or(|e| Some(e) == element)
+            && fits(&part.hydrogens, self.hydrogens)
+            && fits(&part.hybrid, self.hybrid)
+    }
+
     /// LSD's symbol for all atoms of an element: `P5` if that is their valence, `None` if they differ in it.
     fn symbol(&self, element: &str) -> Option<String> {
         let mut found = self.problem.atoms.iter().filter(|a| a.element == element).map(|a| a.valence);
@@ -348,13 +480,26 @@ impl Writer<'_> {
             let symbols: Vec<Option<String>> =
                 fragment.atoms.iter().map(|a| a.element.as_ref().and_then(|e| self.symbol(e))).collect();
             let vague = fragment.atoms.iter().zip(&symbols).any(|(a, s)| a.element.is_some() && s.is_none());
-            if orders || single || vague {
+            // Told which atom a part of the fragment is, LSD does not ask any more whether it can be, nor whether another
+            // part is that atom already.
+            let named: Vec<usize> = fragment.atoms.iter().filter_map(|a| a.is).collect();
+            let twice = named.iter().enumerate().any(|(k, i)| named[..k].contains(i));
+            let impossible = twice || fragment.atoms.iter().any(|a| a.is.is_some_and(|i| !self.can_be(a, i)));
+            if impossible && !fragment.required {
+                self.note(&fragment.id, "cannot occur with these atoms");
+                continue;
+            }
+            if orders || single || vague || impossible {
                 self.weakened.push(fragment.id.clone());
                 if !fragment.required || single {
                     self.note(&fragment.id, "a fragment LSD would misunderstand; checked afterwards");
                     continue;
                 }
-                let what = if orders { "bond orders" } else { "some of its elements" };
+                let what = match (orders, vague) {
+                    (true, _) => "bond orders",
+                    (_, true) => "some of its elements",
+                    _ => "that its atoms cannot be these",
+                };
                 self.note(&fragment.id, &format!("LSD is not told {what}; checked afterwards"));
             }
             let name = format!("fragment_{}", clean(&fragment.id));

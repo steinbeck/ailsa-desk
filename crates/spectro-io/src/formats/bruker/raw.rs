@@ -7,6 +7,7 @@ use crate::data::{Axis, Block, Dataset, Domain, Encoding2D, Sampling, Unit};
 use crate::error::{Error, ErrorKind, Result};
 use crate::experiment::Experiment;
 use crate::formats::bruker::params::Params;
+use crate::formats::rotation::{Reverse, reverse};
 
 /// Every row of a two-dimensional file starts at a multiple of this.
 const BLOCK_BYTES: usize = 1024;
@@ -28,6 +29,8 @@ pub struct Plan<'a> {
     series: bool,
     experiment: Experiment,
     remarks: Vec<String>,
+    /// How the vendor's software had to transform the data.
+    reverse: Reverse,
 }
 
 impl<'a> Plan<'a> {
@@ -133,6 +136,7 @@ impl<'a> Plan<'a> {
             series,
             experiment,
             remarks,
+            reverse: Reverse::default(),
         };
         let direct = plan.direct_axis()?;
         if two_dimensional {
@@ -155,6 +159,7 @@ impl<'a> Plan<'a> {
         axis.nucleus = m.direct_nucleus();
         axis.width_hz = Some(width);
         let (procs, _) = parameters(m.source, &join(&m.folder, "pdata/1"), ["procs", "proc"]);
+        self.reverse.direct = procs.is_yes("REVERSE");
         self.reference(&mut axis, carrier, [procs.positive("SF"), m.acqus.positive("BF1")]);
         axis.group_delay = self.group_delay();
         if !self.complex {
@@ -215,6 +220,7 @@ impl<'a> Plan<'a> {
         let mut axis = Axis::new(self.rows, Domain::Time, Unit::Seconds, 0.0, step);
         axis.nucleus = m.indirect_nucleus().or_else(|| proc2s.text("AXNUC").and_then(nucleus));
         axis.width_hz = Some(width);
+        self.reverse.indirect = proc2s.is_yes("REVERSE");
         self.reference(&mut axis, carrier, [proc2s.positive("SF"), m.acqu2s.positive("BF1")]);
         axis.encoding = encoding;
         if m.is_non_uniform() {
@@ -303,7 +309,8 @@ impl<'a> Plan<'a> {
         } else if last_with_signal < self.rows {
             self.drop_empty_rows(last_with_signal, &mut re, &mut im);
         }
-        let block = if self.complex { Block::complex(re, im) } else { Block::real(re) };
+        let mut block = if self.complex { Block::complex(re, im) } else { Block::real(re) };
+        self.remarks.extend(reverse(&mut block, &self.axes, self.reverse).map(str::to_owned));
         let mut data = Dataset::new(self.axes, block, self.experiment);
         data.remarks = self.remarks;
         Ok(data)

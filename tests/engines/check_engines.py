@@ -221,6 +221,7 @@ class Checks:
     def errors(self, base):
         folder = base / "errors"
         folder.mkdir()
+        open_ethanol = ETHANOL.replace("BOND 1 2\n", "")
         wrong = {
             "unknown command": ("MULT 1 C 3 3\nFORM C2H6O\n", ["error 102 - 2 commands read", "Unknown command name: FORM"]),
             "odd valence sum": ("MULT 1 C 3 3\nMULT 2 O 3 0\n", ["error 391 - 2 commands read", "Odd total sum of valences (is 9)."]),
@@ -233,16 +234,38 @@ class Checks:
             "list number 20": (ETHANOL + "LIST L20 1\nEXIT\n", ["error 112 - 7 commands read", "List index 20 is too high."]),
             "forced fragments": (ETHANOL.replace("BOND 1 2", "BOND 1 3"),
                                  ["error 420 - 6 commands read", "Attempting to bind atoms 1 and 3 leads to non-connected solutions."]),
+            # Contradictions: the input is well formed and has no solution. The app relies on these numbers.
+            "two lengths for the same atoms": (open_ethanol + "HMBC 2 1 3 3\nCOSY 2 1\n",
+                ["error 258 - 6 commands read", "Correlation H-2 H-1 [3-3] is already defined with conflicting coupling path lengths."]),
+            "correlation against a bond": (ETHANOL + "HMBC 2 1 3 3\nEXIT\n",
+                ["error 259 - 7 commands read", "Correlation 2 H-1 [3-3] is conflicting with bond 1-2."]),
+            "correlation against two bonds": (ETHANOL + "BOND 2 3\nHMBC 3 1 4 4\nELIM 1 4\n",
+                ["error 290 - 8 commands read", "Correlation 3 H-1 [4-4] is not valid because 1 and 3 are separated by two bonds."]),
+            "too many neighbours": (ETHANOL + "BOND 1 3\n",
+                ["error 283 - 7 commands read",
+                 "Attempting to bind atoms 1 and 3 but 1 has already reached the maximum number of neighbors (is 1)."]),
+            "a rule for more neighbours than there are": (ETHANOL + "LIST L1 2 3\nPROP 1 2 L1\n",
+                ["error 331 - 8 commands read", "The requested number of neighbors (2) in the PROP command of atom 1 and "
+                 "list L1 is not compatible with the exact number of neighbors (1)."]),
+            "a rule for other neighbours": (ETHANOL + "LIST L1 3\nPROP 1 1 L1\n",
+                ["error 340 - 6 commands read", "Cannot bind atoms 1 and 2."]),
+            "one sp2 atom": ("MULT 1 C 2 2\nMULT 2 C 3 3\nMULT 3 C 3 2\n",
+                ["error 390 - 3 commands read", "Odd number of sp2 atoms (is 1)."]),
+            # No contradiction: LSD does not take this range, although protons three bonds apart satisfy it.
+            "COSY from two bonds": (ETHANOL + "COSY 1 2 2 3\n",
+                ["error 242 - 7 commands read", "Minimal coupling path length of a COSY correlation cannot be 2."]),
         }
+        # Found after reading, when the counter is there already.
+        later = ["odd valence sum", "two lengths for the same atoms", "correlation against a bond",
+                 "correlation against two bonds", "one sp2 atom"]
         for name, (text, lines) in wrong.items():
             (folder / "wrong.lsd").write_text(text, encoding="utf-8", newline="\n")
             (folder / "solncounter").unlink(missing_ok=True)
             reply = self.run_lsd(folder, "wrong.lsd")
             self.expect(f"error, {name}: first lines of stdout", reply.stdout.decode("utf-8").splitlines()[:2], lines)
             self.expect(f"error, {name}: returns -1", reply.returncode == ERROR, True)
-            # Errors found while reading leave no counter; the valence check comes later and leaves "0".
             counter = folder / "solncounter"
-            self.expect(f"error, {name}: solncounter", counter.exists() and counter.read_text(), "0\n" if name == "odd valence sum" else False)
+            self.expect(f"error, {name}: solncounter", counter.exists() and counter.read_text(), "0\n" if name in later else False)
             outcome = self.run_outlsd(folder / "wrong.sol")
             self.expect(f"error, {name}: outlsd refuses the file", [outcome.returncode, outcome.stdout.decode().strip()], [1, NOT_A_FILE])
         reply = self.run_lsd(folder, "missing.lsd")
@@ -263,6 +286,32 @@ class Checks:
         self.expect("LIST as the last command without EXIT never ends", hangs, True)
         (folder / "list.lsd").write_text(ETHANOL + "MAXT 1\nLIST L1 1 2\nEXIT\n", newline="\n")
         self.expect("LIST followed by EXIT", self.run_lsd(folder, "list.lsd").returncode, 1)
+
+    # -- traps ------------------------------------------------------------------------------------------------------
+
+    def traps(self, base):
+        """Well-formed inputs whose answer is incomplete or too strict. The app writes its input so that they cannot occur; if LSD changes
+        here, `crates/case-engine/src/lsd/input.rs` can do without."""
+        folder = base / "traps"
+        folder.mkdir()
+        # CH3, CH2, CH2, two ether oxygens, CH3.
+        ether = ("MULT 1 C 3 3\nMULT 2 C 3 2\nMULT 3 C 3 2\nMULT 4 O 3 0\nMULT 5 O 3 0\nMULT 6 C 3 3\nHSQC 1 1\nDUPL 1\n")
+        first, second = "LIST L1 4\nPROP 1 1 L1\n", "LIST L1 5\nPROP 1 1 L1\n"
+        nothing = "HMBC 5 1 2 7\nELIM 1 7\n"
+        (folder / "forbidden").write_text("SSTR S1 C 3 1\nSSTR S2 C (2 3) (0 1 2 3)\nLINK S1 S2\nASGN S1 2\n", newline="\n")
+        cases = {
+            "C1 has O4": (first, 6),
+            "C1 has O5, an equal atom: nothing is found": (second, 0),
+            "C1 has O5, told apart by a correlation that says nothing": (nothing + second, 6),
+            "nothing said": ("", 13),
+            "a forbidden fragment with a CH as atom 2, which is a CH2, forbids its bonds to carbon":
+                ('DEFF F1 "forbidden"\nFEXP "NOT F1"\n', 3),
+        }
+        for name, (text, count) in cases.items():
+            (folder / "trap.lsd").write_text(ether + text + "EXIT\n", newline="\n")
+            closing = self.run_lsd(folder, "trap.lsd").stderr.decode("utf-8")
+            found = 0 if "No solution found." in closing else int(re.search(r"(\d+) solutions? found", closing).group(1))
+            self.expect(f"trap, {name}: solutions", found, count)
 
     # -- limits, stopping, progress ---------------------------------------------------------------------------------
 
@@ -479,6 +528,7 @@ def main():
         checks.skeleton_library(base)
         checks.paths(base)
         checks.errors(base)
+        checks.traps(base)
         checks.output_modes(base)
         checks.limits(base)
         if checks.surge.exists():
