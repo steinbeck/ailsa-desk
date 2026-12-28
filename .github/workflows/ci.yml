@@ -87,6 +87,20 @@ jobs:
           sudo mount -t tmpfs -o size=24m,mode=1777 tmpfs /mnt/small
           echo "AILSA_DESK_SMALL_DISK=/mnt/small" >> "$GITHUB_ENV"
       - run: cargo test --workspace --locked
+        env:
+          AILSA_DESK_KNOWN_OUT: ${{ github.workspace }}/solutions.txt
+      # Every solution for the known structures against every condition, by RDKit instead of our own code.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.name == 'Linux'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/engines/requirements.txt
+      - name: Check the solutions independently
+        if: matrix.name == 'Linux'
+        run: |
+          python -m pip install --quiet --require-hashes --only-binary :all: -r tests/engines/requirements.txt
+          python tests/engines/known/check_known.py tests/engines/known/known.txt solutions.txt
 
   interface:
     name: Interface

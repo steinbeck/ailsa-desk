@@ -5,6 +5,7 @@
 mod input;
 mod output;
 mod run;
+mod split;
 
 pub use crate::engine::{Input, Line};
 pub use input::write;
