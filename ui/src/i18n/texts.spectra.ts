@@ -6,6 +6,8 @@ export const spectraTexts = define({
   "action.panel": { en: "Details: {what}", de: "Einzelheiten: {what}" },
   "action.arrange": { en: "Spectra: {what}", de: "Spektren: {what}" },
   "action.lookAtAll": { en: "Show the whole spectrum", de: "Ganzes Spektrum zeigen" },
+  "action.zoomIn": { en: "Come nearer", de: "Näher heran" },
+  "action.zoomOut": { en: "Step back", de: "Weiter weg" },
   "action.lookBack": { en: "One zoom step back", de: "Eine Zoomstufe zurück" },
   "action.crosshair": { en: "Crosshair: on, mirrored, off", de: "Fadenkreuz: an, gespiegelt, aus" },
   "action.autoPhase": { en: "Phase {what} automatically", de: "{what} automatisch phasieren" },
@@ -275,10 +277,10 @@ export const spectraTexts = define({
   },
   "mass.deviation": { en: "Deviation", de: "Abweichung" },
   "mass.unsaturation": { en: "Rings and double bonds", de: "Ringe und Doppelbindungen" },
-  "mass.found": { en: "{n} formulas fit.", de: "{n} Formeln passen." },
+  "mass.found": { en: "{n} ⟨formula fits|formulas fit⟩.", de: "{n} ⟨Formel passt|Formeln passen⟩." },
   "mass.impossible": {
-    en: "{n} more fit the mass, but no molecule can have them.",
-    de: "{n} weitere passen zur Masse, aber kein Molekül kann sie haben.",
+    en: "{n} ⟨more fits the mass, but no molecule can have it|more fit the mass, but no molecule can have them⟩.",
+    de: "{n} ⟨weitere passt|weitere passen⟩ zur Masse, aber kein Molekül kann sie haben.",
   },
   "mass.incomplete": {
     en: "Too many combinations: the list is not complete. Limit the elements.",

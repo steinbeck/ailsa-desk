@@ -548,35 +548,26 @@ fn put_in(app: &Arc<App>, actor: &Actor, ready: Ready, failed: &[NotOpened]) -> 
                     tx.put(sample);
                 }
             }
-            let mut text = if count == 1 {
-                text!("Opened “{}”: 1 spectrum", "„{}“ geöffnet: 1 Spektrum"; name)
-            } else {
-                text!("Opened “{}”: {} spectra", "„{}“ geöffnet: {} Spektren"; name, count)
-            };
+            let mut text = text!(
+                "Opened “{}”: {} ⟨spectrum|spectra⟩", "„{}“ geöffnet: {} ⟨Spektrum|Spektren⟩"; name, count
+            );
             // One case has one assignment. Further records of the file are other compounds.
             if let Some(record) = records.first() {
                 let taken = crate::output::nmredata::take_in(tx, record)?;
                 let what = crate::output::nmredata::summary(&taken);
                 created.extend(taken.created);
-                let spectra = match count {
-                    0 => text!("no spectra", "keine Spektren"),
-                    1 => text!("1 spectrum", "1 Spektrum"),
-                    n => text!("{} spectra", "{} Spektren"; n),
-                };
+                let spectra = text!("{} ⟨spectrum|spectra⟩", "{} ⟨Spektrum|Spektren⟩"; count);
                 text = Text::new(
                     format!("Opened “{name}”: {}, {}", what.en, spectra.en),
                     format!("„{name}“ geöffnet: {}, {}", what.de, spectra.de),
                 );
             }
             // Their names stand in the report. Here they would stay in a copy that is passed on without names.
-            let others = match failed.len() {
-                0 => None,
-                1 => Some(text!("1 other file could not be opened", "1 weitere Datei ließ sich nicht öffnen")),
-                n => {
-                    Some(text!("{} other files could not be opened", "{} weitere Dateien ließen sich nicht öffnen"; n))
-                }
-            };
-            if let Some(others) = others {
+            if !failed.is_empty() {
+                let others = text!(
+                    "{} ⟨other file|other files⟩ could not be opened",
+                    "{} ⟨weitere Datei ließ|weitere Dateien ließen⟩ sich nicht öffnen"; failed.len()
+                );
                 text.en.push_str(&format!("; {}", others.en));
                 text.de.push_str(&format!("; {}", others.de));
             }

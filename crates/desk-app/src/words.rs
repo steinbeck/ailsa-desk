@@ -49,19 +49,20 @@ const WORDS: &[(Weight, &str, &str)] = &[
     (S, "The file ends within the record: lists at its end may be incomplete.", "Die Datei endet mitten im Datensatz: Listen an ihrem Ende können unvollständig sein."),
     (S, "the file contains nothing but zeros", "die Datei enthält nur Nullen"),
     (S, "{} of {} check values in the file do not match the data: the file was altered or damaged, and intensities may be wrong", "{} von {} Prüfwerten in der Datei passen nicht zu den Daten: Sie wurde verändert oder beschädigt, und Intensitäten können falsch sein"),
-    (S, "{} of {} table lines do not begin where they should: lines are missing or were altered, and positions may be shifted", "{} von {} Tabellenzeilen beginnen an der falschen Stelle: Zeilen fehlen oder wurden verändert, und Lagen können verschoben sein"),
+    (S, "{} of {} table lines not beginning where they should: lines are missing or were altered, and positions may be shifted", "{} von {} Tabellenzeilen beginnen nicht, wo sie sollten: Zeilen fehlen oder wurden verändert, und Lagen können verschoben sein"),
     (S, "{} points are marked as missing and were set to zero", "{} Punkte sind als fehlend gekennzeichnet und wurden auf null gesetzt"),
-    (S, "{} characters or numbers in the data table are not readable and were skipped", "{} Zeichen oder Zahlen der Datentabelle sind nicht lesbar und wurden übergangen"),
-    (S, "{} values in the file are not numbers and were set to zero", "{} Werte in der Datei sind keine Zahlen und wurden auf null gesetzt"),
-    (S, "{} lines of the data table do not consist of complete groups of numbers", "{} Zeilen der Datentabelle bestehen nicht aus vollständigen Zahlengruppen"),
-    (S, "{} rows have fewer or more points than stated; they were filled up with zeros or cut", "{} Zeilen haben weniger oder mehr Punkte als angegeben; sie wurden mit Nullen aufgefüllt oder gekürzt"),
+    (S, "{} point is marked as missing and was set to zero", "{} Punkt ist als fehlend gekennzeichnet und wurde auf null gesetzt"),
+    (S, "characters or numbers in the data table not readable and skipped: {}", "nicht lesbare und übergangene Zeichen oder Zahlen der Datentabelle: {}"),
+    (S, "{} values in the file are not numbers and were set to zero", "Werte in der Datei, die keine Zahlen sind und auf null gesetzt wurden: {}"),
+    (S, "lines of the data table without complete groups of numbers: {}", "Zeilen der Datentabelle ohne vollständige Zahlengruppen: {}"),
+    (S, "rows with fewer or more points than stated, filled up with zeros or cut: {}", "Zeilen mit weniger oder mehr Punkten als angegeben, mit Nullen aufgefüllt oder gekürzt: {}"),
     (S, "the data table holds {} points, {} are stated; the rest was left out", "die Datentabelle enthält {} Punkte, angegeben sind {}; der Rest wurde weggelassen"),
     (S, "the data table holds {} points, {} are stated", "die Datentabelle enthält {} Punkte, angegeben sind {}"),
     (S, "real and imaginary part have different lengths; the first {} points were used", "Real- und Imaginärteil sind verschieden lang; benutzt wurden die ersten {} Punkte"),
     (S, "Some points are not numbers and were left out.", "Einige Punkte sind keine Zahlen und wurden weggelassen."),
     (S, "Some recorded values are not numbers; they count as zero.", "Einige aufgenommene Werte sind keine Zahlen; sie zählen als null."),
-    (S, "{} spectra cannot be read and are missing in the sum.", "{} Spektren lassen sich nicht lesen und fehlen in der Summe."),
-    (S, "{} spectra carry no time and are missing.", "{} Spektren tragen keine Zeit und fehlen."),
+    (S, "Missing in the sum because they cannot be read: {} of the spectra.", "In der Summe fehlen, weil sie sich nicht lesen lassen: {} der Spektren."),
+    (S, "Left out because they carry no time: {} of the spectra.", "Weggelassen, weil sie keine Zeit tragen: {} der Spektren."),
     // An axis that may be wrong.
     (S, "the file says that the indirect axis has to be turned round (REVERSE= yes), which is not possible with raw data of this kind; after an own transform it is mirrored", "laut Datei muss die indirekte Achse umgekehrt werden (REVERSE= yes), was mit Rohdaten dieser Art nicht geht; nach einer eigenen Transformation ist sie gespiegelt"),
     (S, "the indirect axis may be mirrored: the file states an unusual sense of rotation", "die indirekte Achse ist vielleicht gespiegelt: Die Datei nennt einen ungewöhnlichen Drehsinn"),
@@ -566,6 +567,10 @@ mod tests {
 
     /// Pieces of sentences that are put together from several literals, and literals that are no sentences.
     const NO_SENTENCES: &[&str] = &[
+        // One and many, put together by the reader.
+        "point is marked as missing and was",
+        "points are marked as missing and were",
+        "{} {} set to zero",
         // Looked for in pulse programs and parameters.
         "double inept transfer",
         "zero and double quantum coherence",

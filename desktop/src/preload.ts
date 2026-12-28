@@ -1,5 +1,5 @@
 /** The only door between page and shell. */
-import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import type { MenuModel, Shell } from "../../ui/src/core/transport.ts";
 
 const listen = <T>(channel: string, listener: (value: T) => void) => {
@@ -28,6 +28,7 @@ const shell: Shell = {
   setMenu: (menu: MenuModel) => ipcRenderer.send("set-menu", menu),
   openExternal: url => ipcRenderer.send("open-external", url),
   setAppearance: mode => ipcRenderer.send("appearance", mode),
+  zoom: () => webFrame.getZoomFactor(),
   updates: {
     onState: listener => {
       listen("update", listener);

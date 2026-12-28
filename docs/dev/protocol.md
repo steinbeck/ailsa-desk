@@ -86,6 +86,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `withdraw` | `step` | takes back one earlier step; refused with the reason if later steps built on it |
 | `journal` | `after`, `limit` (5000), both optional | list of `Step` |
 | `journal.about` | `ids` | numbers of the steps that changed these entities or something that points to them |
+| `journal.entry` | `step` | `Entry` with its command and every change, or null |
 | `journal.state` | `after`: number of a step, 0 for the beginning | all entities as they were after this step |
 | `job.cancel` | `job` | |
 
@@ -177,6 +178,8 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 | `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason. After a limit (`limit`) it needs a higher one |
 | `ai.going` | | runs that are going on, with state and use, for a window that was just opened |
 | `ai.transcript` | `run`, `after`: number of a line | what was said since; `after_step` is the last step of the record at that moment |
+| `ai.call` | `run`; `call`: name of a call from the events or the transcript, or `step`: number of a step | `Called`: what the AI asked for and what it was told, word by word; null if there is none |
+| `ai.instructions` | `run`, or `role`: `solver` (usual) or `reviewer`; `language` | `Instructions`: those a run was given, or those a new one would get, with the version that the run records |
 | `ai.pause`, `ai.go_on` | | holds the next step, lets it happen |
 | `ai.take_over` | | the person goes on by hand |
 | `ai.hand_back` | `note`, optional | the AI goes on and is told what changed |

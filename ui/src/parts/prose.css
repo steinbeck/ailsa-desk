@@ -12,6 +12,9 @@
   margin: 0;
   padding-inline-start: 16px;
 }
+.prose > .inner {
+  margin-inline-start: 16px;
+}
 .prose > ul {
   list-style: disc;
 }

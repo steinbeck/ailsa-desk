@@ -48,6 +48,7 @@
   grid-template-columns: 1fr 1fr;
 }
 .plot-frame {
+  container: plot / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -91,6 +92,36 @@
   align-items: center;
   gap: 4px;
   margin-inline-start: auto;
+}
+/* In a narrow plot the slider gets shorter, then explanations give way; the buttons stay. */
+.plot-head > *,
+.plot-level > * {
+  flex: none;
+}
+.plot-head > .plot-level {
+  flex: 0 1 auto;
+}
+.plot-head > .soft,
+.plot-level > .soft {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* So much more than the rest that nothing else loses even a pixel before this is gone. */
+.plot-head > .soft {
+  flex-shrink: 1000000;
+}
+/* As a width and not as a basis, or the group would be too small for it and the words beside it would pay. */
+.plot-level .slider {
+  flex: 0 1000 auto;
+  width: 130px;
+}
+@container plot (max-width: 600px) {
+  .plot-level .slider {
+    flex: none;
+    width: 50px;
+  }
 }
 .plot {
   display: grid;
@@ -198,6 +229,21 @@
 .zoom-box {
   fill: color-mix(in oklab, var(--sea) 12%, transparent);
   stroke: var(--sea);
+}
+/* Where the AI looks. Long dashes: the short ones belong to what is held back. */
+.gaze-frame {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 1.4;
+  stroke-dasharray: 9 4;
+}
+.gaze-plate {
+  fill: var(--mark);
+}
+.gaze text {
+  fill: var(--chart);
+  font-size: 10.5px;
+  font-weight: 700;
 }
 .atom-lines path {
   stroke: var(--ink-soft);

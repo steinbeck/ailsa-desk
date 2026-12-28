@@ -1,5 +1,5 @@
 /** The spectra on the stage: one or several, linked by crosshair and selection. */
-import { type KeyboardEvent, useEffect } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 import {
   Slider,
   SliderThumb,
@@ -202,6 +202,12 @@ function Plot({
   const unread = spectrum.non_uniform && spectrum.versions[spectrum.shown]?.raw === true;
   const two = data?.matrix != null;
   const now = level ?? (data && two ? usualLevel(data) : 1);
+  const spoken = useRef<HTMLDivElement>(null);
+  // The slider moves on a logarithmic scale; read out it would be a number that stands nowhere.
+  useEffect(() => {
+    const words = two ? t("spectra.level", { n: Math.round(now) }) : `× ${now < 10 ? now.toFixed(1) : Math.round(now)}`;
+    spoken.current?.querySelector("input")?.setAttribute("aria-valuetext", words);
+  });
   return (
     <section
       className="plot-frame"
@@ -222,10 +228,15 @@ function Plot({
             onChange={part => void attempt(run("spectrum.show_version", { spectrum: spectrum.id, part }))}
           />
         ) : null}
-        {spectrum.edited ? <span className="small soft">{t("spectra.edited")}</span> : null}
+        {spectrum.edited ? (
+          <span className="small soft" title={t("spectra.edited")}>
+            {t("spectra.edited")}
+          </span>
+        ) : null}
         <span className="plot-level">
           {two ? <span className="small soft">{t("spectra.level", { n: Math.round(now) })}</span> : null}
           <Slider
+            ref={spoken}
             aria-label={two ? t("spectra.levelName") : t("spectra.gain")}
             className="slider"
             minValue={two ? Math.log(3) : Math.log(0.2)}

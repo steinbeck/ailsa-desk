@@ -233,6 +233,14 @@ const work: Action[] = [
     act: () => openDialog("ai"),
   },
   {
+    id: "ai.instructions",
+    group: "case",
+    name: () => tr("ai.instructionsOpen"),
+    also: ["prompt", "strategy", "Strategie", "Prompt", "AI", "KI"],
+    can: () => true,
+    act: () => openDialog("instructions"),
+  },
+  {
     id: "formula.enter",
     group: "case",
     name: () => tr("action.formula"),
@@ -377,7 +385,6 @@ const help: Action[] = [
     name: () => tr("help.here"),
     keys: "F1 ?",
     also: ["manual", "Handbuch", "documentation", "Anleitung"],
-    can: () => useStage.getState().dialog === null || useStage.getState().dialog === "search",
     act: () => openHelp(),
   },
   {

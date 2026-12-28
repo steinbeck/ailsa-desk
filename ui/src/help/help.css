@@ -1,7 +1,8 @@
 /* Beside the work, above the right column; the stage stays free as far as the window allows. */
 .help {
   position: fixed;
-  z-index: 10;
+  /* Above an open window. */
+  z-index: 25;
   inset-block: 0;
   inset-inline-end: 0;
   display: flex;

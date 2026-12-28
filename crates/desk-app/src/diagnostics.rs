@@ -129,6 +129,39 @@ pub fn without_names(text: &str, state: &State) -> String {
     names.into_iter().fold(text.to_owned(), |text, name| text.replace(name, "…"))
 }
 
+/// Names of files and folders in the paths of a request, the longest first. A refusal repeats them without the path around
+/// them, and then they look like any other word.
+pub fn places_in(params: &serde_json::Value) -> Vec<String> {
+    fn collect(value: &serde_json::Value, names: &mut Vec<String>) {
+        match value {
+            serde_json::Value::String(s) if is_path(s) => {
+                for name in s.rsplit(['/', '\\']).filter(|n| !n.is_empty()).take(2) {
+                    names.push(name.to_owned());
+                    names.extend(name.rsplit_once('.').map(|(stem, _)| stem.to_owned()));
+                }
+            }
+            serde_json::Value::Array(list) => list.iter().for_each(|v| collect(v, names)),
+            serde_json::Value::Object(map) => map.values().for_each(|v| collect(v, names)),
+            _ => {}
+        }
+    }
+    let mut names = Vec::new();
+    collect(params, &mut names);
+    names.retain(|n| n.chars().count() > 2);
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    names
+}
+
+/// Long words of letters and figures, or what follows the word that announces a key.
+fn is_key(word: &str, before: Option<&str>) -> bool {
+    let word = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+    let mixed = word.contains(|c: char| c.is_ascii_digit()) && word.contains(|c: char| c.is_ascii_alphabetic());
+    let one = word.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+    word.starts_with("sk-")
+        || (one && mixed && word.len() >= 24)
+        || (word.len() > 7 && before.is_some_and(|b| b.trim_end_matches(':').eq_ignore_ascii_case("bearer")))
+}
+
 /// Takes out everything that may name a person, a sample or a place: quoted words, paths, file names, the user.
 pub fn clean(text: &str) -> String {
     clean_of(text, &own_names())
@@ -164,6 +197,9 @@ fn clean_of(text: &str, names: &[String]) -> String {
     let mut lines = Vec::new();
     for line in out.lines() {
         let words: Vec<&str> = line.split(' ').collect();
+        let before = |i: usize| i.checked_sub(1).and_then(|i| words.get(i)).copied();
+        let words: Vec<&str> =
+            words.iter().enumerate().map(|(i, w)| if is_key(w, before(i)) { "[key]" } else { *w }).collect();
         // Folder names may contain spaces: everything from the first to the last piece of a path goes.
         let first = words.iter().position(|w| is_path(w) || is_file_name(w));
         let last = words.iter().rposition(|w| is_path(w) || is_file_name(w));
@@ -174,7 +210,7 @@ fn clean_of(text: &str, names: &[String]) -> String {
                 kept.extend(&words[last + 1..]);
                 kept.join(" ")
             }
-            _ => line.to_owned(),
+            _ => words.join(" "),
         });
     }
     let mut out = lines.join("\n");
@@ -298,6 +334,26 @@ mod tests {
         }
         assert_eq!(clean_of("Error 116 in line 12, e.g. 3.5 ppm.", &names), "Error 116 in line 12, e.g. 3.5 ppm.");
         assert_eq!(clean_of("No such file: /a b/c d/e (os error 2)", &names), "No such file: [path] (os error 2)");
+    }
+
+    #[test]
+    fn names_in_the_paths_of_a_request_are_known() {
+        let params = serde_json::json!({ "command": { "args": { "paths": ["/data/Anna/my Brucine", r"C:\x\Emetine.zip"] } },
+            "why": "no path", "n": 3 });
+        assert_eq!(places_in(&params), ["Emetine.zip", "my Brucine", "Emetine", "Anna"]);
+    }
+
+    #[test]
+    fn keys_are_left_out() {
+        // Put together here, so that no text in this file looks like a key.
+        let (long, short) = ("a1B2c3".repeat(6), "abcd".repeat(3));
+        for text in [format!("401: sk-{}-{short}", "ant"), format!("key {long} refused"), format!("Bearer {short}")] {
+            let cleaned = clean_of(&text, &[]);
+            assert!(cleaned.contains("[key]") && !cleaned.contains(&short) && !cleaned.contains(&long), "{cleaned}");
+        }
+        for text in ["C14H18O2 cannot be read", "The bearer of this", "LSD 3.5.3, error 116"] {
+            assert_eq!(clean_of(text, &[]), text);
+        }
     }
 
     #[test]

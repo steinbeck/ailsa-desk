@@ -419,12 +419,16 @@ impl<'a> Reader<'a> {
             ));
         }
         if missing > 0 {
-            self.remarks.push(format!("{missing} points are marked as missing and were set to zero"));
+            let what = if missing == 1 {
+                "point is marked as missing and was"
+            } else {
+                "points are marked as missing and were"
+            };
+            self.remarks.push(format!("{missing} {what} set to zero"));
         }
         if unreadable > 0 {
-            self.remarks.push(format!(
-                "{unreadable} characters or numbers in the data table are not readable and were skipped"
-            ));
+            self.remarks
+                .push(format!("characters or numbers in the data table not readable and skipped: {unreadable}"));
         }
     }
 
@@ -579,7 +583,7 @@ impl<'a> Reader<'a> {
         let off = if even { 0 } else { off(&grid) };
         if off > 0 {
             self.remarks.push(format!(
-                "{off} of {} table lines do not begin where they should: lines are missing or were altered, and positions may be shifted",
+                "{off} of {} table lines not beginning where they should: lines are missing or were altered, and positions may be shifted",
                 lines.len()
             ));
         }
@@ -684,8 +688,7 @@ impl<'a> Reader<'a> {
             return Err(Error::new(ErrorKind::Truncated, self.path, "the data table is empty"));
         }
         if incomplete > 0 {
-            self.remarks
-                .push(format!("{incomplete} lines of the data table do not consist of complete groups of numbers"));
+            self.remarks.push(format!("lines of the data table without complete groups of numbers: {incomplete}"));
         }
         if let Some(stated) = block.number("NPOINTS").and_then(whole).filter(|n| *n != points.len()) {
             self.remarks.push(format!("the data table holds {} points, {stated} are stated", points.len()));
@@ -836,9 +839,8 @@ impl<'a> Reader<'a> {
         }
         self.judge(checks, failed, missing, unreadable);
         if uneven > 0 {
-            self.remarks.push(format!(
-                "{uneven} rows have fewer or more points than stated; they were filled up with zeros or cut"
-            ));
+            self.remarks
+                .push(format!("rows with fewer or more points than stated, filled up with zeros or cut: {uneven}"));
         }
         let columns = columns.unwrap_or(0);
         let rows = re.len().checked_div(columns).unwrap_or(0);

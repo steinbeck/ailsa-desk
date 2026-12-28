@@ -4,7 +4,7 @@ import { Label, ProgressBar } from "react-aria-components";
 import { shell } from "../core/transport";
 import type { LookupStage } from "../generated/LookupStage";
 import type { LookupStatus } from "../generated/LookupStatus";
-import { language, said, useT } from "../i18n";
+import { count, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { bytes } from "./sizes";
 import { download, pause, remove, takeFile, useLookup } from "./state";
@@ -28,8 +28,8 @@ export function GetDatabase({ status }: { status: LookupStatus }) {
       <h3>{t(stage.is === "working" ? "lookup.coming" : "lookup.absent")}</h3>
       <p>
         {t("lookup.absentText", {
-          coconut: COCONUT.toLocaleString(language()),
-          measured: MEASURED.toLocaleString(language()),
+          coconut: COCONUT,
+          measured: MEASURED,
         })}
       </p>
       {stage.is === "working" ? (
@@ -95,7 +95,7 @@ function Progress({ stage }: { stage: Working }) {
   const t = useT();
   const { work, done, total, speed } = stage;
   // The list of shifts is counted in shifts, everything else in bytes.
-  const amount = (n: number) => (work === "preparing" ? n.toLocaleString(language()) : bytes(n));
+  const amount = (n: number) => (work === "preparing" ? count(n) : bytes(n));
   const parts = [t("lookup.progress", { done: amount(done), total: amount(total) })];
   if (work === "downloading" && speed) {
     parts.push(t("lookup.speed", { speed: bytes(speed) }));

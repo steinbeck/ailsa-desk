@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { I18nProvider, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { GuideOrAi } from "./ai/AiBar";
+import { InstructionsWindow } from "./ai/Instructions";
 import { AiStartWindow } from "./ai/StartWindow";
 import { AboutWindow } from "./around/About";
 import { ActionSearch } from "./around/ActionSearch";
@@ -102,6 +103,7 @@ export function App() {
       <JournalWindow />
       <ConditionsWindow />
       <AiStartWindow />
+      <InstructionsWindow />
     </I18nProvider>
   );
 }

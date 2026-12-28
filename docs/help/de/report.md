@@ -1,7 +1,7 @@
 ---
 title: Der Bericht und was sich sichern lässt
 order: 10
-places: report
+places: report, journal
 words: PDF, drucken, exportieren, Supporting Information, SI, ACS, RSC, Wiley, J. Nat. Prod., CSV, SDF, SMILES, NMReDATA, Word, weitergeben, anonymisieren
 ---
 Der Bericht zeigt den Fall, wie er jetzt ist: die Struktur, worauf sie sich stützt, was offen ist, was dagegen spricht und wie sie gefunden wurde. Solange Du keinen Schluss gezogen hast, steht das dort, und zu sehen ist der erste Kandidat oder die Struktur, die in der geöffneten Datei stand. Beides ist kein Ergebnis.

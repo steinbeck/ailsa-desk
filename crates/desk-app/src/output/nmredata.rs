@@ -159,16 +159,12 @@ impl Missing {
                 "Die Listen zu {} fehlen darin, weil die Frequenz des Spektrometers nicht bekannt ist."; names
             ));
         }
-        match self.held {
-            0 => {}
-            1 => parts.push(text!(
-                "One correlation that is held back or rejected is not in it.",
-                "Eine zurückgehaltene oder verworfene Korrelation fehlt darin."
-            )),
-            n => parts.push(text!(
-                "{} correlations that are held back or rejected are not in it.",
-                "{} zurückgehaltene oder verworfene Korrelationen fehlen darin."; n
-            )),
+        if self.held > 0 {
+            parts.push(text!(
+                "{} ⟨correlation that is held back or rejected is|correlations that are held back or rejected are⟩ not in it.",
+                "{} ⟨zurückgehaltene oder verworfene Korrelation fehlt|zurückgehaltene oder verworfene Korrelationen fehlen⟩ darin.";
+                self.held
+            ));
         }
         if self.about {
             parts.push(text!(
@@ -546,7 +542,10 @@ fn formula_of(heavy: &[HeavyAtom]) -> String {
 
 /// What the import says about a record: what was created, not what the file names.
 pub fn summary(taken: &Taken) -> Text {
-    text!("{} atoms and {} correlations", "{} Atome und {} Korrelationen"; taken.atoms, taken.links)
+    text!(
+        "{} ⟨atom|atoms⟩ and {} ⟨correlation|correlations⟩", "{} ⟨Atom|Atome⟩ und {} ⟨Korrelation|Korrelationen⟩";
+        taken.atoms, taken.links
+    )
 }
 
 /// What stands in the file and is not in the project, and what the reader had to guess.
@@ -566,28 +565,25 @@ pub fn remarks(records: &[Record]) -> Vec<Remark> {
         lists.map(|s| s.signals.len()).sum::<usize>()
     };
     let assigned = record.correlations().iter().filter(|c| link_of(c.kind).is_some()).count();
-    match listed(true).saturating_sub(assigned) {
-        0 => {}
-        1 => out.push(serious(text!(
-            "One cross-peak in the file is not assigned to atoms and was left out.",
-            "Ein Kreuzsignal der Datei ist keinen Atomen zugeordnet und wurde weggelassen."
-        ))),
-        n => out.push(serious(text!(
-            "{} cross-peaks in the file are not assigned to atoms and were left out.",
-            "{} Kreuzsignale der Datei sind keinen Atomen zugeordnet und wurden weggelassen."; n
-        ))),
+    let left_out = listed(true).saturating_sub(assigned);
+    if left_out > 0 {
+        out.push(serious(text!(
+            "{} ⟨cross-peak in the file is not assigned to atoms and was|cross-peaks in the file are not assigned to atoms and were⟩ left out.",
+            "{} ⟨Kreuzsignal der Datei ist keinen Atomen zugeordnet und wurde|Kreuzsignale der Datei sind keinen Atomen zugeordnet und wurden⟩ weggelassen.";
+            left_out
+        )));
     }
     if listed(false) > 0 {
         out.push(plain(text!(
-            "{} cross-peaks of experiments the search does not use, such as NOESY, were left out.",
-            "{} Kreuzsignale von Experimenten, die die Suche nicht nutzt, etwa NOESY, wurden weggelassen."; listed(false)
+            "{} ⟨cross-peak of an experiment the search does not use, such as NOESY, was|cross-peaks of experiments the search does not use, such as NOESY, were⟩ left out.",
+            "{} ⟨Kreuzsignal eines Experiments, das die Suche nicht nutzt, etwa NOESY, wurde|Kreuzsignale von Experimenten, die die Suche nicht nutzt, etwa NOESY, wurden⟩ weggelassen."; listed(false)
         )));
     }
     let own = record.correlations().iter().filter(|c| is_own(c) && link_of(c.kind).is_some()).count();
     if own > 0 {
         out.push(plain(text!(
-            "{} correlations lead from an atom to itself; they say nothing about the structure and were left out.",
-            "{} Korrelationen führen von einem Atom zu sich selbst; sie sagen nichts über die Struktur und wurden weggelassen.";
+            "{} ⟨correlation leads from an atom to itself; it says nothing about the structure and was|correlations lead from an atom to itself; they say nothing about the structure and were⟩ left out.",
+            "{} ⟨Korrelation führt von einem Atom zu sich selbst; sie sagt nichts über die Struktur und wurde|Korrelationen führen von einem Atom zu sich selbst; sie sagen nichts über die Struktur und wurden⟩ weggelassen.";
             own
         )));
     }

@@ -259,7 +259,7 @@ fn a_correlation_removed_from_a_record_stays_away() {
     s.run(Command::LinksSet { links: vec![used[0].clone()], status, a: None, b: None, reach: None }).unwrap();
     let (left, note) = peaks();
     assert_eq!(left, all - 1);
-    assert!(note.unwrap().de.contains("Eine zurückgehaltene oder verworfene Korrelation"));
+    assert!(note.unwrap().de.contains("1 zurückgehaltene oder verworfene Korrelation fehlt"));
 }
 
 /// The assignment belongs to a structure. Without a decision for one there is nothing a record could say.

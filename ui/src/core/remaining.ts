@@ -30,7 +30,7 @@ export function remaining(state: LiveState | null): Remaining {
     case "time_limit":
       return n > 0
         ? { key: "remains.time", values: { n, s }, tone: "attention" }
-        : { key: "remains.timeNone", values: { s }, tone: "attention" };
+        : { key: "remains.timeNone", values: { s }, tone: "attention", more: "remains.timeNoneText" };
     // Incomplete stays incomplete, whatever number is left after the check.
     case "solution_limit":
       return n > 0

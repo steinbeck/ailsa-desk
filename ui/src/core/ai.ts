@@ -1,5 +1,6 @@
 /** The AI run that is going on or was the last one: what it says, what it is doing, what it wants to know. */
 import { create } from "zustand";
+import { isLook, isQuestion, type Look } from "../ai/looks";
 import type { AiRun } from "../generated/AiRun";
 import type { Limits } from "../generated/Limits";
 import type { PlanUse } from "../generated/PlanUse";
@@ -8,12 +9,10 @@ import type { Said as Line } from "../generated/Said";
 import type { Usage } from "../generated/Usage";
 import type { Wish } from "../generated/Wish";
 import { said as inWords, language, tr } from "../i18n";
-import { show } from "../spectrum/views";
 import { onEvent, request } from "./client";
+import { catchUp, goAhead, looksAway, turnTo, wait } from "./gaze";
 import { attempt } from "./notice";
 import { allOf, useProject } from "./project";
-import { pickMany } from "./selection";
-import { goTo } from "./stage";
 
 export interface Said {
   key: string;
@@ -23,12 +22,14 @@ export interface Said {
   after: number;
   /** Still being written: the part of the answer it belongs to. The core counts anew whenever a run goes on. */
   open?: number;
+  /** Not words, but something it looked at or could not change; the text is empty then. */
+  look?: Look;
 }
 
 interface AiState {
   said: readonly Said[];
-  /** What it is doing at this moment, as the name of a tool; none while it thinks or writes. */
-  tool: string | null;
+  /** What it is doing at this moment; none while it thinks or writes. */
+  tool: Look | null;
   /** Its latest considerations, if the service tells them. */
   thought: string;
   /** How much of a subscription is used, for each window of time the service names. */
@@ -68,35 +69,20 @@ export function wishWords(wish: Wish): string {
   return [`${changes.join("; ")}${more}.`, wish.why].filter(Boolean).join(" ");
 }
 
-/** Turns the window to where the AI is looking. */
-function turnTo(tool: string, input: unknown): void {
-  if (!useAi.getState().follow || useProject.getState().past !== null) return;
-  const wish = (typeof input === "object" && input ? input : {}) as {
-    spectrum?: unknown;
-    region?: unknown;
-    links?: unknown;
-  };
-  const name = tool.replace(/\W/g, "_");
-  if (typeof wish.spectrum === "string") {
-    goTo("spectra");
-    show(wish.spectrum, false);
-  } else if (name === "links_look" || name === "links_set") {
-    goTo("links");
-    if (Array.isArray(wish.links)) pickMany(wish.links.filter((l): l is string => typeof l === "string"));
-  } else if (name === "what_if" || name === "why_nothing" || name === "stability_look") goTo("doubts");
-  else if (
-    name === "candidate_look" ||
-    name === "result_look" ||
-    name === "hypothesis" ||
-    name === "compare_look" ||
-    name === "common_look"
-  )
-    goTo("compare");
+/** Whether the window goes where the AI looks. Whoever begins to follow is taken there at once. */
+export function follow(on: boolean): void {
+  useAi.setState({ follow: on });
+  if (on) catchUp();
 }
 
-export const follow = (on: boolean) => useAi.setState({ follow: on });
+/** Changes under way, by the name of the call: one that is refused leaves no step and would otherwise go unseen. */
+const pending = new Map<string, Look>();
 
-function hear(news: RunEvent): void {
+function addLook(look: Look): void {
+  useAi.setState(s => ({ said: [...s.said, { key: newKey(), by: "ai", text: "", after: lastStep(), look }] }));
+}
+
+function hear(run: string, news: RunEvent): void {
   switch (news.is) {
     case "text": {
       useAi.setState(s => {
@@ -119,18 +105,26 @@ function hear(news: RunEvent): void {
     case "withdrawn":
       useAi.setState(s => ({ said: s.said.filter(x => x.open !== news.part) }));
       break;
-    case "call":
-      turnTo(news.tool, news.input);
+    case "call": {
+      turnTo(news.tool, news.input, useAi.getState().follow);
+      const look = { run, call: news.call, tool: news.tool, input: news.input };
       useAi.setState(s => ({
-        tool: news.tool,
+        tool: look,
         thought: "",
         retrying: false,
         said: closed(s.said),
       }));
+      if (isLook(news.tool)) addLook(look);
+      else if (!isQuestion(news.tool)) pending.set(news.call, look);
       break;
-    case "call_ended":
+    }
+    case "call_ended": {
       useAi.setState({ tool: null });
+      const change = pending.get(news.call);
+      pending.delete(news.call);
+      if (change && news.is_error) addLook({ ...change, refused: true });
       break;
+    }
     case "delivered":
       break;
     case "usage":
@@ -148,6 +142,9 @@ function hear(news: RunEvent): void {
       useAi.setState({ retrying: true });
       break;
     case "state":
+      if (news.state.state === "running") goAhead(useAi.getState().follow);
+      else if (LIVE.includes(news.state.state)) wait(news.state.state === "taken_over");
+      else looksAway();
       if (news.state.state !== "running") {
         useAi.setState(s => ({
           tool: null,
@@ -164,9 +161,10 @@ function hear(news: RunEvent): void {
 }
 
 onEvent(event => {
-  if (event.event === "ai") hear(event.news);
+  if (event.event === "ai") hear(event.run, event.news);
   if (event.event === "project_changed") {
     useAi.setState(s => ({ ...nothing, follow: s.follow }));
+    looksAway();
     void recall();
   }
 });
@@ -189,6 +187,23 @@ function spokenIn(line: Line, wished: boolean): Pick<Said, "by" | "text"> | null
   return null;
 }
 
+/** What was looked at, and changes that were refused, by the number of the line that tells of it. */
+export function looksIn(run: string, lines: readonly Line[]): ReadonlyMap<number, Look> {
+  const looks = new Map<number, Look>();
+  const changes = new Map<string, Look>();
+  for (const line of lines) {
+    if (line.line === "call") {
+      const look = { run, call: line.call, tool: line.tool, input: line.input };
+      if (isLook(line.tool)) looks.set(line.n, look);
+      else if (!isQuestion(line.tool)) changes.set(line.call, look);
+    } else if (line.line === "result" && line.is_error) {
+      const change = changes.get(line.call);
+      if (change) looks.set(line.n, { ...change, refused: true });
+    }
+  }
+  return looks;
+}
+
 /** Words of earlier runs, after a project was opened. */
 async function recall(): Promise<void> {
   // The entities arrive with the snapshot; a project without runs has nothing to recall.
@@ -200,9 +215,11 @@ async function recall(): Promise<void> {
     for (const entity of s.entities.values()) {
       if (entity.type !== "ai_run") continue;
       const lines = await request<Line[]>("ai.transcript", { run: entity.id }).catch(() => []);
+      const looks = looksIn(entity.id, lines);
       let wished = false;
       for (const line of lines) {
-        const words = spokenIn(line, wished);
+        const look = looks.get(line.n);
+        const words = look ? { by: "ai" as const, text: "", look } : spokenIn(line, wished);
         if (line.line === "question") wished = Boolean(line.wish);
         if (!words) continue;
         said.push({ key: `${entity.id} line ${line.n}`, after: line.after_step, ...words });
@@ -244,6 +261,11 @@ export const review = (wanted: {
   effort: string;
   limits: Limits;
 }) => attempt(request<{ run: string }>("ai.review", { ...wanted, language: language() }));
+
+/** What the person wrote before the run began, for the record on the screen; the core keeps it in the transcript. */
+export function saidBefore(text: string): void {
+  add("user", text.trim());
+}
 
 /** A message or the answer to a question. */
 export async function say(text: string): Promise<boolean> {

@@ -18,6 +18,7 @@ const RESOURCES = [
   { from: "stage", to: "." },
   { from: "../resources/example", to: "example" },
   { from: "../LICENSE", to: "LICENSE.txt" },
+  { from: "../NOTICE", to: "NOTICE.txt" },
 ];
 // electron-builder only warns when something is missing, and packs an app without it.
 for (const { from } of [...RESOURCES, { from: "stage/licences.json" }, { from: "../ui/dist/index.html" }])

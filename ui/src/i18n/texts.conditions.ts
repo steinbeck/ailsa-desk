@@ -20,8 +20,8 @@ export const conditionTexts = define({
     one: { en: "1 structure satisfies everything", de: "1 Struktur erfüllt alles" },
   },
   "conditions.nowMore": {
-    en: "More than {n} structures satisfy everything",
-    de: "Mehr als {n} Strukturen erfüllen alles",
+    en: "More than {n} ⟨structure satisfies|structures satisfy⟩ everything",
+    de: "Mehr als {n} ⟨Struktur erfüllt|Strukturen erfüllen⟩ alles",
   },
   "conditions.nowNone": { en: "No structure satisfies everything", de: "Keine Struktur erfüllt alles" },
   "conditions.byLsd": { en: "counted with LSD", de: "gezählt mit LSD" },
@@ -31,7 +31,10 @@ export const conditionTexts = define({
     de: "ohne dies {n} Strukturen",
     one: { en: "without it 1 structure", de: "ohne dies 1 Struktur" },
   },
-  "conditions.withoutMore": { en: "without it more than {n} structures", de: "ohne dies mehr als {n} Strukturen" },
+  "conditions.withoutMore": {
+    en: "without it more than {n} ⟨structure|structures⟩",
+    de: "ohne dies mehr als {n} ⟨Struktur|Strukturen⟩",
+  },
   "conditions.withoutNone": { en: "without it none either", de: "auch ohne dies keine" },
   "conditions.idle": { en: "changes nothing now", de: "ändert zurzeit nichts" },
   "conditions.stuck": { en: "The search did not get far enough", de: "Die Suche kam nicht weit genug" },
@@ -42,8 +45,8 @@ export const conditionTexts = define({
     one: { en: "It would leave 1 structure.", de: "Damit bliebe 1 Struktur." },
   },
   "conditions.leavesMore": {
-    en: "It would leave more than {n} structures.",
-    de: "Damit blieben mehr als {n} Strukturen.",
+    en: "It would leave more than {n} ⟨structure|structures⟩.",
+    de: "Damit blieben mehr als {n} ⟨Struktur|Strukturen⟩.",
   },
   "conditions.leavesNone": { en: "It would leave no structure.", de: "Damit bliebe keine Struktur." },
   "conditions.remove": { en: "Remove", de: "Entfernen" },
@@ -118,8 +121,8 @@ export const conditionTexts = define({
   "search.part.extra": { en: "LSD lines added by hand", de: "von Hand ergänzte LSD-Zeilen" },
   "search.isomers": { en: "Count isomers of {formula}", de: "Isomere von {formula} zählen" },
   "search.isomersCounted": {
-    en: "{formula} has {n} isomers. Double bonds in different places of a benzene ring count separately here, as in published tables.",
-    de: "{formula} hat {n} Isomere. Doppelbindungen an verschiedenen Stellen eines Benzolrings zählen hier getrennt, wie in veröffentlichten Tabellen.",
+    en: "{formula} has {n} ⟨isomer|isomers⟩. Double bonds in different places of a benzene ring count separately here, as in published tables.",
+    de: "{formula} hat {n} ⟨Isomer|Isomere⟩. Doppelbindungen an verschiedenen Stellen eines Benzolrings zählen hier getrennt, wie in veröffentlichten Tabellen.",
   },
   "search.chemistry": { en: "What is allowed", de: "Was erlaubt ist" },
   "search.rings": { en: "No rings of", de: "Keine Ringe aus" },
@@ -159,8 +162,8 @@ export const conditionTexts = define({
   "search.byHand": { en: "with the input written by hand", de: "mit der von Hand geschriebenen Eingabe" },
   "search.result": { en: "{engine}, {s} s", de: "{engine}, {s} s" },
   "search.removed": {
-    en: "The app removed {n} solutions that violate something the engine could not be told exactly.",
-    de: "Die App hat {n} Lösungen entfernt, die etwas verletzen, das sich der Engine nicht genau sagen ließ.",
+    en: "The app removed {n} ⟨solution that violates|solutions that violate⟩ something the engine could not be told exactly.",
+    de: "Die App hat {n} ⟨Lösung entfernt, die etwas verletzt|Lösungen entfernt, die etwas verletzen⟩, das sich der Engine nicht genau sagen ließ.",
   },
 
   "input.combination": { en: "Combination", de: "Kombination" },
