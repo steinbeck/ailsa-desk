@@ -26,15 +26,18 @@ export const aiTexts = define({
   "ai.limitUsd": { en: "US dollars", de: "US-Dollar" },
   "ai.limitTokens": { en: "thousand tokens", de: "Tausend Token" },
   "ai.sends": { en: "What leaves this computer", de: "Was diesen Rechner verlässt" },
-  "ai.stays": {
-    en: "Not sent: names of files and folders, titles and comments in the data. They often contain the name of the compound.",
-    de: "Nicht gesendet werden Datei- und Ordnernamen, Titel und Kommentare aus den Daten. Sie enthalten oft den Namen der Substanz.",
+  "ai.sent": { en: "Sent", de: "Gesendet wird" },
+  "ai.notSent": { en: "Not sent", de: "Nicht gesendet wird" },
+  "ai.keeps.names": { en: "Names of files and folders", de: "Namen von Dateien und Ordnern" },
+  "ai.keeps.titles": { en: "Titles and comments in the data", de: "Titel und Kommentare aus den Daten" },
+  "ai.keepsWhy": {
+    en: "Names and titles often contain the name of the compound.",
+    de: "In Namen und Titeln steht oft der Name der Substanz.",
   },
   "ai.staysHere": {
     en: "Nothing. The model runs on your own computer.",
     de: "Nichts. Das Modell läuft auf Deinem eigenen Rechner.",
   },
-  "ai.to": { en: "To {recipient}, {address}", de: "An {recipient}, {address}" },
   "ai.data.sample": { en: "Formula, solvent, exact mass", de: "Summenformel, Lösungsmittel, exakte Masse" },
   "ai.data.peaks": { en: "Peak lists and integrals", de: "Signallisten und Integrale" },
   "ai.data.pictures": { en: "Pictures of the spectra", de: "Bilder der Spektren" },
@@ -43,6 +46,7 @@ export const aiTexts = define({
     de: "Atome, Korrelationen, Kandidaten, Schlüsse",
   },
   "ai.data.notes": { en: "Your notes in this project", de: "Deine Notizen in diesem Projekt" },
+  "ai.data.words": { en: "What you write to the AI", de: "Was Du der KI schreibst" },
   "ai.agree": { en: "I agree to this for this project", de: "Ich stimme dem für dieses Projekt zu" },
   "ai.agreed": { en: "You agreed to this for this project.", de: "Dem hast Du für dieses Projekt zugestimmt." },
   "ai.start": { en: "Start", de: "Beginnen" },
@@ -73,7 +77,21 @@ export const aiTexts = define({
     en: "The quota of your subscription is used up",
     de: "Das Kontingent Deines Abos ist aufgebraucht",
   },
-  "ai.quotaResets": { en: "It is renewed at {time}.", de: "Es erneuert sich um {time}." },
+  "ai.quotaResets": {
+    en: "It is renewed {when}. After that you can continue the run here.",
+    de: "Es erneuert sich {when}. Danach kannst Du den Lauf hier fortsetzen.",
+  },
+  "ai.quotaBack": {
+    en: "It should have been renewed by now. Continue whenever you like.",
+    de: "Es müsste sich inzwischen erneuert haben. Mach weiter, wann Du willst.",
+  },
+  "ai.quotaUnknown": {
+    en: "The service does not say when it is renewed. Once it is, you can continue the run here.",
+    de: "Wann es sich erneuert, sagt der Dienst nicht. Danach kannst Du den Lauf hier fortsetzen.",
+  },
+  "when.today": { en: "today at {time}", de: "heute um {time}" },
+  "when.tomorrow": { en: "tomorrow at {time}", de: "morgen um {time}" },
+  "when.day": { en: "on {day} at {time}", de: "am {day}, um {time}" },
   "ai.refused": { en: "The model refused to go on", de: "Das Modell hat abgelehnt weiterzumachen" },
   "ai.not_signed_in": { en: "Not signed in", de: "Nicht angemeldet" },
   "ai.not_signed_inText": {
@@ -122,6 +140,32 @@ export const aiTexts = define({
     de: "Die letzte Prüfung endete ohne Urteil.",
   },
   "ai.reviewer": { en: "Review", de: "Prüfung" },
+
+  "ai.modelHint": {
+    en: "The model in use, through {provider}. Another one never takes its place without your knowledge. Click to read its instructions.",
+    de: "Das benutzte Modell, über {provider}. Kein anderes springt ein, ohne dass Du es erfährst. Klick, um seine Anweisungen zu lesen.",
+  },
+  "ai.modelOf": { en: "Model {model}, read its instructions", de: "Modell {model}, Anweisungen lesen" },
+  "ai.instructions": { en: "Instructions of the AI", de: "Anweisungen der KI" },
+  "ai.instructionsOpen": { en: "Read the instructions of the AI…", de: "Anweisungen der KI lesen…" },
+  "ai.instructionsShort": { en: "Instructions…", de: "Anweisungen…" },
+  "ai.instructionsLead": {
+    en: "An AI gets this text before it begins, in English. Besides that it gets the descriptions of its tools and what you agreed to send.",
+    de: "Diesen Text bekommt eine KI, bevor sie beginnt, auf Englisch. Dazu kommen nur die Beschreibungen ihrer Werkzeuge und das, was Du freigegeben hast.",
+  },
+  "ai.instructionsFor": { en: "For", de: "Für" },
+  "ai.instructionsSolver": { en: "Solving the case", de: "Lösen des Falls" },
+  "ai.instructionsReviewer": { en: "Reviewing a conclusion", de: "Prüfen eines Schlusses" },
+  "ai.instructionsVersion": { en: "Version {version}", de: "Fassung {version}" },
+  "ai.instructionsOfRun": {
+    en: "As {model} got them in this project. The version is written in the record.",
+    de: "So hat {model} sie in diesem Projekt bekommen. Die Fassung steht im Verlauf.",
+  },
+  "ai.instructionsOld": {
+    en: "The app has other instructions by now; a new run would get those.",
+    de: "Die App hat inzwischen andere Anweisungen; ein neuer Lauf bekäme die neuen.",
+  },
+  "ai.back": { en: "Back", de: "Zurück" },
 
   "ai.follow": { en: "Follow", de: "Mitgehen" },
   "ai.pause": { en: "Pause", de: "Anhalten" },

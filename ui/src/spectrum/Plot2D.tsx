@@ -14,6 +14,7 @@ import { setTraces, useBench } from "./bench";
 import { Crosshair } from "./Crosshair";
 import { type Colours, useColours } from "./colours";
 import { type SpectrumData, useSpectrumData } from "./data";
+import { GazeFrame } from "./GazeFrame";
 import type { Layer } from "./layers";
 import { usualLevel } from "./level";
 import { Map2D } from "./Map2D";
@@ -274,6 +275,7 @@ export function Plot2D({
             y={{ nucleus: yAxis.nucleus, span: y, length: height }}
           />
           <RealResolution spectrum={spectrum} x={x} y={y} width={width} height={height} />
+          <GazeFrame id={id} x={x} y={y} width={width} height={height} />
           {stretch ? (
             <Measure
               stretch={stretch}

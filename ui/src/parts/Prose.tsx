@@ -17,7 +17,8 @@ function inline(text: string): ReactNode[] {
 
 type Block =
   | { is: "text" | "head"; text: string }
-  | { is: "list"; items: string[]; ordered: boolean }
+  /** `from`: number of the first item; `inner`: it belongs to the item before it. */
+  | { is: "list"; items: string[]; ordered: boolean; from: number; inner: boolean }
   | { is: "table"; rows: string[][] };
 
 const ITEM = /^\s*(?:[-*•]|(\d+)[.)])\s+/;
@@ -47,8 +48,9 @@ export function blocks(text: string): Block[] {
     } else if (item) {
       const rest = line.slice(item[0].length);
       const ordered = item[1] !== undefined;
-      if (last?.is === "list" && last.ordered === ordered) last.items.push(rest);
-      else all.push({ is: "list", items: [rest], ordered });
+      const inner = /^\s{2,}/.test(line) && last?.is === "list" && (last.inner || last.ordered !== ordered);
+      if (last?.is === "list" && last.ordered === ordered && last.inner === inner) last.items.push(rest);
+      else all.push({ is: "list", items: [rest], ordered, from: Number(item[1] ?? 1), inner });
     } else if (/^#{1,6}\s/.test(line)) all.push({ is: "head", text: line.replace(/^#+\s+/, "") });
     else if (last?.is === "text" && !fresh) last.text += `\n${line}`;
     else if (last?.is === "list" && !fresh) last.items[last.items.length - 1] += ` ${line.trim()}`;
@@ -58,6 +60,11 @@ export function blocks(text: string): Block[] {
   return all;
 }
 
+/** Text from a file whose lines are broken for whoever edits it: here the window breaks them. */
+export function unbroken(text: string): string {
+  return text.replace(/([^\n])\n(?=[^\n])(?!\s*(?:[-*•]|\d+[.)]|#{1,6}|\|)\s)[ \t]*/g, "$1 ");
+}
+
 export function Prose({ text }: { text: string }) {
   return (
     <div className="prose">
@@ -65,7 +72,17 @@ export function Prose({ text }: { text: string }) {
         const key = `${n}`;
         if (block.is === "list") {
           const items = block.items.map((item, i) => <li key={`${i} ${item}`}>{inline(item)}</li>);
-          return block.ordered ? <ol key={key}>{items}</ol> : <ul key={key}>{items}</ul>;
+          const inner = block.inner ? "inner" : undefined;
+          // A list goes on with its own numbers after an inner one.
+          return block.ordered ? (
+            <ol key={key} className={inner} start={block.from === 1 ? undefined : block.from}>
+              {items}
+            </ol>
+          ) : (
+            <ul key={key} className={inner}>
+              {items}
+            </ul>
+          );
         }
         if (block.is === "table") {
           const [head, ...rows] = block.rows;

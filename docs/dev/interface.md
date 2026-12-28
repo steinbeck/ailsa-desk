@@ -18,6 +18,7 @@ engines or Python.
 | `src/insight/` | what a result rests on: a structure of one's own, rounds, stability, what separates candidates |
 | `src/parts/` | small controls on top of React Aria, icons |
 | `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |
+| `src/ai/` | the bar of a run, the window that begins one, its instructions; `looks.ts`: words for what an AI only looked at. Where it looks and how the window follows is in `src/core/gaze.ts` |
 | `src/around/` | what surrounds the work: search for actions, settings, help, tour |
 | `src/i18n/texts*.ts` | every visible text in English and German; a file for each larger area, joined in `texts.ts` |
 | `dev/` | for development and tests only |

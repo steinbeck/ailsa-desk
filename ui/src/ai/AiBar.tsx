@@ -1,8 +1,10 @@
 /** What the AI is doing and why, in the place of the next question, with the means to stop, correct or replace it. */
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { ToggleButton } from "react-aria-components";
 import { decide, follow, goOn, handBack, isLive, pause, resume, say, stop, takeOver, useAi, useRun } from "../core/ai";
 import { useProject } from "../core/project";
+import { openDialog } from "../core/stage";
+import { quotaSaid } from "../core/when";
 import type { AiRun } from "../generated/AiRun";
 import type { Wish } from "../generated/Wish";
 import { type Key, said, tr, useT } from "../i18n";
@@ -10,15 +12,18 @@ import { texts } from "../i18n/texts";
 import { Button } from "../parts";
 import { Icon } from "../parts/icons";
 import { Cost, RaiseLimit } from "./Limit";
+import { type Look, partSaid } from "./looks";
 import "./ai.css";
 
-function doing(tool: string): string {
+function doing({ tool, input }: Look): string {
   const key = `ai.tool.${tool.replace(/\W/g, "_")}`;
-  return tr((key in texts ? key : "ai.tool.other") as Key);
+  const what = tr((key in texts ? key : "ai.tool.other") as Key);
+  const part = partSaid(input, useProject.getState().entities);
+  return part ? `${what}: ${part}` : what;
 }
 
 /** The sentence under a state that needs explaining. */
-function explained(run: AiRun): string | null {
+export function explained(run: AiRun): string | null {
   const state = run.state;
   switch (state.state) {
     case "not_signed_in":
@@ -30,11 +35,7 @@ function explained(run: AiRun): string | null {
     case "other_model":
       return tr("ai.other_modelText", { asked: state.asked, got: state.got });
     case "quota_used_up":
-      return state.resets_at
-        ? tr("ai.quotaResets", {
-            time: new Date(state.resets_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          })
-        : null;
+      return quotaSaid(state.resets_at);
     case "refused":
       // Projects of earlier versions kept only the word of the service.
       return said(state.text) || state.explanation;
@@ -64,8 +65,9 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
   const t = useT();
   const { said: words, tool, thought, retrying, follow: following } = useAi();
   const state = run.state.state;
-  const latest = words.findLast(w => w.by === "ai")?.text ?? "";
+  const latest = words.findLast(w => w.by === "ai" && !w.look)?.text ?? "";
   const live = isLive(run);
+  useMinutes(state === "quota_used_up");
   const [limiting, setLimiting] = useState(false);
   if (run.state.state === "asking") return <Question run={run} />;
   const why = explained(run);
@@ -87,12 +89,13 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
           <p className={why ? undefined : "ai-latest"}>{why ?? lastWords(latest)}</p>
         )}
       </div>
-      <Cost run={run} />
-      {live ? (
-        <Button small look="quiet" aria-expanded={limiting} onPress={() => setLimiting(!limiting)}>
-          {t("ai.changeLimit")}
-        </Button>
-      ) : null}
+      <InUse run={run}>
+        {live ? (
+          <Button small look="quiet" aria-expanded={limiting} onPress={() => setLimiting(!limiting)}>
+            {t("ai.changeLimit")}
+          </Button>
+        ) : null}
+      </InUse>
       <span className="guide-actions">
         {state === "running" ? (
           <>
@@ -102,14 +105,16 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
             <Button small onPress={() => void pause()}>
               {t("ai.pause")}
             </Button>
-            <Button small onPress={() => void takeOver()}>
-              {t("ai.takeOver")}
-            </Button>
           </>
         ) : null}
         {state === "paused" ? (
           <Button small look="primary" onPress={() => void goOn()}>
             {t("ai.goOn")}
+          </Button>
+        ) : null}
+        {state === "running" || state === "paused" ? (
+          <Button small hint={t("ai.taken_overText")} onPress={() => void takeOver()}>
+            {t("ai.takeOver")}
           </Button>
         ) : null}
         {state === "taken_over" ? (
@@ -136,6 +141,47 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
         )}
       </span>
     </section>
+  );
+}
+
+/** Draws anew every minute: “today” and “tomorrow” change while a window stays open. */
+function useMinutes(on: boolean): void {
+  const [, turn] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const timer = window.setInterval(() => turn(n => n + 1), 60_000);
+    return () => window.clearInterval(timer);
+  }, [on]);
+}
+
+/** Which model it is, in every state of a run, with the way to its instructions. */
+function ModelName({ run }: { run: AiRun }) {
+  const t = useT();
+  const effort = run.effort ? `, ${t("ai.effort")}: ${run.effort}` : "";
+  return (
+    <Button
+      look="quiet"
+      small
+      className="ai-model"
+      aria-label={t("ai.modelOf", { model: run.model })}
+      hint={`${run.model}${effort}. ${t("ai.modelHint", { provider: run.provider })}`}
+      onPress={() => openDialog("instructions", run.id)}
+    >
+      {run.model}
+    </Button>
+  );
+}
+
+/** The model, and below it what the run has used. */
+function InUse({ run, children }: { run: AiRun; children?: ReactNode }) {
+  return (
+    <span className="ai-in-use">
+      <span className="ai-in-use-head">
+        <ModelName run={run} />
+        {children}
+      </span>
+      <Cost run={run} />
+    </span>
   );
 }
 
@@ -184,6 +230,7 @@ function Question({ run }: { run: AiRun }) {
       <div className="ai-words" role="alert">
         <p className="ai-head">
           <strong>{t(wants ? "ai.wants" : "ai.asking")}</strong>
+          <ModelName run={run} />
         </p>
         {wants ? <WishText wish={wants} /> : <p>{run.state.question}</p>}
       </div>
