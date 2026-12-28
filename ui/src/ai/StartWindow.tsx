@@ -128,6 +128,7 @@ function StartForm() {
             <p>{t("ai.staysHere")}</p>
           ) : (
             <>
+              {needs.elsewhere ? <p>{said(needs.elsewhere)}</p> : null}
               <p>{t("ai.to", { recipient: needs.recipient, address: needs.address })}</p>
               <ul className="ai-kinds">
                 {needs.kinds.map(k => (
@@ -136,7 +137,6 @@ function StartForm() {
               </ul>
               {needs.adds ? <p className="small">{said(needs.adds)}</p> : null}
               <p className="small soft">{t("ai.stays")}</p>
-              {needs.elsewhere ? <p className="small">{said(needs.elsewhere)}</p> : null}
               {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
             </>
           )}

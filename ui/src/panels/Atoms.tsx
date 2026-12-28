@@ -123,7 +123,7 @@ function Solvent() {
         >
           <h3>{t("sample.solvent")}</h3>
           {!solvent && inFiles.length > 0 ? (
-            <p className="small">{t("sample.solventInFiles", { text: inFiles.join(", ") })}</p>
+            <p className="small">{t("sample.solventInFiles", { text: inFiles.join(" / ") })}</p>
           ) : null}
           <div className="choices">
             {SOLVENTS.map(s => (

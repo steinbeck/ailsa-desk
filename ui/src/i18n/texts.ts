@@ -24,8 +24,8 @@ const main = define({
     de: "Davon hängt ab, welche Linien als Lösungsmittel gestrichen werden, und die Vorhersage der Verschiebungen richtet sich danach. Schon ausgewählte Linien behalten ihre Rolle.",
   },
   "sample.solventInFiles": {
-    en: "The files say {text}. Please choose what that means.",
-    de: "In den Dateien steht {text}. Bitte wähle, was damit gemeint ist.",
+    en: "The files say “{text}”. Please choose what that means.",
+    de: "In den Dateien steht „{text}“. Bitte wähle, was damit gemeint ist.",
   },
   "sample.acetone": { en: "Acetone-d6", de: "Aceton-d6" },
   "sample.pyridine": { en: "Pyridine-d5", de: "Pyridin-d5" },

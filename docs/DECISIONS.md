@@ -156,7 +156,8 @@ model named in each answer is compared with the one chosen.
 
 **D-18 The AI gets no names.** Titles, comments, paths and file names of the data are withheld unless the user allows it.
 *Why:* they often name the compound (four parameter files of the example did), which would turn elucidation into recall, and
-they are the easiest way to smuggle in instructions.
+they are the easiest way to smuggle in instructions. Every other text of a data file (solvent, nucleus, name of a processing folder,
+element in a drawing, message of a reader) passes only if it is one of a few known forms. *Evidence:* `crates/desk-app/tests/ai_words.rs`.
 
 **D-19 The run is told by the app, not by the provider.** Journal and transcript in the project are the record; the session
 kept by a provider is only a shortcut for continuing.
@@ -193,6 +194,17 @@ but the next project may be confidential, and the program sends what it reads to
 
 **D-43 The reviewer does not see why an AI made an entry.** It sees who made it and what people wrote. *Why:* reasons lead along
 the same path; what can be checked is in the data.
+
+**D-84 An agreement belongs to a person at a computer, not to the project.** The project records who agreed to what; it counts only if
+the app holds a note about it: a random mark, and a seal over the journal up to that step. *Why:* a project is passed on, and with
+it whoever sent it could agree for whoever opens it. *Rejected:* a note with only the number of the project, because an entry can be
+copied from one project into another. *Price:* people who work on two computers are asked on both. If somebody else goes on with a
+project and gives it back, the earlier agreement still counts. Projects from before ask once more.
+
+**D-85 Claude Code keeps no conversation of its own.** *Why:* its transcripts lay in plain text beside the project for weeks, and the
+path of each picture, with the name of the account, went to the model. *Price:* a run that goes on after the app was closed gets the
+story from our transcript, with long results cut, instead of every word. *Evidence:* the installed Claude Code 2.1.355 against a
+stand-in of the service, `crates/desk-ai-check/tests/claude_code_itself.rs`.
 
 ## Known compounds
 
