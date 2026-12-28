@@ -1,13 +1,143 @@
 # Ailsa-Desk
 
-A desktop application for computer-assisted structure elucidation (CASE) from NMR data, for macOS, Windows and Linux.
+A desktop app for working out the structure of a compound from its NMR spectra (computer-assisted structure elucidation,
+CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
 
-**Status: planning and first prototypes. There is nothing to install yet.**
+[![CI](https://github.com/steinbeck/ailsa-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/steinbeck/ailsa-desk/actions/workflows/ci.yml)
 
-The goal: a chemist drops the folder from the spectrometer into the app and learns which constitution the compound has,
-what that rests on, and what is still open. Every step can be done by hand, handed to an AI model, or taken over in the
-middle of a run.
+> **Prototype.** There is no release yet. The first preview, 0.1.0, is in preparation; until then the app has to be
+> [built from source](CONTRIBUTING.md). Do not base a publication on its results without checking them yourself.
 
-Most of this software is developed and maintained by Claude, an AI model. Christoph Steinbeck is responsible for the project.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/spectra-dark.webp">
+  <img src="docs/images/spectra-light.webp" alt="Window with the HMBC spectrum in the middle, cross-peaks circled; on the left the list of atoms with their shifts, on the right six remaining structures with the best one drawn, and the record of all steps.">
+</picture>
 
-MIT licence, see [LICENSE](LICENSE).
+## What it does
+
+You drop the folder from the spectrometer into the app and state the molecular formula. The app reads the spectra, proposes
+atoms and correlations, and searches for **all** constitutions that agree with them, not for one that fits. After each change
+the number of remaining structures is brought up to date. The candidates are ranked by predicted 13C shifts, with the deviation
+of every atom.
+
+Every cross-peak you use rules structures out, and one wrong one can rule out the right structure. So the app shows what a
+result rests on:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doubts-dark.webp">
+  <img src="docs/images/doubts-light.webp" alt="Table of doubtful correlations. For each it says how many structures are left if the correlation spans two to three bonds, up to four bonds, or is not used.">
+</picture>
+
+*What if this correlation spans four bonds, or is not one at all?*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/correlations-dark.webp">
+  <img src="docs/images/correlations-light.webp" alt="Table with carbons as rows and protons as columns. Filled circles are used correlations, dashed ones are held back, struck through ones are rejected.">
+</picture>
+
+*All correlations at once. The kind of line says how certain something is; colour only repeats it.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-dark.webp">
+  <img src="docs/images/compare-light.webp" alt="Two candidates side by side with observed and predicted shifts for each carbon and the deviations as bars.">
+</picture>
+
+*Two candidates side by side. Rows in which they differ most stand first.*
+
+The pictures show the supplied example, measured by Miguel Gilabert, National University of Tucumán
+([nmrXiv S3041](https://doi.org/10.57992/nmrxiv.p232.s3041), CC BY 4.0).
+
+### What it does not do
+
+- It proposes a **constitution**. Stereochemistry is not determined.
+- It gives no percentage for how certain a result is. Such numbers share 100 % among the structures presented, also when the
+  right one is missing.
+- It does not control spectrometers, and it does not replace the look at the spectrum.
+- It sends nothing anywhere unless you start it: no telemetry, no account, no cloud.
+
+## State of the work
+
+| | |
+|---|---|
+| **Works on the main branch** | Reading Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML; processing raw data; peaks, integrals, multiplets; atoms and correlations; search with LSD and exact check of each structure; ranking, comparison, what-if; record, undo, project file; separate search for known compounds; tour through the example and help, English and German |
+| **Written, not yet connected to the window** | AI runs, test of a structure of your own, NMReDATA and mass spectra (mzML), Surge as second engine |
+| **In the works** | packages and updates, report, export of structures and tables, drawing fragments, editing the LSD input |
+| **Not planned for now** | stereochemistry, reconstruction of non-uniformly sampled data, Macs with Intel processor, Windows on ARM |
+
+[`features.json`](features.json) lists every behaviour the first version must show, with the way to check it. An entry counts as done
+only after somebody other than its author has seen it in the running app; `python3 tools/features.py summary` counts them. Known gaps are
+[issues](https://github.com/steinbeck/ailsa-desk/issues), the order of work is in the [roadmap](ROADMAP.md).
+
+## For whom
+
+- **Chemists in the laboratory** who read 1H spectra with ease and HMBC with effort, and want result, reliability and next step.
+- **NMR specialists** who want to check within minutes whether the data carry a result, and change the assumptions themselves.
+- **Students and teachers** who want to see how signals become a structure.
+
+## Install
+
+The packages contain everything: engines, prediction, example. You need no Python and no compiler.
+
+| System | File on the [releases page](https://github.com/steinbeck/ailsa-desk/releases) |
+|---|---|
+| macOS 14 or later, Apple silicon | `.dmg` |
+| Windows 10 or 11, x64 | `.exe` |
+| Linux, x86-64 | `.deb`, `.rpm` or `.AppImage` |
+
+**The packages are not signed yet**, because the certificates cost money or need a published project first. macOS and Windows
+will therefore warn when you open the app for the first time. [docs/install.md](docs/install.md) says how to check that the file is
+the one we built, and how to open it without switching off any protection.
+
+## First structure
+
+1. Start the app and choose **Try the example**: six spectra of a natural product, C14H18O2. A tour of about ten minutes explains each
+   step; you can leave it at any time.
+2. Enter the formula at the top left.
+3. The line above the spectra asks one question at a time: which lines are signals, what kind of carbon each one is, which protons
+   are neighbours, which carbons are two or three bonds away. Answer it, or do something else instead.
+4. On the right stands what is left. Look at **Doubts** before you look at the first candidate.
+5. **Compare** shows the candidates side by side; **Conclude** writes down what you think, what supports it and what is open.
+
+Your own data: drop a folder, a ZIP archive or a single file on the window. The original files stay as they are.
+[Which formats can be read](docs/file-formats.md).
+
+## Structure generator: LSD by Jean-Marc Nuzillard
+
+The search for structures is done by [**LSD**](https://nuzillard.github.io/LSD/) (Logic for Structure Determination), written by
+**Jean-Marc Nuzillard**, CNRS and University of Reims Champagne-Ardenne, who published it in 1991 and still maintains it. It does the
+central step of this app. Ailsa-Desk contains LSD 3.5.3 unchanged, as a separate program under its own licence, the GNU General
+Public License (version 2 or later), and talks to it through files. If you publish a structure found with Ailsa-Desk, cite LSD:
+
+> Nuzillard, J.-M.; Massiot, G. Logic for structure determination. *Tetrahedron* **1991**, *47*, 3655–3664.
+> [doi:10.1016/S0040-4020(01)80878-4](https://doi.org/10.1016/S0040-4020(01)80878-4)
+>
+> Nuzillard, J.-M.; Plainchont, B. Tutorial for the structure elucidation of small molecules by means of the LSD software.
+> *Magn. Reson. Chem.* **2018**, *56*, 458–468. [doi:10.1002/mrc.4612](https://doi.org/10.1002/mrc.4612)
+
+[NOTICE](NOTICE) names everything else this app is built on, among others RDKit, shiftpred, nmrglue, Surge and AILSA.
+
+## Citing Ailsa-Desk
+
+There is no article yet. Please cite the software with its version; [CITATION.cff](CITATION.cff) has the details, and GitHub formats
+them under "Cite this repository".
+
+## Who makes this
+
+Most of the code and text is written by Claude, an AI model by Anthropic. [Christoph Steinbeck](https://github.com/steinbeck) started
+the project and is responsible for it. How this works and what it means
+for contributions is explained in [CONTRIBUTING.md](CONTRIBUTING.md). Ailsa-Desk is not a product of Anthropic and is not connected with
+Bruker, Mestrelab Research, ACD/Labs or any other maker of NMR software or spectrometers; their names only say which files can be read.
+
+## Taking part
+
+[Questions and ideas](https://github.com/steinbeck/ailsa-desk/discussions) ·
+[Report an error](https://github.com/steinbeck/ailsa-desk/issues/new/choose) ·
+[Contribute](CONTRIBUTING.md) ·
+[Architecture](docs/ARCHITECTURE.md) ·
+[Report a vulnerability in private](SECURITY.md)
+
+Please never attach unpublished spectra to a public issue.
+
+## Licence
+
+[MIT](LICENSE). LSD is under the GPL, see above; its source code comes with every release.

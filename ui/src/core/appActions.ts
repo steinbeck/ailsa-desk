@@ -207,6 +207,14 @@ const setLink = (status: LinkStatus, keys: string, also: string[]): Action => ({
 
 const work: Action[] = [
   {
+    id: "ai.start",
+    group: "case",
+    name: () => tr("ai.open"),
+    also: ["AI", "KI", "assistant", "autonomous", "automatic elucidation"],
+    can: isOpen,
+    act: () => openDialog("ai"),
+  },
+  {
     id: "formula.enter",
     group: "case",
     name: () => tr("action.formula"),

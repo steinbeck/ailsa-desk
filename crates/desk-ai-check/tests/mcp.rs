@@ -96,6 +96,11 @@ fn both_generations_of_clients_get_the_same_tools_and_results() {
         assert_eq!((&result["isError"], &result["content"][0]["text"]), (&json!(true), &json!("`id` is missing.")));
         assert_eq!(c.call("app_mistake", &json!({}))["isError"], true);
         assert_eq!(c.call("no_such_tool", &json!({}))["isError"], true);
+        let result = c.call("search_database", &json!({}));
+        assert_eq!(
+            result["content"][0]["text"], "There is no database here.",
+            "the app hears of tools that do not exist"
+        );
         assert!(c.finish(), "the bridge ends with its input");
     }
     assert_eq!(*app.door.asked.lock().unwrap(), ["Sample Client", "Sample Client"], "asked once per connection");

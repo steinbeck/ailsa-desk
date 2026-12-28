@@ -31,7 +31,7 @@ interface ViewState {
 
 export type Tool = "zoom" | "peak" | "integral" | "multiplet" | "reference" | "assign" | "slice";
 /** What the panel beside the plots shows. */
-export type Panel = "signals" | "integrals" | "process" | "about";
+export type Panel = "signals" | "integrals" | "process" | "scans" | "about";
 
 /** Several spectra side by side, on top of each other, or one above the other on the same axis. */
 export type Arrangement = "beside" | "over" | "stacked";

@@ -713,7 +713,7 @@ fn a_program_from_outside_works_on_a_project_only_after_agreement() {
     let (mut outsider, first) = calling.join().unwrap();
     assert!(!first.0 && first.1.contains("Formula unknown"), "{}", first.1);
     assert!(knocks(&desk).is_none());
-    assert_eq!(outsider.call("notes_add", &json!({ "text": "From outside." })).0, false);
+    assert!(!outsider.call("notes_add", &json!({ "text": "From outside." })).0);
     let last = desk.app.with_desk(|d| Ok(d.journal().entries().last().cloned())).unwrap().unwrap();
     assert!(matches!(&last.actor, Actor::Ai { run, .. } if run == "mcp:Sample Client"), "{:?}", last.actor);
 
@@ -798,8 +798,8 @@ fn a_reviewer_sees_the_case_but_not_the_reasons() {
     assert_eq!(desk.ask("ai.review", json!({ "service": "claude_api" })).unwrap_err().code, "invalid");
     let solver = desk.start();
     desk.end(&solver);
-    let conclusion =
-        desk.app.state().unwrap().all::<Conclusion>().next().cloned().expect(&results(&service, 1).join("|"));
+    let conclusion = desk.app.state().unwrap().all::<Conclusion>().next().cloned();
+    let conclusion = conclusion.unwrap_or_else(|| panic!("{:?}", results(&service, 1)));
 
     let verdict = json!({ "conclusion": conclusion.id, "verdict": "objections", "why": "Looked at everything.",
         "findings": [{ "text": "Nothing excludes the rival.", "refs": ["a1"] }] });

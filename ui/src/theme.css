@@ -148,6 +148,11 @@ ol {
   background: var(--sea);
   color: var(--on-sea);
 }
+.button.primary[data-disabled] {
+  border-color: var(--rule-strong);
+  background: transparent;
+  color: var(--ink-soft);
+}
 .button.primary[data-hovered] {
   background: color-mix(in oklab, var(--sea) 88%, var(--ink));
 }

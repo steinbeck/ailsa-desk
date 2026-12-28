@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/steinbeck/ailsa-desk/discussions
+    about: How something works, what others do, show a case.
+  - name: Vulnerability
+    url: https://github.com/steinbeck/ailsa-desk/security/advisories/new
+    about: Report it in private, not as an issue.
+  - name: Warning when installing
+    url: https://github.com/steinbeck/ailsa-desk/blob/main/docs/install.md
+    about: macOS and Windows warn because the packages are not signed yet. This page says what to do.
