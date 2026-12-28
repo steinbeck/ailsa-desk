@@ -78,7 +78,10 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
 
   await step("the result is doubted once: a coupling over four bonds", async () => {
     await page.getByRole("tab", { name: /Doubts|Zweifel/ }).click();
-    await page.getByRole("button", { name: /long-range couplings|Fernkopplungen/ }).first().click();
+    await page
+      .getByRole("button", { name: /long-range couplings|Fernkopplungen/ })
+      .first()
+      .click();
     // With one and with two couplings over four bonds allowed: does the first candidate stay first?
     await until("the outcome", async () => {
       const rows = page.locator(".stability tbody tr");
