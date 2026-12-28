@@ -121,8 +121,10 @@ pub(crate) fn give(value: impl Serialize) -> Result<Reply, Refusal> {
 
 /// Methods that change the project; they are carried out one after another in the order of their arrival.
 pub fn is_change(method: &str) -> bool {
-    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open" | "settings.set" | "live.switch")
-        || method.starts_with("project.")
+    matches!(
+        method,
+        "run" | "undo" | "redo" | "withdraw" | "example.open" | "settings.set" | "live.switch" | "stability.start"
+    ) || method.starts_with("project.")
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
@@ -305,6 +307,11 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         }
         "blame" => give(insight::blame(app, &*app.state()?)?),
         "rounds" => give(crate::rounds::list(app)?),
+        "stability" => give(crate::stability::look(app, &*app.state()?)?),
+        "stability.start" => {
+            crate::stability::start(app, &human)?;
+            give(Value::Null)
+        }
         "idea" => give(crate::idea::test(app, &*app.state()?, &take(params)?)?),
         "example.open" => {
             let example = app.places.example.clone().ok_or_else(|| Refusal {

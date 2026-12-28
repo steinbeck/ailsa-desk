@@ -29,5 +29,6 @@ pub mod settings;
 pub mod solvents;
 pub mod spectra;
 pub mod spectra_rpc;
+pub mod stability;
 pub mod wire;
 pub mod workspace;

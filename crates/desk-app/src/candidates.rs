@@ -109,13 +109,31 @@ impl Cache {
     }
 }
 
+/// What a run found; none if it was not kept.
+pub(crate) fn of_run(app: &App, run: &Id) -> Option<StoredCandidates> {
+    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), crate::search::CANDIDATES)?)).ok()??;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// The engine's record of a candidate of a list and the assignment it is shown with.
+pub(crate) fn found<'s>(
+    stored: &'s StoredCandidates,
+    shown: &Candidate,
+) -> Option<(&'s case_engine::search::Candidate, &'s Structure)> {
+    let bonds: BTreeSet<(usize, usize)> =
+        shown.bonds.iter().map(|b| ((b.a.min(b.b)) as usize, (b.a.max(b.b)) as usize)).collect();
+    let same = |s: &Structure| {
+        s.bonds.len() == bonds.len() && s.bonds.iter().all(|(a, b, _)| bonds.contains(&(*a.min(b), *a.max(b))))
+    };
+    stored.candidates.iter().find_map(|c| Some((c, c.assignments.iter().find(|s| same(s))?)))
+}
+
 /// The constitutions a run found, as text that is equal for equal structures; none if they were not kept.
 pub(crate) fn constitutions(app: &App, run: &Id) -> Option<Arc<BTreeSet<String>>> {
     if let Some(known) = lock(&app.candidates.found).get(run) {
         return Some(Arc::clone(known));
     }
-    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), crate::search::CANDIDATES)?)).ok()??;
-    let stored: StoredCandidates = serde_json::from_slice(&bytes).ok()?;
+    let stored = of_run(app, run)?;
     let found: Arc<BTreeSet<String>> = Arc::new(stored.candidates.into_iter().map(|c| c.identity).collect());
     lock(&app.candidates.found).insert(run.clone(), Arc::clone(&found));
     Some(found)

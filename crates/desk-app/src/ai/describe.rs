@@ -5,6 +5,7 @@ use crate::checks::Check;
 use crate::idea::{Idea, IdeaVerdict};
 use crate::insight::name_of_link;
 use crate::rounds::{Round, ShiftKind};
+use crate::stability::Stability;
 use desk_core::command::Command;
 use desk_core::exec::in_order;
 use desk_core::journal::Entry;
@@ -318,6 +319,41 @@ pub fn candidate(state: &State, c: &Candidate) -> String {
         let mark = if a.outside { "  OUTSIDE the usual range" } else { "" };
         let unknown = if a.uncertain { "  no similar surroundings known" } else { "" };
         let _ = writeln!(out, "{}  {seen:.1}  {expected:.1}  {off:+.1}{mark}{unknown}", name(i));
+    }
+    out
+}
+
+/// The result with none, one and two long correlations.
+pub fn stability(all: &Stability) -> String {
+    if let Some(why) = &all.refused {
+        return why.en.clone();
+    }
+    let mut out = String::new();
+    for s in &all.stages {
+        let _ = write!(out, "{} long correlation(s) allowed: ", s.allowed);
+        let Some(outcome) = s.outcome else {
+            let _ = writeln!(out, "not searched yet");
+            continue;
+        };
+        let least = if s.complete { "" } else { "at least " };
+        let _ = write!(out, "{least}{} structures, {}", s.structures, says(outcome));
+        if let Some(first) = &s.first {
+            let mean = first.mean.map(|m| format!(", mean deviation {m:.2} ppm")).unwrap_or_default();
+            let _ = write!(out, "; first: {}{mean}", first.smiles);
+        }
+        match (s.stays, s.place) {
+            (Some(true), _) => out.push_str("; the first candidate stays first"),
+            (Some(false), Some(n)) => {
+                let _ = write!(out, "; ANOTHER candidate is first, the present first one is on place {n}");
+            }
+            (Some(false), None) => out.push_str("; ANOTHER candidate is first"),
+            (None, _) => {}
+        }
+        if s.allowed > 0 && !s.long.is_empty() {
+            let names: Vec<String> = s.long.iter().map(|l| format!("{} {}", l.id, l.text.en)).collect();
+            let _ = write!(out, "; it needs these to be long: {}", names.join(", "));
+        }
+        out.push('\n');
     }
     out
 }
