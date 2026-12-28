@@ -167,6 +167,17 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_crowded_half_does_not_count() {
+        // overlapping signals everywhere in the first half
+        let mut v = gauss(32768, 1.0, 8);
+        for (k, v) in v[..16384].iter_mut().enumerate() {
+            *v += 6.0 * (k as f64 * 0.05).sin();
+        }
+        let n = series(&v);
+        assert!((n.sigma - 1.0).abs() < 0.1, "{n:?}");
+    }
+
+    #[test]
     fn magnitude_noise_has_an_offset() {
         let (a, b) = (gauss(16384, 1.0, 1), gauss(16384, 1.0, 2));
         let v: Vec<f64> = a.iter().zip(&b).map(|(a, b)| a.hypot(*b)).collect();
