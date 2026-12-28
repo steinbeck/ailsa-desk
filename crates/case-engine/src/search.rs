@@ -6,7 +6,7 @@ use crate::graph::Structure;
 use crate::lsd::Lsd;
 use crate::problem::{Assignment, Combination, Combinations, Problem};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -431,8 +431,10 @@ struct Kept {
     solutions: u32,
     /// Of these, the ones that satisfy the problem, each counted once.
     assignments: u32,
-    /// By identity, then by the pairs of atoms with a bond: other places of the double bonds are no other assignment.
-    candidates: BTreeMap<String, BTreeMap<Vec<(usize, usize)>, Structure>>,
+    /// By identity, in the order of the engine.
+    candidates: BTreeMap<String, Vec<Structure>>,
+    /// Pairs of atoms with a bond in the structures kept: other places of the double bonds are no other assignment.
+    seen: HashSet<Vec<(usize, usize)>>,
     removed: BTreeMap<Violation, u32>,
 }
 
@@ -442,9 +444,10 @@ impl Kept {
         match violation(problem, &s) {
             Some(v) => *self.removed.entry(v).or_default() += 1,
             None => {
-                let pairs = s.bonds.iter().map(|b| (b.0, b.1)).collect();
-                let known = self.candidates.entry(s.identity()).or_default().insert(pairs, s);
-                self.assignments += u32::from(known.is_none());
+                if self.seen.insert(s.bonds.iter().map(|b| (b.0, b.1)).collect()) {
+                    self.assignments += 1;
+                    self.candidates.entry(s.identity()).or_default().push(s);
+                }
             }
         }
     }
@@ -452,7 +455,7 @@ impl Kept {
     fn hand_over(self, found: &Mutex<Found>) {
         let mut found = lock(found);
         for (identity, list) in self.candidates {
-            found.candidates.entry(identity).or_default().extend(list.into_values());
+            found.candidates.entry(identity).or_default().extend(list);
         }
         for (reason, n) in self.removed {
             *found.removed.entry(reason).or_default() += n;
