@@ -19,6 +19,7 @@ import type { Spectrum } from "../generated/Spectrum";
 import type { Step } from "../generated/Step";
 import type { Text } from "../generated/Text";
 import { onClosed, onEvent, request } from "./client";
+import { loadPreferences } from "./preferences";
 
 type Kind = Entity["type"];
 
@@ -117,7 +118,7 @@ onEvent(event => {
 onClosed(() => useProject.setState({ status: "lost" }));
 
 export async function connect(): Promise<void> {
-  const hello = await request<{ chem: boolean }>("hello");
+  const [hello] = await Promise.all([request<{ chem: boolean }>("hello"), loadPreferences()]);
   useProject.setState({ chemReady: hello.chem });
   await load();
 }

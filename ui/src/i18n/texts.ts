@@ -1,12 +1,8 @@
-interface Entry {
-  en: string;
-  de: string;
-  one?: { en: string; de: string };
-}
+/** Every visible text. Larger areas have a file of their own; a key belongs to exactly one of them. */
+import { define } from "./define";
+import { around } from "./texts.around";
 
-const define = <K extends string>(entries: Record<K, Entry>): Record<K, Entry> => entries;
-
-export const texts = define({
+const main = define({
   "start.title": { en: "Which structure fits your spectra?", de: "Welche Struktur passt zu Deinen Spektren?" },
   "start.lead": {
     en: "Drop the folder from the spectrometer here. Nothing leaves this computer.",
@@ -249,3 +245,5 @@ export const texts = define({
   cancel: { en: "Cancel", de: "Abbrechen" },
   apply: { en: "Apply", de: "Übernehmen" },
 });
+
+export const texts = { ...main, ...around };

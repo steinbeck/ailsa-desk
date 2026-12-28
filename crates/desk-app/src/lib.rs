@@ -7,5 +7,6 @@ pub mod measure;
 pub mod propose;
 pub mod rpc;
 pub mod search;
+pub mod settings;
 pub mod spectra;
 pub mod wire;

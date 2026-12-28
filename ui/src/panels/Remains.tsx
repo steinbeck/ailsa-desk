@@ -1,5 +1,6 @@
 /** What is left: the number of structures after every step, always with its unit and never looking more certain than it is. */
 import { ToggleButton } from "react-aria-components";
+import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
 import { useProject } from "../core/project";
 import type { Atom } from "../generated/Atom";
@@ -7,12 +8,13 @@ import type { Candidate } from "../generated/Candidate";
 import type { LiveState } from "../generated/LiveState";
 import { type Key, ppm, said, useT } from "../i18n";
 import { Structure } from "../molecule/Structure";
-import { Section } from "../parts";
+import { Button, Section } from "../parts";
 
 type Tone = "plain" | "attention" | "alarm";
 
 function headline(state: LiveState | null): { key: Key; values?: Record<string, number>; tone: Tone; more?: Key } {
   if (!state || state.is === "idle") return { key: "remains.idle", tone: "plain" };
+  if (state.is === "off") return { key: "remains.off", tone: "plain", more: "remains.offText" };
   if (state.is === "searching") return { key: "remains.searching", tone: "plain" };
   const n = state.structures;
   const s = Math.round(state.seconds);
@@ -57,6 +59,13 @@ export function RemainsPanel() {
           <p className="small soft">{t("remains.assignments", { n: state.assignments })}</p>
         ) : null}
         {more ? <p className="small">{t(more)}</p> : null}
+        {state?.is === "off" ? (
+          <p>
+            <Button small onPress={() => act("search.now")}>
+              {t("action.searchNow")}
+            </Button>
+          </p>
+        ) : null}
         {state?.is === "done" && state.message ? <p className="small soft selectable">{state.message}</p> : null}
       </div>
       <Candidates />

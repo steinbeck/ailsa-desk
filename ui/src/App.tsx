@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { ActionSearch } from "./around/ActionSearch";
+import { act } from "./core/actionList";
 import { onDrop } from "./core/actions";
 import { useFollowCandidates } from "./core/candidates";
-import { request } from "./core/client";
-import { attempt, dismiss, useNotice } from "./core/notice";
+import { useMenuAndKeys } from "./core/menu";
+import { dismiss, useNotice } from "./core/notice";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
-import { shell } from "./core/transport";
-import { said, useLanguage, useT } from "./i18n";
+import { goTo, useStage, type View } from "./core/stage";
+import { said, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
 import { Guide } from "./panels/Guide";
 import { RecordPanel } from "./panels/Record";
@@ -19,31 +20,10 @@ import { Compare } from "./stage/Compare";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
 
-const undo = () => void attempt(request("undo"));
-const redo = () => void attempt(request("redo"));
-
-function useMenu(): void {
-  const { undo: canUndo, redo: canRedo, status } = useProject();
-  const language = useLanguage(s => s.language);
-  useEffect(() => {
-    shell.setMenu({
-      undo: canUndo ? said(canUndo) : null,
-      redo: canRedo ? said(canRedo) : null,
-      project: status === "open",
-      language,
-    });
-  }, [canUndo, canRedo, status, language]);
-}
-
-shell.onMenu(action => {
-  if (action === "undo") undo();
-  if (action === "redo") redo();
-});
-
 export function App() {
   const t = useT();
   const status = useProject(s => s.status);
-  useMenu();
+  useMenuAndKeys();
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
   if (status === "lost") {
     return (
@@ -53,12 +33,17 @@ export function App() {
       </main>
     );
   }
-  return status === "none" ? <Start /> : <Workplace />;
+  return (
+    <>
+      {status === "none" ? <Start /> : <Workplace />}
+      <ActionSearch />
+    </>
+  );
 }
 
 function Workplace() {
   const t = useT();
-  const [view, setView] = useState("spectra");
+  const view = useStage(s => s.view);
   const damage = useProject(s => s.damage);
   useFollowCandidates();
   return (
@@ -71,12 +56,12 @@ function Workplace() {
       onDragOver={e => e.preventDefault()}
       onDrop={onDrop}
     >
-      <TopBar goTo={setView} />
+      <TopBar />
       <aside className="side">
         <AtomsPanel />
       </aside>
       <main className="stage">
-        <Tabs className="views" selectedKey={view} onSelectionChange={key => setView(String(key))}>
+        <Tabs className="views" selectedKey={view} onSelectionChange={key => goTo(key as View)}>
           <TabList aria-label={t("stage.views")} className="view-list">
             <Tab id="spectra">{t("stage.spectra")}</Tab>
             <Tab id="links">{t("stage.links")}</Tab>
@@ -107,9 +92,9 @@ function Workplace() {
   );
 }
 
-function TopBar({ goTo }: { goTo: (view: string) => void }) {
+function TopBar() {
   const t = useT();
-  const notice = useNotice(s => s.text);
+  const { text: notice, news } = useNotice();
   const canUndo = useProject(s => s.undo);
   const canRedo = useProject(s => s.redo);
   return (
@@ -120,7 +105,7 @@ function TopBar({ goTo }: { goTo: (view: string) => void }) {
         aria-label={t("undo")}
         isDisabled={!canUndo}
         hint={canUndo ? t("undoWhat", { what: said(canUndo) }) : undefined}
-        onPress={undo}
+        onPress={() => act("undo")}
       >
         <Icon name="undo" />
       </Button>
@@ -130,13 +115,13 @@ function TopBar({ goTo }: { goTo: (view: string) => void }) {
         aria-label={t("redo")}
         isDisabled={!canRedo}
         hint={canRedo ? t("redoWhat", { what: said(canRedo) }) : undefined}
-        onPress={redo}
+        onPress={() => act("redo")}
       >
         <Icon name="redo" />
       </Button>
       <Guide goTo={goTo} />
       {notice ? (
-        <p className="notice-line" role="alert">
+        <p className="notice-line" data-news={news || undefined} role={news ? "status" : "alert"}>
           {notice}
           <Button look="quiet" small aria-label={t("close")} onPress={dismiss}>
             <Icon name="close" />

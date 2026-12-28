@@ -1,0 +1,224 @@
+/** What can be done in the window as a whole. Other areas add theirs with `provideActions`, e.g. the spectra. */
+import type { LinkStatus } from "../generated/LinkStatus";
+import { said, tr } from "../i18n";
+import { type Action, provideActions } from "./actionList";
+import { openExample, openProject, openSpectra, saveCopy } from "./actions";
+import { request, run } from "./client";
+import { attempt, tell } from "./notice";
+import { setPreferences, usePreferences } from "./preferences";
+import { allOf, useProject } from "./project";
+import { pickNothing, useSelection } from "./selection";
+import { goTo, openDialog, useStage, type View } from "./stage";
+
+const isOpen = () => useProject.getState().status === "open";
+const atoms = () => allOf(useProject.getState().entities, "atom");
+
+const file: Action[] = [
+  {
+    id: "spectra.open",
+    group: "file",
+    name: () => tr("start.openFolder"),
+    keys: "Mod+O",
+    also: ["import", "importieren", "load data", "Daten laden", "Ordner", "folder", "zip", "re", ".open"],
+    act: openSpectra,
+  },
+  {
+    id: "project.open",
+    group: "file",
+    name: () => tr("start.openProject"),
+    keys: "Mod+Shift+O",
+    act: openProject,
+  },
+  {
+    id: "project.new",
+    group: "file",
+    name: () => tr("action.newProject"),
+    keys: "Mod+N",
+    also: ["empty", "leer"],
+    act: () => attempt(request("project.new")),
+  },
+  {
+    id: "example.open",
+    group: "file",
+    name: () => tr("action.example"),
+    also: ["demo", "sample data", "Beispieldaten", "tutorial"],
+    act: openExample,
+  },
+  {
+    id: "project.save",
+    group: "file",
+    name: () => tr("action.save"),
+    keys: "Mod+S",
+    also: ["speichern", "sichern"],
+    can: isOpen,
+    inMenu: false,
+    act: () => tell(tr("action.saved")),
+  },
+  {
+    id: "project.save_copy",
+    group: "file",
+    name: () => tr("action.saveCopy"),
+    keys: "Mod+Shift+S",
+    also: ["save as", "export project", "speichern unter", "wrpa"],
+    can: isOpen,
+    act: saveCopy,
+  },
+  {
+    id: "project.close",
+    group: "file",
+    name: () => tr("action.closeProject"),
+    also: ["start screen", "Startseite"],
+    can: isOpen,
+    act: () => attempt(request("project.close")),
+  },
+];
+
+const edit: Action[] = [
+  {
+    id: "undo",
+    group: "edit",
+    name: () => {
+      const what = useProject.getState().undo;
+      return what ? tr("undoWhat", { what: said(what) }) : tr("undo");
+    },
+    keys: "Mod+Z",
+    can: () => useProject.getState().undo !== null,
+    act: () => attempt(request("undo")),
+  },
+  {
+    id: "redo",
+    group: "edit",
+    name: () => {
+      const what = useProject.getState().redo;
+      return what ? tr("redoWhat", { what: said(what) }) : tr("redo");
+    },
+    keys: "Mod+Shift+Z Mod+Y",
+    can: () => useProject.getState().redo !== null,
+    act: () => attempt(request("redo")),
+  },
+  {
+    id: "select.nothing",
+    group: "edit",
+    name: () => tr("action.selectNothing"),
+    can: () => useSelection.getState().picked.size > 0,
+    act: pickNothing,
+  },
+];
+
+const view = (id: View, digit: number, also: string[] = []): Action => ({
+  id: `view.${id}`,
+  group: "view",
+  name: () => tr("action.show", { what: tr(`stage.${id}`) }),
+  keys: `Mod+${digit}`,
+  also,
+  can: isOpen,
+  on: () => useStage.getState().view === id,
+  act: () => goTo(id),
+});
+
+const views: Action[] = [
+  view("spectra", 1),
+  view("links", 2, ["cross table", "Kreuztabelle", "HMBC", "COSY", "correlation table"]),
+  view("compare", 3, ["candidates", "Kandidaten", "deviation"]),
+  view("report", 4, ["supporting information", "export", "PDF"]),
+  {
+    id: "appearance.dark",
+    group: "view",
+    name: () => tr("action.dark"),
+    also: ["dark mode", "night", "hell", "light mode"],
+    on: () => usePreferences.getState().appearance === "dark",
+    act: () => {
+      const dark = usePreferences.getState().appearance === "dark";
+      return setPreferences({ appearance: dark ? "light" : "dark" });
+    },
+  },
+  {
+    id: "language.en",
+    group: "view",
+    name: () => "English",
+    also: ["language", "Sprache", "Englisch"],
+    on: () => document.documentElement.lang === "en",
+    inMenu: false,
+    act: () => setPreferences({ language: "en" }),
+  },
+  {
+    id: "language.de",
+    group: "view",
+    name: () => "Deutsch",
+    also: ["language", "Sprache", "German"],
+    on: () => document.documentElement.lang === "de",
+    inMenu: false,
+    act: () => setPreferences({ language: "de" }),
+  },
+];
+
+/** The correlation picked last, if one is. */
+function pickedLink(): string | null {
+  const { entities } = useProject.getState();
+  return [...useSelection.getState().picked].find(id => entities.get(id)?.type === "link") ?? null;
+}
+
+const setLink = (status: LinkStatus, keys: string, also: string[]): Action => ({
+  id: `link.${status}`,
+  group: "case",
+  name: () => tr(`action.link.${status}`),
+  keys,
+  scope: "correlation",
+  also,
+  can: () => pickedLink() !== null,
+  act: () => {
+    const link = pickedLink();
+    if (link) return attempt(run("links.set", { links: [link], status }));
+  },
+});
+
+const work: Action[] = [
+  {
+    id: "formula.enter",
+    group: "case",
+    name: () => tr("action.formula"),
+    also: ["molecular formula", "Summenformel", "elemental composition"],
+    can: isOpen,
+    act: () => document.querySelector<HTMLInputElement>(".formula")?.focus(),
+  },
+  {
+    id: "atoms.propose",
+    group: "case",
+    name: () => tr("guide.atomsDo"),
+    also: ["DEPT", "HSQC", "multiplicity", "hybridisation", "MULT"],
+    can: () => isOpen() && atoms().length === 0,
+    act: () => attempt(run("atoms.propose", {})),
+  },
+  setLink("used", "U", ["accept", "benutzen"]),
+  setLink("held", "H", ["doubt", "Zweifel", "ignore", "zurückstellen"]),
+  setLink("rejected", "X", ["artefact", "Artefakt", "delete", "löschen"]),
+  {
+    id: "search.follow",
+    group: "case",
+    name: () => tr("action.liveSearch"),
+    also: ["live", "LSD", "background"],
+    on: () => usePreferences.getState().live.on,
+    act: () => setPreferences({ live: { on: !usePreferences.getState().live.on } }),
+  },
+  {
+    id: "search.now",
+    group: "case",
+    name: () => tr("action.searchNow"),
+    also: ["LSD", "run", "generate structures", "Strukturen erzeugen", "solve"],
+    can: () => atoms().length > 0 && !usePreferences.getState().live.on,
+    act: () => attempt(request("live.once")),
+  },
+];
+
+const help: Action[] = [
+  {
+    id: "actions.search",
+    group: "help",
+    name: () => tr("search.title"),
+    keys: "Mod+K Mod+Shift+P",
+    also: ["command palette", "Befehle"],
+    act: () => openDialog("search"),
+  },
+];
+
+provideActions([...file, ...edit, ...views, ...work, ...help]);

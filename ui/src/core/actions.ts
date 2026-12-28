@@ -26,6 +26,16 @@ export async function openProject(): Promise<void> {
   if (path) await attempt(request("project.open", { path }));
 }
 
+/** Puts a copy of the whole project where the user wants it; work goes on in the open one. */
+export async function saveCopy(): Promise<void> {
+  const { path, entities } = useProject.getState();
+  const sample = entities.get("sample");
+  const formula = sample?.type === "sample" ? sample.formula : null;
+  const name = path?.split(/[\\/]/).at(-1) ?? `${formula || "Project"}.ailsadesk`;
+  const target = await shell.saveAs(name, ["ailsadesk"]);
+  if (target) await attempt(request("project.save_copy", { path: target }));
+}
+
 export async function openExample(): Promise<void> {
   if ((await attempt(request("project.new"))) !== null) await attempt(request("example.open"));
 }

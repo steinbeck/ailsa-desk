@@ -3,6 +3,7 @@
 use crate::app::{App, no_project};
 use crate::candidates;
 use crate::search::{CANDIDATES, Live, StoredCandidates};
+use crate::settings;
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
@@ -82,7 +83,8 @@ fn give(value: impl Serialize) -> Result<Reply, Refusal> {
 
 /// Methods that change the project; they are carried out one after another in the order of their arrival.
 pub fn is_change(method: &str) -> bool {
-    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open") || method.starts_with("project.")
+    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open" | "settings.set" | "live.switch")
+        || method.starts_with("project.")
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
@@ -121,7 +123,7 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             give(Value::Null)
         }
         "snapshot" => {
-            let live = app.live.now().map(|(live, _)| live);
+            let live = app.live.state();
             let snapshot = app.with_desk(|desk| {
                 Ok(Snapshot {
                     path: desk.store().path().map(|p| p.to_string_lossy().into_owned()),
@@ -177,9 +179,15 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             struct P {
                 on: bool,
             }
-            app.live.switch(app, take::<P>(params)?.on);
+            let on = take::<P>(params)?.on;
+            give(settings::set(app, &json!({ "live": { "on": on } }))?)
+        }
+        "live.once" => {
+            app.live.once(app);
             give(Value::Null)
         }
+        "settings.get" => give(app.settings.now()),
+        "settings.set" => give(settings::set(app, &params)?),
         "candidates" => {
             #[derive(Deserialize)]
             struct P {
