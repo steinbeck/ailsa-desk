@@ -60,21 +60,6 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEAL
 """
 
 
-def notice(number):
-    """A section of NOTICE, without its heading."""
-    parts = re.split(r"^\d+\. .*\n-+\n", (ROOT / "NOTICE").read_text("utf-8"), flags=re.M)
-    return parts[number]
-
-
-def ported(out):
-    """Fonts, and code of others that was ported: no package manager knows about either."""
-    # Many crates bring this text along.
-    apache = [t for t in out.texts if "Apache License" in t[:200] and "TERMS AND CONDITIONS" in t][:1]
-    out.add("core", "Source Sans 3 and Source Serif 4", None, "OFL-1.1", "https://github.com/adobe-fonts", [(ROOT / "crates/desk-render/fonts/OFL.txt").read_text("utf-8")])
-    out.add("core", "nmrglue (ported in part)", "0.12", "BSD-3-Clause", "https://www.nmrglue.com", [notice(6)])
-    out.add("core", "MS-Numpress (ported in part)", None, "Apache-2.0 OR BSD-3-Clause", "https://github.com/ms-numpress/ms-numpress", apache)
-
-
 class List:
     def __init__(self):
         self.components, self.texts, self.missing = [], [], []
@@ -212,7 +197,6 @@ def main():
         chemistry(out, arguments.chem)
     taken_over(out)
     crates(out)
-    ported(out)
     packages(out)
     for name, version, licence, file in arguments.shell:
         out.add("shell", name, version, licence, None, [Path(file).read_text("utf-8", "replace")])
