@@ -130,7 +130,9 @@ fn alone(s: &Signal, e: &Evidence, formula: &Formula, heights: Option<&Heights>,
         if foreign && e.signals.iter().any(beside) {
             *value += 6f64.ln();
         }
-        if s.height <= 0.0 && s.apt.is_none() {
+        if s.unseen {
+            *value += f64::ln(if foreign { 0.7 } else { 0.3 });
+        } else if s.height <= 0.0 && s.apt.is_none() {
             // a negative line in an ordinary 13C spectrum is an artefact
             *value += if foreign { 0.0 } else { -12.0 };
         }
@@ -226,6 +228,11 @@ fn cross_weight(s: &Signal, e: &Evidence, foreign: bool, h: u8) -> f64 {
     // What is much weaker than usual is a remainder of something else.
     let seen = s.cross.first().filter(|c| c.height.abs() > 0.05);
     let Some(first) = seen else {
+        // A cross-peak within reach went to a neighbour but may be of this carbon: nothing is known then, except by the sign.
+        if let Some(near) = s.shared.first().filter(|_| !foreign) {
+            let fits = !e.edited || h == 0 || (near.height > 0.0) != (h == 2);
+            return f64::ln(if fits { 0.5 } else { 0.1 });
+        }
         return f64::ln(match (foreign, h) {
             (true, _) => 0.85,
             (_, 0) => 0.97,
@@ -327,6 +334,9 @@ fn usual_proton(h: u8, carbon: f64, proton: f64) -> bool {
 
 fn contribution(m: &Member, reading: (u8, u8)) -> [(usize, f64); 2] {
     let (n, h) = (usize::from(reading.0), usize::from(reading.1));
+    if m.maybe {
+        return [(n * h, 0.7), (0, 0.3)];
+    }
     if n == 2 && h != 2 && m.of == 2 {
         // two different carbons that happen to have the same shift, each with its own proton signal, or two equivalent ones
         return [(h * usize::from(m.shifts), 0.6), (if m.main { n * h } else { 0 }, 0.4)];
@@ -534,6 +544,18 @@ fn upright(e: &Evidence, formula: &Formula, crowd: f64) -> (Evidence, Turned) {
     let has = |f: &dyn Fn(&Signal) -> bool| e.signals.iter().any(f);
     let choices = |present: bool| if present { vec![false, true] } else { vec![false] };
     let mut best: Option<(f64, Evidence, Turned)> = None;
+    // What is called a DEPT-90 may be a DEPT-45 or a spoilt one, which shows everything.
+    let shown = |s: &Signal| s.dept90.is_some_and(|v| v.abs() > 0.4);
+    let in_both = e.signals.iter().filter(|s| shown(s) && s.dept135.is_some_and(|v| v.abs() > 0.4));
+    let signs: Vec<bool> = in_both.filter_map(|s| s.dept135).map(|v| v > 0.0).collect();
+    let up = signs.iter().filter(|u| **u).count();
+    // CH alone means one sign in the DEPT-135
+    let few = up.min(signs.len() - up);
+    let everything = few >= 2 && few * 5 > signs.len();
+    let e = &Evidence {
+        signals: e.signals.iter().map(|s| Signal { dept90: s.dept90.filter(|_| !everything), ..s.clone() }).collect(),
+        ..e.clone()
+    };
     for dept in choices(has(&|s| s.dept135.is_some_and(|v| v != 0.0))) {
         for apt in choices(has(&|s| s.apt.is_some())) {
             // with signs as they are, turned over, or without meaning: a spectrum that is not edited has negative side lobes
@@ -700,7 +722,18 @@ mod tests {
             origin: Origin::computed("test", ""),
         };
         let cross = protons.iter().map(cross).collect();
-        Signal { peak, ppm, height, dept135, dept90: None, apt: None, in_hsqc: true, cross }
+        Signal {
+            peak,
+            ppm,
+            height,
+            dept135,
+            dept90: None,
+            apt: None,
+            in_hsqc: true,
+            cross,
+            shared: vec![],
+            unseen: false,
+        }
     }
 
     /// Integrals as they follow from the hydrogens of each signal: (signal, hydrogens).
@@ -709,7 +742,7 @@ mod tests {
             from: signal as f64 + 0.1,
             to: signal as f64,
             area,
-            members: vec![Member { signal, shifts: 1, of: 1, main: true }],
+            members: vec![Member { signal, shifts: 1, of: 1, main: true, maybe: false }],
         };
         Evidence {
             stretches: areas.iter().map(stretch).collect(),
@@ -785,5 +818,62 @@ mod tests {
         let c = conclude(&e, &w, &formula);
         assert!(c.carbons[5].hydrogens.len() > 1, "{:?}", c.carbons[5].hydrogens);
         assert!(c.carbons[0].hydrogens == [0]);
+    }
+
+    #[test]
+    fn a_carbon_only_the_hsqc_shows_fills_a_gap_and_nothing_else() {
+        let formula = Formula::parse("C8H10O").unwrap();
+        let mut whole = methylanisole(1.0);
+        let mut hidden = signal(53.9, 0.0, None, &[3.01]);
+        hidden.unseen = true;
+        whole.signals.push(hidden);
+        // the lines are judged first; nothing is missing, so it stays out
+        let (e, w) = weigh(&whole.with_a_line(), &formula);
+        let c = conclude(&e, &w, &formula);
+        assert_eq!((c.carbons.len(), c.hidden), (6, 0));
+        // without the line of OCH3 it takes the place
+        let mut gap = methylanisole(1.0);
+        gap.signals[4] = signal(55.3, 0.0, None, &[3.77]);
+        gap.signals[4].unseen = true;
+        let (e, w) = weigh(&gap, &formula);
+        let c = conclude(&e, &w, &formula);
+        let found = c.carbons.iter().find(|c| c.peak.is_none()).unwrap();
+        assert!((found.ppm - 55.3).abs() < 1e-9 && found.hydrogens.contains(&3) && c.hidden == 0);
+    }
+
+    #[test]
+    fn a_cross_peak_two_carbons_may_share_excludes_nothing() {
+        let formula = Formula::parse("C8H10O").unwrap();
+        let mut e = methylanisole(1.0);
+        e.dept135 = None;
+        e.signals.iter_mut().for_each(|s| s.dept135 = None);
+        e.stretches.clear();
+        let alone = weigh(&e, &formula).1.hydrogens(2, 1);
+        // 129.8 beside 129.9: the HSQC does not tell which of them has the proton
+        e.signals[2].shared = e.signals[1].cross.clone();
+        let (e, w) = weigh(&e, &formula);
+        assert!(w.hydrogens(2, 1) > 50.0 * alone, "{alone} {}", w.hydrogens(2, 1));
+        let c = conclude(&e, &w, &formula);
+        assert_eq!((c.carbons[2].hydrogens.contains(&1), c.carbons[2].shifts.as_slice()), (true, &[7.08][..]));
+    }
+
+    #[test]
+    fn a_dept_90_that_shows_everything_says_nothing() {
+        let formula = Formula::parse("C5H12O").unwrap();
+        // 3-methylbutan-1-ol; CH and CH3 up, CH2 down; the last line is that of two CH3
+        let up = |ppm, sign| signal(ppm, 1.0, Some(sign), &[1.5]);
+        let mut e = evidence(vec![up(61.0, -1.0), up(41.7, -1.0), up(24.8, 1.0), up(22.6, 1.0)], &[]);
+        e.signals[3].height = 2.0;
+        e.signals.iter_mut().for_each(|s| s.dept90 = Some(1.0));
+        let (read, _) = weigh(&e, &formula);
+        assert!(read.signals.iter().all(|s| s.dept90.is_none()));
+        // as it should be: the CH alone
+        e.signals.iter_mut().for_each(|s| s.dept90 = Some(0.0));
+        e.signals[2].dept90 = Some(1.0);
+        let (read, w) = weigh(&e, &formula);
+        assert!(read.signals.iter().all(|s| s.dept90.is_some()));
+        // CH is rare at this shift without nitrogen, so CH3 stays open, but the DEPT-90 makes CH the likelier one
+        let ch = w.hydrogens(2, 1);
+        assert!(ch > 0.5, "{ch}");
     }
 }

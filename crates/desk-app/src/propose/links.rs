@@ -231,8 +231,15 @@ fn hmbc(
         if a.iter().any(|c| crowded.contains(c)) {
             a.extend(hidden.iter().cloned());
         }
-        let b = sorted(real.iter().map(|(_, h)| (*h).clone()).collect());
-        let share = p.peak.snr / strongest.get(&p.f2).copied().unwrap_or(p.peak.snr).max(1e-9);
+        let mut b = sorted(real.iter().map(|(_, h)| (*h).clone()).collect());
+        // Two carbons at one place may each have one of the protons.
+        let open = |id: &Id| state.get::<Atom>(id).is_some_and(|a| a.hydrogens.is_open() && a.proton_shifts.len() == 2);
+        if b.iter().any(|h| crowded.contains(h) && open(h)) {
+            b.extend(hidden.iter().cloned());
+        }
+        // Whichever of the possible protons it is, it has to be strong for that one.
+        let most = crossings.iter().filter_map(|(_, j)| strongest.get(j)).copied().fold(0.0, f64::max);
+        let share = p.peak.snr / if most > 0.0 { most } else { p.peak.snr.max(1e-9) };
         let snr = p.peak.snr;
         // A maximum on the foot of a much stronger peak in the same row belongs to that one.
         let on_foot = rows.iter().any(|(at, height)| {
@@ -434,7 +441,8 @@ fn room(p: &Proton, partner: &Proton) -> usize {
     match (p.hybrid, p.hydrogens) {
         (_, Some(3)) => 1,
         // one of the two neighbours of =CH- holds the double bond
-        (Some(Hybrid::Sp2), Some(1)) => {
+        // it has a proton signal, so if the number is open it is at least one
+        (Some(Hybrid::Sp2), Some(1) | None) => {
             if partner.hybrid == Some(Hybrid::Sp3) {
                 1
             } else {
@@ -548,12 +556,37 @@ fn cosy(
         // More partners than the atom has room for: the weakest ones couple over more bonds.
         for (own, group, partner) in [(&p.a, &a, &p.b), (&p.b, &b, &p.a)] {
             let q = &protons[own[0]];
-            if group.len() != 1 {
-                continue;
-            }
+            // several carbons with the same proton shift have room for as many more
+            let space: usize = group
+                .iter()
+                .filter_map(|g| own.iter().find(|i| protons[**i].group == *g))
+                .map(|i| room(&protons[*i], &protons[partner[0]]))
+                .sum();
             let only_saturated = q.hybrid == Some(Hybrid::Sp2) && sp3(partner);
-            let rivals = stronger().filter_map(|r| other(r, group)).filter(|o| !only_saturated || sp3(o)).count();
-            if rivals >= room(q, &protons[partner[0]]) {
+            // a pair of one of these carbons alone takes a place as well
+            let part = |list: &[usize]| groups(list).iter().all(|g| group.contains(g));
+            let opposite = |r: &Pair| {
+                if part(&r.a) {
+                    Some(r.b.clone())
+                } else if part(&r.b) {
+                    Some(r.a.clone())
+                } else {
+                    None
+                }
+            };
+            let rivals = stronger().filter_map(opposite).filter(|o| !only_saturated || sp3(o)).count();
+            // Across a double bond with a CH3 or CH2 on its other end the coupling over four bonds can be as strong as that over
+            // three. With more partners of like strength than places none of them is sure.
+            if only_saturated && rivals < space {
+                let alike = possible().filter(|r| !std::ptr::eq(*r, p) && weight(r) > 0.33 * weight(p));
+                if alike.filter_map(opposite).filter(|o| sp3(o)).count() >= space {
+                    return Some(text!(
+                        "the carbon with the proton at {:.2} has several partners of like strength but room for fewer: one couples over four bonds",
+                        "der Kohlenstoff mit dem Proton bei {:.2} hat mehrere ähnlich starke Partner, aber weniger Plätze: Einer koppelt über vier Bindungen"; q.ppm
+                    ));
+                }
+            }
+            if rivals >= space {
                 return Some(text!(
                     "the carbon with the proton at {:.2} already has as many stronger partners as it has room for",
                     "der Kohlenstoff mit dem Proton bei {:.2} hat schon so viele stärkere Partner, wie Platz haben"; q.ppm
@@ -678,6 +711,8 @@ mod tests {
         assert_eq!(room(&proton(0.9, 3, Hybrid::Sp3), &ch2), 1);
         assert_eq!((room(&ch2, &vinyl), room(&vinyl, &ch2), room(&vinyl, &vinyl)), (2, 1, 2));
         assert_eq!(room(&proton(3.5, 1, Hybrid::Sp3), &ch2), 3);
+        // CH or C, but it has a proton signal
+        assert_eq!(room(&Proton { hydrogens: None, ..proton(5.2, 1, Hybrid::Sp2) }, &ch2), 1);
     }
 
     #[test]
