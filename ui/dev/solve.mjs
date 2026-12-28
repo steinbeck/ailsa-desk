@@ -13,14 +13,9 @@ page.on("console", m => m.type() === "error" && console.log(m.text()));
 page.on("pageerror", e => console.log(String(e)));
 let n = 0;
 const shot = async name => page.screenshot({ path: `${out}/solve-${String(++n).padStart(2, "0")}-${name}.png` });
-const say = async () => console.log(`  ${(await page.locator(".guide p").allTextContents()).join()} | ${await page.locator(".remains-number").textContent()}`);
+const say = async () =>
   console.log(
-    `  ${
-      (await page
-        .locator(".guide p")
-        .textContent()
-        .catch(() => "")) ?? ""
-    } | ${await page.locator(".remains-number").textContent()}`,
+    `  ${(await page.locator(".guide p").allTextContents()).join()} | ${await page.locator(".remains-number").textContent()}`,
   );
 const press = async name => {
   await page.locator(".guide").getByRole("button", { name }).click();
