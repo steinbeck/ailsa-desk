@@ -223,6 +223,8 @@ async function askWhere(suggested: string, extensions: string[]): Promise<string
     title: word("save", language),
     defaultPath: join(app.getPath("documents"), basename(suggested)),
     filters: extensions.length ? [{ name, extensions }] : [],
+    // The other systems ask of their own accord whether a file may be replaced.
+    properties: ["showOverwriteConfirmation"],
   });
   if (canceled || !filePath) return null;
   remember(filePath);

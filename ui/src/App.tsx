@@ -39,9 +39,11 @@ import { Hints } from "./panels/Hints";
 import { Playback } from "./panels/Playback";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
+import { SaveNews } from "./panels/SaveNews";
 import { Start } from "./panels/Start";
 import { Button } from "./parts";
 import { Icon } from "./parts/icons";
+import { Question } from "./parts/Question";
 import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
@@ -99,6 +101,7 @@ export function App() {
       <DiagnosticsWindow />
       <UpdateWindow />
       <ConcludeWindow />
+      <Question />
       <JournalWindow />
       <ConditionsWindow />
       <AiStartWindow />
@@ -133,6 +136,7 @@ function Workplace() {
     >
       <div className="head" data-help="question">
         <TopBar />
+        <SaveNews />
         <VisitorQuestion />
         {past === null ? <Tour /> : <Playback />}
       </div>
@@ -210,13 +214,11 @@ function SaveState() {
       </Button>
     );
   }
-  const state = saved.problem ? "save.failed" : saved.up_to_date ? "save.done" : "save.pending";
+  const state = saved.up_to_date ? "save.done" : saved.problem ? "save.failed" : "save.pending";
   return (
-    <span className="save-state" data-problem={saved.problem ? true : undefined}>
+    <span className="save-state" data-problem={state === "save.failed" || undefined}>
       <span className="save-name">{saved.name.replace(/\.ailsadesk$/i, "")}</span>
-      <span className="save-word" role={saved.problem ? "alert" : undefined}>
-        {saved.problem ? said(saved.problem) : t(state)}
-      </span>
+      <span className="save-word">{t(state)}</span>
     </span>
   );
 }

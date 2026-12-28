@@ -1,10 +1,11 @@
 /** What people can start from several places: start screen, menu, next question, dropping files. */
 
 import type { Saved } from "../generated/Saved";
-import { tr } from "../i18n";
-import { request, run } from "./client";
-import { attempt, tell } from "./notice";
+import { said, tr } from "../i18n";
+import { Refused, request, run } from "./client";
+import { attempt, dismiss, tell } from "./notice";
 import { useProject } from "./project";
+import { ask } from "./question";
 import { shell } from "./transport";
 
 /** Opens files or folders; a project file as a project, everything else as spectra in the open or a new project. */
@@ -35,13 +36,45 @@ export async function save(): Promise<void> {
   if (saved && !saved.problem) tell(tr("action.saved"));
 }
 
+/** The person's file is write-protected, and they have said that it may be replaced all the same. */
+export async function saveOverProtection(): Promise<void> {
+  const saved = await attempt(request<Saved>("project.save", { protected: true }));
+  if (saved && !saved.problem) tell(tr("action.saved"));
+}
+
+/**
+ * Writes to a place somebody has chosen. The dialog of the system has asked whether a file with exactly this name may be
+ * replaced; the core asks about everything it did not know: an ending that was added, a protected file, a file that came
+ * a moment ago.
+ */
+async function saveTo(method: "project.save_as" | "project.save_copy", path: string): Promise<void> {
+  const agreed = { replace: path.toLowerCase().endsWith(".ailsadesk"), protected: false };
+  for (;;) {
+    try {
+      await request(method, { path, ...agreed });
+      dismiss();
+      return;
+    } catch (error) {
+      const code = error instanceof Refused ? error.code : null;
+      if (!(error instanceof Refused) || (code !== "exists" && code !== "protected")) {
+        await attempt(Promise.reject(error));
+        return;
+      }
+      const yes = tr(code === "exists" ? "save.replace" : "save.replaceProtected");
+      if (!(await ask(said(error.text), yes))) return;
+      if (code === "exists") agreed.replace = true;
+      else agreed.protected = true;
+    }
+  }
+}
+
 /** Gives the project a name, or a new one. Afterwards it is saved by itself. */
 export async function saveAs(): Promise<void> {
   const { saved, entities } = useProject.getState();
   const project = entities.get("project");
   const title = project?.type === "project" ? project.title : "";
   const path = await shell.saveAs(saved?.name ?? `${title || "project"}.ailsadesk`, ["ailsadesk"]);
-  if (path) await attempt(request("project.save_as", { path }));
+  if (path) await saveTo("project.save_as", path);
 }
 
 /** Puts a copy of the whole project where the user wants it; work goes on in the open one. */
@@ -51,7 +84,7 @@ export async function saveCopy(): Promise<void> {
   const formula = sample?.type === "sample" ? sample.formula : null;
   const name = saved?.name ?? `${formula || "Project"}.ailsadesk`;
   const target = await shell.saveAs(name, ["ailsadesk"]);
-  if (target) await attempt(request("project.save_copy", { path: target }));
+  if (target) await saveTo("project.save_copy", target);
 }
 
 export async function openExample(): Promise<void> {

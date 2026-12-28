@@ -48,6 +48,14 @@ result can tell (number of structures, candidates, doubts) is left out and said 
 and nothing has to be drawn twice. *Rejected:* a search for each step while playing (minutes for a long case); undoing step by step (it
 would write into the record).
 
+**D-63 The person's file is exchanged, not overwritten.** A complete copy is made in the app's own folder, written beside the file, and then
+the two change places in one step (`renameat2`, `renamex_np`, `ReplaceFile`). Only then the version that was there is looked at: if it is
+not the one the app knew, it goes back and ours gets a name of its own. *Why:* looking first and replacing afterwards leaves a gap in which
+a synchronisation loses its version without a word. The project is not held meanwhile, so nobody waits for a slow server. *Left over:*
+sticks and most servers cannot exchange files. There the file is looked at directly before it is replaced; the gap is one call to the
+system wide. *Rejected:* a lock file (synchronisations and other programs do not know it); writing into the existing file (half a file
+after a crash).
+
 **D-06 Some statements LSD cannot express are checked afterwards.** LSD has no way to say "this proton belongs to C-9 or
 C-10", and its tolerance for long couplings (`ELIM`) applies to all correlations together. LSD receives the weaker
 statement; the app removes candidates that violate the exact one and reports the number. *Evidence:* evaluation by hand:

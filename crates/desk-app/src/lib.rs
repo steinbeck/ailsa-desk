@@ -33,5 +33,6 @@ pub mod solvents;
 pub mod spectra;
 pub mod spectra_rpc;
 pub mod stability;
+mod users_file;
 pub mod wire;
 pub mod workspace;

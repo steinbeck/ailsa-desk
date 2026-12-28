@@ -8,6 +8,7 @@ use crate::insight;
 use crate::output;
 use crate::picture::{self, PictureWish};
 use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
+use crate::workspace::Agreed;
 use crate::{diagnostics, settings};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
@@ -172,11 +173,16 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             give(Value::Null)
         }
         "project.save" => {
-            app.write_through();
+            let agreed: Agreed = if params.is_null() { Agreed::default() } else { take(params)? };
+            if agreed.protected {
+                app.write_over_protection()
+            } else {
+                app.write_through()
+            }
             give(app.saved())
         }
         "project.save_as" => {
-            app.save_as(&take::<PathParam>(params)?.path)?;
+            app.save_as_agreed(&take::<PathParam>(params.clone())?.path, take(params)?)?;
             give(app.saved())
         }
         "project.resume" => {
@@ -193,7 +199,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         }
         "projects" => give(json!({ "recent": app.recent(), "unsaved": app.unsaved() })),
         "project.save_copy" => {
-            app.save_copy(&take::<PathParam>(params)?.path)?;
+            app.save_copy_agreed(&take::<PathParam>(params.clone())?.path, take(params)?)?;
             give(Value::Null)
         }
         "project.save_clean" => give(output::clean::save(app, &take::<PathParam>(params)?.path)?),

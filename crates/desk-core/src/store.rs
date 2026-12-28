@@ -3,6 +3,8 @@
 //! Every committed step is on disk before anyone sees it as done, so a crash loses nothing that was confirmed.
 
 use crate::journal::Entry;
+use crate::text;
+use crate::text::Text;
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use sha2::{Digest, Sha256};
@@ -51,6 +53,28 @@ pub enum StoreError {
     Damaged(String),
     #[error("the project file cannot be written or read: {0}")]
     Io(String),
+    #[error("the disk is full")]
+    Full,
+}
+
+impl StoreError {
+    /// For people, as part of a sentence: without the words of the database, which knows one language, and without paths.
+    pub fn reason(&self) -> Text {
+        match self {
+            Self::NotAProject => text!("this is not an Ailsa-Desk project", "das ist kein Ailsa-Desk-Projekt"),
+            Self::TooNew { .. } => {
+                text!("it comes from a newer version of the app", "es stammt aus einer neueren Fassung der App")
+            }
+            Self::Old { .. } => {
+                text!("it comes from an older version of the app", "es stammt aus einer älteren Fassung der App")
+            }
+            Self::Damaged(_) => text!("the project file is damaged", "die Projektdatei ist beschädigt"),
+            Self::Io(_) => {
+                text!("the app cannot write to its own folder", "die App kann nicht in ihren eigenen Ordner schreiben")
+            }
+            Self::Full => text!("the disk is full", "der Datenträger ist voll"),
+        }
+    }
 }
 
 impl From<rusqlite::Error> for StoreError {
@@ -58,6 +82,7 @@ impl From<rusqlite::Error> for StoreError {
         match e.sqlite_error_code() {
             Some(rusqlite::ErrorCode::NotADatabase) => Self::NotAProject,
             Some(rusqlite::ErrorCode::DatabaseCorrupt) => Self::Damaged(e.to_string()),
+            Some(rusqlite::ErrorCode::DiskFull) => Self::Full,
             _ => Self::Io(e.to_string()),
         }
     }
