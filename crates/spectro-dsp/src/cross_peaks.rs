@@ -885,6 +885,36 @@ mod tests {
     }
 
     #[test]
+    fn the_mirror_image_decides_between_close_protons() {
+        // in the indirect dimension the peak lies between 5.00 and 4.88, a little nearer to the wrong one
+        let protons: Vec<Known> = [7.0, 5.0, 4.88].iter().map(|s| Known::line(*s)).collect();
+        let data = matrix(&[(4.955, 7.0, 100.0), (7.0, 4.88, 100.0)], &[]);
+        let options = CrossOptions { resolution: Some([0.15, 0.03]), ..CrossOptions::default() };
+        let found = guided_pairs(&data, &protons, &options).unwrap();
+        assert_eq!(found.proposals.len(), 1, "{found:?}");
+        assert_eq!(found.proposals[0].protons, (0, 2));
+        assert!(found.proposals[0].on_both_sides() && found.proposals[0].alternatives.is_empty());
+        // the peak alone cannot tell
+        let alone = guided_pairs(&matrix(&[(4.955, 7.0, 100.0)], &[]), &protons, &options).unwrap();
+        assert_eq!((alone.proposals[0].protons, &alone.proposals[0].alternatives[..]), ((0, 1), &[(0, 2)][..]));
+    }
+
+    #[test]
+    fn a_noisy_column_excuses_an_empty_side() {
+        let protons = [Known::line(5.0), Known::line(1.0)];
+        let mut data = matrix(&[(1.0, 5.0, 100.0)], &[]);
+        let sides =
+            |d: &Dataset| guided_pairs(d, &protons, &CrossOptions::default()).unwrap().proposals[0].sides.clone();
+        assert!(matches!(sides(&data), [Side::Missing, Side::Seen { .. }]));
+        // a streak through the empty place that happens to be calm just there
+        let (row, column) = (data.axes[0].index(5.0) as usize, data.axes[1].index(1.0).round() as usize);
+        for i in (0..SIZE).filter(|i| i.abs_diff(row) > 8) {
+            data.block.re[i * SIZE + column] += if i % 2 == 0 { 30.0 } else { -30.0 };
+        }
+        assert!(matches!(sides(&data), [Side::Buried, Side::Seen { .. }]));
+    }
+
+    #[test]
     fn a_symmetrised_matrix_is_recognised() {
         let mut data = matrix(&[(7.0, 3.0, 100.0)], &[]);
         for i in 0..SIZE {
