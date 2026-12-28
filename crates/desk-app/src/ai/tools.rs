@@ -605,6 +605,15 @@ impl Tools for CaseTools {
             }
             None => Err(Refusal::not_allowed(text!("There is no tool {}.", "Es gibt kein Werkzeug {}."; name))),
         };
-        result.unwrap_or_else(|refusal| ToolOutput::error(format!("Not done ({}): {}", refusal.code, refusal.text.en)))
+        result.unwrap_or_else(|refusal| {
+            // The sentence of the core names the last step, which may contain the name of a file.
+            if refusal.code == "outdated" {
+                let (steps, _) = news(&self.app, &self.actor).unwrap_or_default();
+                return ToolOutput::error(format!(
+                    "Not done (outdated): the user changed the project since you last looked. Think about what follows and decide again.\n{steps}"
+                ));
+            }
+            ToolOutput::error(format!("Not done ({}): {}", refusal.code, refusal.text.en))
+        })
     }
 }

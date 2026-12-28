@@ -94,6 +94,16 @@ fn the_example_is_solved_with_the_tools_and_no_name_gets_out() {
     said.push(ai.done("links.look", json!({ "status": "held" })));
     assert!(said.last().unwrap().contains("0.93/163"), "{}", said.last().unwrap());
 
+    // News of the user, also those that name a file, reach the AI without the name.
+    let archive = s.folder.path().join("Secret name of the substance.zip");
+    let example = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/example/example-1.zip");
+    std::fs::copy(example, &archive).unwrap();
+    s.run(Command::DataImport { paths: vec![archive.to_string_lossy().into_owned()] }).unwrap();
+    let late = ai.tools.call("notes.add", json!({ "text": "x" }), &Call::alone());
+    assert!(late.is_error && late.text.contains("outdated") && late.text.contains("data are open"), "{}", late.text);
+    said.push(late.text);
+    s.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
+
     // Mistakes are answered in a way that helps.
     let odd = ai.call("atoms.set", json!({ "atom": "a1", "hydrogen": [1], "why": why }));
     assert!(odd.is_error && odd.text.contains("hydrogens"), "{}", odd.text);
@@ -124,6 +134,7 @@ fn the_example_is_solved_with_the_tools_and_no_name_gets_out() {
         names.extend(spectrum.title.clone());
         names.push(spectrum.path.clone());
     }
+    names.push("Secret name".into());
     names.retain(|n| n.len() > 3);
     assert!(!names.is_empty());
     for text in &said {
