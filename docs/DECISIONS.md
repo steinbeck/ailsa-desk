@@ -142,6 +142,13 @@ rings of three and four, eight patterns). Two kinds are left out because the dif
 pointing outwards aromatic (2,3-dimethylidene-2,3-dihydrofuran) and finds benzene in bicyclo[2.2.2]octatrienes. *Price:* systems that
 are aromatic only as a whole, such as azulene, are not found; draw them with "any bond".
 
+**D-49 A fragment with bond orders is in a structure if one drawing of the structure contains it as a whole.** *Why:* where the double
+bonds of a benzene ring stand is a matter of the drawing, so the answer must not depend on it; but taking each bond by itself for single
+or double found cyclohexane in benzene, and forbidding a saturated ring removed toluene. *Evidence:* 5,310 answers of RDKit about 52
+structures in every way to draw them and 59 fragments (`tests/engines/known/fragments.txt`), 290 of them different before. *Price:* "C-C-C"
+is in propenylbenzene but not in benzene, and cyclooctatetraene contains the chain of alternating bonds although its bonds do not
+alternate at will; both follow from the same rule.
+
 **D-38 The skeletons that come with LSD are read where LSD is installed.** 481 terpene skeletons by Jean-Marc Nuzillard, offered by
 name. *Why:* the files are part of LSD (GPL) and stay in its package; the app reads them like any other data and copies nothing into
 its own source. The 42 building blocks beside them are ours.
