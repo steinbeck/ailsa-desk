@@ -21,7 +21,7 @@ import { Core } from "./core.ts";
 import { type Kept, placeOn, readKept, SMALLEST } from "./keepWindow.ts";
 import { HOME, isPage, mayOpen } from "./links.ts";
 import { firstMenu, template } from "./menu.ts";
-import { announcePage, confine, servePage } from "./page.ts";
+import { announcePage, confine, keepQuiet, servePage } from "./page.ts";
 import { pdfOf, writeWhole } from "./pdf.ts";
 import { coreEnvironment, places, referenceFolder } from "./places.ts";
 import { afterStart, atStart, wayFor } from "./update/install.ts";
@@ -38,6 +38,9 @@ app.setName("Ailsa-Desk");
  */
 const partly = app.commandLine.hasSwitch("no-sandbox");
 app.enableSandbox();
+// Chromium asks a server of Google for a dictionary as soon as a session exists, even if no window checks spelling and even if
+// checking is switched off. Only without a language there is nothing to fetch.
+app.on("session-created", session => session.setSpellCheckerLanguages([]));
 announcePage();
 // Chromium distrusts software drawing on Linux and would offer no WebGL2 at all on a computer without a usable graphics
 // card. Mesa draws there correctly and twice as fast as the replacement Chromium brings along (measured in spikes/shells).
@@ -333,6 +336,8 @@ app.on("before-quit", event => {
     app.quit();
   });
 });
+
+app.on("session-created", keepQuiet);
 
 void app.whenReady().then(async () => {
   openLog();
