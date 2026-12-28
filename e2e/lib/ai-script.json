@@ -1,0 +1,23 @@
+{
+  "turns": [
+    [
+      {"text": "I look at the case first."},
+      {"call": "case_look", "input": {}},
+      {"text": "Six spectra, and the formula is known. I look for the signals in the carbon spectrum."},
+      {"call": "peaks_pick", "input": {"spectrum": "s2", "min_snr": 8, "why": "Fourteen carbons are expected; below this the noise begins."}},
+      {"text": "There are fifteen lines for fourteen carbons. The weakest, at 29.71 ppm, has no proton partner."},
+      {"call": "peaks_set_role", "input": {"peaks": ["p14"], "role": "impurity", "why": "The fifteenth and weakest line, without a partner in the HSQC."}},
+      {"call": "atoms_propose", "input": {}},
+      {"call": "links_propose", "input": {"spectrum": "s4", "tolerance_indirect": 0, "tolerance_proton": 0}},
+      {"call": "links_propose", "input": {"spectrum": "s6", "tolerance_indirect": 0, "tolerance_proton": 0}},
+      {"text": "The correlations are there. I think about the carbonyl group next."},
+      {"wait_ms": 6000},
+      {"call": "links_look", "input": {}},
+      {"text": "The user held back one correlation. I leave it that way and look at what follows from it."},
+      {"call": "result_look", "input": {}},
+      {"call": "search_start", "input": {}},
+      {"call": "result_look", "input": {}},
+      {"text": "The first candidate fits all correlations in use."}
+    ]
+  ]
+}
