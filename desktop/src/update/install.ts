@@ -13,11 +13,17 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { copyFile, rename, rm } from "node:fs/promises";
+import * as usual from "node:fs/promises";
+import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+
+// Electron's own file functions take an .asar file for a folder and cannot remove the one inside an old version of the app.
+const { copyFile, rename, rm }: typeof usual = process.versions["electron"]
+  ? createRequire(import.meta.url)("original-fs").promises
+  : usual;
 
 /** How this copy of the app can be renewed: by itself, or only by fetching the package from the page of the release. */
 export type Way =

@@ -156,7 +156,7 @@ export default async function flow({ start, step, shot }) {
     const complaints = app
       .log()
       .split("\n")
-      .filter(l => /page:|page gone|core lost|refused/.test(l));
+      .filter(l => /page:|page gone|core lost|refused|unexpected/.test(l));
     assert.deepEqual(complaints, []);
   });
 }

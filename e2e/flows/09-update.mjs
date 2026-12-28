@@ -18,7 +18,7 @@ function usualData() {
   return join(homedir(), ".config", "Ailsa-Desk");
 }
 
-export default async function flow({ start, step, shot, screen, next, program, packages, stopByLog }) {
+export default async function flow({ start, step, shot, screen, next, program, packages, stopByLog, folder }) {
   const names = readdirSync(next);
   const files = Object.fromEntries(names.map(n => [n, join(next, n)]));
   const { version } = JSON.parse(readFileSync(files["update.json"], "utf8"));
@@ -80,11 +80,12 @@ export default async function flow({ start, step, shot, screen, next, program, p
         await until("the end of the old version", () => said().includes("is removed"), 60_000);
       await sleep(4000);
       await screen("after-update");
-      assert.ok(!/update failed|core lost|page gone/.test(said()), said());
+      assert.ok(!/update failed|unexpected|core lost|page gone/.test(said()), said());
     });
   } finally {
     github.end();
     await stopByLog(log);
+    if (existsSync(log)) copyFileSync(log, join(folder, "both-versions.log"));
     // This folder was made by this flow, see above.
     rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }

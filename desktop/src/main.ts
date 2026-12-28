@@ -98,6 +98,7 @@ function startCore(): void {
 let pages = 0;
 async function pageListens(): Promise<void> {
   pages += 1;
+  note("the page is there");
   if (pages === 1 && (await afterStart(pending, app.getVersion()))) note("the version before this one is removed");
   if (pages > 1) {
     const old = core;
@@ -278,6 +279,9 @@ function connect(): void {
     package: app.isPackaged ? (process.env["APPIMAGE"] ? "AppImage" : "installed") : "development",
   }));
 }
+
+// Whatever goes wrong unnoticed leaves at least a line.
+process.on("unhandledRejection", reason => note(`unexpected: ${reason instanceof Error ? reason.stack : reason}`));
 
 app.on("open-file", (event, path) => {
   event.preventDefault();

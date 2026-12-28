@@ -1,6 +1,6 @@
 /** Plays the page of the releases on this computer, so that the untouched app can be updated without any release. */
 import { execFileSync } from "node:child_process";
-import { createHash, createPublicKey, X509Certificate } from "node:crypto";
+import { createHash, X509Certificate } from "node:crypto";
 import { createReadStream, existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
@@ -48,7 +48,7 @@ export async function playGitHub(files) {
     createReadStream(path, { start: from }).pipe(answer);
   });
   await new Promise(done => server.listen(0, "127.0.0.1", done));
-  const open = createPublicKey(new X509Certificate(readFileSync(certificate)).publicKey).export({
+  const open = new X509Certificate(readFileSync(certificate)).publicKey.export({
     type: "spki",
     format: "der",
   });
