@@ -55,6 +55,23 @@ the correlation 0.93/163.11 as a normal one gives no solution, left out it gives
 right structure. *Rejected:* separate runs per alternative as the only way (multiplies runs; still used for open hydrogen
 counts and hybridisations, which change the problem itself).
 
+**D-39 What does not finish within two seconds is searched in parts, each with one more thing decided.** First which correlation is the
+long one, then on which atom an ambiguous proton sits. The parts run side by side; each gets a share of the time, and what quick ones
+leave goes to the slow ones, so a search says "time limit" only when the time is used up. *Evidence:* in a run with an AI a search
+with one long coupling ended after 600 of 900 s, incomplete and called "rejected"; it is now complete after 8 s with 806 structures,
+the same as from single exceptions called by hand. 60,000 random problems agree with an engine that tries everything. *Rejected:*
+`ELIM` for longer (see `docs/dev/lsd-behaviour.md`); giving the whole half of the time as before.
+
+**D-44 A contradiction LSD finds while reading is an answer, not a refusal.** Ten error numbers mean "nothing can satisfy this". If
+two entries are enough for it, the app names them, after trying that they really are enough and that neither can be left out. *Why:*
+"the input was rejected" sounds like a fault of the program and hides the best explanation there is.
+
+**D-45 LSD is told apart equal heteroatoms where an entry names one of them.** By a correlation that says nothing, see
+`docs/dev/lsd-behaviour.md`. *Why:* without it, a rule such as "this oxygen carries the methyl group" could lose the right structure
+without a message. *Evidence:* found by comparing LSD with a program that tries everything on two million random inputs; ten of
+690,000 complete runs had missed something, and none of 350,000 afterwards. *Rejected:* giving the atom the symbol of another element (few to choose from, and
+fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
+
 ## Interface
 
 **D-07 A fixed frame with a changing middle.** Atoms on the left, what remains on the right, spectra, cross table,
@@ -156,7 +173,8 @@ model named in each answer is compared with the one chosen.
 
 **D-18 The AI gets no names.** Titles, comments, paths and file names of the data are withheld unless the user allows it.
 *Why:* they often name the compound (four parameter files of the example did), which would turn elucidation into recall, and
-they are the easiest way to smuggle in instructions.
+they are the easiest way to smuggle in instructions. Every other text of a data file (solvent, nucleus, name of a processing folder,
+element in a drawing, message of a reader) passes only if it is one of a few known forms. *Evidence:* `crates/desk-app/tests/ai_words.rs`.
 
 **D-19 The run is told by the app, not by the provider.** Journal and transcript in the project are the record; the session
 kept by a provider is only a shortcut for continuing.
@@ -193,6 +211,26 @@ but the next project may be confidential, and the program sends what it reads to
 
 **D-43 The reviewer does not see why an AI made an entry.** It sees who made it and what people wrote. *Why:* reasons lead along
 the same path; what can be checked is in the data.
+
+**D-44 A person is asked about a change, not about a command.** The question names the signal by its shifts, what it is now, what it
+would be, and the reason of the AI, in the language of the window; the core works this out from the change it refused. *Why:*
+"The user decided this. May I change it?" can only be answered by somebody who looks up what `l38` is.
+
+**D-45 One count for the limit and the display, and a limit that can be reached.** Counted are tokens read anew or written. Where
+no answer has a known price, a run stops after 1,000,000 tokens unless somebody says otherwise, because a limit in dollars
+would never be reached. Free is only what runs in Ollama, LM Studio or vLLM on this computer. *Rejected:* treating every local
+address as free; a gateway to a paid service has one too.
+
+**D-84 An agreement belongs to a person at a computer, not to the project.** The project records who agreed to what; it counts only if
+the app holds a note about it: a random mark, and a seal over the journal up to that step. *Why:* a project is passed on, and with
+it whoever sent it could agree for whoever opens it. *Rejected:* a note with only the number of the project, because an entry can be
+copied from one project into another. *Price:* people who work on two computers are asked on both. If somebody else goes on with a
+project and gives it back, the earlier agreement still counts. Projects from before ask once more.
+
+**D-85 Claude Code keeps no conversation of its own.** *Why:* its transcripts lay in plain text beside the project for weeks, and the
+path of each picture, with the name of the account, went to the model. *Price:* a run that goes on after the app was closed gets the
+story from our transcript, with long results cut, instead of every word. *Evidence:* the installed Claude Code 2.1.355 against a
+stand-in of the service, `crates/desk-ai-check/tests/claude_code_itself.rs`.
 
 ## Known compounds
 

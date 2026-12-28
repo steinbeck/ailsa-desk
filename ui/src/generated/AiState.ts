@@ -9,4 +9,12 @@ export type AiState = { "state": "running" } | { "state": "paused" } | { "state"
 /**
  * Set if it wants to change what a person decided: exactly this is agreed to or not.
  */
-wants: Wish | null, } | { "state": "taken_over" } | { "state": "finished" } | { "state": "stopped" } | { "state": "limit_reached", what: string, } | { "state": "quota_used_up", resets_at: string | null, } | { "state": "refused", explanation: string, } | { "state": "not_signed_in" } | { "state": "offline" } | { "state": "other_model", asked: string, got: string, } | { "state": "interrupted" } | { "state": "unavailable" } | { "state": "not_ready", text: Text, } | { "state": "failed", text: Text, };
+wants: Wish | null, } | { "state": "taken_over" } | { "state": "finished" } | { "state": "stopped" } | { "state": "limit_reached", what: string, } | { "state": "quota_used_up", resets_at: string | null, } | { "state": "refused", 
+/**
+ * The words of the service, if it gave any.
+ */
+explanation: string, 
+/**
+ * What it means and what can be done.
+ */
+text: Text, } | { "state": "not_signed_in" } | { "state": "offline" } | { "state": "other_model", asked: string, got: string, } | { "state": "interrupted" } | { "state": "unavailable" } | { "state": "not_ready", text: Text, } | { "state": "failed", text: Text, };

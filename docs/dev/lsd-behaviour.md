@@ -98,7 +98,35 @@ Examples, all checked ✓:
 | 420 | a given bond closes off a fragment | `Attempting to bind atoms 1 and 3 leads to non-connected solutions.` |
 
 After an error the `.sol` file exists and holds only the copy of the input ✓. `solncounter` is not created if the error was found
-while reading; a check that comes later (391) leaves it with `0` ✓. An old `solncounter` stays: delete both files before a run.
+while reading; checks that come later (258, 259, 290, 390, 391) leave it with `0` ✓. An old `solncounter` stays: delete both files
+before a run.
+
+### Errors that mean "no solution"
+
+These ten are no mistakes in the input. It is well formed, and nothing can satisfy it. The app treats them like a search that ended
+without a structure (`CONTRADICTIONS` in `crates/case-engine/src/lsd/output.rs`); every other number means that the input was refused.
+
+| Error | Contradiction |
+|---|---|
+| 258 ✓ | two correlations of the same atoms ask for different lengths |
+| 259 ✓ | a correlation is longer than a known bond between its atoms allows |
+| 290 ✓ | the same for atoms that two known bonds connect |
+| 283 ✓ | an atom gets more neighbours than it has room for |
+| 331 ✓ | a rule (`PROP`) asks for more neighbours than the atom has |
+| 340 ✓ | a rule asks for other neighbours than the known bonds leave |
+| 390 ✓ | odd number of sp2 atoms |
+| 391 ✓ | odd sum of valences |
+| 392 | too few bonds to connect all atoms |
+| 420 ✓ | a bond closes a part of the molecule off |
+
+"Known" bonds are those of `BOND` and those LSD concludes from `COSY` and `PROP`.
+
+How they were found, without looking into LSD: random well-formed problems of three to seven heavy atoms with correlations of all lengths,
+bonds, rules, fragments, forbidden rings and a tolerance; whenever LSD reported an error, a program that tries every way to connect
+the atoms searched for a structure that fits. In 3.1 million inputs on 2026-12-28 there were 2.0 million
+errors with these numbers, from 8,800 for 290 to a million for 391, and never a structure. No other number came up, apart from 242 (below).
+A number that turns up later and is not in the table ends a search as refused, or as failed if it concerns only a part of it; it never
+passes for "no solution".
 
 ## Traps in the input
 
@@ -111,6 +139,10 @@ while reading; a check that comes later (391) leaves it with `0` ✓. An old `so
 - **4J correlations** without `ELIM` give no solution; with `ELIM 1 4` the right structure appears ✓.
 - **`ELIM` never touches a COSY correlation without a range.** LSD turns it into a bond while reading. To let one be longer,
   write the range (`COSY 8 14 3 4`); up to four bonds that works without `ELIM`, beyond that it needs one.
+- **`ELIM` is slow.** With one exception that could be anywhere, LSD excludes hardly anything until a structure is complete. A natural
+  product of 25 heavy atoms with 30 correlations took 0.2 s without `ELIM`; with `ELIM 1 4` it had found 1855 of about 36,000 solutions
+  after ten minutes. The same question as 27 runs, each with one named exception (`4 4` behind it, `2 3` behind the others), was
+  answered completely after 15 s, one run after the other (measured on 2026-12-28).
 - **`ELIM n` counts pairs of atoms**, not correlations: `HMBC 9 12` and `HMBC 12 9` use up one exception together. A
   correlation written with a range is not eliminated. So one single correlation can be allowed to be longer, exactly: write
   `2 3` behind all other HMBC correlations, `2 4` behind this one, and `ELIM 1 4`.
@@ -121,9 +153,20 @@ while reading; a check that comes later (391) leaves it with `0` ✓. An old `so
 - **An element symbol in a fragment** covers atoms of the usual valence only: phosphorus(V) needs `P5`.
 - **`ELIM` needs a length of 0 or at least 4**, otherwise error 380.
 - **A bond stated twice** is error 282. The same bond from `BOND` and `COSY` is fine.
-- **Contradictions found while reading** come as errors, although the input is well formed and simply has no solution: 283 (an
-  atom would need more neighbours than it has room for), 390 (odd number of sp2 atoms), 391 (odd sum of valences), 392 (too
-  few bonds to connect all atoms), 420 (a bond closes a part off).
+- **A COSY range that starts at 2** is error 242 ✓, although protons three bonds apart satisfy it. Protons on two atoms are never closer:
+  write 3.
+- **Equal heteroatoms are taken for one another, even if a rule names one of them** ✓. Two ether oxygens without bonds and correlations
+  are the same to LSD, and of the ways to exchange them it lists one. That is fine as long as nobody asks which is which. But for CH3,
+  CH2, CH2, O4, O5, CH3 the rule "atom 1 has one neighbour in the list with O4" gives six solutions, the same rule with O5 *none*. So
+  structures are missing, without a message. It happens with `PROP` for one of the atoms, with a `LIST` that holds some of them and with
+  sub-atoms bound by `ASGN`; `BOND` and correlations are safe, because LSD counts only atoms without them as equal. Carbons are
+  always told apart (`CCLA 0`, the default). The way out is a correlation that says nothing: `HMBC 5 1 2 7` with `ELIM 1 7` for a
+  molecule of six atoms (from 2 to one more than the number of atoms, one exception more, and `2 3` behind all other HMBC
+  correlations). The app writes it for atoms that an entry tells apart, and only for those: each of them doubles the solutions or more.
+- **`ASGN` switches the rest of a sub-atom off** ✓. Told which atom a part of a fragment is, LSD no longer asks whether it has the element,
+  hydrogens and hybridisation of the `SSTR` line, nor whether another sub-atom is that atom already. A forbidden fragment then forbids too
+  much: with a CH2 as atom 2, `SSTR S1 C 3 1`, `SSTR S2 C (2 3) (0 1 2 3)`, `LINK S1 S2`, `ASGN S1 2` and `NOT F1` exclude every bond of
+  atom 2 to a carbon. Leave such a fragment out: it cannot occur anyway.
 - **Few constraints can take longer than many.** For C14H18O2 with all atoms decided, a full set of correlations takes 10 to
   20 ms. Without any correlation the *first* solution took 35 s in one case and more than 60 s in another.
 - **`SKEL`** looks for the skeleton library in the folder `Filters` of the working directory and stops with error 430 if it is not

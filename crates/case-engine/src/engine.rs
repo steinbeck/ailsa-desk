@@ -189,11 +189,16 @@ pub trait Engine: Sync {
     /// What it will be given. An error means that it cannot work on this problem at all.
     fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String>;
 
-    /// Splits a problem into several that the engine can express exactly, if it receives something in a weaker form. Each
-    /// solution of the problem must be a solution of one of them, and theirs must be solutions of the problem. Used when a
-    /// search with the weaker form was cut short. `None` if there is nothing to split or too much.
+    /// Splits a problem into several of which the engine can be told more, if it receives something in a weaker form. Each
+    /// solution of the problem must be a solution of one of them, and theirs must be solutions of the problem. A part may be
+    /// split again. Used when a search with the weaker form was cut short. `None` if there is nothing to split or too much.
     fn split(&self, _problem: &Problem, _assignment: &Assignment) -> Option<Vec<Problem>> {
         None
+    }
+
+    /// The entries the words of a [`End::Contradiction`] are about. A guess is enough: it is tried before anybody hears of it.
+    fn blamed(&self, _problem: &Problem, _words: &str) -> Vec<Statement> {
+        Vec::new()
     }
 
     /// Lists the structures, handing each to `take`. Must return soon after the deadline or a cancellation.

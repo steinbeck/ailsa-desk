@@ -162,7 +162,15 @@ pub fn review(
     Ok(Done::with(text, vec![id]))
 }
 
-pub fn consent(tx: &mut Transaction<'_>, recipient: &str, address: &str, kinds: &[DataKind]) -> Result {
+/// Takes down an agreement with the mark of the app that was told. `own` tells which of the earlier ones came from the same
+/// app: such a one is renewed, those of others stay beside it.
+pub fn consent(
+    tx: &mut Transaction<'_>,
+    (recipient, address): (&str, &str),
+    kinds: &[DataKind],
+    mark: &str,
+    own: &dyn Fn(&Consent) -> bool,
+) -> Result {
     let (recipient, address) = (recipient.trim(), address.trim());
     if recipient.is_empty() || address.is_empty() || kinds.is_empty() {
         return Err(Refusal::invalid(text!(
@@ -173,7 +181,7 @@ pub fn consent(tx: &mut Transaction<'_>, recipient: &str, address: &str, kinds: 
     let mut kinds = kinds.to_vec();
     kinds.sort_unstable();
     kinds.dedup();
-    let same = |c: &&Consent| c.address == address && c.recipient == recipient;
+    let same = |c: &&Consent| c.address == address && c.recipient == recipient && own(c);
     let earlier = tx.all::<Consent>().into_iter().find(same).map(|c| c.id.clone());
     let id = earlier.unwrap_or_else(|| tx.new_id(Kind::Consent));
     let words: Vec<Text> = kinds.iter().map(|k| k.text()).collect();
@@ -183,7 +191,8 @@ pub fn consent(tx: &mut Transaction<'_>, recipient: &str, address: &str, kinds: 
         format!("Agreed that {recipient} ({address}) receives: {}", en.join(", ")),
         format!("Zugestimmt, dass {recipient} ({address}) erhält: {}", de.join(", ")),
     );
-    tx.put(Consent { id: id.clone(), recipient: recipient.to_owned(), address: address.to_owned(), kinds });
+    let (recipient, address, mark) = (recipient.to_owned(), address.to_owned(), mark.to_owned());
+    tx.put(Consent { id: id.clone(), recipient, address, kinds, mark });
     Ok(Done::with(text, vec![id]))
 }
 

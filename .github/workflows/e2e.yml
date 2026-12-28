@@ -56,14 +56,24 @@ jobs:
             sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool xclip x11-utils x11-xserver-utils imagemagick dbus-x11 \
               xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend python3-gi gir1.2-gtk-3.0 tcpdump > /dev/null
           fi
-      # On Linux in a network of its own that leads nowhere: any attempt to get out is recorded and fails the run.
+      # On Linux in a network of its own that leads nowhere: any attempt to get out is recorded and fails the run. The flow of the
+      # update stands apart, because there somebody agrees that the app looks for new versions, and the version it installs
+      # does so.
       - name: Operate
         run: |
           mkdir -p e2e-results
-          session=()
-          [ "$RUNNER_OS" = Linux ] && session=(sudo -E env "PATH=$PATH" e2e/linux/alone.sh e2e-results/network e2e/linux/session.sh)
+          operate=(node e2e/run.mjs --app "$PROGRAM" --python python --packages packages)
           next=(); [ -f next/update.json ] && next=(--next next)
-          "${session[@]}" node e2e/run.mjs --app "$PROGRAM" --out e2e-results --python python --packages packages "${next[@]}"
+          if [ "$RUNNER_OS" != Linux ]; then
+            "${operate[@]}" --out e2e-results "${next[@]}"
+            exit
+          fi
+          code=0
+          sudo -E env "PATH=$PATH" e2e/linux/alone.sh e2e-results/network e2e/linux/session.sh "${operate[@]}" --out e2e-results || code=1
+          if [ ${#next[@]} -gt 0 ]; then
+            e2e/linux/session.sh "${operate[@]}" --out e2e-results/update --only update "${next[@]}" || code=1
+          fi
+          exit $code
       - name: Remove
         if: always()
         run: e2e/systems/uninstall.sh

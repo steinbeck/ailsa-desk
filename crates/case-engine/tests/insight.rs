@@ -13,7 +13,9 @@ use case_engine::insight::{
     conflict, hypothesis, next_evidence, stability, support, what_if,
 };
 use case_engine::lsd::Lsd;
-use case_engine::problem::{LinkKind, LinkSpec, Problem, Statement};
+use case_engine::problem::{
+    AtomSet, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec, Statement,
+};
 use case_engine::search::{Cancel, Candidate, Limits, Outcome, SearchResult, search_with};
 use common::{LIMITS, Naive, atom, bond, cases, drawn, held, hmbc, is_right, link, program, round, with};
 use proptest::prelude::*;
@@ -208,6 +210,44 @@ fn a_contradiction_lsd_finds_while_reading() {
     twice.bonds.push(bond(16, 3));
     twice.bonds[3].id = "again".into();
     assert_eq!(desk.search(&twice).candidates.len(), 2);
+}
+
+#[test]
+fn a_part_that_contradicts_itself_has_no_solution_and_refuses_nothing() {
+    let Some(desk) = Desk::new() else { return };
+    // The neighbours 8 and 11 are known as a bond, too. The part in which their COSY correlation is the long one cannot be:
+    // LSD answers "error 259". A limit just too small for everything at once makes the search fall into its parts.
+    let mut p = round(3);
+    p.bonds.push(bond(8, 11));
+    p.long_range = 1;
+    let whole = desk.search(&p);
+    assert_eq!(whole.outcome, Outcome::Solutions);
+    let folder = tempfile::tempdir().unwrap();
+    let limits = Limits { solutions: whole.combinations[0].solutions - 1, ..LIMITS };
+    let parts = search_with(&desk.engine, &p, folder.path(), limits, &desk.cancel, &|_| {});
+    assert_eq!(parts.outcome, Outcome::Solutions, "{:?}", parts.message);
+    assert!(parts.combinations[0].exact_runs > 1);
+    assert_eq!(all_of(&parts), all_of(&whole));
+}
+
+#[test]
+fn two_entries_that_exclude_each_other_are_named() {
+    let Some(desk) = Desk::new() else { return };
+    let far = |a, b| LinkSpec { reach: Some((4, 4)), ..link(LinkKind::Hmbc, a, b) };
+    // Bonded, or two bonds apart, and four bonds from the proton at the same time.
+    let near = LinkSpec { reach: Some((3, 3)), ..link(LinkKind::Hmbc, 8, 11) };
+    for (p, pair) in [
+        (with(round(4), vec![far(16, 3)]), vec!["bond-3-16", "hmbc-16-3"]),
+        // A second correlation of the same atoms has no part in it.
+        (with(round(2), vec![near, link(LinkKind::Hmbc, 11, 8)]), vec!["cosy-11-8", "hmbc-8-11"]),
+    ] {
+        let found = desk.search(&p);
+        assert_eq!(found.outcome, Outcome::NoSolution, "{:?}", found.message);
+        assert_eq!(found.clash, pair);
+    }
+    // Three neighbours for an atom with room for one: no pair is to blame, so none is named.
+    let p = with(round(6), vec![link(LinkKind::Cosy, 14, 10)]);
+    assert!(desk.search(&p).clash.is_empty());
 }
 
 #[test]
@@ -577,8 +617,9 @@ fn a_weaker_statement_with_the_check_equals_the_exact_searches_together() {
         ("one", one, 2),
         ("two", two, 8),
         ("wide", wide, 2),
-        ("tolerance", tolerant, 5),
-        ("tolerance and far", both, 10),
+        // No exception, or one of 4 COSY and 31 HMBC correlations. One with a reach of its own is no exception.
+        ("tolerance", tolerant, 36),
+        ("tolerance and far", both, 36),
     ] {
         let whole = desk.search(&p);
         assert_eq!((whole.outcome, whole.combinations[0].exact_runs), (Outcome::Solutions, 0), "{name}");
@@ -627,22 +668,35 @@ fn one_long_correlation_is_told_exactly() {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: cases(120), failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(300), failure_persistence: None, ..ProptestConfig::default() })]
 
     #[test]
     fn lsd_and_trying_everything_agree_on_random_problems(
-        links in prop::collection::vec(any_link(), 2..8),
+        links in prop::collection::vec(any_link(), 1..8),
+        bonds in prop::collection::vec((0usize..7, 0usize..7), 0..4),
+        rule in prop::option::weighted(0.3, any_rule()),
+        fragment in prop::option::weighted(0.3, any_fragment()),
         tolerance in prop_oneof![3 => Just(0u8), 2 => Just(1), 1 => Just(2)],
         equivalent in any::<bool>(),
         open in any::<bool>(),
         ring in prop::option::of(3u8..6),
         limit in prop_oneof![Just(20_000u32), Just(40)],
+        equal in 0u8..4,
     ) {
         let Some(desk) = Desk::new() else { return Ok(()) };
         let c = |n: u8, h: u8, y: u8| atom("C", &format!("C{n}"), Some(f64::from(n)), &[h], &[y]);
-        let atoms = vec![c(1, 0, 2), c(2, 1, 3), c(3, 2, 3), c(4, 3, 3), c(5, 3, 3), c(6, 3, 3), atom("O", "O1", None, &[0], &[2])];
-        let mut p = Problem { atoms, hydrogens: Some(12), long_range: tolerance, long_range_reach: 4, ..Problem::default() };
+        let other = |e: &str, n: u8, h: u8, y: u8| atom(e, &format!("{e}{n}"), None, &[h], &[y]);
+        let (atoms, hydrogens) = match equal {
+            // Two or three atoms that are the same to LSD as long as no entry tells them apart.
+            0 => (vec![c(1, 3, 3), c(2, 2, 3), c(3, 2, 3), other("O", 4, 0, 3), other("O", 5, 0, 3), c(6, 3, 3), other("O", 7, 0, 3)], 10),
+            1 => (vec![c(1, 2, 2), c(2, 2, 3), c(3, 1, 2), other("N", 4, 0, 2), other("N", 5, 0, 2), c(6, 3, 3), other("O", 7, 0, 3)], 8),
+            _ => (vec![c(1, 0, 2), c(2, 1, 3), c(3, 2, 3), c(4, 3, 3), c(5, 3, 3), c(6, 3, 3), other("O", 7, 0, 2)], 12),
+        };
+        let mut p = Problem { atoms, hydrogens: Some(hydrogens), long_range: tolerance, long_range_reach: 4, ..Problem::default() };
         p.links = links.into_iter().enumerate().map(|(i, l)| LinkSpec { id: format!("link-{i}"), ..l }).collect();
+        p.bonds = bonds.into_iter().filter(|(a, b)| a != b).map(|(a, b)| bond(a + 1, b + 1)).collect();
+        p.rules = rule.into_iter().collect();
+        p.fragments = fragment.into_iter().collect();
         p.forbidden_rings = ring.into_iter().collect();
         if equivalent {
             p.atoms[3].class = Some(7);
@@ -656,13 +710,45 @@ proptest! {
         let naive = search_with(&Naive, &p, folder.path(), LIMITS, &desk.cancel, &|_| {});
         let folder = tempfile::tempdir().unwrap();
         let lsd = search_with(&desk.engine, &p, folder.path(), Limits { solutions: limit, ..LIMITS }, &desk.cancel, &|_| {});
+        let names = |r: &SearchResult| r.candidates.iter().map(|c| c.identity.clone()).collect::<BTreeSet<_>>();
+        // Which of two equal oxygens is which is no question as long as nobody asks it: LSD then lists one of both ways.
+        let same = |a: &SearchResult, b: &SearchResult| names(a) == names(b) && (equal < 2 || all_of(a) == all_of(b));
         if lsd.outcome == Outcome::SolutionLimit && limit == 40 {
             prop_assert!(all_of(&lsd).is_subset(&all_of(&naive)));
         } else {
             prop_assert_eq!(lsd.outcome, naive.outcome, "{:?}", lsd.message);
-            prop_assert_eq!(all_of(&lsd), all_of(&naive));
+            prop_assert!(same(&lsd, &naive), "{} of {} structures", names(&lsd).len(), names(&naive).len());
         }
     }
+}
+
+fn any_rule() -> impl Strategy<Value = RuleSpec> {
+    let of = prop_oneof![
+        prop::sample::subsequence((0..7).collect::<Vec<usize>>(), 1..=3).prop_map(AtomSet::Atoms),
+        prop_oneof![Just("C"), Just("O"), Just("N")].prop_map(|e| AtomSet::Element(e.into())),
+        (1u8..=3).prop_map(AtomSet::Hybrid),
+        (0u8..=3).prop_map(AtomSet::CarbonWithHydrogens),
+    ];
+    let count = prop_oneof![Just(Count::Exactly), Just(Count::AtLeast), Just(Count::AtMost)];
+    let atoms = prop::sample::subsequence((0..7).collect::<Vec<usize>>(), 1..=2);
+    (atoms, count, 0u8..=3, of).prop_map(|(atoms, count, n, of)| RuleSpec { id: "rule".into(), atoms, count, n, of })
+}
+
+/// Two or three atoms in a row; any of them may be one of the problem, whether it can be or not.
+fn any_fragment() -> impl Strategy<Value = FragmentSpec> {
+    let element = prop_oneof![1 => Just(None), 3 => Just(Some("C".to_owned())), 1 => Just(Some("O".to_owned()))];
+    let hydrogens = prop_oneof![2 => Just(Vec::new()), 1 => (0u8..=3).prop_map(|h| vec![h])];
+    let atom = (element, hydrogens, prop::option::weighted(0.3, 0usize..7))
+        .prop_map(|(element, hydrogens, is)| FragmentAtom { element, hybrid: Vec::new(), hydrogens, is });
+    (prop::collection::vec(atom, 2..=3), prop_oneof![2 => Just(0u8), 1 => Just(1)], any::<bool>()).prop_map(
+        |(atoms, order, required)| FragmentSpec {
+            bonds: (1..atoms.len()).map(|i| (i - 1, i, order)).collect(),
+            id: "fragment".into(),
+            name: String::new(),
+            required,
+            atoms,
+        },
+    )
 }
 
 /// C6H12O with C=O, CH, CH2 and three CH3, two of which are equivalent.
@@ -673,6 +759,104 @@ fn methylpentanone(links: Vec<LinkSpec>, tolerance: u8) -> Problem {
     atoms[3].class = Some(1);
     atoms[4].class = Some(1);
     Problem { atoms, hydrogens: Some(12), links, long_range: tolerance, long_range_reach: 4, ..Problem::default() }
+}
+
+#[test]
+fn what_lsd_would_take_for_more_is_not_told() {
+    let Some(desk) = Desk::new() else { return };
+    let part = |element: Option<&str>, hydrogens: &[u8], is: Option<usize>| FragmentAtom {
+        element: element.map(str::to_owned),
+        hybrid: Vec::new(),
+        hydrogens: hydrogens.to_vec(),
+        is,
+    };
+    let forbidden = |atoms: Vec<FragmentAtom>| {
+        let bonds = (1..atoms.len()).map(|i| (i - 1, i, 0)).collect();
+        let fragment = FragmentSpec { id: "f".into(), name: String::new(), required: false, atoms, bonds };
+        Problem { fragments: vec![fragment], ..methylpentanone(vec![link(LinkKind::Hmbc, 1, 3)], 0) }
+    };
+    let any = part(None, &[], None);
+    let mut near = link(LinkKind::Cosy, 2, 3);
+    near.reach = Some((2, 3));
+    for (name, p) in [
+        // The atom is a CH3, a carbon, and only one atom: none of these fragments can occur, and nothing is forbidden.
+        ("other hydrogens", forbidden(vec![part(Some("C"), &[1], Some(5)), any.clone()])),
+        ("other element", forbidden(vec![part(Some("O"), &[], Some(5)), any.clone()])),
+        ("one atom twice", forbidden(vec![part(None, &[], Some(2)), any.clone(), part(None, &[], Some(2))])),
+        // This one can.
+        ("the atom itself", forbidden(vec![part(Some("C"), &[3], Some(5)), part(Some("C"), &[2], None)])),
+        // Error 242, if LSD were told so.
+        ("COSY from two bonds", methylpentanone(vec![near], 0)),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let naive = search_with(&Naive, &p, folder.path(), LIMITS, &desk.cancel, &|_| {});
+        let lsd = desk.search(&p);
+        assert_eq!((lsd.outcome, all_of(&lsd)), (Outcome::Solutions, all_of(&naive)), "{name}");
+    }
+}
+
+#[test]
+fn equal_heteroatoms_are_told_apart_where_an_entry_names_one() {
+    let Some(desk) = Desk::new() else { return };
+    // Dimethoxyethane and its isomers: CH3, two CH2, two ether oxygens, CH3. LSD takes the oxygens for one another. Told that
+    // the first methyl group has the second oxygen as its neighbour, it found nothing at all.
+    let c = |n: u8, h: u8| atom("C", &format!("C{n}"), None, &[h], &[3]);
+    let o = |n: u8| atom("O", &format!("O{n}"), None, &[0], &[3]);
+    let atoms = vec![c(1, 3), c(2, 2), c(3, 2), o(4), o(5), c(6, 3)];
+    let plain = Problem { atoms, hydrogens: Some(10), ..Problem::default() };
+    let rule = |atoms: &[usize], count, n, of: AtomSet| RuleSpec {
+        id: format!("rule-{atoms:?}-{of:?}"),
+        atoms: atoms.iter().map(|i| i - 1).collect(),
+        count,
+        n,
+        of,
+    };
+    let compare = |name: &str, p: &Problem| {
+        let folder = tempfile::tempdir().unwrap();
+        let naive = search_with(&Naive, p, folder.path(), LIMITS, &desk.cancel, &|_| {});
+        let lsd = desk.search(p);
+        let names = |r: &SearchResult| r.candidates.iter().map(|c| c.identity.clone()).collect::<BTreeSet<_>>();
+        assert_eq!((lsd.outcome, names(&lsd)), (naive.outcome, names(&naive)), "{name}");
+        lsd.combinations[0].solutions
+    };
+    let all = compare("nothing said", &plain);
+    let methyl = || AtomSet::CarbonWithHydrogens(3);
+    for (name, rules) in [
+        ("C1 has O5", vec![rule(&[1], Count::Exactly, 1, AtomSet::Atoms(vec![4]))]),
+        ("C1 has O4", vec![rule(&[1], Count::Exactly, 1, AtomSet::Atoms(vec![3]))]),
+        ("O5 has no CH3", vec![rule(&[5], Count::AtMost, 0, methyl())]),
+        ("O4 has no CH3", vec![rule(&[4], Count::AtMost, 0, methyl())]),
+        (
+            "O4 and C2, O5 and C3",
+            vec![
+                rule(&[2], Count::Exactly, 1, AtomSet::Atoms(vec![3])),
+                rule(&[3], Count::Exactly, 1, AtomSet::Atoms(vec![4])),
+            ],
+        ),
+    ] {
+        compare(name, &Problem { rules, ..plain.clone() });
+    }
+    // Of three equal oxygens two are said to be equivalent.
+    let mut three = plain.clone();
+    three.atoms.push(o(7));
+    three.links = vec![LinkSpec { reach: Some((2, 4)), ..link(LinkKind::Hmbc, 1, 2) }];
+    (three.atoms[3].class, three.atoms[4].class) = (Some(1), Some(1));
+    compare("equivalent by symmetry", &three);
+    // A rule about both leaves them as they are: no more solutions than necessary.
+    let rules = vec![rule(&[4, 5], Count::AtLeast, 0, methyl())];
+    assert_eq!(compare("a rule about both", &Problem { rules, ..plain.clone() }), all);
+    for required in [true, false] {
+        let part = |element: &str, is| FragmentAtom {
+            element: Some(element.into()),
+            hybrid: Vec::new(),
+            hydrogens: Vec::new(),
+            is,
+        };
+        let atoms = vec![part("C", Some(1)), part("O", Some(4))];
+        let bonds = vec![(0, 1, 0)];
+        let fragment = FragmentSpec { id: "f".into(), name: String::new(), required, atoms, bonds };
+        compare("C2-O5 as a fragment", &Problem { fragments: vec![fragment], ..plain.clone() });
+    }
 }
 
 #[test]

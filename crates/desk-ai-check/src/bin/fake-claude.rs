@@ -66,10 +66,6 @@ fn main() -> ExitCode {
         "folder": std::env::current_dir().unwrap(),
         "environment": std::env::vars().filter(|(k, _)| ours(k)).collect::<std::collections::BTreeMap<_, _>>(),
     }));
-    if value("--resume").is_some_and(|id| script["forgotten"] == id.as_str()) {
-        eprintln!("No conversation found with session ID: {}", value("--resume").unwrap());
-        return ExitCode::FAILURE;
-    }
     if let Some(words) = script["dies_at_start"].as_str() {
         eprintln!("{words}");
         return ExitCode::from(3);

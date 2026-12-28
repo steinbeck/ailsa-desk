@@ -1,5 +1,6 @@
 /** What speaks against the result, and what would be left if a doubtful correlation were read differently. */
 import { useEffect, useMemo, useState } from "react";
+import { Reviews } from "../ai/Reviews";
 import { act } from "../core/actionList";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
@@ -16,6 +17,7 @@ import { ppm, said, useT } from "../i18n";
 import { AssumptionsSection } from "../insight/AssumptionsSection";
 import { StabilitySection } from "../insight/StabilitySection";
 import { findStability } from "../insight/stability";
+import { useConclusion } from "../panels/Conclude";
 import { Button } from "../parts";
 import "./doubts.css";
 
@@ -26,8 +28,15 @@ export function Doubts() {
   const links = useAll("link");
   // The list stays while the search is going on, and belongs to the entries before it.
   const old = useProject(s => s.live?.state.is === "searching");
+  const conclusion = useConclusion();
   return (
     <div className="scroll doubts">
+      {conclusion ? (
+        <section aria-labelledby="doubts-review">
+          <h2 id="doubts-review">{t("report.review")}</h2>
+          <Reviews of={conclusion} />
+        </section>
+      ) : null}
       {checks.length === 0 ? <p className="soft">{t("doubts.nothing")}</p> : null}
       {nothing ? <WhyNothing /> : null}
       {checks.length > 0 ? (

@@ -161,6 +161,7 @@ impl App {
         let lookup = crate::lookup::Library::new(&places.data);
         let settings = settings::Keeper::new(&places.data);
         let problems = Problems::new(&places.data);
+        let ai = crate::ai::Ai::new(equipment, &places.data);
         Arc::new(Self {
             places,
             chem,
@@ -178,7 +179,7 @@ impl App {
             lookup,
             workspace: crate::workspace::Workspace::default(),
             bench: crate::preview::Bench::default(),
-            ai: crate::ai::Ai::new(equipment),
+            ai,
         })
     }
 
@@ -197,6 +198,7 @@ impl App {
 
     pub(crate) fn install(self: &Arc<Self>, desk: Desk) {
         self.close();
+        self.ai.agreements.look_up(&desk);
         *lock(&self.latest) = Some(Arc::new(desk.state().clone()));
         *lock(&self.desk) = Some(desk);
         self.tell(Event::ProjectChanged);
@@ -309,6 +311,8 @@ impl App {
             Command::SpectrumReference { spectrum, dimension, from, to, linked } => {
                 return measure::reference(self, actor, why, spectrum, *dimension, (*from, *to), *linked);
             }
+            Command::ConsentGive { .. } => return crate::ai::consent::give(self, actor, &command, why),
+            Command::ConsentWithdraw { consent } => return crate::ai::consent::withdraw(self, actor, consent),
             Command::AtomsPropose {} => return propose::atoms(self, actor, why),
             Command::LinksPropose { spectrum, tolerance_indirect, tolerance_proton } => {
                 return propose::links(self, actor, why, spectrum, *tolerance_indirect, *tolerance_proton);
