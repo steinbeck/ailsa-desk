@@ -44,8 +44,8 @@ export function setThreshold(spectrum: string, min_snr: number): void {
 }
 
 /** Shows what the present threshold would find. */
-export function lookForSignals(spectrum: string): void {
-  setThreshold(spectrum, useMarking.getState().threshold[spectrum] ?? USUAL_THRESHOLD);
+export function lookForSignals(spectrum: string, usual: number): void {
+  setThreshold(spectrum, useMarking.getState().threshold[spectrum] ?? usual);
 }
 
 export function forgetFound(): void {

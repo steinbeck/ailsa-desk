@@ -1,22 +1,11 @@
 /** The window for known compounds: beside the elucidation, never a step of it. */
 import { useEffect, useState } from "react";
-import {
-  Dialog,
-  Heading,
-  Input,
-  Label,
-  Modal,
-  ModalOverlay,
-  TextArea,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-} from "react-aria-components";
+import { Input, Label, TextArea, TextField, ToggleButton, ToggleButtonGroup } from "react-aria-components";
 import { useProject } from "../core/project";
-import { openDialog, useStage } from "../core/stage";
+import { useStage } from "../core/stage";
 import { useT } from "../i18n";
 import { Button } from "../parts";
-import { Icon } from "../parts/icons";
+import { Window } from "../parts/Window";
 import { AboutData, GetDatabase } from "./Database";
 import "./open";
 import { Results } from "./Results";
@@ -32,23 +21,13 @@ export function LookupWindow() {
     if (open) void begin();
   }, [open, project]);
   return (
-    <ModalOverlay className="lookup-veil" isOpen={open} onOpenChange={o => o || openDialog(null)} isDismissable>
-      <Modal className="popover lookup-window">
-        <Dialog className="dialog lookup">
-          <header className="lookup-head">
-            <Heading slot="title" level={2}>
-              {t("lookup.title")}
-            </Heading>
-            <Button look="quiet" small aria-label={t("close")} onPress={() => openDialog(null)}>
-              <Icon name="close" />
-            </Button>
-            <p>{t("lookup.what")}</p>
-            <p className="soft">{t("lookup.apart")}</p>
-          </header>
-          <Content />
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+    <Window name="lookup" title={t("lookup.title")} size="large">
+      <div className="lookup-head">
+        <p>{t("lookup.what")}</p>
+        <p className="soft">{t("lookup.apart")}</p>
+      </div>
+      <Content />
+    </Window>
   );
 }
 

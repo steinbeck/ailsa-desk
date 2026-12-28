@@ -1,6 +1,7 @@
 /** What a measurement can really tell apart, and which signals lie closer than that. */
 import { useEffect, useState } from "react";
 import { request } from "../core/client";
+import { useProject } from "../core/project";
 import type { Atom } from "../generated/Atom";
 import type { Resolved } from "../generated/Resolved";
 import type { Spectrum } from "../generated/Spectrum";
@@ -10,7 +11,8 @@ const known = new Map<string, Promise<Resolved[] | null>>();
 /** One entry for each dimension, slowest first; null while unknown or if there are no raw data to tell it by. */
 export function useResolution(spectrum: Spectrum): readonly Resolved[] | null {
   const [found, setFound] = useState<{ name: string; list: Resolved[] | null }>({ name: "", list: null });
-  const name = `${spectrum.source} ${spectrum.path} ${spectrum.shown} ${spectrum.axes.map(a => a.size).join()}`;
+  const opened = useProject(s => s.opened);
+  const name = `${opened} ${spectrum.source} ${spectrum.path} ${spectrum.shown} ${spectrum.axes.map(a => a.size).join()}`;
   const { id } = spectrum;
   useEffect(() => {
     let current = true;

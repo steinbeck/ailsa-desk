@@ -1,0 +1,59 @@
+# File formats
+
+What Ailsa-Desk reads, what it does not, and what you can do then. You can drop a folder, a ZIP archive or a single file on the
+window; everything found in it is listed. The files are copied into the project and never changed.
+
+The kind of an experiment (HMBC, COSY, ...) is concluded from pulse sequence and nuclei, not from the title. The app says what it
+concluded it from, and you can correct it.
+
+## NMR spectra
+
+| Format | Files | Read | Not read |
+|---|---|---|---|
+| **Bruker** TopSpin, XWIN-NMR, converted UXNMR | folder with `acqus`; `fid` or `ser`; `pdata/1`, `pdata/2`, ... | 1D and 2D, raw and processed, all processed versions; digital filter; non-uniform sampling is recognised | 3D and more |
+| **JCAMP-DX** 4.24 to 6.0 | `.jdx`, `.dx`, `.jcamp` | 1D and 2D spectra and FIDs, all forms of compression, several blocks in one file | |
+| **Varian / Agilent** VnmrJ | folder with `fid` and `procpar` | 1D and 2D raw data, DEPT series, arrays, measurements stopped early | 3D; processed data inside an open VnmrJ experiment |
+| **JEOL** Delta | `.jdf` | 1D and 2D, raw and processed, non-uniform sampling with its list | more than two dimensions |
+| **NMRPipe** | recognised by content: `.fid`, `.ft1`, `.ft2`, ... | 1D and 2D in one file, time or frequency domain | 3D and 4D |
+| **nmrML** | `.nmrML` | 1D FIDs and spectra, 2D FIDs | processed 2D spectra: the format does not describe their axes |
+
+A spectrum processed by the software of the spectrometer is shown first, because it is the one you know. Raw data can be
+processed in the app as well; the result is marked as such.
+
+**Non-uniformly sampled 2D data** are recognised and named. The app cannot reconstruct them. If your folder contains the
+spectrum reconstructed by the vendor's software, it is used.
+
+## In preparation
+
+The readers exist and are tested, the window does not use them yet:
+
+| Format | Files | |
+|---|---|---|
+| **NMReDATA** 1.1, 2.0 and older drafts | `.sdf`, alone or with the spectra in a ZIP | structure with assignment, shifts and correlations |
+| **mzML** 1.1 | `.mzML`, also compressed | mass spectra, one by one |
+| **JCAMP-DX** for IR, UV/Vis and mass spectra | `.jdx`, `.dx` | as hints beside the NMR spectra |
+
+## Files that are recognised but cannot be read
+
+There is no free reader for these. The app recognises them by their content, names the program and says how to get the data out of it.
+
+| Program | What helps |
+|---|---|
+| Mnova (`.mnova`) | Best open the folder the spectrometer wrote. Otherwise in Mnova: *File > Save As > JCAMP-DX* |
+| ACD/Labs (`.esp`, `.spectrus`) | *File > Export*, file type JCAMP, for 1D spectra; for 2D the folder the spectrometer wrote |
+| Magritek Spinsolve | switch on JCAMP-DX under *System > Prefs > Setup > Global data storage*, then open the folder |
+| NMRium (`.nmrium`) | *Save as (NMRium)* writes a `.nmrium.zip` with the original data, which can be opened |
+| Thermo, Waters, Agilent, Bruker Compass, Sciex, Shimadzu (mass spectra) | convert to mzML with the free program MSConvert of [ProteoWizard](https://proteowizard.sourceforge.io) |
+| Bruker OPUS, Thermo OMNIC, PerkinElmer Spectrum, GRAMS, JASCO, Shimadzu LabSolutions IR | save or export as JCAMP-DX |
+| Tecmag TNMR, Agilent Cary WinUV, Shimadzu UVProbe | no way to export to a readable format is documented |
+
+## How we know that files are read correctly
+
+Every reader is compared with an independent one on real files of several laboratories: values with nmrglue, positions with an own
+reading of the parameters, raw data after a transform with the vendor's processed spectrum. The programs for that are in
+[`tools/verify`](../tools/verify), the files and their sources in [`testdata`](../testdata/README.md). Damaged and hostile files are
+part of the tests.
+
+For some variants no real file was at hand. If you have one that is read wrongly or not at all,
+[tell us](https://github.com/steinbeck/ailsa-desk/issues/new/choose). **Do not attach unpublished data**: an issue is public
+for good. Often the first kilobytes of the parameter files are enough, without title and name.

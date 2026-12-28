@@ -1,0 +1,108 @@
+.ai-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: -6px 0 -6px -12px;
+  padding: 6px 12px;
+  background: var(--mark-soft);
+}
+/* The hand of the AI in the colour of what is entered; the shape says whether it moves. */
+.ai-mark {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--mark);
+  border-radius: 50%;
+}
+.ai-mark[data-busy] {
+  background: var(--mark);
+  animation: ai-breath 1.8s ease-in-out infinite;
+}
+.ai-bar[data-state="asking"] .ai-mark {
+  border-radius: 0;
+  background: var(--mark);
+  rotate: 45deg;
+}
+@keyframes ai-breath {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-mark[data-busy] {
+    animation: none;
+  }
+}
+.ai-words {
+  flex: 1;
+  min-width: 0;
+}
+.ai-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.ai-latest {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ai-cost {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ai-answer,
+.say-line input,
+.ai-limit input {
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  color: inherit;
+  font: inherit;
+}
+.ai-answer {
+  flex: 0 1 260px;
+}
+.say-line {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--rule);
+}
+.say-line input {
+  flex: 1;
+}
+.ai-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.ai-limit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-limit input {
+  width: 7em;
+}
+.ai-kinds {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+.spoken {
+  padding: 5px 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.spoken[data-by="ai"] {
+  border-inline-start: 3px solid var(--mark);
+}
+.spoken[data-by="user"] {
+  border-inline-start: 3px solid var(--sea);
+}

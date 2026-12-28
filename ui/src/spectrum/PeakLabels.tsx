@@ -6,8 +6,9 @@ import type { Peak } from "../generated/Peak";
 import { ppm } from "../i18n";
 import type { SpectrumData } from "./data";
 import { arrive, moveSignal, openMenu, useMarking } from "./marking";
-import { nearestTop, type Place } from "./place";
-import { type Axis, fromPixel, indexAt, toPixel } from "./scale";
+import { pointAt, topNear } from "./other";
+import type { Place } from "./place";
+import { fromPixel, toPixel } from "./scale";
 import { spread } from "./spread";
 
 export function PeakLabels({
@@ -15,6 +16,7 @@ export function PeakLabels({
   data,
   place,
   digits,
+  size,
   movable,
   onPick,
 }: {
@@ -22,6 +24,8 @@ export function PeakLabels({
   data: SpectrumData;
   place: Place;
   digits: number;
+  /** Length of the longest number in pixels. */
+  size: number;
   /** Signals can be dragged to another place. */
   movable: boolean;
   /** Something other than choosing it happens when a signal is clicked. */
@@ -31,7 +35,6 @@ export function PeakLabels({
   const lit = useLit();
   const near = useHoverLit();
   const moving = useMarking(s => s.moving);
-  const axis = data.axes[0] as Axis;
   const { x, width, base, scale } = place;
   const peaks = useMemo(() => all.filter(p => p.spectrum === id), [all, id]);
   const visible = peaks
@@ -60,15 +63,16 @@ export function PeakLabels({
     <g className="peak-labels" data-movable={movable || undefined}>
       {visible.map(({ peak, ppmAt, at }) => {
         // The height in the picture, not the recorded one: a preview may show another version.
-        const value = data.values[Math.round(indexAt(axis, ppmAt))] ?? peak.height;
+        const value = data.values[pointAt(data, ppmAt)] ?? peak.height;
         return (
           <PeakLabel
             key={peak.id}
             peak={peak}
             at={at}
             label={places.get(peak.id) ?? null}
-            tip={Math.max(48, base - value * scale)}
-            down={value < 0}
+            tip={Math.max(size + 10, base - value * scale)}
+            down={value < 0 || data.down}
+            size={size}
             text={ppm(ppmAt, digits)}
             lit={lit.has(peak.id)}
             near={near.has(peak.id)}
@@ -78,7 +82,7 @@ export function PeakLabels({
                 ? (px, exactly) => {
                     const wanted = fromPixel(x, width, Math.min(width, Math.max(0, px)));
                     const reach = Math.abs(x[1] - x[0]) * (7 / width);
-                    moveSignal(peak.id, [exactly ? wanted : nearestTop(data.values, axis, wanted, reach)]);
+                    moveSignal(peak.id, [exactly ? wanted : topNear(data, wanted, reach)]);
                   }
                 : null
             }
@@ -96,6 +100,7 @@ function PeakLabel({
   label,
   tip,
   down,
+  size,
   text,
   lit,
   near,
@@ -109,6 +114,7 @@ function PeakLabel({
   label: number | null;
   tip: number;
   down: boolean;
+  size: number;
   text: string;
   lit: boolean;
   near: boolean;
@@ -162,14 +168,14 @@ function PeakLabel({
       onPointerLeave={() => hover(null)}
     >
       {label === null ? (
-        <path d={`M${at.toFixed(1)} 45V50`} />
+        <path d={`M${at.toFixed(1)} ${size + 7}v5`} />
       ) : (
         <>
           <path
-            d={`M${label.toFixed(1)} 40V44L${at.toFixed(1)} 50${down ? "" : `V${Math.min(tip - 2, 54).toFixed(1)}`}`}
+            d={`M${label.toFixed(1)} ${size + 2}v4L${at.toFixed(1)} ${size + 12}${down ? "" : `V${Math.min(tip - 2, size + 16).toFixed(1)}`}`}
           />
-          <rect x={(label - 6).toFixed(1)} y={0} width={12} height={42} className="peak-label-reach" />
-          <text transform={`translate(${(label + 4).toFixed(1)} 38) rotate(-90)`}>{text}</text>
+          <rect x={(label - 6).toFixed(1)} y={0} width={12} height={size + 4} className="peak-label-reach" />
+          <text transform={`translate(${(label + 4).toFixed(1)} ${size}) rotate(-90)`}>{text}</text>
         </>
       )}
     </g>

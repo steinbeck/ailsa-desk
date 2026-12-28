@@ -12,6 +12,14 @@ const APPLICATION_ID: i32 = 0x4144_534b;
 /// Version of the file format. Raise it with every change older versions of the app cannot read.
 pub const FORMAT: i32 = 1;
 
+/// What was said in AI runs, one JSON object per line. Projects from before it existed get the table when it is needed.
+const TRANSCRIPT: &str = "CREATE TABLE IF NOT EXISTS transcript (
+                 run TEXT NOT NULL,
+                 line INTEGER NOT NULL,
+                 json TEXT NOT NULL,
+                 PRIMARY KEY (run, line)
+             ) WITHOUT ROWID";
+
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("this is not an Ailsa-Desk project")]
@@ -92,6 +100,7 @@ impl Store {
                  zstd BLOB NOT NULL,
                  PRIMARY KEY (owner, name)
              ) WITHOUT ROWID;
+             {TRANSCRIPT};
              INSERT INTO meta VALUES ('app', 'Ailsa-Desk {}');
              COMMIT;",
             env!("CARGO_PKG_VERSION")
@@ -199,6 +208,34 @@ impl Store {
             .query_row("SELECT zstd FROM artefacts WHERE owner = ?1 AND name = ?2", [owner, name], |r| r.get(0))
             .optional()?;
         packed.map(|p| zstd::decode_all(p.as_slice()).map_err(|e| StoreError::Damaged(e.to_string()))).transpose()
+    }
+
+    /// Adds a line to the transcript of an AI run and returns its number, counted from 1.
+    pub fn add_line(&self, run: &str, json: &str) -> Result<u64> {
+        let sql = "INSERT INTO transcript (run, line, json)
+                   SELECT ?1, COALESCE(MAX(line), 0) + 1, ?2 FROM transcript WHERE run = ?1 RETURNING line";
+        if !self.has_transcripts()? {
+            self.db.execute_batch(TRANSCRIPT)?;
+        }
+        let line: i64 = self.db.query_row(sql, [run, json], |r| r.get(0))?;
+        Ok(line.unsigned_abs())
+    }
+
+    /// The lines of a transcript after the given number, with their numbers.
+    pub fn lines(&self, run: &str, after: u64) -> Result<Vec<(u64, String)>> {
+        if !self.has_transcripts()? {
+            return Ok(Vec::new());
+        }
+        let mut statement =
+            self.db.prepare_cached("SELECT line, json FROM transcript WHERE run = ?1 AND line > ?2 ORDER BY line")?;
+        let rows = statement.query_map(params![run, i64::try_from(after).unwrap_or(i64::MAX)], |r| {
+            Ok((r.get::<_, i64>(0)?.unsigned_abs(), r.get(1)?))
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    fn has_transcripts(&self) -> Result<bool> {
+        Ok(self.db.table_exists(None, "transcript")?)
     }
 
     /// Writes a complete, compact copy to another file. The project stays where it is.

@@ -168,3 +168,25 @@ fn settings_and_formula_of_a_person_stay() {
     assert!(by_ai(&mut desk, settings(None, Some(1))).is_ok());
     assert_eq!(code(by_ai(&mut desk, settings(Some(5), None))), "human_decision");
 }
+
+#[test]
+fn only_an_ai_that_is_at_work_here_may_act() {
+    let mut desk = desk();
+    let stranger = Actor::Ai { run: "ai7".into(), model: "test".into() };
+    let refused = |r: Result<Receipt, Refusal>| assert_eq!(r.unwrap_err().code, "not_running");
+    refused(desk.run(&stranger, atom(30.0, vec![2]), Some("because".into())));
+    by_ai(&mut desk, atom(30.0, vec![2])).unwrap();
+    // A tool that is still at work after the end of its run, or after another project was opened.
+    desk.guard().leave("ai1");
+    refused(desk.run(&ai(), atom(31.0, vec![2]), Some("because".into())));
+    assert_eq!(desk.state().all::<Atom>().count(), 1);
+}
+
+#[test]
+fn a_run_that_goes_on_with_another_model_knows_its_own_steps() {
+    let mut desk = desk();
+    by_ai(&mut desk, atom(30.0, vec![2])).unwrap();
+    let other = Actor::Ai { run: "ai1".into(), model: "another".into() };
+    assert!(desk.news(&other).is_empty());
+    desk.run(&other, atom(31.0, vec![2]), Some("because".into())).unwrap();
+}

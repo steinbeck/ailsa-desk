@@ -156,6 +156,23 @@ fn matrix_of_phase_sensitive_raw_data() {
 }
 
 #[test]
+fn a_signal_without_imaginary_part_says_how_it_was_recorded() {
+    let fid = |mode: &str| {
+        read(&format!(
+            "##TITLE= x\n##JCAMP-DX= 5.00\n##DATA TYPE= NMR FID\n##.OBSERVE FREQUENCY= 400.002\n##.OBSERVE NUCLEUS= ^1H\n##$SF= 400\n{mode}##XUNITS= SECONDS\n##FIRSTX= 0\n##LASTX= 0.0003\n##NPOINTS= 4\n##XYDATA= (X++(Y..Y))\n0 1 2 3 4\n##END=\n"
+        ))
+    };
+    let sequential = fid("##.ACQUISITION MODE= SEQUENTIAL\n");
+    assert_eq!(sequential.axes[0].encoding, Some(spectro_io::Encoding2D::Qsec));
+    assert!((sequential.axes[0].width_hz.unwrap() - 5000.0).abs() < 1e-6 && sequential.remarks.is_empty());
+    for mode in ["", "##.ACQUISITION MODE= SIMULTANEOUS\n"] {
+        let single = fid(mode);
+        assert_eq!(single.axes[0].encoding, Some(spectro_io::Encoding2D::Qf));
+        assert!(single.remarks[0].contains("only the real part"));
+    }
+}
+
+#[test]
 fn files_without_a_spectrum() {
     let find = |text: &str| spectro_io::scan(&source(text)).finds;
     let finds = find("##TITLE= x\n##JCAMP-DX= 5\n##DATA TYPE= NMR SPECTRUM\n##END=\n");
