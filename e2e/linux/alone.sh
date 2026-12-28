@@ -27,11 +27,16 @@ ip -n "$net" link set out up
 ip -n "$net" route add default via 10.20.30.1 dev out
 ip -n "$net" -6 route add default via fd00:20:30::1 dev out
 
-# As the user, and without the name service of the computer outside, which could be reached through a file.
+# As the user, and without the name service of the computer outside, which could be reached through a file. The settings for
+# names are often a link into its folder, so they are put there again.
 inside() {
   ip netns exec "$net" bash -c '
-    [ -d /run/systemd/resolve ] && mount -t tmpfs none /run/systemd/resolve
-    exec setpriv --reuid "$0" --regid "$1" --init-groups "${@:2}"' "$(id -u "$user")" "$(id -g "$user")" \
+    if [ -d /run/systemd/resolve ]; then
+      mount -t tmpfs none /run/systemd/resolve
+      for file in resolv.conf stub-resolv.conf; do cp "$0" "/run/systemd/resolve/$file"; done
+    fi
+    exec setpriv --reuid "$1" --regid "$2" --init-groups "${@:3}"' \
+    "/etc/netns/$net/resolv.conf" "$(id -u "$user")" "$(id -g "$user")" \
     env HOME="$(getent passwd "$user" | cut -d: -f6)" USER="$user" LOGNAME="$user" "$@"
 }
 

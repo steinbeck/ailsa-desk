@@ -155,6 +155,9 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
     await settled();
     assert.equal(await left(), number);
     assert.equal(await page.locator(".record").innerText(), record, "looking back left something in the record");
+    // Playing went to where each step happened; the next one is about the report.
+    await page.getByRole("tab", { name: /^(Report|Bericht)$/ }).click();
+    await page.locator(".report h1").waitFor();
     return `${steps} steps`;
   });
 
