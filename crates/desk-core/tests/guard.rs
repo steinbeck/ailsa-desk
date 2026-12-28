@@ -251,7 +251,7 @@ fn the_usual_value_is_a_decision_too_where_it_says_something() {
     let (mut desk, [x, ..], h, _) = by_a_person();
     let loose = Command::LinksSet { links: vec![h], status: None, a: None, b: None, reach: Some([2, 4]) };
     assert_eq!(code(by_ai(&mut desk, loose)), "human_decision");
-    let change = |charge: Option<i8>, valence: Option<u8>| Command::AtomsSet {
+    let change = |charge: Option<i8>, valence: Option<Vec<u8>>| Command::AtomsSet {
         atom: x.clone(),
         shift: None,
         hydrogens: None,

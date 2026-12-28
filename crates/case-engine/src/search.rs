@@ -3,9 +3,11 @@
 use crate::check::{Violation, violation};
 use crate::engine::{End, Engine, Input, Task, Unused};
 use crate::graph::Structure;
+use crate::groups::with_groups;
 use crate::lsd::Lsd;
 use crate::problem::{Assignment, Combination, Combinations, Problem, Statement};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -193,9 +195,14 @@ pub(crate) fn explore(
     let combinations = if abilities.assigns_atoms {
         problem.combinations(limits.combinations)
     } else {
-        // Such an engine sees the formula only, which is the same for every combination.
-        let open = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
-        Combinations { list: vec![Combination { assignment: open, choices: Vec::new() }], ..Combinations::default() }
+        // Such an engine sees the formula only, which is the same for every combination with the same numbers of bonds.
+        let (readings, all) = problem.readings();
+        let list = readings.into_iter().map(|r| Combination {
+            assignment: Assignment { hydrogens: Vec::new(), hybrid: Vec::new() },
+            choices: r.choices,
+            valences: r.valences,
+        });
+        Combinations { list: list.collect(), more: !all, ..Combinations::default() }
     };
     let ended = |outcome, message: String| SearchResult {
         skipped: combinations.skipped,
@@ -205,8 +212,9 @@ pub(crate) fn explore(
     };
     // What the engine cannot work on at all is said first: an unknown element also has no combination.
     let none = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
-    let first = combinations.list.first().map_or(&none, |c| &c.assignment);
-    if let Err(why) = engine.input(problem, first, limits.solutions) {
+    let first = combinations.list.first();
+    let settled = first.map_or(Cow::Borrowed(problem), |c| problem.with_valences(&c.valences));
+    if let Err(why) = engine.input(&settled, first.map_or(&none, |c| &c.assignment), limits.solutions) {
         return ended(Outcome::Refused, why);
     }
     if combinations.list.is_empty() {
@@ -234,6 +242,8 @@ pub(crate) fn explore(
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(combination) = combinations.list.get(i) else { return };
+                    // From here on the numbers of bonds are no question any more.
+                    let problem = &problem.with_valences(&combination.valences);
                     let tally = &tallies[i];
                     let job = Job { engine, problem, combination, deadline, limits, cancel, permits: &permits, tally };
                     let result = job.run(&folder.join(format!("{:03}", i + 1)), &found);
@@ -318,13 +328,30 @@ fn blame(
     };
     let tried = AtomicUsize::new(0);
     let contradict = |entries: &[Statement]| {
-        let others = problem.statements().into_iter().filter(|s| !entries.contains(s));
-        let only = Problem { long_range: 0, ..others.fold(problem.clone(), |p, s| p.without(&s)) };
+        let (numbers, others): (Vec<Statement>, Vec<Statement>) = problem
+            .statements()
+            .into_iter()
+            .filter(|s| !entries.contains(s))
+            .partition(|s| matches!(s, Statement::Valence { .. }));
+        let without = |p: Problem, list: &[Statement]| list.iter().fold(p, |p, s| p.without(s));
+        let only = Problem { long_range: 0, ..without(problem.clone(), &others) };
+        // Without the usual number of bonds there are more ways to read the atoms, and all of them have to fail.
+        let open = (!numbers.is_empty()).then(|| {
+            let open = without(only.clone(), &numbers);
+            let all = open.combinations(MOST_READINGS);
+            (open, all)
+        });
+        let (only, combinations) = match &open {
+            Some((_, all)) if all.skipped > 0 || all.more => return false,
+            Some((open, all)) => (open, &all.list[..]),
+            None => (&only, combinations),
+        };
         combinations.iter().all(|combination| {
+            let only = &only.with_valences(&combination.valences);
             let folder = folder.join(format!("blame-{}", tried.fetch_add(1, Ordering::Relaxed)));
-            let Ok(input) = engine.input(&only, &combination.assignment, 1) else { return false };
+            let Ok(input) = engine.input(only, &combination.assignment, 1) else { return false };
             let task = Task {
-                problem: &only,
+                problem: only,
                 assignment: &combination.assignment,
                 input: &input,
                 folder: &folder,
@@ -337,8 +364,15 @@ fn blame(
             std::fs::create_dir_all(&folder).is_ok() && matches!(engine.run(&task, &mut |_| {}), End::Contradiction(_))
         })
     };
-    let mut entries = engine.blamed(problem, words);
-    if entries.is_empty() || entries.len() > 6 || !contradict(&entries) {
+    let named = engine.blamed(problem, words);
+    if named.is_empty() || named.len() > 6 {
+        return Vec::new();
+    }
+    // A number of bonds nobody has stated may be what is wrong: with three neighbours sulfur is no thioether.
+    let mut entries = problem.statements();
+    entries.retain(|s| matches!(s, Statement::Valence { .. }));
+    entries.extend(named);
+    if !contradict(&entries) {
         return Vec::new();
     }
     let mut i = 0;
@@ -353,6 +387,9 @@ fn blame(
     }
     entries.iter().map(ToString::to_string).collect()
 }
+
+/// More ways to read the atoms than this are not gone through to find out what is to blame.
+const MOST_READINGS: usize = 24;
 
 /// For a problem as a whole that could be split. Measured on 2026-12-28 with LSD: with one long coupling somewhere the example
 /// takes 0.02 s, a natural product of 25 heavy atoms more than ten minutes, its parts one after the other 15 s. With a proton on
@@ -629,7 +666,14 @@ impl Kept {
         self.solutions += 1;
         match violation(problem, &s) {
             Some(v) => *self.removed.entry(v).or_default() += 1,
-            None => self.keep(s, None),
+            None => {
+                // Shown as a sulfoximine, not as the ylide that is the same compound.
+                let placed = match with_groups(&s) {
+                    Ok(Cow::Owned(placed)) => Some(placed),
+                    _ => None,
+                };
+                self.keep(placed.unwrap_or(s), None);
+            }
         }
     }
 

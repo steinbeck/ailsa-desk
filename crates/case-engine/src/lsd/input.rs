@@ -1,7 +1,7 @@
 //! Writing LSD input files.
 
 use crate::engine::{Input, Line};
-use crate::formula::is_known_element;
+use crate::formula::{group, is_known_element};
 use crate::problem::{
     Assignment, AtomSet, AtomSpec, BondSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem,
 };
@@ -78,6 +78,7 @@ pub fn write(problem: &Problem, assignment: &Assignment, max_solutions: u32) -> 
         }
         w.say(&format!("BOND {} {}", bond.a + 1, bond.b + 1), &bond.id);
     }
+    w.groups();
     w.rules();
     w.filters();
     for line in problem.extra_lsd.lines().filter(|l| !l.trim().is_empty()) {
@@ -384,6 +385,24 @@ impl Writer<'_> {
         self.lists.push((definition.to_owned(), n));
         self.say(&definition.replace('*', &format!("L{n}")), from);
         Some(n)
+    }
+
+    /// An unusual number of bonds stands for a group with double bonds to certain elements. LSD can be told that there are such
+    /// neighbours, not that the double bonds lead there; the check sees to that.
+    fn groups(&mut self) {
+        for (i, atom) in self.problem.atoms.iter().enumerate() {
+            let Some((partners, least)) = atom.valence.and_then(|v| group(&atom.element, v)) else { continue };
+            let all: Vec<String> = (0..self.problem.atoms.len())
+                .filter(|j| *j != i && partners.contains(&self.problem.atoms[*j].element.as_str()))
+                .map(|j| (j + 1).to_string())
+                .collect();
+            let from = format!("atom:{i}");
+            if all.is_empty() {
+                self.note(&from, "nothing here the double bonds of this atom could lead to; checked afterwards");
+            } else if let Some(l) = self.list(&format!("LIST * {}", all.join(" ")), &from) {
+                self.say(&format!("PROP {} {least} L{l} +", i + 1), &from);
+            }
+        }
     }
 
     fn rules(&mut self) {

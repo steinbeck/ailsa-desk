@@ -5,6 +5,7 @@ is wrong with it.
 """
 
 import re
+from collections import Counter
 
 from report_project import KIND, STATUS, USUAL, decided, fixed, signed
 
@@ -98,15 +99,19 @@ def _(c):
 
 
 # Facts beside the structure: the name of the fact stands before the text.
-@rule(r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) rings and double bonds", r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) Ringe und Doppelbindungen", "fact")
+@rule(r"([A-Z][A-Za-z0-9+− ]*?) ?, (\d+(?:\.5)?) rings and double bonds", r"([A-Z][A-Za-z0-9+− ]*?) ?, (\d+(?:\.5)?) Ringe und Doppelbindungen", "fact")
 def _(c, formula, n):
-    formula = formula.replace(" ", "")
+    sample = c.project.state["sample"]
+    charge = sample["charge"]
+    ion = f"{abs(charge) if abs(charge) > 1 else ''}{'+' if charge > 0 else '−'}" if charge else ""
+    if formula.replace(" ", "") != sample["formula"] + ion:
+        return f"should be {sample['formula']}{ion}"
+    formula = sample["formula"]
     count = {e: int(k or 1) for e, k in re.findall(r"([A-Z][a-z]?)(\d*)", formula)}
     # Oxygen and sulfur do not count; hydrogen and halogens take a bond, nitrogen brings one.
     single = sum(count.get(e, 0) for e in ("H", "F", "Cl", "Br", "I"))
-    rings = (2 * count.get("C", 0) + 2 + count.get("N", 0) - single) / 2
-    if formula != c.project.state["sample"]["formula"]:
-        return f"should be {c.project.state['sample']['formula']}"
+    # A nitrogen with a positive charge has one bond more, an oxygen with a negative one has one less.
+    rings = (2 * count.get("C", 0) + 2 + count.get("N", 0) - single + charge) / 2
     return float(n) == rings or f"should be {rings}"
 
 
@@ -317,6 +322,29 @@ def _(c, said):
 def _(c, n, names):
     links = [l for l in c.project.all("link") if l["status"] == "used" and max(len(l["a"]), len(l["b"])) > 1]
     return first_wrong(equal(n, len(links)), c.compare_list(names, [c.project.long(l) for l in links]))
+
+
+# Beside carbon: how many bonds are usual, what else is common, and which neighbours that needs.
+BONDS = {
+    "S": (2, [(("O", "N"), 1)], "no sulfoxide, no sulfone, no sulfonamide", "kein Sulfoxid, kein Sulfon, kein Sulfonamid"),
+    "N": (3, [(("O",), 1)], "no nitro group, no N-oxide", "keine Nitrogruppe, kein N-Oxid"),
+    "P": (3, [(("O", "N", "S"), 1)], "no phosphate, no phosphine oxide", "kein Phosphat, kein Phosphanoxid"),
+}
+
+
+@rule(
+    r"(.*) (was|were) taken with (\d) bonds: (.*)\. The formula would allow it, and nobody has said that it is not so\.",
+    r"(.*) (wurde|wurden) mit (\d) Bindungen angenommen: (.*)\. Die Summenformel ließe es zu, und niemand hat gesagt, dass es nicht so ist\.",
+)
+def _(c, names, verb, n, without):
+    unsaid = [a for a in c.project.atoms if a["valence"] is None and a["charge"] == 0]
+    first = re.match(r"[A-Z][a-z]?", names)[0]
+    usual, groups, en, de = BONDS[first]
+    there = Counter(a["element"] for a in c.project.atoms)
+    possible = any(sum(there[p] for p in partners) >= least for partners, least in groups)
+    these = [a["label"] for a in unsaid if a["element"] == first]
+    answers = (equal(int(n), usual), equal(without, {"en": en, "de": de}[c.language]), equal(possible, True))
+    return first_wrong(*answers, equal(verb in ("were", "wurden"), len(these) > 1), c.compare_list(names, these))
 
 
 @rule(
@@ -716,6 +744,24 @@ def compare_choice(c, name, part, read, now, was, who, why):
 @decision(r"(.*?) carries (.*? hydrogens?)(?:; the app had chosen (.*?))?", r"(.*?) trägt (.*? Wasserstoffe?)(?:; die App hatte (.*?) gewählt)?")
 def _(c, name, now, was, who, why):
     return compare_choice(c, name, "hydrogens", allowed, now, was, who, why)
+
+
+@decision(r"(\S+(?: \([\d.]+\))?) has ((?:\d(?:, | or )?)+) bonds", r"(\S+(?: \([\d.]+\))?) hat ((?:\d(?:, | oder )?)+) Bindungen")
+def _(c, name, now, who, why):
+    atom = atom_called(c, name)
+    if not atom or not atom["valence"] or not decided(atom["valence"]["origin"]):
+        return "nobody decided that"
+    c.seen[("decision", "valence")] += 1
+    return first_wrong(equal(allowed(now), atom["valence"]["allowed"]), signature(c, atom["valence"]["origin"], atom["valence"]["basis"], who, why))
+
+
+@decision(r"(.*?) carries the charge ([+-]\d)", r"(.*?) trägt die Ladung ([+-]\d)")
+def _(c, name, charge, who, why):
+    atom = atom_called(c, name)
+    if not atom:
+        return "no such atom"
+    c.seen[("decision", "charge")] += 1
+    return first_wrong(equal(int(charge), atom["charge"]), signature(c, atom["origin"], said_once(c.project.reasons.get(atom["id"])), who, why))
 
 
 @decision(r"(.*?) is (sp\d?(?: or sp\d?)*)(?:; the app had chosen (.*?))?", r"(.*?) ist (sp\d?(?: oder sp\d?)*)(?:; die App hatte (.*?) gewählt)?")

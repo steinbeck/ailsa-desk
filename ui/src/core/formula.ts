@@ -21,6 +21,58 @@ export function doubleBondEquivalents(counts: Counts, charge = 0): number {
   return sum / 2;
 }
 
+/** `C5H14NO+`, `C4H4O4 2-`: the way the core writes and reads the formula of an ion. */
+export function withCharge(formula: string, charge: number): string {
+  if (charge === 0 || !formula) return formula;
+  const sign = charge < 0 ? "-" : "+";
+  return Math.abs(charge) === 1 ? `${formula}${sign}` : `${formula} ${Math.abs(charge)}${sign}`;
+}
+
+/** True if a formula as typed ends with a charge. */
+export function hasCharge(text: string): boolean {
+  return /[+\-−–⁺⁻]\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹]*\s*$/.test(text);
+}
+
+/** `C₅H₁₄NO⁺`. */
+export function prettyIon(formula: string, charge: number): string {
+  if (charge === 0 || !formula) return prettyFormula(formula);
+  const size = Math.abs(charge) === 1 ? "" : ("⁰¹²³⁴⁵⁶⁷⁸⁹"[Math.abs(charge)] ?? "");
+  return `${prettyFormula(formula)}${size}${charge < 0 ? "⁻" : "⁺"}`;
+}
+
+/** Double bonds of the atoms against what the formula allows. */
+export interface DoubleBonds {
+  /** Double bonds, a triple bond counted twice; half a number if an atom has nobody to share one with. */
+  least: number;
+  most: number;
+  /** Rings plus double bonds, with those of sulfones and nitro groups that the usual numbers of bonds do not count. */
+  room: number;
+}
+
+export function doubleBonds(counts: Counts, charge: number, atoms: readonly Atom[]): DoubleBonds {
+  // For each number of bonds an atom may have: double bonds of the atom, and how many more the count has to allow.
+  const ways = atoms.map(a => {
+    const numbers = a.valence?.allowed ?? [];
+    const usual = a.hybrid.allowed.map(h => ({ pi: h === "sp3" ? 0 : h === "sp2" ? 1 : 2, more: 0 }));
+    if (numbers.length === 0) return usual;
+    return numbers.flatMap(n => {
+      const more = (n - (VALENCE[a.element] ?? n)) / 2;
+      if (more <= 0) return usual;
+      const pi = a.element === "N" ? [1, 2] : a.element === "S" ? [more] : [1];
+      return pi.map(p => ({ pi: p, more }));
+    });
+  });
+  const sum = (pick: (list: number[]) => number, of: (w: { pi: number; more: number }) => number) =>
+    ways.reduce((n, list) => n + (list.length ? pick(list.map(of)) : 0), 0);
+  const least = (list: number[]) => Math.min(...list);
+  const most = (list: number[]) => Math.max(...list);
+  return {
+    least: sum(least, w => w.pi) / 2,
+    most: sum(most, w => w.pi) / 2,
+    room: doubleBondEquivalents(counts, charge) + sum(most, w => w.more),
+  };
+}
+
 export interface Balance {
   /** Positive: missing in the atom list; negative: too many. Hydrogens as a range if questions are open. */
   elements: [string, number][];

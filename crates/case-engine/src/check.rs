@@ -4,6 +4,7 @@
 //! returns is checked here, so that a candidate always satisfies the whole problem.
 
 use crate::graph::{Distances, FAR, Structure};
+use crate::groups::with_groups;
 use crate::problem::{AtomSet, Count, LinkKind, LinkSpec, Problem, RuleSpec, Statement};
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +36,11 @@ pub enum Violation {
     },
     Bond {
         id: String,
+    },
+    /// More bonds than usual at an atom of this element, but not as in a sulfoxide, a sulfone, an N-oxide, a nitro group or
+    /// P=O.
+    Valence {
+        element: String,
     },
 }
 
@@ -98,6 +104,10 @@ pub fn violation(problem: &Problem, structure: &Structure) -> Option<Violation> 
             return Some(Violation::Fragment { id: fragment.id.clone() });
         }
     }
+    let near = structure.neighbours();
+    if let Err(element) = with_groups(structure) {
+        return Some(Violation::Valence { element });
+    }
     if !structure.assigned {
         return (!has_the_atoms(problem, structure)).then_some(Violation::Atoms);
     }
@@ -123,7 +133,6 @@ pub fn violation(problem: &Problem, structure: &Structure) -> Option<Violation> 
     if let Some((class, _)) = problem.classes().into_iter().find(|(_, atoms)| !structure.equivalent(atoms)) {
         return Some(Violation::Symmetry { class });
     }
-    let near = structure.neighbours();
     let broken = problem.rules.iter().find(|rule| !satisfies(structure, &near, rule));
     broken.map(|rule| Violation::Rule { id: rule.id.clone() })
 }
@@ -135,12 +144,13 @@ pub fn violated(problem: &Problem, structure: &Structure) -> Vec<Statement> {
     let mut list: Vec<Statement> = rings.map(|size| Statement::Ring { size: *size }).collect();
     let fragments = problem.fragments.iter().filter(|f| structure.contains(f) != f.required);
     list.extend(fragments.map(|f| Statement::Fragment { id: f.id.clone() }));
+    let near = structure.neighbours();
+    list.extend(with_groups(structure).err().map(|element| Statement::Valence { element }));
     if !structure.assigned {
         return list;
     }
     let classes = problem.classes().into_iter().filter(|(_, atoms)| !structure.equivalent(atoms));
     list.extend(classes.map(|(class, _)| Statement::Equivalent { class }));
-    let near = structure.neighbours();
     let distances = structure.distances();
     let rules = problem.rules.iter().filter(|rule| !satisfies(structure, &near, rule));
     list.extend(rules.map(|rule| Statement::Rule { id: rule.id.clone() }));
@@ -225,6 +235,7 @@ mod tests {
             hybrid: hybrid.to_vec(),
             charge: 0,
             valence: None,
+            or_valences: Vec::new(),
             class: None,
         }
     }

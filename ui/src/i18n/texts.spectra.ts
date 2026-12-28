@@ -291,6 +291,13 @@ export const spectraTexts = define({
     en: "An integral may hold the protons of several atoms.",
     de: "Ein Integral kann die Protonen mehrerer Atome enthalten.",
   },
+  "assign.also": { en: "also", de: "auch" },
+  "assign.alsoLong": { en: "This line belongs to {label} as well", de: "Diese Linie gehört auch zu {label}" },
+  "assign.sameLine": {
+    en: "{list} have this line in common. By symmetry?",
+    de: "{list} haben diese Linie gemeinsam. Durch Symmetrie?",
+  },
+  "assign.equivalent": { en: "Yes, they are equivalent", de: "Ja, sie sind gleichwertig" },
   "assign.cross": {
     en: "More than one atom on a side means: one of these.",
     de: "Mehrere Atome auf einer Seite bedeuten: eines von ihnen.",

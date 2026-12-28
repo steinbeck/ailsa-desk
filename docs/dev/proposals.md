@@ -41,6 +41,11 @@ Before that the spectra are brought together (`evidence.rs`):
 - **A DEPT-90 that shows CH2 and CH3 as well** is left aside.
 - **Hidden protons:** a stretch with one hydrogen too many beside a CH2 that lacks one.
 
+Atoms other than carbon come from the formula (`propose/hetero.rs`). For up to two S, N or P the number of bonds is left open where the
+formula has the partners for a sulfone, a nitro group or a phosphate. With more of them S and N keep the usual number, unsaid, and
+`checks.rs` names it; P gets five bonds. The charge of a cation goes to a nitrogen, that of an anion to an oxygen, unless the charges
+present already add up.
+
 `signals.outside` proposes which 13C signals to set aside, with the reason and without changing anything; `atoms.propose` leaves them out by
 itself and says so. `atoms.insight` returns evidence and weights, for looking into a case.
 

@@ -176,8 +176,14 @@ pub fn atoms(state: &State) -> String {
         if a.charge != 0 {
             let _ = write!(out, "  charge {}", a.charge);
         }
-        if let Some(v) = a.valence {
-            let _ = write!(out, "  valence {v}");
+        if let Some(v) = &a.valence {
+            let _ = write!(
+                out,
+                "  bonds {} ({}: {})",
+                desk_core::exec::bonds_named(&v.allowed).en,
+                by(&v.origin),
+                v.basis.en
+            );
         }
         if let Some(e) = &a.equivalent {
             let _ = write!(out, "  equivalent group {e}");

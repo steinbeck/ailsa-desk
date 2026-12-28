@@ -7,6 +7,7 @@
 
 mod conclude;
 mod evidence;
+mod hetero;
 mod links;
 mod weigh;
 
@@ -364,18 +365,20 @@ fn put_one_bond(tx: &mut Transaction<'_>, hsqc: &Spectrum, atoms: &[Id], cross: 
 
 /// Atoms other than carbon, as the formula counts them. `left`: hydrogens not on carbon, if all of those are known.
 fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, created: &mut Vec<Id>) {
+    let charge = tx.base().sample().charge;
+    // Charges that add up stay where they are: somebody may have moved them.
+    let settled = tx.all::<Atom>().iter().map(|a| i32::from(a.charge)).sum::<i32>() == i32::from(charge);
     let have: BTreeMap<String, u32> = tx.all::<Atom>().into_iter().fold(BTreeMap::new(), |mut map, a| {
         *map.entry(a.element.clone()).or_default() += 1;
         map
     });
     for (element, n) in formula.elements().filter(|(e, _)| *e != "C" && *e != "H") {
-        let (most, hybrid, valence): (u8, Vec<Hybrid>, Option<u8>) = match element {
-            "O" | "S" => (1, vec![Hybrid::Sp2, Hybrid::Sp3], None),
-            "N" => (2, vec![Hybrid::Sp2, Hybrid::Sp3], None),
-            "P" => (0, vec![Hybrid::Sp2], Some(5)),
-            "B" | "Si" => (0, vec![Hybrid::Sp3], None),
-            _ => (0, vec![Hybrid::Sp3], None),
+        let most: u8 = match element {
+            "O" | "S" => 1,
+            "N" => 2,
+            _ => 0,
         };
+        let (valence, hybrid) = hetero::bonds(element, formula);
         let (hydrogens, basis): (Vec<u8>, Text) = match left {
             Some(0) => (
                 vec![0],
@@ -400,6 +403,14 @@ fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, cr
         for mut atom in old {
             atom.hydrogens =
                 Choice { allowed: hydrogens.clone(), basis: basis.clone(), origin: atom.hydrogens.origin.clone() };
+            if atom.valence.as_ref().is_none_or(|v| !v.origin.is_decision()) && !atom.hybrid.origin.is_decision() {
+                atom.valence.clone_from(&valence);
+                atom.hybrid.allowed.clone_from(&hybrid);
+            }
+            let had = std::mem::take(&mut atom.charge);
+            for _ in 0..if settled { had.unsigned_abs() } else { 0 } {
+                hetero::add_charge(&mut atom, had.signum());
+            }
             tx.put(atom);
         }
         for _ in have.get(element).copied().unwrap_or(0)..n {
@@ -423,7 +434,7 @@ fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, cr
                     origin: origin.clone(),
                 },
                 charge: 0,
-                valence,
+                valence: valence.clone(),
                 equivalent: None,
                 named: false,
                 origin,
@@ -431,6 +442,7 @@ fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, cr
             created.push(id);
         }
     }
+    hetero::put_charge(tx, charge);
 }
 
 #[cfg(test)]

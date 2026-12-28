@@ -160,6 +160,7 @@ mod tests {
             hybrid: vec![3],
             charge: 0,
             valence: None,
+            or_valences: Vec::new(),
             class: None,
         };
         let problem = Problem { atoms: vec![atom("C", 3), atom("C", 2), atom("O", 1)], ..Problem::default() };
