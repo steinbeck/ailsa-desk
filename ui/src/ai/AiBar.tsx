@@ -1,6 +1,7 @@
 /** What the AI is doing and why, in the place of the next question, with the means to stop, correct or replace it. */
 import { type FormEvent, type ReactNode, useState } from "react";
-import { decide, goOn, handBack, isLive, pause, resume, say, stop, takeOver, useAi, useRun } from "../core/ai";
+import { ToggleButton } from "react-aria-components";
+import { decide, follow, goOn, handBack, isLive, pause, resume, say, stop, takeOver, useAi, useRun } from "../core/ai";
 import type { AiRun } from "../generated/AiRun";
 import { type Key, said, tr, useT } from "../i18n";
 import { texts } from "../i18n/texts";
@@ -55,7 +56,7 @@ function lastWords(text: string): string {
 
 export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): ReactNode {
   const t = useT();
-  const { said: words, tool, thought, retrying } = useAi();
+  const { said: words, tool, thought, retrying, follow: following } = useAi();
   const state = run.state.state;
   const latest = words.findLast(w => w.by === "ai")?.text ?? "";
   const live = isLive(run);
@@ -78,6 +79,9 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
       <span className="guide-actions">
         {state === "running" ? (
           <>
+            <ToggleButton className="button quiet small" isSelected={following} onChange={follow}>
+              {t("ai.follow")}
+            </ToggleButton>
             <Button small onPress={() => void pause()}>
               {t("ai.pause")}
             </Button>

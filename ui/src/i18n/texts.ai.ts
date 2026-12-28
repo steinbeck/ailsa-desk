@@ -92,6 +92,7 @@ export const aiTexts = define({
   "ai.failed": { en: "The run failed", de: "Der Lauf ist gescheitert" },
   "ai.reviewer": { en: "Review", de: "Prüfung" },
 
+  "ai.follow": { en: "Follow", de: "Mitgehen" },
   "ai.pause": { en: "Pause", de: "Anhalten" },
   "ai.goOn": { en: "Continue", de: "Weiter" },
   "ai.takeOver": { en: "Take over", de: "Übernehmen" },

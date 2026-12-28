@@ -4,9 +4,12 @@ import type { AiRun } from "../generated/AiRun";
 import type { RunEvent } from "../generated/RunEvent";
 import type { Said as Line } from "../generated/Said";
 import type { Usage } from "../generated/Usage";
+import { show } from "../spectrum/views";
 import { onEvent, request } from "./client";
 import { attempt } from "./notice";
 import { useAll, useProject } from "./project";
+import { pickMany } from "./selection";
+import { goTo } from "./stage";
 
 export interface Said {
   key: string;
@@ -30,9 +33,11 @@ interface AiState {
   retrying: boolean;
   /** More recent than the one in the project, which is written when the state changes. */
   usage: Usage | null;
+  /** The window shows what the AI looks at. */
+  follow: boolean;
 }
 
-const nothing: AiState = { said: [], tool: null, thought: "", plan: null, retrying: false, usage: null };
+const nothing: AiState = { said: [], tool: null, thought: "", plan: null, retrying: false, usage: null, follow: true };
 export const useAi = create<AiState>(() => nothing);
 
 const lastStep = () => useProject.getState().steps.at(-1)?.step ?? 0;
@@ -41,6 +46,27 @@ function add(by: Said["by"], text: string, key: string): void {
   if (!text.trim()) return;
   useAi.setState(s => ({ said: [...s.said, { key, by, text, after: lastStep() }] }));
 }
+
+/** Turns the window to where the AI is looking. */
+function turnTo(tool: string, input: unknown): void {
+  if (!useAi.getState().follow) return;
+  const wish = (typeof input === "object" && input ? input : {}) as {
+    spectrum?: unknown;
+    region?: unknown;
+    links?: unknown;
+  };
+  const name = tool.replace(/\W/g, "_");
+  if (typeof wish.spectrum === "string") {
+    goTo("spectra");
+    show(wish.spectrum, false);
+  } else if (name === "links_look" || name === "links_set") {
+    goTo("links");
+    if (Array.isArray(wish.links)) pickMany(wish.links.filter((l): l is string => typeof l === "string"));
+  } else if (name === "what_if" || name === "why_nothing") goTo("doubts");
+  else if (name === "candidate_look" || name === "result_look") goTo("compare");
+}
+
+export const follow = (on: boolean) => useAi.setState({ follow: on });
 
 let counter = 0;
 
@@ -69,6 +95,7 @@ function hear(run: string, news: RunEvent): void {
       useAi.setState(s => ({ said: s.said.filter(x => x.key !== `${run} ${news.part}` || !x.open) }));
       break;
     case "call":
+      turnTo(news.tool, news.input);
       useAi.setState(s => ({
         tool: news.tool,
         thought: "",
@@ -106,7 +133,7 @@ function hear(run: string, news: RunEvent): void {
 onEvent(event => {
   if (event.event === "ai") hear(event.run, event.news);
   if (event.event === "project_changed") {
-    useAi.setState(nothing);
+    useAi.setState(s => ({ ...nothing, follow: s.follow }));
     void recall();
   }
 });
