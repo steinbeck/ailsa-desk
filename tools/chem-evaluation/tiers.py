@@ -21,6 +21,7 @@ import hashlib
 import json
 import random
 from concurrent.futures import ProcessPoolExecutor
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -130,19 +131,21 @@ def rivals(truth: Chem.Mol, count: int, rnd: random.Random) -> list[Chem.Mol]:
     return result
 
 
-def predictions(tier: str, graphs: list[HeavyGraph]) -> list[dict[int, tuple[float, float]]]:
-    global _models
-    try:
-        _models
-    except NameError:
-        import torch
+@cache
+def model(tier: str):
+    if tier == "fast":
+        return shiftpred.load_fast()
+    import torch
 
-        torch.set_num_threads(1)
-        _models = {"fast": shiftpred.load_fast(), "accurate": shiftpred.load_accurate()}
+    torch.set_num_threads(1)
+    return shiftpred.load_accurate()
+
+
+def predictions(tier: str, graphs: list[HeavyGraph]) -> list[dict[int, tuple[float, float]]]:
     if tier == "accurate":
-        raw = _models[tier].predict_many(graphs)
+        raw = model(tier).predict_many(graphs)
         return [{i: (a["shift"], a["sigma"]) for i, a in p.items()} for p in raw]
-    raw = [_models[tier].predict(g) for g in graphs]
+    raw = [model(tier).predict(g) for g in graphs]
     return [{i: (a["shift_cppm"] / 100, a["sigma_cppm"] / 100) for i, a in p.items()} for p in raw]
 
 
