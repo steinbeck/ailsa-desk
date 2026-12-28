@@ -116,6 +116,7 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         }
         Command::AtomsName { atom, label } => atoms::name(tx, atom, label),
         Command::AtomsRenumber {} => atoms::renumber(tx),
+        Command::AtomsClearShift { atoms } => atoms::clear_shift(tx, cx, atoms),
         Command::AtomsSetEquivalents { atom, count } => atoms::set_equivalents(tx, cx, atom, *count),
         Command::AtomsRemove { atoms } => atoms::remove(tx, atoms),
 

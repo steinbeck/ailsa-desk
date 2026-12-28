@@ -304,6 +304,16 @@ Undo: yes. AI: yes. Reason: yes.
 | `valence` | integer, *optional* |
 | `proton_shifts` | list of number, *optional* |
 
+### atoms.clear_shift
+
+Takes the shift from atoms, and with it the signal it came from. The atoms stay, with everything else known about them.
+
+Undo: yes. AI: yes. Reason: yes.
+
+| Name | Type |
+|---|---|
+| `atoms` | list of id |
+
 ### atoms.set_equivalents
 
 Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Copies are created or removed accordingly, with the links they share.
@@ -372,7 +382,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### links.set
 
-Changes links: use, hold or reject them, change the atoms or the number of bonds they may span.
+Changes links: use, hold or reject them, change the atoms or the number of bonds they may span. The usual numbers, 2 to 3 for HMBC and 3 for COSY, make it an ordinary correlation again, which a search with long-range couplings may stretch. Any other numbers hold as they are in every search.
 
 Undo: yes. AI: yes. Reason: yes.
 

@@ -236,6 +236,35 @@ pub fn set(
     Ok(Done::new(text!("Set {} to {}", "{} gesetzt: {}"; first.label, said)))
 }
 
+/// Leaves atoms without a shift. The signal stays in the spectrum and belongs to no atom then.
+pub fn clear_shift(tx: &mut Transaction<'_>, cx: &Context<'_>, ids: &[Id]) -> Result {
+    let mut names = Vec::new();
+    for id in ids {
+        let picked = find::<Atom>(tx, id)?;
+        let same = |a: &Atom| a.id == picked.id || (picked.equivalent.is_some() && a.equivalent == picked.equivalent);
+        for mut atom in tx.all::<Atom>().into_iter().filter(|a| same(a)).cloned().collect::<Vec<_>>() {
+            if atom.shift.is_none() && atom.peak.is_none() {
+                continue;
+            }
+            names.push(atom.label.clone());
+            (atom.shift, atom.peak) = (None, None);
+            atom.origin = cx.origin();
+            tx.put(atom);
+        }
+    }
+    if names.is_empty() {
+        return Err(Refusal::invalid(text!(
+            "There is no shift to remove.",
+            "Es gibt keine Verschiebung zu entfernen."
+        )));
+    }
+    let names = super::list(&names);
+    Ok(Done::new(Text::new(
+        format!("Took the shift from {}", names.en),
+        format!("Verschiebung entfernt: {}", names.de),
+    )))
+}
+
 pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, count: u8) -> Result {
     let picked = find::<Atom>(tx, id)?;
     if !(1..=12).contains(&count) {

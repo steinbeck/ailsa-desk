@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{Session, session};
+use common::{Session, length, session};
 use desk_ai::{Call, Tools};
 use desk_app::ai::tools::{Access, CaseTools};
 use desk_app::candidates::{Candidate, CandidateList};
@@ -58,45 +58,6 @@ fn candidates(s: &Session) -> Vec<Candidate> {
 fn set(s: &Session, links: Vec<Id>, status: LinkStatus) {
     s.run(Command::LinksSet { links, status: Some(status), a: None, b: None, reach: None }).unwrap();
     settled(s);
-}
-
-/// Shortest paths between all atoms of a drawing, by the method of Floyd and Warshall.
-fn paths(c: &Candidate) -> Vec<Vec<u32>> {
-    let n = c.atoms.len();
-    let mut d = vec![vec![999; n]; n];
-    for (i, row) in d.iter_mut().enumerate() {
-        row[i] = 0;
-    }
-    for b in &c.bonds {
-        d[b.a as usize][b.b as usize] = 1;
-        d[b.b as usize][b.a as usize] = 1;
-    }
-    for k in 0..n {
-        for i in 0..n {
-            for j in 0..n {
-                d[i][j] = d[i][j].min(d[i][k] + d[k][j]);
-            }
-        }
-    }
-    d
-}
-
-/// Bonds between the nuclei of a correlation, counted on the drawing.
-fn length(c: &Candidate, link: &Link) -> Option<u32> {
-    let d = paths(c);
-    let at = |ids: &[Id]| -> Vec<usize> {
-        (0..c.atoms.len()).filter(|i| c.atoms[*i].id.as_ref().is_some_and(|id| ids.contains(id))).collect()
-    };
-    let proton = |i: &usize| c.atoms[*i].h > 0;
-    // To the proton on the atom, and for COSY from the other proton as well.
-    let further = if link.kind == LinkKind::Cosy { 2 } else { 1 };
-    let from: Vec<usize> = at(&link.a).into_iter().filter(|i| link.kind != LinkKind::Cosy || proton(i)).collect();
-    let to: Vec<usize> = at(&link.b).into_iter().filter(proton).collect();
-    from.iter()
-        .flat_map(|a| to.iter().map(move |b| (a, b)))
-        .filter(|(a, b)| a != b)
-        .map(|(a, b)| d[*a][*b] + further)
-        .min()
 }
 
 #[test]

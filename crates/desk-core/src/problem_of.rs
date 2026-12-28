@@ -88,7 +88,8 @@ pub fn pose(state: &State) -> Posed {
             a: places(&l.a),
             b: places(&l.b),
             used: l.status == LinkStatus::Used,
-            reach: l.reach.map(|[from, to]| (from, to)),
+            // Older projects wrote the usual reach down when somebody chose it. It means the same as none.
+            reach: l.reach.filter(|r| *r != l.kind.usual_reach()).map(|[from, to]| (from, to)),
         })
         .collect();
     let bonds = state

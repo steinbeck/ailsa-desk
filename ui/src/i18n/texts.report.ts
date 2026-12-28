@@ -32,10 +32,6 @@ export const reportTexts = define({
     en: "{mean} ppm mean, {largest} ppm largest",
     de: "{mean} ppm mittlere, {largest} ppm größte",
   },
-  "report.outside": {
-    en: "{n} of {m} carbons outside the usual range",
-    de: "{n} von {m} Kohlenstoffen außerhalb des üblichen Bereichs",
-  },
   "report.place": { en: "Among the candidates", de: "Unter den Kandidaten" },
   "report.placeText": { en: "no. {rank} of {n}", de: "Nr. {rank} von {n}" },
   "report.placeOnly": {

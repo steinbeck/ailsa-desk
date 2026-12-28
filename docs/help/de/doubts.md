@@ -12,6 +12,10 @@ Diese Ansicht stellt die Fragen, die eine sorgfältige Gutachterin stellen würd
 - **Vorsicht:** etwas, das nicht geprüft wurde oder von dem das Ergebnis abhängt.
 - **Hinweis:** gut zu wissen.
 
+Die Liste handelt vom ersten Kandidaten oder, sobald Du einen Schluss gezogen hast, von der Struktur, auf die Du geschlossen hast.
+
+Zwei Dinge übersieht man leicht. Eine Verschiebung, die nicht die ihres Signals ist, lässt eine falsche Struktur gut oder eine richtige schlecht aussehen; sie ist deshalb ein Einwand. Und eine mittlere Abweichung gilt nur für die Kohlenstoffe, die eine Verschiebung haben; wie viele das sind, steht dabei.
+
 **Zeigen** markiert die gemeinten Atome und Korrelationen. Eine leere Liste bestätigt nichts; sie sagt nur, dass die App keinen Grund für einen Einwand gefunden hat.
 
 ## Wenn Kopplungen weiter reichen
@@ -22,6 +26,8 @@ Jede einzelne HMBC-Korrelation kann eine seltene Kopplung über vier Bindungen s
 - ob derselbe Kandidat vorn bleibt. Wenn ja, hängt das Ergebnis nicht an einer einzelnen Korrelation.
 
 Steht ein anderer vorn, siehst Du, welche Korrelation dafür die lange sein müsste. Sieh Dir dieses Signal an. Beide Suchen bleiben im Verlauf.
+
+**2–3 Bindungen** macht eine Korrelation wieder zu einer gewöhnlichen, und eine gewöhnliche kann sich hier als lang erweisen. Eine Korrelation, der Du eine andere Reichweite gegeben hast, etwa **Bis zu 4**, behält sie in jeder Suche und steht unter der Tabelle.
 
 ## Was vorausgesetzt wird
 
@@ -36,6 +42,8 @@ Zu jeder zweifelhaften Korrelation zeigt die Tabelle, wie viele Strukturen blieb
 Ein Beispiel aus der Tour: 0 bei zwei oder drei Bindungen, 1 bei vier, 2 ohne sie. Das heißt: Das Signal kann kein gewöhnliches sein. Ist es echt, entscheidet es zwischen den letzten zwei.
 
 Sieh Dir vor der Wahl das Kreuzsignal selbst an. Eine Zahl, die Dir gefällt, ist kein Grund.
+
+Das Zählen kann dauern. Bis dahin steht bei den Zahlen **vorher**, denn sie gehören zu den Einträgen vor der letzten Änderung.
 
 ## Wenn nichts passt
 

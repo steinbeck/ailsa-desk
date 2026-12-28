@@ -3,7 +3,7 @@
 // what separates candidates or is common to all of them.
 //   AILSA_DESK_PAGE=… node dev/check-insight.mjs <folder for pictures> [light|dark] [en-GB|de-DE]
 import AxeBuilder from "@axe-core/playwright";
-import { check, finish, project, start, until } from "./operate.mjs";
+import { check, command, finish, project, searched, start, until, workedExample } from "./operate.mjs";
 
 const [out = ".", scheme = "light", locale = "en-GB"] = process.argv.slice(2);
 const german = locale.startsWith("de");
@@ -20,44 +20,12 @@ const shot = async name => {
 };
 const button = (name, within = page) => within.getByRole("button", { name, exact: true });
 const tab = name => page.getByRole("tab", { name }).click();
-const settled = () =>
-  until(page, async () => {
-    const { useProject } = await import("/src/core/project.ts");
-    const { useCandidates } = await import("/src/core/candidates.ts");
-    const { live } = useProject.getState();
-    return (
-      live?.state.is === "done" && (live.state.structures === 0 || useCandidates.getState().problem === live.problem)
-    );
-  });
-const act = (cmd, args) =>
-  page.evaluate(async ({ cmd, args }) => (await (await import("/src/core/client.ts")).run(cmd, args)).created, {
-    cmd,
-    args,
-  });
+const act = (cmd, args) => command(page, cmd, args);
+const settled = () => searched(page);
 
 const RIGHT = "CC1CCC2(C)C(=O)c3ccoc3CC12C";
 
-// Without the tour, which may be half done from an earlier time.
-await page.locator(".start").waitFor();
-await page.evaluate(async () => {
-  const { request } = await import("/src/core/client.ts");
-  await request("project.new");
-  await request("example.open");
-});
-await until(page, async () => {
-  const { useProject } = await import("/src/core/project.ts");
-  const kinds = [...useProject.getState().entities.values()].map(e => e.kind);
-  return ["carbon", "cosy", "hmbc"].every(k => kinds.includes(k));
-});
-await act("sample.set", { formula: "C14H18O2" });
-const spectra = Object.fromEntries((await project(page, "spectrum")).list.map(s => [s.kind, s.id]));
-await act("peaks.pick", { spectrum: spectra.carbon, min_snr: 8 });
-const grease = (await project(page, "peak")).list.filter(p => Math.abs(p.at[0] - 29.71) < 0.05).map(p => p.id);
-await act("peaks.set_role", { peaks: grease, role: "impurity" });
-await act("atoms.propose", {});
-for (const kind of ["cosy", "hmbc"])
-  await act("links.propose", { spectrum: spectra[kind], tolerance_indirect: 0, tolerance_proton: 0 });
-await settled();
+await workedExample(page);
 
 // One's own idea
 await page.keyboard.press("ControlOrMeta+K");
@@ -143,7 +111,7 @@ await page.getByRole("radio", { name: word("Searches", "Suchen"), exact: true })
 await shot("rounds-none");
 const record = button(word("Record this search", "Diese Suche festhalten"));
 const rounds = page.locator(".round");
-const searched = n =>
+const recorded = n =>
   until(
     page,
     async n => {
@@ -156,12 +124,12 @@ const searched = n =>
     n,
   );
 await record.click();
-await searched(1);
+await recorded(1);
 check("nothing new to record", await record.isDisabled());
 await act("links.set", { links: [misleading.id], status: "used" });
 await settled();
 await record.click();
-await searched(2);
+await recorded(2);
 check("the first search only counts its entries", (await rounds.first().locator(".shifts li").count()) === 1);
 check("one change since the search before", (await rounds.nth(1).locator(".shifts li").count()) === 1);
 const effect = await rounds.nth(1).textContent();
@@ -253,10 +221,11 @@ check("the reason stands beside the structure", (await second.textContent()).inc
 check("and in the list of candidates", (await page.locator(".candidate .judged").textContent()).includes(reason));
 await shot("compare-judged");
 await tab(word("Report", "Bericht"));
-await page.getByText(reason).first().waitFor({ timeout: 20_000 });
-check("and in the report", true);
+await page.locator(".report").waitFor({ timeout: 20_000 });
+// The list of candidates on the right shows it as well, so only the report itself counts.
+check("and in the report", (await page.locator(".report").textContent()).includes(reason));
 await tab(word("Compare", "Vergleich"));
-await page.getByRole("radio", { name: word("All 6", "Alle 6") }).check({ force: true });
+await page.getByRole("radio", { name: word(/^All \d/, /^Alle \d/) }).check({ force: true });
 await page.locator(".shared").waitFor();
 await page.waitForTimeout(300);
 await shot("shared-few");
@@ -266,7 +235,7 @@ const peaks = new Map((await project(page, "peak")).list.map(p => [p.id, p]));
 const all = (await project(page, "link")).list;
 const hmbc = all.filter(l => l.kind === "hmbc" && l.status === "used");
 hmbc.sort((a, b) => (peaks.get(b.peak)?.snr ?? 0) - (peaks.get(a.peak)?.snr ?? 0));
-const weak = hmbc.slice(Math.floor(hmbc.length * 0.45));
+const weak = hmbc.slice(Math.floor(hmbc.length * 0.4));
 await act("links.set", { links: [...weak, ...all.filter(l => l.kind === "cosy")].map(l => l.id), status: "held" });
 await settled();
 await page.waitForFunction(() => /[1-9]\u202f\d{3}/.test(document.querySelector(".shared h3")?.textContent ?? ""));

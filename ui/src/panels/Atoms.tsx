@@ -3,13 +3,13 @@ import { useMemo, useState } from "react";
 import { Input, Label, TextField, ToggleButton, ToggleButtonGroup } from "react-aria-components";
 import { run } from "../core/client";
 import { balance, doubleBondEquivalents, hydrogensName, parseFormula, prettyFormula, subscript } from "../core/formula";
-import { attempt } from "../core/notice";
+import { attempt, complain } from "../core/notice";
 import { inOrder, useAll, useIsPast, useSample } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Hybrid } from "../generated/Hybrid";
 import type { Link } from "../generated/Link";
-import { ppm, said, useT } from "../i18n";
+import { ppm, said, tr, useT } from "../i18n";
 import { Button, Disclose, Section } from "../parts";
 import { Icon } from "../parts/icons";
 import { BondBar, useBonded } from "./Bonds";
@@ -257,10 +257,16 @@ function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
     atom.element === "C" ? 4 : atom.element === "N" ? 3 : atom.element === "O" || atom.element === "S" ? 2 : 1;
   const save = async () => {
     const value = shift.trim() === "" ? null : Number(shift.replace(",", "."));
-    const done = await attempt(
-      run("atoms.set", { atom: atom.id, shift: value, hydrogens: hydrogens.map(Number), hybrid }, why || undefined),
-    );
-    if (!done) return;
+    // JSON would turn it into "leave as it is".
+    if (value !== null && !Number.isFinite(value)) return complain(tr("atoms.notANumber", { text: shift }));
+    const emptied = value === null && atom.shift !== null;
+    if (emptied && !(await attempt(run("atoms.clear_shift", { atoms: [atom.id] }, why || undefined)))) return;
+    const same = (a: readonly unknown[], b: readonly unknown[]) => [...a].sort().join() === [...b].sort().join();
+    const more = !same(hydrogens.map(Number), atom.hydrogens.allowed) || !same(hybrid, atom.hybrid.allowed);
+    if (!emptied || more) {
+      const change = { atom: atom.id, shift: value, hydrogens: hydrogens.map(Number), hybrid };
+      if (!(await attempt(run("atoms.set", change, why || undefined)))) return;
+    }
     const label = name.trim();
     if (label && label !== atom.label && !(await attempt(run("atoms.name", { atom: atom.id, label })))) return;
     close();

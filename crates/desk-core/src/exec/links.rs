@@ -94,7 +94,7 @@ pub fn add(
         a: a.to_vec(),
         b: b.to_vec(),
         status,
-        reach,
+        reach: reach.filter(|r| *r != kind.usual_reach()),
         basis: Text::same(cx.why.trim()),
         origin: cx.origin(),
     };
@@ -135,8 +135,8 @@ pub fn set(
         if let Some(b) = b {
             link.b.clone_from(b);
         }
-        if reach.is_some() {
-            link.reach = reach;
+        if let Some(wanted) = reach {
+            link.reach = (wanted != link.kind.usual_reach()).then_some(wanted);
         }
         check(tx, link.kind, &link.a, &link.b, link.reach)?;
         if let Some(status) = status {

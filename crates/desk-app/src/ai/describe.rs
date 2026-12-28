@@ -412,6 +412,13 @@ pub fn stability(all: &Stability) -> String {
         return why.en.clone();
     }
     let mut out = String::new();
+    for o in &all.own {
+        let _ = writeln!(
+            out,
+            "{} {} keeps to {} to {} bonds, as entered, and is not among the long ones.",
+            o.id, o.text.en, o.reach[0], o.reach[1]
+        );
+    }
     for s in &all.stages {
         let _ = write!(out, "{} long correlation(s) allowed: ", s.allowed);
         let Some(outcome) = s.outcome else {

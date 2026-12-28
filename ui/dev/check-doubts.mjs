@@ -1,0 +1,184 @@
+// Development only: ways to get a wrong structure past the doubts, as a reviewer found them, operated by hand on the example.
+// Each of them has to be answered with words.
+//   AILSA_DESK_PAGE=… node dev/check-doubts.mjs <folder for pictures> [light|dark] [en-GB|de-DE]
+import { writeFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { check, command, finish, project, searched, start, until, workedExample } from "./operate.mjs";
+
+const [out = ".", scheme = "light", locale = "en-GB"] = process.argv.slice(2);
+const german = locale.startsWith("de");
+const word = (en, de) => (german ? de : en);
+const { browser, page } = await start({ scheme, locale, ratio: 2 });
+const findings = [];
+const shot = async name => {
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${out}/doubts-${name}-${scheme}-${locale.slice(0, 2)}.png` });
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  for (const v of violations) findings.push(`${name}: ${v.id} ${v.nodes.map(n => n.target.join(" ")).join("; ")}`);
+};
+const button = (name, within = page) => within.getByRole("button", { name, exact: true });
+const tab = name => page.getByRole("tab", { name }).click();
+/** The entries as they are, to be counted by a program that knows nothing of the app. */
+const keep = async name => {
+  const entities = await page.evaluate(async () => [
+    ...(await import("/src/core/project.ts")).useProject.getState().entities.values(),
+  ]);
+  writeFileSync(`${out}/${name}.json`, JSON.stringify({ entities }));
+};
+const undo = async () => {
+  await page.keyboard.press("ControlOrMeta+Z");
+  await page.waitForTimeout(150);
+  await searched(page);
+};
+const list = page.locator(".doubt-list");
+const said = async () => (await list.textContent()) ?? "";
+
+await workedExample(page);
+await tab(word("Doubts", "Zweifel"));
+const whatIf = page.locator('section[aria-labelledby="doubts-whatif"]');
+const reading = (peak, column) => whatIf.locator("tbody tr", { hasText: peak }).locator("td").nth(column);
+const counted = () =>
+  until(page, () => {
+    const cells = [...document.querySelectorAll('section[aria-labelledby="doubts-whatif"] td')];
+    return (
+      cells.length > 0 &&
+      cells.every(c => !c.textContent.includes("…")) &&
+      !document.querySelector(".whatif[data-earlier]")
+    );
+  });
+await counted();
+
+// The usual reach, chosen by its button, takes the correlation out of nothing.
+await reading(/HMBC 2\.6\d \/ 107/, 1)
+  .locator("button")
+  .click();
+await page.waitForTimeout(150);
+await searched(page);
+await keep("usual-chosen");
+const stability = page.locator('section[aria-labelledby="stability"]');
+await button(word("Search with one and two", "Mit einer und zwei suchen"), stability).click();
+await until(page, async () => {
+  const { useProject } = await import("/src/core/project.ts");
+  const rows = [...document.querySelectorAll('section[aria-labelledby="stability"] tbody tr')];
+  return (
+    useProject.getState().jobs.size === 0 && rows.length === 3 && rows.every(r => r.querySelector(".stability-first p"))
+  );
+});
+await page.keyboard.press("Escape");
+await list.locator("p").first().click();
+check("its row stays where it was changed", (await reading(/HMBC 2\.6\d \/ 107/, 0).count()) === 1);
+const rows = await stability.locator("tbody tr").allTextContents();
+check("“2–3 bonds” is no promise: another one is first", rows[1].includes(word("Another one.", "Ein anderer.")), rows);
+await undo();
+await counted();
+
+// Old numbers are never shown as those of now.
+await page.evaluate(async () => {
+  const { useProject } = await import("/src/core/project.ts");
+  const before = useProject.getState().live.problem;
+  globalThis.frames = { wrong: 0, old: 0 };
+  const look = () => {
+    const changed = useProject.getState().live?.problem !== before;
+    const now = document.querySelectorAll(".whatif td[data-now]").length;
+    if (changed && document.querySelector(".whatif[data-earlier]")) globalThis.frames.old++;
+    if (changed && globalThis.frames.old === 0 && now > 0) globalThis.frames.wrong++;
+    globalThis.frames.id = requestAnimationFrame(look);
+  };
+  look();
+});
+const used = (await project(page, "link")).list.filter(l => l.kind === "hmbc" && l.status === "used");
+await command(page, "links.set", { links: used.slice(0, 22).map(l => l.id), status: "held" });
+await page.locator(".whatif[data-earlier]").waitFor();
+await whatIf.scrollIntoViewIfNeeded();
+await shot("old-numbers");
+const frames = await page.evaluate(() => {
+  cancelAnimationFrame(globalThis.frames.id);
+  return globalThis.frames;
+});
+// The change and its first picture may share a frame.
+check("numbers of earlier entries are marked at once", frames.wrong <= 1 && frames.old > 0, JSON.stringify(frames));
+await undo();
+await counted();
+
+// One correlation over four bonds
+await reading(/HMBC 0\.93 \/ 163/, 2)
+  .locator("button")
+  .click();
+await page.waitForTimeout(150);
+await searched(page);
+await until(
+  page,
+  () => document.querySelector(".doubt-list")?.textContent.match(/no ordinary one|keine gewöhnliche/) != null,
+);
+check("a coupling allowed over four bonds is named", /0\.93\/163\.\d\d\): 4/.test(await said()));
+check(
+  "the others are told from it",
+  (await said()).includes(word("Every other correlation", "Jede andere Korrelation")),
+);
+await list.evaluate(e => e.scrollIntoView());
+await shot("four-bonds");
+await undo();
+
+// A shift taken away, and one typed wrongly
+const edit = async (shift, text) => {
+  const row = page.locator(".atom-row", { hasText: shift });
+  await row.hover();
+  await row.locator(".atom-edit").click();
+  const field = page.getByLabel(word("Shift in ppm", "Verschiebung in ppm"));
+  await field.fill(text);
+  return field;
+};
+const field = await edit("163.11", "abc");
+await field.press("Enter");
+check("what is no number is refused", (await page.getByText(word("is not a number", "ist keine Zahl")).count()) > 0);
+await field.fill("");
+await field.press("Enter");
+await until(page, () => !/163\.11/.test(document.querySelector("#side-left")?.textContent ?? ""));
+await searched(page);
+const first = page.locator(".candidate").first();
+await until(page, () => /13.*14/.test(document.querySelector(".candidate")?.textContent ?? ""));
+check("the shift is gone and the number compared is said", /13 (of|von) 14/.test(await first.textContent()));
+await until(page, () => /1 (of|von) 14/.test(document.querySelector(".doubt-list")?.textContent ?? ""));
+await shot("shift-missing");
+await undo();
+await (await edit("117.32", "139")).press("Enter");
+await until(page, () => /139\.00/.test(document.querySelector(".objections")?.textContent ?? ""));
+check(
+  "a shift away from its signal is an objection in sight",
+  /117\.\d/.test(await page.locator(".objections").textContent()),
+);
+await shot("shift-off");
+await undo();
+
+// Concluding on the second one
+await button(word("Conclude…", "Schluss ziehen…")).click();
+const window_ = page.getByRole("dialog");
+await window_.getByRole("button", { name: /1\. 1\.9 ppm/ }).click();
+await page.getByRole("option", { name: /^2\. / }).click();
+await until(page, () => /andidate 2|Kandidat 2/.test(document.querySelector("[role=dialog]")?.textContent ?? ""));
+const drafted = await window_.textContent();
+check(
+  "the draft is about the second one",
+  drafted.includes(word("Candidate 2 fits the 13C shifts badly", "Kandidat 2 passt schlecht")),
+);
+await shot("conclude-second");
+await button(word("Record conclusion", "Schluss festhalten"), window_).click();
+await window_.waitFor({ state: "detached", timeout: 40_000 });
+await until(page, () =>
+  /andidate 2 fits|Kandidat 2 passt/.test(document.querySelector(".doubt-list")?.textContent ?? ""),
+);
+check("so are the doubts", (await said()).includes(word("another candidate comes first", "ein anderer Kandidat vorn")));
+await tab(word("Report", "Bericht"));
+const report = page.locator(".report");
+await report.waitFor({ timeout: 20_000 });
+const printed = await report.textContent();
+check("and the report", printed.includes(word("Candidate 2 fits the 13C shifts badly", "Kandidat 2 passt schlecht")));
+check(
+  "nothing in it is about the first one",
+  !printed.includes(word("in the first candidate", "beim ersten Kandidaten")),
+);
+await shot("report-second");
+check("every view is accessible", findings.length === 0, findings.join("\n       "));
+await finish(browser);

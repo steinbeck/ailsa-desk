@@ -82,6 +82,17 @@ pub enum LinkKind {
     Cosy,
 }
 
+impl LinkKind {
+    /// Bonds between the coupled nuclei in an ordinary correlation of this kind.
+    pub fn usual_reach(self) -> [u8; 2] {
+        match self {
+            Self::OneBond => [1, 1],
+            Self::Hmbc => [2, 3],
+            Self::Cosy => [3, 3],
+        }
+    }
+}
+
 /// Whether a link takes part in the search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
@@ -107,7 +118,8 @@ pub struct Link {
     /// The atom carrying the (second) proton.
     pub b: Vec<Id>,
     pub status: LinkStatus,
-    /// Bonds between the coupled nuclei, `[2, 3]` for HMBC and `[3, 3]` for COSY unless stated otherwise.
+    /// Bonds between the coupled nuclei if they are others than the usual `[2, 3]` for HMBC and `[3, 3]` for COSY. The usual
+    /// ones are never written here: "an ordinary correlation" is no promise that it cannot be a long one.
     pub reach: Option<[u8; 2]>,
     /// Why the status is what it is.
     pub basis: Text,

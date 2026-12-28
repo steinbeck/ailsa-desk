@@ -249,6 +249,21 @@ the shell itself can be reached from a test; what it does is read from its log a
 unchanged and replaceable, its licence text is part of every package, and `desktop/chromium-licences.txt` names its source. The app
 plays no sound and no film. *Rejected:* building Electron without it, which would mean maintaining a browser.
 
+**D-84 "Two to three bonds" is no promise.** The usual reach of a correlation, chosen by a button, and no reach at all are the same: the
+correlation is an ordinary one, and a search with long-range couplings may stretch it. The usual reach is therefore never written
+down, and read as none in projects that have it. Any other reach is a statement: it holds in every search, and stability, doubts
+and conclusion name it. *Why:* a reviewer pressed "2–3 bonds" at the misleading peak of the example; the stability test then left
+that correlation out without a word and reported "the same" for a wrong structure. *Price:* nobody can state "certainly at most
+three"; no one asked for it, and it could be added as a visible statement of its own.
+
+**D-85 The doubts are about the structure somebody concluded on.** Without a conclusion they are about the first candidate. A conclusion
+on another one is compared with its own shifts, its own path lengths and its own bonds, and that it is not the first is an
+objection. *Why:* all entries were worked out for the first candidate and printed below the other structure.
+
+**D-86 What was tried is counted from the record.** Switching a correlation counts, taking it back is said, and so is how often the
+entries searched with changed, because the search that follows each change is how people try things out. *Why:* counting only the
+searches started on purpose gave "0 searches" after dozens.
+
 ## Review of the plan
 
 A reviewer who knew only the assignment and the plan raised 8 severe and 15 further objections on 2026-12-28. Taken over:

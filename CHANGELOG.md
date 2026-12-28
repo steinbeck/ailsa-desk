@@ -8,6 +8,11 @@ readable.
 
 ### Fixed
 
+- Doubts, conclusion and report are about the structure concluded on, not always about the first candidate. A shift that is not that of its
+  signal, carbons without a shift, and correlations allowed to span four bonds are named.
+- Choosing "2–3 bonds" for a correlation no longer takes it out of the searches with long-range couplings without a word.
+- "What if?" marks the numbers of earlier entries until the new ones are counted. What was tried on the way is counted as it happened.
+- The shift of an atom can be removed. Judgements on candidates stand in the report on the screen as well.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 
 ## [0.1.0] - not yet released
