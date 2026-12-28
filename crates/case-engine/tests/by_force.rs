@@ -188,6 +188,7 @@ proptest! {
         either in prop::collection::vec((1usize..=6, 2usize..=4, 5usize..=6), 0..2),
         tolerance in 0u8..3,
         opened in any::<bool>(),
+        equivalent in any::<bool>(),
     ) {
         let mut p = ketone(&pairs, &cosy);
         for (k, (a, b, c)) in either.iter().enumerate() {
@@ -201,11 +202,19 @@ proptest! {
             n: 1,
             of: case_engine::problem::AtomSet::Atoms(vec![3, 4]),
         });
+        if equivalent {
+            // Mentioned one by one in the correlations, now and then together.
+            p.atoms[3].class = Some(1);
+            p.atoms[4].class = Some(1);
+            let both = LinkSpec { id: "both".into(), a: vec![1], b: vec![3, 4], ..p.links[0].clone() };
+            p.links.retain(|l| pairs.len() % 2 == 0 || ![3, 4].iter().any(|i| l.a.contains(i) || l.b.contains(i)));
+            p.links.push(both);
+        }
         p.forbidden_rings = vec![3, 4];
         p.long_range = tolerance;
         p.long_range_reach = 4;
         // All structures from these atoms with every assignment; half of the time from atoms with exchanged hydrogens.
-        let mut free = Problem { atoms: p.atoms.clone(), hydrogens: p.hydrogens, ..Problem::default() };
+        let mut free = Problem { atoms: ketone(&[], &[]).atoms, hydrogens: p.hydrogens, ..Problem::default() };
         if opened {
             free.atoms[1].hydrogens = vec![2];
             free.atoms[2].hydrogens = vec![1];

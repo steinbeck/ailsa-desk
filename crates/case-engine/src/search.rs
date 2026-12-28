@@ -199,6 +199,12 @@ pub(crate) fn explore(
         seconds: started.elapsed().as_secs_f64(),
         ..SearchResult::without_run(outcome, message)
     };
+    // What the engine cannot work on at all is said first: an unknown element also has no combination.
+    let none = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
+    let first = combinations.list.first().map_or(&none, |c| &c.assignment);
+    if let Err(why) = engine.input(problem, first, limits.solutions) {
+        return ended(Outcome::Refused, why);
+    }
     if combinations.list.is_empty() {
         return ended(
             Outcome::Refused,

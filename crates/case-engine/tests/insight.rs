@@ -544,9 +544,11 @@ fn support_follows_the_shortest_ways() {
     }
 }
 
+type Skeleton = (Vec<u8>, Vec<(usize, usize)>);
+
 /// Everything a search found, assignments one by one: hydrogens and the pairs of atoms with a bond. Of several places for
 /// the double bonds LSD lists one.
-fn all_of(result: &SearchResult) -> BTreeSet<(Vec<u8>, Vec<(usize, usize)>)> {
+fn all_of(result: &SearchResult) -> BTreeSet<Skeleton> {
     let each = result.candidates.iter().flat_map(|c| &c.assignments);
     each.map(|s| (s.nodes.iter().map(|n| n.hydrogens).collect(), s.bonds.iter().map(|b| (b.0, b.1)).collect()))
         .collect()

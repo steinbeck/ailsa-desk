@@ -49,6 +49,10 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 
+# Its tests check hundreds of thousands of structures.
+[profile.dev.package.case-engine]
+opt-level = 2
+
 [profile.release]
 lto = "thin"
 codegen-units = 4

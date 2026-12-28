@@ -182,6 +182,7 @@ struct Search<'a> {
     problem: &'a Problem,
     structure: &'a Structure,
     distances: Distances,
+    near: Vec<Vec<(usize, u8)>>,
     /// Violated in every assignment: forbidden rings, fragments without named atoms.
     constant: usize,
     /// Per atom and node what is violated by this place alone and together with the atoms placed so far; `None` where
@@ -189,13 +190,17 @@ struct Search<'a> {
     cost: Vec<Vec<Option<u16>>>,
     /// Links with one atom on each side, by atom: the other atom and whether that is the one with the proton.
     simple: Vec<Vec<(usize, usize, bool)>>,
-    /// Links, rules and classes that need more than two atoms to be known.
+    /// Links between several atoms, rules and classes.
     others: Vec<Other<'a>>,
+    /// For each of them what is certain with the atoms placed so far; it can only get worse with more of them.
+    certain: Vec<Reach>,
     /// Bonds demanded, by atom.
     bonds: Vec<Vec<usize>>,
     /// Same name for atoms nothing tells apart, and for nodes with the same neighbours.
     same_atom: Vec<usize>,
     same_node: Vec<usize>,
+    /// The class of each atom as a position in `others`.
+    class: Vec<Option<usize>>,
     /// Same name for equivalent nodes; empty if the problem does not ask for it.
     orbits: Vec<usize>,
     node_of: Vec<Option<usize>>,
@@ -268,7 +273,9 @@ impl<'a> Search<'a> {
             }
             others.push(Other { atoms, what: What::Rule(rule) });
         }
+        let mut class = vec![None; n];
         for (_, atoms) in problem.classes() {
+            atoms.iter().for_each(|i| class[*i] = Some(others.len()));
             others.push(Other { atoms, what: What::Equivalent });
         }
         let orbit = |i: usize| (0..i).find(|j| structure.equivalent(&[*j, i])).unwrap_or(i);
@@ -285,7 +292,7 @@ impl<'a> Search<'a> {
         let loose = Structure { assigned: false, ..structure.clone() };
         let rings = problem.forbidden_rings.iter().filter(|size| structure.has_ring_of(**size)).count();
         let fragments = problem.fragments.iter().filter(|f| !named(f) && loose.contains(f) != f.required).count();
-        let mut around: Vec<Vec<(usize, u8)>> = near;
+        let mut around: Vec<Vec<(usize, u8)>> = near.clone();
         around.iter_mut().for_each(|list| list.sort_unstable());
         let twin = |i: usize| {
             (0..i).find(|&j| structure.nodes[i] == structure.nodes[j] && around[i] == around[j]).unwrap_or(i)
@@ -294,14 +301,17 @@ impl<'a> Search<'a> {
             problem,
             structure,
             distances: structure.distances(),
+            near,
             constant: rings + fragments,
             cost,
             simple,
+            certain: vec![Reach::Within; others.len()],
             others,
             bonds,
-            same_atom: problem.interchangeable(),
+            same_atom: indistinct(problem),
             same_node: (0..n).map(twin).collect(),
             orbits,
+            class,
             node_of: vec![None; n],
             taken: vec![false; n],
             bound: 0,
@@ -346,38 +356,48 @@ impl<'a> Search<'a> {
         }
         let spare = self.bound - cost - excess - rest;
         // The atom with the fewest possible places comes next.
-        let places = |atom: usize, least: usize| {
-            let row = self.cost[atom].iter().zip(&self.taken);
-            row.filter(|(c, t)| !**t && c.is_some_and(|c| usize::from(c) <= least + spare)).count()
-        };
+        let nodes = self.taken.len();
+        let places = |atom, least| (0..nodes).filter(|node| self.suits(atom, *node, least + spare)).count();
         let Some(&(atom, least)) =
             open.iter().min_by_key(|(a, least)| (places(*a, *least), std::cmp::Reverse(self.simple[*a].len())))
         else {
             self.keep();
             return;
         };
-        for node in 0..self.taken.len() {
-            let Some(here) = self.cost[atom][node].filter(|c| !self.taken[node] && usize::from(*c) <= least + spare)
-            else {
-                continue;
-            };
-            // Of nodes with the same neighbours the first free one stands for all; atoms nothing tells apart take their
-            // nodes in ascending order. In every group of equivalent assignments the first one satisfies both.
-            let twin = (0..node).any(|j| self.same_node[j] == self.same_node[node] && !self.taken[j]);
-            let order =
-                |i: usize| self.same_atom[i] == self.same_atom[atom] && self.node_of[i].is_some_and(|m| m > node);
-            if twin || (0..self.node_of.len()).any(order) {
-                continue;
-            }
-            let (more, longer) = self.place(atom, node);
-            self.descend(cost + usize::from(here) + more, long + longer);
+        for node in 0..nodes {
+            let Some(here) = self.cost[atom][node].filter(|_| self.suits(atom, node, least + spare)) else { continue };
+            let before = self.certain.clone();
+            let long_pairs = self.place(atom, node);
+            let count = |list: &[Reach], what: Reach| list.iter().filter(|r| **r == what).count();
+            let worse = count(&self.certain, Reach::No) - count(&before, Reach::No);
+            let longer = long + long_pairs + count(&self.certain, Reach::Long) - count(&before, Reach::Long);
+            self.descend(cost + usize::from(here) + worse, longer);
             self.unplace(atom, node);
+            self.certain = before;
         }
     }
 
-    /// Notes for all open atoms what the new place means for them. Returns what became certain beyond the cost of the
-    /// place itself, and the number of links that turned out long.
-    fn place(&mut self, atom: usize, node: usize) -> (usize, usize) {
+    /// Can the atom go to this node for no more than `most`?
+    fn suits(&self, atom: usize, node: usize, most: usize) -> bool {
+        let Some(cost) = self.cost[atom][node].filter(|_| !self.taken[node]) else { return false };
+        // Another member of its class is in a place of a different kind.
+        let apart = self.class[atom].is_some_and(|k| {
+            let differs = |i: &usize| self.node_of[*i].is_some_and(|n| self.orbits[n] != self.orbits[node]);
+            self.certain[k] == Reach::Within && self.others[k].atoms.iter().any(differs)
+        });
+        if usize::from(cost) + usize::from(apart) > most {
+            return false;
+        }
+        // Of nodes with the same neighbours the first free one stands for all; atoms nothing tells apart take their nodes
+        // in ascending order. In every group of equivalent assignments the first one satisfies both.
+        let twin = (0..node).any(|j| self.same_node[j] == self.same_node[node] && !self.taken[j]);
+        let order = |i: usize| self.same_atom[i] == self.same_atom[atom] && self.node_of[i].is_some_and(|m| m > node);
+        !twin && !(0..self.node_of.len()).any(order)
+    }
+
+    /// Notes for all open atoms what the new place means for them. Returns the number of links between two atoms that
+    /// turned out long.
+    fn place(&mut self, atom: usize, node: usize) -> usize {
         self.node_of[atom] = Some(node);
         self.taken[node] = true;
         let mut long = 0;
@@ -390,15 +410,8 @@ impl<'a> Search<'a> {
             }
         }
         self.charge(atom, node, true);
-        let mut more = 0;
-        for other in self.others.iter().filter(|o| o.atoms.contains(&atom)) {
-            match self.judge(other) {
-                Reach::No => more += 1,
-                Reach::Long => long += 1,
-                Reach::Within => {}
-            }
-        }
-        (more, long)
+        self.certain = self.others.iter().zip(&self.certain).map(|(o, known)| self.judge(o).max(*known)).collect();
+        long
     }
 
     fn unplace(&mut self, atom: usize, node: usize) {
@@ -439,35 +452,40 @@ impl<'a> Search<'a> {
         }
     }
 
-    /// Links between several atoms and rules, at the moment their last atom is placed; before that nothing is certain.
+    /// The best that is still possible for a statement about several atoms.
     fn judge(&self, other: &Other<'_>) -> Reach {
-        let node = |i: &usize| self.node_of[*i];
-        if other.atoms.iter().any(|i| node(i).is_none()) {
-            return Reach::Within;
-        }
+        let node = |i: usize| self.node_of[i];
+        let certain = |broken: bool| if broken { Reach::No } else { Reach::Within };
         match other.what {
             What::Link(link) => {
-                let a: Vec<usize> = link.a.iter().filter_map(node).collect();
-                let b: Vec<usize> = link.b.iter().filter_map(node).collect();
-                let pairs = a.iter().flat_map(|a| b.iter().map(move |b| (*a, *b)));
-                Reach::of(self.problem, link, pairs, &|a, b| apart(self.structure, &self.distances, link.kind, a, b))
-            }
-            What::Equivalent => {
-                let mut orbits = other.atoms.iter().filter_map(node).map(|i| self.orbits[i]);
-                let first = orbits.next();
-                if orbits.all(|o| Some(o) == first) { Reach::Within } else { Reach::No }
+                // An open atom may still go to any free node of its kind.
+                let free =
+                    |i: usize| (0..self.taken.len()).filter(move |n| !self.taken[*n] && self.cost[i][*n].is_some());
+                let best = |(a, b): (usize, usize)| match (node(a), node(b)) {
+                    _ if a == b => Reach::No,
+                    (Some(x), Some(y)) => self.reach(link, x, y),
+                    (Some(x), None) => free(b).map(|y| self.reach(link, x, y)).min().unwrap_or(Reach::No),
+                    (None, Some(y)) => free(a).map(|x| self.reach(link, x, y)).min().unwrap_or(Reach::No),
+                    (None, None) => Reach::Within,
+                };
+                let pairs = link.a.iter().flat_map(|a| link.b.iter().map(move |b| (*a, *b)));
+                pairs.map(best).min().unwrap_or(Reach::No)
             }
             What::Rule(rule) => {
                 let mut placed = rule.clone();
-                placed.atoms = rule.atoms.iter().filter_map(node).collect();
+                placed.atoms = rule.atoms.iter().filter_map(|i| node(*i)).collect();
                 if let AtomSet::Atoms(of) = &rule.of {
-                    placed.of = AtomSet::Atoms(of.iter().filter_map(node).collect());
+                    if of.iter().any(|i| node(*i).is_none()) {
+                        return Reach::Within;
+                    }
+                    placed.of = AtomSet::Atoms(of.iter().filter_map(|i| node(*i)).collect());
                 }
-                if crate::check::satisfies(self.structure, &self.structure.neighbours(), &placed) {
-                    Reach::Within
-                } else {
-                    Reach::No
-                }
+                certain(!crate::check::satisfies(self.structure, &self.near, &placed))
+            }
+            What::Equivalent => {
+                let mut orbits = other.atoms.iter().filter_map(|i| node(*i)).map(|n| self.orbits[n]);
+                let first = orbits.next();
+                certain(orbits.any(|o| Some(o) != first))
             }
         }
     }
@@ -535,6 +553,29 @@ impl<'a> Search<'a> {
         }
         best
     }
+}
+
+/// For each atom the first one that may change places with it without any statement noticing: atoms nothing tells apart,
+/// and equivalent atoms that are always mentioned together.
+fn indistinct(problem: &Problem) -> Vec<usize> {
+    let mut same = problem.interchangeable();
+    for (_, atoms) in problem.classes() {
+        let Some(first) = atoms.first() else { continue };
+        let (one, all) = (|i: &usize| atoms.contains(i), |side: &[usize]| atoms.iter().all(|i| side.contains(i)));
+        let split = |side: &[usize]| side.iter().any(one) && !all(side);
+        let named = problem.links.iter().any(|l| l.used && (split(&l.a) || split(&l.b)))
+            || problem.bonds.iter().any(|b| one(&b.a) || one(&b.b))
+            || problem
+                .rules
+                .iter()
+                .any(|r| r.atoms.iter().any(one) || matches!(&r.of, AtomSet::Atoms(of) if of.iter().any(one)))
+            || problem.fragments.iter().any(|f| f.atoms.iter().any(|a| a.is.is_some_and(|i| one(&i))));
+        let spec = |i: &usize| (&problem.atoms[*i].hydrogens, &problem.atoms[*i].hybrid);
+        if !named && atoms.iter().all(|i| spec(i) == spec(first)) {
+            atoms.iter().for_each(|i| same[*i] = *first);
+        }
+    }
+    same
 }
 
 /// The structure with atom `i` of the problem where `nodes[i]` was.
