@@ -650,8 +650,13 @@ def signature(c, origin, basis, who, why):
 
 def setting(c, key, who, why):
     c.seen[("decision", key)] += 1
-    actor = c.project.settings_by.get(key) or c.project.run["origin"]
-    return signature(c, actor, None, who, why)
+    actor, reason = c.project.settings_by.get(key) or (c.project.run["origin"], None)
+    return signature(c, actor, said_once(reason), who, why)
+
+
+def said_once(reason):
+    """A reason that stands in the record only, in the form of those the entries carry."""
+    return {"en": reason or "", "de": reason or ""}
 
 
 @decision(r"Bond between (.*) and (.*)", r"Bindung zwischen (.*) und (.*)")
@@ -724,8 +729,29 @@ def _(c, at, role, who, why):
     for p in c.project.all("peak"):
         if p["spectrum"] in carbon and fixed(p["at"][0]) == at and decided(p["origin"]):
             c.seen[("decision", "peak")] += 1
-            return first_wrong(equal(ROLES.get(role, "signal"), p["role"]), signature(c, p["origin"], None, who, why))
+            return first_wrong(equal(ROLES.get(role, "signal"), p["role"]), signature(c, p["origin"], said_once(c.project.reasons.get(p["id"])), who, why))
     return "no such line"
+
+
+@decision(
+    r"(.*?): (added to the list of atoms|shift changed, was [\d.–]+|proton shifts removed|proton shifts set to [\d., ]+)(?:, (proton shifts removed|proton shifts set to [\d., ]+))?",
+    r"(.*?): (zur Atomliste hinzugefügt|Verschiebung geändert, war [\d.–]+|Protonenverschiebungen entfernt|Protonenverschiebungen gesetzt auf [\d., ]+)(?:, (Protonenverschiebungen entfernt|Protonenverschiebungen gesetzt auf [\d., ]+))?",
+)
+def _(c, name, first, second, who, why):
+    atom = atom_called(c, name)
+    if not atom or not decided(atom["origin"]):
+        return "nobody decided that"
+    c.seen[("decision", "atom")] += 1
+    was = c.project.proposed["atom"].get(atom["id"])
+    said = " ".join(filter(None, (first, second)))
+    real = (was is None, was is not None and was["shift"] != atom["shift"], was is not None and was["proton_shifts"] != atom["proton_shifts"])
+    if (bool(re.search("added|hinzugefügt", said)), bool(re.search("shift changed|Verschiebung geändert", said)), "roton" in said) != real:
+        return f"added, shift, protons: {real}"
+    if real[1] and (old := re.search(r"wa[sr] ([\d.–]+)", said)[1]) != ("–" if was["shift"] is None else fixed(was["shift"])):
+        return f"it was {was['shift']}, not {old}"
+    if real[2] and re.findall(r"\d+\.\d+", said.split("roton")[-1]) != [fixed(s) for s in atom["proton_shifts"]]:
+        return f"should be {atom['proton_shifts']}"
+    return signature(c, atom["origin"], said_once(c.project.reasons.get(atom["id"])), who, why)
 
 
 @decision(r"No rings of size (.*)", r"Keine Ringe der Größe (.*)")

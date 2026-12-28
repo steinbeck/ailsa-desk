@@ -29,8 +29,11 @@ pub struct History {
     hybrids: BTreeMap<Id, Choice<Hybrid>>,
     /// Proposed correlations that somebody removed.
     removed: BTreeSet<Id>,
-    /// Who last changed a setting of the search.
-    settings: BTreeMap<&'static str, Origin>,
+    /// Who last changed a setting of the search, and why.
+    settings: BTreeMap<&'static str, (Origin, Text)>,
+    /// The reasons for what was decided about lines of a spectrum and about the shifts of an atom. The entries themselves have no
+    /// place for them.
+    reasons: BTreeMap<Id, Text>,
 }
 
 impl History {
@@ -41,6 +44,7 @@ impl History {
                 entry.command.known(),
                 Some(Command::LinksRemove { .. } | Command::AtomsRemove { .. } | Command::PeaksRemove { .. })
             );
+            let why = entry.why.as_deref().map(str::trim).filter(|w| !w.is_empty()).map(Text::same).unwrap_or_default();
             for change in &entry.changes {
                 match change.after.as_deref() {
                     Some(Entity::Link(l)) => {
@@ -49,9 +53,14 @@ impl History {
                             h.links.insert(l.id.clone(), l.clone());
                         }
                     }
+                    Some(Entity::Peak(p)) if p.origin.is_decision() => {
+                        h.reasons.insert(p.id.clone(), why.clone());
+                    }
                     Some(Entity::Atom(a)) => {
                         if !a.origin.is_decision() {
                             h.atoms.insert(a.id.clone(), a.clone());
+                        } else if own_values(change.before.as_deref()) != own_values(change.after.as_deref()) {
+                            h.reasons.insert(a.id.clone(), why.clone());
                         }
                         if !a.hydrogens.origin.is_decision() {
                             h.hydrogens.insert(a.id.clone(), a.hydrogens.clone());
@@ -73,7 +82,7 @@ impl History {
                             ("input", now.manual_lsd != before.manual_lsd),
                         ] {
                             if changed {
-                                h.settings.insert(name, Origin::of(&entry.actor));
+                                h.settings.insert(name, (Origin::of(&entry.actor), why.clone()));
                             }
                         }
                     }
@@ -92,8 +101,20 @@ impl History {
         self.links.get(link)
     }
 
-    fn set_by(&self, setting: &str) -> Origin {
-        self.settings.get(setting).cloned().unwrap_or(Origin::Human)
+    fn set_by(&self, setting: &str) -> (Origin, Text) {
+        self.settings.get(setting).cloned().unwrap_or((Origin::Human, Text::default()))
+    }
+
+    fn reason(&self, id: &Id) -> Text {
+        self.reasons.get(id).cloned().unwrap_or_default()
+    }
+}
+
+/// What an atom has beside hydrogens and hybridisation, which carry a reason of their own.
+fn own_values(entity: Option<&Entity>) -> Option<(Option<f64>, Vec<f64>, i8, Option<u8>)> {
+    match entity {
+        Some(Entity::Atom(a)) => Some((a.shift, a.proton_shifts.clone(), a.charge, a.valence)),
+        _ => None,
     }
 }
 
@@ -434,14 +455,13 @@ pub fn decisions(case: &Case, history: &History) -> Vec<Assumption> {
     };
     let settings = settings(case);
     let search = &settings.id;
-    let none = Text::default();
     if let Some(input) = &settings.manual_lsd {
         let lines = one_line(input);
         push(
             search,
             text!("LSD input written by hand: {}", "LSD-Eingabe von Hand: {}"; lines),
-            &none,
-            &history.set_by("input"),
+            &history.set_by("input").1,
+            &history.set_by("input").0,
         );
     }
     if !settings.extra_lsd.trim().is_empty() {
@@ -453,13 +473,18 @@ pub fn decisions(case: &Case, history: &History) -> Vec<Assumption> {
                 format!("Lines added to the LSD input by hand: {lines}{}", legend.en),
                 format!("Von Hand ergänzte Zeilen der LSD-Eingabe: {lines}{}", legend.de),
             ),
-            &none,
-            &history.set_by("lines"),
+            &history.set_by("lines").1,
+            &history.set_by("lines").0,
         );
     }
     if !settings.forbidden_rings.is_empty() {
         let sizes = settings.forbidden_rings.iter().map(u8::to_string).collect::<Vec<_>>().join(", ");
-        push(search, text!("No rings of size {}", "Keine Ringe der Größe {}"; sizes), &none, &history.set_by("rings"));
+        push(
+            search,
+            text!("No rings of size {}", "Keine Ringe der Größe {}"; sizes),
+            &history.set_by("rings").1,
+            &history.set_by("rings").0,
+        );
     }
     if !settings.bredt {
         push(
@@ -468,8 +493,8 @@ pub fn decisions(case: &Case, history: &History) -> Vec<Assumption> {
                 "Double bonds at bridgeheads allowed, against Bredt's rule",
                 "Doppelbindungen am Brückenkopf erlaubt, entgegen der Bredtschen Regel"
             ),
-            &none,
-            &history.set_by("bredt"),
+            &history.set_by("bredt").1,
+            &history.set_by("bredt").0,
         );
     }
     if settings.long_range > 0 {
@@ -485,8 +510,10 @@ pub fn decisions(case: &Case, history: &History) -> Vec<Assumption> {
                 "{n} der verwendeten Korrelationen, gleich welche, dürfen über {LONG_RANGE_REACH} Bindungen gehen"
             )
         };
-        let by = case.run.as_ref().filter(|_| !history.settings.contains_key("long")).map(|r| r.origin.clone());
-        push(search, text, &none, &by.unwrap_or_else(|| history.set_by("long")));
+        // It can also be allowed for one search alone.
+        let once = case.run.as_ref().filter(|_| !history.settings.contains_key("long"));
+        let (by, why) = once.map_or_else(|| history.set_by("long"), |r| (r.origin.clone(), Text::default()));
+        push(search, text, &why, &by);
     }
     for bond in state.all::<Bond>() {
         let text = text!("Bond between {} and {}", "Bindung zwischen {} und {}"; name(&bond.a), name(&bond.b));
@@ -517,7 +544,7 @@ pub fn decisions(case: &Case, history: &History) -> Vec<Assumption> {
                 PeakRole::Artefact => text!("{at} ppm counts as an artefact", "{at} ppm zählt als Artefakt"),
                 PeakRole::Unsure => text!("{at} ppm is left open", "{at} ppm bleibt offen"),
             };
-            push(&peak.id, text, &none, &peak.origin);
+            push(&peak.id, text, &history.reason(&peak.id), &peak.origin);
         }
     }
     out
@@ -558,7 +585,8 @@ fn of_atom(state: &State, history: &History, atom: &Atom, push: &mut impl FnMut(
             None => said.push(text!("added to the list of atoms", "zur Atomliste hinzugefügt")),
             Some(was) => {
                 if atom.shift != was.shift {
-                    said.push(text!("shift changed", "Verschiebung geändert"));
+                    let old = was.shift.map_or_else(|| "–".to_owned(), ppm);
+                    said.push(text!("shift changed, was {old}", "Verschiebung geändert, war {old}"));
                 }
                 if atom.proton_shifts != was.proton_shifts {
                     let list = atom.proton_shifts.iter().map(|s| ppm(*s)).collect::<Vec<_>>().join(", ");
@@ -573,18 +601,18 @@ fn of_atom(state: &State, history: &History, atom: &Atom, push: &mut impl FnMut(
         if !said.is_empty() {
             let join = |f: fn(&Text) -> &str| said.iter().map(f).collect::<Vec<_>>().join(", ");
             let text = Text::new(format!("{name}: {}", join(|t| &t.en)), format!("{name}: {}", join(|t| &t.de)));
-            push(&atom.id, text, &Text::default(), &atom.origin);
+            push(&atom.id, text, &history.reason(&atom.id), &atom.origin);
         }
     }
     if atom.charge != 0 {
         let text = text!("{name} carries the charge {:+}", "{name} trägt die Ladung {:+}"; atom.charge);
-        push(&atom.id, text, &Text::default(), &atom.origin);
+        push(&atom.id, text, &history.reason(&atom.id), &atom.origin);
     }
     if let Some(valence) = atom.valence {
         push(
             &atom.id,
             text!("{name} has {valence} bonds", "{name} hat {valence} Bindungen"),
-            &Text::default(),
+            &history.reason(&atom.id),
             &atom.origin,
         );
     }

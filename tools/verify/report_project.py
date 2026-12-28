@@ -56,7 +56,7 @@ class Project:
     def fold(self, upto):
         """The entries after so many steps, with what the app had proposed and who changed the settings."""
         self.state, self.proposed = {}, {"link": {}, "hydrogens": {}, "hybrid": {}, "atom": {}}
-        self.at_step, self.settings_by, self.removed = {}, {}, set()
+        self.at_step, self.settings_by, self.removed, self.reasons = {}, {}, set(), {}
         for entry in self.journal[:upto]:
             command = (entry["command"] or {}).get("cmd", "")
             for change in entry["changes"]:
@@ -70,6 +70,9 @@ class Project:
                 self.removed.discard(name)
                 if new["type"] == "link" and not decided(new["origin"]):
                     self.proposed["link"][name] = new
+                own = {"peak": ("role", "at"), "atom": ("shift", "proton_shifts", "charge", "valence")}.get(new["type"], ())
+                if own and decided(new["origin"]) and (not old or any(old[k] != new[k] for k in own) or new["type"] == "peak"):
+                    self.reasons[name] = entry["why"]
                 if new["type"] == "atom":
                     if not decided(new["origin"]):
                         self.proposed["atom"][name] = new
@@ -79,7 +82,7 @@ class Project:
                 if new["type"] == "search":
                     for key in new:
                         if new[key] != (old or DEFAULTS).get(key, DEFAULTS.get(key)):
-                            self.settings_by[key] = entry["actor"]
+                            self.settings_by[key] = (entry["actor"], entry["why"])
             self.at_step[entry["step"]] = self.relevant()
 
     def all(self, kind):

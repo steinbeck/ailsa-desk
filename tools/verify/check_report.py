@@ -321,6 +321,9 @@ class Case:
         for atom in p.atoms:
             expected["hydrogens"] += decided(atom["hydrogens"]["origin"])
             expected["hybrid"] += decided(atom["hybrid"]["origin"])
+            was = p.proposed["atom"].get(atom["id"])
+            changed = not was or any(was[k] != atom[k] for k in ("shift", "proton_shifts"))
+            expected["atom"] += decided(atom["origin"]) and changed
         for link in p.all("link"):
             expected["link"] += decided(link["origin"])
         expected["bond"] = len(p.all("bond"))

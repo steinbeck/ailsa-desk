@@ -13,7 +13,7 @@ use desk_core::command::Command;
 use desk_core::exec::Done;
 use desk_core::model::{
     Actor, AiRole, AiRun, AiState, Atom, AtomSet, ConclusionKind, Count, Hybrid, Id, Kind, Link, LinkKind, LinkStatus,
-    Ranking, SpectrumKind, Statement, Usage,
+    Peak, PeakRole, Ranking, SpectrumKind, Statement, Usage,
 };
 use desk_core::text::{Language, Text};
 use serde_json::json;
@@ -158,7 +158,7 @@ fn one_correlation_reaches_further() {
 fn conditions_by_hand() {
     let Some(s) = begun() else { return };
     let condition = json!({ "forbidden_rings": [3, 4], "bredt": false, "extra_lsd": "BOND 2 16 ; by hand" });
-    run(&s, search(condition), "");
+    run(&s, search(condition), "no small rings: no signal of a cyclopropane");
     solved(&s);
     conclude(&s, 1, Language::De, &[]);
     write(&s, "lines");
@@ -188,9 +188,23 @@ fn decided_by_people_and_ai() {
         of: AtomSet::Element { symbol: "O".into() },
     };
     run(&s, rule, "shift of an oxygen-bound sp2 CH");
+    // A shift somebody corrected, and an atom that carries a charge only on paper.
+    let shift = |atom, shift, proton_shifts| Command::AtomsSet {
+        atom,
+        shift,
+        hydrogens: None,
+        hybrid: None,
+        charge: None,
+        valence: None,
+        proton_shifts,
+    };
+    run(&s, shift(atom(14.57), Some(14.61), None), "read from the DEPT");
+    run(&s, shift(atom(17.83), None, Some(vec![0.94])), "");
     // The AI comes last: it may not act on a project that changed since it looked.
     let ai = helper(&s);
     let by_ai = |command: Command, why: &str| s.app.run(&ai, command, Some(why.into())).unwrap();
+    let foreign = s.app.state().unwrap().all::<Peak>().find(|p| (p.at[0] - 29.71).abs() < 0.05).unwrap().id.clone();
+    by_ai(Command::PeaksSetRole { peaks: vec![foreign], role: PeakRole::Impurity }, "weakest line, without a partner");
     by_ai(set(&hmbc(&s, 199.95, 29.43), Some(LinkStatus::Used), None), "three bonds from the ketone");
     by_ai(atom_set(atom(107.20), None, Some(vec![Hybrid::Sp2])), "the proton at 6.64 ppm sits at a double bond");
     solved(&s);
