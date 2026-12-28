@@ -17,7 +17,8 @@
   max-height: min(70vh, 520px);
   overflow: hidden;
 }
-.search-window .dialog {
+.search-window .dialog,
+.search-inside {
   display: flex;
   flex-direction: column;
   max-height: inherit;
@@ -38,7 +39,8 @@
 .search-input::placeholder {
   color: var(--ink-soft);
 }
-.search-input::-webkit-search-cancel-button {
+/* Esc empties the field; the browser's own cross cannot be reached with the keyboard. */
+input::-webkit-search-cancel-button {
   display: none;
 }
 .found {
@@ -80,6 +82,10 @@ kbd {
 }
 .window-text {
   width: min(680px, 100%);
+}
+.window-large {
+  width: min(1120px, 100%);
+  height: min(720px, 100%);
 }
 .window-dialog {
   display: flex;

@@ -1,0 +1,24 @@
+---
+title: What remains
+order: 6
+places: remains
+words: structures, solutions, search, LSD, limit, time, incomplete, assignment, one structure, no structure
+---
+After every step the app searches again in the background and says how many structures fit all entries. The structures come from [LSD](glossary.md#lsd), which lists *all* of them.
+
+## How to read the number
+
+- **6 structures:** different molecules. Below it may say how many assignments there are: the same molecule with the signals distributed differently.
+- **1 structure:** no proof. It only means that everything else contradicts an entry, and entries can be wrong. Look at the deviation and at the [doubts](doubts.md).
+- **No structure fits:** at least one entry is wrong or too strict. The view [Doubts](doubts.md) looks for the one.
+- **At least 3000, or stopped after 8 s:** the search is incomplete. What was found fits, but there is more. The number says nothing about what else is possible until more entries make the search complete.
+
+## The candidates
+
+They are ordered by how well their predicted ¹³C shifts match yours. Dotted rings mark atoms that are off by more than usual. **Compare** puts up to three side by side.
+
+A mean deviation of about 2 ppm is common for right structures. If even the first one is far worse, the right structure may not be in the list at all.
+
+## Switch it off
+
+For large molecules the search after every change can be a burden. Switch it off or change its limits in the [settings](action:settings), and search when you want to.

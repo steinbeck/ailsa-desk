@@ -71,6 +71,8 @@ pub struct Processing {
     /// Kind of window: 0 none, 1 exponential, 2 Gaussian, 3 sine, 4 squared sine, 5 trapezoid, 6 user-defined, 7 sinc,
     /// 8 squared sinc, 9 and 10 TRAF.
     pub wdw: Option<i64>,
+    /// Line broadening in Hz, negative for a Gaussian window. UXNMR data of 1994 with a Gaussian window and a positive value
+    /// turned out to be weighted exponentially only.
     pub lb: Option<f64>,
     pub gb: Option<f64>,
     pub ssb: Option<f64>,

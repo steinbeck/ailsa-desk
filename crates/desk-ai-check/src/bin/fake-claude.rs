@@ -84,6 +84,7 @@ fn main() -> ExitCode {
     let mut tools = Client::start(&program, &list, &env, true);
     tools.name = "claude-code";
     let names = tools.tools();
+    log(&json!({ "processes": [std::process::id(), tools.process()] }));
 
     let (send, input) = channel();
     std::thread::spawn(move || {
@@ -221,6 +222,11 @@ impl Session {
                         self.aborted("aborted_streaming");
                         return None;
                     }
+                }
+            } else if step["deaf"] == true {
+                // Neither a request to stop nor the end of the input has an effect.
+                loop {
+                    std::thread::sleep(Duration::from_secs(1));
                 }
             } else if let Some(line) = step.get("line") {
                 say(line);

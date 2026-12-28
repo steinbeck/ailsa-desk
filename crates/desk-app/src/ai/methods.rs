@@ -1,0 +1,67 @@
+//! The methods about AI that the interface can call. A key goes in and never comes out.
+
+use super::consent;
+use super::runs::{Resume, Start};
+use super::services::Limits;
+use crate::app::App;
+use crate::rpc::{Reply, give, take};
+use desk_core::exec::Refusal;
+use desk_core::model::Id;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+pub fn knows(method: &str) -> bool {
+    method.starts_with("ai.")
+}
+
+pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
+    #[derive(Deserialize)]
+    struct Which {
+        service: String,
+    }
+    #[derive(Deserialize)]
+    struct Words {
+        text: String,
+    }
+    #[derive(Deserialize)]
+    struct Note {
+        #[serde(default)]
+        note: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct Decision {
+        agree: bool,
+        #[serde(default)]
+        remark: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct Lines {
+        run: Id,
+        #[serde(default)]
+        after: u64,
+    }
+    match method {
+        "ai.needs" => return give(consent::needs(app, &take::<Which>(params)?.service)?),
+        "ai.start" => return give(json!({ "run": app.ai_start(take::<Start>(params)?)? })),
+        "ai.resume" => return give(json!({ "run": app.ai_resume(take::<Resume>(params)?)? })),
+        "ai.going" => return give(app.ai_going()),
+        "ai.transcript" => {
+            let p: Lines = take(params)?;
+            return give(app.ai_transcript(&p.run, p.after)?);
+        }
+        "ai.pause" => app.ai_pause()?,
+        "ai.go_on" => app.ai_go_on()?,
+        "ai.take_over" => app.ai_take_over()?,
+        "ai.hand_back" => app.ai_hand_back(take::<Note>(params)?.note)?,
+        "ai.say" => app.ai_say(take::<Words>(params)?.text)?,
+        "ai.decide" => {
+            let p: Decision = take(params)?;
+            app.ai_decide(p.agree, p.remark)?;
+        }
+        "ai.limits" => app.ai_limits(take::<Limits>(params)?)?,
+        "ai.stop" => app.ai_stop()?,
+        _ => return Err(crate::rpc::unknown(method)),
+    }
+    give(Value::Null)
+}

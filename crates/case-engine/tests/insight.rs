@@ -6,15 +6,17 @@
 mod common;
 
 use case_engine::check::violation;
+use case_engine::engine::Engine;
 use case_engine::graph::Structure;
 use case_engine::insight::{
-    Answer, Conflict, ConflictOptions, Group, Lab, Obstacle, Reading, assumptions, common as shared, compare, conflict,
-    next_evidence, stability, support, what_if,
+    Answer, Conflict, ConflictOptions, Group, Lab, Obstacle, Reading, Verdict, assumptions, common as shared, compare,
+    conflict, hypothesis, next_evidence, stability, support, what_if,
 };
 use case_engine::lsd::Lsd;
-use case_engine::problem::{LinkKind, Problem, Statement};
-use case_engine::search::{Cancel, Candidate, Outcome, SearchResult, search_with};
-use common::{LIMITS, Naive, atom, bond, held, hmbc, is_right, link, program, round, with};
+use case_engine::problem::{LinkKind, LinkSpec, Problem, Statement};
+use case_engine::search::{Cancel, Candidate, Limits, Outcome, SearchResult, search_with};
+use common::{LIMITS, Naive, atom, bond, cases, drawn, held, hmbc, is_right, link, program, round, with};
+use proptest::prelude::*;
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
@@ -439,6 +441,72 @@ fn what_no_measurement_supports() {
 }
 
 #[test]
+fn a_drawn_structure_is_looked_for() {
+    let Some(desk) = Desk::new() else { return };
+    let result = desk.search(&round(6));
+    let [right, wrong] = both(&result).map(|c| drawn(&c.assignments[0], 5));
+    // Both are solutions of round 6.
+    for (structure, candidate) in [&right, &wrong].into_iter().zip(both(&result)) {
+        let found = hypothesis(&desk.lab(), &round(6), structure).unwrap();
+        assert_eq!((found.verdict, found.confirmed, found.complete), (Verdict::Fits, Some(true), true));
+        assert_eq!(found.assignments, candidate.assignments);
+    }
+    // The misleading weak peak 2.66 / 107.20 leaves the wrong one only, and it alone excludes the right one.
+    for (pair, excluded, other) in [((5, 10), &right, &wrong), ((1, 5), &wrong, &right)] {
+        let p = with(round(6), hmbc(&[pair]));
+        assert_eq!(hypothesis(&desk.lab(), &p, other).unwrap().verdict, Verdict::Fits);
+        let found = hypothesis(&desk.lab(), &p, excluded).unwrap();
+        assert_eq!((found.verdict, found.at_least, found.complete), (Verdict::Excluded, 1, true));
+        let [objection] = &found.objections[..] else { panic!("{found:?}") };
+        let [against] = &objection.against[..] else { panic!("{found:?}") };
+        assert_eq!(against.statement, Statement::Link { id: format!("hmbc-{}-{}", pair.0, pair.1) });
+        assert_eq!((against.bonds, against.reach), (Some(4), Some((2, 3))));
+    }
+}
+
+#[test]
+fn drawn_structures_fit_exactly_if_the_search_finds_them() {
+    let Some(desk) = Desk::new() else { return };
+    // The 45 structures of round 1 against the later rounds.
+    let first = desk.search(&round(1));
+    for number in [1, 2, 3, 4, 6] {
+        let p = round(number);
+        let left = desk.search(&p);
+        for (i, candidate) in first.candidates.iter().enumerate().skip(usize::from(number) % 3).step_by(3) {
+            let found = hypothesis(&desk.lab(), &p, &drawn(&candidate.assignments[0], i)).unwrap();
+            let listed = left.candidates.iter().find(|c| c.identity == candidate.identity);
+            assert_eq!(found.verdict == Verdict::Fits, listed.is_some(), "round {number}, structure {i}: {found:?}");
+            assert!(found.complete);
+            // Leaving out what is named makes it a solution.
+            for objection in found.objections.iter().take(1) {
+                let less = objection.against.iter().fold(p.clone(), |p, a| p.without(&a.statement));
+                let free = hypothesis(&desk.lab(), &less, &drawn(&candidate.assignments[0], i + 3)).unwrap();
+                assert_eq!((free.verdict, free.confirmed), (Verdict::Fits, Some(true)));
+            }
+        }
+    }
+}
+
+#[test]
+fn only_the_engine_knows_bredts_rule() {
+    let Some(desk) = Desk::new() else { return };
+    // C7H10 with two rings and one double bond, no correlations.
+    let mut p = Problem { hydrogens: Some(10), ..Problem::default() };
+    for (h, y) in [(1, 2), (0, 2), (1, 3), (2, 3), (2, 3), (2, 3), (2, 3)] {
+        let label = format!("C{}", p.atoms.len() + 1);
+        p.atoms.push(atom("C", &label, Some(f64::from(u8::try_from(p.atoms.len()).unwrap())), &[h], &[y]));
+    }
+    let strict = Problem { bredt: true, ..p.clone() };
+    let (all, allowed) = (desk.search(&p), desk.search(&strict));
+    let refused = all.candidates.iter().find(|c| allowed.candidates.iter().all(|a| a.identity != c.identity)).unwrap();
+    let found = hypothesis(&desk.lab(), &strict, &drawn(&refused.assignments[0], 2)).unwrap();
+    assert_eq!((found.verdict, found.confirmed), (Verdict::Excluded, Some(true)));
+    assert_eq!(found.objections[0].against[0].statement, Statement::Bredt);
+    let found = hypothesis(&desk.lab(), &strict, &drawn(&allowed.candidates[0].assignments[0], 2)).unwrap();
+    assert_eq!((found.verdict, found.confirmed), (Verdict::Fits, Some(true)));
+}
+
+#[test]
 fn support_follows_the_shortest_ways() {
     let Some(desk) = Desk::new() else { return };
     // All ways between the ends of each correlation, tried one by one.
@@ -476,6 +544,187 @@ fn support_follows_the_shortest_ways() {
     }
 }
 
+type Skeleton = (Vec<u8>, Vec<(usize, usize)>);
+
+/// Everything a search found, assignments one by one: hydrogens and the pairs of atoms with a bond. Of several places for
+/// the double bonds LSD lists one.
+fn all_of(result: &SearchResult) -> BTreeSet<Skeleton> {
+    let each = result.candidates.iter().flat_map(|c| &c.assignments);
+    each.map(|s| (s.nodes.iter().map(|n| n.hydrogens).collect(), s.bonds.iter().map(|b| (b.0, b.1)).collect()))
+        .collect()
+}
+
+#[test]
+fn a_weaker_statement_with_the_check_equals_the_exact_searches_together() {
+    let Some(desk) = Desk::new() else { return };
+    let list = |id: &str, kind, a: &[usize], b: &[usize]| {
+        let minus = |side: &[usize]| side.iter().map(|i| i - 1).collect();
+        LinkSpec { id: id.into(), a: minus(a), b: minus(b), ..link(kind, 1, 2) }
+    };
+    let far = |mut l: LinkSpec, to| {
+        l.reach = Some((l.kind.usual_reach().0, to));
+        l
+    };
+    let one = with(round(2), vec![list("2.66", LinkKind::Hmbc, &[2], &[9, 10])]);
+    let two = with(
+        one.clone(),
+        vec![list("1.8", LinkKind::Hmbc, &[7], &[8, 11]), list("c", LinkKind::Cosy, &[8, 9], &[11, 14])],
+    );
+    let wide = with(round(2), vec![list("five", LinkKind::Hmbc, &[1, 3, 5, 12, 14], &[10])]);
+    let tolerant = Problem { long_range: 1, ..round(3) };
+    let both = with(tolerant.clone(), vec![far(link(LinkKind::Hmbc, 2, 13), 4)]);
+    for (name, p, parts) in [
+        ("one", one, 2),
+        ("two", two, 8),
+        ("wide", wide, 2),
+        ("tolerance", tolerant, 5),
+        ("tolerance and far", both, 10),
+    ] {
+        let whole = desk.search(&p);
+        assert_eq!((whole.outcome, whole.combinations[0].exact_runs), (Outcome::Solutions, 0), "{name}");
+        assert!(!whole.removed.is_empty(), "{name}: the statement was not weaker");
+        let exact = desk.engine.split(&p, &p.combinations(1).list[0].assignment).unwrap();
+        assert_eq!(exact.len(), parts, "{name}");
+        let mut union = BTreeSet::new();
+        for part in &exact {
+            let found = desk.search(part);
+            assert!(found.outcome.is_complete());
+            union.extend(all_of(&found));
+        }
+        assert_eq!(all_of(&whole), union, "{name}");
+
+        // A limit the weaker statement exceeds and the exact ones keep: the search changes over by itself.
+        let engine_found = whole.combinations[0].solutions;
+        let folder = tempfile::tempdir().unwrap();
+        let limits = Limits { solutions: engine_found - 1, ..LIMITS };
+        let limited = search_with(&desk.engine, &p, folder.path(), limits, &desk.cancel, &|_| {});
+        assert_eq!(
+            (limited.outcome, limited.combinations[0].exact_runs),
+            (Outcome::Solutions, u32::try_from(parts).unwrap())
+        );
+        assert_eq!(all_of(&limited), union, "{name}");
+        // A limit even they exceed: incomplete, and said so. What was found is kept.
+        let folder = tempfile::tempdir().unwrap();
+        let limits = Limits { solutions: 2, ..LIMITS };
+        let short = search_with(&desk.engine, &p, folder.path(), limits, &desk.cancel, &|_| {});
+        assert_eq!(short.outcome, Outcome::SolutionLimit, "{name}");
+        assert!(all_of(&short).is_subset(&union) && short.assignments() > 0);
+    }
+}
+
+#[test]
+fn one_long_correlation_is_told_exactly() {
+    let Some(desk) = Desk::new() else { return };
+    // LSD itself returned 3, 2 and 2 structures for these, because it spent the exception on another correlation. With the
+    // usual reach stated for all others nothing is left to remove.
+    for pair in [(2, 13), (5, 10), (1, 10), (1, 5)] {
+        let mut p = with(round(6), hmbc(&[pair]));
+        p.links.last_mut().unwrap().reach = Some((2, 4));
+        let found = desk.search(&p);
+        assert!(found.removed.is_empty() && found.combinations[0].input.weakened.is_empty(), "{pair:?}");
+        assert_eq!(found.assignments(), if pair == (2, 13) { 1 } else { 2 });
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: cases(120), failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn lsd_and_trying_everything_agree_on_random_problems(
+        links in prop::collection::vec(any_link(), 2..8),
+        tolerance in prop_oneof![3 => Just(0u8), 2 => Just(1), 1 => Just(2)],
+        equivalent in any::<bool>(),
+        open in any::<bool>(),
+        ring in prop::option::of(3u8..6),
+        limit in prop_oneof![Just(20_000u32), Just(40)],
+    ) {
+        let Some(desk) = Desk::new() else { return Ok(()) };
+        let c = |n: u8, h: u8, y: u8| atom("C", &format!("C{n}"), Some(f64::from(n)), &[h], &[y]);
+        let atoms = vec![c(1, 0, 2), c(2, 1, 3), c(3, 2, 3), c(4, 3, 3), c(5, 3, 3), c(6, 3, 3), atom("O", "O1", None, &[0], &[2])];
+        let mut p = Problem { atoms, hydrogens: Some(12), long_range: tolerance, long_range_reach: 4, ..Problem::default() };
+        p.links = links.into_iter().enumerate().map(|(i, l)| LinkSpec { id: format!("link-{i}"), ..l }).collect();
+        p.forbidden_rings = ring.into_iter().collect();
+        if equivalent {
+            p.atoms[3].class = Some(7);
+            p.atoms[4].class = Some(7);
+        }
+        if open {
+            p.atoms[1].hydrogens = vec![0, 1, 2];
+            p.atoms[2].hydrogens = vec![1, 2, 3];
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let naive = search_with(&Naive, &p, folder.path(), LIMITS, &desk.cancel, &|_| {});
+        let folder = tempfile::tempdir().unwrap();
+        let lsd = search_with(&desk.engine, &p, folder.path(), Limits { solutions: limit, ..LIMITS }, &desk.cancel, &|_| {});
+        if lsd.outcome == Outcome::SolutionLimit && limit == 40 {
+            prop_assert!(all_of(&lsd).is_subset(&all_of(&naive)));
+        } else {
+            prop_assert_eq!(lsd.outcome, naive.outcome, "{:?}", lsd.message);
+            prop_assert_eq!(all_of(&lsd), all_of(&naive));
+        }
+    }
+}
+
+/// C6H12O with C=O, CH, CH2 and three CH3, two of which are equivalent.
+fn methylpentanone(links: Vec<LinkSpec>, tolerance: u8) -> Problem {
+    let c = |n: u8, h: u8, y: u8| atom("C", &format!("C{n}"), Some(f64::from(n)), &[h], &[y]);
+    let mut atoms = vec![c(1, 0, 2), c(2, 1, 3), c(3, 2, 3), c(4, 3, 3), c(5, 3, 3), c(6, 3, 3)];
+    atoms.push(atom("O", "O1", None, &[0], &[2]));
+    atoms[3].class = Some(1);
+    atoms[4].class = Some(1);
+    Problem { atoms, hydrogens: Some(12), links, long_range: tolerance, long_range_reach: 4, ..Problem::default() }
+}
+
+#[test]
+fn a_long_coupling_of_equivalent_protons_is_one_exception() {
+    let Some(desk) = Desk::new() else { return };
+    // 4-Methylpentan-2-one: from the two methyl groups to the C=O it is four bonds. LSD gets a line for each of them.
+    let methyls = LinkSpec { b: vec![3, 4], ..link(LinkKind::Hmbc, 1, 4) };
+    let p = methylpentanone(vec![methyls, link(LinkKind::Hmbc, 1, 3), link(LinkKind::Hmbc, 1, 6)], 1);
+    let folder = tempfile::tempdir().unwrap();
+    let naive = search_with(&Naive, &p, folder.path(), LIMITS, &desk.cancel, &|_| {});
+    assert_eq!(all_of(&desk.search(&p)), all_of(&naive));
+    let strict = desk.search(&Problem { long_range: 0, ..p });
+    assert!(strict.candidates.len() < naive.candidates.len());
+}
+
+#[test]
+fn lengths_that_exclude_each_other_are_no_solution() {
+    let Some(desk) = Desk::new() else { return };
+    // Neighbours by COSY, two bonds apart by HMBC: LSD stops with "error 258".
+    let mut far = link(LinkKind::Hmbc, 2, 3);
+    far.reach = Some((3, 3));
+    let found = desk.search(&methylpentanone(vec![link(LinkKind::Cosy, 2, 3), far], 0));
+    assert_eq!(found.outcome, Outcome::NoSolution);
+    assert!(found.message.unwrap().contains("258"));
+}
+
+/// Atoms 1 to 6, protons on 2 to 6; one or several atoms on each side, usual reach, a shorter or a longer one.
+fn any_link() -> impl Strategy<Value = LinkSpec> {
+    let side = |from: usize| {
+        prop_oneof![
+            4 => (from..=6).prop_map(|i| vec![i]),
+            1 => prop::sample::subsequence((from..=6).collect::<Vec<_>>(), 2..=5),
+            1 => Just(vec![4, 5]),
+        ]
+    };
+    let kind = prop_oneof![3 => Just(LinkKind::Hmbc), 1 => Just(LinkKind::Cosy)];
+    let reach = prop_oneof![5 => Just(0u8), 1 => Just(1), 1 => Just(2), 1 => Just(3)];
+    (kind, side(1), side(2), reach, any::<bool>())
+        .prop_map(|(kind, a, b, reach, narrow)| {
+            let minus = |side: Vec<usize>| side.into_iter().map(|i| i - 1).collect::<Vec<_>>();
+            let (from, to) = kind.usual_reach();
+            let reach = match reach {
+                0 => None,
+                1 if narrow && kind == LinkKind::Hmbc => Some((to, to)),
+                1 => Some((from, from)),
+                more => Some((from, to + more - 1)),
+            };
+            LinkSpec { id: String::new(), kind, a: minus(a), b: minus(b), used: true, reach }
+        })
+        .prop_filter("a pair of different atoms", |l| l.a.iter().any(|a| l.b.iter().any(|b| a != b)))
+}
+
 #[test]
 fn lsd_and_trying_everything_agree() {
     let Some(desk) = Desk::new() else { return };
@@ -498,11 +747,7 @@ fn lsd_and_trying_everything_agree() {
         let naive = search_with(&Naive, p, folder.path(), LIMITS, &desk.cancel, &|_| {});
         let lsd = desk.search(p);
         assert_eq!(lsd.outcome, naive.outcome);
-        let sets = |r: &SearchResult| {
-            let all = r.candidates.iter().flat_map(|c| c.assignments.iter().map(|s| s.bonds.clone()));
-            (r.candidates.iter().map(|c| c.identity.clone()).collect::<Vec<_>>(), all.collect::<BTreeSet<_>>())
-        };
-        assert_eq!(sets(&lsd), sets(&naive));
+        assert_eq!(all_of(&lsd), all_of(&naive));
         lsd.candidates.len()
     };
     let open = compare(&p);

@@ -1,0 +1,182 @@
+# Protocol of the core
+
+`ailsa-desk-core serve` is the whole app without its window. The interface, tests and scripts talk to it over standard input
+and output. This page describes the frames, the methods and the events. The commands that change a project have a page of their
+own, [commands.md](commands.md); the bridge for AI clients is described in [ai.md](ai.md).
+
+The protocol is internal: interface and core of one version belong together, and a method may change with any release. For
+automation from outside use the MCP bridge or the project file ([project-format.md](../project-format.md)).
+
+## Starting the core
+
+```
+ailsa-desk-core serve [--data DIR] [--resources DIR] [--reference DIR]
+ailsa-desk-core mcp   [--data DIR]      bridge between an MCP client and the running app
+ailsa-desk-core --version
+```
+
+| Option | Variable | Meaning |
+|---|---|---|
+| `--data` | `AILSA_DESK_DATA` | settings, working copies of projects, diagnostics; without it a folder below the temporary folder |
+| `--resources` | `AILSA_DESK_RESOURCES` | what the package brings along: `engines/bin/`, `chem/`, `example/`, `licences.json` |
+| `--reference` | `AILSA_DESK_REFERENCE` | where the database of known compounds is kept |
+| | `AILSA_DESK_LSD`, `AILSA_DESK_SURGE` | one engine from another place |
+| | `AILSA_DESK_CHEM_RUNTIME` | the chemistry runtime from another place |
+| | `AILSA_DESK_EXAMPLE`, `AILSA_DESK_LICENCES` | the example, the list of components |
+
+The core ends when its standard input is closed. Whatever was confirmed before is on disk.
+
+## Frames
+
+All numbers are little endian.
+
+| Bytes | Content |
+|---|---|
+| 4 | length of everything that follows, `u32`; at most 64 MiB towards the core |
+| 1 | kind: `0` JSON, `1` JSON with raw data |
+| rest, kind 0 | one JSON message in UTF-8 |
+| rest, kind 1 | length of the JSON (`u32`), the JSON message, the raw data |
+
+## Messages
+
+```json
+{ "id": 7, "method": "run", "params": { "command": { "cmd": "atoms.set", "args": { "atom": "a4", "hydrogens": [1] } }, "why": "positive in DEPT-135" } }
+{ "id": 7, "result": { "step": 31, "text": { "en": "…", "de": "…" }, "created": [] } }
+{ "id": 8, "error": { "code": "not_found", "text": { "en": "…", "de": "…" } } }
+{ "event": "committed", "entry": { … }, "undo": { … }, "redo": null }
+```
+
+- The caller chooses the `id`; each request gets one answer, a `result` or an `error`. An error is a refusal with a `code` for
+  programs and a text for people in both languages. It never leaves a change half done.
+- Methods that change something (`run`, `undo`, `redo`, `withdraw`, `project.…`, `settings.set`, `live.switch`, `example.open`) are
+  carried out one after another in the order of their arrival. All others run at the same time, so answers may overtake each
+  other.
+- The interface acts as the person in front of it. An AI does not use these methods; it gets tools
+  ([ai.md](ai.md)).
+- Answers with raw data come as frames of kind 1. The JSON then carries the `id` beside its other fields and has no `result`.
+
+## Methods
+
+Types in capitals are in `ui/src/generated/`, written from the Rust types.
+
+### Project
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `hello` | | version, and whether LSD, Surge and the chemistry service are there |
+| `projects` | | `recent` and `unsaved`: lists of `Known` |
+| `project.new` | | `Saved` |
+| `project.open` | `path` | |
+| `project.save` | | `Saved`; writes the user's file now instead of at the next quiet moment |
+| `project.save_as` | `path` | `Saved`; the project belongs to the new file from now on |
+| `project.save_copy` | `path` | |
+| `project.resume` | `path` | `Saved`; opens a working copy whose last steps never reached a file |
+| `project.forget_unsaved` | `path` | deletes such a working copy |
+| `project.forget_recent` | `path` | removes it from the list, not from the disk |
+| `project.close` | | |
+| `snapshot` | | `Snapshot`: all entities, last step, what undo and redo would do, damage, the running search |
+| `example.open` | | like `run` with `data.import` for the supplied example |
+
+### Changing it
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `run` | `command`: `Command`, `why`: text, optional | `step`, `text`, `created` (ids) |
+| `undo`, `redo` | | `step`, `text` |
+| `withdraw` | `step` | takes back one earlier step; refused with the reason if later steps built on it |
+| `journal` | `after`, `limit`, both optional | list of `Step` |
+| `job.cancel` | `job` | |
+
+### Results
+
+`run` names a search; without it the search that follows every change is meant.
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `candidates` | `run`, `most` (24, at most 200) | `CandidateList`: structures with predicted shifts and deviations |
+| `checks` | `run`, `most` | list of `Check`: what the result rests on and what speaks against it |
+| `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
+| `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
+| `blame` | | `Blame`: which entries exclude every solution |
+| `lsd.input` | | the input for LSD with the origin of each line, combinations of open alternatives |
+| `live.switch` | `on` | switches the search after each change on or off |
+| `live.once` | | searches once although it is switched off |
+
+### Spectra
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `spectrum.data` | `spectrum` | raw data: axes in the JSON, points as 32-bit floating-point numbers |
+| `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
+| `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
+| `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
+| `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
+| `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
+| `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
+| `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
+
+### AI
+
+How a run works is in [ai.md](ai.md). One run at a time; its state is an entity of the project (`ai1`).
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `ai.needs` | `service` | what would be sent and to whom, in words, and whether the person has agreed for this project |
+| `ai.start` | `service`; `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
+| `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason |
+| `ai.going` | | runs that are going on, with state and use, for a window that was just opened |
+| `ai.transcript` | `run`, `after`: number of a line | what was said since |
+| `ai.pause`, `ai.go_on` | | holds the next step, lets it happen |
+| `ai.take_over` | | the person goes on by hand |
+| `ai.hand_back` | `note`, optional | the AI goes on and is told what changed |
+| `ai.say` | `text` | answer to a question, or a message in between |
+| `ai.decide` | `agree`, `remark`, optional | whether the AI may change what a person decided |
+| `ai.limits` | `usd`, `tokens`, both optional | new limits for the run |
+| `ai.stop` | | |
+
+### Known compounds
+
+Open to people only, see [lookup.md](lookup.md).
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `lookup.status` | | `LookupStatus` |
+| `lookup.download` | `agreed`: true | `LookupStatus`; continues where it stopped |
+| `lookup.pause` | | `LookupStatus` |
+| `lookup.use_file` | `path` | `LookupStatus`; a database that is already on this computer |
+| `lookup.remove` | | `LookupStatus` |
+| `lookup.read` | `text` | `LookupReading`: signals found in typed text |
+| `lookup.suggest` | | `LookupSuggestion` from the open project, or nothing |
+| `lookup.search` | `LookupAsked` | `LookupAnswer` |
+| `lookup.drawings` | `compounds` | list of `LookupDrawing` |
+
+### App
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `settings.get` | | `Settings` |
+| `settings.set` | the fields to change (JSON merge patch) | `Settings`; unknown fields are refused |
+| `about.licences` | | components with licences, or nothing during development |
+| `diagnostics.report` | `window`: names and values, optional | text of the report |
+| `diagnostics.note` | `text` | notes an error of the interface for the report |
+
+## Events
+
+An event is a message without `id`. The interface keeps its copy of the project up to date with them; it never asks again.
+
+| Event | When |
+|---|---|
+| `committed` | a step was carried out, by whomever; holds the journal entry with each entity before and after |
+| `project_changed` | another project is open, or none; ask for `snapshot` |
+| `saved` | whether the user's file contains everything done so far |
+| `live` | news of the search that follows every change |
+| `job` | progress and end of longer work; `running`, `finished`, `cancelled` or `failed` |
+| `ai` | what happens in an AI run: words, steps, use, questions |
+| `chem_ready` | the chemistry service has started or ended |
+| `lookup` | news of the database of known compounds |
+
+## Trying it out
+
+`ui/dev/bridge.mjs` puts a WebSocket in front of the core for a browser during development ([interface.md](interface.md)). The
+frames are the same without the leading length. `crates/desk-app/src/wire.rs` holds the reading and writing of frames,
+`crates/desk-app/src/rpc.rs` the methods. `tools/docs.py` checks in CI that this page names all methods and events.

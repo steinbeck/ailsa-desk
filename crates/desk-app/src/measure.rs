@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::solvents::solvent_signal;
 use crate::spectra::{Loaded, OWN, from_dsp, to_dsp};
+use crate::{marks, place};
 use desk_core::command::{Command, Region};
 use desk_core::desk::Receipt;
 use desk_core::exec::{Done, Refusal};
@@ -82,7 +83,24 @@ pub fn find(
     let state = app.state()?;
     let solvent = spectrum.solvent.clone().or_else(|| state.sample().solvent);
     let with = format!("S/N ≥ {min_snr}");
-    let found: Vec<Peak> = if loaded.data.dimensions() == 1 {
+    let found: Vec<Peak> = if !marks::is_nmr(&loaded.data) {
+        let range = region.and_then(|r| r.first()).map(|[a, b]| (*a, *b));
+        marks::find(&loaded.data, loaded.noise, min_snr, range, 600)
+            .map_err(|e| dsp_refusal(&spectrum, &e))?
+            .into_iter()
+            .map(|m| Peak {
+                id: Id::from(""),
+                spectrum: id.clone(),
+                at: vec![m.at],
+                height: m.height,
+                snr: Some(m.snr),
+                width_hz: None,
+                role: PeakRole::Signal,
+                hint: None,
+                origin: Origin::computed("peak search", with.clone()),
+            })
+            .collect()
+    } else if loaded.data.dimensions() == 1 {
         let options = PeakOptions {
             min_snr,
             range: region.and_then(|r| r.first()).map(|[a, b]| (*a, *b)),
@@ -193,6 +211,10 @@ pub fn pick(
 
 /// Distance below which two positions count as the same peak: two points of each axis.
 fn resolution_of(loaded: &Loaded) -> Vec<f64> {
+    if loaded.data.x.is_some() {
+        // Peaks of a mass spectrum differ by far less than the mean distance of its points.
+        return loaded.data.axes.iter().map(|a| a.step.abs() * a.size as f64 * 1e-6).collect();
+    }
     loaded.data.axes.iter().map(|a| a.step.abs() * 2.5).collect()
 }
 
@@ -246,15 +268,19 @@ fn climb(data: &Dataset, at: &[f64]) -> Vec<f64> {
 }
 
 fn height_at(data: &Dataset, at: &[f64]) -> f64 {
-    let flat = at.iter().zip(&data.axes).fold(0usize, |sum, (v, a)| {
-        sum * a.size + a.index(*v).round().clamp(0.0, a.size.saturating_sub(1) as f64) as usize
+    let flat = at.iter().zip(&data.axes).enumerate().fold(0usize, |sum, (d, (v, a))| {
+        sum * a.size + place::index(data, d, *v).round().clamp(0.0, a.size.saturating_sub(1) as f64) as usize
     });
     data.block.re.get(flat).copied().unwrap_or(0.0)
 }
 
 fn check_position(spectrum: &Spectrum, loaded: &Loaded, at: &[f64]) -> Result<(), Refusal> {
     let fits = at.len() == loaded.data.dimensions()
-        && at.iter().zip(&loaded.data.axes).all(|(v, a)| (-0.5..=a.size as f64 - 0.5).contains(&a.index(*v)));
+        && at
+            .iter()
+            .zip(&loaded.data.axes)
+            .enumerate()
+            .all(|(d, (v, a))| (-0.5..=a.size as f64 - 0.5).contains(&place::index(&loaded.data, d, *v)));
     if fits {
         return Ok(());
     }
@@ -263,8 +289,14 @@ fn check_position(spectrum: &Spectrum, loaded: &Loaded, at: &[f64]) -> Result<()
     )))
 }
 
-fn shown(at: &[f64]) -> String {
-    at.iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" / ")
+/// As many digits as the instrument means: four for m/z, none for wavenumbers.
+fn shown(at: &[f64], spectrum: &Spectrum) -> String {
+    let digits = match spectrum.axes.first().map(|a| a.unit.as_str()) {
+        Some("m/z") => 4,
+        Some("1/cm") => 0,
+        _ => 2,
+    };
+    at.iter().map(|v| format!("{v:.digits$}")).collect::<Vec<_>>().join(" / ")
 }
 
 pub fn add(
@@ -277,7 +309,11 @@ pub fn add(
 ) -> Result<Receipt, Refusal> {
     let (spectrum, loaded) = app.loaded(id)?;
     check_position(&spectrum, &loaded, at)?;
-    let place = if snap { climb(&loaded.data, at) } else { at.to_vec() };
+    let place = match (snap, at) {
+        (true, [one]) if !marks::is_nmr(&loaded.data) => vec![marks::nearest(&loaded.data, *one)],
+        (true, _) => climb(&loaded.data, at),
+        (false, _) => at.to_vec(),
+    };
     let height = height_at(&loaded.data, &place);
     let snr = loaded.noise.ratio(height);
     let near = resolution_of(&loaded);
@@ -289,7 +325,7 @@ pub fn add(
             });
             if let Some(known) = known {
                 return Err(Refusal::invalid(text!(
-                    "There is already a peak at {}.", "Bei {} gibt es schon ein Signal."; shown(&known.at)
+                    "There is already a peak at {}.", "Bei {} gibt es schon ein Signal."; shown(&known.at, &spectrum)
                 )));
             }
             let peak = Peak {
@@ -306,7 +342,7 @@ pub fn add(
             let created = vec![peak.id.clone()];
             tx.put(peak);
             Ok(Done::with(
-                text!("Added a peak at {} in {}", "Signal bei {} in {} gesetzt"; shown(&place), spectrum.label),
+                text!("Added a peak at {} in {}", "Signal bei {} in {} gesetzt"; shown(&place, &spectrum), spectrum.label),
                 created,
             ))
         })
@@ -318,14 +354,14 @@ pub fn move_to(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id, at: 
     let mut peak = state.get::<Peak>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
     let (spectrum, loaded) = app.loaded(&peak.spectrum)?;
     check_position(&spectrum, &loaded, at)?;
-    let from = shown(&peak.at);
+    let from = shown(&peak.at, &spectrum);
     peak.at = at.to_vec();
     peak.height = height_at(&loaded.data, at);
     peak.snr = Some(loaded.noise.ratio(peak.height));
     peak.origin = Origin::of(actor);
     app.change(|desk| {
         desk.record(actor, Command::PeaksMove { peak: id.clone(), at: at.to_vec() }, why, |tx| {
-            let to = shown(&peak.at);
+            let to = shown(&peak.at, &spectrum);
             tx.put(peak);
             Ok(Done::new(text!("Moved a peak from {} to {}", "Signal von {} nach {} verschoben"; from, to)))
         })
@@ -540,7 +576,7 @@ fn measure_again(tx: &mut desk_core::state::Transaction<'_>, spectrum: &Spectrum
     for (axis, offset) in data.axes.iter_mut().zip(&spectrum.reference) {
         axis.first += offset;
     }
-    let noise = spectro_dsp::noise::overall(&data).unwrap_or_default();
+    let noise = marks::noise(&data);
     for mut peak in tx.all::<Peak>().into_iter().filter(|p| p.spectrum == spectrum.id).cloned().collect::<Vec<_>>() {
         if peak.at.len() == data.dimensions() {
             peak.height = height_at(&data, &peak.at);
@@ -641,7 +677,20 @@ pub fn show_version(
 ) -> Result<Receipt, Refusal> {
     let state = app.state()?;
     let mut spectrum = state.get::<Spectrum>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
-    let Some(index) = spectrum.versions.iter().position(|v| v.part == part) else {
+    let mut index = spectrum.versions.iter().position(|v| v.part == part);
+    if index.is_none() && crate::spectra::is_of_run(part) && app.read_version(&spectrum, part).is_ok() {
+        // One entry is enough for the single spectra of a run, however many are looked at.
+        let entry = Version { part: part.to_owned(), raw: false, recipe: None };
+        index = spectrum.versions.iter().position(|v| crate::spectra::is_of_run(&v.part));
+        match index.and_then(|i| spectrum.versions.get_mut(i)) {
+            Some(slot) => *slot = entry,
+            None => {
+                spectrum.versions.push(entry);
+                index = Some(spectrum.versions.len() - 1);
+            }
+        }
+    }
+    let Some(index) = index else {
         return Err(Refusal::invalid(text!(
             "{} has no version “{}”.", "{} hat keine Fassung „{}“."; spectrum.label, part
         )));
@@ -655,7 +704,7 @@ pub fn show_version(
     };
     spectrum.shown = u32::try_from(index).unwrap_or(0);
     spectrum.axes = crate::spectra::axes_of(&data);
-    spectrum.noise = spectro_dsp::noise::overall(&data).ok().map(|n| n.sigma);
+    spectrum.noise = Some(marks::noise(&data).sigma).filter(|s| *s > 0.0);
     let command = Command::SpectrumShowVersion { spectrum: id.clone(), part: part.to_owned() };
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
