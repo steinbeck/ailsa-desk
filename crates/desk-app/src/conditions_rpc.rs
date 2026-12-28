@@ -8,6 +8,7 @@ use desk_core::exec::Refusal;
 use serde::Deserialize;
 use serde_json::Value;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 const METHODS: &[&str] = &[
     "search.settings",
@@ -25,7 +26,7 @@ pub fn knows(method: &str) -> bool {
     METHODS.contains(&method)
 }
 
-pub fn handle(app: &App, method: &str, params: Value) -> Result<Reply, Refusal> {
+pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
     let state = app.state()?;
     match method {
         // Also those nobody has changed yet.
