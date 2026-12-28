@@ -129,15 +129,12 @@ pub fn is_change(method: &str) -> bool {
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
+    let given = diagnostics::given(&params);
     let reply = carry_out(app, method, params);
     if let Err(refusal) = &reply
         && !diagnostics::is_ordinary(refusal)
     {
-        let text = match app.state() {
-            Ok(state) => diagnostics::without_names(&refusal.text.en, &state),
-            Err(_) => refusal.text.en.clone(),
-        };
-        app.problems.note(method, &refusal.code, &text);
+        diagnostics::note(app, method, &refusal.code, &refusal.text.en, &given);
     }
     reply
 }
@@ -213,7 +210,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             struct P {
                 text: String,
             }
-            app.problems.note("interface", "error", &take::<P>(params)?.text);
+            diagnostics::note(app, "interface", "error", &take::<P>(params)?.text, &[]);
             give(Value::Null)
         }
         "project.close" => {
