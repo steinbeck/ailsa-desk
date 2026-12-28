@@ -122,6 +122,8 @@ export function useWords(): (effect: Effect, words: { some: Key; more: Key; none
   const t = useT();
   return (effect, { some, more, none }) => {
     const n = effect.structures;
+    // The engine gave up before it found anything: that is no number.
+    if (!effect.complete && n === 0) return t("conditions.stuck");
     if (!effect.complete) return t(more, { n });
     return n === 0 ? t(none) : t(some, { n });
   };

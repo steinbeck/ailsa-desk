@@ -34,6 +34,7 @@ export const conditionTexts = define({
   "conditions.withoutMore": { en: "without it more than {n} structures", de: "ohne dies mehr als {n} Strukturen" },
   "conditions.withoutNone": { en: "without it none either", de: "auch ohne dies keine" },
   "conditions.idle": { en: "changes nothing now", de: "ändert zurzeit nichts" },
+  "conditions.stuck": { en: "The search did not get far enough", de: "Die Suche kam nicht weit genug" },
   "conditions.uncounted": { en: "not counted", de: "nicht gezählt" },
   "conditions.leaves": {
     en: "It would leave {n} structures.",
@@ -227,11 +228,12 @@ export const conditionTexts = define({
     en: "Left out, because a fragment does not hold it: {what}.",
     de: "Weggelassen, weil ein Fragment das nicht enthält: {what}.",
   },
-  "fragments.drawing": { en: "Drawing area", de: "Zeichenfläche" },
+  "fragments.drawing": { en: "Drawing of the fragment", de: "Zeichnung des Fragments" },
   "fragments.name": { en: "Name", de: "Name" },
   "fragments.add": { en: "Add fragment", de: "Fragment hinzufügen" },
   "fragments.save": { en: "Save changes", de: "Änderungen übernehmen" },
 
+  "editor.area": { en: "Drawing area", de: "Zeichenfläche" },
   "editor.tools": { en: "Drawing tools", de: "Zeichenwerkzeuge" },
   "editor.tool": { en: "Tool", de: "Werkzeug" },
   "editor.move": { en: "Choose and move", de: "Auswählen und verschieben" },

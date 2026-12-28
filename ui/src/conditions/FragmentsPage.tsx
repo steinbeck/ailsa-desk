@@ -24,7 +24,7 @@ import type { FragmentUse } from "../generated/FragmentUse";
 import type { Sketch } from "../generated/Sketch";
 import { said, useT } from "../i18n";
 import { Editor } from "../molecule/Editor";
-import { type Drawn, pieces } from "../molecule/edits";
+import { type Drawn, overfull, pieces } from "../molecule/edits";
 import { FragmentPicture } from "../molecule/Fragment";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
@@ -83,6 +83,7 @@ function List() {
   );
 }
 
+const reasonOf = (error: unknown) => (error instanceof Refused ? said(error.text) : String(error));
 const KEEP = { name: null, atoms: null, bonds: null };
 
 function draftOf(f: Fragment) {
@@ -108,7 +109,8 @@ function Composer() {
   const { drawing, name, mode, why, of } = useDraft();
   const set = useDraft.setState;
   const [remark, setRemark] = useState<{ text: string; bad: boolean } | null>(null);
-  const ready = drawing.atoms.length > 0 && pieces(drawing) === 1;
+  const ready =
+    drawing.atoms.length > 0 && pieces(drawing) === 1 && !drawing.atoms.some((_, i) => overfull(drawing, i));
   const title = name.trim() || composition(drawing);
   const parts = { name: title, atoms: [...drawing.atoms], bonds: [...drawing.bonds] };
   const command: Command | null = !ready
@@ -123,9 +125,13 @@ function Composer() {
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (command && (await attempt(run(command.cmd, command.args, why || undefined)))) {
+    if (!command) return;
+    try {
+      await run(command.cmd, command.args, why || undefined);
       set({ ...NO_DRAFT, mode });
       setRemark(null);
+    } catch (error) {
+      setRemark({ text: reasonOf(error), bad: true });
     }
   };
   return (
@@ -263,7 +269,7 @@ function TextInput({
             onTake(sketch, text.trim());
             setText("");
           },
-          error => onRefused(error instanceof Refused ? said(error.text) : String(error)),
+          error => onRefused(reasonOf(error)),
         );
       }}
     >

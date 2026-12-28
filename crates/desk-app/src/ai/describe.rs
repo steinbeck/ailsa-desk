@@ -28,6 +28,26 @@ fn word(value: &impl serde::Serialize) -> String {
     serde_json::to_value(value).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
 }
 
+/// `1 C, 2 C is a1, 3 O, 4 C H3; 1-2, 2=3, 2-4`: atoms counted from 1, then bonds (`~` any, `:` aromatic).
+fn drawn(state: &State, f: &Fragment) -> String {
+    let atoms = f.atoms.iter().enumerate().map(|(i, a)| {
+        let mut text = format!("{} {}", i + 1, a.element);
+        if !a.hydrogens.is_empty() {
+            text += &format!(" {}", a.hydrogens.iter().map(|h| format!("H{h}")).collect::<Vec<_>>().join("|"));
+        }
+        if !a.hybrid.is_empty() {
+            text += &format!(" {}", a.hybrid.iter().map(word).collect::<Vec<_>>().join("|"));
+        }
+        if let Some(atom) = a.is.as_ref().and_then(|id| state.get::<Atom>(id)) {
+            text += &format!(" is {} ({})", atom.id, atom.label);
+        }
+        text
+    });
+    let sign = |order: u8| ["~", "-", "=", "#", ":"].get(usize::from(order)).copied().unwrap_or("~");
+    let bonds = f.bonds.iter().map(|b| format!("{}{}{}", b.a + 1, sign(b.order), b.b + 1));
+    format!("{}; {}", atoms.collect::<Vec<_>>().join(", "), bonds.collect::<Vec<_>>().join(", "))
+}
+
 fn hydrogens(c: &Choice<u8>) -> String {
     c.allowed.iter().map(|h| format!("H{h}")).collect::<Vec<_>>().join("|")
 }
@@ -166,6 +186,7 @@ pub fn atoms(state: &State) -> String {
     }
     for f in state.all::<Fragment>() {
         let _ = writeln!(out, "{}  fragment {:?} {} by {}: {}", f.id, f.name, word(&f.mode), by(&f.origin), f.basis.en);
+        let _ = writeln!(out, "  {}", drawn(state, f));
     }
     out
 }

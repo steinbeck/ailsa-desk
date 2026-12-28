@@ -149,6 +149,18 @@ fn check_fragment(tx: &Transaction<'_>, atoms: &[FragmentAtom], bonds: &[Fragmen
         }
         seen.push(pair);
     }
+    // No engine places more than four neighbours, and a carbon has no room for more than four bonds.
+    for (i, atom) in atoms.iter().enumerate() {
+        let own = bonds.iter().filter(|b| b.a as usize == i || b.b as usize == i);
+        let (neighbours, orders) =
+            own.fold((0, 0), |(n, sum), b| (n + 1, sum + if b.order == 4 { 1 } else { b.order.max(1) }));
+        if neighbours > 4 || (atom.element == "C" && orders > 4) {
+            return Err(Refusal::invalid(text!(
+                "Atom {} ({}) of the fragment has too many bonds.",
+                "Atom {} ({}) des Fragments hat zu viele Bindungen."; i + 1, atom.element
+            )));
+        }
+    }
     let mut reached = vec![0usize];
     let mut next = 0;
     while let Some(&at) = reached.get(next) {

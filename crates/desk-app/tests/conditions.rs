@@ -376,6 +376,8 @@ fn an_atom_of_a_fragment_can_be_a_signal() {
     let (name, mode) = ("C=O".into(), FragmentUse::Required);
     s.run(Command::FragmentsAdd { name, mode, atoms: drawn.atoms, bonds: drawn.bonds }).unwrap();
     assert_eq!(search(&s).0.structures, 10);
+    let told = desk_app::ai::describe::atoms(&s.app.state().unwrap());
+    assert!(told.contains(&format!("  1 C is {} (C1), 2 O; 1=2\n", atoms[0])), "{told}");
 }
 
 #[test]
@@ -393,6 +395,27 @@ fn a_fragment_keeps_its_reason_while_it_is_switched_off() {
     assert_eq!(turn(FragmentUse::Off), "IR 1735");
     assert_eq!(turn(FragmentUse::Required), "IR 1735");
     assert_eq!(turn(FragmentUse::Forbidden), "");
+}
+
+#[test]
+fn an_atom_with_too_many_bonds_is_refused_and_can_be_drawn_all_the_same() {
+    let s = session();
+    for (typed, fine) in [("CC(C)(C)C", true), ("CC(C)(C)(C)C", false), ("CC(=C)(C)C", false), ("*S(*)(*)(*)*", false)]
+    {
+        let drawn: Sketch = ask(&s, "fragments.read", json!({ "text": typed })).unwrap();
+        if std::env::var_os("AILSA_DESK_CHEM_RUNTIME").is_some() {
+            // Neighbours lie at the distance of a bond, not around a circle.
+            let place = |i: u32| (drawn.atoms[i as usize].x, drawn.atoms[i as usize].y);
+            let length = |b: &desk_core::model::FragmentBond| {
+                let (p, q) = (place(b.a), place(b.b));
+                (p.0 - q.0).hypot(p.1 - q.1)
+            };
+            assert!(drawn.bonds.iter().all(|b| (1.2..1.8).contains(&length(b))), "{typed}: {:?}", drawn.atoms);
+        }
+        let (name, mode) = (typed.into(), FragmentUse::Required);
+        let added = s.run(Command::FragmentsAdd { name, mode, atoms: drawn.atoms, bonds: drawn.bonds });
+        assert_eq!(added.is_ok(), fine, "{typed}: {added:?}");
+    }
 }
 
 #[test]

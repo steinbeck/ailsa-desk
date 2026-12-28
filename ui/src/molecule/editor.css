@@ -118,6 +118,7 @@
   display: grid;
   gap: 4px;
   margin: 0;
+  padding: 8px 12px;
 }
 .editor-keys div {
   display: grid;
@@ -130,6 +131,14 @@
 .editor-keys dd {
   max-width: 300px;
   margin: 0;
+}
+@media (max-width: 860px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-start {
+    padding: 0 12px;
+  }
 }
 @media (forced-colors: active) {
   .place[aria-pressed="true"] .atom-area,

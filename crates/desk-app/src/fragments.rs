@@ -153,8 +153,11 @@ pub fn arrange(app: &App, atoms: &mut [FragmentAtom], bonds: &[FragmentBond]) {
 /// Places from the chemistry service. It gets a molecule with the same connections; what the atoms are does not matter for
 /// the plane, and open valences would only be in the way.
 fn laid_out(app: &App, atoms: &[FragmentAtom], bonds: &[FragmentBond]) -> Option<Vec<(f64, f64)>> {
-    let atoms_there: Vec<Value> =
-        (0..atoms.len()).map(|i| json!({ "id": i + 1, "element": "C", "h": 0, "charge": 0 })).collect();
+    let neighbours = |i: u32| bonds.iter().filter(|b| b.a == i || b.b == i).count();
+    let stand_in = |i: u32| if neighbours(i) > 4 { "S" } else { "C" };
+    let atoms_there: Vec<Value> = (0..position(atoms.len()))
+        .map(|i| json!({ "id": i + 1, "element": stand_in(i), "h": 0, "charge": 0 }))
+        .collect();
     let bonds: Vec<Value> = bonds.iter().map(|b| json!({ "a": b.a + 1, "b": b.b + 1, "order": 1 })).collect();
     let mol = json!({ "mol": { "atoms": atoms_there, "bonds": bonds } });
     let answer = app.chem.call("mol.layout", mol, Duration::from_secs(10)).ok()?;

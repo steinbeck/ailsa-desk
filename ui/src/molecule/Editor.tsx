@@ -192,14 +192,17 @@ export function Editor({
     commit(next, lastAtom(next));
   };
 
+  /** Undo works wherever the focus is in the editor. */
+  const onUndoKey = (e: KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    if (!(e.metaKey || e.ctrlKey) || (key !== "z" && key !== "y")) return;
+    e.preventDefault();
+    focusNext.current = svg.current?.contains(e.target as Node) ?? false;
+    back(key === "y" || e.shiftKey);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
-    if (e.metaKey || e.ctrlKey) {
-      if (key !== "z" && key !== "y") return;
-      e.preventDefault();
-      focusNext.current = true;
-      return back(key === "y" || e.shiftKey);
-    }
+    if (e.metaKey || e.ctrlKey) return;
     const act = (what: () => void) => {
       e.preventDefault();
       focusNext.current = true;
@@ -302,7 +305,7 @@ export function Editor({
   );
 
   return (
-    <div className="editor" data-own-keys>
+    <div className="editor" role="group" aria-label={label} data-own-keys onKeyDown={onUndoKey}>
       <Tools kind={kind} tool={tool} onTool={setTool}>
         <Button
           look="quiet"
@@ -356,7 +359,7 @@ export function Editor({
           className="editor-canvas"
           viewBox={box.map(v => v.toFixed(1)).join(" ")}
           role="group"
-          aria-label={label}
+          aria-label={t("editor.area")}
           data-tool={tool.split(":")[0]}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

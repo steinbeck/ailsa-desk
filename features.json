@@ -478,8 +478,8 @@
    "title": "Fragments",
    "behaviour": "A fragment is drawn and set as required or forbidden.",
    "check": "Performed in the app; every returned structure obeys it (RDKit substructure check).",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/conditions.rs: five fragments required and forbidden, both halves add up to the 45 structures without them, RDKit agrees on every one; aromatic rings compared with RDKit on 63,352 pairs of structure and pattern; operated with ui/dev/check-fragments.mjs on 2026-12-28: drawn with mouse and keys, typed, taken from the list, bound to a signal, forbidden, off, changed, undone"
   },
   {
    "id": "solve-11",
