@@ -12,13 +12,16 @@ concluded it from, and you can correct it.
 |---|---|---|---|
 | **Bruker** TopSpin, XWIN-NMR, converted UXNMR | folder with `acqus`; `fid` or `ser`; `pdata/1`, `pdata/2`, ... | 1D and 2D, raw and processed, all processed versions; digital filter; non-uniform sampling is recognised | 3D and more |
 | **JCAMP-DX** 4.24 to 6.0 | `.jdx`, `.dx`, `.jcamp` | 1D and 2D spectra and FIDs, all forms of compression, several blocks in one file | |
-| **Varian / Agilent** VnmrJ | folder with `fid` and `procpar` | 1D and 2D raw data, DEPT series, arrays, measurements stopped early | 3D; processed data inside an open VnmrJ experiment |
+| **Varian / Agilent** VnmrJ | folder with `fid` and `procpar` | 1D and 2D raw data, DEPT series, series of spectra, measurements stopped early | 3D; processed data inside an open VnmrJ experiment |
 | **JEOL** Delta | `.jdf` | 1D and 2D, raw and processed, non-uniform sampling with its list | more than two dimensions |
 | **NMRPipe** | recognised by content: `.fid`, `.ft1`, `.ft2`, ... | 1D and 2D in one file, time or frequency domain | 3D and 4D |
 | **nmrML** | `.nmrML` | 1D FIDs and spectra, 2D FIDs | processed 2D spectra: the format does not describe their axes |
 
 A spectrum processed by the software of the spectrometer is shown first, because it is the one you know. Raw data can be
 processed in the app as well; the result is marked as such.
+
+**Series of spectra**, such as T1 measurements and diffusion, are shown one below the other with their numbers. They are not transformed
+across the series.
 
 **Non-uniformly sampled 2D data** are recognised and named. The app cannot reconstruct them. If your folder contains the
 spectrum reconstructed by the vendor's software, it is used.
@@ -32,10 +35,17 @@ Peaks you mark in them are shown as hints. The search for structures does not us
 | Mass spectra | **mzML** 1.1, plain, indexed or compressed; JCAMP-DX | `.mzML`, `.mzML.gz`, `.jdx`, `.dx` |
 | Infrared, Raman, UV/Vis | **JCAMP-DX** | `.jdx`, `.dx` |
 
-## In preparation
+A spectrum whose file says "infrared" but whose name or title says "Raman" is taken for a Raman spectrum; you can correct it.
 
-**NMReDATA** 1.1, 2.0 and older drafts (`.sdf`, alone or with the spectra in a ZIP): structure with assignment, shifts and correlations. The
-reader exists and is tested, the window does not use it yet.
+## Records: structure with assignment
+
+**NMReDATA** 1.1, 2.0 and older drafts (`.sdf`, alone or with the spectra in a folder or ZIP) opens in a project without atoms. Shifts,
+hydrogens and correlations become entries you can work with; formula and solvent are taken over. The structure is shown as
+*Structure from the file*, with what the entries say about it. It is not a condition of the search and not a result. The app says
+what it did not take over: cross-peaks without assignment, experiments the search does not use, further records of the same file.
+
+A project can be saved as an NMReDATA record 1.1. An assignment belongs to one structure, so the record holds the structure of your
+conclusion, or as long as you have drawn none, the one the opened record came with. Without either nothing is written.
 
 ## Files that are recognised but cannot be read
 
@@ -44,12 +54,22 @@ There is no free reader for these. The app recognises them by their content, nam
 | Program | What helps |
 |---|---|
 | Mnova (`.mnova`) | Best open the folder the spectrometer wrote. Otherwise in Mnova: *File > Save As > JCAMP-DX* |
+| MestReC (`.mrc`) | Best open the folder the spectrometer wrote. Otherwise Mnova reads it: *File > Save As > JCAMP-DX* |
 | ACD/Labs (`.esp`, `.spectrus`) | *File > Export*, file type JCAMP, for 1D spectra; for 2D the folder the spectrometer wrote |
 | Magritek Spinsolve | switch on JCAMP-DX under *System > Prefs > Setup > Global data storage*, then open the folder |
 | NMRium (`.nmrium`) | *Save as (NMRium)* writes a `.nmrium.zip` with the original data, which can be opened |
 | Thermo, Waters, Agilent, Bruker Compass, Sciex, Shimadzu (mass spectra) | convert to mzML with the free program MSConvert of [ProteoWizard](https://proteowizard.sourceforge.io) |
 | Bruker OPUS, Thermo OMNIC, PerkinElmer Spectrum, GRAMS, JASCO, Shimadzu LabSolutions IR | save or export as JCAMP-DX |
 | Tecmag TNMR, Agilent Cary WinUV, Shimadzu UVProbe | no way to export to a readable format is documented |
+
+## Incomplete, damaged and empty files
+
+- A file that is cut short is opened as far as it goes. A sign at the name of the spectrum and a sentence above it say what is missing.
+- Check values in JCAMP-DX files are compared with the data; if they do not match, the same place says so.
+- A file that cannot be read at all, an empty one for example, is named under *not read* with the reason. Everything else opens. That also
+  holds if you open several files at once.
+- Archives inside archives are not looked into, and links are not followed; both are named. An archive with names that lead out of it, or
+  with a file that unpacks to more than 200 times its size, is not opened.
 
 ## How we know that files are read correctly
 

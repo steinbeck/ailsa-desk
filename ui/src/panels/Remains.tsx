@@ -86,7 +86,6 @@ function RemainNow() {
       </div>
       <ConclusionNow />
       <Objections />
-      <FromFile />
       <Candidates />
     </Section>
   );
@@ -166,12 +165,24 @@ function Candidates() {
   const present = useProject(s => s.live?.problem);
   const conclusion = useConclusion();
   const fromFile = useFromFile(s => s.file?.structure.key);
-  if (failure) return <p className="empty small attention">{failure}</p>;
-  if (!list || list.items.length === 0) return null;
+  const brought = useFromFile(s => s.file !== null || s.failure !== null);
+  if (failure || !list || list.items.length === 0) {
+    return (
+      <>
+        {failure ? <p className="empty small attention">{failure}</p> : null}
+        {brought ? (
+          <div className="scroll candidates">
+            <FromFile />
+          </div>
+        ) : null}
+      </>
+    );
+  }
   const more = list.total - list.items.length;
   const stale = problem !== present;
   return (
     <div className="scroll candidates" aria-busy={loading} data-stale={stale || undefined}>
+      <FromFile />
       {stale ? <p className="small attention candidates-order">{t("candidates.stale")}</p> : null}
       <p className="small soft candidates-order">{list.unranked ? said(list.unranked) : t("candidates.ordered")}</p>
       <ol>

@@ -163,11 +163,11 @@ impl Missing {
             0 => {}
             1 => parts.push(text!(
                 "One correlation that is held back or rejected is not in it.",
-                "Eine zurückgestellte oder verworfene Korrelation fehlt darin."
+                "Eine zurückgehaltene oder verworfene Korrelation fehlt darin."
             )),
             n => parts.push(text!(
                 "{} correlations that are held back or rejected are not in it.",
-                "{} zurückgestellte oder verworfene Korrelationen fehlen darin."; n
+                "{} zurückgehaltene oder verworfene Korrelationen fehlen darin."; n
             )),
         }
         if self.about {

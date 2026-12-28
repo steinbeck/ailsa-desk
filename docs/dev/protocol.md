@@ -142,6 +142,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
 | `spectrum.scans` | `spectrum`, `after`, optional | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
+| `spectra.words` | `after`, optional | list of `SpectrumWords`: for each spectrum what it was recognised by and what the reader remarks, in both languages; `serious` remarks belong at the spectrum itself |
 | `spectrum.resolution` | `spectrum`, `after`, optional | `Resolved`: resolution as measured, not as stored |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
@@ -150,9 +151,10 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `report.html` | `language`, `paper`: `a4` or `letter` | `html`: the report as one document without script and addresses, to be printed or saved |
 | `engine.record` | `run` (none: the present entries) | `EngineRecord`: what the engine was given, line by line with the entity each line was written for, and how it ended |
 | `journal_text` | `style`, `positions` | `JournalText`: text for the supporting information, and what does not add up |
-| `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format |
+| `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format. `Text` if the file could not hold everything, otherwise null |
 | `project.save_clean` | `path` | `Cleaned`: writes a copy without AI transcripts and names from the files; what may still name something |
-| `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
+| `import.report` | `source` | `ImportReport`: what was found in an imported folder, what could not be read and why, and files opened together with it that failed |
+| `record.structure` | | `FromFile` or null: the structure of the NMReDATA record the project began with, with the assignment of the project |
 
 ### Formula and other spectra
 
@@ -160,7 +162,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 |---|---|---|
 | `formula.ions` | | the usual ions, `[M+H]+` and others |
 | `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
-| `hints` | `after`, optional | marked peaks of mass, infrared and UV spectra with what they may mean; the search does not use them |
+| `hints` | `after`, optional | marked peaks of mass, infrared and UV spectra (not Raman) with what they may mean; the search does not use them |
 
 ### AI
 

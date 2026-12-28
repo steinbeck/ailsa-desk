@@ -13,6 +13,10 @@ readable.
 - The AI bar shows how much of your subscription is used, as Claude Code reports it.
 - The limit of an AI run can be changed while it works, and raised to go on when it is reached.
 
+- A project opened from an NMReDATA record shows the structure of the record, whether the entries allow it, and its place among the candidates.
+  The report shows it as well until you draw a conclusion.
+- MestReC files (`.mrc`) are recognised, and the app says how to get the data out of them.
+
 ### Changed
 
 - When an AI wants to change what you decided, the question names the signal, what it is and what it would be, and why.
@@ -26,6 +30,20 @@ readable.
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.
 - FIDs of Oxford Instruments had an axis ten times too wide.
+- **NMReDATA records without a conclusion held the first candidate with an assignment that belongs to another structure.** Now the record holds
+  the structure you concluded, or the one the opened record came with; otherwise nothing is written. If you saved such a record, please
+  save it again.
+- Saving an NMReDATA record lost all lists and correlations if no spectra were in the project. What a file cannot hold is now said.
+- The number of correlations named when a record is opened was too high, and what was left out was not mentioned.
+- Files that are cut short looked complete: the warning stood only under *About*. It now stands at the spectrum and at its name. Empty files
+  were not mentioned at all.
+- One unreadable file among several kept the others from opening.
+- Reasons and remarks about files were in English in the German window.
+- Archives inside archives, links and damaged archives are explained in plain words. A small archive that unpacks to hundreds of megabytes is
+  no longer opened.
+- T1 and diffusion series were shown with an axis in ppm across the series, and one from a Nanalysis spectrometer was transformed across it.
+  An nmrML file without a spectral width got an axis that was made up.
+- Raman spectra were called infrared, and their bands were interpreted as such.
 - A Bruker folder converted from Varian data was listed a second time, as an incomplete Varian measurement.
 - After a refusal of the model the window says what that means and what you can do, not only the category.
 - The limit in tokens and the number shown count the same.

@@ -50,13 +50,13 @@ export const spectraTexts = define({
 
   "panel.about": { en: "About", de: "Info" },
 
-  "axis.row": { en: "Spectrum no.", de: "Spektrum Nr." },
+  "axis.row": { en: "No.", de: "Nr." },
   "axis.points": { en: "Points", de: "Punkte" },
   "spectra.warned": { en: "(incomplete or uncertain)", de: "(unvollständig oder unsicher)" },
   "spectra.moreWarnings": {
-    en: "{n} more",
-    de: "{n} weitere",
-    one: { en: "1 more", de: "1 weiterer" },
+    en: "{n} more remarks",
+    de: "{n} weitere Hinweise",
+    one: { en: "1 more remark", de: "1 weiterer Hinweis" },
   },
   "about.kind": { en: "Experiment", de: "Experiment" },
   "about.because": { en: "Recognised by: {basis}", de: "Erkannt an: {basis}" },

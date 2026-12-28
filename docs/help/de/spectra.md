@@ -17,6 +17,8 @@ Wähle ein Spektrum mit den Knöpfen darüber. Mit gehaltener Strg-, Cmd- oder U
 
 Wenn Du CcpNmr gewohnt bist, kann das Mausrad auch zoomen: [Maus und Tasten](action:keys).
 
+Ein Dreieck an einem Namen heißt: Das Spektrum ist nicht das, wonach es aussieht. Die Datei ist unvollständig oder beschädigt, oder ihre Achse ist unsicher. Der Grund steht über dem Spektrum, weitere Hinweise unter **Einzelheiten**, **Info**.
+
 ## Signale
 
 Mit dem Werkzeug **Signale** (`K`) setzt ein Klick das nächste Maximum, mit Umschalt genau die angeklickte Stelle; Ziehen wählt alles im Kasten aus. Linien des Lösungsmittels werden erkannt und durchgestrichen. Sie bleiben sichtbar und zählen nicht mit.

@@ -291,6 +291,8 @@ struct Incoming {
     axes: Vec<AxisInfo>,
     noise: Option<f64>,
     remarks: Vec<String>,
+    /// Versions of it that cannot be read.
+    unread: Vec<Unread>,
 }
 
 /// A file or folder that could not be opened: said at length if it was chosen alone, in short beside others.
@@ -451,7 +453,10 @@ fn look_into(path: &std::path::Path) -> Result<Ready, Box<NotOpened>> {
     let mut incoming = Vec::new();
     for (_, finds) in groups {
         match take_in(&remembering, finds) {
-            Ok(one) => incoming.push(one),
+            Ok(mut one) => {
+                report.damaged.append(&mut one.unread);
+                incoming.push(one);
+            }
             Err(problem) => report.damaged.push(problem),
         }
     }
@@ -639,15 +644,12 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     finds.sort_by_key(|f| f.domain == Domain::Time);
     let mut remarks = Vec::new();
     let mut read = Vec::new();
-    let mut problem = None;
+    let mut unread = Vec::new();
     for find in finds {
         match spectro_io::read(source, &find) {
             Ok(data) if data.is_consistent() => read.push((find, data)),
-            Ok(_) => remarks.push(format!("{}: the data do not fit their axes", find.part)),
-            Err(e) => {
-                remarks.push(format!("{}: {}", find.part, e.message));
-                problem = Some(Unread::damaged(e.path, &e.message));
-            }
+            Ok(_) => unread.push(Unread::damaged(find.path.clone(), "the data do not fit their axes")),
+            Err(e) => unread.push(Unread::damaged(e.path, &e.message)),
         }
     }
     let dimensions = read.iter().map(|(_, d)| d.axes.len()).max().unwrap_or(0);
@@ -657,7 +659,7 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
         return Err(Unread::damaged(String::new(), "a display of the spectrometer, not a spectrum"));
     }
     let Some((_, first)) = read.first() else {
-        return Err(problem.unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes")));
+        return Err(unread.pop().unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes")));
     };
     remarks.extend(first.remarks.iter().cloned());
     let mut own = None;
@@ -679,7 +681,7 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     let noise = Some(crate::marks::noise(shown_data).sigma).filter(|s| *s > 0.0);
     let finds: Vec<Find> = read.into_iter().map(|(find, _)| find).collect();
     let shown = if own.is_some() { finds.len() } else { 0 };
-    Ok(Incoming { finds, shown, own, axes, noise, remarks })
+    Ok(Incoming { finds, shown, own, axes, noise, remarks, unread })
 }
 
 /// A spectrum in memory, as it is shown: axes with referencing applied.

@@ -23,7 +23,7 @@ export function FromFile() {
     void testIdea({ mol: asStructure(drawing) });
   };
   return (
-    <section className="from-file" aria-label={t("fromFile.title")}>
+    <section className="candidate from-file" aria-label={t("fromFile.title")}>
       <div className="candidate-text small">
         <h3>{t("fromFile.title")}</h3>
         <Verdict idea={idea} />

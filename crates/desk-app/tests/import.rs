@@ -158,3 +158,21 @@ fn half_a_file_is_said_to_be_half_in_both_languages() {
     assert!(text.en.contains("the file is incomplete") && text.de.contains("ist unvollständig"), "{text:?}");
     assert!(words.iter().all(|w| w.basis.en != w.basis.de), "{:?}", words[0].basis);
 }
+
+/// What was not looked at is named as well: an archive in the folder, and a link that leads out of it.
+#[cfg(unix)]
+#[test]
+fn archives_within_and_links_are_named() {
+    let b = empty();
+    let folder = b.folder.path().join("measured");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::copy(samples().join("jcamp/infrared/ir.dx"), folder.join("good.dx")).unwrap();
+    std::fs::write(folder.join("measurement.zip"), [&b"PK\x03\x04"[..], &[0; 40]].concat()).unwrap();
+    std::fs::write(b.folder.path().join("elsewhere.dx"), b"##TITLE=").unwrap();
+    std::os::unix::fs::symlink(b.folder.path().join("elsewhere.dx"), folder.join("link.dx")).unwrap();
+    import(&b, &folder).unwrap();
+    let report = last_report(&b);
+    let named = |name: &str| report.damaged.iter().find(|u| u.path == name).map(|u| u.what.de.as_str());
+    assert!(named("measurement.zip").unwrap().contains("öffne die ZIP-Datei selbst"), "{:?}", report.damaged);
+    assert!(named("link.dx").unwrap().contains("Verweis"), "{:?}", report.damaged);
+}

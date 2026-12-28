@@ -61,6 +61,9 @@ enum Scheme {
     Series,
 }
 
+/// Scheme, sampling, signals measured, signals with those predicted, points of the spectrum.
+type SlowPlan = (Scheme, Sampling, usize, usize, usize);
+
 impl Scheme {
     /// The slow dimension has no imaginary part of its own.
     fn is_single(self) -> bool {
@@ -156,7 +159,7 @@ impl Plan {
             (None, _) => Sampling::RealUnsigned,
         };
         let n2 = choose_size(direct_recipe.size, sampling.complex_points(direct_axis.size));
-        let mut slow = || -> Result<Option<(Scheme, Sampling, usize, usize, usize)>> {
+        let mut slow = || -> Result<Option<SlowPlan>> {
             if dimensions < 2 {
                 return Ok(None);
             }

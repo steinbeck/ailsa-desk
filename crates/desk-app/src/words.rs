@@ -41,8 +41,8 @@ const WORDS: &[(Weight, &str, &str)] = &[
     (S, "only {} of {} increments contain data: the measurement was stopped early; the empty rest was left out", "nur {} von {} Inkrementen enthalten Daten: Die Messung wurde vorzeitig beendet; der leere Rest wurde weggelassen"),
     (S, "the data table ends after {} of {} points: the file is incomplete", "die Datentabelle endet nach {} von {} Punkten: Die Datei ist unvollständig"),
     (S, "{} of {} rows are in the file", "nur {} von {} Zeilen sind in der Datei: Sie ist unvollständig"),
-    (S, "The file is damaged: {} {} of {} spectra can be read.", "Die Datei ist beschädigt: {} {} von {} Spektren lassen sich lesen."),
-    (S, "The file is damaged: {} {} spectra can be read.", "Die Datei ist beschädigt: {} {} Spektren lassen sich lesen."),
+    (S, "The file is damaged ({}): {} of {} spectra can be read.", "Die Datei ist beschädigt ({}): {} von {} Spektren lassen sich lesen."),
+    (S, "The file is damaged ({}): {} spectra can be read.", "Die Datei ist beschädigt ({}): {} Spektren lassen sich lesen."),
     (S, "The file is damaged ({}); the sum covers what can be read.", "Die Datei ist beschädigt ({}); die Summe umfasst, was sich lesen lässt."),
     (S, "The file announces {} spectra, but holds {}.", "Die Datei kündigt {} Spektren an, enthält aber {}."),
     (S, "The file announces {} points, but holds {}.", "Die Datei kündigt {} Punkte an, enthält aber {}."),
@@ -72,10 +72,10 @@ const WORDS: &[(Weight, &str, &str)] = &[
     (S, "the file does not say where 0 ppm lies; the axis starts at the right edge of the spectrum and has to be referenced", "die Datei sagt nicht, wo 0 ppm liegt; die Achse beginnt am rechten Rand des Spektrums und muss referenziert werden"),
     (S, "the file states where a known shift lies, but names no standard; compare with the solvent and set the reference if it does not fit", "die Datei nennt die Lage einer bekannten Verschiebung, aber keinen Standard; mit dem Lösungsmittel vergleichen und neu referenzieren, falls es nicht passt"),
     (S, "the file states no reference for the shift axis; the spectrum has to be referenced by hand", "die Datei nennt keine Referenz für die Verschiebungsachse; das Spektrum muss von Hand referenziert werden"),
-    (S, "the file states no valid reference for the indirect axis; it was calculated from the direct one, on the scale of liquid ammonia", "die Datei nennt keine gültige Referenz für die indirekte Achse; sie wurde aus der direkten berechnet, auf der Skala des flüssigen Ammoniaks"),
-    (S, "the file states no valid reference for the indirect axis; it was calculated from the direct one", "die Datei nennt keine gültige Referenz für die indirekte Achse; sie wurde aus der direkten berechnet"),
-    (S, "the horizontal axis in the header contradicts the data table; the one in the table was used", "die waagerechte Achse im Kopf der Datei widerspricht der Datentabelle; benutzt wurde die der Tabelle"),
-    (S, "the positions written at the rows contradict the header of the file; those of the header were used", "die an den Zeilen vermerkten Lagen widersprechen dem Kopf der Datei; benutzt wurden die des Kopfes"),
+    (P, "the file states no valid reference for the indirect axis; it was calculated from the direct one, on the scale of liquid ammonia", "die Datei nennt keine gültige Referenz für die indirekte Achse; sie wurde aus der direkten berechnet, auf der Skala des flüssigen Ammoniaks"),
+    (P, "the file states no valid reference for the indirect axis; it was calculated from the direct one", "die Datei nennt keine gültige Referenz für die indirekte Achse; sie wurde aus der direkten berechnet"),
+    (P, "the horizontal axis in the header contradicts the data table; the one in the table was used", "die waagerechte Achse im Kopf der Datei widerspricht der Datentabelle; benutzt wurde die der Tabelle"),
+    (P, "the positions written at the rows contradict the header of the file; those of the header were used", "die an den Zeilen vermerkten Lagen widersprechen dem Kopf der Datei; benutzt wurden die des Kopfes"),
     (S, "the position of the first point (OFFSET) is missing or belongs to a wrong reference frequency; the axis was derived from the frequency of the transmitter", "die Lage des ersten Punktes (OFFSET) fehlt oder gehört zu einer falschen Referenzfrequenz; die Achse wurde aus der Senderfrequenz abgeleitet"),
     (S, "the frequency of the spectrometer is not stated; the axis is in Hz instead of ppm", "die Frequenz des Spektrometers ist nicht angegeben; die Achse zählt in Hz statt in ppm"),
     (S, "reference frequency or spectral width are not stated; the axis counts points instead of ppm", "Referenzfrequenz oder spektrale Breite sind nicht angegeben; die Achse zählt Punkte statt ppm"),
@@ -85,7 +85,7 @@ const WORDS: &[(Weight, &str, &str)] = &[
     (S, "the unit of an axis is not known; it counts points", "die Einheit einer Achse ist nicht bekannt; sie zählt Punkte"),
     (S, "the file does not describe the axis of the spectrum; it counts points", "die Datei beschreibt die Achse des Spektrums nicht; sie zählt Punkte"),
     (S, "the axis of the indirect dimension is not stated; it counts rows", "die Achse der indirekten Dimension ist nicht angegeben; sie zählt Zeilen"),
-    (S, "unit of the horizontal axis: {}; the numbers are shown as they are", "Einheit der waagerechten Achse: {}; die Zahlen sind gezeigt, wie sie sind"),
+    (P, "unit of the horizontal axis: {}; the numbers are shown as they are", "Einheit der waagerechten Achse: {}; die Zahlen sind gezeigt, wie sie sind"),
     (S, "the file holds only the real part of the signal; the two sides of the centre cannot be told apart, and an own transform is not possible", "die Datei enthält nur den Realteil des Signals; die beiden Seiten der Mitte sind nicht zu unterscheiden, und eine eigene Transformation ist nicht möglich"),
     // Nothing that changes what is seen, but good to know.
     (P, "the file says that the spectrum has to be turned round (REVERSE= yes); this was taken into account", "laut Datei muss das Spektrum umgekehrt werden (REVERSE= yes); das ist berücksichtigt"),
@@ -132,7 +132,7 @@ const WORDS: &[(Weight, &str, &str)] = &[
     (P, "The indirect dimension was extended from {} to {} signals by linear prediction.", "Die indirekte Dimension wurde durch lineare Vorhersage von {} auf {} Signale verlängert."),
     (P, "linear prediction is meant for the indirect dimension", "lineare Vorhersage ist für die indirekte Dimension gedacht"),
     // NMReDATA.
-    (S, "All atoms of the structure lie at the same point; it has to be drawn anew.", "Alle Atome der Struktur liegen am selben Punkt; sie muss neu gezeichnet werden."),
+    (P, "All atoms of the structure lie at the same point; the file holds no drawing of it.", "Alle Atome der Struktur liegen am selben Punkt; die Datei enthält keine Zeichnung von ihr."),
     (S, "The assignment names atoms the structure does not have; they are left out.", "Die Zuordnung nennt Atome, die es in der Struktur nicht gibt; sie wurden weggelassen."),
     (S, "Some signals carry labels that are missing in the assignment.", "Einige Signale tragen Marken, die in der Zuordnung fehlen."),
     (P, "The header of the structure has {} lines instead of 3.", "Der Kopf der Struktur hat {} Zeilen statt 3."),
@@ -227,8 +227,8 @@ const WORDS: &[(Weight, &str, &str)] = &[
     (P, "the file declares its own document type, which mzML does not allow; it is not opened", "die Datei erklärt einen eigenen Dokumenttyp, was mzML nicht erlaubt; sie wird nicht geöffnet"),
     (P, "the file ends before its last spectrum.", "die Datei endet vor ihrem letzten Spektrum."),
     (P, "the file cannot be read further: {}.", "die Datei lässt sich nicht weiter lesen: {}."),
-    (P, "the XML is damaged at byte {}: {}", "das XML ist bei Byte {} beschädigt: {}"),
-    (P, "the XML is damaged: {}.", "das XML ist beschädigt: {}."),
+    (P, "the XML is damaged at byte {}", "das XML ist bei Byte {} beschädigt"),
+    (P, "the XML is damaged.", "das XML ist beschädigt."),
     (P, "one of its parts is larger than this program reads", "einer ihrer Teile ist größer, als dieses Programm liest"),
     (P, "the file holds more than {} records; split it first", "die Datei enthält mehr als {} Datensätze; teile sie zuerst auf"),
     (P, "the file has no NMReDATA tags", "die Datei hat keine NMReDATA-Marken"),
@@ -249,8 +249,8 @@ const WORDS: &[(Weight, &str, &str)] = &[
     (P, "the file contains no FID", "die Datei enthält keinen FID"),
     (P, "the positions of the points of this spectrum are not evenly spaced", "die Punkte dieses Spektrums liegen nicht in gleichen Abständen"),
     (P, "the number format {} is not known", "das Zahlenformat {} ist nicht bekannt"),
-    (P, "the encoded data are damaged: {}", "die kodierten Daten sind beschädigt: {}"),
-    (P, "the compressed data are damaged: {}", "die gepackten Daten sind beschädigt: {}"),
+    (P, "the encoded data are damaged", "die kodierten Daten sind beschädigt"),
+    (P, "the compressed data are damaged", "die gepackten Daten sind beschädigt"),
     (P, "unpacked, the data would be larger than this program reads", "entpackt wären die Daten größer, als dieses Programm liest"),
     (P, "only the parameters (procpar) are here, the file fid with the measured data is missing", "nur die Parameter (procpar) sind da, die Datei fid mit den Messdaten fehlt"),
     (P, "these are processed data in the internal format of VnmrJ, which cannot be read; save the measurement in VnmrJ (File, Save as) and open the folder whose name ends in .fid", "das sind verarbeitete Daten im internen Format von VnmrJ, das sich nicht lesen lässt; speichere die Messung in VnmrJ (File, Save as) und öffne den Ordner, dessen Name auf .fid endet"),
@@ -427,7 +427,10 @@ fn find(sentence: &str) -> Option<(Weight, String)> {
         let mut pieces = german.split("{}");
         let mut out = pieces.next().unwrap_or("").to_owned();
         for (part, piece) in found.iter().zip(pieces) {
-            out.push_str(&find(part).map_or_else(|| (*part).to_owned(), |(_, german)| german));
+            // A sentence within a sentence may have lost its full stop.
+            let whole = || Some(find(&format!("{part}."))?.1.trim_end_matches('.').to_owned());
+            let german = find(part).map(|(_, german)| german).or_else(whole);
+            out.push_str(&german.unwrap_or_else(|| (*part).to_owned()));
             out.push_str(piece);
         }
         Some((*weight, out))
@@ -465,6 +468,10 @@ mod tests {
         assert_eq!(
             german("pulse sequence hsqcedetgpsisp2.3: inverse correlation by double INEPT, with multiplicity editing"),
             "Pulsfolge hsqcedetgpsisp2.3: inverse Korrelation über doppeltes INEPT, mit Unterscheidung der Multiplizität"
+        );
+        assert_eq!(
+            german("The file is damaged (the file ends before its last spectrum); the sum covers what can be read."),
+            "Die Datei ist beschädigt (die Datei endet vor ihrem letzten Spektrum); die Summe umfasst, was sich lesen lässt."
         );
         assert_eq!(german("something nobody has translated"), "something nobody has translated");
         assert!(remark("285 of 512 rows are in the file").serious);
@@ -574,7 +581,7 @@ mod tests {
         ", on the scale of liquid ammonia",
         "the file states no valid reference for the indirect axis; it was calculated from the direct one{}",
         "the file contains no spectrum{}",
-        "The file is damaged: {} {}{} spectra can be read.",
+        "The file is damaged ({}): {}{} spectra can be read.",
         "base peak chromatogram",
         "NMReDATA record {}: {} assigned signals, lists of {} 1D and {} 2D spectra",
         "{} cannot be understood: “{}”",
