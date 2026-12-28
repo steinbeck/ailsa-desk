@@ -14,6 +14,7 @@ engines or Python.
 | `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React |
 | `src/molecule/` | drawing of structures |
 | `src/parts/` | small controls on top of React Aria, icons |
+| `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |
 | `src/around/` | what surrounds the work: search for actions, settings, help, tour |
 | `src/i18n/texts*.ts` | every visible text in English and German; a file for each larger area, joined in `texts.ts` |
 | `dev/` | for development and tests only |

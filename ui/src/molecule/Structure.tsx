@@ -123,12 +123,19 @@ export function Structure({
   label,
   deviations = false,
   maxScale = 1.25,
+  lit: litHere,
+  ringed,
+  onAtom,
 }: {
   candidate: Candidate;
   label: string;
   /** Write the deviation next to atoms that do not fit. */
   deviations?: boolean;
   maxScale?: number;
+  /** For structures that are not part of the project: atoms to mark and to ring, and the one under the pointer, by position. */
+  lit?: ReadonlySet<number> | undefined;
+  ringed?: ReadonlySet<number>;
+  onAtom?: (position: number | null) => void;
 }) {
   const drawing = useMemo(() => draw(candidate), [candidate]);
   const lit = useLit();
@@ -144,17 +151,17 @@ export function Structure({
     >
       {candidate.atoms.map((atom, i) => {
         const p = drawing.points[i] as Point;
-        const isLit = atom.id !== null && lit.has(atom.id);
+        const isLit = (atom.id !== null && lit.has(atom.id)) || litHere?.has(i) === true;
         const isNear = atom.id !== null && near.has(atom.id);
         return (
           // biome-ignore lint/a11y/noStaticElementInteractions: the same atoms can be reached in the list
           <g
             key={i}
             onClick={() => atom.id && pick(atom.id)}
-            onPointerEnter={() => hover(atom.id)}
-            onPointerLeave={() => hover(null)}
+            onPointerEnter={() => (onAtom ? onAtom(i) : hover(atom.id))}
+            onPointerLeave={() => (onAtom ? onAtom(null) : hover(null))}
           >
-            {atom.outside ? <circle cx={p.x} cy={p.y} r="9.5" className="atom-outside" /> : null}
+            {atom.outside || ringed?.has(i) ? <circle cx={p.x} cy={p.y} r="9.5" className="atom-outside" /> : null}
             <circle
               cx={p.x}
               cy={p.y}

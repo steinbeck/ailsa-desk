@@ -12,7 +12,7 @@ document.addEventListener("focusin", e => {
 
 /** Moves the focus to the next part, to where it was there before. False if there is none. */
 export function nextPart(back: boolean): boolean {
-  if (document.querySelector(".veil")) return false;
+  if (document.querySelector("[role=dialog]")) return false;
   const parts = [...document.querySelectorAll<HTMLElement>(PARTS)].filter(
     p => p.offsetParent !== null || getComputedStyle(p).position === "fixed",
   );

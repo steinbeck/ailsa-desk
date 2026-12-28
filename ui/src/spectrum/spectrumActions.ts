@@ -1,134 +1,196 @@
-/** What can be done with spectra, for the common list of actions: found by the names of TopSpin and Mnova as well. */
+/**
+ * What can be done with the spectra on the stage, for tooltips, keys, menu and the search for actions. Also found by the
+ * names other programs use: `.ph`, `apk`, `abs`.
+ */
 import { type Action, provideActions, provideSource } from "../core/actionList";
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
 import { allOf, useProject } from "../core/project";
-import { goTo } from "../core/stage";
+import { goTo, useStage } from "../core/stage";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, tr } from "../i18n";
-import { lookAtAll, openPanel, type Panel, setTool, show, type Tool, useViews } from "./views";
+import {
+  type Arrangement,
+  arrange,
+  lookAtAll,
+  lookBack,
+  nextCrosshair,
+  openPanel,
+  type Panel,
+  setTool,
+  show,
+  type Tool,
+  useViews,
+} from "./views";
 
-const spectra = () => allOf(useProject.getState().entities, "spectrum");
+/** Tools in the order of the bar. `only`: dimensions a spectrum must have; `ppm`: only for NMR. */
+export const TOOLS: readonly { id: Tool; keys: string; only?: 1 | 2; ppm?: true; also: readonly string[] }[] = [
+  { id: "zoom", keys: "Escape", also: ["enlarge", "vergrößern", "basic tool", ".zx"] },
+  { id: "peak", keys: "K", also: ["peak picking", "Peaks", "threshold", "Schwelle", ".pp", "pps", "ppf"] },
+  { id: "integral", keys: "I", only: 1, ppm: true, also: ["integrate", "integrieren", ".int", "range", "Bereich"] },
+  { id: "multiplet", keys: "J", only: 1, ppm: true, also: ["coupling constant", "Kopplungskonstante", "J"] },
+  { id: "slice", keys: "S", only: 2, also: ["row", "column", "Zeile", "Spalte", "trace", "rsr", "rsc"] },
+  { id: "reference", keys: "R", ppm: true, also: ["calibrate", "kalibrieren", "TMS", ".cal", "sref"] },
+  { id: "assign", keys: "A", ppm: true, also: ["assignment", "Zuordnung"] },
+];
 
-/** The spectrum worked on last, else the last one on the stage. */
-function active(): Spectrum | undefined {
-  const { active: touched, shown } = useViews.getState();
-  const id = touched && shown.includes(touched) ? touched : shown.at(-1);
-  return spectra().find(s => s.id === id);
+export function shownSpectra(): Spectrum[] {
+  const { entities } = useProject.getState();
+  return useViews.getState().shown.flatMap(id => {
+    const spectrum = entities.get(id);
+    return spectrum?.type === "spectrum" ? [spectrum] : [];
+  });
 }
-const is = (dimensions: 1 | 2) => active()?.axes.length === dimensions;
-const some = () => active() !== undefined;
 
-const tool = (id: Tool, keys: string, also: string[], can: () => boolean = some): Action => ({
-  id: `tool.${id}`,
+/** The one the tools and the panel are about. */
+export function activeSpectrum(): Spectrum | undefined {
+  const list = shownSpectra();
+  return list.find(s => s.id === useViews.getState().active) ?? list.at(-1);
+}
+
+export const hasDiagonal = (s: Spectrum): boolean => s.axes.length === 2 && s.axes[0]?.nucleus === s.axes[1]?.nucleus;
+
+export const isUseful = (tool: (typeof TOOLS)[number], spectra: readonly Spectrum[]): boolean =>
+  spectra.some(s => (!tool.only || s.axes.length === tool.only) && (!tool.ppm || s.axes[0]?.unit === "ppm"));
+
+const onStage = () => useStage.getState().view === "spectra" && shownSpectra().length > 0;
+
+const tools: Action[] = TOOLS.map(tool => ({
+  id: `spectrum.tool.${tool.id}`,
   group: "spectra",
-  name: () => tr("action.tool", { what: tr(`tools.${id}` as Key) }),
-  keys,
+  name: () => tr("action.tool", { what: tr(`tools.${tool.id}` as Key) }),
+  keys: tool.keys,
   scope: "spectrum",
-  also,
-  can,
-  on: () => useViews.getState().tool === id,
-  act: () => {
-    goTo("spectra");
-    setTool(id);
-  },
-});
+  also: tool.also,
+  can: () => onStage() && isUseful(tool, shownSpectra()),
+  on: () => useViews.getState().tool === tool.id,
+  act: () => setTool(tool.id),
+}));
 
-const panel = (id: string, name: Key, to: Panel, also: string[]): Action => ({
-  id,
+const panel = (id: Panel, also: string[]): Action => ({
+  id: `spectrum.panel.${id}`,
   group: "spectra",
-  name: () => tr(name),
+  name: () => tr("action.panel", { what: tr(`panel.${id}`) }),
   also,
-  can: some,
+  can: () => shownSpectra().length > 0,
+  on: () => useViews.getState().panel === id,
   act: () => {
     goTo("spectra");
-    openPanel(to);
+    openPanel(id);
   },
 });
 
-/** Asks the core to do something with the spectrum on the stage. */
-const command = (
-  id: string,
-  name: Key,
-  also: string[],
-  can: () => boolean,
-  work: (s: Spectrum) => unknown,
-): Action => ({
-  id,
+const arrangement = (id: Arrangement, also: string[]): Action => ({
+  id: `spectrum.arrange.${id}`,
   group: "spectra",
-  name: () => tr(name),
+  name: () => tr("action.arrange", { what: tr(`overlay.${id}`) }),
   also,
-  can,
-  act: () => {
-    const spectrum = active();
-    if (!spectrum) return;
-    goTo("spectra");
-    return work(spectrum);
-  },
+  can: () => shownSpectra().length > 1,
+  on: () => useViews.getState().arrangement === id,
+  act: () => arrange(id),
 });
 
-provideActions([
-  tool("zoom", "Escape", ["vergrößern", "enlarge"]),
-  tool("peak", "K", [".pp", "pick", "Peaks setzen", "peak picking by hand"]),
-  tool("integral", "I", [".int", "integrate", "integrieren", "range"], () => is(1)),
-  tool("multiplet", "J", ["coupling constant", "Kopplungskonstante", "splitting"], () => is(1)),
-  tool("slice", "S", ["row", "column", "trace", "Zeile", "Spalte", "projection", "rsr", "rsc"], () => is(2)),
-  tool("reference", "R", [".cal", "sref", "calibrate", "kalibrieren", "TMS", "referencing"]),
-  tool("assign", "A", ["annotate", "zuordnen", "assignment"]),
+const others: Action[] = [
   {
-    ...command("spectrum.all", "spectra.all", [".all", ".hz", "full spectrum", "reset zoom"], some, s =>
-      lookAtAll(s.id),
-    ),
+    id: "spectrum.all",
+    group: "spectra",
+    name: () => tr("action.lookAtAll"),
     keys: "F",
     scope: "spectrum",
+    also: ["full", ".all", "ganz", "reset zoom"],
+    can: onStage,
+    act: () => {
+      for (const s of shownSpectra()) lookAtAll(s.id);
+    },
   },
-  command("peaks.pick", "action.pickPeaks", ["pp", "pps", "pp2d", "peak picking", "auto pick"], some, s =>
-    attempt(run("peaks.pick", { spectrum: s.id, min_snr: 8 })),
-  ),
-  command(
-    "ranges.detect",
-    "action.detectRanges",
-    ["int", "intser", "auto integrate", "Integrale"],
-    () => is(1),
-    s => {
+  {
+    id: "spectrum.back",
+    group: "spectra",
+    name: () => tr("action.lookBack"),
+    also: ["zoom out", ".zl", "previous zoom"],
+    can: onStage,
+    act: () => {
+      const s = activeSpectrum();
+      if (s) lookBack(s.id);
+    },
+  },
+  {
+    id: "spectrum.crosshair",
+    group: "spectra",
+    name: () => tr("action.crosshair"),
+    keys: "C",
+    scope: "spectrum",
+    also: ["cursor", "Fadenkreuz", "diagonal"],
+    can: onStage,
+    on: () => useViews.getState().crosshair !== "off",
+    act: () => nextCrosshair(shownSpectra().some(hasDiagonal)),
+  },
+  {
+    id: "spectrum.auto_phase",
+    group: "spectra",
+    name: () => tr("action.autoPhase", { what: activeSpectrum()?.label ?? "" }),
+    also: ["apk", "apks", "automatic phase", "Phasenkorrektur"],
+    can: () => onStage() && (activeSpectrum()?.versions.some(v => v.raw) ?? false),
+    act: () => {
+      const s = activeSpectrum();
+      if (s) return attempt(run("spectrum.auto_phase", { spectrum: s.id }));
+    },
+  },
+  {
+    id: "spectrum.pick",
+    group: "spectra",
+    name: () => tr("action.pickPeaks"),
+    also: ["peak picking", "pp", "pps", "pp2d", "auto pick"],
+    can: onStage,
+    act: () => {
+      const s = activeSpectrum();
+      if (s) return attempt(run("peaks.pick", { spectrum: s.id, min_snr: 8 }));
+    },
+  },
+  {
+    id: "spectrum.integrate",
+    group: "spectra",
+    name: () => tr("action.detectRanges"),
+    also: ["int", "intser", "auto integrate", "Integrale"],
+    can: () => onStage() && activeSpectrum()?.axes.length === 1 && activeSpectrum()?.axes[0]?.unit === "ppm",
+    act: () => {
+      const s = activeSpectrum();
+      if (!s) return;
       openPanel("integrals");
       return attempt(run("ranges.detect", { spectrum: s.id, min_snr: 8 }));
     },
-  ),
-  command("phase.auto", "action.autoPhase", ["apk", "apks", "apk2d", "autophase", "phase correction"], some, s => {
-    openPanel("process");
-    return attempt(run("spectrum.auto_phase", { spectrum: s.id }));
-  }),
-  panel("phase.open", "action.phase", "process", [".ph", "phase correction", "Phasenkorrektur", "PH0", "PH1", "pivot"]),
-  panel("baseline.open", "action.baseline", "process", [
+  },
+  panel("signals", ["peak list", "Peakliste"]),
+  panel("integrals", ["integral list", "Integralliste", "multiplet"]),
+  panel("process", [
+    ".ph",
+    "phase",
+    "window function",
+    "baseline",
+    "baseline correction",
+    "Basislinie",
     "abs",
     "bas",
-    "absn",
-    "baseline correction",
-    "Basislinienkorrektur",
-  ]),
-  panel("process.open", "action.process", "process", [
-    "efp",
-    "ft",
-    "xfb",
     "em",
     "gm",
-    "window function",
-    "apodization",
-    "apodisation",
+    "ft",
+    "efp",
     "zero filling",
-    "LB",
-    "SI",
-    "Fourier",
+    "apodization",
+    "Fensterfunktion",
   ]),
-  panel("signals.open", "action.signals", "signals", ["peak list", "peak table", "Peakliste"]),
-  panel("integrals.open", "action.integrals", "integrals", ["integral table", "multiplet table"]),
-]);
+  panel("about", ["experiment type", "Experimenttyp", "resolution", "Auflösung", "pulse program"]),
+  arrangement("beside", ["tile"]),
+  arrangement("over", ["overlay", "superimpose", ".md", "überlagern"]),
+  arrangement("stacked", ["stack", "stapeln"]),
+];
+
+provideActions([...tools, ...others]);
 
 /** Every spectrum by its name, so that `hsqc` finds it. */
 provideSource(() =>
-  spectra().map(s => ({
-    id: `spectrum.${s.id}`,
+  allOf(useProject.getState().entities, "spectrum").map(s => ({
+    id: `spectrum.show.${s.id}`,
     group: "spectra" as const,
     name: () => tr("action.show", { what: s.label }),
     also: [s.kind],

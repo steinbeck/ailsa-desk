@@ -4,6 +4,7 @@ import { request } from "../core/client";
 import { attempt, useNotice } from "../core/notice";
 import { usePreferences } from "../core/preferences";
 import { useT } from "../i18n";
+import { openLookup } from "../lookup/open";
 import { Button } from "../parts";
 import { beginTour, resumeTour } from "../tour/state";
 
@@ -26,6 +27,9 @@ export function Start() {
           <Button onPress={() => void openProject()}>{t("start.openProject")}</Button>
           <Button look="quiet" onPress={() => void attempt(request("project.new"))}>
             {t("start.empty")}
+          </Button>
+          <Button look="quiet" onPress={openLookup}>
+            {t("lookup.open")}
           </Button>
         </div>
         <p className="start-example">

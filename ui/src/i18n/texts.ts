@@ -2,10 +2,12 @@
 import { define } from "./define";
 import { around } from "./texts.around";
 import { doubtTexts } from "./texts.doubts";
+import { lookup } from "./texts.lookup";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
 
 const main = define({
+  "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
   "save.as": { en: "Save as…", de: "Sichern als…" },
   "save.unnamed": {
     en: "Not named yet. Every step is kept, even if the app ends.",
@@ -255,4 +257,4 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...doubtTexts, ...spectraTexts, ...around, ...tour };
+export const texts = { ...main, ...doubtTexts, ...spectraTexts, ...around, ...lookup, ...tour };

@@ -13,21 +13,22 @@ import { askHere } from "./ask";
 import { setTraces, useBench } from "./bench";
 import { Crosshair } from "./Crosshair";
 import { type Colours, useColours } from "./colours";
-import { Contours } from "./contours";
 import { type SpectrumData, useSpectrumData } from "./data";
+import type { Layer } from "./layers";
 import { usualLevel } from "./level";
+import { Map2D } from "./Map2D";
+import { Measure, type Stretch } from "./Measure";
 import { arriveSoon, chosenIn, moveSignal, openMenu, removeChosen, stayWhereItWas, useMarking } from "./marking";
 import { PeakMarks } from "./PeakMarks";
 import { nearestTop2D } from "./place";
+import { RealResolution } from "./RealResolution";
 import { ReferenceHere } from "./ReferenceHere";
 import { SliceTrace } from "./SliceTrace";
-import { type Axis, fromPixel, indexAt, limited, type Span, toPixel, whole, zoomed } from "./scale";
+import { type Axis, fromPixel, limited, type Span, toPixel, whole, zoomed } from "./scale";
 import { drawTrace, largest } from "./trace";
 import { type Handlers, usePointer } from "./usePointer";
 import { useSize } from "./useSize";
-import { keepSlice, look, lookAtAll, lookBack, moveCursor, movePlace, setLevel, useViews } from "./views";
-
-const FACTOR = 1.35;
+import { keepSlice, look, lookBack, moveCursor, movePlace, setLevel, setTraceGain, useViews } from "./views";
 
 /** Largest value of every column (or row), for an edge without a 1D spectrum of its own. */
 function projection(data: SpectrumData, onto: "x" | "y"): Float32Array {
@@ -47,14 +48,20 @@ export function Plot2D({
   spectrum,
   data,
   companions,
+  under = null,
+  viewKey = spectrum.id,
 }: {
   spectrum: Spectrum;
   data: SpectrumData;
   companions: readonly Spectrum[];
+  /** Another spectrum with the same axes, drawn as pale areas below this one. */
+  under?: Layer | null;
+  /** Under which name the visible part is kept, so that both move together. */
+  viewKey?: string;
 }) {
   const id = spectrum.id;
   const [yAxis, xAxis] = data.axes as unknown as [Axis, Axis];
-  const seen = useViews(s => s.seen[id]);
+  const seen = useViews(s => s.seen[viewKey]);
   const x = seen?.x ?? whole(xAxis);
   const y = seen?.y ?? whole(yAxis);
   const level = useViews(s => s.level[id]) ?? usualLevel(data);
@@ -64,61 +71,18 @@ export function Plot2D({
   const phasing = useBench(s => s.id === id && s.recipe?.dims[s.dimension]?.magnitude === false);
   const slicing = !phasing && (tool === "slice" || kept !== undefined);
   const area = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height, ratio } = useSize(area);
   const colours = useColours();
-  const [contours, setContours] = useState<Contours | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
   const [box, setBox] = useState<string | null>(null);
-
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    try {
-      setContours(new Contours(element));
-    } catch (error) {
-      setFailure(String(error));
-    }
-  }, []);
-  useEffect(() => {
-    if (contours && data.matrix) {
-      try {
-        contours.load(data.matrix);
-      } catch (error) {
-        setFailure(String(error));
-      }
-    }
-  }, [contours, data]);
-
-  useLayoutEffect(() => {
-    if (!contours || width === 0) return;
-    const frame = requestAnimationFrame(() => {
-      contours.draw(
-        {
-          left: indexAt(xAxis, x[0]),
-          right: indexAt(xAxis, x[1]),
-          top: indexAt(yAxis, y[0]),
-          bottom: indexAt(yAxis, y[1]),
-        },
-        {
-          base: Math.max(level * data.noise, 1e-30),
-          factor: FACTOR,
-          count: 28,
-          positive: colours.positive,
-          negative: colours.negative,
-        },
-        width,
-        height,
-        ratio,
-      );
-    });
-    return () => cancelAnimationFrame(frame);
-  });
+  const [stretch, setStretch] = useState<Stretch | null>(null);
+  // Another part, another tool: the measured distance no longer means anything.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: they are the reason, not used
+  useEffect(() => setStretch(null), [seen, tool]);
 
   const set = useCallback(
     (nextX: Span, nextY: Span, remember: boolean) =>
-      look(id, { x: limited(nextX, xAxis), y: limited(nextY, yAxis) }, remember),
-    [id, xAxis, yAxis],
+      look(viewKey, { x: limited(nextX, xAxis), y: limited(nextY, yAxis) }, remember),
+    [viewKey, xAxis, yAxis],
   );
   const handlers: Handlers = {
     zoom: (px, py, factor, axis) =>
@@ -133,6 +97,8 @@ export function Plot2D({
       set([x[0] + mx, x[1] + mx], [y[0] + my, y[1] + my], false);
     },
     intensity: factor => setLevel(id, level / factor),
+    trace: (edge, factor) => setTraceGain(id, edge, factor),
+    measure: (a, b) => setStretch([a, b]),
     box: (a, b, zoom) => {
       const nextX: Span = [fromPixel(x, width, Math.min(a[0], b[0])), fromPixel(x, width, Math.max(a[0], b[0]))];
       const nextY: Span = [fromPixel(y, height, Math.min(a[1], b[1])), fromPixel(y, height, Math.max(a[1], b[1]))];
@@ -145,6 +111,7 @@ export function Plot2D({
       } else set(nextX, nextY, true);
     },
     click: (px, py, event) => {
+      setStretch(null);
       const at = [fromPixel(y, height, py), fromPixel(x, width, px)];
       if (tool === "peak") void attempt(run("peaks.add", { spectrum: id, at, snap: !event.shiftKey }));
       const reach = [Math.abs(y[1] - y[0]) * (10 / height), Math.abs(x[1] - x[0]) * (10 / width)] as const;
@@ -159,7 +126,8 @@ export function Plot2D({
     move: (px, py) => {
       const next: Record<string, number> = {};
       if (xAxis.nucleus) next[xAxis.nucleus] = fromPixel(x, width, px);
-      if (yAxis.nucleus && yAxis.nucleus !== xAxis.nucleus) next[yAxis.nucleus] = fromPixel(y, height, py);
+      const diagonal = yAxis.nucleus === xAxis.nucleus;
+      if (yAxis.nucleus) next[diagonal ? `${yAxis.nucleus}'` : yAxis.nucleus] = fromPixel(y, height, py);
       moveCursor(next);
       if (tool === "slice" && !kept) movePlace({ id, at: [fromPixel(y, height, py), fromPixel(x, width, px)] });
     },
@@ -168,7 +136,7 @@ export function Plot2D({
       movePlace(null);
     },
     back: () => {
-      if (tool === "zoom") lookBack(id);
+      if (tool === "zoom") lookBack(viewKey);
     },
   };
   const pointer = usePointer(area, handlers, setBox);
@@ -190,6 +158,7 @@ export function Plot2D({
       arriveSoon();
       return true;
     };
+    if (e.key === "Escape") setStretch(null);
     if (e.key === "Escape" && stayWhereItWas()) {
       e.stopPropagation();
       return;
@@ -211,8 +180,6 @@ export function Plot2D({
       "+": () => setLevel(id, level / 1.25),
       "=": () => setLevel(id, level / 1.25),
       "-": () => setLevel(id, level * 1.25),
-      f: () => lookAtAll(id),
-      F: () => lookAtAll(id),
     };
     const action = actions[e.key];
     if (action) {
@@ -267,8 +234,8 @@ export function Plot2D({
         onKeyDown={onKeyDown}
         {...pointer}
       >
-        <canvas ref={canvas} aria-hidden="true" />
-        {failure ? <p className="empty attention">{failure}</p> : null}
+        {under ? <Map2D layer={under} x={x} y={y} width={width} height={height} ratio={ratio} areas /> : null}
+        <Map2D layer={{ spectrum, data }} x={x} y={y} width={width} height={height} ratio={ratio} />
         <svg className="overlay" width={width} height={height} aria-hidden="true">
           <AtomLines xAxis={xAxis} yAxis={yAxis} x={x} y={y} width={width} height={height} />
           {kept && slicing ? (
@@ -298,6 +265,14 @@ export function Plot2D({
             x={{ nucleus: xAxis.nucleus, span: x, length: width }}
             y={{ nucleus: yAxis.nucleus, span: y, length: height }}
           />
+          <RealResolution spectrum={spectrum} x={x} y={y} width={width} height={height} />
+          {stretch ? (
+            <Measure
+              stretch={stretch}
+              x={{ axis: { ...xAxis, mhz: data.axes[1]?.mhz ?? null }, span: x, length: width }}
+              y={{ axis: { ...yAxis, mhz: data.axes[0]?.mhz ?? null }, span: y, length: height }}
+            />
+          ) : null}
           {from && to ? (
             <rect
               className="zoom-box"
@@ -347,6 +322,7 @@ function EdgeTrace({
     [spectrum, data, edge],
   );
   const depth = edge === "top" ? 64 : 52;
+  const gain = useViews(s => s.traceGain[`${data.id} ${edge}`]) ?? 1;
   useLayoutEffect(() => {
     const element = canvas.current;
     const context = element?.getContext("2d");
@@ -369,7 +345,7 @@ function EdgeTrace({
       along,
       span,
       { width: w, height: h, vertical: edge === "left" },
-      most > 0 ? (depth - 9) / most : 0,
+      most > 0 ? ((depth - 9) / most) * gain : 0,
       3,
     );
   });

@@ -249,6 +249,14 @@ const work: Action[] = [
     can: () => atoms().length > 0 && !usePreferences.getState().live.on,
     act: () => attempt(request("live.once")),
   },
+  {
+    id: "conclude",
+    group: "case",
+    name: () => tr("conclude.open"),
+    also: ["result", "Ergebnis", "claim", "Fazit", "conclusion"],
+    can: () => useProject.getState().live?.state.is === "done",
+    act: () => openDialog("conclude"),
+  },
 ];
 
 const help: Action[] = [

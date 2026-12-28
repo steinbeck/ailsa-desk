@@ -8,6 +8,8 @@ mod rules;
 mod search;
 mod signals;
 
+pub use atoms::in_order;
+
 pub use atoms::next_label;
 pub use misc::{free_label, kind_name};
 

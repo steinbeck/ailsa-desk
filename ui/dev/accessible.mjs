@@ -40,7 +40,7 @@ async function through(name, options) {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(150);
   };
-  const closed = () => page.waitForSelector(".veil", { state: "detached" });
+  const closed = () => page.waitForSelector("[role=dialog]", { state: "detached" });
 
   await page.waitForSelector(".start");
   await look(page, `${name} start`);
@@ -90,8 +90,8 @@ async function through(name, options) {
     await look(page, `${name} ${chip}`);
   }
   // The panel beside a spectrum, opened by the names of other programs.
-  for (const command of ["peak list", "integral table", ".ph"]) {
-    if (command === "integral table") await page.locator(".chip", { hasText: /^1H$/ }).click();
+  for (const command of ["peak list", "integral list", ".ph"]) {
+    if (command === "integral list") await page.locator(".chip", { hasText: /^1H$/ }).click();
     await action(command);
     await look(page, `${name} panel ${command}`);
   }
@@ -112,7 +112,7 @@ async function through(name, options) {
   }
   await page.keyboard.press("Escape");
   await closed();
-  for (const window of ["nuzillard", "diagnos"]) {
+  for (const window of ["conclusion", "dereplication", "nuzillard", "diagnos"]) {
     await action(window);
     await look(page, `${name} window ${window}`);
     await page.keyboard.press("Escape");

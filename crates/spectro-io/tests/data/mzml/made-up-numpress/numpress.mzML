@@ -1,0 +1,238 @@
+<?xml version='1.0' encoding='utf-8'?>
+<indexedmzML xmlns="http://psi.hupo.org/ms/mzml" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://psi.hupo.org/ms/mzml http://psidev.info/files/ms/mzML/xsd/mzML1.1.3_idx.xsd">
+  <mzML xmlns="http://psi.hupo.org/ms/mzml" version="1.1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://psi.hupo.org/ms/mzml http://psidev.info/files/ms/mzML/xsd/mzML1.1.1.xsd">
+    <cvList count="2">
+      <cv fullName="PSI-MS" URI="http://purl.obolibrary.org/obo/ms/psi-ms.obo" version="4.2.24" id="PSI-MS"/>
+      <cv fullName="UNIT-ONTOLOGY" URI="http://purl.obolibrary.org/obo/uo.obo" version="releases/2026-10-12" id="UO"/>
+    </cvList>
+    <fileDescription>
+      <fileContent>
+        <cvParam cvRef="PSI-MS" accession="MS:1000579" name="MS1 spectrum" value=""/>
+        <cvParam cvRef="PSI-MS" accession="MS:1000580" name="MSn spectrum" value=""/>
+      </fileContent>
+      <sourceFileList count="0">
+      </sourceFileList>
+    </fileDescription>
+    <softwareList count="1">
+      <software version="1" id="make">
+        <cvParam cvRef="PSI-MS" accession="MS:1000799" name="custom unreleased software tool" value=""/>
+      </software>
+    </softwareList>
+    <instrumentConfigurationList count="1">
+      <instrumentConfiguration id="IC1">
+        <cvParam cvRef="PSI-MS" accession="MS:1000556" name="LTQ Orbitrap XL" value=""/>
+        <componentList count="0">
+        </componentList>
+      </instrumentConfiguration>
+    </instrumentConfigurationList>
+    <dataProcessingList count="1">
+      <dataProcessing id="DP">
+        <processingMethod order="1" softwareRef="make">
+          <cvParam cvRef="PSI-MS" accession="MS:1000544" name="Conversion to mzML" value=""/>
+        </processingMethod>
+      </dataProcessing>
+    </dataProcessingList>
+    <run startTimeStamp="2026-01-01T00:00:00Z" defaultInstrumentConfigurationRef="IC1" id="made_up">
+      <spectrumList count="6" defaultDataProcessingRef="DP">
+        <spectrum index="0" defaultArrayLength="24" id="controllerType=0 controllerNumber=1 scan=10">
+          <cvParam cvRef="PSI-MS" accession="MS:1000511" name="ms level" value="1"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000285" name="total ion current" value="116909.0"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000130" name="positive scan" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000504" name="base peak m/z" value="195.0877" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000505" name="base peak intensity" value="100000.0" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000127" name="centroid spectrum" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000579" name="MS1 spectrum" value=""/>
+          <scanList count="1">
+            <cvParam cvRef="PSI-MS" accession="MS:1000795" name="no combination" value=""/>
+            <scan>
+              <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="0.5" unitCvRef="PSI-MS" unitAccession="UO:0000031" unitName="minute"/>
+            </scan>
+          </scanList>
+          <binaryDataArrayList count="2">
+            <binaryDataArray encodedLength="148">
+              <cvParam cvRef="PSI-MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002312" name="MS-Numpress linear prediction compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QX0uX6AAAADnWTpi8v//fx+uWg0PkYwO4BKO664FvB3yGe9QAgl/7TPAsX5CEwNFIO7RcVQPsABtSR4BVdZ1EEr9br7EXKD10OVDBQnPE+mqBmLJ5AUXmZ93TKAO5WERniiclwVsWOlQC7GZGg==</binary>
+            </binaryDataArray>
+            <binaryDataArray encodedLength="76">
+              <cvParam cvRef="PSI-MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002314" name="MS-Numpress short logged float compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QLY8AAAAAAAXc2V80ol0ieaDcn72cv9qmImGfQ1nE4H8/2LMAZZGhbyAhIglXv19d3snYZqBFYc=</binary>
+            </binaryDataArray>
+          </binaryDataArrayList>
+        </spectrum>
+        <spectrum index="1" defaultArrayLength="24" id="controllerType=0 controllerNumber=1 scan=20">
+          <cvParam cvRef="PSI-MS" accession="MS:1000511" name="ms level" value="1"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000285" name="total ion current" value="670567.0"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000130" name="positive scan" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000127" name="centroid spectrum" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000579" name="MS1 spectrum" value=""/>
+          <scanList count="1">
+            <cvParam cvRef="PSI-MS" accession="MS:1000795" name="no combination" value=""/>
+            <scan>
+              <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="0.52" unitCvRef="PSI-MS" unitAccession="UO:0000031" unitName="minute"/>
+            </scan>
+          </scanList>
+          <binaryDataArrayList count="2">
+            <binaryDataArray encodedLength="144">
+              <cvParam cvRef="PSI-MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002312" name="MS-Numpress linear prediction compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QXqoVGAAAABB48514f//fxKxGMUDgCM6IEHdYmwIBmDSEVlk/hm4OxO5FDvaeV1W2bIZAncuRrKwKKqRkgBWqNPcCTsR7lmFC0rqkRHXwky5uHzPYILp1WKUinz3HUPk6wNr5Dyx+6gBMA==</binary>
+            </binaryDataArray>
+            <binaryDataArray encodedLength="76">
+              <cvParam cvRef="PSI-MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002314" name="MS-Numpress short logged float compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QLM9AAAAAAAGcoZ0sGMjYBVw4XP5dvFbkGu0dYVpu272/1DTPqRmT+pwKnZXdH11lnDCYR9z4F8=</binary>
+            </binaryDataArray>
+          </binaryDataArrayList>
+        </spectrum>
+        <spectrum index="2" defaultArrayLength="24" id="controllerType=0 controllerNumber=1 scan=30">
+          <cvParam cvRef="PSI-MS" accession="MS:1000511" name="ms level" value="1"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000285" name="total ion current" value="1112136.0"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000130" name="positive scan" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000504" name="base peak m/z" value="195.0877" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000505" name="base peak intensity" value="1000000.0" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000127" name="centroid spectrum" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000579" name="MS1 spectrum" value=""/>
+          <scanList count="1">
+            <cvParam cvRef="PSI-MS" accession="MS:1000795" name="no combination" value=""/>
+            <scan>
+              <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="0.54" unitCvRef="PSI-MS" unitAccession="UO:0000031" unitName="minute"/>
+            </scan>
+          </scanList>
+          <binaryDataArrayList count="2">
+            <binaryDataArray encodedLength="148">
+              <cvParam cvRef="PSI-MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002312" name="MS-Numpress linear prediction compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QYFrtdAAAACovqdu3f//fxAC760McJFF4OLQxFGTYKP2GislQZec4KQXylohDwbhykBZ4KhtDc/d2ND46gzDAhzKo8yhyQK5N0IwEuJxNAhH4p6QmJz1FAkQcvihb5QpgCsicWEdYQflkHGF0w==</binary>
+            </binaryDataArray>
+            <binaryDataArray encodedLength="76">
+              <cvParam cvRef="PSI-MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002314" name="MS-Numpress short logged float compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QLKHAAAAAACfYm1pbFsacwhe014XUtNeum5PbetW7mP3//jUoqeLZYhsvWaUak1w9W2BY4Vml2M=</binary>
+            </binaryDataArray>
+          </binaryDataArrayList>
+        </spectrum>
+        <spectrum index="3" defaultArrayLength="3" id="controllerType=0 controllerNumber=1 scan=40">
+          <cvParam cvRef="PSI-MS" accession="MS:1000511" name="ms level" value="2"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000285" name="total ion current" value="131000.0"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000129" name="negative scan" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000504" name="base peak m/z" value="138.0662" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000505" name="base peak intensity" value="98000.0" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000127" name="centroid spectrum" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000580" name="MSn spectrum" value=""/>
+          <scanList count="1">
+            <cvParam cvRef="PSI-MS" accession="MS:1000795" name="no combination" value=""/>
+            <scan>
+              <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="0.55" unitCvRef="PSI-MS" unitAccession="UO:0000031" unitName="minute"/>
+            </scan>
+          </scanList>
+          <precursorList count="1">
+            <precursor>
+              <selectedIonList count="1">
+                <selectedIon>
+                  <cvParam cvRef="PSI-MS" accession="MS:1000744" name="selected ion m/z" value="195.0877" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+                  <cvParam cvRef="PSI-MS" accession="MS:1000042" name="peak intensity" value="500000.0" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+                  <cvParam cvRef="PSI-MS" accession="MS:1000041" name="charge state" value="1"/>
+                </selectedIon>
+              </selectedIonList>
+              <activation>
+                <cvParam cvRef="PSI-MS" accession="MS:1000133" name="collision-induced dissociation" value=""/>
+              </activation>
+            </precursor>
+          </precursorList>
+          <binaryDataArrayList count="2">
+            <binaryDataArray encodedLength="28">
+              <cvParam cvRef="PSI-MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002312" name="MS-Numpress linear prediction compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QW2qu8AAAABt0Qtm2P//fw5KCeoQ</binary>
+            </binaryDataArray>
+            <binaryDataArray encodedLength="20">
+              <cvParam cvRef="PSI-MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002314" name="MS-Numpress short logged float compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QLZGAAAAAACs3fz/NdE=</binary>
+            </binaryDataArray>
+          </binaryDataArrayList>
+        </spectrum>
+        <spectrum index="4" defaultArrayLength="24" id="controllerType=0 controllerNumber=1 scan=50">
+          <cvParam cvRef="PSI-MS" accession="MS:1000511" name="ms level" value="1"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000285" name="total ion current" value="780833.0"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000130" name="positive scan" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000504" name="base peak m/z" value="195.0877" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000505" name="base peak intensity" value="700000.0" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000127" name="centroid spectrum" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000579" name="MS1 spectrum" value=""/>
+          <scanList count="1">
+            <cvParam cvRef="PSI-MS" accession="MS:1000795" name="no combination" value=""/>
+            <scan>
+              <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="0.56" unitCvRef="PSI-MS" unitAccession="UO:0000031" unitName="minute"/>
+            </scan>
+          </scanList>
+          <binaryDataArrayList count="2">
+            <binaryDataArray encodedLength="144">
+              <cvParam cvRef="PSI-MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002312" name="MS-Numpress linear prediction compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QXoawtAAAAA2SqRq5///f5fCSw2ZteZEmU6RmQFt2bswHm+KjAG57mAgL1A37SVh3jCXtFKRBH0db+F7ruYpuHjtLHJbDBeyTBn+YwRB7uYAgifnqgVyrkQgP/g8TJdrKv0A9ykKMO0N8z4=</binary>
+            </binaryDataArray>
+            <binaryDataArray encodedLength="76">
+              <cvParam cvRef="PSI-MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002314" name="MS-Numpress short logged float compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QLMFAAAAAADQcbVrvFqfdZhnMGNrc+BYB3FwXUNn7F/7/9fTTqVVcy5n0XVpbhxwk2vMY1lnL3U=</binary>
+            </binaryDataArray>
+          </binaryDataArrayList>
+        </spectrum>
+        <spectrum index="5" defaultArrayLength="24" id="controllerType=0 controllerNumber=1 scan=60">
+          <cvParam cvRef="PSI-MS" accession="MS:1000511" name="ms level" value="1"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000285" name="total ion current" value="227205.0"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000130" name="positive scan" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000504" name="base peak m/z" value="195.0877" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000505" name="base peak intensity" value="200000.0" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000127" name="centroid spectrum" value=""/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000579" name="MS1 spectrum" value=""/>
+          <scanList count="1">
+            <cvParam cvRef="PSI-MS" accession="MS:1000795" name="no combination" value=""/>
+            <scan>
+              <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="0.58" unitCvRef="PSI-MS" unitAccession="UO:0000031" unitName="minute"/>
+            </scan>
+          </scanList>
+          <binaryDataArrayList count="2">
+            <binaryDataArray encodedLength="144">
+              <cvParam cvRef="PSI-MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000040" unitName="m/z"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002312" name="MS-Numpress linear prediction compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QXozKRAAAAAvTbVV9P//fwrydgnpwFqL2d/ALTkfsiSwQtk5kQWE1qjg3FeT0ZCWVDsFhm8WEFS7ni0eacg3m4dMlsLksaMUGoCirBxDCJ0JQtlaKLPAuFYRAgSZ2WYwlKPvy5ZPPkEXhGd8</binary>
+            </binaryDataArray>
+            <binaryDataArray encodedLength="76">
+              <cvParam cvRef="PSI-MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="PSI-MS" unitAccession="MS:1000131" unitName="number of detector counts"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1002314" name="MS-Numpress short logged float compression" value=""/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000523" name="64-bit float" value=""/>
+              <binary>QLT5AAAAAAA9eWF+8HmKcEl95Fb4c+1wGnUyYjpp53f+/1PPBJyXcQV+LHmcf6N8HHnpbNB99Wo=</binary>
+            </binaryDataArray>
+          </binaryDataArrayList>
+        </spectrum>
+      </spectrumList>
+    </run>
+  </mzML>
+  <indexList count="1">
+    <index name="spectrum">
+      <offset idRef="controllerType=0 controllerNumber=1 scan=10">2019</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=20">4566</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=30">6766</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=40">9316</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=50">12555</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=60">15099</offset>
+    </index>
+  </indexList>
+  <indexListOffset>17677</indexListOffset>
+  <fileChecksum>46300e03fd624aaabe037a4990a33b2c4d9bd8ea</fileChecksum>
+</indexedmzML>

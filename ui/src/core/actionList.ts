@@ -5,7 +5,7 @@
 import { isLetterKey, type KeyPress, keyLabel, keyOfPress, matches } from "./keys";
 import { usePreferences } from "./preferences";
 
-export const GROUPS = ["file", "edit", "view", "spectra", "case", "help"] as const;
+export const GROUPS = ["file", "edit", "view", "spectra", "case", "tools", "help"] as const;
 export type ActionGroup = (typeof GROUPS)[number];
 
 /** Where its key works: in the whole window, or only while a spectrum or the cross table has the focus. */

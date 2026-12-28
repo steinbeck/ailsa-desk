@@ -2,7 +2,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./core/appActions";
-import "./spectrum/spectrumActions";
 import { connect } from "./core/project";
 import { noteFault, Safe } from "./parts/Safe";
 import "./theme.css";

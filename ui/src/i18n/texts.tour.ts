@@ -207,7 +207,7 @@ export const tour = define({
     de: "Zwei unabhängige Gründe führen zur selben Konstitution: die Kopplung über vier Bindungen und die vorhergesagten Verschiebungen. Offen bleiben die Konfiguration, die diese Spektren nicht zeigen, und Deine eigene Aussage über den Sauerstoff. Nimm sie versuchsweise zurück und sieh, was dann noch passt.",
   },
   "tour.end.do": {
-    en: "Look around as long as you like; the example cannot be broken. Your own data go in with “Open spectra…”.",
-    de: "Sieh Dich um, solange Du magst; das Beispiel kann nicht kaputtgehen. Deine eigenen Daten öffnest Du mit „Spektren öffnen…“.",
+    en: "“Conclude…” on the right puts into writing what you claim and what it rests on. Look around as long as you like; the example cannot be broken. Your own data go in with “Open spectra…”.",
+    de: "„Schluss ziehen…“ rechts hält fest, was Du behauptest und worauf es beruht. Sieh Dich um, solange Du magst; das Beispiel kann nicht kaputtgehen. Deine eigenen Daten öffnest Du mit „Spektren öffnen…“.",
   },
 });

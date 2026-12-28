@@ -20,7 +20,9 @@ import { articleFor } from "./help/articles";
 import { Help } from "./help/Help";
 import { openHelp } from "./help/state";
 import { language, said, tr, useLanguage, useT } from "./i18n";
+import { LookupWindow } from "./lookup/Lookup";
 import { AtomsPanel } from "./panels/Atoms";
+import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
@@ -61,10 +63,12 @@ export function App() {
     <I18nProvider locale={chosen === "de" ? "de-DE" : "en-GB"}>
       {status === "none" ? <Start /> : <Workplace />}
       <Help />
+      <LookupWindow />
       <ActionSearch />
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
+      <ConcludeWindow />
     </I18nProvider>
   );
 }
