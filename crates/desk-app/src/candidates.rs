@@ -181,15 +181,6 @@ pub fn record(app: &Arc<App>, actor: &Actor, why: Option<String>, run: &Id) -> R
     })
 }
 
-/// The measured 13C shifts by the atoms they were given to, as the ranking wants them.
-pub(crate) fn observed(atoms: &[Id], state: &State) -> Vec<Value> {
-    let line = |(i, id): (usize, &Id)| {
-        let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
-        Some(json!({ "atom": i + 1, "shift": atom.shift?, "h": atom.hydrogens.decided() }))
-    };
-    atoms.iter().enumerate().filter_map(line).collect()
-}
-
 /// The `most` best candidates of a search, ranked if possible.
 ///
 /// `name` identifies the search and the shifts it is compared with.
@@ -202,12 +193,19 @@ pub fn list(
 ) -> Result<Arc<CandidateList>, Refusal> {
     // An engine that knows the formula only cannot say which carbon is which; the signals then go where they fit best.
     let assigned = stored.candidates.iter().flat_map(|c| &c.assignments).all(|s| s.assigned);
-    let mut observed = observed(&stored.atoms, state);
-    if !assigned {
-        for line in observed.iter_mut().filter_map(Value::as_object_mut) {
-            line.remove("atom");
-        }
-    }
+    let observed: Vec<Value> = stored
+        .atoms
+        .iter()
+        .enumerate()
+        .filter_map(|(i, id)| {
+            let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
+            let mut line = json!({ "shift": atom.shift?, "h": atom.hydrogens.decided() });
+            if assigned {
+                line["atom"] = json!(i + 1);
+            }
+            Some(line)
+        })
+        .collect();
     let solvent = state.sample().solvent;
     let name =
         format!("{name} {most} {solvent:?} {}", desk_core::store::sha256_hex(json!(observed).to_string().as_bytes()));
@@ -261,7 +259,7 @@ fn make(
     Ok(CandidateList { total, predictor: None, solvent, unranked, usual_mean: None, usual_outside: None, items })
 }
 
-pub(crate) fn ranked(
+fn ranked(
     app: &App,
     stored: &StoredCandidates,
     observed: &[Value],
@@ -332,7 +330,7 @@ pub(crate) fn ranked(
 }
 
 /// A structure with coordinates, before anything is known about its shifts.
-pub(crate) fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Result<Candidate, Refusal> {
+fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Result<Candidate, Refusal> {
     #[derive(Deserialize)]
     struct Place {
         id: usize,

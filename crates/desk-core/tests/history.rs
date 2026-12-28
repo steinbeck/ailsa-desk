@@ -247,9 +247,10 @@ fn other_files_are_recognised_as_such() {
 }
 
 #[test]
-fn a_transcript_is_kept_line_by_line() {
+fn a_transcript_is_kept_line_by_line_also_in_older_projects() {
     let folder = tempfile::tempdir().unwrap();
-    let store = Store::create(&folder.path().join("a.ailsadesk")).unwrap();
+    let file = folder.path().join("a.ailsadesk");
+    let store = Store::create(&file).unwrap();
     assert_eq!(store.add_line("ai1", "{}").unwrap(), 1);
     assert_eq!(store.add_line("ai2", "{\"a\":1}").unwrap(), 1);
     assert_eq!(store.add_line("ai1", "{\"b\":\"'\"}").unwrap(), 2);
@@ -257,6 +258,15 @@ fn a_transcript_is_kept_line_by_line() {
     let copy = folder.path().join("b.ailsadesk");
     store.copy_to(&copy).unwrap();
     assert_eq!(Store::open(&copy).unwrap().lines("ai1", 0).unwrap().len(), 2);
+    drop(store);
+
+    // A project made before there were AI runs.
+    let old = rusqlite::Connection::open(&copy).unwrap();
+    old.execute_batch("DROP TABLE transcript").unwrap();
+    drop(old);
+    let store = Store::open(&copy).unwrap();
+    assert!(store.lines("ai1", 0).unwrap().is_empty());
+    assert_eq!(store.add_line("ai1", "{}").unwrap(), 1);
 }
 
 #[test]

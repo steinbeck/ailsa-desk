@@ -58,9 +58,7 @@ Time on an M2: 1 to 25 ms with a formula (up to 1,774 compounds), 50 to 250 ms w
 | nmrshiftdb2 | 33,344 | measured | [nmrshiftdb2 Database License](https://nmrshiftdb.nmr.uni-koeln.de/nmrshiftdbhtml/nmrshiftdb2datalicense.txt), derived from the ODbL: notice wherever results are shown, share alike for databases made from it, software that needs it must be open source |
 
 The window shows the notice of nmrshiftdb2 in the wording its licence proposes, before the download and under "About the data", and
-marks each compound as measured (solid) or predicted (dashed). Entries of nmrshiftdb2 come with an InChI only. It leaves mobile
-hydrogens open, so some 6 % of the drawings may show another tautomer or other charges than the entry; the window says so. The few
-that RDKit refuses are shown as text. The record at figshare names no licence of its own
+marks each compound as measured (solid) or predicted (dashed). The record at figshare names no licence of its own
 (asked on 2026-12-28), which is for the project AILSA to settle.
 
 - **Address, size and MD5 are part of the app** (`Offer::current`). What is unpacked is known in advance, whoever controls the

@@ -124,10 +124,6 @@ impl Origin {
         Self::Computed { by: by.to_owned(), with: with.into() }
     }
 
-    pub fn is_from_ai(&self) -> bool {
-        matches!(self, Self::Ai { .. })
-    }
-
     /// A person or an AI decided this, as opposed to a file or a routine.
     pub fn is_decision(&self) -> bool {
         matches!(self, Self::Human | Self::Ai { .. })

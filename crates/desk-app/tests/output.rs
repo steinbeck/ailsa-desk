@@ -4,12 +4,14 @@
 mod common;
 
 use common::{keep, session};
+use desk_app::output::html::Paper;
 use desk_app::output::journal::Style;
 use desk_app::output::{Export, content, report, save};
 use desk_app::picture::PictureWish;
 use desk_core::command::Command;
 use desk_core::model::{Atom, Fragment, FragmentUse, Id, Link, LinkKind, LinkStatus, Origin, SpectrumKind};
 use desk_core::state::State;
+use desk_core::text::Language;
 use std::collections::BTreeSet;
 
 #[test]
@@ -41,8 +43,13 @@ fn the_solved_example_leaves_the_app() {
     assert!(report.mass.as_ref().unwrap().ppm.unwrap().abs() < 5.0);
 
     // The input of the engine leads back to the correlation, the bond and the atom each line was written for.
-    let record = desk_app::output::engine::record(&s.app, &run.id).unwrap();
-    assert_eq!(record.parts.iter().map(|p| p.solutions).sum::<u32>(), run.solutions);
+    let record = desk_app::output::engine::record(&s.app, Some(&run.id)).unwrap();
+    assert_eq!(record.parts.iter().filter_map(|p| p.solutions).sum::<u32>(), run.solutions);
+    // Nothing was changed since, so the present entries give the same input.
+    let present = desk_app::output::engine::record(&s.app, None).unwrap();
+    let texts =
+        |r: &desk_app::output::engine::EngineRecord| r.parts.iter().map(|p| p.lines.clone()).collect::<Vec<_>>();
+    assert_eq!(texts(&record), texts(&present));
     let hmbc = |c: &&report::Correlation| c.kind == LinkKind::Hmbc && c.status == LinkStatus::Used && c.b.len() == 1;
     let used = report.correlations.iter().find(hmbc).unwrap();
     let written = |id: &desk_core::model::Id| record.parts[0].lines.iter().find(|l| l.about.as_ref() == Some(id));
@@ -70,6 +77,11 @@ fn the_solved_example_leaves_the_app() {
     keep("candidates.sdf", sdf.as_bytes());
     assert_eq!(sdf.matches("$$$$").count(), 6);
     keep("candidates.smi", &get(Export::Structures { key: None }, "smi"));
+    for (language, name) in [(Language::En, "en"), (Language::De, "de")] {
+        let html = text(Export::Report { language, paper: Paper::A4 }, "html");
+        assert!(html.contains("CC1CCC2(C)C(=O)c3ccoc3CC12C") && !html.contains("<script"));
+        keep(&format!("report-{name}.html"), html.as_bytes());
+    }
     let sdf = get(Export::Nmredata { key: None }, "sdf");
     keep("record.nmredata.sdf", &sdf);
     a_record_comes_back(&s, &sdf);
@@ -147,6 +159,45 @@ fn a_published_record_opens() {
     assert!(
         hmbc.iter().filter(|l| l.status == LinkStatus::Held).all(|l| l.basis.en.contains("bonds in its structure"))
     );
+}
+
+/// Text of people, files and AI is text in the report, whatever it looks like.
+#[test]
+fn hostile_text_stays_text() {
+    const EVIL: &str =
+        "\"'></li></style><script>alert(1)</script><img src=x onerror=alert(1)><a href=\"javascript:1\">";
+    let s = session();
+    s.work_through();
+    let atom = s.atom(163.11).id;
+    let project =
+        Command::ProjectSet { title: Some(EVIL.into()), remarks: Some(format!("{EVIL}\n@import url(http://x)")) };
+    s.run(project).unwrap();
+    s.run(Command::SampleSet { formula: None, charge: None, solvent: Some(EVIL.into()), exact_mass: None }).unwrap();
+    let change = Command::AtomsSet {
+        atom: atom.clone(),
+        shift: None,
+        hydrogens: Some(vec![0]),
+        hybrid: None,
+        charge: None,
+        valence: None,
+        proton_shifts: None,
+    };
+    s.app.run(&desk_core::model::Actor::Human, change, Some(EVIL.into())).unwrap();
+    let statement = |refs| desk_core::model::Statement { text: EVIL.into(), refs };
+    s.run(Command::ConclusionDeclare {
+        kind: desk_core::model::ConclusionKind::NotEnoughData,
+        key: None,
+        support: vec![statement(vec![atom])],
+        open: vec![statement(vec![])],
+    })
+    .unwrap();
+    let html = content(&s.app, &Export::Report { language: Language::En, paper: Paper::Letter }, "html").unwrap();
+    keep("report-hostile.html", &html);
+    let html = String::from_utf8(html).unwrap();
+    assert!(html.matches("&lt;script&gt;").count() >= 5, "{}", html.matches("&lt;script&gt;").count());
+    for bad in ["<script", "<img", "onerror=alert(1)>", "href=\"javascript", "</style><"] {
+        assert!(!html.contains(bad), "{bad}");
+    }
 }
 
 #[test]

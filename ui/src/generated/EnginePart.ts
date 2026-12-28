@@ -6,8 +6,8 @@ export type EnginePart = {
 /**
  * `C5: CH2`; empty if nothing was open.
  */
-choices: Array<string>, outcome: SearchOutcome, 
+choices: Array<string>, outcome: SearchOutcome | null, 
 /**
  * Solutions of the engine, assignments counted separately.
  */
-solutions: number, seconds: number, message: string | null, lines: Array<EngineLine>, };
+solutions: number | null, seconds: number | null, message: string | null, lines: Array<EngineLine>, };

@@ -117,9 +117,6 @@ fn serve(arguments: &[String]) -> ExitCode {
         app.lookup.offer_instead(offer);
     }
     app.keep_saving();
-    if let Err(refusal) = app.ai_open_door() {
-        app.problems.note("mcp", &refusal.code, &refusal.text.en);
-    }
     {
         let out = out.clone();
         std::thread::spawn(move || {

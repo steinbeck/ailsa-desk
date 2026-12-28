@@ -21,7 +21,7 @@ use std::time::Duration;
 use ts_rs::TS;
 
 /// Structures of a finished run as stored beside the journal.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoredCandidates {
     /// Ids of the project's atoms in the order of the nodes of each structure; `#3` for one the project does not know.
     pub atoms: Vec<Id>,

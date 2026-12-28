@@ -68,10 +68,6 @@ pub enum Event {
     Lookup {
         status: Box<crate::lookup::LookupStatus>,
     },
-    /// A program from outside knocks, or its question is answered.
-    Visitor {
-        visitor: Box<crate::ai::visitors::Visitor>,
-    },
     /// Whether the user's file holds everything done so far.
     Saved {
         saved: crate::workspace::Saved,
@@ -130,10 +126,6 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
         StoreError::TooNew { .. } => text!(
             "This project was written by a newer version of Ailsa-Desk. Please update the app to open it.",
             "Dieses Projekt stammt aus einer neueren Fassung von Ailsa-Desk. Bitte zum Öffnen die App aktualisieren."
-        ),
-        StoreError::Old { .. } => text!(
-            "This project was written by an older version of Ailsa-Desk and could not be upgraded.",
-            "Dieses Projekt stammt aus einer älteren Fassung von Ailsa-Desk und ließ sich nicht umstellen."
         ),
         StoreError::Damaged(what) => text!(
             "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
@@ -222,7 +214,6 @@ impl App {
 
     pub fn close(&self) {
         self.ai_leave();
-        self.ai.visitors.forget_answers();
         for (_, (_, cancel)) in lock(&self.jobs).drain() {
             cancel.cancel();
         }

@@ -6,10 +6,6 @@ import type { Usage } from "./Usage";
 
 export type AiRun = { id: Id, role: AiRole, 
 /**
- * The conclusion a reviewer looks at.
- */
-about: Id | null, 
-/**
  * Name of the connection as set up by the user: `Claude Code`, `Claude API`, `Ollama on this computer`.
  */
 provider: string, 

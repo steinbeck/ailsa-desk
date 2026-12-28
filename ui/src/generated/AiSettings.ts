@@ -12,10 +12,6 @@ services: { [key in string]: Service },
  */
 usual: string, 
 /**
- * Programs from outside may ask to use the tools.
- */
-visitors: boolean, 
-/**
  * Limits a run starts with. The one on money is used where the price is known.
  */
 limits: Limits, };

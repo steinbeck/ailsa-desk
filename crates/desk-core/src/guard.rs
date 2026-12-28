@@ -185,7 +185,7 @@ fn decided_by_person<'a>(journal: &'a Journal, void: &HashSet<u64>, change: &Cha
                 }
             };
             let routine = entry.kind == EntryKind::Do
-                && (entry.command.known().is_some_and(is_routine)
+                && (is_routine(&entry.command)
                     || (earlier.before.is_none() && earlier.after.as_ref().is_some_and(|a| worked_out(a))));
             if !own && !routine {
                 return Some(entry);
@@ -213,11 +213,6 @@ impl Guard {
     /// The AI has ended. A tool that is still at work for it changes nothing any more.
     pub fn leave(&mut self, run: &str) {
         self.seen.remove(run);
-    }
-
-    /// The AI is at work on this project.
-    pub fn knows(&self, run: &str) -> bool {
-        self.seen.contains_key(run)
     }
 
     pub fn seen(&self, run: &str) -> u64 {

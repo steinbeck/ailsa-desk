@@ -13,6 +13,6 @@ export type Snapshot = {
  */
 saved: Saved, entities: Array<Entity>, step: number, undo: Text | null, redo: Text | null, 
 /**
- * Set if the project was put together from a damaged file and has no name of its own yet: what could be saved.
+ * Set if the file is damaged and can only be read.
  */
-damage: Text | null, live: Live | null, };
+damage: string | null, live: Live | null, };
