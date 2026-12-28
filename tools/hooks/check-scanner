@@ -1,0 +1,26 @@
+#!/bin/sh
+# A guard that never barks is no guard: plants a key and a private path made up on the spot and expects both to be found.
+set -eu
+here=$(cd "$(dirname "$0")/../.." && pwd)
+work=$(mktemp -d)
+key="ghp_$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 36)"
+printf 'token = "%s"\n' "$key" > "$work/planted.txt"
+if gitleaks dir --config "$here/.gitleaks.toml" --redact --no-banner --log-level fatal "$work"; then
+  echo "the scanner missed a planted key" >&2
+  exit 1
+fi
+# The name is put in here, so that this file does not trip over itself.
+name=mustermann
+for path in "/home/$name/data" "/Users/$name/data" "C:\\Users\\$name\\data"; do
+  printf 'see %s\n' "$path" > "$work/planted.txt"
+  if gitleaks dir --config "$here/.gitleaks.toml" --redact --no-banner --log-level fatal "$work"; then
+    echo "the scanner missed a private path: $path" >&2
+    exit 1
+  fi
+done
+printf 'nothing to see here, not even /home/ada/data\n' > "$work/planted.txt"
+gitleaks dir --config "$here/.gitleaks.toml" --redact --no-banner --log-level fatal "$work" || {
+  echo "the scanner sees secrets everywhere" >&2
+  exit 1
+}
+echo "the scanner finds what it should"
