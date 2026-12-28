@@ -44,6 +44,7 @@ DEVELOP_LAST = [
 ]
 PROJECT = [
     ("ROADMAP.md", "project/roadmap"),
+    ("docs/ACCEPTANCE.md", "project/acceptance"),
     ("CHANGELOG.md", "project/changelog"),
     ("SUPPORT.md", "project/support"),
     ("SECURITY.md", "project/security"),
@@ -52,8 +53,8 @@ PROJECT = [
 LANGUAGES = {"en": "English", "de": "Deutsch"}
 HELP = {"en": "help", "de": "help/de"}
 WORDS = {
-    "en": {"pages": "Pages", "here": "On this page", "source": "This page on GitHub", "help": "Help"},
-    "de": {"pages": "Seiten", "here": "Auf dieser Seite", "source": "Diese Seite auf GitHub", "help": "Hilfe"},
+    "en": {"pages": "Pages", "here": "On this page", "source": "This page on GitHub", "table": "Table"},
+    "de": {"pages": "Seiten", "here": "Auf dieser Seite", "source": "Diese Seite auf GitHub", "table": "Tabelle"},
 }
 
 
@@ -115,6 +116,20 @@ def collect() -> list[Page]:
     more.sort(key=lambda p: p.title.lower())
     pages += [load(*entry, "develop") for entry in DEVELOP] + more + [load(*entry, "develop") for entry in DEVELOP_LAST]
     return pages + [load(*entry, "project") for entry in PROJECT]
+
+
+def readable_table(match: re.Match[str]) -> str:
+    """A table as a screen reader needs it: no empty headers, and rows named by their first cell where the corner is empty."""
+    table = match[0]
+    head, body = table.split("</thead>", 1) if "</thead>" in table else ("", table)
+    cells = re.findall(r"<th\b[^>]*>(.*?)</th>", head, flags=re.S)
+    if cells and not cells[0]:
+        body = re.sub(r"<tr>\n<td([^>]*)>(.*?)</td>", r'<tr>\n<th scope="row"\1>\2</th>', body, flags=re.S)
+    if not any(cells):
+        return "<table>\n" + body.lstrip()
+    head = re.sub(r"<th\b[^>]*></th>", "<td></td>", head)
+    head = re.sub(r"<th\b", '<th scope="col"', head)
+    return head + "</thead>" + body
 
 
 def way(start: str, target: str) -> str:
@@ -186,8 +201,10 @@ class Writer:
                 elif child.type == "link_close" and closed.pop():
                     child.tag = "b"
         body = self.markdown.renderer.render(tokens, self.markdown.options, {})
+        body = re.sub(r"<table>.*?</table>", readable_table, body, flags=re.S)
         # Wide tables scroll in themselves, reachable by keyboard; the page never does.
-        body = body.replace("<table>", '<div class="wide" tabindex="0"><table>').replace("</table>", "</table></div>")
+        frame = f'<div class="wide" role="group" aria-label="{WORDS[page.language]["table"]}" tabindex="0"><table>'
+        body = body.replace("<table>", frame).replace("</table>", "</table></div>")
         page.body = body.replace("<pre>", '<pre tabindex="0">')
 
     def frame(self, address: str, title: str, content: str, language: str = "en", section: str = "", about: str = "") -> str:
