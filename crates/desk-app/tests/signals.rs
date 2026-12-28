@@ -1,9 +1,9 @@
 //! Signals, integrals and what they are assigned to, on the example (nmrXiv S3041; numbers from the evaluation by hand).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-mod common;
+mod bench;
 
-use common::{Bench, example};
+use bench::{Bench, example};
 use desk_core::command::Command;
 use desk_core::model::{Atom, Hybrid, Id, Peak, PeakRole, Range, Spectrum, SpectrumKind};
 use serde_json::json;
