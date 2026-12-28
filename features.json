@@ -478,16 +478,16 @@
    "title": "Fragments",
    "behaviour": "A fragment is drawn and set as required or forbidden.",
    "check": "Performed in the app; every returned structure obeys it (RDKit substructure check).",
-   "passes": true,
-   "evidence": "crates/desk-app/tests/conditions.rs: five fragments required and forbidden, both halves add up to the 45 structures without them, RDKit agrees on every one; aromatic rings compared with RDKit on 63,352 pairs of structure and pattern; operated with ui/dev/check-fragments.mjs on 2026-12-28: drawn with mouse and keys, typed, taken from the list, bound to a signal, forbidden, off, changed, undone"
+   "passes": false,
+   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/conditions.rs: five fragments required and forbidden, both halves add up to the 45 structures without them, RDKit agrees on every one; aromatic rings compared with RDKit on 63,352 pairs of structure and pattern; operated with ui/dev/check-fragments.mjs on 2026-12-28: drawn with mouse and keys, typed, taken from the list, bound to a signal, forbidden, off, changed, undone"
   },
   {
    "id": "solve-11",
    "title": "LSD input for experts",
    "behaviour": "The LSD input is shown with the origin of each line and can be edited and run directly.",
    "check": "Performed in the app; an edited run is marked as such.",
-   "passes": true,
-   "evidence": "crates/desk-app/tests/conditions.rs (origin of lines, text by hand stands apart, refusals); operated with ui/dev/check-conditions.mjs on 2026-12-28: edited, warned, searched, marked in panel, doubts and record, returned"
+   "passes": false,
+   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/conditions.rs (origin of lines, text by hand stands apart, refusals); operated with ui/dev/check-conditions.mjs on 2026-12-28: edited, warned, searched, marked in panel, doubts and record, returned"
   },
   {
    "id": "solve-12",
@@ -502,8 +502,8 @@
    "title": "Second engine",
    "behaviour": "Surge enumerates the isomers of a small formula through the same interface.",
    "check": "Counts equal the published numbers; the app says that it does not use 2D correlations.",
-   "passes": true,
-   "evidence": "crates/case-engine/tests/surge.rs (published numbers), crates/desk-app/tests/conditions.rs (C10H16O: 452,458; correlations named as not used); operated with ui/dev/check-conditions.mjs on 2026-12-28"
+   "passes": false,
+   "evidence": "By the author, to be confirmed by a reviewer: crates/case-engine/tests/surge.rs (published numbers), crates/desk-app/tests/conditions.rs (C10H16O: 452,458; correlations named as not used); operated with ui/dev/check-conditions.mjs on 2026-12-28"
   },
   {
    "id": "solve-14",
