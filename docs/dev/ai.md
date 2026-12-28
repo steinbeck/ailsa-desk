@@ -1,0 +1,86 @@
+# AI: how a run works
+
+Code: `crates/desk-ai`. Stand-ins and tests: `crates/desk-ai-check`.
+
+## One run
+
+```
+app ──► Conductor ──► Provider ──► service
+ ▲          │             │
+ │          └── Link ◄────┘        every text, request and tool call passes the Link
+ └── tools, news, events, transcript
+```
+
+The app hands over a `Plan` (model, effort, instructions, limits) and a `Host` (tools, news, two callbacks) and gets a `Run`
+with `pause`, `go_on`, `take_over`, `hand_back`, `say`, `set_limits`, `stop`. A run has exactly one end, a `StopCause`. It has an
+explanation in the languages of the app and maps to the `AiState` of the project.
+
+What concerns the user is implemented once, in `link.rs`, for all services:
+
+| | |
+|---|---|
+| Pause, taking over | the next tool call waits, and so does the next request; what is running is finished |
+| Question | the tool `ask_user`; the next message of the user is the answer |
+| Message | goes to the model with the next tool result, or begins another turn |
+| News | what the user changed is appended to the next tool result; the app supplies the words |
+| Limits | checked before each request and each tool call; an answer is only allowed to become as long as the rest of the money lasts |
+| Model | the name in each answer is compared with the one chosen; another one ends the run |
+| Transcript | one JSON object per line, cleaned of keys; a run is continued from it |
+
+The app writes the transcript into the project. For the network services it contains the messages exactly as sent, because
+Claude's thinking is only valid if every byte before it is unchanged. Claude Code keeps its own conversation; if that is gone,
+the run is told again from the transcript.
+
+## Services
+
+**Claude API** (`provider/anthropic.rs`): one endpoint, streamed. The same client speaks to servers that offer this interface
+for other models, such as Ollama. That way is better than the chat interface there, because pictures can be part of a tool
+result.
+
+**Interface of OpenAI** (`provider/openai.rs`): requests use what every dialect knows, answers are read generously. `probe` finds
+out with two tiny requests whether a model calls tools and sees pictures. OpenAI's newest models offer tools only through
+another interface (Responses), which is not supported yet.
+
+**Claude Code** (`provider/claude_code`): the installation of the user, unmodified, as a subprocess. It reports to the app through
+the bridge below. Before anything is sent, its list of tools is compared with ours.
+
+| Switch | Why |
+|---|---|
+| `--tools ""`, `--strict-mcp-config`, `--disable-slash-commands`, `--no-chrome` | no shell, no files, no web, no foreign servers, no skills |
+| `--setting-sources ""` | no settings of the user; `user` if the sign-in is defined there (key helper, cloud service), so that no way to sign in is closed |
+| `disableAllHooks`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS`, `…_AUTO_MEMORY`, `…_ARTIFACT`, `ENABLE_CLAUDEAI_MCP_SERVERS` | nothing of the user's own setup acts or is read |
+| `switchModelsOnFlag: false`, `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK`, `…_MODEL_ACCESS_FALLBACK` | no other model after a refusal |
+| `MCP_TOOL_TIMEOUT`, `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | a paused run waits as long as it takes |
+| instructions, tools and settings in files | other users can read a command line, and Windows limits its length |
+| an empty folder with a neutral name | Claude Code tells the model where it works |
+
+`--bare` would do much of this at once but shuts out subscriptions.
+
+## Tools for others: the bridge
+
+```
+Claude Code, Claude Desktop, …  ⇄  ailsa-desk-core mcp  ⇄  the running app
+          MCP over stdio                 lines of JSON over a local socket
+```
+
+The bridge speaks both generations of the Model Context Protocol (2026-07-28, and `initialize` up to 2025-11-25). It stays when
+the app is closed and announces the tools when the app comes back. The socket belongs to the user alone (mode 0600 in a folder
+with 0700; on Windows a pipe for its owner). Runs of the app have a pass that is valid for the run; everyone else is a visitor
+whom the user has to admit (`Reception`).
+
+    claude mcp add --transport stdio --scope user ailsa-desk -- /path/to/ailsa-desk-core mcp --data DIR
+
+## Another service
+
+Implement `Provider` and `Session`. Translate only: give texts, use and tool calls to the `Link`, ask `before_request` before
+each request, wait for `stopped` beside everything else, and give each failure its `StopCause`. Then run the cases in
+`crates/desk-ai-check/tests/network.rs` with it.
+
+## Tests
+
+- `network.rs`, `conductor.rs`: against a scripted service, every ending, streams cut at every place.
+- `claude_code.rs`: against `fake-claude`, on all systems.
+- `claude_code_itself.rs`: the installed Claude Code against the scripted service, with decoys, without an account. Skipped where
+  it is not installed. Worth running daily, because Claude Code changes daily.
+- `mcp.rs`: the bridge as a program. `tools/check-mcp.py` compares its messages with the official schemas.
+- `examples/live.rs`: a small task for a real service.

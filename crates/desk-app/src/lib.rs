@@ -12,3 +12,4 @@ pub mod solvents;
 pub mod spectra;
 pub mod spectra_rpc;
 pub mod wire;
+pub mod workspace;

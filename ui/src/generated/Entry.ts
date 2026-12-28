@@ -24,4 +24,8 @@ why: string | null,
 /**
  * What happened, for people.
  */
-text: Text, changes: Array<Change>, };
+text: Text, changes: Array<Change>, 
+/**
+ * An AI changed what a person had decided; the person was asked and agreed.
+ */
+agreed?: boolean, };

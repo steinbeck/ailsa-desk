@@ -1,0 +1,47 @@
+# Working on the interface
+
+React, TypeScript and Vite in `ui/`. The page talks to the core only through `src/core/`; it knows nothing about files,
+engines or Python.
+
+## Where things are
+
+| Folder | Content |
+|---|---|
+| `src/core/` | transport to the core, requests, copy of the project state, selection, actions, notices |
+| `src/generated/` | types and list of commands written by `cargo run -p desk-app --bin generate-types -- ui/src/generated`; never edited |
+| `src/panels/` | what is always there: atoms, what remains, record, next question, start screen |
+| `src/stage/` | what changes in the middle: spectra, correlations, comparison, report |
+| `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React |
+| `src/molecule/` | drawing of structures |
+| `src/parts/` | small controls on top of React Aria, icons |
+| `src/i18n/texts.ts` | every visible text in English and German |
+| `dev/` | for development and tests only |
+
+## Rules
+
+- **Everything that changes a project is a command** (`run("atoms.set", …)`), wrapped in `attempt()` so that a refusal is shown.
+  The interface never keeps a second truth: state that belongs to the case comes from the core's events.
+- **One selection.** Whatever shows an atom, a peak or a correlation uses `useLit()` and `useHoverLit()` and reports clicks
+  with `pick()`, pointers with `hover()`.
+- **The kind of line tells certainty** (solid, dashed, dotted, struck through, hollow). Colour only repeats it.
+- **Look.** Only the variables of `src/theme.css`; no further colours, no shadows except on what floats, no cards around
+  everything. System fonts, sentence case, no capitals for labels. Blue is measured, sand needs attention, magenta is what
+  somebody chose or entered.
+- **Words.** Terms of the chemist (correlation, shift, signal), never of the program. Say what happens on a button. An empty
+  view says what to do. An error says what is wrong and what helps. German addresses the user with "Du".
+- **Keyboard and screen readers.** Every action by keyboard, focus visible, targets at least 24 × 24 px, everything draggable also
+  typable, live regions for results. Controls come from `react-aria-components`.
+- **1280 × 800** has to be enough.
+- Numbers use a decimal point in both languages, as in the literature; shifts of 1H and 13C with two digits.
+
+## Trying it out
+
+```bash
+cargo build -p desk-app --bin ailsa-desk-core
+node ui/dev/bridge.mjs target/debug/ailsa-desk-core   # core behind a WebSocket on this computer, for a browser
+npm --prefix ui run dev                               # http://127.0.0.1:5199
+node ui/dev/solve.mjs /tmp                            # solves the example with clicks, one picture per step
+```
+
+`AILSA_DESK_LSD`, `AILSA_DESK_CHEM_RUNTIME` and `AILSA_DESK_EXAMPLE` say where engine, chemistry runtime and example are. Look at
+the pictures after every change, in light and dark, English and German. `npm run check` has to be clean.

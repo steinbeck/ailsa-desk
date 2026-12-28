@@ -3,6 +3,14 @@ import { spectraTexts } from "./texts.spectra";
 
 export const texts = define({
   ...spectraTexts,
+  "save.as": { en: "Save as…", de: "Sichern als…" },
+  "save.unnamed": {
+    en: "Not named yet. Every step is kept, even if the app ends.",
+    de: "Noch ohne Namen. Jeder Schritt bleibt erhalten, auch wenn die App endet.",
+  },
+  "save.done": { en: "Saved", de: "Gesichert" },
+  "save.pending": { en: "Saving…", de: "Wird gesichert…" },
+  "save.failed": { en: "Not saved", de: "Nicht gesichert" },
   "start.title": { en: "Which structure fits your spectra?", de: "Welche Struktur passt zu Deinen Spektren?" },
   "start.lead": {
     en: "Drop the folder from the spectrometer here. Nothing leaves this computer.",

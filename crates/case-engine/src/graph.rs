@@ -75,8 +75,7 @@ impl Structure {
         Distances { n, table }
     }
 
-    /// Sizes of the rings through each bond that cannot be cut short, up to `most` atoms: for every bond the smallest
-    /// ring it lies in.
+    /// Is there a closed path of `size` atoms? Chords do not matter: naphthalene has one of 10.
     pub fn has_ring_of(&self, size: u8) -> bool {
         // A ring of this size exists if some path of `size` atoms closes; chords do not matter (LSD's filters agree).
         let near = self.neighbours();
