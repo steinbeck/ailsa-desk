@@ -2,5 +2,6 @@
 
 pub mod app;
 pub mod chem;
+pub mod rpc;
 pub mod search;
 pub mod wire;
