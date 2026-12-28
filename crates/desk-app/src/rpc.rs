@@ -39,8 +39,8 @@ pub struct Snapshot {
     pub step: u64,
     pub undo: Option<Text>,
     pub redo: Option<Text>,
-    /// Set if the file is damaged and can only be read.
-    pub damage: Option<String>,
+    /// Set if the project was put together from a damaged file and has no name of its own yet: what could be saved.
+    pub damage: Option<Text>,
     pub live: Option<Live>,
 }
 
@@ -223,7 +223,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
                     step: desk.journal().last_step(),
                     undo: desk.journal().next_undo().map(|e| e.text.clone()),
                     redo: desk.journal().next_redo().map(|e| e.text.clone()),
-                    damage: desk.damage().map(str::to_owned),
+                    damage: app.mended(),
                     live,
                 })
             })?;

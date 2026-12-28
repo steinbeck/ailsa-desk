@@ -157,9 +157,10 @@ function Workplace() {
         </Safe>
       </aside>
       {damage ? (
-        <p className="notice alarm" role="alert">
-          {t("damaged.text")}
-        </p>
+        <div className="notice alarm" role="alert">
+          <p>{said(damage)}</p>
+          <Button onPress={() => void saveAs()}>{t("save.as")}</Button>
+        </div>
       ) : null}
     </div>
   );

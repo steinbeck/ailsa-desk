@@ -4,7 +4,8 @@ A project is one file with the ending `.ailsadesk`. It holds everything: the ori
 what the engine was given and what it answered. It opens on another computer without the folder the data came from, and with
 any SQLite tool without this app.
 
-Format version **1**. Until version 1.0 of the app the format may change; the app then reads older files.
+Format version **2**. Until version 1.0 of the app the format may change; the app reads older files, see
+[Versions](#versions-of-the-format).
 
 ## Container
 
@@ -17,22 +18,27 @@ An [SQLite 3](https://www.sqlite.org/fileformat2.html) database.
 
 An app that finds a higher `user_version` than it knows refuses the file and says why.
 
+The schema is not trusted: triggers and views in a project are never carried out.
+
 ## Tables
 
 ```sql
 CREATE TABLE meta      (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
-CREATE TABLE journal   (step INTEGER PRIMARY KEY, at TEXT NOT NULL, command TEXT NOT NULL, entry TEXT NOT NULL);
+CREATE TABLE journal   (step INTEGER PRIMARY KEY, at TEXT NOT NULL, command TEXT NOT NULL, entry TEXT NOT NULL,
+                        sha256 TEXT NOT NULL);
 CREATE TABLE files     (sha256 TEXT PRIMARY KEY, bytes INTEGER NOT NULL, zstd BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE artefacts (owner TEXT NOT NULL, name TEXT NOT NULL, media TEXT NOT NULL, zstd BLOB NOT NULL,
                         PRIMARY KEY (owner, name)) WITHOUT ROWID;
+CREATE TABLE transcript (run TEXT NOT NULL, line INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (run, line)) WITHOUT ROWID;
 ```
 
 | Table | Content |
 |---|---|
-| `meta` | `app`: name and version of the program that created the file |
-| `journal` | one row per committed step, numbered from 1 without gaps; `entry` is JSON |
+| `meta` | `app`: name and version of the program that created the file; `upgraded from format 1`: the one that upgraded it |
+| `journal` | one row per committed step, numbered from 1 without gaps; `entry` is JSON, `sha256` the SHA-256 of its UTF-8 bytes |
 | `files` | the imported files, unchanged, compressed with Zstandard, under their SHA-256; equal content is kept once |
 | `artefacts` | what belongs to an entity but not into the journal, compressed with Zstandard |
+| `transcript` | what was said in AI runs, one JSON object per line, see [ai.md](dev/ai.md) |
 
 ### Artefacts
 
@@ -66,7 +72,7 @@ project on. Undo is an entry of its own that applies the changes of an earlier o
 | `at` | RFC 3339, UTC |
 | `actor` | `who` is `human`, `ai` (with `run` and `model`) or `app` |
 | `kind` | `do`, or `undo`, `redo` or `withdraw` with the step they refer to in `of` |
-| `command` | the command as given, see [commands.md](dev/commands.md) |
+| `command` | the command as given, see [commands.md](dev/commands.md); older projects may contain commands that no longer exist |
 | `text` | what happened, for people |
 | `changes` | entities before and after; `before` is null if the entity was created, `after` if it was removed |
 
@@ -132,4 +138,35 @@ The app works on a copy in its own folder, where each step is on disk before the
 a whole, to a temporary name first, when things have been quiet for a moment and at the end. So the file may lie in a synchronised
 or network folder. If somebody else changed it in the meantime, both versions are kept.
 
-If a file is damaged, the app reads the journal up to the damage, says what is missing and opens the rest for reading.
+## Versions of the format
+
+| Version | App | Difference |
+|---|---|---|
+| 1 | before the first release | no `sha256` in `journal`; `transcript` may be missing |
+| 2 | 0.1 | |
+
+**Older files.** The app opens its own copy and upgrades that. Your file stays as it is until there is something new to save; before it is
+replaced, it is copied beside itself as `Name (format 1).ailsadesk`. If this copy cannot be made, your file is not replaced.
+
+**What a step did counts, not what its command was called.** The state follows from `changes` alone. A command that is not known, or has
+other arguments now, is shown in the record with its text and cannot be undone; everything else works. Fields that are not known are
+ignored, and a field added later has a default for older files.
+
+**For developers.** `crates/desk-core/tests/data` holds a project for each version, written by the app of that time. Every later version has
+to read all of them with everything in them. A change that older apps cannot read raises `FORMAT` in
+`crates/desk-core/src/store.rs`, gets a step in `UPGRADES`, and a new sample.
+
+## Damaged files
+
+A step whose checksum does not match, a gap in the numbers, a file cut short or a page of the database that cannot be read are noticed
+when the project is opened. The app then does not open the file itself but looks through its pages one by one, also without the help of
+SQLite, and puts a new project together:
+
+- Every step, imported file, artefact and line of a transcript that can be read and matches its checksum is taken over.
+- A lost step is replaced by a note of the app. The changes of later steps say what the entities were before; what they show of the lost
+  step is restored. The numbers of the other steps stay.
+- Entities that stand on something lost, such as a correlation to an atom that is gone, are taken out.
+- In a file of format 1, which has no checksums, a step that contradicts the ones before is kept and named, so that it can be checked.
+
+The window and the last step of the record say what was lost. Steps lost at the end of the file leave no trace, so nobody can count them.
+The damaged file is never changed or replaced; the new project gets a name of its own.

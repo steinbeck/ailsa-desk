@@ -185,7 +185,7 @@ fn decided_by_person<'a>(journal: &'a Journal, void: &HashSet<u64>, change: &Cha
                 }
             };
             let routine = entry.kind == EntryKind::Do
-                && (is_routine(&entry.command)
+                && (entry.command.known().is_some_and(is_routine)
                     || (earlier.before.is_none() && earlier.after.as_ref().is_some_and(|a| worked_out(a))));
             if !own && !routine {
                 return Some(entry);

@@ -559,11 +559,11 @@ fn tried(app: &App) -> Option<Check> {
             let mut switched = BTreeSet::new();
             let mut runs = 0u32;
             for entry in desk.journal().entries() {
-                match &entry.command {
-                    desk_core::command::Command::LinksSet { links, status: Some(_), .. } => {
+                match entry.command.known() {
+                    Some(desk_core::command::Command::LinksSet { links, status: Some(_), .. }) => {
                         switched.extend(links.clone())
                     }
-                    desk_core::command::Command::SearchStart { .. } => runs += 1,
+                    Some(desk_core::command::Command::SearchStart { .. }) => runs += 1,
                     _ => {}
                 }
             }

@@ -37,10 +37,6 @@ const main = define({
     de: "Alles bis zum letzten Schritt ist gespeichert. Starte die App neu, um weiterzuarbeiten.",
   },
   "lost.restart": { en: "Restart", de: "Neu starten" },
-  "damaged.text": {
-    en: "This project file is damaged. What could be read is shown; to continue working, save a copy.",
-    de: "Diese Projektdatei ist beschädigt. Zu sehen ist, was lesbar war; zum Weiterarbeiten bitte eine Kopie sichern.",
-  },
 
   "sample.formula": { en: "Molecular formula", de: "Summenformel" },
   "sample.formulaHint": { en: "e.g. C14H18O2", de: "z. B. C14H18O2" },
