@@ -60,11 +60,7 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
   if (mac)
     await step("the menu names everything once, together with what the system adds", async () => {
       // The app has just built its menu anew, because the marks in it changed; in that moment nobody can read it.
-      let shown = null;
-      await until("a menu that can be read", async () => {
-        shown = await desk("entries", child.pid, "View").catch(() => null);
-        return shown !== null;
-      });
+      const shown = await until("a menu that can be read", () => desk("entries", child.pid, "View"));
       const names = shown
         .split("\n")
         .map(name => name.trim())
