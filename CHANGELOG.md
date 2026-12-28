@@ -15,6 +15,7 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Open data**: Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML, in one and two dimensions, from folders, ZIP archives
   or single files. The kind of experiment is recognised and can be corrected. Files of other programs are named, with the way to
   export the data.
+- **Other spectra**: mass (mzML), infrared and UV/Vis (JCAMP-DX) beside the NMR spectra; molecular formulas from an exact mass.
 - **Process and measure**: window, zero filling, transform, phase, baseline, referencing; signals, integrals, multiplets, cross-peaks;
   several spectra in one picture. The original data are never changed.
 - **Elucidate by hand**: atoms and correlations proposed from the spectra, open alternatives, correlations used, held back or rejected
@@ -23,6 +24,9 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Judge**: ranking by predicted 13C shifts with the deviation of each atom, comparison side by side, what follows if a correlation is
   read differently, which entries contradict each other, a list of what a result rests on.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
+- **AI**: a model of your choice works on the case with the same commands as you, through Claude Code, the Claude API, a service with the
+  interface of OpenAI or a model on your own computer. Every step can be watched, stopped and corrected; names, titles and paths of
+  your data are not sent.
 - **Record**: every step with its reason, undo and redo without limit, one project file with everything in it, recovery after a crash.
 - English and German, light and dark, operation by keyboard.
 

@@ -57,6 +57,7 @@ export function IntegralsPanel({ spectrum }: { spectrum: Spectrum }) {
           </span>
         </div>
       </div>
+      {chosen ? null : <NewRange spectrum={spectrum.id} />}
       {ranges.length === 0 ? (
         <p className="soft workbench-body">{t("integrals.none")}</p>
       ) : (
@@ -92,6 +93,48 @@ export function IntegralsPanel({ spectrum }: { spectrum: Spectrum }) {
 }
 
 const number = (text: string) => Number(text.trim().replace(",", ".").replace("−", "-"));
+
+/** The same as dragging over a signal, for the keyboard. */
+function NewRange({ spectrum }: { spectrum: string }) {
+  const t = useT();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const ready = [from, to].every(v => v.trim() !== "" && Number.isFinite(number(v))) && number(from) !== number(to);
+  return (
+    <form
+      className="row range-form new-entry"
+      onSubmit={async e => {
+        e.preventDefault();
+        if (!ready) return;
+        const done = await attempt(run("ranges.add", { spectrum, from: number(from), to: number(to) }));
+        if (!done) return;
+        setFrom("");
+        setTo("");
+      }}
+    >
+      <input
+        className="field"
+        inputMode="decimal"
+        value={from}
+        onChange={e => setFrom(e.target.value)}
+        placeholder={t("integrals.from")}
+        aria-label={t("integrals.from")}
+      />
+      <span>–</span>
+      <input
+        className="field"
+        inputMode="decimal"
+        value={to}
+        onChange={e => setTo(e.target.value)}
+        placeholder={t("integrals.to")}
+        aria-label={t("integrals.to")}
+      />
+      <Button small type="submit" isDisabled={!ready}>
+        {t("integrals.add")}
+      </Button>
+    </form>
+  );
+}
 
 function RangeForm({ range }: { range: Range }) {
   const t = useT();

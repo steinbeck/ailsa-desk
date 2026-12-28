@@ -1,6 +1,7 @@
 /** Every visible text. Larger areas have a file of their own; a key belongs to exactly one of them. */
 import { define } from "./define";
 import { aiTexts } from "./texts.ai";
+import { accessTexts } from "./texts.ai-settings";
 import { around } from "./texts.around";
 import { conditionTexts } from "./texts.conditions";
 import { doubtTexts } from "./texts.doubts";
@@ -265,6 +266,7 @@ const main = define({
 
 export const texts = {
   ...main,
+  ...accessTexts,
   ...doubtTexts,
   ...aiTexts,
   ...spectraTexts,

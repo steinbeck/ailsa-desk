@@ -86,7 +86,7 @@ jobs:
           sudo mkdir /mnt/small
           sudo mount -t tmpfs -o size=24m,mode=1777 tmpfs /mnt/small
           echo "AILSA_DESK_SMALL_DISK=/mnt/small" >> "$GITHUB_ENV"
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
         env:
           AILSA_DESK_KNOWN_OUT: ${{ github.workspace }}/solutions.txt
       # Every solution for the known structures against every condition, by RDKit instead of our own code.
@@ -233,6 +233,8 @@ jobs:
           persist-credentials: false
       - name: Links between the pages, methods of the protocol
         run: python3 tools/docs.py
+      - name: Rules of the prepared maintenance
+        run: python3 -m unittest discover -s tools/maintenance
 
   secrets:
     name: No secrets

@@ -1,0 +1,109 @@
+<main id="content" class="home">
+  <section class="opening">
+    <h1>Find every structure that fits your NMR data, and see what speaks against each of them</h1>
+    <div class="opening-text">
+      <p>
+        Ailsa-Desk is a free desktop app for structure elucidation on macOS, Windows and Linux. It reads the folder from your spectrometer,
+        searches with <a href="https://nuzillard.github.io/LSD/">LSD</a> by Jean-Marc Nuzillard, and works without an account and without a
+        network.
+      </p>
+      <p class="actions"><a class="button primary" href="install/">Install</a> <a class="button" href="help/">Getting started</a></p>
+      <p class="state"><strong>Prototype.</strong> The first preview is in preparation. Until then the app has to be
+        <a href="develop/contributing/">built from source</a>.</p>
+    </div>
+  </section>
+
+  <figure class="chart">
+    {{chart}}
+    <figcaption>
+      <p>
+        Part of an HMBC as the app draws it, ¹³C against ¹H in ppm. What was measured is blue, what somebody decided lies on top in magenta. The
+        kind of line says how certain it is.
+      </p>
+      <ul class="signs">
+        <li><svg viewBox="0 0 26 18" aria-hidden="true"><rect x="4" y="3" width="18" height="12" rx="6"/></svg><strong>solid</strong> used</li>
+        <li><svg viewBox="0 0 26 18" aria-hidden="true"><rect x="4" y="3" width="18" height="12" rx="6" stroke-dasharray="4 2.6"/></svg><strong>dashed</strong> seen, but held back</li>
+        <li class="rejected"><svg viewBox="0 0 26 18" aria-hidden="true"><rect x="4" y="3" width="18" height="12" rx="6"/><path d="M5 16 21 2"/></svg><strong>struck through</strong> rejected</li>
+      </ul>
+    </figcaption>
+  </figure>
+
+  <section class="step">
+    <div>
+      <h2>Open the folder</h2>
+      <p>
+        Bruker, JCAMP-DX, Varian, JEOL, NMRPipe and nmrML, as folder, archive or single file, raw or processed. The app proposes atoms and
+        correlations. What the spectra leave open stays open, and the search goes through all possibilities.
+      </p>
+      <p><a href="file-formats/">Which files can be read</a></p>
+    </div>
+    <!-- picture: spectra | The window with an HMBC spectrum and circled cross-peaks, the list of atoms on the left, six remaining structures on the right. -->
+  </section>
+
+  <section class="step">
+    <div>
+      <h2>Decide which correlations count</h2>
+      <p>
+        All correlations in one table, carbons against protons. Use one, hold it back or reject it, and give the reason. After each change the
+        structures that are left are counted again.
+      </p>
+    </div>
+    <!-- picture: correlations | Table of all correlations with carbons as rows and protons as columns; filled, dashed and struck through circles. -->
+  </section>
+
+  <section class="step">
+    <div>
+      <h2>Ask what would follow if you were wrong</h2>
+      <p>
+        One long-range coupling taken for an ordinary one can exclude the right structure for good, and the rest then looks convincing. So
+        the app works out for each doubtful correlation how many structures each reading would leave.
+      </p>
+    </div>
+    <!-- picture: doubts | Table of doubtful correlations with the number of structures left for each way to read them. -->
+  </section>
+
+  <section class="step">
+    <div>
+      <h2>Compare what is left</h2>
+      <p>
+        Predicted ¹³C shifts put the candidates in order, with the deviation of every atom. You get deviations in ppm and a list of what
+        speaks against the result. You do not get a percentage for certainty: it would assume that the right structure is among the
+        candidates.
+      </p>
+    </div>
+    <!-- picture: compare | Two candidates side by side with observed and predicted shifts and deviations for each carbon. -->
+  </section>
+
+  <section class="plain">
+    <div>
+      <h2>What it does not do</h2>
+      <ul>
+        <li>It proposes a constitution. Stereochemistry is not determined.</li>
+        <li>It recognises non-uniformly sampled 2D data, but does not reconstruct them.</li>
+        <li>It does not run on Macs with an Intel processor or on Windows on ARM.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>In preparation</h2>
+      <ul>
+        <li>An AI model of your choice works on the case with the same commands as you. You can watch, stop and correct it.</li>
+        <li>Report, supporting information and export of structures.</li>
+        <li>Packages for all three systems.</li>
+      </ul>
+      <p><a href="project/roadmap/">Roadmap</a></p>
+    </div>
+    <div>
+      <h2>The generator: LSD</h2>
+      <p>
+        The search is done by <a href="https://nuzillard.github.io/LSD/">LSD</a>, Logic for Structure Determination, by Jean-Marc Nuzillard,
+        CNRS and University of Reims. Ailsa-Desk contains it unchanged, as a separate program under the GPL. Please cite it when you publish a
+        structure: <a href="https://doi.org/10.1016/S0040-4020(01)80878-4">Tetrahedron 1991, 47, 3655</a>.
+      </p>
+    </div>
+  </section>
+
+  <p class="source">
+    Pictures: the example that comes with the app, measured by Miguel Gilabert, National University of Tucumán,
+    <a href="https://doi.org/10.57992/nmrxiv.p232.s3041">nmrXiv S3041</a>, CC BY 4.0.
+  </p>
+</main>

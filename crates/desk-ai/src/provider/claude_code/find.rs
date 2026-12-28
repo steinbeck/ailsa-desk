@@ -37,16 +37,16 @@ impl Surroundings {
         }
     }
 
-    /// Places to look at, in this order: as set by the user, on the search path, where installers put it. An app started
-    /// from the desktop does not have the search path of the terminal, hence the last group.
+    /// Places to look at: the search path, then where installers put it. An app started from the desktop does not have the
+    /// search path of the terminal. Whoever names a place means that one: another installation may have another account.
     pub fn candidates(&self, chosen: Option<&Path>) -> Vec<PathBuf> {
-        let mut found: Vec<PathBuf> = Vec::new();
         if let Some(chosen) = chosen {
-            found.extend(self.program(chosen));
+            return vec![self.program(chosen)];
         }
+        let mut found: Vec<PathBuf> = Vec::new();
         let names: &[&str] = if self.windows { &["claude.exe", "claude.cmd"] } else { &["claude"] };
         for folder in &self.path {
-            found.extend(names.iter().flat_map(|n| self.program(&folder.join(n))));
+            found.extend(names.iter().map(|n| self.program(&folder.join(n))));
         }
         let mut known: Vec<PathBuf> = Vec::new();
         if let Some(home) = &self.home {
@@ -64,7 +64,7 @@ impl Surroundings {
         } else {
             known.extend(["/opt/homebrew/bin/claude", "/usr/local/bin/claude", "/usr/bin/claude"].map(PathBuf::from));
         }
-        found.extend(known.iter().flat_map(|p| self.program(p)));
+        found.extend(known.iter().map(|p| self.program(p)));
         let mut seen = std::collections::HashSet::new();
         found.retain(|p| seen.insert(p.clone()));
         found
@@ -72,13 +72,13 @@ impl Surroundings {
 
     /// npm on Windows installs a batch file that starts the real program. Batch files treat quotes and empty arguments
     /// in their own way, so the real program is started directly.
-    fn program(&self, path: &Path) -> Option<PathBuf> {
+    fn program(&self, path: &Path) -> PathBuf {
         let text = path.to_string_lossy();
         if self.windows && text.to_ascii_lowercase().ends_with(".cmd") {
             let folder = text.rfind(['\\', '/']).map_or("", |i| &text[..i]);
-            return Some(PathBuf::from(format!(r"{folder}\node_modules\@anthropic-ai\claude-code\bin\claude.exe")));
+            return PathBuf::from(format!(r"{folder}\node_modules\@anthropic-ai\claude-code\bin\claude.exe"));
         }
-        Some(path.to_owned())
+        path.to_owned()
     }
 
     pub fn find(&self, chosen: Option<&Path>) -> Option<PathBuf> {
@@ -263,10 +263,10 @@ mod tests {
     }
 
     #[test]
-    fn the_users_choice_goes_before_the_search_path() {
+    fn the_users_choice_is_the_only_one() {
         let s = Surroundings { home: Some("/home/ada".into()), path: vec!["/p".into()], ..Surroundings::default() };
-        let all = s.candidates(Some(Path::new("/x/claude")));
-        assert_eq!(all[..3], ["/x/claude", "/p/claude", "/home/ada/.local/bin/claude"].map(PathBuf::from));
+        assert_eq!(s.candidates(Some(Path::new("/x/claude"))), ["/x/claude"].map(PathBuf::from));
+        assert_eq!(s.candidates(None)[..2], ["/p/claude", "/home/ada/.local/bin/claude"].map(PathBuf::from));
     }
 
     #[test]

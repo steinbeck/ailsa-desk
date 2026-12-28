@@ -41,10 +41,11 @@ in words from the transcript.
 | | |
 |---|---|
 | `services.rs` | connections as kept in the settings, without keys; from there to a `Provider` |
+| `access.rs` | setting up: check a connection (nothing of a project is sent), try a model, keys. A key goes into the key store of the system together with the address it was entered for; at another address it is not used. No method gives it out |
 | `consent.rs` | what would go where; `ai.start` and `ai.resume` refuse with the code `consent` until the project holds an agreement for this recipient, this address and every kind of data. Checked again in the step that records the run, and after every change: taking the agreement back ends the run |
 | `runs.rs` | one solver at a time. The entity `AiRun` is written by the app when the state changes; use of tokens in between is only in the transcript, from which it is read after a crash |
 | `tools.rs`, `describe.rs`, `strategy.rs` | the tools, their words, the instructions |
-| `methods.rs` | `ai.needs`, `ai.start`, `ai.resume`, `ai.pause`, `ai.go_on`, `ai.take_over`, `ai.hand_back`, `ai.say`, `ai.decide`, `ai.limits`, `ai.stop`, `ai.going`, `ai.transcript`; events `{ event: "ai", run, news }` |
+| `methods.rs` | `ai.check`, `ai.try`, `ai.service.set`, `ai.service.remove`, `ai.key.set`, `ai.key.remove`, `ai.needs`, `ai.start`, `ai.resume`, `ai.pause`, `ai.go_on`, `ai.take_over`, `ai.hand_back`, `ai.say`, `ai.decide`, `ai.limits`, `ai.stop`, `ai.going`, `ai.transcript`; events `{ event: "ai", run, news }` |
 
 The core admits an AI to a project when its run begins (`Guard::saw`) and turns it away when the run ends (`Guard::leave`), so a
 slow tool that outlives its run changes nothing, also not in a project opened meanwhile. Closing a project interrupts its run and

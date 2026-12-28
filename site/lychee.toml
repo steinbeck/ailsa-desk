@@ -1,0 +1,13 @@
+# Checks links to other places on the web. Links inside the site are checked by site/build.py, those between the documents by
+# tools/docs.py.
+max_concurrency = 6
+max_retries = 3
+timeout = 30
+# Publishers and some servers turn machines away; that says nothing about the link.
+accept = ["200..=299", "403", "429"]
+exclude = [
+  "^https://steinbeck\\.github\\.io/",
+  # Asks for a sign-in.
+  "^https://github\\.com/steinbeck/ailsa-desk/(security/advisories|issues)/new",
+  "^http://127\\.0\\.0\\.1",
+]
