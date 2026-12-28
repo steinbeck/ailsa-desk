@@ -334,7 +334,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         }
         "spectrum.data" => {
             let p: crate::spectra_rpc::SpectrumAfter = take(params)?;
-            let (head, bytes) = app.spectrum_data(&p.spectrum, p.after)?;
+            let (head, bytes) = app.spectrum_data_after(p.after, &p.spectrum)?;
             Ok(Reply::Data(head, bytes))
         }
         "picture" => {

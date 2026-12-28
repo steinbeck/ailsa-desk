@@ -161,7 +161,7 @@ fn six_spectra_are_recognised_and_stay_readable_without_the_folder() {
                 s.app.read_version(spectrum, &version.part).unwrap();
             }
         }
-        let (head, bytes) = s.app.spectrum_data(&spectrum.id, None).unwrap();
+        let (head, bytes) = s.app.spectrum_data(&spectrum.id).unwrap();
         assert!(bytes.len() > 1000 && head["noise"].as_f64().unwrap() > 0.0);
     }
     assert_eq!(state.sample().solvent.as_deref(), Some("CDCl3"));

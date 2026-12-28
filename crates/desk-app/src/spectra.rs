@@ -693,7 +693,12 @@ impl App {
     }
 
     /// Axes, noise and numbers of the version shown, see [`Loaded::describe`].
-    pub fn spectrum_data(&self, id: &Id, step: Option<u64>) -> Result<(Value, Vec<u8>), Refusal> {
+    pub fn spectrum_data(&self, id: &Id) -> Result<(Value, Vec<u8>), Refusal> {
+        self.spectrum_data_after(None, id)
+    }
+
+    /// The same after an earlier step.
+    pub fn spectrum_data_after(&self, step: Option<u64>, id: &Id) -> Result<(Value, Vec<u8>), Refusal> {
         let (spectrum, loaded) = self.loaded_after(step, id)?;
         Ok(loaded.describe(&spectrum.id))
     }
