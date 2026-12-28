@@ -1,0 +1,40 @@
+; Ibuprofen with a deliberately incomplete set of correlations, written for the tests of Ailsa-Desk.
+; 13C shifts in CDCl3 as in every textbook table: 181.0 140.8 136.9 129.4 127.3 45.0 44.9 30.1 22.4 18.1
+MULT 1 C 2 0
+MULT 2 C 2 0
+MULT 3 C 2 0
+MULT 4 C 2 1
+MULT 5 C 2 1
+MULT 6 C 2 1
+MULT 7 C 2 1
+MULT 8 C 3 1
+MULT 9 C 3 2
+MULT 10 C 3 1
+MULT 11 C 3 3
+MULT 12 C 3 3
+MULT 13 C 3 3
+MULT 14 O 2 0
+MULT 15 O 3 1
+HSQC 4 4
+HSQC 5 5
+HSQC 6 6
+HSQC 7 7
+HSQC 8 8
+HSQC 9 9
+HSQC 10 10
+HSQC 11 11
+HSQC 12 12
+HSQC 13 13
+COSY 4 6
+COSY 5 7
+COSY 8 13
+HMBC 1 8
+HMBC 1 13
+HMBC 2 9
+HMBC 3 8
+HMBC 3 13
+HMBC 9 11
+HMBC 9 12
+BOND 1 14
+BOND 1 15
+DUPL 1
