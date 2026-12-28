@@ -70,6 +70,12 @@ jobs:
             echo "AILSA_DESK_${name%%:*}=$program" >> "$GITHUB_ENV"
           done
           echo "AILSA_DESK_REQUIRE_ENGINES=1" >> "$GITHUB_ENV"
+      - name: A disk that can be filled up
+        if: runner.os == 'Linux'
+        run: |
+          sudo mkdir /mnt/small
+          sudo mount -t tmpfs -o size=24m,mode=1777 tmpfs /mnt/small
+          echo "AILSA_DESK_SMALL_DISK=/mnt/small" >> "$GITHUB_ENV"
       - run: cargo test --workspace --locked
 
   interface:

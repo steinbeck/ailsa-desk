@@ -243,6 +243,8 @@ fn from_the_offer_to_an_answer() {
         assert!(!answer.noted);
     }
     assert_eq!(search(&d.app, &Actor::Human, &asked(Some("c6h6"))).unwrap_err().code, "invalid");
+    // Without the chemistry service there are no drawings, but the search works.
+    assert_eq!(d.call("lookup.drawings", json!({ "compounds": [900] })).unwrap()[0]["drawing"], Value::Null);
 
     // A new start finds everything, and a damaged list is made again.
     let again = desk(home.path(), &source.offer);

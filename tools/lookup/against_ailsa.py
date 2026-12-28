@@ -8,6 +8,9 @@ Needs an environment in which AILSA can be imported (https://github.com/steinbec
   against_ailsa.py queries  <database> <file> [n]   queries drawn from a database, with noise, gaps and impurities;
                                                   every n-th one without a formula
   against_ailsa.py expect   <database> <queries> <file>    what AILSA answers
+  against_ailsa.py command  <database> <queries> <file> <formulas> <13C experiment (Bruker)>...
+                                                  the same from the command `ailsa dereplicate c13` itself, with the peaks
+                                                  it picks; formulas separated by commas, each tried with each spectrum
   against_ailsa.py compare  <expected> <answers>  answers: output of `cargo run -p lookup --example search`
 """
 
@@ -16,6 +19,7 @@ from __future__ import annotations
 import json
 import random
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -213,6 +217,40 @@ def expect(database: str, queries_file: str, file: str) -> None:
     print(f"{len(out)} answers, {sum(len(a['hits']) for a in out)} compounds")
 
 
+def command(database: str, queries_file: str, file: str, formulas: str, *spectra: str) -> None:
+    from ailsa.processing import AdaptivePeakPicker
+    from ailsa.readers import BrukerReader
+
+    asked, out = [], []
+    for spectrum in spectra:
+        peaks = AdaptivePeakPicker.pick_peaks(BrukerReader.read_1d(spectrum), threshold=0.05).peaks
+        signals = [{"shift": float(p.position), "hydrogens": None} for p in peaks]
+        for formula in formulas.split(","):
+            run = subprocess.run(
+                ["ailsa", "dereplicate", "c13", spectrum, formula, "-d", database, "-n", str(MOST), "--format", "json"],
+                capture_output=True, text=True, check=True, encoding="utf-8",
+            )
+            told = json.loads(run.stdout)
+            assert told["observed_peaks"] == len(signals)
+            asked.append({"signals": signals, "formula": formula, "tolerance": None})
+            without = told["candidates_without_shifts"]
+            hits = [
+                {
+                    "name": m["name"],
+                    "score": m["score"],
+                    "group": m["tie_group"],
+                    "matched": m["matched_peaks"],
+                    "unmatched": m["unmatched_observed"],
+                    "missing": sorted(m["unmatched_reference"], reverse=True),
+                }
+                for m in told["top_matches"]
+            ]
+            out.append({"compared": told["candidates_found"] - without, "without_shifts": without, "hits": hits})
+            print(f"{Path(spectrum).parent.name}, {formula}: {len(signals)} peaks, {told['candidates_found']} compounds")
+    Path(queries_file).write_text(json.dumps(asked), encoding="utf-8")
+    Path(file).write_text(json.dumps(out), encoding="utf-8")
+
+
 def compare(expected_file: str, answers_file: str) -> None:
     expected = json.loads(Path(expected_file).read_text(encoding="utf-8"))
     answers = json.loads(Path(answers_file).read_text(encoding="utf-8"))
@@ -220,7 +258,9 @@ def compare(expected_file: str, answers_file: str) -> None:
     bad = hits = 0
     for n, (e, a) in enumerate(zip(expected, answers, strict=True)):
         problems = [k for k in ("compared", "without_shifts") if e[k] != a[k]]
-        if [h["id"] for h in e["hits"]] != [h["id"] for h in a["hits"]]:
+        # The command of AILSA tells names, not rows, and how many lines were matched, not which.
+        key = "id" if all("id" in h for h in e["hits"]) else "name"
+        if [h[key] for h in e["hits"]] != [h[key] for h in a["hits"]]:
             problems.append("order")
         for x, y in zip(e["hits"], a["hits"], strict=False):
             hits += 1
@@ -228,13 +268,17 @@ def compare(expected_file: str, answers_file: str) -> None:
             pairs = [[line["signal"]["shift"], line["reference"]["shift"]] for line in lines if line["reference"]]
             free = [line["signal"]["shift"] for line in lines if not line["reference"]]
             if abs(x["score"] - y["score"]) > 1e-12 or x["group"] != y["group"]:
-                problems.append(f"score of {x['id']}")
+                problems.append(f"score of {x[key]}")
             missing = [r["shift"] for r in y["missing"]]
             if len(x["missing"]) != len(missing):
                 # Without a formula AILSA was given equal shifts once; the app also returns the others.
                 missing = [s for s in dict.fromkeys(missing) if s in x["missing"]]
-            if x["pairs"] != pairs or x["unmatched"] != free or x["missing"] != missing:
-                problems.append(f"lines of {x['id']}")
+            # The last digit of a long number may change on its way through JSON.
+            free, unmatched = ([round(f, 9) for f in shifts] for shifts in (free, x["unmatched"]))
+            if x.get("pairs", pairs) != pairs or x.get("matched", len(pairs)) != len(pairs):
+                problems.append(f"pairs of {x[key]}")
+            if unmatched != free or x["missing"] != missing:
+                problems.append(f"lines of {x[key]}")
         if problems:
             bad += 1
             print(f"query {n}: {', '.join(problems)[:300]}")
@@ -243,7 +287,7 @@ def compare(expected_file: str, answers_file: str) -> None:
 
 
 if __name__ == "__main__":
-    commands = {"extract": extract, "build": build, "queries": queries, "expect": expect, "compare": compare}
+    commands = {"extract": extract, "build": build, "queries": queries, "expect": expect, "command": command, "compare": compare}
     if len(sys.argv) < 4 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](*sys.argv[2:])

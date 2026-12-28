@@ -136,7 +136,7 @@
   pointer-events: none;
 }
 .lookup-thumb .structure {
-  max-height: 64px;
+  height: 64px;
 }
 .lookup-text {
   display: flex;

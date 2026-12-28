@@ -276,9 +276,14 @@ function Pair({ row, lit, onAtom }: { row: Row; lit: boolean; onAtom: (atom: num
           <span className="small">{t("lookup.noShift", { n: ppm(tolerance ?? 0, 1) })}</span>
         )}
       </td>
-      <td>{deviation === null ? null : `${deviation < 0 ? "−" : "+"}${ppm(Math.abs(deviation))}`}</td>
+      <td>{deviation === null ? null : difference(deviation)}</td>
     </tr>
   );
+}
+
+function difference(deviation: number): string {
+  const size = ppm(Math.abs(deviation));
+  return Number(size) === 0 ? size : `${deviation < 0 ? "−" : "+"}${size}`;
 }
 
 /** Both lists as sticks on one axis: whether two spectra agree is seen faster than read. */
