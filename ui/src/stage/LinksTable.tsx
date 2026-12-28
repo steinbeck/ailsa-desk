@@ -100,6 +100,11 @@ export function LinksTable() {
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const link = cells.get(`${rows[r]?.id} ${columns[c]?.id}`)?.hmbc;
+    if ((e.key === "Enter" || e.key === " ") && link) {
+      e.preventDefault();
+      pick(link.id);
+      return;
+    }
     const status: Record<string, LinkStatus> = { u: "used", h: "held", x: "rejected" };
     const wanted = status[e.key.toLowerCase()];
     if (wanted && link) {
@@ -225,6 +230,7 @@ function GridCell({
   if (cell?.cosy) parts.push(`COSY ${describeLink(cell.cosy)}`);
   const name = `${row.shift === null ? row.label : ppm(row.shift)} / ${column.proton_shifts.map(s => ppm(s)).join(", ") || column.label}: ${parts.join("; ") || "–"}`;
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the table handles the keys for all its cells
     <td
       role="gridcell"
       className="grid-cell"
