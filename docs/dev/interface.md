@@ -46,6 +46,8 @@ engines or Python.
   typable, live regions for results. Controls come from `react-aria-components`.
 - **1280 × 800** has to be enough.
 - Numbers use a decimal point in both languages, as in the literature; shifts of 1H and 13C with two digits.
+- Words that go with a number stand right behind it in both forms: `{n} ⟨structure fits|structures fit⟩`. The core does the same in
+  `text!("{} ⟨peak|peaks⟩", …)`. Where the whole sentence changes, an entry has a form of its own, `one`.
 
 ## Texts
 
