@@ -1,12 +1,33 @@
 //! Starting and stopping the programs behind the engines.
 
+use leash::Leash;
 use std::ffi::OsStr;
 use std::io::Read;
+use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
+/// A running program. It ends at the latest with us, see the crate `leash`.
+pub(crate) struct Started {
+    child: Child,
+    _leash: Leash,
+}
+
+impl Deref for Started {
+    type Target = Child;
+    fn deref(&self) -> &Child {
+        &self.child
+    }
+}
+
+impl DerefMut for Started {
+    fn deref_mut(&mut self) -> &mut Child {
+        &mut self.child
+    }
+}
+
 /// Starts a program in a folder, without a window, with its output to be read by the caller.
-pub(crate) fn start(program: &Path, arguments: &[impl AsRef<OsStr>], folder: &Path) -> std::io::Result<Child> {
+pub(crate) fn start(program: &Path, arguments: &[impl AsRef<OsStr>], folder: &Path) -> std::io::Result<Started> {
     let mut command = Command::new(absolute(program));
     command.args(arguments).current_dir(folder).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
@@ -15,7 +36,9 @@ pub(crate) fn start(program: &Path, arguments: &[impl AsRef<OsStr>], folder: &Pa
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    command.spawn()
+    let child = command.spawn()?;
+    let leash = Leash::on(child.id());
+    Ok(Started { child, _leash: leash })
 }
 
 fn absolute(program: &Path) -> PathBuf {
