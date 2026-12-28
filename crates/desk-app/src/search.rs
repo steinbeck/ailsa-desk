@@ -1,6 +1,7 @@
 //! Searches: the explicit ones, kept in the project, and the one that follows every change.
 
 use crate::app::{App, Event, JobState, lock};
+use crate::settings::LiveLimits;
 use case_engine::check::Violation;
 use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search};
 use desk_core::command::Command;
@@ -28,7 +29,7 @@ pub struct StoredCandidates {
 
 pub const CANDIDATES: &str = "candidates.json";
 
-fn outcome(o: Outcome) -> SearchOutcome {
+pub(crate) fn outcome(o: Outcome) -> SearchOutcome {
     match o {
         Outcome::NoSolution => SearchOutcome::NoSolution,
         Outcome::Solutions => SearchOutcome::Solutions,
@@ -52,11 +53,12 @@ fn reason(v: &Violation) -> String {
             id.clone()
         }
         Violation::TooManyLong => "long_range".into(),
+        Violation::Atoms => "atoms".into(),
         Violation::Ring { size } => format!("ring:{size}"),
     }
 }
 
-fn parallel() -> usize {
+pub(crate) fn parallel() -> usize {
     std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(2).clamp(1, 6))
 }
 
@@ -80,10 +82,14 @@ fn nothing_to_search() -> Refusal {
 }
 
 /// Starts a search and returns at once; the outcome is recorded when it ends.
-pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Receipt, Refusal> {
+pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Option<u8>) -> Result<Receipt, Refusal> {
     let state = app.state()?;
-    let settings = state.search();
-    let posed = pose(&state);
+    let mut settings = state.search();
+    let mut posed = pose(&state);
+    if let Some(n) = long_range {
+        settings.long_range = n;
+        posed.problem.long_range = n;
+    }
     if posed.atoms.is_empty() {
         return Err(nothing_to_search());
     }
@@ -95,7 +101,7 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Recei
     }
     let receipt = app.change(|desk| {
         let of_step = desk.journal().last_step();
-        desk.record(actor, Command::SearchStart {}, why, |tx| {
+        desk.record(actor, Command::SearchStart { long_range }, why, |tx| {
             let id = tx.new_id(Kind::Run);
             tx.put(EngineRun {
                 id: id.clone(),
@@ -135,7 +141,12 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Recei
                 },
             });
         });
+        let found = !result.candidates.is_empty();
         let recorded = record_result(&app, &run, &posed, result);
+        if recorded.is_ok() && found {
+            // Without the chemistry service there is no order; the candidates are there all the same.
+            let _ = crate::candidates::record(&app, &Actor::App, None, &run);
+        }
         let state = match recorded {
             Ok(()) => JobState::Finished,
             Err(e) => JobState::Failed { text: e.text },
@@ -152,33 +163,27 @@ fn run_engine(
     cancel: &Cancel,
     watch: &(dyn Fn(case_engine::search::Progress) + Sync),
 ) -> SearchResult {
-    let failed = |outcome, message: String| SearchResult {
-        outcome,
-        combinations: Vec::new(),
-        skipped: 0,
-        uncounted: false,
-        candidates: Vec::new(),
-        removed: Vec::new(),
-        seconds: 0.0,
-        message: Some(message),
-    };
-    let Some(lsd) = &app.places.lsd else { return failed(Outcome::NotRun, "LSD is not installed".into()) };
+    let Some(lsd) = &app.places.lsd else { return SearchResult::without_run(Outcome::NotRun, "LSD is not installed") };
     match Scratch::new(app) {
         Ok(scratch) => search(&posed.problem, lsd, &scratch.0, limits, cancel, watch),
-        Err(e) => failed(Outcome::Failed, format!("no room for the files of the engine: {e}")),
+        Err(e) => SearchResult::without_run(Outcome::Failed, format!("no room for the files of the engine: {e}")),
     }
 }
 
 /// A folder that disappears with the value.
-struct Scratch(std::path::PathBuf);
+pub(crate) struct Scratch(std::path::PathBuf);
 
 impl Scratch {
-    fn new(app: &App) -> std::io::Result<Self> {
+    pub(crate) fn new(app: &App) -> std::io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let name = format!("search-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = app.places.scratch.join(name);
         std::fs::create_dir_all(&folder)?;
         Ok(Self(folder))
+    }
+
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.0
     }
 }
 
@@ -308,8 +313,10 @@ pub struct Live {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "is", rename_all = "snake_case")]
 pub enum LiveState {
-    /// No atoms yet, or switched off.
+    /// No atoms yet.
     Idle,
+    /// Switched off in the settings; nothing is known about the problem as it is now.
+    Off,
     Searching,
     Done {
         outcome: SearchOutcome,
@@ -320,31 +327,46 @@ pub enum LiveState {
     },
 }
 
-#[derive(Default)]
 pub struct LiveSearch {
     inner: Mutex<LiveInner>,
 }
 
 #[derive(Default)]
 struct LiveInner {
-    off: bool,
+    limits: LiveLimits,
     /// Problem searched last or at the moment.
     problem: String,
     cancel: Option<Cancel>,
     found: Option<(Live, Arc<StoredCandidates>)>,
+    /// What the interface heard last, for one that asks later.
+    told: Option<Live>,
 }
 
-/// Limits of the search that follows: short, because the next change is never far.
-const LIVE: Limits = Limits { time: Duration::from_secs(8), solutions: 3000, combinations: 12, parallel: 2 };
-
 impl LiveSearch {
+    pub fn new(limits: LiveLimits) -> Self {
+        Self { inner: Mutex::new(LiveInner { limits, ..LiveInner::default() }) }
+    }
+
     pub fn switch(&self, app: &Arc<App>, on: bool) {
-        lock(&self.inner).off = !on;
-        if on {
-            self.follow(app);
-        } else {
-            self.stop();
-        }
+        let limits = LiveLimits { on, ..lock(&self.inner).limits.clone() };
+        self.settle(app, &limits);
+    }
+
+    fn tell(&self, app: &App, live: Live) {
+        lock(&self.inner).told = Some(live.clone());
+        app.tell(Event::Live { live });
+    }
+
+    /// The state at this moment, a search still going on included.
+    pub fn state(&self) -> Option<Live> {
+        lock(&self.inner).told.clone()
+    }
+
+    /// New limits: what was found under the old ones is searched again.
+    pub fn settle(&self, app: &Arc<App>, limits: &LiveLimits) {
+        lock(&self.inner).limits = limits.clone();
+        self.stop();
+        self.follow(app);
     }
 
     pub fn stop(&self) {
@@ -354,6 +376,7 @@ impl LiveSearch {
         }
         inner.problem.clear();
         inner.found = None;
+        inner.told = None;
     }
 
     pub fn now(&self) -> Option<(Live, Arc<StoredCandidates>)> {
@@ -362,13 +385,22 @@ impl LiveSearch {
 
     /// Looks whether the problem changed and, if so, searches again.
     pub fn follow(&self, app: &Arc<App>) {
+        self.look(app, false);
+    }
+
+    /// Searches the problem as it is now although the search does not follow every change.
+    pub fn once(&self, app: &Arc<App>) {
+        self.look(app, true);
+    }
+
+    fn look(&self, app: &Arc<App>, asked: bool) {
         let Ok(state) = app.state() else { return };
         let posed = pose(&state);
         let manual = state.search().manual_lsd.is_some();
         let problem = posed.fingerprint();
-        let cancel = {
+        let (cancel, limits) = {
             let mut inner = lock(&self.inner);
-            if inner.off || inner.problem == problem {
+            if inner.problem == problem && (inner.found.is_some() || inner.cancel.is_some() || !asked) {
                 return;
             }
             if let Some(old) = inner.cancel.take() {
@@ -378,14 +410,25 @@ impl LiveSearch {
             inner.found = None;
             if posed.atoms.is_empty() || manual {
                 drop(inner);
-                app.tell(Event::Live { live: Live { problem, state: LiveState::Idle } });
+                self.tell(app, Live { problem, state: LiveState::Idle });
+                return;
+            }
+            if !inner.limits.on && !asked {
+                drop(inner);
+                self.tell(app, Live { problem, state: LiveState::Off });
                 return;
             }
             let cancel = Cancel::default();
             inner.cancel = Some(cancel.clone());
-            cancel
+            let limits = Limits {
+                time: Duration::from_secs(u64::from(inner.limits.seconds)),
+                solutions: inner.limits.solutions,
+                combinations: 12,
+                parallel: 2,
+            };
+            (cancel, limits)
         };
-        app.tell(Event::Live { live: Live { problem: problem.clone(), state: LiveState::Searching } });
+        self.tell(app, Live { problem: problem.clone(), state: LiveState::Searching });
         let app = Arc::clone(app);
         std::thread::spawn(move || {
             // Several changes in a row lead to one search.
@@ -393,7 +436,7 @@ impl LiveSearch {
             if cancel.is_cancelled() {
                 return;
             }
-            let result = run_engine(&app, &posed, LIVE, &cancel, &|_| {});
+            let result = run_engine(&app, &posed, limits, &cancel, &|_| {});
             let live = Live {
                 problem: problem.clone(),
                 state: LiveState::Done {
@@ -413,7 +456,7 @@ impl LiveSearch {
                 }
                 inner.found = Some((live.clone(), stored));
             }
-            app.tell(Event::Live { live });
+            app.live.tell(&app, live);
         });
     }
 }

@@ -1,12 +1,10 @@
-interface Entry {
-  en: string;
-  de: string;
-  one?: { en: string; de: string };
-}
+/** Every visible text. Larger areas have a file of their own; a key belongs to exactly one of them. */
+import { define } from "./define";
+import { around } from "./texts.around";
+import { doubtTexts } from "./texts.doubts";
+import { spectraTexts } from "./texts.spectra";
 
-const define = <K extends string>(entries: Record<K, Entry>): Record<K, Entry> => entries;
-
-export const texts = define({
+const main = define({
   "save.as": { en: "Save as…", de: "Sichern als…" },
   "save.unnamed": {
     en: "Not named yet. Every step is kept, even if the app ends.",
@@ -257,3 +255,5 @@ export const texts = define({
   cancel: { en: "Cancel", de: "Abbrechen" },
   apply: { en: "Apply", de: "Übernehmen" },
 });
+
+export const texts = { ...main, ...doubtTexts, ...spectraTexts, ...around };

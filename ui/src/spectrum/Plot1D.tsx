@@ -8,16 +8,29 @@ import type { Peak } from "../generated/Peak";
 import type { Spectrum } from "../generated/Spectrum";
 import { ppm } from "../i18n";
 import { AxisLine, axisName } from "./AxisLine";
+import { askHere } from "./ask";
 import { Crosshair } from "./Crosshair";
 import { useColours } from "./colours";
 import type { SpectrumData } from "./data";
+import { Pivot } from "./Pivot";
+import { nearestTop } from "./place";
+import { ReferenceHere } from "./ReferenceHere";
 import { type Axis, fromPixel, limited, type Span, toPixel, whole, zoomed } from "./scale";
 import { drawTrace } from "./trace";
 import { usePointer } from "./usePointer";
 import { useSize } from "./useSize";
 import { look, lookAtAll, lookBack, moveCursor, setLevel, useViews } from "./views";
 
-export function Plot1D({ spectrum, data }: { spectrum: Spectrum; data: SpectrumData }) {
+export function Plot1D({
+  spectrum,
+  data,
+  preview = false,
+}: {
+  spectrum: Spectrum;
+  data: SpectrumData;
+  /** Settings are being tried out: signals may point down any moment, so the zero line stays put. */
+  preview?: boolean;
+}) {
   const id = spectrum.id;
   const axis = data.axes[0] as Axis;
   const seen = useViews(s => s.seen[id]);
@@ -31,7 +44,7 @@ export function Plot1D({ spectrum, data }: { spectrum: Spectrum; data: SpectrumD
   const [box, setBox] = useState<string | null>(null);
   // Room for the numbers above the lines and, with negative signals, below zero.
   const room = 58;
-  const depth = data.low < -0.12 * data.high ? 0.5 : 0.05;
+  const depth = preview ? 0.3 : data.low < -0.12 * data.high ? 0.5 : 0.05;
   const zero = height * depth;
   const scale = ((height - zero - room) / Math.max(data.high, -data.low * (depth > 0.1 ? 1 : 0), 1e-30)) * gain;
 
@@ -75,7 +88,12 @@ export function Plot1D({ spectrum, data }: { spectrum: Spectrum; data: SpectrumD
           void attempt(run("peaks.pick", { spectrum: id, min_snr: snr, region: [[next[0], next[1]]] }));
         } else set(next, true);
       },
-      click: (px, _py, event) => {
+      click: (px, py, event) => {
+        if (tool === "reference") {
+          const reach = Math.abs(x[1] - x[0]) * (12 / width);
+          const at = nearestTop(data.values, axis, fromPixel(x, width, px), reach);
+          askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
+        }
         if (tool === "peak")
           void attempt(run("peaks.add", { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }));
       },
@@ -129,6 +147,7 @@ export function Plot1D({ spectrum, data }: { spectrum: Spectrum; data: SpectrumD
             scale={scale}
             digits={axis.nucleus === "1H" ? 2 : 1}
           />
+          <Pivot spectrum={id} dimension={0} axis={axis} span={x} length={width} height={height} />
           <Crosshair x={{ nucleus: axis.nucleus, span: x, length: width }} y={null} />
           {from && to ? (
             <rect
@@ -140,6 +159,7 @@ export function Plot1D({ spectrum, data }: { spectrum: Spectrum; data: SpectrumD
             />
           ) : null}
         </svg>
+        <ReferenceHere spectrum={spectrum} />
       </div>
       <div className="plot-bottom">
         <AxisLine span={x} length={width} side="bottom" name={axisName(axis.nucleus, axis.unit)} />

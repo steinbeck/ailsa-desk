@@ -14,13 +14,19 @@ engines or Python.
 | `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React |
 | `src/molecule/` | drawing of structures |
 | `src/parts/` | small controls on top of React Aria, icons |
-| `src/i18n/texts.ts` | every visible text in English and German |
+| `src/around/` | what surrounds the work: search for actions, settings, help, tour |
+| `src/i18n/texts*.ts` | every visible text in English and German; a file for each larger area, joined in `texts.ts` |
 | `dev/` | for development and tests only |
 
 ## Rules
 
 - **Everything that changes a project is a command** (`run("atoms.set", …)`), wrapped in `attempt()` so that a refusal is shown.
   The interface never keeps a second truth: state that belongs to the case comes from the core's events.
+- **One list of actions.** What can be done is an entry in `src/core/actionList.ts` (`provideActions`): name, keys, when it is
+  possible, other words to find it by. The search for actions (Cmd/Ctrl+K), the native menu, the keys and their tooltips
+  (`keyHint`) come from it. Components ask `actionForKey(event, scope)` instead of comparing keys themselves.
+- **Settings of the app** are in `usePreferences()`, changed with `setPreferences({ … })` and kept by the core in one file
+  (`crates/desk-app/src/settings.rs`). A new one is added there. Never a secret.
 - **One selection.** Whatever shows an atom, a peak or a correlation uses `useLit()` and `useHoverLit()` and reports clicks
   with `pick()`, pointers with `hover()`.
 - **The kind of line tells certainty** (solid, dashed, dotted, struck through, hollow). Colour only repeats it.

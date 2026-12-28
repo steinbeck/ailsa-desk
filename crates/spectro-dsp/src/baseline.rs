@@ -175,7 +175,11 @@ fn penalised(values: &[f64], stiffness: f64) -> Option<Vec<f64>> {
         .collect();
     let m = y.len();
     let noise = noise::series(&y).sigma;
-    let mut w = vec![1.0; m];
+    // At both ends receiver filters bend the spectrum by many times the noise. That is no baseline, and followed blindly it
+    // would pull the curve along; the ends count only as far as they agree with the rest.
+    let edge = m / 40;
+    let at_edge = |k: usize| k < edge || k >= m - edge;
+    let mut w: Vec<f64> = (0..m).map(|k| if at_edge(k) { 0.0 } else { 1.0 }).collect();
     let mut z = Vec::with_capacity(m);
     for _ in 0..40 {
         if !smooth(&y, &w, stiffness, &mut z) {
@@ -201,8 +205,8 @@ fn penalised(values: &[f64], stiffness: f64) -> Option<Vec<f64>> {
         }
         let mut change = 0.0;
         let mut size = 0.0;
-        for (w, d) in w.iter_mut().zip(&differences) {
-            let d = if both { d.abs() } else { *d };
+        for (k, (w, d)) in w.iter_mut().zip(&differences).enumerate() {
+            let d = if both || at_edge(k) { d.abs() } else { *d };
             let new = 1.0 / (1.0 + (2.0 * (d - (2.0 * deviation - mean)) / deviation).clamp(-60.0, 60.0).exp());
             change += (new - *w).powi(2);
             size += *w * *w;
@@ -278,6 +282,29 @@ mod tests {
                 assert!(subtract(&mut v, method));
                 let mean = mean_free(&v, &free);
                 assert!(mean.abs() < 0.5, "{method:?} negative {negative}: {mean}");
+            }
+        }
+    }
+
+    #[test]
+    fn bent_ends_do_not_pull_the_curve() {
+        for method in [Baseline::Polynomial { order: 5 }, Baseline::Smooth { stiffness: 1e6 }] {
+            let n = 16384;
+            let mut v = gauss(n, 1.0, 4);
+            for (i, v) in v.iter_mut().enumerate() {
+                let from_end = i.min(n - 1 - i) as f64;
+                *v -= 80.0 * (-(from_end / 150.0).powi(2)).exp();
+                // tall positive lines, so that the ends are not taken for negative signals
+                for centre in [6000.0, 9000.0] {
+                    *v += 20_000.0 / (1.0 + ((i as f64 - centre) / 2.0).powi(2));
+                }
+            }
+            assert!(subtract(&mut v, method));
+            let inner = &v[600..n - 600];
+            // near the ends, away from the lines
+            for part in [&inner[..1500], &inner[inner.len() - 1500..]] {
+                let mean = part.iter().sum::<f64>() / part.len() as f64;
+                assert!(mean.abs() < 0.5, "{method:?}: {mean}");
             }
         }
     }

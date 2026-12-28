@@ -1,0 +1,290 @@
+# What goes into the Python runtime of Ailsa-Desk, and under which licences. Read by build.py.
+# Everything that is removed here is covered by the test suite, which runs against the finished runtime.
+
+[interpreter]
+# https://github.com/astral-sh/python-build-standalone
+version = "3.14.11"
+release = "20261215"
+
+[interpreter.sha256]
+aarch64-apple-darwin = "31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c"
+x86_64-pc-windows-msvc = "2f672c11688b2da2978d8cdad544ae6b8260e015a913f0890b57855da0d7a69d"
+x86_64-unknown-linux-gnu = "af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19"
+
+# ------------------------------------------------------------------------------------- contents
+
+[keep]
+# Of the interpreter's directory everything outside of these paths goes (headers, Tcl/Tk, pip, …).
+interpreter = [
+    "bin/python3.14",
+    "lib/python3.14",
+    "python.exe",
+    "python314.dll",
+    "python3.dll",
+    "vcruntime140.dll",
+    "vcruntime140_1.dll",
+    "DLLs",
+    "Lib",
+]
+# Compiled modules of the standard library. All others go, among them _dbm, which contains Berkeley DB
+# under the Sleepycat licence.
+extension_modules = [
+    "_bisect",
+    "_blake2",
+    "_csv",
+    "_ctypes",
+    "_heapq",
+    "_hmac",
+    "_json",
+    "_md5",
+    "_pickle",
+    "_posixsubprocess",
+    "_queue",
+    "_random",
+    "_sha1",
+    "_sha2",
+    "_sha3",
+    "_statistics",
+    "_struct",
+    "array",
+    "binascii",
+    "cmath",
+    "fcntl",
+    "grp",
+    "math",
+    "mmap",
+    "resource",
+    "select",
+    "unicodedata",
+    "zlib",
+]
+# RDKit: these files, plus every shared library they need directly or indirectly.
+rdkit = [
+    "__init__.py",
+    "RDConfig.py",
+    "RDLogger.py",
+    "RDPaths.py",
+    "rdBase",
+    "Chem/__init__.py",
+    "Chem/inchi.py",
+    "Chem/rdDepictor",
+    "Chem/rdMolDescriptors",
+    "Chem/rdchem",
+    "Chem/rdinchi",
+    "Chem/rdmolfiles",
+    "Chem/rdmolops",
+    "DataStructs/__init__.py",
+    "DataStructs/cDataStructs",
+    "Geometry/__init__.py",
+    "Geometry/rdGeometry",
+]
+shiftpred = [
+    "__init__.py",
+    "chem.py",
+    "fast.py",
+    "featurize.py",
+    "graph.py",
+    "support.py",
+    "uncertainty.py",
+    "models/accurate/conformal.json",
+    "models/accurate/model.pt",
+    "models/accurate/scoring.json",
+    "models/accurate/support.spft",
+]
+
+[drop]
+standard_library = [
+    "LICENSE.txt",  # kept as part of the licence list
+    "__hello__.py", "__phello__", "_aix_support.py", "_android_support.py", "_ios_support.py", "_pyrepl",
+    "_sysconfig_vars_*", "_sysconfigdata_*", "antigravity.py", "asyncio", "bdb.py", "build-details.json",
+    "cProfile.py", "cmd.py", "concurrent", "config-*", "curses", "dbm", "doctest.py", "ensurepip", "ftplib.py",
+    "http", "idlelib", "imaplib.py", "mailbox.py", "modulefinder.py", "multiprocessing", "pdb.py", "poplib.py",
+    "profile.py", "pstats.py", "pty.py", "pyclbr.py", "pydoc.py", "pydoc_data", "site-packages", "smtplib.py",
+    "socketserver.py", "sqlite3", "ssl.py", "test", "this.py", "tkinter", "tomllib", "turtle.py", "turtledemo",
+    "unittest", "venv", "webbrowser.py", "wsgiref", "xml", "xmlrpc", "zipapp.py", "zoneinfo",
+]
+numpy = [
+    "**/tests", "**/*.pyi", "**/*.pxd", "**/*.a", "**/*.lib", "py.typed", "_core/include", "_core/lib",
+    "_core/_simd.*", "_core/_*_tests.*", "_pyinstaller", "_configtool.py", "conftest.py", "doc", "f2py", "random",
+    "testing",
+]
+
+# ------------------------------------------------------------------------------------- licences
+
+[licences]
+# Allowed for everything (SPDX identifiers).
+allowed = [
+    "0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSD-3-Clause-Open-MPI", "BSL-1.0", "CC0-1.0", "ISC",
+    "MIT", "MPL-2.0", "PSF-2.0", "Zlib",
+]
+
+# Allowed only for the named component, with the reason.
+[licences.exceptions."GPL-3.0-or-later WITH GCC-exception-3.1"]
+component = "libgfortran"
+reason = "The GCC runtime library exception permits distributing compiled programs under any terms."
+
+[licences.exceptions."MPL-1.0"]
+component = "expatpp"
+reason = "Unmodified, inside RDKit's ChemDraw library, which every RDKit wheel needs. Source: https://github.com/Glysade/chemdraw (v1.0.14)."
+
+[licences.exceptions."LicenseRef-Microsoft-Visual-C++-Runtime"]
+component = "Microsoft Visual C++ runtime"
+reason = "Redistributable files of Visual Studio, which may be shipped with any program."
+
+[licences.exceptions."LicenseRef-shiftpred-weights"]
+component = "shiftpred model weights"
+reason = "Trained on nmrshiftdb2 (its open content licence asks for open-source software and attribution) and NMRexp (CC BY 4.0)."
+
+# Python distributions: the licence as the distribution declares it. A changed declaration stops the build.
+[licences.distributions]
+numpy = "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+rdkit = "BSD-3-Clause"
+shiftpred = "MIT (code); model weights: see LICENSES.md"
+
+# Every compiled file must belong to at least one component; a component without files is left out.
+# "text" is a file in licenses/ or a path inside the runtime's site-packages. In "files" (paths inside the
+# interpreter's directory) a * also matches slashes.
+
+[[component]]
+name = "CPython"
+licence = "PSF-2.0"
+text = "CPython.txt"
+files = ["bin/python*", "lib/python*/lib-dynload/*", "python*.exe", "python*.dll", "DLLs/*.pyd"]
+
+[[component]]
+name = "OpenSSL"
+licence = "Apache-2.0"
+text = "OpenSSL.txt"
+files = ["bin/python*"]
+
+[[component]]
+name = "libffi"
+licence = "MIT"
+text = "libffi.txt"
+files = ["*/_ctypes.*", "DLLs/libffi-*.dll"]
+
+[[component]]
+name = "zlib"
+licence = "Zlib"
+text = "zlib.txt"
+files = ["*/zlib.*", "*/binascii.*", "python314.dll", "*boost_iostreams*"]
+
+[[component]]
+name = "zlib-ng"
+licence = "Zlib"
+text = "zlib-ng.txt"
+files = ["*/zlib.*", "*/binascii.*", "python314.dll"]
+
+[[component]]
+name = "Microsoft Visual C++ runtime"
+licence = "LicenseRef-Microsoft-Visual-C++-Runtime"
+text = "Microsoft-Visual-C++-Runtime.txt"
+files = ["*vcruntime140*.dll", "*msvcp140*.dll"]
+
+[[component]]
+name = "NumPy"
+licence = "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+text = "numpy-*.dist-info/licenses/LICENSE.txt"
+files = ["*/site-packages/numpy/*"]
+
+[[component]]
+name = "OpenBLAS"
+licence = "BSD-3-Clause"
+text = "numpy-*.dist-info/licenses/LICENSE.txt"
+files = ["*/libscipy_openblas*"]
+
+[[component]]
+name = "LAPACK"
+licence = "BSD-3-Clause-Open-MPI"
+text = "numpy-*.dist-info/licenses/LICENSE.txt"
+files = ["*/libscipy_openblas*"]
+
+[[component]]
+name = "libgfortran"
+licence = "GPL-3.0-or-later WITH GCC-exception-3.1"
+text = "numpy-*.dist-info/licenses/LICENSE.txt"
+files = ["*/libscipy_openblas*"]
+
+[[component]]
+name = "RDKit"
+licence = "BSD-3-Clause"
+text = "RDKit.txt"
+files = ["*/site-packages/rdkit/*", "*RDKit*"]
+
+[[component]]
+name = "RDKit wheel builder"
+licence = "MIT"
+text = "rdkit-*.dist-info/licenses/LICENSE.md"
+files = ["*/site-packages/rdkit/*"]
+
+[[component]]
+name = "Boost"
+licence = "BSL-1.0"
+text = "Boost.txt"
+files = ["*boost_*"]
+
+[[component]]
+name = "Eigen"
+licence = "MPL-2.0"
+text = "MPL-2.0.txt"
+files = ["*RDKitAlignment*", "*RDKitEigenSolvers*"]
+
+[[component]]
+name = "InChI"
+licence = "MIT"
+text = "InChI.txt"
+files = ["*RDKitInchi*"]
+
+[[component]]
+name = "maeparser"
+licence = "MIT"
+text = "maeparser.txt"
+files = ["*RDKitmaeparser*"]
+
+[[component]]
+name = "coordgenlibs"
+licence = "BSD-3-Clause"
+text = "coordgenlibs.txt"
+files = ["*RDKitcoordgen*"]
+
+[[component]]
+name = "RingDecomposerLib"
+licence = "BSD-3-Clause"
+text = "RingDecomposerLib.txt"
+files = ["*RDKitRingDecomposerLib*"]
+
+[[component]]
+name = "ChemDraw file format library"
+licence = "BSD-3-Clause"
+text = "ChemDraw.txt"
+files = ["*RDKitChemDraw*"]
+
+[[component]]
+name = "Expat"
+licence = "MIT"
+text = "expat.txt"
+files = ["*RDKitChemDraw*"]
+
+[[component]]
+name = "expatpp"
+licence = "MPL-1.0"
+text = "MPL-1.0.txt"
+files = ["*RDKitChemDraw*"]
+
+[[component]]
+name = "shiftpred"
+licence = "MIT"
+text = "shiftpred-*.dist-info/licenses/LICENSE"
+files = ["*/site-packages/shiftpred/*"]
+
+[[component]]
+name = "shiftpred model weights"
+licence = "LicenseRef-shiftpred-weights"
+text = "shiftpred-*.dist-info/licenses/LICENSES.md"
+files = ["*/site-packages/shiftpred/models/*"]
+
+[[component]]
+name = "SciPy (assignment algorithm, ported to Python)"
+licence = "BSD-3-Clause"
+text = "SciPy.txt"
+files = ["*/ailsa_desk_chem/scoring.py"]
