@@ -82,6 +82,29 @@ export default async function flow({ start, step, shot, folder }) {
     return top ? `longest block ${top.ms} ms (${top.by})` : "nothing over 50 ms";
   };
 
+  // "Nothing over 50 ms" is worth something only if a block would have been seen.
+  await step("a block made on purpose is noticed", async () => {
+    await page.evaluate(
+      () =>
+        new Promise(done => {
+          requestAnimationFrame(() => {
+            const until = performance.now() + 120;
+            while (performance.now() < until);
+            document.body.style.setProperty("--measured", "1");
+            done();
+          });
+        }),
+    );
+    await sleep(300);
+    const seen = await blocks();
+    figures.control = seen.map(b => b.ms);
+    assert.ok(
+      seen.some(b => b.ms >= 110),
+      `120 ms of work gave ${JSON.stringify(seen)}`,
+    );
+    return `120 ms on purpose, measured ${Math.max(...figures.control)} ms`;
+  });
+
   await step("opening the example", async () => {
     const began = Date.now();
     await page.getByRole("button", { name: /Try the example|Beispiel ausprobieren/ }).click();
