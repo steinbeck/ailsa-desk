@@ -130,7 +130,8 @@ class Toolchain:
             self.cc = base / "bin/gcc.exe"
             self.env["PATH"] = str(base / "bin") + os.pathsep + self.env["PATH"]
             # 16 MiB stack: more than the 8 MiB the programs get on macOS and Linux (the default here is 2).
-            self.ldflags = ["-static", "-s", "-Wl,--stack,16777216"]
+            # No link time in the file, so that the same recipe gives the same bytes.
+            self.ldflags = ["-static", "-s", "-Wl,--stack,16777216", "-Wl,--no-insert-timestamp"]
             self.shell = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git/bin/bash.exe"
             self.licenses["mingw-w64-runtime.txt"] = base / "licenses/mingw-w64/COPYING.MinGW-w64-runtime.txt"
             objects = work / "compat"
