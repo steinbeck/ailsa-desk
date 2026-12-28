@@ -9,7 +9,7 @@ import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Hybrid } from "../generated/Hybrid";
 import type { Link } from "../generated/Link";
-import { ppm, useT } from "../i18n";
+import { ppm, said, useT } from "../i18n";
 import { Button, Disclose, Section } from "../parts";
 import { Icon } from "../parts/icons";
 
@@ -203,7 +203,7 @@ function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
         onChange={setHybrid}
       />
       <p className="small soft hint-text">{t("atoms.severalHint")}</p>
-      {atom.hydrogens.basis ? <p className="small">{atom.hydrogens.basis}</p> : null}
+      {said(atom.hydrogens.basis) ? <p className="small">{said(atom.hydrogens.basis)}</p> : null}
       <TextField className="line" value={why} onChange={setWhy}>
         <Label className="line-label">{t("atoms.why")}</Label>
         <Input className="field" />

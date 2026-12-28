@@ -95,7 +95,7 @@ pub fn add(
         b: b.to_vec(),
         status,
         reach,
-        basis: cx.why.trim().to_owned(),
+        basis: Text::same(cx.why.trim()),
         origin: cx.origin(),
     };
     let id = link.id.clone();
@@ -142,7 +142,7 @@ pub fn set(
         if let Some(status) = status {
             link.status = status;
         }
-        link.basis = cx.why.trim().to_owned();
+        link.basis = Text::same(cx.why.trim());
         link.origin = cx.origin();
         lines.push(describe(tx, &link).en);
         tx.put(link);

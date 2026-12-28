@@ -10,7 +10,7 @@ import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Link } from "../generated/Link";
 import type { LinkStatus } from "../generated/LinkStatus";
-import { ppm, tr, useT } from "../i18n";
+import { ppm, said, tr, useT } from "../i18n";
 import { partnersOf, tooManyPartners } from "../panels/Atoms";
 import { Button } from "../parts";
 
@@ -279,7 +279,7 @@ function LinkBar({ link }: { link: Link | null }) {
     <div className="link-bar" role="toolbar" aria-label={t("stage.links")}>
       <LinkMark link={link} />
       <span>{describeLink(link)}</span>
-      {link.basis ? <span className="soft small">{link.basis}</span> : null}
+      {said(link.basis) ? <span className="soft small">{said(link.basis)}</span> : null}
       <span className="link-actions">
         <Button small isDisabled={link.status === "used"} onPress={() => set("used")} hint="U">
           {t("links.use")}
@@ -315,7 +315,7 @@ function Legend() {
     b: [],
     status,
     reach,
-    basis: "",
+    basis: { en: "", de: "" },
     origin: { from: "human" },
   });
   return (

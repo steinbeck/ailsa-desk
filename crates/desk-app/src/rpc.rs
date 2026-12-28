@@ -206,6 +206,21 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             };
             give(&*list)
         }
+        "spectrum.data" => {
+            #[derive(Deserialize)]
+            struct P {
+                spectrum: Id,
+            }
+            let (head, bytes) = app.spectrum_data(&take::<P>(params)?.spectrum)?;
+            Ok(Reply::Data(head, bytes))
+        }
+        "import.report" => {
+            #[derive(Deserialize)]
+            struct P {
+                source: Id,
+            }
+            give(app.import_report(&take::<P>(params)?.source)?)
+        }
         "lsd.input" => {
             let state = app.state()?;
             let posed = pose(&state);

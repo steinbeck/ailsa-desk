@@ -150,6 +150,20 @@ export const texts = define({
   "stage.report": { en: "Report", de: "Bericht" },
   "stage.views": { en: "Views", de: "Ansichten" },
 
+  "spectra.none": {
+    en: "No spectra yet. Drop a folder, a ZIP archive or a file from the spectrometer on this window.",
+    de: "Noch keine Spektren. Zieh einen Ordner, ein ZIP-Archiv oder eine Datei vom Spektrometer auf dieses Fenster.",
+  },
+  "spectra.edited": { en: "CH and CH₃ against CH₂", de: "CH und CH₃ gegen CH₂" },
+  "spectra.level": { en: "from {n} × noise", de: "ab {n} × Rauschen" },
+  "spectra.levelName": { en: "Lowest contour", de: "Unterste Höhenlinie" },
+  "spectra.gain": { en: "Intensity", de: "Intensität" },
+  "spectra.all": { en: "Show all", de: "Alles zeigen" },
+  "tools.title": { en: "Tools", de: "Werkzeuge" },
+  "tools.zoom": { en: "Zoom", de: "Zoom" },
+  "tools.peak": { en: "Peaks", de: "Signale" },
+  "peak.snr": { en: "{n} × noise", de: "{n} × Rauschen" },
+
   "links.none": {
     en: "Links appear here once atoms and cross-peaks are there. Rows are carbons, columns are protons.",
     de: "Hier erscheinen die Verknüpfungen, sobald Atome und Kreuzsignale da sind. Zeilen sind Kohlenstoffe, Spalten Protonen.",

@@ -5,6 +5,7 @@ import { connect } from "./core/project";
 import "./theme.css";
 import "./molecule/molecule.css";
 import "./panels/panels.css";
+import "./spectrum/spectrum.css";
 import "./stage/stage.css";
 
 const root = document.getElementById("root");

@@ -7,6 +7,9 @@ mod misc;
 mod rules;
 mod search;
 
+pub use atoms::next_label;
+pub use misc::{free_label, kind_name};
+
 use crate::command::Command;
 use crate::model::{Actor, Atom, Entity, Id, Origin, Stored};
 use crate::state::{State, Transaction};

@@ -133,7 +133,7 @@ impl Recipe {
     /// Usual settings for the kind of measurement. Phases stay 0; see [`crate::autophase`].
     ///
     /// Data without sign discrimination in the indirect dimension and HMBC become magnitude spectra, everything else stays
-    /// phase-sensitive. The indirect dimension is doubled by linear prediction.
+    /// phase-sensitive. Linear prediction is not part of the suggestion, see [`Recipe::with_prediction`].
     pub fn suggest(data: &Dataset) -> Result<Self> {
         let Some(direct) = data.axes.last() else { return Err(Error::Empty) };
         if direct.domain != Domain::Time {
@@ -164,11 +164,20 @@ impl Recipe {
                 } else {
                     DimRecipe { window: Window::Sine { ssb: 0.0 }, magnitude: true, ..DimRecipe::default() }
                 };
-                // as the spectrometers do, twice the number of signals that were measured
-                let predict = (indirect.size >= 32).then_some(2 * indirect.size);
-                Ok(Self { dims: vec![DimRecipe { predict, ..f1 }, f2], baseline: Baseline::None })
+                Ok(Self { dims: vec![f1, f2], baseline: Baseline::None })
             }
             other => Err(Error::Dimensions(other.len())),
         }
+    }
+
+    /// Doubles the signals of the indirect dimension by linear prediction, as the standard settings of the spectrometers do.
+    /// Whoever keeps recipes must keep [`DimRecipe::predict`] too, or the spectrum cannot be made again.
+    pub fn with_prediction(mut self, data: &Dataset) -> Self {
+        if let ([indirect, _], Some(first)) = (data.axes.as_slice(), self.dims.first_mut())
+            && indirect.size >= 32
+        {
+            first.predict = Some(2 * indirect.size);
+        }
+        self
     }
 }

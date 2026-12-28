@@ -1,0 +1,232 @@
+.spectra {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.spectra-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 13px;
+  background: var(--chart);
+  color: var(--ink);
+  font: inherit;
+}
+.chip:hover {
+  background: var(--shallow);
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--sea);
+  background: var(--sea);
+  color: var(--on-sea);
+}
+.tools {
+  margin-inline-start: auto;
+}
+.plots {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.plots[data-count="3"],
+.plots[data-count="4"] {
+  grid-template-columns: 1fr 1fr;
+}
+.plot-frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 10px 6px;
+}
+.plot-frame + .plot-frame {
+  border-top: 1px solid var(--rule);
+}
+.plot-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+.plot-head h3 {
+  font-weight: 600;
+}
+.plot-level {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.plot {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+}
+.plot-2d {
+  grid-template: 64px minmax(0, 1fr) 30px / 52px minmax(0, 1fr) 42px;
+}
+.plot-1d {
+  grid-template: minmax(0, 1fr) 30px / minmax(0, 1fr);
+}
+.plot-2d .edge-top {
+  grid-area: 1 / 2;
+}
+.plot-2d .edge-left {
+  grid-area: 2 / 1;
+}
+.plot-2d .plot-area {
+  grid-area: 2 / 2;
+}
+.plot-2d .plot-right {
+  grid-area: 2 / 3;
+}
+.plot-2d .plot-bottom {
+  grid-area: 3 / 2;
+}
+.plot-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule-strong);
+  touch-action: none;
+  cursor: crosshair;
+}
+.plot-area canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+}
+.axis {
+  display: block;
+  overflow: visible;
+  stroke: var(--rule-strong);
+  fill: none;
+}
+.axis text {
+  fill: var(--ink-soft);
+  stroke: none;
+  font-size: 11.5px;
+}
+.axis .axis-name {
+  fill: var(--ink);
+}
+.crosshair {
+  pointer-events: none;
+}
+.crosshair path {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.crosshair text {
+  fill: var(--ink);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.zoom-box {
+  fill: color-mix(in oklab, var(--sea) 12%, transparent);
+  stroke: var(--sea);
+}
+.atom-lines path {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+.atom-lines path[data-lit] {
+  stroke: var(--mark);
+  opacity: 0.85;
+}
+/* What is entered lies on the map in the overprint colour; the kind of line tells how certain it is. */
+.peak-reach {
+  fill: transparent;
+  stroke: none;
+}
+.peak-shape {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 1.3;
+}
+.peak-mark[data-status="held"] .peak-shape {
+  stroke-dasharray: 3 2.4;
+}
+.peak-mark[data-far] .peak-shape {
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 3.8;
+}
+.peak-mark[data-status="rejected"] .peak-shape,
+.peak-mark[data-role] .peak-shape {
+  stroke: var(--ink-soft);
+}
+.peak-mark[data-near] .peak-reach {
+  fill: color-mix(in oklab, var(--mark) 14%, transparent);
+}
+.peak-mark[data-lit] .peak-reach {
+  fill: color-mix(in oklab, var(--mark) 22%, transparent);
+  stroke: var(--mark);
+}
+.peak-label path {
+  fill: none;
+  stroke: var(--rule-strong);
+}
+.peak-label text {
+  fill: var(--ink);
+  font-size: 11.5px;
+}
+.peak-label[data-role="solvent"] text,
+.peak-label[data-role="impurity"] text,
+.peak-label[data-role="artefact"] text {
+  fill: var(--ink-soft);
+  text-decoration: line-through;
+}
+.peak-label[data-near] text,
+.peak-label[data-lit] text {
+  fill: var(--mark);
+  font-weight: 700;
+}
+.peak-label[data-near] path,
+.peak-label[data-lit] path {
+  stroke: var(--mark);
+}
+.slider {
+  width: 130px;
+}
+.slider-track {
+  height: 24px;
+}
+.slider-track::before {
+  content: "";
+  position: absolute;
+  inset: 11px 0;
+  background: var(--rule-strong);
+}
+.slider-thumb {
+  top: 12px;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--chart);
+  border-radius: 50%;
+  background: var(--sea);
+}

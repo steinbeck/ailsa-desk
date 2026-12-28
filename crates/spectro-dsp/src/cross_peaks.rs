@@ -349,13 +349,15 @@ pub struct Proposal {
 
 /// A pair of one-bond satellites. The splitting is a measurement of its own: more than 190 Hz speaks for a furan or another
 /// electron-poor sp2 CH.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SatellitePair {
     pub f1: usize,
     pub f2: usize,
     pub j_hz: f64,
-    /// Positions of the two lines in the direct dimension.
+    /// Positions of the two strongest lines in the direct dimension.
     pub at: [f64; 2],
+    /// All lines that have a partner on the other side; more than two if the proton is a multiplet.
+    pub lines: Vec<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -440,15 +442,11 @@ pub fn guided(data: &Dataset, guide: &Guide, options: &CrossOptions) -> Result<G
 
     let width2 = widths[1] * steps[1];
     let offset = m.noise.overall.offset;
-    let mhz = hertz_per_point(m.f2) / steps[1];
     for p in &mut proposals {
         let highest = (p.peak.height - offset).abs();
         for s in satellites.iter().filter(|s| s.f1 == p.f1 && s.f2 != p.f2) {
             // every line of some height must be explained, otherwise something real is underneath
-            // a narrow multiplet counts as a whole; within the extent of a broad one something real may lie
-            let extent = guide.f2[s.f2].half_width.abs();
-            let extent = if extent * mhz <= 6.0 { extent } else { 0.0 };
-            let near = |x: f64| s.at.iter().any(|a| (a - x).abs() <= tolerance[1].max(width2) + extent);
+            let near = |x: f64| s.lines.iter().any(|a| (a - x).abs() <= tolerance[1].max(width2));
             let of = guide.f2[s.f2].ppm;
             let said = p.peak.hints.iter().any(|h| matches!(h, CrossHint::Satellite { of: o, .. } if *o == of));
             let explained = p.peak.lines.iter().all(|l| near(l.at[1]) || (l.height - offset).abs() < 0.3 * highest);
@@ -470,7 +468,7 @@ pub fn guided(data: &Dataset, guide: &Guide, options: &CrossOptions) -> Result<G
         let at = m.position(s.index);
         satellites.iter().any(|p| {
             (at[0] - guide.f1[p.f1].ppm).abs() <= limit1(&guide.f1[p.f1])
-                && p.at.iter().any(|a| (a - at[1]).abs() <= width2 + guide.f2[p.f2].half_width.abs())
+                && p.lines.iter().any(|a| (a - at[1]).abs() <= width2)
         })
     };
     elsewhere.retain(|s| !is_satellite(s));
@@ -513,7 +511,7 @@ fn find_satellites(
             .map(|(at, height)| (at[1], height))
             .collect();
         let (least, most) = one_bond_range(carbon.ppm);
-        let mut best: Option<(f64, SatellitePair)> = None;
+        let mut pairs: Vec<(f64, f64, f64)> = Vec::new();
         for (a, high) in row.iter().filter(|(x, _)| *x > proton.ppm) {
             let j_a = 2.0 * (a - proton.ppm) * mhz;
             if !(least - 10.0..most + 10.0).contains(&j_a) {
@@ -526,14 +524,21 @@ fn find_satellites(
                 let off = (middle - proton.ppm).abs() / (tolerance[1] + 0.5 * proton.half_width.abs());
                 if off <= 1.0 && (0.4..2.5).contains(&ratio) && (least..most).contains(&j) {
                     // the strongest pair, less so if it is not quite symmetrical
-                    let score = high.abs().min(low.abs()) * (1.0 - 0.5 * off);
-                    if best.is_none_or(|b| score > b.0) {
-                        best = Some((score, SatellitePair { f1: c, f2: h, j_hz: j, at: [*a, *b] }));
-                    }
+                    pairs.push((high.abs().min(low.abs()) * (1.0 - 0.5 * off), *a, *b));
                 }
             }
         }
-        found.extend(best.map(|b| b.1));
+        let Some(&(_, a, b)) = pairs.iter().max_by(|p, q| p.0.total_cmp(&q.0)) else { continue };
+        // a multiplet has several lines on each side; every one needs its own partner
+        let extent = 12.0 / mhz;
+        let mut lines: Vec<f64> = pairs
+            .iter()
+            .filter(|p| (p.1 - a).abs() <= extent && (p.2 - b).abs() <= extent)
+            .flat_map(|p| [p.1, p.2])
+            .collect();
+        lines.sort_by(|x, y| y.total_cmp(x));
+        lines.dedup();
+        found.push(SatellitePair { f1: c, f2: h, j_hz: (a - b) * mhz, at: [a, b], lines });
     }
     found
 }

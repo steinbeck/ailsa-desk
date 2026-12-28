@@ -15,6 +15,7 @@ import { Button } from "./parts";
 import { Icon } from "./parts/icons";
 import { Compare } from "./stage/Compare";
 import { LinksTable } from "./stage/LinksTable";
+import { Spectra } from "./stage/Spectra";
 
 const undo = () => void attempt(request("undo"));
 const redo = () => void attempt(request("redo"));
@@ -78,6 +79,9 @@ function Workplace() {
             <Tab id="compare">{t("stage.compare")}</Tab>
             <Tab id="report">{t("stage.report")}</Tab>
           </TabList>
+          <TabPanel id="spectra" className="view">
+            <Spectra />
+          </TabPanel>
           <TabPanel id="links" className="view">
             <LinksTable />
           </TabPanel>

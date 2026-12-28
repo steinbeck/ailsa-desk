@@ -10,8 +10,8 @@ use case_engine::formula;
 /// LSD numbers atoms from 1 to 100.
 const MOST_ATOMS: usize = 100;
 
-fn basis(cx: &Context<'_>) -> String {
-    cx.why.trim().to_owned()
+fn basis(cx: &Context<'_>) -> Text {
+    Text::same(cx.why.trim())
 }
 
 fn sorted<T: Copy + Ord>(values: &[T]) -> Vec<T> {

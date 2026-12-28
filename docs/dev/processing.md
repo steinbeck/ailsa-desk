@@ -17,7 +17,7 @@ column the same in the indirect dimension; then baselines (columns before rows).
   are the other half of the filter response.
 - **First point:** halved, except behind a digital filter and where the first point was taken half a step late (`PHC1` near ±180).
 - **Phase:** `phase0 + phase1 · (position - pivot)`, sign as in Bruker software.
-- **Linear prediction** (indirect dimension only) after Burg, with a third as many coefficients as points, at most 32. The vendors'
+- **Linear prediction** (indirect dimension only, on request: `DimRecipe::predict`) after Burg, with a third as many coefficients as points, at most 32. The vendors'
   standard settings use it for nearly every 2D spectrum; without it, own spectra look coarser than those people know.
 
 ### Encodings of the indirect dimension
@@ -92,9 +92,9 @@ carbons and 12 protons:
 
 | Matrix | Listed correlations proposed | Further proposals | of these with a warning | Other maxima, not proposed |
 |---|---|---|---|---|
-| own, without prediction | 40 of 40 | 35 | 15 | 199 |
-| own, predicted to 256 rows | 40 of 40 | 49 | 22 | 990 |
-| vendor | 40 of 40 | 42 | 17 | 433 |
+| own, without prediction | 40 of 40 | 35 | 16 | 203 |
+| own, predicted to 256 rows | 40 of 40 | 49 | 22 | 999 |
+| vendor | 40 of 40 | 42 | 17 | 443 |
 
 Among the further ones are six of the proton at 2.66 ppm, which the list gives only for its partner at 2.85, and weak ones that are
 probably real.
@@ -117,7 +117,7 @@ AA'BB' systems stay `m` with the reason. No independent list of couplings was av
 - **Guided cross-peaks:** a maximum belongs to the nearest crossing within 0.6 of a measured point (F1) or about a line width (F2) plus the
   extent of the multiplet. Other crossings within reach are listed, not decided.
 - **Satellites:** two lines of similar height, symmetrical around a proton at its own carbon, with a splitting usual for the shift of the
-  carbon. Without the pairs from the HSQC many real correlations get the warning as well; pass them.
+  carbon. Every line of a multiplet needs its own partner on the other side; a line without one is taken for something real. Without the pairs from the HSQC many real correlations get the warning as well; pass them.
 - **Multiplets:** candidates from the distances between lines, then a fit of the curve. Named only if less than 10 % of the curve is left over,
   every line is explained and no other pattern of the same complexity does as well.
 
