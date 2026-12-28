@@ -51,15 +51,21 @@ fn ion(formula: &Formula, mz: f64) -> Option<Text> {
     Some(text!("{} of {}, {:+.1} ppm", "{} von {}, {:+.1} ppm"; name, formula, by))
 }
 
+/// Kinds of spectrum whose marked peaks are hints.
+fn speaks(kind: SpectrumKind) -> bool {
+    matches!(kind, SpectrumKind::MassSpectrum | SpectrumKind::Infrared | SpectrumKind::UvVis)
+}
+
 /// Marked peaks of all spectra that are not NMR, spectrum by spectrum.
 pub fn of(state: &State) -> Vec<Hint> {
-    let formula = Formula::parse(&state.sample().formula).ok();
+    state.all::<Spectrum>().flat_map(|s| in_spectrum(state, s)).collect()
+}
+
+pub fn in_spectrum(state: &State, spectrum: &Spectrum) -> Vec<Hint> {
+    let kind = spectrum.kind;
     let mut hints = Vec::new();
-    for spectrum in state.all::<Spectrum>() {
-        let kind = spectrum.kind;
-        if !matches!(kind, SpectrumKind::MassSpectrum | SpectrumKind::Infrared | SpectrumKind::UvVis) {
-            continue;
-        }
+    if speaks(kind) {
+        let formula = Formula::parse(&state.sample().formula).ok();
         let unit = spectrum.axes.first().map(|a| a.unit.clone()).unwrap_or_default();
         let mut peaks: Vec<&Peak> = state
             .all::<Peak>()

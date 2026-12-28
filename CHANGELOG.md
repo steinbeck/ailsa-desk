@@ -29,9 +29,15 @@ Made after the review described under 0.1.0, mostly because of it. No reviewer h
 - An AI service whose price is not known is no longer called free, and a run there stops after a million tokens unless you say
   otherwise.
 - A help article about working with an AI: what it gets, what it does not, and what an agreement covers.
+- The report says what went into the search and who decided it: what the app proposed and chose by itself, and what a person or an
+  AI entered, changed or confirmed, each with its reason. Lines added to the LSD input, Bredt's rule and longer reaches are named, in
+  the doubts as well.
+- A report shows the entries its conclusion was drawn from, and says so if they were changed later.
 
 ### Fixed
 
+- An AI got mass, infrared and UV spectra as if they were shifts in ppm, a mass cut to two digits. It now gets m/z with four digits, cm⁻¹
+  and nm, and reads what you read beside a peak: the ion of the formula, or that C=O absorbs there. Pictures name these units too.
 - Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.
@@ -43,6 +49,12 @@ Made after the review described under 0.1.0, mostly because of it. No reviewer h
 - The diagnostic report could contain the name of a folder that could not be opened. Names, addresses and whatever looks like a key are now
   taken out wherever they stand.
 - The list of components names the fonts and the code taken over from nmrglue, MS-Numpress and AILSA.
+- Report, doubts and NMReDATA sometimes named the wrong proton of a CH2 for a COSY correlation.
+- "All correlations count as couplings over two or three bonds" was said even if one was allowed to span four.
+- SDF and NMReDATA no longer suggest cis or trans where nobody determined it.
+- The sentences of a conclusion appear in the language of the report, in whichever language it was drawn.
+- Using or holding back a correlation without a reason no longer deletes what was measured for it.
+- A shift such as 1.085 is rounded the same way everywhere.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 - The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
   smaller than usual, and with finely stepped wheels.
@@ -96,7 +108,8 @@ ordinary case. The figures are in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md#9-list
 - **AI**: the agreement before anything is sent, following what the AI does, questions, taking over, limits, refusals and a used-up quota,
   the second AI that tries to refute a conclusion, programs from outside (Model Context Protocol), the protection of what a person
   decided.
-- **Results**: the report as PDF, text for journals, structures as files, pictures of spectra.
+- **Results**: the report as PDF, text for journals, structures as SDF and SMILES, NMReDATA, pictures of spectra, a copy of the project to pass
+  on, which leaves out AI transcripts and the names and paths in the files of the spectrometer.
 - **Projects**: time and wording in the record, folders that are synchronised or shared, opening by double-click.
 - **Everything around**: the packages themselves, updates, a first start within two seconds, that nothing leaves the computer unasked, operation by
   keyboard and with a screen reader, search for actions, German messages from the depth of the app, the diagnostic report, the list of

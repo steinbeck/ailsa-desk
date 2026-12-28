@@ -150,7 +150,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### peaks.move
 
-Moves a peak to another position in ppm.
+Moves a peak to another position, in the unit of its axis: ppm, outside NMR cm⁻¹, nm or m/z.
 
 Undo: yes. AI: yes. Reason: yes.
 

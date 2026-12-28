@@ -53,15 +53,15 @@ neither the source nor the example and only looked at the window was led by the 
 
 That no structure gets lost on the way to LSD is tested with random problems of seven heavy atoms, whose structures an engine that tries
 everything lists as well: links, bonds, rules, fragments, equal heteroatoms, up to two long-range couplings. 60,000 of them agreed on
-2026-12-28 (engine of [#99](https://github.com/steinbeck/ailsa-desk/pull/99), not yet in `main`; repeated for this page, 7 minutes on Linux). CI
-tries 300 of them in every run.
+2026-12-28 with the engine of [#99](https://github.com/steinbeck/ailsa-desk/pull/99), as its author had reported; the run was repeated for this page
+(7 minutes on Linux). CI tries 300 in every run. #99 came to `main` after the run of the packages named above, which therefore did not contain it.
 
 The example says little about other compounds. What the app proposes on its own, taken over without corrections, excluded the right structure in 7
 of 15 test cases, and in 3 of 15 the right one was among the first 200 ([proposals.md](dev/proposals.md#results)).
 
 **State: partly.** With the packages of the release this is still to be done. No person outside the project has tried it. The reviewers passed 14 of
-the 38 behaviours about elucidation (point 9); structures that got lost because of equal heteroatoms were one of their findings, which #99
-mends.
+the 38 behaviours about elucidation (point 9); structures that got lost because of equal heteroatoms were one of their findings. #99
+mends that; no reviewer has looked at it yet.
 
 ## 3. Solved by an AI, watched and corrected
 

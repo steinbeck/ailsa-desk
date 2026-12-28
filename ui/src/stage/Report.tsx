@@ -17,7 +17,7 @@ import { type Key, ppm, said, useT } from "../i18n";
 import { Structure } from "../molecule/Structure";
 import { Evidence, type Shown } from "./report/Evidence";
 import { SaveBar } from "./report/SaveBar";
-import { correlationName, otherSide, protonSide, reasonOf, signed, whoIs } from "./report/words";
+import { chosenBy, correlationName, otherSide, protonSide, signed, whoIs } from "./report/words";
 import "./report/report.css";
 
 type Show = (title: string, refs: readonly string[]) => void;
@@ -77,7 +77,7 @@ export function Report() {
           <RivalPart report={report} show={show} />
           <Assignment report={report} show={show} />
           <Correlations report={report} show={show} />
-          <Assumptions report={report} show={show} />
+          <Inputs report={report} show={show} />
           <Method report={report} show={show} />
         </article>
       </div>
@@ -152,16 +152,18 @@ function Head({ report }: { report: ReportData }) {
       </span>,
     ]);
   }
-  const by = report.concluded_by ? whoIs(report.concluded_by) : "";
+  const by = report.concluded_by;
+  const who = by?.from === "human" ? t("report.drewPerson") : by ? whoIs(by) : "";
   const outdated = report.outdated ? <p className="attention">{t("report.outdated")}</p> : null;
   return (
     <header className="report-head">
       {report.title ? <p className="soft">{report.title}</p> : null}
       <h1>{t(`report.${report.headline}` as Key)}</h1>
-      {by ? <p className="soft">{t("report.by", { who: by })}</p> : null}
+      {who ? <p className="soft">{t("report.drew", { who })}</p> : null}
       {report.headline === "not_concluded" ? (
         <p>{structure ? t("report.notConcludedText", { n: place?.[1] ?? 1 }) : t("report.nothing")}</p>
       ) : null}
+      {report.changed_since === null ? null : <p className="attention">{t("report.changedSince")}</p>}
       {outdated}
       <div className="report-result">
         {structure ? (
@@ -348,9 +350,9 @@ function Row({ ids, onOpen, children }: { ids: readonly string[]; onOpen: () => 
 function protonText(position: Position, overlapped: string): string {
   return position.protons
     .map(p => {
-      if (p.overlapped) return `${ppm(p.shift)}, ${overlapped}`;
+      if (p.overlapped) return `${ppm(p.listed)}, ${overlapped}`;
       const j = p.couplings.map(c => ppm(c, 1)).join(", ");
-      return `${ppm(p.shift)}${p.pattern ? `, ${p.pattern}` : ""}${j ? ` (${j})` : ""}`;
+      return `${ppm(p.listed)}${p.pattern ? `, ${p.pattern}` : ""}${j ? ` (${j})` : ""}`;
     })
     .join("; ");
 }
@@ -391,7 +393,9 @@ function Assignment({ report, show }: { report: ReportData; show: Show }) {
                   </button>
                 </th>
                 <td className="figure">{p.shift === null ? "" : ppm(p.shift)}</td>
-                <td>{hydrogensName(p.element, p.hydrogens)}</td>
+                <td>
+                  {hydrogensName(p.element, p.hydrogens)} <span className="soft">{p.hybrid}</span>
+                </td>
                 <td>{protonText(p, t("report.overlapped"))}</td>
                 <td>{p.hmbc.join(", ") + unsure}</td>
                 <td className="figure">{p.predicted === null ? "" : ppm(p.predicted)}</td>
@@ -411,11 +415,12 @@ function Correlations({ report, show }: { report: ReportData; show: Show }) {
   const t = useT();
   const all = report.correlations.filter(c => c.kind !== "one_bond");
   if (all.length === 0) return null;
-  const quiet = (c: Correlation) => c.status === "used" && !c.violated;
+  const quiet = (c: Correlation) => c.status === "used" && !c.long;
   const doubtful = all.filter(c => !quiet(c));
   const fine = all.filter(quiet);
   return (
     <Part title={t("report.correlations")}>
+      <p className="small soft">{t("report.statusOfApp")}</p>
       {doubtful.length > 0 ? (
         <details open>
           <summary>{t("report.correlationsNotUsed", { n: doubtful.length })}</summary>
@@ -462,9 +467,14 @@ function CorrelationTable({ rows, show }: { rows: readonly Correlation[]; show: 
               <td>{protonSide(c)}</td>
               <td>{otherSide(c)}</td>
               <td className="figure">{c.snr === null ? "" : Math.round(c.snr)}</td>
-              <td className={`line-${c.status}`}>{t(`links.${c.status}` as Key)}</td>
-              <td className={`figure ${c.violated ? "attention" : ""}`}>{c.bonds ?? ""}</td>
-              <td className="small">{reasonOf(c)}</td>
+              <td>
+                <span className={`line-${c.status}`}>{t(`links.${c.status}` as Key)}</span>
+                <span className="small soft report-chosen">{chosenBy(c)}</span>
+              </td>
+              <td className={`figure ${c.long ? "attention" : ""}`}>
+                {c.bonds === null ? "" : `${c.bonds}${c.long ? "*" : ""}`}
+              </td>
+              <td className="small">{said(c.basis)}</td>
             </Row>
           );
         })}
@@ -473,11 +483,17 @@ function CorrelationTable({ rows, show }: { rows: readonly Correlation[]; show: 
   );
 }
 
-function Assumptions({ report, show }: { report: ReportData; show: Show }) {
+/** What the search was given: chosen by the app, or decided by somebody. */
+function Inputs({ report, show }: { report: ReportData; show: Show }) {
   const t = useT();
   return (
-    <Part title={t("report.assumptions")}>
-      {report.assumptions.length === 0 ? <p>{t("report.assumptionsNone")}</p> : null}
+    <Part title={t("report.inputs")}>
+      <ul className="claims">
+        {report.given.map((claim, i) => (
+          <ClaimLine key={i} claim={claim} show={show} />
+        ))}
+      </ul>
+      <p className="report-decided">{t(report.assumptions.length > 0 ? "report.decided" : "report.decidedNone")}</p>
       <ul className="claims">
         {report.assumptions.map((a, i) => (
           <li key={i}>
@@ -486,7 +502,7 @@ function Assumptions({ report, show }: { report: ReportData; show: Show }) {
                 {said(a.text)}
               </button>
               <p className="small soft">
-                {[said(a.basis), t("report.by", { who: whoIs(a.by) })].filter(Boolean).join(", ")}
+                {t("report.decidedBy", { who: whoIs(a.by), why: said(a.basis) || t("report.noReason") })}
               </p>
             </div>
           </li>
@@ -530,7 +546,7 @@ function Method({ report, show }: { report: ReportData; show: Show }) {
             <span>{said(report.known_compounds.text)}</span>
           </li>
         ) : null}
-        {report.ai.length === 0 ? (
+        {report.ai.length === 0 && report.shares.every(s => s.who.who !== "ai") ? (
           <li>
             <span>{t("report.noAi")}</span>
           </li>
