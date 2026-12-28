@@ -123,9 +123,17 @@ export default async function flow({ start, step, shot, folder }) {
     const label = (await cell().getAttribute("aria-label")) ?? "";
     assert.match(label, /held back|zurückgehalten/, label);
     const lines = await record();
-    const at = lines.findLastIndex(l => /held back|zurückgehalten|holds? back/i.test(l) && !/^(AI|KI)/.test(l));
-    const said = (await page.locator('.record .spoken[data-by="ai"]').allInnerTexts()).filter(x =>
-      /held back|hold(s|ing)? back|zurückgehalten|zurückhält/i.test(x),
+    // What it says about it comes after the change, by the two shifts or in words.
+    const at = lines.findLastIndex(
+      line => /^(HMBC|AI|KI)?.*(held back|zurückgehalten)/s.test(line) && !/^(AI|KI)\b/.test(line),
+    );
+    const [carbon, ...protons] = before.split(":")[0].match(/\d+\.\d+/g);
+    const near = (x, digits) => Number(x).toFixed(digits).replace(".", "[.,]");
+    const named = text =>
+      new RegExp(near(carbon, 1)).test(text) && protons.some(p => new RegExp(near(p, 1).slice(0, -1)).test(text));
+    const after = await page.locator('.record .spoken[data-by="ai"]').allInnerTexts();
+    const said = after.filter(
+      text => named(text) || /(hold|held|holding) back|zurückgehalten|zurückgestellt/i.test(text),
     );
     assert.ok(said.length > 0, "the AI never mentions it");
     return { step: lines[at], said: said.slice(0, 3) };

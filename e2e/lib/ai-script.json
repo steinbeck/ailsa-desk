@@ -17,7 +17,7 @@
       {"call": "result_look", "input": {}},
       {"call": "search_start", "input": {}},
       {"call": "result_look", "input": {}},
-      {"text": "The first candidate fits all correlations in use."}
+      {"text": "The first candidate fits **all correlations in use**: `CC1CCC2(C)C(=O)c3ccoc3CC12C`.\n\nIt rests on\n- the methyl at 1.08, which couples with the carbonyl group,\n- the furan at 142.80 and 107.20.\n\nThe one that the user held back changes nothing."}
     ]
   ]
 }
