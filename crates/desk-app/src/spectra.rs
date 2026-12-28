@@ -73,6 +73,18 @@ impl Source for Remembering<'_> {
         self.note(path);
         self.inner.head(path, max)
     }
+    fn stream(
+        &self,
+        path: &str,
+        work: &mut dyn FnMut(&mut dyn std::io::Read) -> spectro_io::Result<()>,
+    ) -> spectro_io::Result<()> {
+        self.note(path);
+        self.inner.stream(path, work)
+    }
+    fn range(&self, path: &str, start: u64, len: usize) -> spectro_io::Result<Vec<u8>> {
+        self.note(path);
+        self.inner.range(path, start, len)
+    }
     fn limits(&self) -> spectro_io::Limits {
         self.inner.limits()
     }
