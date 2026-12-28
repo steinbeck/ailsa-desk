@@ -3,6 +3,8 @@
 A desktop app for working out the structure of a compound from its NMR spectra (computer-assisted structure elucidation,
 CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
 
+**[Website with installation, help and documentation](https://steinbeck.github.io/ailsa-desk/)**
+
 [![CI](https://github.com/steinbeck/ailsa-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/steinbeck/ailsa-desk/actions/workflows/ci.yml)
 
 > **Prototype.** There is no release yet. The first preview, 0.1.0, is in preparation; until then the app has to be
