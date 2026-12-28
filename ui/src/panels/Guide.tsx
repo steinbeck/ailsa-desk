@@ -9,6 +9,7 @@ import { parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
 import { inOrder, useAll, useProject, useSample } from "../core/project";
 import { pickMany } from "../core/selection";
+import type { View } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
 import type { Link } from "../generated/Link";
@@ -36,7 +37,7 @@ interface Case {
   links: readonly Link[];
   bonds: readonly Bond[];
   live: Live | null;
-  goTo: (view: string) => void;
+  goTo: (view: View) => void;
 }
 
 function kinds(c: Case, kind: Spectrum["kind"]): Spectrum | undefined {
@@ -190,7 +191,7 @@ function* questions(c: Case): Generator<Question> {
   }
 }
 
-export function Guide({ goTo }: { goTo: (view: string) => void }): ReactNode {
+export function Guide({ goTo }: { goTo: (view: View) => void }): ReactNode {
   const t = useT();
   const sample = useSample();
   const spectra = useAll("spectrum");

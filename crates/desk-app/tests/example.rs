@@ -4,6 +4,8 @@
 
 use case_engine::graph::{Node, Structure};
 use desk_app::app::{App, Event, Places};
+use desk_app::candidates::{Candidate, CandidateAtom, CandidateBond, CandidateList};
+use desk_app::checks::{self, Check, CheckKind};
 use desk_app::search::{CANDIDATES, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
@@ -84,7 +86,7 @@ impl Session {
     }
 
     fn search(&self) -> EngineRun {
-        let run = self.run(Command::SearchStart {}).unwrap().remove(0);
+        let run = self.run(Command::SearchStart { long_range: None }).unwrap().remove(0);
         let end = Instant::now() + Duration::from_secs(60);
         loop {
             let entity = self.app.state().unwrap().get::<EngineRun>(&run).cloned().unwrap();
@@ -232,4 +234,126 @@ fn the_proposed_links_lead_to_the_right_structure() {
     assert_eq!(run.outcome, SearchOutcome::Solutions);
     assert!(run.structures < 30, "{} structures", run.structures);
     assert!(s.found(&run).contains(&the_answer()), "the right structure is not among the candidates");
+}
+
+/// The list of candidates as the ranking would give it, with the published structure in front.
+fn ranked(stored: &StoredCandidates, mean: f64) -> CandidateList {
+    let answer = the_answer();
+    let structure = stored.candidates.iter().find(|c| c.identity == answer).unwrap().assignments[0].clone();
+    let atoms = structure
+        .nodes
+        .iter()
+        .zip(&stored.atoms)
+        .map(|(n, id)| CandidateAtom {
+            id: Some(id.clone()),
+            element: n.element.clone(),
+            h: n.hydrogens,
+            charge: 0,
+            x: 0.0,
+            y: 0.0,
+            observed: None,
+            predicted: None,
+            deviation: None,
+            outside: false,
+            uncertain: false,
+        })
+        .collect();
+    let place = |i: usize| u32::try_from(i).unwrap();
+    let bonds = structure
+        .bonds
+        .iter()
+        .map(|(a, b, order)| CandidateBond { a: place(*a), b: place(*b), order: *order, aromatic: false })
+        .collect();
+    let first = Candidate {
+        rank: 1,
+        key: "right".into(),
+        smiles: String::new(),
+        assignments: 1,
+        mean: Some(mean),
+        largest: None,
+        largest_at: None,
+        support: Some(0.0),
+        tied: false,
+        outside: 0,
+        compared: 14,
+        atoms,
+        bonds,
+    };
+    CandidateList {
+        total: place(stored.candidates.len()),
+        predictor: None,
+        solvent: None,
+        unranked: None,
+        usual_mean: Some(2.87),
+        usual_outside: Some(2),
+        items: vec![first],
+    }
+}
+
+#[test]
+fn what_has_to_be_said_beside_the_result_is_said() {
+    let s = session();
+    if s.app.places.lsd.is_none() {
+        assert!(std::env::var_os("AILSA_DESK_REQUIRE_ENGINES").is_none());
+        eprintln!("skipped: LSD is missing");
+        return;
+    }
+    prepare(&s);
+    s.run(Command::AtomsPropose {}).unwrap();
+    for kind in [SpectrumKind::Cosy, SpectrumKind::Hmbc] {
+        let spectrum = s.spectrum(kind);
+        s.run(Command::LinksPropose { spectrum: spectrum.id, tolerance_indirect: 0.0, tolerance_proton: 0.0 }).unwrap();
+    }
+    let run = s.search();
+    let bytes = s.app.with_desk(|d| Ok(d.store().artefact(run.id.as_str(), CANDIDATES)?)).unwrap().unwrap();
+    let stored: StoredCandidates = serde_json::from_slice(&bytes).unwrap();
+    let said = |outcome: SearchOutcome, mean: f64| {
+        let state = s.app.state().unwrap();
+        let ranked = ranked(&stored, mean);
+        checks::list(&s.app, &state, &checks::Result { outcome, stored: &stored, ranked: &ranked })
+    };
+    let kinds = |list: &[Check]| list.iter().map(|c| c.kind).collect::<Vec<_>>();
+
+    let list = said(SearchOutcome::Solutions, 1.93);
+    use CheckKind::{
+        ConstitutionOnly, FormulaUnsupported, HeldBackLong, Incomplete, LongRangeChanges, LongRangeNotTried, PoorFit,
+    };
+    for kind in [LongRangeNotTried, HeldBackLong, FormulaUnsupported, ConstitutionOnly] {
+        assert!(kinds(&list).contains(&kind), "{kind:?} is missing");
+    }
+    assert!(!kinds(&list).contains(&PoorFit) && !kinds(&list).contains(&Incomplete));
+    assert!(list.windows(2).all(|w| w[0].weight <= w[1].weight));
+    // The correlation that spans four bonds is the one that decides the case in the end; it must not get lost.
+    let (c, h) = (s.atom(163.11).id, s.atom(17.83).id);
+    let state = s.app.state().unwrap();
+    let decisive = state
+        .all::<Link>()
+        .find(|l| l.kind == LinkKind::Hmbc && l.a.contains(&c) && l.b.contains(&h))
+        .map(|l| l.id.clone())
+        .unwrap();
+    assert!(list.iter().find(|c| c.kind == HeldBackLong).unwrap().refs.contains(&decisive));
+
+    // A bad fit and a search cut short come first.
+    let bad = said(SearchOutcome::SolutionLimit, 5.46);
+    assert!(bad[..2].iter().all(|c| c.weight == checks::Weight::Objection));
+    assert!(kinds(&bad).contains(&PoorFit) && kinds(&bad).contains(&Incomplete));
+
+    // Once it was searched with a long coupling allowed, the advice gives way to the outcome.
+    let settings = |long_range: u8| Command::SearchSet {
+        engine: None,
+        time_limit_s: None,
+        max_solutions: None,
+        long_range: Some(long_range),
+        forbidden_rings: None,
+        bredt: None,
+        max_combinations: None,
+        extra_lsd: None,
+    };
+    s.run(settings(1)).unwrap();
+    let wider = s.search();
+    assert!(wider.outcome == SearchOutcome::Solutions && wider.structures > run.structures);
+    s.run(settings(0)).unwrap();
+    let list = said(SearchOutcome::Solutions, 1.93);
+    assert!(!kinds(&list).contains(&LongRangeNotTried));
+    assert!(list.iter().any(|c| c.kind == LongRangeChanges && c.refs == [wider.id.clone()]));
 }

@@ -148,7 +148,12 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
             rows.truncate(rows.count - rows.count % per_increment);
         }
         change.apply(&mut rows);
-        let mut reference = Reference::indirect(p, experiment.kind, &mut remarks);
+        let mut reference = if measurement.shows_couplings() {
+            // Couplings in Hz around zero; a reference for shifts does not apply.
+            Reference { centre_ppm: None, ..Reference::new(p, ["sw1", "reffrq1", "rfl1", "rfp1"], Channel::Observe) }
+        } else {
+            Reference::indirect(p, experiment.kind, &mut remarks)
+        };
         if encoding == Encoding2D::Tppi {
             // Half of the stated width is the mirror image.
             reference.width_hz /= 2.0;
@@ -364,6 +369,11 @@ impl Measurement {
         experiment.instrument = Some(console.map_or("Varian/Agilent".to_owned(), |c| format!("Varian/Agilent {c}")));
         experiment.date = p.text("time_run").and_then(iso_date).or_else(|| p.text("date").and_then(clean));
         experiment
+    }
+
+    fn shows_couplings(&self) -> bool {
+        let sequence = self.parameters.text("seqfil").unwrap_or_default();
+        classify(&Clues { sequence, dimensions: 2, ..Clues::default() }).indirect == Indirect::Coupling
     }
 
     /// The recorded increments, listed in the file `sampling.sch`, one per line.

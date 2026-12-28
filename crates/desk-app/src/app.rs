@@ -2,18 +2,18 @@
 
 use crate::chem::{Chem, ChemProgram};
 use crate::search::{self, LiveSearch};
-use crate::{measure, propose};
+use crate::{measure, propose, settings};
 use desk_core::command::Command;
 use desk_core::desk::{Desk, Receipt};
-use desk_core::exec::Refusal;
-use desk_core::model::{Actor, Id};
+use desk_core::exec::{Done, Refusal};
+use desk_core::model::{Actor, Id, SearchSettings};
 use desk_core::state::State;
-use desk_core::store::{Store, StoreError};
+use desk_core::store::StoreError;
 use desk_core::text;
 use desk_core::text::Text;
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -58,6 +58,10 @@ pub enum Event {
     ChemReady {
         ready: bool,
     },
+    /// Whether the user's file holds everything done so far.
+    Saved {
+        saved: crate::workspace::Saved,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -83,11 +87,14 @@ pub struct App {
     jobs: Mutex<HashMap<u64, (Option<Id>, case_engine::search::Cancel)>>,
     next_job: AtomicU64,
     pub live: LiveSearch,
+    pub settings: settings::Keeper,
     pub(crate) candidates: crate::candidates::Cache,
     pub(crate) spectra: crate::spectra::SpectrumCache,
+    pub(crate) workspace: crate::workspace::Workspace,
+    pub(crate) bench: crate::preview::Bench,
 }
 
-fn clock() -> desk_core::desk::Clock {
+pub(crate) fn clock() -> desk_core::desk::Clock {
     Box::new(|| jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
 }
 
@@ -95,7 +102,7 @@ pub fn no_project() -> Refusal {
     Refusal { code: "no_project".into(), text: text!("No project is open.", "Es ist kein Projekt geöffnet.") }
 }
 
-fn cannot_open(e: &StoreError) -> Refusal {
+pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
     let text = match e {
         StoreError::NotAProject => {
             text!("This file is not an Ailsa-Desk project.", "Diese Datei ist kein Ailsa-Desk-Projekt.")
@@ -117,6 +124,7 @@ fn cannot_open(e: &StoreError) -> Refusal {
 impl App {
     pub fn new(places: Places, events: Sender<Event>) -> Arc<Self> {
         let chem = Arc::new(Chem::new(places.chem.clone()));
+        let settings = settings::Keeper::new(&places.data);
         Arc::new(Self {
             places,
             chem,
@@ -125,9 +133,12 @@ impl App {
             events: Mutex::new(events),
             jobs: Mutex::default(),
             next_job: AtomicU64::new(1),
-            live: LiveSearch::default(),
+            live: LiveSearch::new(settings.now().live),
+            settings,
             candidates: crate::candidates::Cache::default(),
             spectra: crate::spectra::SpectrumCache::default(),
+            workspace: crate::workspace::Workspace::default(),
+            bench: crate::preview::Bench::default(),
         })
     }
 
@@ -136,49 +147,40 @@ impl App {
         let _ = lock(&self.events).send(event);
     }
 
-    fn install(self: &Arc<Self>, desk: Desk) {
+    pub(crate) fn install(self: &Arc<Self>, desk: Desk) {
         self.close();
         *lock(&self.latest) = Some(Arc::new(desk.state().clone()));
         *lock(&self.desk) = Some(desk);
         self.tell(Event::ProjectChanged);
+        self.settle_interrupted();
         self.live.follow(self);
     }
 
-    /// Starts a project in the app's own folder; it is saved from the first step on.
-    pub fn new_project(self: &Arc<Self>) -> Result<PathBuf, Refusal> {
-        let folder = self.places.data.join("projects");
-        let failed = |e: &dyn std::fmt::Display| Refusal {
-            code: "storage".into(),
-            text: text!("No project could be created: {}.", "Es ließ sich kein Projekt anlegen: {}."; e),
-        };
-        std::fs::create_dir_all(&folder).map_err(|e| failed(&e))?;
-        let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H.%M").to_string();
-        let path = (1..1000)
-            .map(|n| {
-                folder.join(if n == 1 { format!("{stamp}.ailsadesk") } else { format!("{stamp} ({n}).ailsadesk") })
-            })
-            .find(|p| !p.exists())
-            .ok_or_else(|| failed(&"too many projects"))?;
-        let store = Store::create(&path).map_err(|e| failed(&e))?;
-        self.install(Desk::new(store, clock()).map_err(|e| failed(&e))?);
-        Ok(path)
-    }
-
-    pub fn open_project(self: &Arc<Self>, path: &Path) -> Result<(), Refusal> {
-        let store = Store::open(path).map_err(|e| cannot_open(&e))?;
-        let desk = Desk::new(store, clock()).map_err(|e| cannot_open(&e))?;
-        self.install(desk);
-        self.settle_interrupted();
-        Ok(())
+    /// Limits of the search other than the usual ones are recorded in the new project, where everybody can see them.
+    pub(crate) fn limit(&self, desk: &mut Desk) -> Result<(), Refusal> {
+        let (limits, usual) = (self.settings.now().search, settings::SearchLimits::default());
+        if limits == usual {
+            return Ok(());
+        }
+        desk.record(&Actor::App, Command::AppRecord { what: "limits".into() }, None, |tx| {
+            tx.put(SearchSettings {
+                time_limit_s: limits.seconds,
+                max_solutions: limits.solutions,
+                max_combinations: limits.combinations,
+                ..SearchSettings::default()
+            });
+            Ok(Done::new(text!(
+                "Limits of the search as set for new projects: {} s, {} solutions, {} combinations",
+                "Grenzen der Suche wie für neue Projekte eingestellt: {} s, {} Lösungen, {} Kombinationen";
+                limits.seconds, limits.solutions, limits.combinations
+            )))
+        })
+        .map(|_| ())
     }
 
     /// Runs that were going on when the app ended are marked as such.
     fn settle_interrupted(self: &Arc<Self>) {
         search::settle_interrupted(self);
-    }
-
-    pub fn save_copy(&self, path: &Path) -> Result<(), Refusal> {
-        self.with_desk(|desk| desk.store().copy_to(path).map_err(Refusal::from))
     }
 
     pub fn close(&self) {
@@ -187,6 +189,7 @@ impl App {
         }
         self.live.stop();
         self.spectra.clear();
+        self.bench.clear();
         *lock(&self.desk) = None;
         *lock(&self.latest) = None;
     }
@@ -204,7 +207,8 @@ impl App {
         // Before anything is read from disk or started: some commands do their work before they reach the journal.
         self.with_desk(|desk| desk.admit(actor, &command, why.as_deref()))?;
         match &command {
-            Command::SearchStart {} => return search::start(self, actor, why),
+            Command::SearchStart { long_range } => return search::start(self, actor, why, *long_range),
+            Command::CandidatesRank { run } => return crate::candidates::record(self, actor, why, run),
             Command::SearchCancel { run } => return search::cancel(self, run),
             Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
             Command::PeaksPick { spectrum, min_snr, region } => {
@@ -269,6 +273,7 @@ impl App {
             Ok(receipt)
         })?;
         if receipt.step.is_some() {
+            self.touched();
             self.live.follow(self);
         }
         Ok(receipt)
