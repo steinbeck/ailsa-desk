@@ -266,6 +266,15 @@ fn present<'a>(state: &'a State, new: &Link) -> Option<&'a Link> {
     state.all::<Link>().find(|l| l.id != new.id && l.kind == new.kind && same(&l.a, &new.a) && same(&l.b, &new.b))
 }
 
+/// Something else than what is told in detail, such as the protons of an atom or a line of the input.
+fn or_changed(list: Vec<Altered>, differs: bool, what: impl FnOnce() -> Text) -> Vec<Altered> {
+    if !list.is_empty() || !differs {
+        return list;
+    }
+    let as_left = text!("as you left it", "wie Du es gesetzt hast");
+    vec![altered(what(), as_left, text!("changed", "geändert"))]
+}
+
 fn one(state: &State, change: &Change) -> Vec<Altered> {
     match (change.before.as_deref(), change.after.as_deref()) {
         (Some(before), None) => vec![altered(what(state, before), says(before), text!("removed", "gelöscht"))],
@@ -277,9 +286,17 @@ fn one(state: &State, change: &Change) -> Vec<Altered> {
             let before = before.unwrap_or_else(|| text!("not there", "nicht vorhanden"));
             vec![altered(what(state, after), before, says(after))]
         }
-        (Some(Entity::Atom(before)), Some(Entity::Atom(after))) => in_atom(state, before, after),
+        (Some(old @ Entity::Atom(before)), Some(Entity::Atom(after))) => {
+            // Numbers and origin follow from other changes; nobody decided them.
+            let same = Atom { label: before.label.clone(), origin: before.origin.clone(), ..after.clone() };
+            or_changed(in_atom(state, before, after), same != *before, || what(state, old))
+        }
         (Some(Entity::Sample(before)), Some(Entity::Sample(after))) => in_sample(before, after),
-        (Some(Entity::Search(before)), Some(Entity::Search(after))) => in_search(before, after),
+        (Some(Entity::Search(before)), Some(Entity::Search(after))) => {
+            or_changed(in_search(before, after), before != after, || {
+                text!("settings of the search", "Einstellungen der Suche")
+            })
+        }
         (Some(before @ Entity::Link(old)), Some(after @ Entity::Link(new))) => {
             let mut now = says(after);
             if (&old.a, &old.b) != (&new.a, &new.b) {
@@ -290,11 +307,8 @@ fn one(state: &State, change: &Change) -> Vec<Altered> {
         }
         (Some(before), Some(after)) => {
             let (old, new) = (says(before), says(after));
-            if old == new {
-                let as_left = text!("as you left it", "wie Du es gesetzt hast");
-                return vec![altered(what(state, before), as_left, text!("changed", "geändert"))];
-            }
-            vec![altered(what(state, before), old, new)]
+            let told = if old == new { Vec::new() } else { vec![altered(what(state, before), old, new)] };
+            or_changed(told, true, || what(state, before))
         }
         (None, None) => Vec::new(),
     }

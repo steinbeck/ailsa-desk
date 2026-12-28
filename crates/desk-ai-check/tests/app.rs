@@ -922,9 +922,16 @@ fn asks(s: &AiState) -> bool {
 fn the_question_says_what_would_change_and_why() {
     let bond = json!({ "links": ["l1"], "status": "used", "why": "The cross-peak is as strong as its neighbours." });
     let methyl = json!({ "atom": "a1", "hydrogens": [3], "why": "Three protons by the integral." });
+    let formula = json!({ "formula": "C3H6O", "why": "The mass fits better." });
+    let gone = json!({ "atoms": ["a2"], "why": "It is the solvent." });
     let service = Service::start(
         Options::default(),
-        [Reply::Calls(vec![call("links_set", &bond)]), Reply::Calls(vec![call("atoms_set", &methyl)])],
+        [
+            Reply::Calls(vec![call("links_set", &bond)]),
+            Reply::Calls(vec![call("atoms_set", &methyl)]),
+            Reply::Calls(vec![call("sample_set", &formula)]),
+            Reply::Calls(vec![call("atoms_remove", &gone)]),
+        ],
     );
     let desk = desk(Some(&service));
     let mut carbon_with = carbon(17.83);
@@ -940,6 +947,7 @@ fn the_question_says_what_would_change_and_why() {
         status: desk_core::model::LinkStatus::Held,
         reach: None,
     });
+    desk.ask("run", json!({ "command": { "cmd": "sample.set", "args": { "formula": "C2H6O" } } })).unwrap();
     desk.agree("claude_api");
     let id = desk.start();
     let wish = |run: AiRun| match run.state {
@@ -967,6 +975,16 @@ fn the_question_says_what_would_change_and_why() {
         assert!(!text.en.contains("a1") && !text.en.contains("C1"), "{text:?}");
     }
     desk.ask("ai.decide", json!({ "agree": true })).unwrap();
+    let german = |what: &str, is: fn(&Command) -> bool| {
+        let run = desk.wait(&id, what, |s| matches!(s, AiState::Asking { wants: Some(w), .. } if is(&w.command)));
+        desk.ask("ai.decide", json!({ "agree": false })).unwrap();
+        let changes = wish(run).changes;
+        changes.iter().map(|c| format!("{}: {} → {}", c.what.de, c.before.de, c.after.de)).collect::<Vec<_>>()
+    };
+    let asked = german("the formula", |c| matches!(c, Command::SampleSet { .. }));
+    assert_eq!(asked, ["Summenformel: C2H6O → C3H6O"]);
+    let asked = german("the carbon", |c| matches!(c, Command::AtomsRemove { .. }));
+    assert_eq!(asked[0], "C bei 163.11 ppm: CH2, sp3 → gelöscht");
     desk.end(&id);
 }
 

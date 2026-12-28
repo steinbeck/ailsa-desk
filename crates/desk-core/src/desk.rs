@@ -213,7 +213,7 @@ impl Desk {
         }
         let mut agreed = false;
         if kind == EntryKind::Do
-            && let Err((step, objection)) = Guard::respects_people(&self.journal, actor, &changes)
+            && let Err((step, objection)) = Guard::respects_people(&self.journal, &self.state, actor, &changes)
         {
             agreed = command.known().is_some_and(|c| self.guard.take_agreement(actor, c));
             if !agreed {

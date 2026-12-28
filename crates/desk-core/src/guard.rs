@@ -6,11 +6,12 @@
 use crate::command::Command;
 use crate::exec::Refusal;
 use crate::journal::{Entry, EntryKind, Journal};
-use crate::model::{Actor, Entity, Kind, SearchSettings};
-use crate::state::Change;
+use crate::model::{Actor, Entity, Id, Kind, Link, LinkKind, LinkStatus, SearchSettings};
+use crate::state::{Change, State};
 use crate::text::Text;
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 #[derive(Debug, Default)]
 pub struct Guard {
@@ -24,6 +25,7 @@ pub struct Guard {
 const DESCRIBING: &[&str] = &[
     "id",
     "label",
+    "named",
     "origin",
     "basis",
     "kind_origin",
@@ -60,11 +62,13 @@ fn facts(entity: &Entity) -> Map<String, Value> {
     }
 }
 
-fn says_nothing(value: &Value) -> bool {
+/// True if whoever made an entity with this in it left the field alone. In some fields the usual value is a statement as well: a
+/// correlation of the usual reach, an atom without charge, a conclusion that stands.
+fn says_nothing(field: &str, value: &Value) -> bool {
     match value {
-        Value::Null => true,
-        Value::Bool(b) => !b,
-        Value::Number(n) => n.as_f64() == Some(0.0),
+        Value::Null => field != "reach",
+        Value::Bool(b) => !b && field != "withdrawn",
+        Value::Number(n) => n.as_f64() == Some(0.0) && field != "charge",
         Value::String(s) => s.is_empty(),
         Value::Array(a) => a.is_empty(),
         Value::Object(_) => false,
@@ -86,7 +90,7 @@ fn touched(change: &Change) -> HashSet<String> {
             if a.kind() == Kind::Search {
                 return differing(&facts(&SearchSettings::default().into()), &map);
             }
-            map.iter().filter(|(_, v)| !says_nothing(v)).map(|(k, _)| k.clone()).collect()
+            map.iter().filter(|(k, v)| !says_nothing(k, v)).map(|(k, _)| k.clone()).collect()
         }
         (None, None) => HashSet::new(),
     }
@@ -117,13 +121,43 @@ fn is_routine(command: &Command) -> bool {
 fn content(entity: &Entity) -> Option<Value> {
     let mut map = facts(entity);
     match entity {
-        Entity::Link(_) => map.retain(|k, _| matches!(k.as_str(), "kind" | "a" | "b")),
         Entity::Bond(_) | Entity::Rule(_) | Entity::Fragment(_) => {
             map.remove("name");
         }
         _ => return None,
     }
     Some(Value::Object(map))
+}
+
+/// True if both correlations are of one kind and at least one pair of atoms is in both.
+fn same_pair(one: &Link, other: &Link) -> bool {
+    let has = |a: &Id, b: &Id| other.a.contains(a) && other.b.contains(b);
+    let meets = |a: &Id, b: &Id| has(a, b) || (one.kind == LinkKind::Cosy && has(b, a));
+    one.kind == other.kind && one.a.iter().any(|a| one.b.iter().any(|b| meets(a, b)))
+}
+
+/// The step in which a person decided against what a new correlation says: by holding back, rejecting or loosening one between
+/// the same atoms, or by removing it.
+fn decided_against<'a>(journal: &'a Journal, void: &HashSet<u64>, state: &State, new: &Link) -> Option<&'a Entry> {
+    if new.status != LinkStatus::Used {
+        return None;
+    }
+    let present = state.all::<Link>().filter(|l| l.id != new.id && same_pair(l, new)).find_map(|link| {
+        // What it would be if the new one were an answer to it.
+        let answered = Link { status: new.status, reach: new.reach, ..link.clone() };
+        let entity = |l: Link| Some(Arc::new(Entity::from(l)));
+        let change = Change { id: link.id.clone(), before: entity(link.clone()), after: entity(answered) };
+        decided_by_person(journal, void, state, &change)
+    });
+    present.or_else(|| {
+        journal.entries().iter().rev().find(|e| {
+            let removed = |c: &Change| match (c.before.as_deref(), &c.after) {
+                (Some(Entity::Link(gone)), None) => same_pair(gone, new),
+                _ => false,
+            };
+            e.actor == Actor::Human && !void.contains(&e.step) && e.changes.iter().any(removed)
+        })
+    })
 }
 
 /// Steps that no longer hold because they were undone or taken back.
@@ -154,10 +188,18 @@ fn void(journal: &Journal) -> HashSet<u64> {
 }
 
 /// The step in which a person decided what this change would alter, if there is one that still holds.
-fn decided_by_person<'a>(journal: &'a Journal, void: &HashSet<u64>, change: &Change) -> Option<&'a Entry> {
+fn decided_by_person<'a>(
+    journal: &'a Journal,
+    void: &HashSet<u64>,
+    state: &State,
+    change: &Change,
+) -> Option<&'a Entry> {
     let mut open = touched(change);
     if change.before.is_none() {
-        // Something new. Refused only if a person removed exactly this before.
+        if let Some(Entity::Link(new)) = change.after.as_deref() {
+            return decided_against(journal, void, state, new);
+        }
+        // Something else that is new. Refused only if a person removed exactly this before.
         let new = content(change.after.as_ref()?)?;
         return journal.entries().iter().rev().find(|e| {
             e.actor == Actor::Human
@@ -266,13 +308,21 @@ impl Guard {
         })
     }
 
-    /// Refuses changes of an AI to what a person decided, and names the step of that decision.
-    pub(crate) fn respects_people(journal: &Journal, actor: &Actor, changes: &[Change]) -> Result<(), (u64, Refusal)> {
+    /// Refuses changes of an AI to what a person decided, and names the step of that decision. `state` is that before the
+    /// changes.
+    pub(crate) fn respects_people(
+        journal: &Journal,
+        state: &State,
+        actor: &Actor,
+        changes: &[Change],
+    ) -> Result<(), (u64, Refusal)> {
         if !matches!(actor, Actor::Ai { .. }) {
             return Ok(());
         }
         let void = void(journal);
-        let Some(entry) = changes.iter().find_map(|c| decided_by_person(journal, &void, c)) else { return Ok(()) };
+        let Some(entry) = changes.iter().find_map(|c| decided_by_person(journal, &void, state, c)) else {
+            return Ok(());
+        };
         Err((
             entry.step,
             Refusal {
