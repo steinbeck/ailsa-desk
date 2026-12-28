@@ -13,6 +13,7 @@ engines or Python.
 | `src/stage/` | what changes in the middle: spectra, correlations, comparison, report |
 | `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React |
 | `src/molecule/` | drawing of structures |
+| `src/conditions/` | window with everything demanded beside the correlations: rules, bonds, engine, limits, LSD input |
 | `src/parts/` | small controls on top of React Aria, icons |
 | `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |
 | `src/around/` | what surrounds the work: search for actions, settings, help, tour |

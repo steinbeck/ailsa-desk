@@ -98,9 +98,22 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
-| `lsd.input` | | the input for LSD with the origin of each line, combinations of open alternatives |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |
+
+### Conditions of the search
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `search.settings` | | `SearchSettings` in force, also those nobody has changed |
+| `engines` | | list of `EngineInfo`: what each engine can use and what it would leave aside now |
+| `isomers` | | `Isomers`: how many the formula has, counted by Surge |
+| `conditions.list` | | list of `Named`: bonds, rules, fragments and settings by name, without a search |
+| `conditions` | | `Conditions`: what would be left without each of them; one search for each |
+| `conditions.try` | `command`: `Command` | `Effect`: what would be left after a command, without carrying it out |
+| `engine.input` | `combination`, from 0, optional | `EngineInput`: what the engine is given, with the origin of each line |
+| `lsd.check` | `text` | `InputByHand`: why an LSD input written by hand cannot be used, and which places outside its folder it opens |
+| `lsd.save` | `path`, `text`, `combination` | writes an LSD input with the files it names beside it; other files are never replaced |
 
 ### Spectra
 

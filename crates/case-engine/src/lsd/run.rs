@@ -1,5 +1,6 @@
 //! One run of LSD: write the files, start, watch the clock, read the list.
 
+use super::by_hand::refuse_writing_elsewhere;
 use super::input::unknown_atom;
 use super::split::split;
 use super::{read_report, read_solutions, write};
@@ -88,6 +89,8 @@ impl Engine for Lsd {
         if let Some(why) = unknown_atom(problem) {
             return Err(why);
         }
+        // Lines added by hand are read by LSD like the others.
+        refuse_writing_elsewhere(&problem.extra_lsd).map_err(|e| e.to_string())?;
         // One more than wanted: only then can a complete list be told from one cut short.
         Ok(write(problem, assignment, max_solutions.saturating_add(1)))
     }
@@ -122,6 +125,9 @@ fn wait(child: &mut Child, task: &Task<'_>) -> (Option<End>, Option<String>) {
                 stop = Some(End::Cancelled);
             } else if Instant::now() >= task.deadline {
                 stop = Some(End::TimeLimit);
+            } else if task.found.load(Ordering::Relaxed) > task.max_solutions {
+                // An input written by hand may have no MAXS; its list would fill the disk.
+                stop = Some(End::SolutionLimit);
             }
             if stop.is_some() {
                 let _ = std::fs::write(task.folder.join("stoplsd"), "");

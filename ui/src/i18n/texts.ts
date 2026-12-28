@@ -3,6 +3,7 @@ import { define } from "./define";
 import { aiTexts } from "./texts.ai";
 import { accessTexts } from "./texts.ai-settings";
 import { around } from "./texts.around";
+import { conditionTexts } from "./texts.conditions";
 import { doubtTexts } from "./texts.doubts";
 import { lookup } from "./texts.lookup";
 import { spectraTexts } from "./texts.spectra";
@@ -113,7 +114,11 @@ const main = define({
   },
   "remains.refused": { en: "The entries contradict each other", de: "Die Einträge widersprechen sich" },
   "remains.failed": { en: "The search failed", de: "Die Suche ist fehlgeschlagen" },
-  "remains.notRun": { en: "LSD is missing", de: "LSD fehlt" },
+  "remains.notRun": { en: "The engine is missing", de: "Die Engine fehlt" },
+  "remains.cancelled": {
+    en: "Stopped; {n} structures until then",
+    de: "Angehalten; bis dahin {n} Strukturen",
+  },
   "remains.single": {
     en: "One structure is no proof. Look at its deviations and at what was left out.",
     de: "Eine einzige Struktur ist kein Beweis. Sieh Dir die Abweichungen an und das, was weggelassen wurde.",
@@ -259,4 +264,14 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...accessTexts, ...doubtTexts, ...aiTexts, ...spectraTexts, ...around, ...lookup, ...tour };
+export const texts = {
+  ...main,
+  ...accessTexts,
+  ...doubtTexts,
+  ...aiTexts,
+  ...spectraTexts,
+  ...around,
+  ...lookup,
+  ...tour,
+  ...conditionTexts,
+};
