@@ -33,7 +33,7 @@ pub enum ExperimentKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Experiment {
     pub kind: ExperimentKind,
-    /// What the kind was concluded from, for people: `pulse program hsqcedetgpsisp2.3`.
+    /// What the kind was concluded from, for people: `pulse sequence hsqcedetgpsisp2.3`.
     pub basis: String,
     /// The sign of cross-peaks tells CH2 from CH and CH3, as far as the pulse sequence says so.
     pub edited: Option<bool>,
@@ -43,10 +43,11 @@ pub struct Experiment {
     pub solvent: Option<String>,
     pub temperature_k: Option<f64>,
     pub pulse_sequence: Option<String>,
+    /// Proton frequency of the magnet, whatever nucleus was observed (`400` for a 13C spectrum at 100.6 MHz).
     pub spectrometer_mhz: Option<f64>,
     pub scans: Option<u32>,
     pub instrument: Option<String>,
-    /// As written in the file; formats differ too much for one type.
+    /// ISO 8601 if the file gives a time stamp, otherwise as written in the file.
     pub date: Option<String>,
 }
 
