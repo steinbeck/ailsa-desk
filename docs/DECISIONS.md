@@ -130,7 +130,8 @@ instead of several hundred.
 **D-25 A proposal holds weak correlations back.** A cross-peak below 40 % of the strongest correlation of the same proton starts as
 *held back*. *Why:* couplings over four bonds are usually weaker than those over two and three, and a wrong hard condition
 excludes the right structure for good, while a held one only leaves more candidates. *Evidence:* on the example this holds back all
-six correlations over four bonds and three of 33 ordinary ones. One data set; to be checked on the development sets.
+six correlations over four bonds and three of 33 ordinary ones. One data set; to be checked on the development sets. *Checked on
+2026-12-28:* 40 % stays for CH3; sp2 CH now 30 %, other CH and CH2 25 % (`docs/dev/proposals.md`).
 
 **D-26 A person's own idea can be tested.** The expert draws or pastes a structure and learns whether it is among the candidates
 and, if not, which entries exclude it. *Why:* missing from the first plan; it is the question experts ask first and the best

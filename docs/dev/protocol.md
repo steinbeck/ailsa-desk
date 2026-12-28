@@ -107,6 +107,13 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |
 
+### Proposals
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `signals.outside` | | `Outside` or null: 13C signals that probably do not belong to the substance, with the reason. Changes nothing; `peaks.set_role` sets them aside |
+| `atoms.insight` | | evidence and weights behind `atoms.propose`, for developers; its form may change |
+
 ### Conditions of the search
 
 | Method | Parameters | Answer |

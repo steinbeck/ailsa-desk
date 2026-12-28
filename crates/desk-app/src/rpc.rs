@@ -307,6 +307,8 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             }
             give(insight::what_if(app, &*app.state()?, &take::<P>(params)?.links)?)
         }
+        "signals.outside" => give(crate::propose::outside(app)?),
+        "atoms.insight" => give(crate::propose::insight(app)?),
         "blame" => give(insight::blame(app, &*app.state()?)?),
         "rounds" => give(crate::rounds::list(app)?),
         "compare" => {

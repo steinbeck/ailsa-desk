@@ -34,6 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::checks::Check::export_all(&config)?;
     desk_app::conclude::Draft::export_all(&config)?;
     desk_app::insight::WhatIf::export_all(&config)?;
+    desk_app::propose::Outside::export_all(&config)?;
     desk_app::insight::Blame::export_all(&config)?;
     desk_app::conditions::Conditions::export_all(&config)?;
     desk_app::conditions::Named::export_all(&config)?;

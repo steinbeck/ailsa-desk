@@ -32,6 +32,7 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [lsd-behaviour.md](lsd-behaviour.md) | how LSD 3.5.3 really behaves: exit codes, limits, traps |
 | [processing.md](processing.md) | methods for processing and measuring, compared with vendors' spectra, with gaps |
 | [performance.md](performance.md) | how fast the app is, how that is measured, and what is not |
+| [proposals.md](proposals.md) | how atoms and correlations are proposed, measured on 34 known structures, with gaps |
 | [tolerances.md](tolerances.md) | limits for all comparisons, fixed before the code was written |
 | [BLIND-TEST.md](../BLIND-TEST.md) | protocol of the blind test of the AI |
 
