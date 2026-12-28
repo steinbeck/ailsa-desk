@@ -2,6 +2,7 @@
 import { define } from "./define";
 import { around } from "./texts.around";
 import { doubtTexts } from "./texts.doubts";
+import { spectraTexts } from "./texts.spectra";
 
 const main = define({
   "save.as": { en: "Save as…", de: "Sichern als…" },
@@ -255,4 +256,4 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...doubtTexts, ...around };
+export const texts = { ...main, ...doubtTexts, ...spectraTexts, ...around };

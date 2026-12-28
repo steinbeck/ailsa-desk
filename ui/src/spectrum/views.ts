@@ -17,12 +17,28 @@ interface ViewState {
   level: Readonly<Record<string, number>>;
   /** Spectra on the stage, in order. */
   shown: readonly string[];
+  /** The one touched last; the panel beside the plots is about it. */
+  active: string | null;
   tool: Tool;
+  panel: Panel | null;
+  /** Row and column kept beside the 1D spectra, as positions on the vertical and the horizontal axis. */
+  slice: Readonly<Record<string, readonly [number, number]>>;
 }
 
-export type Tool = "zoom" | "peak" | "slice";
+export type Tool = "zoom" | "peak" | "reference" | "slice";
+/** What the panel beside the plots shows. */
+export type Panel = "process";
 
-export const useViews = create<ViewState>(() => ({ seen: {}, back: {}, level: {}, shown: [], tool: "zoom" }));
+export const useViews = create<ViewState>(() => ({
+  seen: {},
+  back: {},
+  level: {},
+  shown: [],
+  active: null,
+  tool: "zoom",
+  panel: null,
+  slice: {},
+}));
 
 export function look(id: string, seen: Seen, remember = true): void {
   useViews.setState(s => {
@@ -60,13 +76,29 @@ export function setLevel(id: string, level: number): void {
 
 export function show(id: string, beside: boolean): void {
   useViews.setState(s => {
-    if (!beside) return { shown: [id] };
-    return { shown: s.shown.includes(id) ? s.shown.filter(x => x !== id) : [...s.shown, id].slice(-4) };
+    if (!beside) return { shown: [id], active: id };
+    const shown = s.shown.includes(id) ? s.shown.filter(x => x !== id) : [...s.shown, id].slice(-4);
+    return { shown, active: shown.includes(id) ? id : (shown.at(-1) ?? null) };
   });
+}
+
+export function keepSlice(id: string, at: readonly [number, number] | null): void {
+  useViews.setState(s => {
+    const { [id]: _, ...slice } = s.slice;
+    return { slice: at ? { ...slice, [id]: at } : slice };
+  });
+}
+
+export function activate(id: string): void {
+  if (useViews.getState().active !== id) useViews.setState({ active: id });
 }
 
 export function setTool(tool: Tool): void {
   useViews.setState({ tool });
+}
+
+export function openPanel(panel: Panel | null): void {
+  useViews.setState({ panel });
 }
 
 /** Shift under the pointer for each nucleus. Not part of any render: the lines are moved directly. */
@@ -83,4 +115,21 @@ export function watchCursor(watcher: (cursor: Cursor) => void): () => void {
   watchers.add(watcher);
   watcher(cursor);
   return () => watchers.delete(watcher);
+}
+
+/** Position of the pointer in one 2D spectrum, vertical axis first; for what follows it without a render. */
+type Pointed = { id: string; at: readonly [number, number] } | null;
+let pointed: Pointed = null;
+const placeWatchers = new Set<(place: Pointed) => void>();
+
+export function movePlace(next: Pointed): void {
+  pointed = next;
+  for (const watcher of placeWatchers) watcher(next);
+}
+
+export function watchPlace(id: string, watcher: (at: readonly [number, number] | null) => void): () => void {
+  const own = (p: Pointed) => watcher(p?.id === id ? p.at : null);
+  placeWatchers.add(own);
+  own(pointed);
+  return () => placeWatchers.delete(own);
 }

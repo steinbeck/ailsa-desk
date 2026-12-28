@@ -9,6 +9,7 @@ import "./molecule/molecule.css";
 import "./panels/panels.css";
 import "./spectrum/spectrum.css";
 import "./stage/stage.css";
+import "./workbench/workbench.css";
 
 const root = document.getElementById("root");
 if (root) {

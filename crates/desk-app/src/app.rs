@@ -91,6 +91,7 @@ pub struct App {
     pub(crate) candidates: crate::candidates::Cache,
     pub(crate) spectra: crate::spectra::SpectrumCache,
     pub(crate) workspace: crate::workspace::Workspace,
+    pub(crate) bench: crate::preview::Bench,
 }
 
 pub(crate) fn clock() -> desk_core::desk::Clock {
@@ -137,6 +138,7 @@ impl App {
             candidates: crate::candidates::Cache::default(),
             spectra: crate::spectra::SpectrumCache::default(),
             workspace: crate::workspace::Workspace::default(),
+            bench: crate::preview::Bench::default(),
         })
     }
 
@@ -187,6 +189,7 @@ impl App {
         }
         self.live.stop();
         self.spectra.clear();
+        self.bench.clear();
         *lock(&self.desk) = None;
         *lock(&self.latest) = None;
     }

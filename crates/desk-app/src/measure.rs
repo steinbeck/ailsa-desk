@@ -1,6 +1,7 @@
 //! Commands that need the numbers of a spectrum: peaks, stretches, processing, referencing.
 
 use crate::app::App;
+use crate::solvents::solvent_signal;
 use crate::spectra::{Loaded, OWN, from_dsp, to_dsp};
 use desk_core::command::{Command, Region};
 use desk_core::desk::Receipt;
@@ -13,36 +14,6 @@ use spectro_dsp::integrals::Correction;
 use spectro_dsp::peaks::{Hint, PeakOptions};
 use spectro_io::Dataset;
 use std::sync::Arc;
-
-/// Signals of the usual deuterated solvents: name, 13C and 1H shifts with half the width of their pattern (ppm).
-/// Shifts from Fulmer et al., Organometallics 2010, 29, 2176 (doi:10.1021/om100106e).
-type Signals = &'static [(f64, f64)];
-const SOLVENTS: &[(&[&str], Signals, Signals)] = &[
-    (&["cdcl3", "chloroform"], &[(77.16, 0.7)], &[(7.26, 0.02)]),
-    (&["cd3od", "meod", "methanol"], &[(49.0, 0.7)], &[(3.31, 0.03), (4.87, 0.15)]),
-    (&["dmso"], &[(39.52, 0.8)], &[(2.50, 0.03), (3.33, 0.1)]),
-    (&["c6d6", "benzene"], &[(128.06, 0.5)], &[(7.16, 0.02)]),
-    (&["acetone"], &[(29.84, 0.8), (206.26, 0.3)], &[(2.05, 0.03), (2.84, 0.05)]),
-    (&["cd3cn", "acetonitrile"], &[(1.32, 0.8), (118.26, 0.3)], &[(1.94, 0.03), (2.13, 0.05)]),
-    (&["cd2cl2", "dichloromethane", "methylene"], &[(53.84, 0.8)], &[(5.32, 0.03)]),
-    (&["pyr", "c5d5n"], &[(123.44, 0.5), (135.43, 0.5), (149.84, 0.5)], &[(7.19, 0.04), (7.55, 0.04), (8.71, 0.04)]),
-    (&["d2o", "water"], &[], &[(4.79, 0.12)]),
-    (&["thf"], &[(67.21, 0.7), (25.31, 0.7)], &[(3.58, 0.04), (1.72, 0.04)]),
-    (&["toluene"], &[(20.43, 0.7), (137.48, 0.5), (128.87, 0.5), (127.96, 0.5), (125.13, 0.5)], &[(2.08, 0.03)]),
-];
-
-/// The solvent signal a shift may belong to.
-pub fn solvent_signal(solvent: Option<&str>, nucleus: Option<&str>, ppm: f64) -> Option<(String, f64)> {
-    let name = solvent?;
-    let plain: String = name.to_ascii_lowercase().chars().filter(char::is_ascii_alphanumeric).collect();
-    let (_, carbon, proton) = SOLVENTS.iter().find(|(names, _, _)| names.iter().any(|n| plain.contains(n)))?;
-    let signals = match nucleus? {
-        "13C" => carbon,
-        "1H" => proton,
-        _ => return None,
-    };
-    signals.iter().find(|(at, half)| (ppm - at).abs() <= *half).map(|(at, _)| (name.to_owned(), *at))
-}
 
 fn dsp_refusal(spectrum: &Spectrum, e: &spectro_dsp::Error) -> Refusal {
     Refusal { code: "not_possible".into(), text: text!("{}: {}.", "{}: {}."; spectrum.label, e) }
