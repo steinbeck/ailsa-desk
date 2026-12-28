@@ -11,8 +11,10 @@ engines or Python.
 | `src/generated/` | types and list of commands written by `cargo run -p desk-app --bin generate-types -- ui/src/generated`; never edited |
 | `src/panels/` | what is always there: atoms, what remains, record, next question, start screen |
 | `src/stage/` | what changes in the middle: spectra, correlations, comparison, report |
-| `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React |
+| `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React. `bench.ts`: settings being tried out, `marking.ts`: threshold and moving, `spectrumActions.ts`: tools and their keys |
+| `src/workbench/` | the panel beside the plots: signals, integrals, processing, run, about |
 | `src/molecule/` | drawing of structures |
+| `src/conditions/` | window with everything demanded beside the correlations: rules, bonds, engine, limits, LSD input |
 | `src/parts/` | small controls on top of React Aria, icons |
 | `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |
 | `src/around/` | what surrounds the work: search for actions, settings, help, tour |
@@ -64,6 +66,10 @@ node ui/dev/bridge.mjs target/debug/ailsa-desk-core   # core behind a WebSocket 
 npm --prefix ui run dev                               # http://127.0.0.1:5199
 node ui/dev/solve.mjs /tmp                            # solves the example with clicks, one picture per step
 ```
+
+`check-processing.mjs`, `check-signals.mjs`, `check-views.mjs`, `check-other-spectra.mjs` and `check-import.mjs` in `ui/dev/`
+operate everything that is done with spectra, with mouse and keyboard, and say what they expected. `AILSA_DESK_PAGE` names
+another address than the usual one. Restart Vite before them: after an edit the page may hold a module twice.
 
 `AILSA_DESK_LSD`, `AILSA_DESK_CHEM_RUNTIME` and `AILSA_DESK_EXAMPLE` say where engine, chemistry runtime and example are. Look at
 the pictures after every change, in light and dark, English and German. `npm run check` has to be clean.

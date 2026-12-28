@@ -5,6 +5,7 @@ use super::signals::{self, Case, Paths, Position, kind_of, position_name, positi
 use crate::app::App;
 use crate::candidates::Candidate;
 use crate::checks::{self, Check};
+use crate::engines;
 use desk_core::exec::Refusal;
 use desk_core::journal::EntryKind;
 use desk_core::model::{
@@ -444,7 +445,7 @@ fn spectra(state: &State) -> Vec<SpectrumPart> {
 fn searches(case: &Case) -> Vec<SearchPart> {
     let part = |r: &EngineRun| SearchPart {
         id: r.id.clone(),
-        engine: format!("{} {}", r.engine.to_uppercase(), r.engine_version),
+        engine: format!("{} {}", engines::title(&r.engine).0, r.engine_version),
         outcome: r.outcome,
         structures: r.structures,
         solutions: r.solutions,
@@ -534,15 +535,16 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         version: env!("CARGO_PKG_VERSION").into(),
         what_for: text!("everything not named here", "alles, was hier nicht genannt ist"),
     }];
-    let mut engines: Vec<(String, String)> =
-        state.all::<EngineRun>().map(|r| (r.engine.to_uppercase(), r.engine_version.clone())).collect();
+    let mut used: Vec<(String, String)> =
+        state.all::<EngineRun>().map(|r| (engines::title(&r.engine).0.into(), r.engine_version.clone())).collect();
     // The search that follows every change uses it as well, without a run of its own.
     if case.run.is_none() && case.found.is_some() {
-        engines.push(("LSD".into(), crate::search::LSD_VERSION.into()));
+        let (name, version) = engines::title(&state.search().engine);
+        used.push((name.into(), version.into()));
     }
-    engines.sort();
-    engines.dedup();
-    programs.extend(engines.into_iter().map(|(name, version)| Program {
+    used.sort();
+    used.dedup();
+    programs.extend(used.into_iter().map(|(name, version)| Program {
         name,
         version,
         what_for: text!("search for structures", "Suche nach Strukturen"),

@@ -1,6 +1,7 @@
 //! What an engine was given and what it answered, line by line, so that every claim can be followed down to it.
 
 use crate::app::App;
+use crate::engines;
 use crate::search::{CANDIDATES, StoredCandidates};
 use desk_core::exec::Refusal;
 use desk_core::model::{EngineRun, Id, SearchOutcome};
@@ -44,7 +45,7 @@ pub struct EngineLine {
 /// What a search was given and answered; without a run what the present entries give.
 pub fn record(app: &App, run: Option<&Id>) -> Result<EngineRecord, Refusal> {
     let state = app.state()?;
-    let Some(run) = run else { return Ok(present(&state)) };
+    let Some(run) = run else { return present(app, &state) };
     let entity = state.get::<EngineRun>(run).ok_or_else(|| Refusal::not_found(run))?;
     let (inputs, stored) = app.with_desk(|desk| {
         let store = desk.store();
@@ -81,17 +82,16 @@ fn about(state: &State, atoms: &[Id], from: &str) -> Option<Id> {
     }
 }
 
-fn present(state: &State) -> EngineRecord {
+fn present(app: &App, state: &State) -> Result<EngineRecord, Refusal> {
     let posed = pose(state);
-    let settings = state.search();
-    let combinations = posed.problem.combinations(SHOWN.min(settings.max_combinations as usize));
-    // As the search does it: one more than wanted, to notice that there are more.
-    let most = settings.max_solutions.saturating_add(1);
-    let parts = combinations.list.iter().map(|c| {
-        let input = case_engine::lsd::write(&posed.problem, &c.assignment, most);
+    let engine = engines::chosen(app, &posed)?;
+    let most = SHOWN.min(state.search().max_combinations as usize);
+    let combinations = posed.problem.combinations(most);
+    let part = |choices: &[String], input: Result<case_engine::engine::Input, _>| {
+        let input = input.unwrap_or_default();
         let lines = input.lines.iter();
         EnginePart {
-            choices: c.choices.clone(),
+            choices: choices.to_vec(),
             outcome: None,
             solutions: None,
             seconds: None,
@@ -100,6 +100,8 @@ fn present(state: &State) -> EngineRecord {
                 .map(|l| EngineLine { text: l.text.clone(), about: about(state, &posed.atoms, &l.from) })
                 .collect(),
         }
-    });
-    EngineRecord { run: None, parts: parts.collect(), atoms: posed.atoms.clone() }
+    };
+    let parts = combinations.list.iter();
+    let parts = parts.map(|c| part(&c.choices, engine.input(&posed.problem, &c.assignment, posed.max_solutions)));
+    Ok(EngineRecord { run: None, parts: parts.collect(), atoms: posed.atoms.clone() })
 }

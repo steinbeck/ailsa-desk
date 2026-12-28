@@ -216,14 +216,23 @@ pub fn from_dsp(recipe: &spectro_dsp::Recipe) -> Recipe {
     }
 }
 
-/// Usual settings for raw data, phased automatically where the spectrum is phase-sensitive.
-pub(crate) fn usual_recipe(raw: &Dataset) -> Result<spectro_dsp::Recipe, spectro_dsp::Error> {
+/// Usual settings for raw data, phased automatically where the spectrum is phase-sensitive. If no phase can be found, because
+/// hardly anything stands out from the noise, the settings are given without one, and the reason with them.
+pub(crate) fn usual_recipe(
+    raw: &Dataset,
+) -> Result<(spectro_dsp::Recipe, Option<spectro_dsp::Error>), spectro_dsp::Error> {
     let mut recipe = spectro_dsp::Recipe::suggest(raw)?;
-    if recipe.dims.iter().any(|d| !d.magnitude) {
-        let unphased = spectro_dsp::Unphased::new(raw, &recipe)?;
-        spectro_dsp::autophase::find(&unphased, &recipe)?.apply(&mut recipe);
+    if recipe.dims.iter().all(|d| d.magnitude) {
+        return Ok((recipe, None));
     }
-    Ok(recipe)
+    let unphased = spectro_dsp::Unphased::new(raw, &recipe)?;
+    match spectro_dsp::autophase::find(&unphased, &recipe) {
+        Ok(found) => {
+            found.apply(&mut recipe);
+            Ok((recipe, None))
+        }
+        Err(e) => Ok((recipe, Some(e))),
+    }
 }
 
 /// One measurement on its way into the project.
@@ -241,7 +250,8 @@ fn no_spectra(name: &str, report: &ImportReport) -> Refusal {
         let mut text = text!(
             "“{}” was written by {}, whose format is not public, so it cannot be read here.",
             "„{}“ stammt aus {}, dessen Format nicht offengelegt ist; es lässt sich hier nicht lesen.";
-            first.path, first.what
+            // A folder recognised as a whole has no place inside itself.
+            if first.path.is_empty() { name } else { first.path.as_str() }, first.what
         );
         if let Some(advice) = &first.advice {
             text.en.push_str(&format!(" {}", advice.en));
@@ -501,9 +511,11 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     let mut own = None;
     let mut processed = None;
     if first.axes.iter().any(|a| a.domain == Domain::Time) && !first.experiment.non_uniform {
-        let made = usual_recipe(first).and_then(|recipe| Ok((spectro_dsp::process(first, &recipe)?, recipe)));
+        let made = usual_recipe(first)
+            .and_then(|(recipe, unphased)| Ok((spectro_dsp::process(first, &recipe)?, recipe, unphased)));
         match made {
-            Ok((spectrum, recipe)) => {
+            Ok((spectrum, recipe, unphased)) => {
+                remarks.extend(unphased.map(|e| format!("not phased automatically: {e}")));
                 own = Some(from_dsp(&recipe));
                 processed = Some(spectrum);
             }

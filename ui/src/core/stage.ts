@@ -2,12 +2,13 @@
 import { create } from "zustand";
 
 export type View = "spectra" | "links" | "doubts" | "compare" | "report";
-export type Dialog = "ai" | "conclude" | "settings" | "about" | "diagnostics" | "search" | "lookup" | "journal";
+export type Dialog =
+  "ai" | "conclude" | "conditions" | "settings" | "about" | "diagnostics" | "search" | "lookup" | "journal";
 
 interface StageState {
   view: View;
   dialog: Dialog | null;
-  /** Page of the settings to open. */
+  /** Page of the settings or conditions to open. */
   page: string | null;
   /** Article shown in the help beside the work; null: closed. */
   help: string | null;

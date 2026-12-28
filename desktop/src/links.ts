@@ -21,6 +21,10 @@ const PLACES: readonly { host: string; path?: string }[] = [
   { host: "creativecommons.org" },
   { host: "coconut.naturalproducts.net" },
   { host: "nmrshiftdb.nmr.uni-koeln.de" },
+  { host: "api.anthropic.com" },
+  { host: "api.openai.com" },
+  { host: "openrouter.ai" },
+  { host: "platform.openai.com" },
 ];
 
 /** The part between `https://` and the path is the name of the host and nothing else: no account in front of it, no port behind. */

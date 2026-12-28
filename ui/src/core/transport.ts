@@ -54,7 +54,9 @@ declare global {
 
 /** Development only: `node dev/bridge.mjs` runs the core behind a WebSocket on this computer. */
 function browserShell(): Shell {
-  const socket = new WebSocket(`ws://127.0.0.1:${new URLSearchParams(location.search).get("bridge") ?? "5198"}`);
+  // A number, or an address in the query could lead the page to another computer.
+  const port = Number(new URLSearchParams(location.search).get("bridge") ?? "5198");
+  const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   socket.binaryType = "arraybuffer";
   const waiting: Uint8Array[] = [];
   socket.addEventListener("open", () => {

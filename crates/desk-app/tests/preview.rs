@@ -149,3 +149,33 @@ fn the_real_resolution_is_that_of_the_acquisition() {
     let hsqc = b.ask("spectrum.resolution", json!({ "spectrum": b.spectrum(SpectrumKind::Hsqc).id }));
     assert_eq!(hsqc[0]["points"].as_f64(), Some(64.0));
 }
+
+#[test]
+fn noise_alone_can_be_processed_by_hand() {
+    // Raw data without a signal: no phase can be found, which must not take the settings away.
+    let b = bench::empty();
+    let mut fid = String::from(
+        "##TITLE=nothing\n##JCAMP-DX=5.00\n##DATA TYPE=NMR FID\n##DATA CLASS=NTUPLES\n##.OBSERVE FREQUENCY=300.13\n##.OBSERVE NUCLEUS=^1H\n##NTUPLES=NMR FID\n##VAR_NAME=TIME, FID/REAL, FID/IMAG, PAGE NUMBER\n##SYMBOL=X, R, I, N\n##VAR_TYPE=INDEPENDENT, DEPENDENT, DEPENDENT, PAGE\n##VAR_FORM=AFFN, AFFN, AFFN, AFFN\n##VAR_DIM=1024, 1024, 1024, 2\n##UNITS=SECONDS, ARBITRARY UNITS, ARBITRARY UNITS,\n##FIRST=0, 0, 0, 1\n##LAST=0.3410, 0, 0, 2\n##MIN=0, -100, -100, 1\n##MAX=0.3410, 100, 100, 2\n##FACTOR=0.000333333, 1, 1, 1\n",
+    );
+    let mut state = 1u32;
+    let mut noise = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        i64::from(state >> 24) - 128
+    };
+    for (page, name) in [(1, "R"), (2, "I")] {
+        fid.push_str(&format!("##PAGE=N={page}\n##DATA TABLE=(X++({name}..{name})), XYDATA\n"));
+        for n in (0..1024).step_by(8) {
+            let row: Vec<String> = (0..8).map(|_| noise().to_string()).collect();
+            fid.push_str(&format!("{n} {}\n", row.join(" ")));
+        }
+    }
+    fid.push_str("##END NTUPLES=NMR FID\n##END=\n");
+    let file = b.folder.path().join("nothing.dx");
+    std::fs::write(&file, fid).unwrap();
+    b.run(Command::DataImport { paths: vec![file.to_string_lossy().into_owned()] });
+    let state = b.app.state().unwrap();
+    let spectrum = state.all::<Spectrum>().next().unwrap().clone();
+    assert!(spectrum.versions.iter().any(|v| v.recipe.is_some()), "{:?}", spectrum.remarks);
+    assert!(spectrum.remarks.iter().any(|r| r.contains("not phased")), "{:?}", spectrum.remarks);
+    assert_eq!(suggested(&b, &spectrum).dims[0].phase0, 0.0);
+}

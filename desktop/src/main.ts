@@ -22,7 +22,7 @@ import { type Kept, placeOn, readKept, SMALLEST } from "./keepWindow.ts";
 import { HOME, isPage, mayOpen } from "./links.ts";
 import { firstMenu, template } from "./menu.ts";
 import { announcePage, confine, servePage } from "./page.ts";
-import { coreEnvironment, places } from "./places.ts";
+import { coreEnvironment, places, referenceFolder } from "./places.ts";
 import { type Language, word } from "./words.ts";
 
 const here = import.meta.dirname;
@@ -68,7 +68,14 @@ function startCore(): void {
   early = [];
   const mine = new Core(
     where.core,
-    ["serve", "--data", join(app.getPath("userData"), "core"), "--resources", where.resources],
+    [
+      "serve",
+      "--data",
+      join(app.getPath("userData"), "core"),
+      "--resources",
+      where.resources,
+      ...referenceFolder(process.platform, process.env),
+    ],
     coreEnvironment(app.isPackaged, process.env),
     {
       frame: frame => {
@@ -271,5 +278,11 @@ void app.whenReady().then(() => {
   // In the packaged app the words start with the program, in development also with the folder of the app.
   arrivals.add(pathsIn(app.isPackaged ? process.argv : process.argv.slice(1), process.cwd()));
   openWindow();
-  nativeTheme.on("updated", () => window?.setBackgroundColor(background()));
+  let shown = background();
+  nativeTheme.on("updated", () => {
+    // On Linux a new colour is itself reported as an update; without the comparison the two chase each other for ever.
+    if (background() === shown) return;
+    shown = background();
+    window?.setBackgroundColor(shown);
+  });
 });

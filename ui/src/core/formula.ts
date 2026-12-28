@@ -57,3 +57,10 @@ export function subscript(n: number): string {
 export function prettyFormula(text: string): string {
   return text.replace(/\d+/g, d => subscript(Number(d)));
 }
+
+/** `CH3` and `sp2` in a sentence of the core, written as people write them. */
+export function pretty(sentence: string): string {
+  return sentence
+    .replace(/\b(CH|NH|OH)([2-4])\b/g, (_, group, n) => `${group}${subscript(Number(n))}`)
+    .replace(/\bsp([23])\b/g, (_, n) => (n === "2" ? "sp²" : "sp³"));
+}

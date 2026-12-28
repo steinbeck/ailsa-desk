@@ -1,0 +1,135 @@
+# Looks through new issues and pull requests with the help of an AI. Switched OFF unless the variable MAINTENANCE of the repository
+# says otherwise: `report` only writes a summary, `on` also adds labels and replies. See docs/dev/maintenance.md.
+#
+# The three steps are kept apart: collecting has no AI, the AI has no rights and no tools, and what it says is carried out by a program
+# with fixed rules.
+name: Maintenance
+
+on:
+  schedule:
+    - cron: "37 6 * * 1,4"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: maintenance
+
+jobs:
+  collect:
+    name: Collect what is new
+    if: vars.MAINTENANCE == 'report' || vars.MAINTENANCE == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read # for the results of CI and the time of the last run
+    outputs:
+      items: ${{ steps.collect.outputs.items }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir material
+          since=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow maintenance.yml --status success --limit 1 --json createdAt --jq '.[0].createdAt // empty')
+          python3 tools/maintenance/collect.py --since "${since:-$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)}" --out material/material.json
+          cp tools/maintenance/assess.md tools/maintenance/schema.json material/
+          echo "items=$(jq '.items | length' material/material.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maintenance-material
+          path: material
+          retention-days: 7
+
+  assess:
+    name: Assess (AI, without rights and tools)
+    needs: collect
+    # Nothing new, nothing used up.
+    if: needs.collect.outputs.items != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    # Holds CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY and is open to the main branch only.
+    environment: maintenance
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maintenance-material
+          path: material
+      - name: Claude Code, a fixed version
+        run: npm install --prefix "$RUNNER_TEMP/claude" --no-audit --no-fund @anthropic-ai/claude-code@2.1.358
+      - name: Ask
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DISABLE_UPDATES: "1"
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+          CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1"
+          CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1"
+          MODEL: ${{ vars.MAINTENANCE_MODEL || 'claude-sonnet-5-6' }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          mkdir "$RUNNER_TEMP/empty" && cd "$RUNNER_TEMP/empty"
+          there="$GITHUB_WORKSPACE/material"
+          { echo "The material:"; echo; cat "$there/material.json"; } | "$RUNNER_TEMP/claude/node_modules/.bin/claude" -p \
+            --model "$MODEL" --system-prompt-file "$there/assess.md" --json-schema "$(cat "$there/schema.json")" --output-format json \
+            --tools "" --disallowedTools "mcp__*" --strict-mcp-config --setting-sources "" --disable-slash-commands --no-chrome \
+            --max-budget-usd 1 > answer.json
+          jq -e 'if .is_error or (.structured_output == null) then error("no usable answer: \(.subtype)") else .structured_output end' \
+            answer.json > "$there/assessment.json"
+          jq '{model: (.modelUsage | keys), cost: .total_cost_usd, turns: .num_turns}' answer.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maintenance-assessment
+          path: material/assessment.json
+          retention-days: 7
+
+  report:
+    name: Report
+    needs: assess
+    if: vars.MAINTENANCE == 'report'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: maintenance-*
+          merge-multiple: true
+          path: material
+      - run: python3 tools/maintenance/act.py --material material/material.json --assessment material/assessment.json >> "$GITHUB_STEP_SUMMARY"
+
+  act:
+    name: Labels and replies
+    needs: assess
+    if: vars.MAINTENANCE == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # labels and replies
+      pull-requests: write # the same for pull requests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: maintenance-*
+          merge-multiple: true
+          path: material
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/maintenance/act.py --material material/material.json --assessment material/assessment.json --apply >> "$GITHUB_STEP_SUMMARY"

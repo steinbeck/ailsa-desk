@@ -1,0 +1,255 @@
+/* Conditions of the search */
+.window.window-large {
+  width: min(1060px, 100%);
+  height: min(720px, 100%);
+}
+.conditions-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.conditions-now .small {
+  display: block;
+  font-weight: 400;
+}
+.conditions-now {
+  padding: 8px 10px;
+  font-weight: 600;
+}
+.set-carries {
+  display: block;
+}
+.set-carries .carries::first-letter {
+  text-transform: uppercase;
+}
+.carries {
+  display: inline-block;
+}
+.carries.attention {
+  font-weight: 600;
+}
+[data-old] {
+  opacity: 0.55;
+}
+.conditions-page section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.conditions-page section + section {
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.condition-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  padding: 3px 4px 3px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.condition-list li:hover {
+  background: color-mix(in oklab, var(--shallow) 55%, transparent);
+}
+.condition-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.sentence {
+  display: grid;
+  grid-template-columns: minmax(200px, 360px) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.sentence-words {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px 8px;
+}
+.sentence .trial {
+  align-self: center;
+  padding-top: 16px;
+}
+.why {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--small);
+}
+.atom-pick {
+  max-width: 230px;
+}
+.atom-pick-names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.atom-menu {
+  max-height: 300px;
+  overflow: auto;
+}
+
+/* Engine: a choice between two, with what each of them leaves aside. */
+.engines {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.engines-title {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.engine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+}
+.engine[data-selected] {
+  border-color: var(--sea);
+  box-shadow: inset 0 0 0 1px var(--sea);
+}
+.engine[data-disabled] {
+  border-style: dashed;
+  color: var(--ink-soft);
+}
+.engine-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.engine-mark {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 50%;
+}
+.engine[data-selected] .engine-mark {
+  border: 4px solid var(--sea);
+}
+.isomers {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.isomers .button {
+  flex: none;
+}
+.rings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.start-search-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.last-search {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* LSD input */
+.input-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lsd-text,
+.field.lsd-text,
+.input-text {
+  font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.input-lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+.input-text {
+  width: 62%;
+}
+.input-lines td {
+  padding: 1px 10px 1px 6px;
+  vertical-align: baseline;
+}
+.input-lines tr:hover {
+  background: color-mix(in oklab, var(--shallow) 55%, transparent);
+}
+.input-lines tr[data-lit] {
+  background: var(--mark-soft);
+}
+.input-lines tr[data-remark] .input-text {
+  color: var(--sand);
+}
+.input-extra,
+.input-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.input-editor {
+  flex: 1;
+  align-items: stretch;
+  gap: 10px;
+}
+.input-extra > div,
+.input-editor > div:not(.input-bar) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 3px;
+}
+.input-editor textarea {
+  flex: 1;
+  resize: none;
+}
+.input-editor > div:has(textarea) {
+  flex: 1;
+}
+.input-editor .input-bar {
+  justify-content: flex-end;
+}
+/* What does not follow the entries looks different: hatched border, magenta as for everything entered by hand. */
+.by-hand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px dashed var(--mark);
+  border-radius: var(--radius);
+  background: var(--mark-soft);
+}
+pre.lsd-text {
+  overflow: auto;
+  min-height: 160px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+}
+.remains-conditions {
+  margin-inline-start: -8px;
+}
+.remains-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

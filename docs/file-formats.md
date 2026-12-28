@@ -23,15 +23,19 @@ processed in the app as well; the result is marked as such.
 **Non-uniformly sampled 2D data** are recognised and named. The app cannot reconstruct them. If your folder contains the
 spectrum reconstructed by the vendor's software, it is used.
 
+## Other spectra
+
+Peaks you mark in them are shown as hints. The search for structures does not use them.
+
+| Kind | Format | Files |
+|---|---|---|
+| Mass spectra | **mzML** 1.1, plain, indexed or compressed; JCAMP-DX | `.mzML`, `.mzML.gz`, `.jdx`, `.dx` |
+| Infrared, Raman, UV/Vis | **JCAMP-DX** | `.jdx`, `.dx` |
+
 ## In preparation
 
-The readers exist and are tested, the window does not use them yet:
-
-| Format | Files | |
-|---|---|---|
-| **NMReDATA** 1.1, 2.0 and older drafts | `.sdf`, alone or with the spectra in a ZIP | structure with assignment, shifts and correlations |
-| **mzML** 1.1 | `.mzML`, also compressed | mass spectra, one by one |
-| **JCAMP-DX** for IR, UV/Vis and mass spectra | `.jdx`, `.dx` | as hints beside the NMR spectra |
+**NMReDATA** 1.1, 2.0 and older drafts (`.sdf`, alone or with the spectra in a ZIP): structure with assignment, shifts and correlations. The
+reader exists and is tested, the window does not use it yet.
 
 ## Files that are recognised but cannot be read
 

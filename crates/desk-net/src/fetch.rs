@@ -132,7 +132,8 @@ fn client(url: &str, patience: Patience) -> Result<Client, Trouble> {
     if here {
         builder = builder.no_proxy();
     }
-    builder.build().map_err(|e| Trouble::Offline(chain(&e)))
+    // Fails on a system without any certificates, such as a bare container.
+    builder.build().map_err(|e| Trouble::Certificate(chain(&e)))
 }
 
 /// One request for one stretch. Fine also if the server closed before everything was sent.

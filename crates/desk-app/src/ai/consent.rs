@@ -34,7 +34,7 @@ pub(crate) fn is_agreed(state: &State, recipient: &str, address: &str) -> bool {
 fn words(to: &Destination) -> Text {
     let what = |pick: fn(Text) -> String| SENT.iter().map(|k| pick(k.text())).collect::<Vec<_>>().join(", ");
     let (en, de) = (what(|t| t.en), what(|t| t.de));
-    let Destination { recipient, address, here } = to;
+    let Destination { recipient, address, here, open } = to;
     let (to_en, to_de) = if *here {
         (
             format!("{recipient} on this computer ({address}); the data do not leave it"),
@@ -44,6 +44,11 @@ fn words(to: &Destination) -> Text {
         (
             format!("{recipient}, through Claude Code with the account you use there"),
             format!("{recipient}, über Claude Code mit dem Konto, das Du dort benutzt"),
+        )
+    } else if *open {
+        (
+            format!("{recipient} ({address}), without encryption, so that others on the way could read them"),
+            format!("{recipient} ({address}), unverschlüsselt, sodass andere auf dem Weg sie lesen könnten"),
         )
     } else {
         (format!("{recipient} ({address})"), format!("{recipient} ({address})"))
