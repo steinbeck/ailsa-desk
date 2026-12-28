@@ -1,7 +1,7 @@
 ---
 title: Conditions of the search
 order: 10
-places:
+places: conditions
 words: fragment, substructure, neighbour, rule, bond, ring, Bredt, Surge, LSD input, PROP, LIST, DEFF, GOODLIST, BADLIST, skeleton, terpene, SMILES, SMARTS
 ---
 Beside the correlations you can demand more of a structure. The window with [the conditions](action:conditions.rules) opens from **What remains**. Beside each condition it says how many structures there would be without it. If nothing fits any more, the conditions without which something would fit stand out.

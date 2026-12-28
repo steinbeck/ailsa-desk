@@ -2,12 +2,13 @@
 
 use super::access::Keep;
 use super::consent;
-use super::runs::{Look, Resume, Start};
+use super::runs::{Look, Resume, Start, WhichCall};
 use super::services::{self, Limits};
 use crate::app::App;
 use crate::rpc::{Reply, give, take};
 use desk_core::exec::Refusal;
-use desk_core::model::Id;
+use desk_core::model::{AiRole, Id};
+use desk_core::text::Language;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -86,6 +87,29 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
         "ai.transcript" => {
             let p: Lines = take(params)?;
             return give(app.ai_transcript(&p.run, p.after)?);
+        }
+        "ai.call" => {
+            #[derive(Deserialize)]
+            struct P {
+                run: Id,
+                #[serde(flatten)]
+                which: WhichCall,
+            }
+            let p: P = take(params)?;
+            return give(app.ai_call(&p.run, &p.which)?);
+        }
+        "ai.instructions" => {
+            #[derive(Deserialize)]
+            struct P {
+                #[serde(default)]
+                run: Option<Id>,
+                #[serde(default)]
+                role: Option<AiRole>,
+                #[serde(default)]
+                language: Option<Language>,
+            }
+            let p: P = take(params)?;
+            return give(app.ai_instructions(p.run.as_ref(), p.role.unwrap_or(AiRole::Solver), p.language)?);
         }
         "ai.pause" => app.ai_pause()?,
         "ai.go_on" => app.ai_go_on()?,

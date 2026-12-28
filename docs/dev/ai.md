@@ -50,7 +50,7 @@ program stays. The same happens with every service if the model, the service, th
 | `blind.rs` | the case without the reasons an AI gave, for the reviewer |
 | `runs.rs` | one run at a time, solver or reviewer (`ai.review`). A reviewer gets the conclusion as one sentence, sees data and entries but no reasons and no record, asks nobody and can only record its verdict. The entity `AiRun` is written by the app when the state changes; use of tokens in between is only in the transcript, from which it is read after a crash |
 | `tools.rs`, `describe.rs`, `strategy.rs` | the tools, their words, the instructions |
-| `methods.rs` | `ai.check`, `ai.try`, `ai.service.set`, `ai.service.remove`, `ai.key.set`, `ai.key.remove`, `ai.needs`, `ai.start`, `ai.resume`, `ai.pause`, `ai.go_on`, `ai.take_over`, `ai.hand_back`, `ai.say`, `ai.decide`, `ai.limits`, `ai.stop`, `ai.review`, `ai.going`, `ai.transcript`, `ai.visitors`, `ai.visitor.decline`, `ai.outside`; events `{ event: "ai", run, news }` and `{ event: "visitor", visitor }` |
+| `methods.rs` | `ai.check`, `ai.try`, `ai.service.set`, `ai.service.remove`, `ai.key.set`, `ai.key.remove`, `ai.needs`, `ai.start`, `ai.resume`, `ai.pause`, `ai.go_on`, `ai.take_over`, `ai.hand_back`, `ai.say`, `ai.decide`, `ai.limits`, `ai.stop`, `ai.review`, `ai.going`, `ai.transcript`, `ai.call`, `ai.instructions`, `ai.visitors`, `ai.visitor.decline`, `ai.outside`; events `{ event: "ai", run, news }` and `{ event: "visitor", visitor }` |
 
 The core admits an AI to a project when its run begins (`Guard::saw`) and turns it away when the run ends (`Guard::leave`), so a
 slow tool that outlives its run changes nothing, also not in a project opened meanwhile. Closing a project interrupts its run and

@@ -13,7 +13,8 @@ Choose a spectrum with the buttons above. With Ctrl, Cmd or Shift held, a second
 | see everything | `F` |
 | make weak signals visible | wheel, or `+` and `-` |
 | zoom at the pointer | Ctrl or Cmd and wheel, or pinch |
-| move | drag with the right button, or arrow keys |
+| zoom without a mouse | `Z`, with Shift back out |
+| move | drag with the right button, two fingers sideways, or arrow keys |
 
 If you are used to CcpNmr, let the wheel zoom instead: [Mouse and keys](action:keys).
 

@@ -83,11 +83,18 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
 
   await step("a folder dropped on the window is read", async () => {
     const [width, height] = JSON.parse(await desk("size"));
-    const source = spawn(python, [join(import.meta.dirname, "..", "lib", "desk.py"), "source", data, "20"], {
-      stdio: "inherit",
+    const source = spawn(python, [join(import.meta.dirname, "..", "lib", "desk.py"), "source", data, "60"], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    let said = "";
+    source.stdout.on("data", d => {
+      said += d;
     });
     try {
-      await sleep(3000);
+      // How long Python and its window take differs much from machine to machine.
+      await until("the window to drag from", () => said.includes("ready"), 40_000);
+      await sleep(700);
+      await screen("before-drop");
       await desk("drag", 75, 90, width * 0.5, height * 0.5);
       await until("twelve spectra", async () => (await spectra()) === 12, 30_000);
       await screen("dropped");

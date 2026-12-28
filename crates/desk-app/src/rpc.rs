@@ -278,6 +278,14 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             let p: P = take(params)?;
             give(app.with_desk(|desk| Ok(desk.journal().about(&p.ids)))?)
         }
+        "journal.entry" => {
+            #[derive(Deserialize)]
+            struct P {
+                step: u64,
+            }
+            let p: P = take(params)?;
+            give(app.with_desk(|desk| Ok(desk.journal().entry(p.step).cloned()))?)
+        }
         "journal.state" => {
             #[derive(Deserialize)]
             struct P {

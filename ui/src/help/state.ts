@@ -6,6 +6,9 @@ import { articleFor } from "./articles";
 
 /** The part of the window somebody is at: where the focus is, else where the pointer rests, else the view. */
 function placeNow(): string {
+  // A window that lies over everything is the place, whatever is behind it.
+  const { dialog } = useStage.getState();
+  if (dialog && dialog !== "search") return dialog;
   const at = (e: Element | null | undefined) => e?.closest<HTMLElement>("[data-help]")?.dataset["help"];
   const focused = document.activeElement === document.body ? null : document.activeElement;
   return at(focused) ?? at([...document.querySelectorAll(":hover")].at(-1)) ?? "start";
@@ -15,7 +18,12 @@ let before: Element | null = null;
 
 export function openHelp(name?: string): void {
   if (useStage.getState().help === null) before = document.activeElement;
-  useStage.setState({ help: name ?? articleFor(language(), placeNow())?.name ?? "start", dialog: null });
+  // An open window stays, with what was entered in it; help stands beside it. Only the search has done its work.
+  const { dialog } = useStage.getState();
+  useStage.setState({
+    help: name ?? articleFor(language(), placeNow())?.name ?? "start",
+    dialog: dialog === "search" ? null : dialog,
+  });
   // The panel is not there yet when it opens for the first time.
   window.setTimeout(() => document.querySelector<HTMLElement>(".help h2")?.focus(), 30);
 }

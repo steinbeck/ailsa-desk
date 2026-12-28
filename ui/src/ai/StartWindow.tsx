@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Checkbox } from "react-aria-components";
 import { check, useAccess } from "../around/access";
 import { useOffers } from "../around/offers";
-import { review } from "../core/ai";
+import { review, saidBefore } from "../core/ai";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
 import { usePreferences } from "../core/preferences";
@@ -15,6 +15,7 @@ import { useConclusion } from "../panels/Conclude";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Window } from "../parts/Window";
+import { Instructions } from "./Instructions";
 import { limitsFrom, limitText } from "./Limit";
 
 export function AiStartWindow() {
@@ -39,6 +40,7 @@ function StartForm({ reviews }: { reviews: boolean }) {
   const [needs, setNeeds] = useState<Needs | null>(null);
   const [agrees, setAgrees] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const chosen = services[service];
   const offer = offers.find(o => o.id === service);
   // Only a review asks for the model here: another one than that of the proposal finds more.
@@ -81,7 +83,9 @@ function StartForm({ reviews }: { reviews: boolean }) {
             request("ai.start", { service, message: message.trim() || null, limits, language: language() }),
           ));
     setBusy(false);
-    if (begun) openDialog(null);
+    if (!begun) return;
+    saidBefore(message);
+    openDialog(null);
   };
   if (Object.keys(services).length === 0) {
     return (
@@ -97,80 +101,82 @@ function StartForm({ reviews }: { reviews: boolean }) {
       </div>
     );
   }
-  return (
-    <div className="conclude">
-      <p>{t(reviews ? "ai.reviewLead" : "ai.lead")}</p>
-      {reviews ? <p className="small soft">{t("ai.reviewOther")}</p> : null}
-      <div className="ai-choice">
-        <Choose
-          label={t("ai.service")}
-          value={service}
-          options={offers.map(o => ({ key: o.id, text: o.name }))}
-          onChange={id => {
-            setService(id);
-            setLimit(null);
-            setOther(null);
-          }}
-        />
-        {reviews && models.length > 0 ? (
-          <Choose
-            label={t("access.model")}
-            value={model}
-            options={[
-              ...models.map(m => ({ key: m.id, text: m.name })),
-              ...(known || !model ? [] : [{ key: model, text: model }]),
-            ]}
-            onChange={setOther}
-          />
-        ) : null}
-        {chosen ? (
-          <span className="soft">
-            {[reviews && models.length > 0 ? "" : model, effort ? `${t("ai.effort")}: ${effort}` : ""]
-              .filter(Boolean)
-              .join(", ")}
-          </span>
-        ) : null}
-        <Button look="quiet" small onPress={() => openDialog("settings", "ai")}>
-          {t("ai.change")}
-        </Button>
+  if (reading) {
+    // In the place of the form, which keeps what was entered.
+    return (
+      <div className="window-body ai-instructions">
+        <Instructions run={null} first={reviews ? "reviewer" : "solver"} />
+        <div>
+          <Button onPress={() => setReading(false)}>{t("ai.back")}</Button>
+        </div>
       </div>
-      {offer ? <p className="small soft">{said(offer.says)}</p> : null}
+    );
+  }
+  return (
+    <div className="conclude ai-begin">
+      <div>
+        <p>{t(reviews ? "ai.reviewLead" : "ai.lead")}</p>
+        {reviews ? <p className="small soft">{t("ai.reviewOther")}</p> : null}
+      </div>
+      <div>
+        <div className="ai-choice">
+          <Choose
+            label={t("ai.service")}
+            value={service}
+            options={offers.map(o => ({ key: o.id, text: o.name }))}
+            onChange={id => {
+              setService(id);
+              setLimit(null);
+              setOther(null);
+            }}
+          />
+          {reviews && models.length > 0 ? (
+            <Choose
+              label={t("access.model")}
+              value={model}
+              options={[
+                ...models.map(m => ({ key: m.id, text: m.name })),
+                ...(known || !model ? [] : [{ key: model, text: model }]),
+              ]}
+              onChange={setOther}
+            />
+          ) : null}
+          {chosen ? (
+            <span className="soft">
+              {[reviews && models.length > 0 ? "" : model, effort ? `${t("ai.effort")}: ${effort}` : ""]
+                .filter(Boolean)
+                .join(", ")}
+            </span>
+          ) : null}
+          <span className="ai-choice-more">
+            <Button look="quiet" small onPress={() => openDialog("settings", "ai")}>
+              {t("ai.change")}
+            </Button>
+            <Button look="quiet" small onPress={() => setReading(true)}>
+              {t("ai.instructionsShort")}
+            </Button>
+          </span>
+        </div>
+        {offer ? <p className="small soft">{said(offer.says)}</p> : null}
+      </div>
+      {needs ? <Leaves needs={needs} /> : null}
       {reviews ? null : (
         <label className="conclude-own">
-          <span className="small">{t("ai.message")}</span>
+          <span>{t("ai.message")}</span>
           <textarea rows={2} value={message} onChange={e => setMessage(e.target.value)} />
           <span className="small soft">{t("ai.messageHint")}</span>
         </label>
       )}
-      <label className="ai-limit">
-        {t("ai.limit")}
-        <input value={amount} onChange={e => setLimit(e.target.value)} inputMode="decimal" />
-        {t(priced ? "ai.limitUsd" : "ai.limitTokens")}
-      </label>
-      {offer && !priced && !offer.here && chosen?.way.by === "open_ai" ? (
-        <p className="small soft">{t("ai.costUnknown")}</p>
-      ) : null}
-      {needs ? (
-        <fieldset className="offers">
-          <legend>{t("ai.sends")}</legend>
-          {needs.here ? (
-            <p>{t("ai.staysHere")}</p>
-          ) : (
-            <>
-              {needs.elsewhere ? <p>{said(needs.elsewhere)}</p> : null}
-              <p>{t("ai.to", { recipient: needs.recipient, address: needs.address })}</p>
-              <ul className="ai-kinds">
-                {needs.kinds.map(k => (
-                  <li key={k}>{t(`ai.data.${k}`)}</li>
-                ))}
-              </ul>
-              {needs.adds ? <p className="small">{said(needs.adds)}</p> : null}
-              <p className="small soft">{t("ai.stays")}</p>
-              {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
-            </>
-          )}
-        </fieldset>
-      ) : null}
+      <div>
+        <label className="ai-limit">
+          {t("ai.limit")}
+          <input value={amount} onChange={e => setLimit(e.target.value)} inputMode="decimal" />
+          {t(priced ? "ai.limitUsd" : "ai.limitTokens")}
+        </label>
+        {offer && !priced && !offer.here && chosen?.way.by === "open_ai" ? (
+          <p className="small soft">{t("ai.costUnknown")}</p>
+        ) : null}
+      </div>
       <div className="conclude-end">
         {needs && !needs.agreed ? (
           <Checkbox className="check ai-agree" isSelected={agrees} onChange={setAgrees}>
@@ -188,5 +194,47 @@ function StartForm({ reviews }: { reviews: boolean }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** What goes to the service and what does not, side by side: whoever agrees has seen both without scrolling. */
+function Leaves({ needs }: { needs: Needs }) {
+  const t = useT();
+  if (needs.here) {
+    return (
+      <fieldset className="offers">
+        <legend>{t("ai.sends")}</legend>
+        <p>{t("ai.staysHere")}</p>
+      </fieldset>
+    );
+  }
+  return (
+    <fieldset className="offers">
+      <legend>{t("ai.sends")}</legend>
+      {needs.elsewhere ? <p>{said(needs.elsewhere)}</p> : null}
+      {/* The first line of the core says to whom, and warns if others could read it on the way. */}
+      <p>{said(needs.text).split("\n")[0]}</p>
+      <div className="ai-leaves">
+        <section>
+          <h3>{t("ai.sent")}</h3>
+          <ul className="ai-kinds">
+            {needs.kinds.map(k => (
+              <li key={k}>{t(`ai.data.${k}`)}</li>
+            ))}
+            <li>{t("ai.data.words")}</li>
+          </ul>
+        </section>
+        <section>
+          <h3>{t("ai.notSent")}</h3>
+          <ul className="ai-keeps">
+            <li>{t("ai.keeps.names")}</li>
+            <li>{t("ai.keeps.titles")}</li>
+          </ul>
+          <p className="small soft">{t("ai.keepsWhy")}</p>
+        </section>
+      </div>
+      {needs.adds ? <p className="small">{said(needs.adds)}</p> : null}
+      {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
+    </fieldset>
   );
 }

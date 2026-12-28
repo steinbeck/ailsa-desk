@@ -201,8 +201,8 @@ pub fn record(app: &Arc<App>, actor: &Actor, why: Option<String>, run: &Id) -> R
             let id = tx.new_id(Kind::Ranking);
             let said = match best.first() {
                 Some(first) => text!(
-                    "Ranked {} candidates; the first deviates by {:.1} ppm on average",
-                    "{} Kandidaten geordnet; der erste weicht im Mittel um {:.1} ppm ab";
+                    "Ranked {} ⟨candidate|candidates⟩; the first deviates by {:.1} ppm on average",
+                    "{} ⟨Kandidat|Kandidaten⟩ geordnet; der erste weicht im Mittel um {:.1} ppm ab";
                     list.total, first.mean_deviation
                 ),
                 None => text!("Nothing to rank", "Nichts zu ordnen"),

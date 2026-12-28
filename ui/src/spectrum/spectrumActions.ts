@@ -22,6 +22,7 @@ import {
   show,
   type Tool,
   useViews,
+  zoomBy,
 } from "./views";
 
 /** Tools in the order of the bar. `only`: dimensions a spectrum must have; `ppm`: only for NMR. */
@@ -93,7 +94,22 @@ const arrangement = (id: Arrangement, also: string[]): Action => ({
   act: () => arrange(id),
 });
 
+const nearer = (id: string, factor: number, keys: string, also: string[]): Action => ({
+  id: `spectrum.${id}`,
+  group: "spectra",
+  name: () => tr(`action.${id}` as Key),
+  keys,
+  scope: "spectrum",
+  also,
+  can: onStage,
+  act: () => {
+    for (const s of shownSpectra()) zoomBy(s.id, factor);
+  },
+});
+
 const others: Action[] = [
+  nearer("zoomIn", 0.5, "Z", ["zoom in", "magnify", "vergrößern", "näher"]),
+  nearer("zoomOut", 2, "Shift+Z", ["zoom out", "verkleinern", "weiter weg"]),
   {
     id: "spectrum.all",
     group: "spectra",

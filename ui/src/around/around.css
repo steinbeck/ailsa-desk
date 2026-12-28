@@ -366,6 +366,8 @@ kbd {
 @media (max-height: 640px) {
   #side-right {
     overflow: auto;
+    /* What is left stands at the top; the browser would rather keep the record in sight when the candidates change. */
+    overflow-anchor: none;
   }
   #side-right .section {
     flex: none;
@@ -373,6 +375,23 @@ kbd {
   #side-right .scroll {
     flex: none;
     overflow: visible;
+  }
+  /* How many structures are left is to be seen wherever the column stands. It can stay at the top of the whole column only
+     if no box around it ends before. */
+  #side-right .section:has(> .remains),
+  #side-right .remains {
+    display: contents;
+  }
+  #side-right .remains-line {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    padding: 3px 12px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--panel);
+  }
+  #side-right .remains > :not(.remains-line) {
+    margin-inline: 12px;
   }
 }
 @media (max-width: 760px), (max-height: 480px) {

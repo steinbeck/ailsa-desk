@@ -6,6 +6,8 @@
       {"text": "Six spectra, and the formula is known. I look for the signals in the carbon spectrum."},
       {"call": "peaks_pick", "input": {"spectrum": "s2", "min_snr": 8, "why": "Fourteen carbons are expected; below this the noise begins."}},
       {"text": "There are fifteen lines for fourteen carbons. The weakest, at 29.71 ppm, has no proton partner."},
+      {"call": "spectrum_picture", "input": {"spectrum": "s2", "region": [[35, 14]]}},
+      {"wait_ms": 3000},
       {"call": "peaks_set_role", "input": {"peaks": ["p14"], "role": "impurity", "why": "The fifteenth and weakest line, without a partner in the HSQC."}},
       {"call": "atoms_propose", "input": {}},
       {"call": "links_propose", "input": {"spectrum": "s4", "tolerance_indirect": 0, "tolerance_proton": 0}},
