@@ -81,8 +81,12 @@ pub fn read_frame(input: &mut impl Read) -> io::Result<Option<Frame>> {
     if length == 0 || length > MOST_IN {
         return Err(bad("unreasonable frame length"));
     }
-    let mut body = vec![0u8; length as usize];
-    input.read_exact(&mut body)?;
+    // Memory grows with what arrives, not with what was announced.
+    let mut body = Vec::new();
+    input.take(length.into()).read_to_end(&mut body)?;
+    if body.len() != length as usize {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
     let (kind, payload) = body.split_first().ok_or_else(|| bad("empty frame"))?;
     match kind {
         0 => Ok(Some(Frame::Json(serde_json::from_slice(payload)?))),

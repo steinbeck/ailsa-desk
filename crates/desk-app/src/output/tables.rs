@@ -7,8 +7,16 @@ use desk_core::state::State;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+/// Text that a spreadsheet takes for text. Names come from files of other people, and what begins with one of these signs
+/// is a formula to a spreadsheet, which can fetch things and start programs.
+pub fn cell(text: &str) -> std::borrow::Cow<'_, str> {
+    let formula = text.starts_with(['=', '+', '-', '@', '\t', '\r']) && text.parse::<f64>().is_err();
+    if formula { format!("'{text}").into() } else { text.into() }
+}
+
 /// One field of a CSV file (RFC 4180).
 fn field(text: &str) -> String {
+    let text = &*cell(text);
     if text.contains([',', '"', '\n', '\r']) { format!("\"{}\"", text.replace('"', "\"\"")) } else { text.to_owned() }
 }
 

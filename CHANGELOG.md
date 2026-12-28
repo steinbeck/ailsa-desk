@@ -38,6 +38,8 @@ The first preview. It is a prototype: please check its results, and expect error
   sent, and names, titles and paths of your data are not. Programs from outside can use the same commands (MCP) if you allow it.
 - **Record**: every step with its reason, undo and redo without limit, one project file with everything in it, recovery after a crash and
   of damaged files.
+- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
+  reach outside their folder, and nothing connects to the network without being asked.
 - **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
   put together again.
 - **Updates**: the app asks once whether it may look for new versions; what it loads is checked against a signature of our own.

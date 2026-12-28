@@ -1,6 +1,6 @@
 //! One run of LSD: write the files, start, watch the clock, read the list.
 
-use super::by_hand::refuse_writing_elsewhere;
+use super::by_hand::refuse_harm;
 use super::input::unknown_atom;
 use super::split::split;
 use super::{read_report, read_solutions, write};
@@ -90,7 +90,7 @@ impl Engine for Lsd {
             return Err(why);
         }
         // Lines added by hand are read by LSD like the others.
-        refuse_writing_elsewhere(&problem.extra_lsd).map_err(|e| e.to_string())?;
+        refuse_harm(&problem.extra_lsd).map_err(|e| e.to_string())?;
         // One more than wanted: only then can a complete list be told from one cut short.
         Ok(write(problem, assignment, max_solutions.saturating_add(1)))
     }

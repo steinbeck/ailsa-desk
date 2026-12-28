@@ -117,7 +117,8 @@ impl Document {
             if !out.is_empty() {
                 out.push(String::new());
             }
-            let row = |cells: &[Line]| cells.iter().map(|c| to_text(c)).collect::<Vec<_>>().join("\t");
+            let one = |c: &Line| super::tables::cell(&to_text(c)).into_owned();
+            let row = |cells: &[Line]| cells.iter().map(one).collect::<Vec<_>>().join("\t");
             out.push(to_text(&table.title));
             out.push(row(&table.head));
             out.extend(table.rows.iter().map(|r| row(r)));

@@ -54,11 +54,14 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool xclip x11-utils x11-xserver-utils imagemagick dbus-x11 \
-              xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend python3-gi gir1.2-gtk-3.0 > /dev/null
+              xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend python3-gi gir1.2-gtk-3.0 tcpdump > /dev/null
           fi
+      # On Linux in a network of its own that leads nowhere: any attempt to get out is recorded and fails the run.
       - name: Operate
         run: |
-          session=(); [ "$RUNNER_OS" = Linux ] && session=(e2e/linux/session.sh)
+          mkdir -p e2e-results
+          session=()
+          [ "$RUNNER_OS" = Linux ] && session=(sudo -E env "PATH=$PATH" e2e/linux/alone.sh e2e-results/network e2e/linux/session.sh)
           next=(); [ -f next/update.json ] && next=(--next next)
           "${session[@]}" node e2e/run.mjs --app "$PROGRAM" --out e2e-results --python python --packages packages "${next[@]}"
       - name: Remove

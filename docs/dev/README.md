@@ -23,6 +23,7 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [lookup.md](lookup.md) | search for known compounds, and why it stands apart |
 | [output.md](output.md) | pictures, report, text for journals, tables, structures |
 | [site/README.md](../../site/README.md) | the website |
+| [security.md](security.md) | threats, protection, how it is checked, known gaps |
 | [maintenance.md](maintenance.md) | how issues, updates and releases are looked after; prepared, switched off |
 
 ## What was measured
