@@ -334,18 +334,10 @@ fn what_separates_the_last_two() {
 #[test]
 fn comparison_shows_each_candidate_in_its_best_light() {
     let Some(desk) = Desk::new() else { return };
-    // Round 1 leaves up to 24 ways to assign the signals to the same structure. The correlations of round 3 are held back.
+    // Round 1 leaves many ways to assign the signals to the same structure. The weak peaks and the long one are held back.
     let p = round(1);
     let result = desk.search(&p);
-    let extra: Vec<_> = round(3)
-        .links
-        .into_iter()
-        .skip(p.links.len())
-        .map(|mut l| {
-            l.used = false;
-            l
-        })
-        .collect();
+    let extra = held(&[(1, 5), (5, 10), (2, 13), (3, 10), (2, 3)]);
     let many: Vec<&Candidate> = result.candidates.iter().filter(|c| c.assignments.len() > 1).collect();
     let table = compare(&p, &extra, &many);
     let satisfied = |s: &Structure| {
@@ -361,7 +353,8 @@ fn comparison_shows_each_candidate_in_its_best_light() {
         assert_eq!(shown, candidate.assignments.iter().map(satisfied).max().unwrap());
         assert_eq!(shown, table.links.iter().filter(|r| r.within[c]).count());
     }
-    assert!(table.shown.iter().any(|k| *k > 0), "the first assignment is always the best: a weak test");
+    let differ = |c: &&&Candidate| c.assignments.iter().map(satisfied).collect::<BTreeSet<_>>().len() > 1;
+    assert!(many.iter().any(|c| differ(&c)), "all assignments are equally good: a weak test");
     for row in &table.links {
         for (bonds, range) in row.bonds.iter().zip(&row.range) {
             let (Some(b), Some((least, most))) = (bonds, range) else { continue };
@@ -383,6 +376,18 @@ fn what_45_candidates_share() {
     for ring in [(6, 7), (7, 8), (8, 11), (9, 11), (6, 9), (6, 12), (7, 13), (8, 14)] {
         assert!(settled.contains(&ring), "{ring:?}");
     }
+    // Every number recounted in the plainest way.
+    for b in &shared(&p, &result.candidates, 0.0).bonds {
+        let has = |s: &&Structure| s.bonds.iter().any(|x| (x.0, x.1) == (b.a, b.b));
+        let shares = result.candidates.iter().map(|c| (c.assignments.iter().filter(has).count(), c.assignments.len()));
+        let (mut always, mut sometimes) = (0, 0);
+        for (with, all) in shares {
+            always += usize::from(with == all);
+            sometimes += usize::from(with > 0 && with < all);
+        }
+        assert_eq!((b.always, b.sometimes), (always, sometimes), "{b:?}");
+    }
+    assert!(shared(&p, &result.candidates, 0.8).bonds.iter().any(|b| b.sometimes > 0));
     // Open are the sp2 carbons, the C=O, one CH2 and the oxygens.
     let open: BTreeSet<usize> = found.changeable.iter().map(|c| c.atom + 1).collect();
     assert_eq!(open, BTreeSet::from([1, 2, 3, 4, 5, 10, 15, 16]));
@@ -431,6 +436,44 @@ fn what_no_measurement_supports() {
         found.not_seen.iter().filter(|e| !e.held.is_empty()).map(|e| (e.a + 1, e.b + 1)).collect();
     assert_eq!(held, [(1, 5), (13, 10)]);
     assert!(found.not_seen.iter().any(|e| (e.a + 1, e.b + 1, e.bonds) == (7, 8, 2) && e.held.is_empty()));
+}
+
+#[test]
+fn support_follows_the_shortest_ways() {
+    let Some(desk) = Desk::new() else { return };
+    // All ways between the ends of each correlation, tried one by one.
+    fn ways(s: &Structure, path: &mut Vec<usize>, to: usize, left: u8, found: &mut BTreeSet<(usize, usize)>) {
+        let at = *path.last().unwrap();
+        if at == to && left == 0 {
+            found.extend(path.windows(2).map(|w| (w[0].min(w[1]), w[0].max(w[1]))));
+        }
+        if left > 0 {
+            for &(next, _) in &s.neighbours()[at] {
+                if !path.contains(&next) {
+                    path.push(next);
+                    ways(s, path, to, left - 1, found);
+                    path.pop();
+                }
+            }
+        }
+    }
+    for p in [round(2), round(6)] {
+        for s in desk.search(&p).candidates.iter().flat_map(|c| &c.assignments) {
+            let found = support(&p, s);
+            let distances = s.distances();
+            for link in &p.links {
+                let (a, b) = (link.a[0], link.b[0]);
+                let mut expected = BTreeSet::new();
+                ways(s, &mut vec![a], b, distances.between(a, b), &mut expected);
+                let bonds = found.bonds.iter().filter(|x| x.links.contains(&link.id)).map(|x| (x.a, x.b));
+                assert_eq!(bonds.collect::<BTreeSet<_>>(), expected, "{}", link.id);
+                let inner: BTreeSet<usize> =
+                    expected.iter().flat_map(|(x, y)| [*x, *y]).filter(|i| *i != a && *i != b).collect();
+                let atoms = found.atoms.iter().filter(|x| x.inside.contains(&link.id)).map(|x| x.atom);
+                assert_eq!(atoms.collect::<BTreeSet<_>>(), inner, "{}", link.id);
+            }
+        }
+    }
 }
 
 #[test]

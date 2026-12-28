@@ -290,15 +290,9 @@ impl Probe<'_> {
         if self.problem.long_range > 0 {
             return Set::new();
         }
-        let certain = |side: &[usize]| {
-            side.iter().any(|i| self.problem.atoms.get(*i).is_some_and(|a| a.hydrogens.iter().all(|h| *h > 0)))
-        };
-        (0..self.statements.len())
-            .filter(|i| {
-                self.link(*i)
-                    .is_some_and(|l| l.reach.is_none() && certain(&l.b) && (l.kind != LinkKind::Cosy || certain(&l.a)))
-            })
-            .collect()
+        let has_proton = |i: &usize| self.problem.atoms.get(*i).is_some_and(|a| a.hydrogens.iter().all(|h| *h > 0));
+        let suits = |l: &LinkSpec| l.kind == LinkKind::Hmbc && l.reach.is_none() && l.b.iter().any(has_proton);
+        (0..self.statements.len()).filter(|i| self.link(*i).is_some_and(suits)).collect()
     }
 
     /// Solutions if any `n` of the elastic links may be disregarded, besides the statements left out. Returns whether

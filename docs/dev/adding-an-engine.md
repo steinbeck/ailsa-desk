@@ -1,0 +1,99 @@
+# Adding a structure generator
+
+Ailsa-Desk runs structure generators ("engines") behind one trait, `case_engine::engine::Engine`. Two are built in: LSD
+(`crates/case-engine/src/lsd/`), which uses correlations and knows which atom is which, and Surge
+(`crates/case-engine/src/surge.rs`), which knows the molecular formula only. This page describes what a third one has to do.
+
+A complete engine of about 100 lines, written for the tests and without an external program, is `Naive` in
+`crates/case-engine/tests/common/mod.rs`. It is a good starting point.
+
+## The contract
+
+An engine gets a `Problem` and lists structures.
+
+1. **It must list every structure that satisfies what it uses of the problem.** If it cannot (limit, clock, crash), it has
+   to say so. A missing structure is the one error the app cannot detect.
+2. **It may list too many.** The app checks every structure against the whole problem and removes what violates it, visibly.
+   So when an engine cannot express a statement, give it a weaker one, never a stronger one.
+3. **It lists each assignment separately** if it knows the atoms: the same constitution with two signals exchanged is two
+   structures. Different places of double bonds in the same skeleton may be listed once or several times; the app takes
+   them as one candidate.
+
+Rule 2 is easy to break without noticing. LSD turns a COSY correlation into a bond while reading, before its tolerance for
+long couplings applies. Passing the tolerance on as it stood was therefore a stronger statement for COSY, and structures were
+lost until a comparison with `Naive` showed it. Do that comparison (see "Tests").
+
+## The trait
+
+```rust
+pub trait Engine: Sync {
+    fn name(&self) -> &'static str;
+    fn abilities(&self) -> Abilities;
+    fn unavailable(&self) -> Option<String>;
+    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String>;
+    fn run(&self, task: &Task<'_>, take: &mut dyn FnMut(Structure)) -> End;
+}
+```
+
+| Function | What it has to do |
+|---|---|
+| `abilities` | `uses`: the parts of a problem it can use, at least in a weaker form. Everything else appears in `SearchResult::unused`, with a note whether the check of the app covers it. `assigns_atoms`: node `i` of a structure is atom `i` of the problem. |
+| `unavailable` | A reason if it cannot run here, usually because the program is missing. The search then ends as `not_run`. |
+| `input` | What the engine will be given, as lines for people to read: an input file, a command line. Each line names the statement it came from. `weakened` lists the ids of statements passed on in a weaker form or not at all. An error means the engine cannot work on this problem (no formula, charged atoms); the search ends as `refused` with this text. |
+| `run` | Runs once and hands each structure to `take`. |
+
+### Atoms, hydrogens, open alternatives
+
+Hydrogen counts and hybridisations may be open in a problem. For an engine with `assigns_atoms`, the search calls `input` and
+`run` once for each combination that agrees with formula and valences; `assignment` holds the values, so the engine never sees
+an open question. An engine without `assigns_atoms` is run once with an empty `assignment`; its structures are compared with
+the problem by kinds of atoms (as many CH3, CH2 ... as required). Links, bonds and rules name atoms and cannot be checked then.
+They are reported as unused and unchecked, and the functions in `insight` refuse such an engine.
+
+### Ending
+
+`End` has no value for "probably done". Choose the first that is true:
+
+| Value | When |
+|---|---|
+| `Refused(text)` | The program did not accept the input. |
+| `Contradiction(text)` | It accepted it and found that nothing can satisfy it. Counts as a complete search without solution. |
+| `Cancelled`, `TimeLimit` | `task.cancel` was set, or `task.deadline` passed. Return within about a second and leave no process behind. |
+| `SolutionLimit` | There are, or may be, more than `task.max_solutions`. |
+| `Failed(text)` | It crashed, or the output breaks off or cannot be read. |
+| `Complete` | None of these, and there is evidence for it: a closing line, a count that matches. An empty output is no evidence. |
+
+Structures handed over before a premature end are kept and shown as incomplete.
+
+### Rules for external programs
+
+- One folder per run is given in `task.folder`; it exists, is empty and is removed later. Write nowhere else.
+- Start programs with `process::start`: no shell, no window on Windows, standard input closed. Read standard output **and**
+  standard error, in threads of their own (`process::collect`), or a full pipe stops the program.
+- Paths may contain spaces and any letters.
+- Set `task.found` now and then, so that people see progress.
+- Do not link or copy code under a licence the app cannot carry. A separate program called through files is fine; its licence
+  text and, where required, its source go into the package (`third_party/`).
+
+## Tests
+
+Copy the pattern of `crates/case-engine/tests/surge.rs`:
+
+1. **Same answer as an engine that tries everything.** Small molecules (six or seven heavy atoms), the same problem for the
+   new engine, for `Naive` and for LSD; the candidates must be equal, and with assigned atoms every single assignment.
+   Vary one part of the problem at a time: each kind of link with and without a reach of its own, the general tolerance,
+   bonds, rules, fragments, forbidden rings, open hydrogen counts.
+2. **Published numbers**, where they exist.
+3. **Every ending**: solution limit, clock, cancellation, refused input, missing program, output that breaks off.
+
+The path of the program comes from a variable (`AILSA_DESK_LSD`, `AILSA_DESK_SURGE`). Without it a test says that it was
+skipped; `AILSA_DESK_REQUIRE_ENGINES` turns that into a failure.
+
+```sh
+AILSA_DESK_LSD=/path/to/lsd AILSA_DESK_SURGE=/path/to/surge cargo test -p case-engine
+```
+
+## Connecting it to the app
+
+Call `search::search_with(&engine, ...)` instead of `search::search`, which is LSD. In the app itself the engine is chosen by name
+in the search settings (`crates/desk-app/src/search.rs`).

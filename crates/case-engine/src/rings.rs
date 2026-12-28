@@ -28,13 +28,25 @@ pub fn rings(structure: &Structure) -> Rings {
             near[b].push((a, k));
         }
     }
+    let inside = without_chains(&near);
+    for list in &mut near {
+        list.retain(|(to, _)| inside[*to]);
+    }
     let mut candidates: Vec<(usize, Bonds)> = Vec::new();
-    let mut parts = 0;
+    // Independent rings: bonds - atoms + connected parts, counted among what is left.
+    let mut wanted = structure.bonds.iter().filter(|b| b.0 < n && b.1 < n && inside[b.0] && inside[b.1]).count();
+    wanted = wanted.saturating_sub(inside.iter().filter(|i| **i).count());
     let mut counted = vec![false; n];
-    for start in 0..n {
+    // Every ring has an atom where it meets another one or a bridge, unless it is all there is of its part.
+    let forks = (0..n).filter(|i| inside[*i] && near[*i].len() > 2);
+    let others = (0..n).filter(|i| inside[*i] && near[*i].len() == 2);
+    for start in forks.chain(others) {
+        if near[start].len() == 2 && counted[start] {
+            continue;
+        }
         let tree = shortest_paths(&near, start);
         if !counted[start] {
-            parts += 1;
+            wanted += 1;
             (0..n).filter(|i| tree[*i].is_some()).for_each(|i| counted[i] = true);
         }
         for (k, &(x, y, _)) in structure.bonds.iter().enumerate() {
@@ -56,7 +68,6 @@ pub fn rings(structure: &Structure) -> Rings {
     }
     candidates.sort_unstable();
     candidates.dedup();
-    let wanted = (m + parts).saturating_sub(n);
     let mut reduced: Vec<(usize, Bonds)> = Vec::with_capacity(wanted);
     let mut chosen: Vec<(usize, Bonds)> = Vec::with_capacity(wanted);
     for (size, bonds) in candidates {
@@ -102,6 +113,23 @@ pub fn rings(structure: &Structure) -> Rings {
     let mut systems: Vec<Vec<usize>> = systems.iter().map(atoms).collect();
     systems.sort_unstable();
     Rings { sizes: chosen.iter().map(|(size, _)| u8::try_from(*size).unwrap_or(u8::MAX)).collect(), systems }
+}
+
+/// Atoms that remain when ends of chains are taken away again and again: rings and what lies between them.
+fn without_chains(near: &[Vec<(usize, usize)>]) -> Vec<bool> {
+    let mut degree: Vec<usize> = near.iter().map(Vec::len).collect();
+    let mut inside = vec![true; near.len()];
+    let mut open: Vec<usize> = (0..near.len()).filter(|i| degree[*i] < 2).collect();
+    while let Some(i) = open.pop() {
+        inside[i] = false;
+        for &(to, _) in near[i].iter().filter(|(to, _)| inside[*to]) {
+            degree[to] -= 1;
+            if degree[to] == 1 {
+                open.push(to);
+            }
+        }
+    }
+    inside
 }
 
 /// The shortest way from the start to an atom.

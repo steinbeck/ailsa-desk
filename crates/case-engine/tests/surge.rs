@@ -168,6 +168,22 @@ fn three_engines_one_answer() {
 }
 
 #[test]
+fn ring_options_remove_these_rings_and_nothing_else() {
+    let Some(surge) = surge() else { return };
+    let all = run(&surge, &open("C6H10O"), LIMITS).candidates;
+    for size in 3..=7 {
+        let result = run(&surge, &Problem { forbidden_rings: vec![size], ..open("C6H10O") }, LIMITS);
+        let left: Vec<&String> = result.candidates.iter().map(|c| &c.identity).collect();
+        let expected: Vec<&String> =
+            all.iter().filter(|c| !c.assignments[0].has_ring_of(size)).map(|c| &c.identity).collect();
+        assert_eq!(left, expected, "{size}");
+        assert!(left.len() < all.len());
+        // Up to six atoms Surge does it alone, beyond that the check has to.
+        assert_eq!(result.removed.is_empty(), size <= 6, "{size}");
+    }
+}
+
+#[test]
 fn endings_are_told_apart() {
     let Some(surge) = surge() else { return };
     // C14H18O2 has far too many isomers to list.
