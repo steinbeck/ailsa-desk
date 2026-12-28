@@ -4,7 +4,7 @@ import { Checkbox, Radio, RadioGroup } from "react-aria-components";
 import { useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
-import { useAll, useIsPast, useProject } from "../core/project";
+import { useAll, useIsPast } from "../core/project";
 import { rankedRun } from "../core/ranked";
 import { pickMany } from "../core/selection";
 import { openDialog, useStage } from "../core/stage";
