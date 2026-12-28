@@ -108,7 +108,7 @@ impl Page<'_> {
 
     /// The things a sentence rests on, each leading to its row or picture further down.
     fn evidence(&self, refs: &[Id]) -> String {
-        const MOST: usize = 8;
+        const MOST: usize = 4;
         let state = &self.case.state;
         let names: Vec<String> = refs
             .iter()
@@ -741,9 +741,11 @@ impl Page<'_> {
                 let mut words = format!("{}: {}", esc(&s.engine), self.text(&outcome(s.outcome, s.structures)));
                 let mut more = Vec::new();
                 if s.long_range > 0 {
-                    more.push(self.text(&text!(
-                        "{} correlations could be longer", "{} Korrelationen durften länger sein"; s.long_range
-                    )));
+                    more.push(self.text(&if s.long_range == 1 {
+                        text!("one correlation could be longer", "eine Korrelation durfte länger sein")
+                    } else {
+                        text!("{} correlations could be longer", "{} Korrelationen durften länger sein"; s.long_range)
+                    }));
                 }
                 if s.combinations_skipped > 0 {
                     more.push(self.text(&text!(

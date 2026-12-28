@@ -37,6 +37,14 @@ fn the_solved_example_leaves_the_app() {
     let (report, _) = report::report(&s.app).unwrap();
     keep("report.json", &serde_json::to_vec_pretty(&report).unwrap());
     assert_eq!(report.headline, report::Headline::Proposal);
+    // An open point the conclusion names is not said a second time as a check.
+    let named = report.checks[0].text.clone();
+    let mut state = s.app.state().unwrap().all::<desk_core::model::Conclusion>().last().cloned().unwrap();
+    state.open.push(desk_core::model::Statement { text: named.de.clone(), refs: vec![] });
+    s.run(Command::ConclusionDeclare { kind: state.kind, key: state.key, support: state.support, open: state.open })
+        .unwrap();
+    let (report, _) = report::report(&s.app).unwrap();
+    assert!(report.checks.iter().all(|c| c.text != named) && report.open.iter().any(|c| c.text.en == named.de));
     // The strong correlation over four bonds is held back, and the report says that the structure violates it.
     let far = report.correlations.iter().find(|c| c.snr.is_some_and(|n| (n - 269.0).abs() < 2.0)).unwrap();
     assert!(far.violated && far.bonds == Some(4), "{far:?}");

@@ -1,5 +1,8 @@
-/** The example solved by hand: from the raw data to a recorded conclusion, with nothing but clicks and keys. */
+/** The example solved by hand: from the raw data to a recorded conclusion and its PDF, with nothing but clicks and keys. */
 import assert from "node:assert/strict";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { sleep, until } from "../lib/app.mjs";
 
 export const title = "Solving the example by hand";
@@ -7,7 +10,7 @@ export const title = "Solving the example by hand";
 /** The constitution published with the data (nmrXiv S3041), as the app writes it. */
 const RIGHT = "CC1CCC2(C)C(=O)c3ccoc3CC12C";
 
-export default async function flow({ start, step, shot }) {
+export default async function flow({ start, step, shot, screen, desk, folder }) {
   const app = await start();
   const { page } = app;
   const guide = page.locator(".guide");
@@ -89,6 +92,48 @@ export default async function flow({ start, step, shot }) {
     await shot(page, "concluded");
     const last = await page.locator(".record").innerText();
     assert.ok(last.includes(RIGHT), "the record does not name the structure");
+  });
+
+  await step("the report leads from a statement to the measured peak", async () => {
+    await page.getByRole("tab", { name: /^(Report|Bericht)$/ }).click();
+    await page.locator(".report .structure").first().waitFor({ timeout: 60_000 });
+    const head = await page.locator(".report h1").innerText();
+    assert.match(head, /Proposed structure|Vorgeschlagene Struktur/);
+    await shot(page, "report");
+    await page.locator(".report .claim", { hasText: "0.93 / 163.11" }).first().click();
+    await page.locator(".evidence img").first().waitFor({ timeout: 20_000 });
+    await shot(page, "evidence");
+    return head;
+  });
+
+  await step("the report becomes a PDF where the dialog of the system says", async () => {
+    const documents = join(homedir(), "Documents");
+    mkdirSync(documents, { recursive: true });
+    const there = new Set(readdirSync(documents));
+    let target = null;
+    try {
+      await desk("front", app.child.pid);
+      await page.getByRole("button", { name: /Report as PDF…|Bericht als PDF…/ }).click();
+      await sleep(3500);
+      await screen("pdf-dialog");
+      // The suggested name is taken as it is.
+      await desk("keys", "enter");
+      const name = await until(
+        "the news of the PDF",
+        async () => /: (.+\.pdf)$/.exec((await page.locator(".notice-line").innerText()).split("\n")[0])?.[1],
+        60_000,
+      );
+      assert.ok(!there.has(name), `${name} was there before`);
+      target = join(documents, name);
+      const pdf = readFileSync(target, "latin1");
+      assert.ok(pdf.startsWith("%PDF-") && pdf.trimEnd().endsWith("%%EOF"));
+      for (const part of ["/StructTreeRoot", "/Outlines"]) assert.ok(pdf.includes(part), `${part} is missing`);
+      // Kept with the pictures, to be read page by page.
+      copyFileSync(target, join(folder, "report.pdf"));
+      return `${name}, ${Math.round(pdf.length / 1000)} kB`;
+    } finally {
+      if (target && existsSync(target)) unlinkSync(target);
+    }
   });
 
   await step("closing the window ends everything in order", async () => {
