@@ -4,17 +4,19 @@ import { openDialog, useStage } from "../core/stage";
 import { useT } from "../i18n";
 import { Window } from "../parts/Window";
 import { useCounting } from "./data";
+import { FragmentsPage } from "./FragmentsPage";
 import { InputPage } from "./InputPage";
 import { Now } from "./parts";
 import { RulesPage } from "./RulesPage";
 import { SearchPage } from "./SearchPage";
 import "./conditions.css";
 
-export const PAGES = ["rules", "search", "input"] as const;
+export const PAGES = ["rules", "fragments", "search", "input"] as const;
 export type ConditionsPage = (typeof PAGES)[number];
 
 const CONTENT: Record<ConditionsPage, () => React.JSX.Element | null> = {
   rules: RulesPage,
+  fragments: FragmentsPage,
   search: SearchPage,
   input: InputPage,
 };

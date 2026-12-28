@@ -35,7 +35,7 @@ nauty and Traces 2.9.3 (part of the Surge program)
 nmrglue 0.12, https://www.nmrglue.com
     Copyright Notice and Statement for the nmrglue Project
     Copyright (c) 2010-2015 Jonathan J. Helmus
-    All rights reserved. BSD 3-Clause licence, text in section 5.
+    All rights reserved. BSD 3-Clause licence, text in section 6.
     crates/spectro-io/src/formats/bruker, jcamp, varian.rs, jeol.rs, nmrpipe.rs: layout of the files, decoding of numbers,
     table of filter delays
 
@@ -70,7 +70,18 @@ Weights of shiftpred
     python/ailsa_desk_chem/usual.json holds statistics computed from spectra of nmrshiftdb2.
 
 
-4. Data and fonts in this repository
+4. Window
+---------
+
+Electron (MIT licence), https://www.electronjs.org, with Chromium (BSD 3-Clause), Node.js (MIT) and several hundred smaller
+    components. The complete list with all texts is the file LICENSES.chromium.html in every package.
+
+FFmpeg, a part of Electron in a file of its own (libffmpeg)
+    https://ffmpeg.org, GNU Lesser General Public License, version 2.1 or later. Unchanged, may be replaced by another build of
+    the same interface. Source: desktop/chromium-licences.txt
+
+
+5. Data and fonts in this repository
 ------------------------------------
 
 Example (resources/example)
@@ -84,7 +95,7 @@ Source Sans 3, Source Serif 4 (crates/desk-render/fonts)
     Copyright Adobe, with Reserved Font Name "Source". SIL Open Font License 1.1.
 
 
-5. Licence text of nmrglue
+6. Licence text of nmrglue
 --------------------------
 
 Copyright Notice and Statement for the nmrglue Project

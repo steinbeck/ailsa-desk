@@ -13,6 +13,8 @@ import type { Left } from "../generated/Left";
 import type { Link } from "../generated/Link";
 import type { WhatIf } from "../generated/WhatIf";
 import { ppm, said, useT } from "../i18n";
+import { StabilitySection } from "../insight/StabilitySection";
+import { findStability } from "../insight/stability";
 import { Button } from "../parts";
 import "./doubts.css";
 
@@ -36,6 +38,7 @@ export function Doubts() {
           <p className="small soft">{t("doubts.notAConfirmation")}</p>
         </section>
       ) : null}
+      <StabilitySection />
       {links.length > 0 ? <WhatIfTable links={links} /> : null}
     </div>
   );
@@ -43,7 +46,7 @@ export function Doubts() {
 
 function CheckItem({ check }: { check: Check }) {
   const t = useT();
-  const searching = useProject(s => [...s.jobs.values()].some(j => j.kind === "search"));
+  const searching = useProject(s => [...s.jobs.values()].some(j => j.kind === "search" || j.kind === "stability"));
   return (
     <li className="doubt" data-weight={check.weight}>
       <span className="doubt-weight small">{t(`doubts.${check.weight}`)}</span>
@@ -53,7 +56,7 @@ function CheckItem({ check }: { check: Check }) {
       </div>
       <span className="doubt-actions">
         {check.kind === "long_range_not_tried" ? (
-          <Button small isDisabled={searching} onPress={() => void attempt(run("search.start", { long_range: 1 }))}>
+          <Button small isDisabled={searching} onPress={() => void findStability()}>
             {t(searching ? "doubts.searching" : "doubts.tryLong")}
           </Button>
         ) : null}

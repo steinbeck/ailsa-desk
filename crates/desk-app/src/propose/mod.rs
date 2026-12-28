@@ -257,6 +257,7 @@ fn put_carbon(tx: &mut Transaction<'_>, c: &Carbon) -> Vec<Id> {
             charge: 0,
             valence: None,
             equivalent: None,
+            named: false,
             origin: origin.clone(),
         };
         // the next label counts what is already there
@@ -267,7 +268,10 @@ fn put_carbon(tx: &mut Transaction<'_>, c: &Carbon) -> Vec<Id> {
         let name = known.first().map(|a| a.label.trim_end_matches('\'').to_owned());
         for (k, atom) in known.iter_mut().enumerate() {
             atom.equivalent = name.clone().filter(|_| wanted > 1 && !c.apart);
-            atom.label = format!("{}{}", name.as_deref().unwrap_or("C"), "'".repeat(k));
+            // a number from the literature stays
+            if !atom.named {
+                atom.label = format!("{}{}", name.as_deref().unwrap_or("C"), "'".repeat(k));
+            }
         }
     }
     let ids = known.iter().map(|a| a.id.clone()).collect();
@@ -298,6 +302,7 @@ fn put_hidden(tx: &mut Transaction<'_>, count: u32, left: u32, created: &mut Vec
             charge: 0,
             valence: None,
             equivalent: None,
+            named: false,
             origin,
         });
         created.push(id);
@@ -409,9 +414,50 @@ fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, cr
                 charge: 0,
                 valence,
                 equivalent: None,
+                named: false,
                 origin,
             });
             created.push(id);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use desk_core::state::State;
+
+    #[test]
+    fn equivalent_atoms_keep_the_numbers_somebody_gave_them() {
+        let state = State::default();
+        let mut tx = Transaction::new(&state);
+        let ring = Carbon {
+            peak: tx.new_id(Kind::Peak),
+            ppm: 129.9,
+            count: 2,
+            hydrogens: vec![1],
+            basis: Text::default(),
+            hybrid: vec![Hybrid::Sp2],
+            why_hybrid: Text::default(),
+            apart: false,
+            shifts: vec![7.08],
+            protons: Vec::new(),
+        };
+        let labels = |tx: &Transaction<'_>, ids: &[Id]| -> Vec<(String, Option<String>)> {
+            ids.iter().filter_map(|id| tx.get::<Atom>(id)).map(|a| (a.label.clone(), a.equivalent.clone())).collect()
+        };
+        let pair = put_carbon(&mut tx, &ring);
+        let class = Some("C1".to_owned());
+        assert_eq!(labels(&tx, &pair), [("C1".into(), class.clone()), ("C1'".into(), class)]);
+        for (id, label) in pair.iter().zip(["C2", "C6"]) {
+            if let Some(mut atom) = tx.get::<Atom>(id).cloned() {
+                atom.label = label.into();
+                atom.named = true;
+                tx.put(atom);
+            }
+        }
+        assert_eq!(put_carbon(&mut tx, &ring), pair);
+        let class = Some("C2".to_owned());
+        assert_eq!(labels(&tx, &pair), [("C2".into(), class.clone()), ("C6".into(), class)]);
     }
 }

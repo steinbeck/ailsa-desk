@@ -4,6 +4,7 @@ pub(crate) mod atoms;
 mod conclude;
 mod links;
 mod misc;
+pub(crate) mod rounds;
 mod rules;
 mod search;
 mod signals;
@@ -113,6 +114,7 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::AtomsSet { atom, shift, hydrogens, hybrid, charge, valence, proton_shifts } => {
             atoms::set(tx, cx, atom, *shift, hydrogens, hybrid, *charge, *valence, proton_shifts)
         }
+        Command::AtomsName { atom, label } => atoms::name(tx, atom, label),
         Command::AtomsRenumber {} => atoms::renumber(tx),
         Command::AtomsSetEquivalents { atom, count } => atoms::set_equivalents(tx, cx, atom, *count),
         Command::AtomsRemove { atoms } => atoms::remove(tx, atoms),

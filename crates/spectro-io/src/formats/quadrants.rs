@@ -39,6 +39,14 @@ impl Quadrants {
         self.ir.iter_mut().chain(&mut self.ii).flatten().for_each(|v| *v = -*v);
     }
 
+    /// Puts the imaginary row of each pair before the real one.
+    pub fn exchange_rows_of_pairs(&mut self) {
+        if let Some(ir) = &mut self.ir {
+            std::mem::swap(&mut self.rr, ir);
+        }
+        std::mem::swap(&mut self.ri, &mut self.ii);
+    }
+
     /// Real and imaginary part of the fast dimension. If the slow dimension is complex, its real and imaginary rows
     /// alternate.
     pub fn into_rows(self) -> (Vec<f64>, Option<Vec<f64>>) {

@@ -141,13 +141,25 @@ fn check_fragment(tx: &Transaction<'_>, atoms: &[FragmentAtom], bonds: &[Fragmen
     for bond in bonds {
         let (a, b) = (bond.a as usize, bond.b as usize);
         let pair = (a.min(b), a.max(b));
-        if a == b || a >= count || b >= count || bond.order > 3 || seen.contains(&pair) {
+        if a == b || a >= count || b >= count || bond.order > 4 || seen.contains(&pair) {
             return Err(Refusal::invalid(text!(
                 "The bonds of the fragment do not fit its atoms.",
                 "Die Bindungen des Fragments passen nicht zu seinen Atomen."
             )));
         }
         seen.push(pair);
+    }
+    // No engine places more than four neighbours, and a carbon has no room for more than four bonds.
+    for (i, atom) in atoms.iter().enumerate() {
+        let own = bonds.iter().filter(|b| b.a as usize == i || b.b as usize == i);
+        let (neighbours, orders) =
+            own.fold((0, 0), |(n, sum), b| (n + 1, sum + if b.order == 4 { 1 } else { b.order.max(1) }));
+        if neighbours > 4 || (atom.element == "C" && orders > 4) {
+            return Err(Refusal::invalid(text!(
+                "Atom {} ({}) of the fragment has too many bonds.",
+                "Atom {} ({}) des Fragments hat zu viele Bindungen."; i + 1, atom.element
+            )));
+        }
     }
     let mut reached = vec![0usize];
     let mut next = 0;
@@ -216,6 +228,14 @@ pub fn fragment_set(
     if let Some(name) = name {
         name.trim().clone_into(&mut fragment.name);
     }
+    // Switching off and on again needs no new reason. What was a reason to require it is none to forbid it.
+    let opposite = matches!(
+        (fragment.mode, mode),
+        (FragmentUse::Required, Some(FragmentUse::Forbidden)) | (FragmentUse::Forbidden, Some(FragmentUse::Required))
+    );
+    if opposite || !cx.why.trim().is_empty() {
+        fragment.basis = Text::same(cx.why.trim());
+    }
     if let Some(mode) = mode {
         fragment.mode = mode;
     }
@@ -226,7 +246,6 @@ pub fn fragment_set(
         fragment.bonds.clone_from(bonds);
     }
     check_fragment(tx, &fragment.atoms, &fragment.bonds)?;
-    fragment.basis = Text::same(cx.why.trim());
     fragment.origin = cx.origin();
     let how = mode_name(fragment.mode);
     let text = Text::new(

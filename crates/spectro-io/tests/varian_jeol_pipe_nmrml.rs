@@ -265,6 +265,30 @@ fn jeol_2d_with_non_uniform_sampling() {
 }
 
 #[test]
+fn jeol_pairs_of_rows_are_recognised_by_the_data() {
+    // Neither the head nor the name of the sequence tells this measurement from one with cosine and sine.
+    let data = sample("jeol/hsqc-echo-antiecho");
+    assert_eq!(data.experiment.pulse_sequence.as_deref(), Some("hsqc.jxp"));
+    assert_eq!((data.shape(), data.axes[0].encoding), (vec![64, 64], Some(Encoding2D::EchoAntiecho)));
+    // In the file the antiecho comes first, and nmrglue negates the second row.
+    assert_close(at(&data, 0, 40), (0.07324171117215869, -0.03207286678802328));
+    assert_close(at(&data, 1, 40), (0.04055999937591731, -0.0160787223433893));
+    assert!(data.remarks.is_empty(), "{:?}", data.remarks);
+}
+
+#[test]
+fn jeol_pairs_that_tell_nothing_are_mentioned() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/jeol/hsqc-echo-antiecho/hsqc.jdf");
+    let mut file = std::fs::read(path).unwrap();
+    let start = usize::try_from(u32::from_be_bytes(file[1284..1288].try_into().unwrap())).unwrap();
+    file[start..start + 4 * 64 * 32 * 8].fill(0);
+    let (source, all) = finds(&[("empty.jdf".into(), file)]);
+    let data = spectro_io::read(&source, &all[0]).unwrap();
+    assert_eq!(data.axes[0].encoding, Some(Encoding2D::States));
+    assert!(data.remarks.iter().any(|r| r.contains("echo/antiecho")), "{:?}", data.remarks);
+}
+
+#[test]
 fn jeol_2d_in_single_precision() {
     let data = sample("jeol/quercetin-cosy");
     assert_eq!((data.shape(), data.axes[0].encoding), (vec![64, 96], Some(Encoding2D::Qf)));

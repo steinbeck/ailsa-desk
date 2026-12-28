@@ -101,7 +101,9 @@ fn only_the_section_is_drawn() {
     let section = Map { x: Some([2.0, 4.0]), y: Some([100.0, 140.0]), ..picture(&data, marks) };
     let drawing = map(&section).unwrap();
     // The peak at 3.0/120 lies in the middle of its section; the other one and its kind of line are gone.
-    let all = points(group(&drawing.svg, "peaks"));
+    // Rim and sign of the same peak.
+    let mut all = points(group(&drawing.svg, "peaks"));
+    all.dedup();
     assert_eq!(all.len(), 1);
     assert!(drawing.svg.contains("used") && !drawing.svg.contains("held back"));
 }

@@ -10,7 +10,7 @@ use desk_app::search::{CANDIDATES, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::model::{
-    Actor, Atom, EngineRun, Id, Link, LinkKind, LinkStatus, Peak, PeakRole, RunState, SearchOutcome, Spectrum,
+    Actor, Atom, EngineRun, Id, Link, LinkKind, LinkStatus, Origin, Peak, PeakRole, RunState, SearchOutcome, Spectrum,
     SpectrumKind,
 };
 use std::path::PathBuf;
@@ -186,6 +186,32 @@ fn the_proposed_atoms_are_those_found_by_hand() {
     assert_eq!(oxygens.len(), 2);
     // All 18 hydrogens are on carbon; the hybridisation is not something the spectra say.
     assert!(oxygens.iter().all(|o| o.hydrogens.decided() == Some(0) && o.hybrid.is_open()));
+}
+
+#[test]
+fn proposing_again_keeps_atoms_names_and_decisions() {
+    let s = session();
+    prepare(&s);
+    s.run(Command::AtomsPropose {}).unwrap();
+    s.run(Command::AtomsName { atom: s.atom(17.83).id, label: "C18".into() }).unwrap();
+    s.run(Command::AtomsSet {
+        atom: s.atom(38.13).id,
+        hydrogens: Some(vec![1]),
+        hybrid: None,
+        shift: None,
+        proton_shifts: None,
+        charge: None,
+        valence: None,
+    })
+    .unwrap();
+    let atoms = || -> Vec<Atom> { s.app.state().unwrap().all::<Atom>().cloned().collect() };
+    let before = atoms();
+    s.run(Command::AtomsPropose {}).unwrap();
+    let changed: Vec<Atom> = atoms().into_iter().filter(|a| !before.contains(a)).collect();
+    assert!(changed.is_empty() && atoms().len() == before.len(), "{changed:?}");
+    let decided = s.atom(38.13).hydrogens;
+    assert_eq!(s.atom(17.83).label, "C18");
+    assert!(decided.origin == Origin::Human && decided.decided() == Some(1), "{decided:?}");
 }
 
 #[test]

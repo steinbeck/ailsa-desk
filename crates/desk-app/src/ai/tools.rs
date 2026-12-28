@@ -245,6 +245,18 @@ const QUESTIONS: &[Question] = &[
         },
     },
     Question {
+        name: "rounds.look",
+        text: "The searches made so far: what was added, removed or changed since the one before, how many structures dropped out or were new, and whether the first candidate stayed the same. Shows which entry did what. `rounds.restore` goes back to the entries of one of them.",
+        input: none,
+        answer: |t, _, _| Ok(ToolOutput::text(describe::rounds(&crate::rounds::list(&t.app)?))),
+    },
+    Question {
+        name: "stability.look",
+        text: "Whether the first candidate stays first if one or two correlations span four bonds. Shows the searches made with `search.start {long_range: 1}` and `{long_range: 2}` for the present entries; start those that are missing.",
+        input: none,
+        answer: |t, _, _| Ok(ToolOutput::text(describe::stability(&crate::stability::look(&t.app, &*t.app.state()?)?))),
+    },
+    Question {
         name: "hypothesis",
         text: "Tests a structure of your own against the entries as they are now, whether or not it is among the candidates: does it satisfy them, on which place does it stand, and if not, which entries exclude it and how many bonds each of these correlations spans in it. Also gives its deviation from the 13C shifts. Changes nothing. That a structure is excluded says that it or an entry is wrong, not which of the two.",
         input: || {
