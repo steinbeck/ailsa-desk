@@ -41,6 +41,19 @@ readable.
 - The diagnostic report could contain the name of a folder that could not be opened. Names, addresses and whatever looks like a key are now
   taken out wherever they stand.
 - The list of components names the fonts and the code taken over from nmrglue, MS-Numpress and AILSA.
+- The report says what went into the search and who decided it: what the app proposed and chose by itself, and what a person or an
+  AI entered, changed or confirmed, each with its reason. Lines added to the LSD input, Bredt's rule and longer reaches are named, in
+  the doubts as well.
+- A report shows the entries its conclusion was drawn from, and says so if they were changed later.
+
+### Fixed
+
+- Report, doubts and NMReDATA sometimes named the wrong proton of a CH2 for a COSY correlation.
+- "All correlations count as couplings over two or three bonds" was said even if one was allowed to span four.
+- SDF and NMReDATA no longer suggest cis or trans where nobody determined it.
+- The sentences of a conclusion appear in the language of the report, in whichever language it was drawn.
+- Using or holding back a correlation without a reason no longer deletes what was measured for it.
+- A shift such as 1.085 is rounded the same way everywhere.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 - The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
   smaller than usual, and with finely stepped wheels.
@@ -80,6 +93,9 @@ The first preview. It is a prototype: please check its results, and expect error
   same commands as you, you see each step, can pause it, ask it, correct it and take over. Nothing is sent before you agree in the project;
   titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside
   can use the tools as well (Model Context Protocol), asked about in each project.
+- **Take the results along**: a report in which every statement leads to its peak, as PDF; text for the supporting information in the
+  style of ACS, RSC, Wiley or J. Nat. Prod.; shifts as CSV, structures as SDF and SMILES, NMReDATA to write and to read, pictures of
+  spectra as SVG and PNG, and a copy of the project without names and paths.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
   earlier one, one project file with everything in it, recovery after a crash and of damaged files.

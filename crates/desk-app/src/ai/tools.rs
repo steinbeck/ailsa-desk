@@ -498,7 +498,7 @@ impl CaseTools {
 
     /// The candidates in order. Without the chemistry service there is no order, but still a result.
     fn ranked(&self, name: &str, stored: &StoredCandidates, state: &State) -> Arc<CandidateList> {
-        candidates::list(&self.app, name, stored, state, 50).unwrap_or_else(|refusal| {
+        candidates::list(&self.app, name, stored, state, checks::LOOKED_AT).unwrap_or_else(|refusal| {
             Arc::new(CandidateList {
                 total: u32::try_from(stored.candidates.len()).unwrap_or(u32::MAX),
                 predictor: None,
@@ -515,7 +515,7 @@ impl CaseTools {
         let list = checks::list(
             &self.app,
             &found.state,
-            &checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked },
+            &checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked, about: None },
         );
         format!("{}\n{}", describe::result(&found.state, found.outcome, &found.ranked, most), describe::checks(&list))
     }

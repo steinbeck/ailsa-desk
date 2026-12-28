@@ -15,6 +15,7 @@ use desk_core::model::{
     Note, Origin, Peak, Range, SearchOutcome, Spectrum,
 };
 use desk_core::state::State;
+use desk_core::text::ppm;
 use std::fmt::Write;
 
 fn by(origin: &Origin) -> &'static str {
@@ -61,7 +62,7 @@ fn hybrid(c: &Choice<Hybrid>) -> String {
 }
 
 fn shifts(list: &[f64]) -> String {
-    list.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(", ")
+    list.iter().map(|s| ppm(*s)).collect::<Vec<_>>().join(", ")
 }
 
 /// Formula, spectra and how far the case is.
@@ -143,7 +144,7 @@ pub fn atoms(state: &State) -> String {
         "id  name  shift  hydrogens  hybridisation  1H shifts of its protons  who decided (hydrogens/hybridisation): why\n",
     );
     for a in in_order(state.all::<Atom>().collect()) {
-        let shift = a.shift.map_or_else(|| "-".into(), |s| format!("{s:.2}"));
+        let shift = a.shift.map_or_else(|| "-".into(), ppm);
         let _ = write!(
             out,
             "{}  {}  {shift}  {}  {}  {}",
@@ -242,7 +243,7 @@ pub fn peaks(state: &State, spectrum: &Spectrum, region: Option<&[[f64; 2]]>, mi
     }
     for r in state.all::<Range>().filter(|r| r.spectrum == spectrum.id) {
         let protons = r.protons.map_or_else(|| "?".into(), |n| format!("{n:.1}"));
-        let _ = write!(out, "{}  integral {:.2} to {:.2}: {protons} H", r.id, r.from, r.to);
+        let _ = write!(out, "{}  integral {} to {}: {protons} H", r.id, ppm(r.from), ppm(r.to));
         if let Some(m) = &r.multiplet {
             let j = m.couplings.iter().map(|j| format!("{j:.1}")).collect::<Vec<_>>().join(", ");
             let _ = write!(out, ", {} {}", m.pattern, if j.is_empty() { String::new() } else { format!("J = {j} Hz") });
