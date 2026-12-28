@@ -2,7 +2,7 @@
 title: Doubts
 order: 7
 places: doubts
-words: objection, caution, what if, why nothing fits, contradiction, wrong structure, proof, confidence
+words: objection, caution, what if, why nothing fits, contradiction, wrong structure, proof, confidence, stability, long-range, four bonds, robust
 ---
 This view asks the questions a careful reviewer would ask. It gives no percentages, because a percentage only distributes certainty among the structures in the list. If the right one is missing, that number is worthless.
 
@@ -13,6 +13,15 @@ This view asks the questions a careful reviewer would ask. It gives no percentag
 - **Note:** good to know.
 
 **Show** marks the atoms and correlations meant. An empty list does not confirm anything; it only says that the app found no reason to object.
+
+## If couplings reach further
+
+Any single HMBC correlation may be a rare coupling over four bonds, and nobody can tell which one. **Search with one and two** allows this for one and then for two of them, whichever they are, and shows
+
+- how many structures fit then,
+- whether the same candidate stays first. If it does, the result does not hang on a single correlation.
+
+If another one comes first, you see which correlation would have to be the long one. Look at that signal. Both searches stay in the record.
 
 ## What if?
 

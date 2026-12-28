@@ -36,6 +36,10 @@ export function menuModel(): MenuModel {
 const isWriting = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
+/** Editors that give signs and undo a meaning of their own. */
+const hasOwnKeys = (target: EventTarget | null) =>
+  target instanceof Element && target.closest("[data-own-keys]") !== null;
+
 /** Used once, at the top: keeps the menu up to date and listens for keys that work in the whole window. */
 export function useMenuAndKeys(): void {
   useEffect(() => {
@@ -66,7 +70,8 @@ export function useMenuAndKeys(): void {
       if (!action) return;
       // In a text field undo belongs to the text, and what writes a sign writes it.
       const writes = !(e.metaKey || e.ctrlKey) && e.key.length === 1;
-      if (isWriting(e.target) && (writes || action.id === "undo" || action.id === "redo")) return;
+      if ((isWriting(e.target) || hasOwnKeys(e.target)) && (writes || action.id === "undo" || action.id === "redo"))
+        return;
       if (act(action.id)) e.preventDefault();
     };
     // Before the controls see it: many of them keep every key to themselves.

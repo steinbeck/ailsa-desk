@@ -17,6 +17,7 @@ flate2.workspace = true
 zip.workspace = true
 quick-xml.workspace = true
 base64.workspace = true
+rustfft.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

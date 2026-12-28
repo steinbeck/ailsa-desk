@@ -109,10 +109,12 @@ def write(text):
         subprocess.run(command, env={**os.environ, "TYPED": text}, check=True)
         press("ctrl", "v")
     else:
-        # The GTK dialog opens its path field on the first "/" and swallows what follows too fast.
+        # The GTK dialog opens its path field on the first "/". The rest is pasted: letters that are not on the keyboard
+        # of the virtual screen get lost when they are typed.
+        subprocess.run(["xclip", "-selection", "clipboard"], input=text[1:], text=True, check=True, stdout=subprocess.DEVNULL)
         xdotool("type", text[:1])
         time.sleep(0.6)
-        xdotool("type", "--delay", 30, text[1:])
+        press("ctrl", "v")
 
 
 def menu(pid, title, entry, picture):
@@ -190,13 +192,17 @@ def drag(*places):
         pointer("kCGEventLeftMouseUp", x2, y2)
         return
     move(x1, y1)
-    time.sleep(0.2)
+    time.sleep(0.4)
     button(True)
-    time.sleep(0.2)
+    time.sleep(0.4)
     for at in steps:
         move(*at)
-        time.sleep(0.02)
-    time.sleep(0.3)
+        time.sleep(0.04)
+    # Both programs talk to each other about each place; letting go before they have finished ends in nothing.
+    for wiggle in (3, 0, 3, 0):
+        move(x2 + wiggle, y2)
+        time.sleep(0.25)
+    time.sleep(0.5)
     button(False)
 
 

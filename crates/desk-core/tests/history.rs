@@ -3,9 +3,12 @@
 
 use desk_core::command::Command;
 use desk_core::desk::Desk;
+use desk_core::exec::Done;
 use desk_core::model::{
-    Actor, Atom, AtomSet, Consent, Count, DataKind, Entity, Hybrid, Id, Link, LinkKind, LinkStatus, Stored,
+    Actor, Atom, AtomSet, Consent, Count, DataKind, EngineRun, Entity, Hybrid, Id, Kind, Link, LinkKind, LinkStatus,
+    Origin, RunState, SearchOutcome, Stored,
 };
+use desk_core::problem_of::pose;
 use desk_core::state::State;
 use desk_core::store::{Store, StoreError};
 use proptest::prelude::*;
@@ -47,6 +50,9 @@ enum Act {
     Bond(usize, usize),
     Rule(usize, u8),
     Note(usize),
+    LongRange(u8),
+    Search,
+    Restore(usize),
     Undo,
     Redo,
     Withdraw(u64),
@@ -63,6 +69,9 @@ fn act() -> impl Strategy<Value = Act> {
         1 => (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Act::Bond(a, b)),
         1 => (any::<usize>(), 0u8..3).prop_map(|(a, n)| Act::Rule(a, n)),
         1 => any::<usize>().prop_map(Act::Note),
+        1 => (0u8..3).prop_map(Act::LongRange),
+        1 => Just(Act::Search),
+        1 => any::<usize>().prop_map(Act::Restore),
         3 => Just(Act::Undo),
         2 => Just(Act::Redo),
         1 => (1u64..40).prop_map(Act::Withdraw),
@@ -112,8 +121,50 @@ fn command_for(act: &Act, state: &State) -> Option<Command> {
             of: AtomSet::Element { symbol: "C".into() },
         },
         Act::Note(i) => Command::NotesAdd { about: Some(atom(i)?), text: "look".into() },
-        Act::Undo | Act::Redo | Act::Withdraw(_) => return None,
+        Act::LongRange(n) => Command::SearchSet {
+            engine: None,
+            time_limit_s: None,
+            max_solutions: None,
+            long_range: Some(*n),
+            forbidden_rings: None,
+            bredt: None,
+            max_combinations: None,
+            extra_lsd: None,
+        },
+        Act::Restore(i) => Command::RoundsRestore { run: pick::<EngineRun>(state, *i)? },
+        Act::Search | Act::Undo | Act::Redo | Act::Withdraw(_) => return None,
     })
+}
+
+/// A search as the app records it. The problem it was made with is kept as a fingerprint.
+fn search(desk: &mut Desk) -> Id {
+    let (of_step, problem) = (desk.journal().last_step(), pose(desk.state()).fingerprint());
+    let settings = desk.state().search();
+    let command = Command::SearchStart { long_range: None };
+    let receipt = desk.record(&Actor::Human, command, None, |tx| {
+        let id = tx.new_id(Kind::Run);
+        tx.put(EngineRun {
+            id: id.clone(),
+            engine: "lsd".into(),
+            engine_version: String::new(),
+            state: RunState::Done,
+            outcome: SearchOutcome::Solutions,
+            settings,
+            of_step,
+            problem,
+            combinations: vec![],
+            combinations_skipped: 0,
+            solutions: 1,
+            structures: 1,
+            removed: vec![],
+            seconds: 0.0,
+            manual_input: false,
+            unused: vec![],
+            origin: Origin::Human,
+        });
+        Ok(Done::with(desk_core::text!("Search", "Suche"), vec![id]))
+    });
+    receipt.unwrap().created.remove(0)
 }
 
 /// Carries out an act if it is possible; refusals are part of the game but must change nothing.
@@ -125,6 +176,10 @@ fn play(desk: &mut Desk, act: &Act) {
         Act::Undo => desk.undo(&who).is_err(),
         Act::Redo => desk.redo(&who).is_err(),
         Act::Withdraw(n) => desk.withdraw(&who, *n).is_err(),
+        Act::Search => {
+            search(desk);
+            false
+        }
         other => match command_for(other, desk.state()) {
             Some(command) => desk.run(&who, command, Some("test".into())).is_err(),
             None => return,
@@ -133,6 +188,10 @@ fn play(desk: &mut Desk, act: &Act) {
     if refused {
         assert_eq!(desk.state(), &before, "a refused command changed something");
         assert_eq!(desk.journal().last_step(), steps);
+    } else if let Some(Command::RoundsRestore { run }) = command_for(act, &before) {
+        let then = before.get::<EngineRun>(&run).unwrap();
+        assert_eq!(pose(desk.state()).fingerprint(), then.problem, "another problem than the one of the search");
+        assert_eq!(desk.state().search(), then.settings);
     }
 }
 
@@ -169,12 +228,56 @@ proptest! {
         while desk.undo(&Actor::Human).is_ok() {
             undone += 1;
         }
-        prop_assert!(desk.state().is_empty(), "left over: {:?}", desk.state().entities().collect::<Vec<_>>());
+        // Searches are facts and stay.
+        let left: Vec<_> = desk.state().entities().filter(|e| e.kind() != Kind::Run).collect();
+        prop_assert!(left.is_empty(), "left over: {:?}", left);
         for _ in 0..undone {
             desk.redo(&Actor::Human).unwrap();
         }
         prop_assert_eq!(desk.state().entities().collect::<Vec<_>>(), end.entities().collect::<Vec<_>>());
     }
+}
+
+#[test]
+fn going_back_to_a_search_keeps_what_is_not_part_of_it() {
+    let mut desk = desk();
+    let run = |desk: &mut Desk, command| desk.run(&Actor::Human, command, None).unwrap().created;
+    let first = run(&mut desk, add_atom("C", vec![0])).remove(0);
+    let second = run(&mut desk, add_atom("C", vec![1])).remove(0);
+    let link = run(&mut desk, hmbc(first.clone(), second.clone(), LinkStatus::Used)).remove(0);
+    let before = desk.state().clone();
+    let round = search(&mut desk);
+    let hold =
+        |status| Command::LinksSet { links: vec![link.clone()], status: Some(status), a: None, b: None, reach: None };
+    run(&mut desk, hold(LinkStatus::Held));
+    run(&mut desk, Command::AtomsRemove { atoms: vec![first.clone()] });
+    let third = run(&mut desk, add_atom("O", vec![0])).remove(0);
+    let note = run(&mut desk, Command::NotesAdd { about: Some(third.clone()), text: "keep me".into() }).remove(0);
+    let formula = Command::SampleSet { formula: Some("C2H6O".into()), charge: None, solvent: None, exact_mass: None };
+    run(&mut desk, formula);
+
+    let receipt = desk.run(&Actor::Human, Command::RoundsRestore { run: round.clone() }, None).unwrap();
+    assert!(receipt.text.en.contains("formula was another one"), "{}", receipt.text.en);
+    let now = desk.state();
+    for id in [&first, &second, &link] {
+        assert_eq!(now.get_entity(id), before.get_entity(id));
+    }
+    assert!(now.get_entity(&third).is_none());
+    let note = now.get::<desk_core::model::Note>(&note).unwrap();
+    assert!(note.about.is_none() && note.text == "keep me");
+    assert_eq!(now.sample().formula, "C2H6O");
+    // Once more there is nothing left to do, and one step back everything is as before.
+    assert_eq!(desk.run(&Actor::Human, Command::RoundsRestore { run: round.clone() }, None).unwrap().step, None);
+    desk.undo(&Actor::Human).unwrap();
+    assert!(desk.state().get_entity(&third).is_some() && desk.state().get_entity(&first).is_none());
+
+    // An AI needs a reason, and what a person changed since then is not taken back without asking.
+    desk.guard().saw("ai1", 99);
+    let command = Command::RoundsRestore { run: round };
+    assert_eq!(desk.run(&ai(), command.clone(), None).unwrap_err().code, "invalid");
+    assert_eq!(desk.run(&ai(), command, Some("the peak misled".into())).unwrap_err().code, "human_decision");
+    let unknown = Command::RoundsRestore { run: "r99".into() };
+    assert_eq!(desk.run(&Actor::Human, unknown, None).unwrap_err().code, "not_found");
 }
 
 #[test]

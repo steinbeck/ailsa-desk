@@ -21,6 +21,8 @@
 !macroend
 
 !macro customUnInstall
+  ; The key of our own ending stays behind otherwise, pointing to nothing.
+  DeleteRegKey HKCU "Software\Classes\.ailsadesk"
   DeleteRegKey HKCU "Software\Classes\AilsaDesk.Spectra"
   !insertmacro ailsaForget "jdx"
   !insertmacro ailsaForget "dx"

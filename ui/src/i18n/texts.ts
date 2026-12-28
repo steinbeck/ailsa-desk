@@ -8,6 +8,7 @@ import { doubtTexts } from "./texts.doubts";
 import { insightTexts } from "./texts.insight";
 import { lookup } from "./texts.lookup";
 import { outsideTexts } from "./texts.outside";
+import { reportTexts } from "./texts.report";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
 import { update } from "./texts.update";
@@ -52,6 +53,7 @@ const main = define({
     en: "Enter the molecular formula and pick the ¹³C peaks; the app then proposes an atom list.",
     de: "Gib die Summenformel ein und wähle die ¹³C-Signale aus; dann schlägt die App eine Atomliste vor.",
   },
+  "atoms.name": { en: "Name", de: "Name" },
   "atoms.shift": { en: "Shift in ppm", de: "Verschiebung in ppm" },
   "atoms.partners": { en: "Partners", de: "Partner" },
   "atoms.partnersText": {
@@ -275,6 +277,7 @@ export const texts = {
   ...aiTexts,
   ...spectraTexts,
   ...around,
+  ...reportTexts,
   ...lookup,
   ...tour,
   ...update,

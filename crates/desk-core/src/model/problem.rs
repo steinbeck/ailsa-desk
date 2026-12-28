@@ -64,6 +64,10 @@ pub struct Atom {
     pub valence: Option<u8>,
     /// Atoms with the same value here are equivalent by symmetry and share their signal.
     pub equivalent: Option<String>,
+    /// The label was given by somebody, such as the position in the literature, and stays when atoms are numbered anew.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub named: bool,
     pub origin: Origin,
 }
 
@@ -197,7 +201,7 @@ pub struct FragmentAtom {
 pub struct FragmentBond {
     pub a: u32,
     pub b: u32,
-    /// 1, 2, 3; 0: any.
+    /// 1, 2, 3; 4: part of an aromatic ring; 0: any.
     pub order: u8,
 }
 

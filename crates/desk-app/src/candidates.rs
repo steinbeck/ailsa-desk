@@ -12,7 +12,7 @@ use desk_core::state::State;
 use desk_core::text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use ts_rs::TS;
@@ -97,6 +97,46 @@ pub struct Cache {
     lists: Mutex<Vec<Cached>>,
     /// One ranking at a time: the second one asking for the same list finds it in the cache.
     busy: Mutex<()>,
+    /// Constitutions found by each run.
+    found: Mutex<HashMap<Id, Arc<BTreeSet<String>>>>,
+}
+
+impl Cache {
+    /// Another project numbers its searches from 1 again.
+    pub(crate) fn clear(&self) {
+        lock(&self.lists).clear();
+        lock(&self.found).clear();
+    }
+}
+
+/// What a run found; none if it was not kept.
+pub(crate) fn of_run(app: &App, run: &Id) -> Option<StoredCandidates> {
+    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), crate::search::CANDIDATES)?)).ok()??;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// The engine's record of a candidate of a list and the assignment it is shown with.
+pub(crate) fn found<'s>(
+    stored: &'s StoredCandidates,
+    shown: &Candidate,
+) -> Option<(&'s case_engine::search::Candidate, &'s Structure)> {
+    let bonds: BTreeSet<(usize, usize)> =
+        shown.bonds.iter().map(|b| ((b.a.min(b.b)) as usize, (b.a.max(b.b)) as usize)).collect();
+    let same = |s: &Structure| {
+        s.bonds.len() == bonds.len() && s.bonds.iter().all(|(a, b, _)| bonds.contains(&(*a.min(b), *a.max(b))))
+    };
+    stored.candidates.iter().find_map(|c| Some((c, c.assignments.iter().find(|s| same(s))?)))
+}
+
+/// The constitutions a run found, as text that is equal for equal structures; none if they were not kept.
+pub(crate) fn constitutions(app: &App, run: &Id) -> Option<Arc<BTreeSet<String>>> {
+    if let Some(known) = lock(&app.candidates.found).get(run) {
+        return Some(Arc::clone(known));
+    }
+    let stored = of_run(app, run)?;
+    let found: Arc<BTreeSet<String>> = Arc::new(stored.candidates.into_iter().map(|c| c.identity).collect());
+    lock(&app.candidates.found).insert(run.clone(), Arc::clone(&found));
+    Some(found)
 }
 
 fn count(n: usize) -> u32 {

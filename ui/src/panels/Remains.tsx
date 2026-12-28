@@ -129,13 +129,16 @@ function Objections() {
 
 function Candidates() {
   const t = useT();
-  const { list, loading, failure, chosen } = useCandidates();
+  const { list, loading, failure, chosen, problem } = useCandidates();
+  const present = useProject(s => s.live?.problem);
   const conclusion = useConclusion();
   if (failure) return <p className="empty small attention">{failure}</p>;
   if (!list || list.items.length === 0) return null;
   const more = list.total - list.items.length;
+  const stale = problem !== present;
   return (
-    <div className="scroll candidates" aria-busy={loading}>
+    <div className="scroll candidates" aria-busy={loading} data-stale={stale || undefined}>
+      {stale ? <p className="small attention candidates-order">{t("candidates.stale")}</p> : null}
       <p className="small soft candidates-order">{list.unranked ? said(list.unranked) : t("candidates.ordered")}</p>
       <ol>
         {list.items.map((candidate, i) => (
