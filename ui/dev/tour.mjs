@@ -77,14 +77,14 @@ const steps = [
     "hmbc",
     async () => {
       await use(guide(/HMBC/));
-      await structures(6);
+      await structures(7);
     },
   ],
   [
     "carbonyl",
     async () => {
       await use(guide(/O1/));
-      await structures(6);
+      await structures(7);
     },
   ],
   [

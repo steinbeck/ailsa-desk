@@ -32,6 +32,11 @@ const here = import.meta.dirname;
 const where = places(app.isPackaged, process.resourcesPath, here, process.env);
 
 app.setName("Ailsa-Desk");
+/**
+ * The start script of an AppImage adds this where the system forbids ordinary programs to make namespaces. Then the page has only
+ * the filter for system calls around it. Read before the next line, which takes the switch away.
+ */
+const partly = app.commandLine.hasSwitch("no-sandbox");
 app.enableSandbox();
 // Chromium asks a server of Google for a dictionary as soon as a session exists, even if no window checks spelling and even if
 // checking is switched off. Only without a language there is nothing to fetch.
@@ -69,7 +74,7 @@ function openLog(): void {
   mkdirSync(dirname(log), { recursive: true });
   if ((statSync(log, { throwIfNoEntry: false })?.size ?? 0) > 1 << 20) renameSync(log, `${log}.old`);
   note(
-    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}, process ${process.pid}`,
+    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}${partly ? ", sandbox without namespaces" : ""}, process ${process.pid}`,
   );
 }
 
@@ -301,7 +306,7 @@ function connect(): void {
   answer("info", () => ({
     system: `${{ darwin: "macOS", win32: "Windows", linux: "Linux" }[process.platform as string]} ${process.getSystemVersion()}, ${process.arch}`,
     shell: `Electron ${process.versions.electron}, Chromium ${process.versions.chrome}`,
-    package: app.isPackaged ? (process.env["APPIMAGE"] ? "AppImage" : "installed") : "development",
+    package: `${app.isPackaged ? (process.env["APPIMAGE"] ? "AppImage" : "installed") : "development"}${partly ? ", sandbox without namespaces" : ""}`,
   }));
 }
 
