@@ -290,7 +290,7 @@ const work: Action[] = [
     id: "search.start",
     group: "case",
     name: () => tr("action.searchStart"),
-    also: ["LSD", "Surge", "run", "generate structures", "solve"],
+    also: ["LSD", "Surge", "run", "generate structures", "solve", "record", "round", "Runde", "festhalten", "snapshot"],
     can: () => atoms().length > 0,
     act: () => attempt(run("search.start", { long_range: null })),
   },
@@ -309,14 +309,6 @@ const work: Action[] = [
     also: ["LSD", "run", "generate structures", "Strukturen erzeugen", "solve"],
     can: () => atoms().length > 0 && !usePreferences.getState().live.on,
     act: () => attempt(request("live.once")),
-  },
-  {
-    id: "search.record",
-    group: "case",
-    name: () => tr("rounds.record"),
-    also: ["round", "Runde", "LSD", "snapshot", "Zwischenstand", "history"],
-    can: () => atoms().length > 0,
-    act: () => attempt(run("search.start", { long_range: null })),
   },
   {
     id: "idea.test",
