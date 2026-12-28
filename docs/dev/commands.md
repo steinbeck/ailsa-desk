@@ -747,7 +747,7 @@ What is sent to an AI service. Agreed to one by one, so that a kind added later 
 |---|---|---|
 | `a` | integer |  |
 | `b` | integer |  |
-| `order` | integer | 1, 2, 3; 0: any. |
+| `order` | integer | 1, 2, 3; 4: part of an aromatic ring; 0: any. |
 
 ### FragmentUse
 
