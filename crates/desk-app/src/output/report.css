@@ -1,0 +1,193 @@
+/* The report on paper. Text in a serif, tables and pictures in the sans serif; blue is measured, magenta was entered. What
+   matters is told by words, weight and the kind of line, so that a print without colour says the same. */
+@page {
+  margin: 20mm 20mm 22mm;
+  @bottom-left {
+    color: #47606c;
+    font: 8pt "Source Sans 3", sans-serif;
+  }
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    color: #47606c;
+    font: 8pt "Source Sans 3", sans-serif;
+  }
+}
+html {
+  background: #fff;
+  color: #14242c;
+  font: 10pt/1.42 "Source Serif 4", Georgia, serif;
+  font-variant-numeric: lining-nums;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body {
+  max-width: 170mm;
+  margin: 0 auto;
+}
+h1,
+h2 {
+  font-family: "Source Sans 3", sans-serif;
+  font-weight: 600;
+  line-height: 1.2;
+  break-after: avoid;
+}
+h1 {
+  margin: 0 0 1mm;
+  font-size: 19pt;
+}
+h2 {
+  margin: 8mm 0 2.4mm;
+  padding-bottom: 0.8mm;
+  border-bottom: 0.5pt solid #7d9099;
+  font-size: 12pt;
+}
+p,
+li,
+dd {
+  hyphens: auto;
+  orphans: 2;
+  widows: 2;
+}
+p {
+  margin: 0 0 2mm;
+  max-width: 142mm;
+}
+.over {
+  margin-bottom: 5mm;
+  color: #47606c;
+  font: 9pt "Source Sans 3", sans-serif;
+}
+.soft {
+  color: #47606c;
+  font-size: 9pt;
+}
+ul,
+ol {
+  max-width: 142mm;
+  margin: 0 0 2mm;
+  padding-left: 5mm;
+}
+li {
+  margin-bottom: 1.2mm;
+}
+ul > li::marker {
+  content: "–  ";
+}
+sub,
+sup {
+  font-size: 0.72em;
+  line-height: 0;
+}
+code {
+  font-family: "Source Sans 3", sans-serif;
+  overflow-wrap: anywhere;
+  hyphens: none;
+}
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: #0d5876;
+  text-decoration-thickness: 0.5pt;
+  text-underline-offset: 1.5pt;
+  white-space: nowrap;
+}
+.names {
+  hyphens: none;
+}
+.refs {
+  color: #47606c;
+  font: 8.5pt "Source Sans 3", sans-serif;
+  hyphens: none;
+}
+.together {
+  break-inside: avoid;
+}
+
+/* Result */
+.result {
+  display: grid;
+  grid-template-columns: 88mm 1fr;
+  gap: 8mm;
+  align-items: center;
+  margin: 5mm 0 2mm;
+  break-inside: avoid;
+}
+figure {
+  margin: 0;
+}
+.structure svg {
+  display: block;
+  width: 100%;
+  max-height: 78mm;
+}
+dl {
+  margin: 0;
+}
+dt {
+  color: #47606c;
+  font: 8.5pt "Source Sans 3", sans-serif;
+}
+dd {
+  margin: 0 0 2mm;
+}
+.rival {
+  display: grid;
+  grid-template-columns: 76mm 1fr;
+  gap: 8mm;
+  align-items: center;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  margin: 0 0 2.5mm;
+  border-collapse: collapse;
+  font: 8.5pt/1.35 "Source Sans 3", sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+thead {
+  display: table-header-group;
+}
+tr {
+  break-inside: avoid;
+}
+th,
+td {
+  padding: 0.9mm 3mm 0.9mm 0;
+  border-bottom: 0.35pt solid #cbd7db;
+  text-align: left;
+  vertical-align: baseline;
+}
+thead th {
+  border-top: 0.7pt solid #14242c;
+  border-bottom: 0.5pt solid #14242c;
+  font-weight: 600;
+}
+tbody tr:last-child > * {
+  border-bottom: 0.7pt solid #14242c;
+}
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.held,
+.used {
+  white-space: nowrap;
+}
+.held {
+  text-decoration: underline dashed 0.6pt;
+  text-underline-offset: 2pt;
+}
+.rejected {
+  text-decoration: line-through;
+}
+
+/* Spectra */
+.spectrum {
+  margin: 0 0 6mm;
+  break-inside: avoid;
+}
+.spectrum svg {
+  display: block;
+  width: 100%;
+}

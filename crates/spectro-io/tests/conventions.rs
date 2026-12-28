@@ -111,6 +111,10 @@ fn non_uniform_sampling_does_not_move_a_signal() {
 /// lines of a CH2 group merge in a short piece and may then be the strongest signal.
 const LIMONENE: &[(f64, f64)] = &[(108.03, 4.68), (23.06, 1.64), (20.07, 1.69), (120.33, 5.38), (30.21, 1.86)];
 
+/// All that reaches a tenth of the strongest signal in the spectrum processed with MestReNova.
+const CAFFEIC_ACID: &[(f64, f64)] =
+    &[(114.96, 6.98), (116.04, 6.72), (121.44, 6.92), (115.46, 6.14), (144.96, 7.39), (39.92, 2.46)];
+
 /// Sample, its encoding, strong signals of the vendor's spectrum, tolerance.
 type Case = (&'static str, Encoding2D, &'static [(f64, f64)], (f64, f64));
 
@@ -119,7 +123,7 @@ fn real_data_have_their_signals_where_the_vendor_shows_them() {
     // Sample, encoding, the strongest signals in the vendor's spectrum of the complete measurement, and one point of the
     // shortened measurement in each dimension. In so short a piece any of them may be the strongest.
     let echo = Encoding2D::EchoAntiecho;
-    let cases: [Case; 8] = [
+    let cases: [Case; 9] = [
         ("bruker/noesy-states-tppi", Encoding2D::StatesTppi, &[(3.22, 3.20), (3.88, 3.87)], (0.63, 0.06)),
         ("bruker/hmqc-magnitude", Encoding2D::Qf, &[(45.15, 2.44), (129.45, 7.12), (22.42, 0.90)], (6.3, 0.05)),
         ("bruker/hmqc-tppi-sequential", Encoding2D::Tppi, &[(28.67, 1.42), (128.46, 7.30), (104.39, 6.31)], (6.3, 0.1)),
@@ -128,6 +132,7 @@ fn real_data_have_their_signals_where_the_vendor_shows_them() {
         ("varian/coprisamide-noesy", Encoding2D::States, &[(1.16, 1.16), (0.79, 0.79), (1.25, 1.25)], (0.46, 0.12)),
         ("varian/coprisamide-hsqc", echo, &[(14.29, 0.79), (19.24, 1.25)], (4.2, 0.25)),
         ("jeol/limonene-hsqc-nus", Encoding2D::States, LIMONENE, (1.4, 0.3)),
+        ("jeol/hsqc-echo-antiecho", echo, CAFFEIC_ACID, (5.4, 0.22)),
         ("jeol/quercetin-cosy", Encoding2D::Qf, &[(3.30, 3.31), (7.64, 7.63), (6.14, 6.14)], (0.18, 0.15)),
     ];
     for (sample, encoding, signals, tolerance) in cases {

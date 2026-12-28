@@ -295,6 +295,7 @@ pub fn take_in(tx: &mut Transaction<'_>, record: &Record) -> Result<Vec<Id>, Ref
             charge: atom.charge,
             valence: None,
             equivalent,
+            named: false,
             origin: origin(),
         });
         ids.insert(atom.index, id.clone());

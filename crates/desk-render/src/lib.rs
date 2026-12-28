@@ -41,6 +41,18 @@ pub struct Drawing {
     pub remarks: Vec<Remark>,
 }
 
+impl Drawing {
+    /// The drawing for a page that holds several: its names get a prefix, because a page may use each only once, and it
+    /// takes the width it is given.
+    pub fn inline(&self, prefix: &str) -> String {
+        let size = format!("width=\"{}\" height=\"{}\" ", svg::number(self.width, 2), svg::number(self.height, 2));
+        self.svg
+            .replacen(&size, "role=\"img\" ", 1)
+            .replace(" id=\"", &format!(" id=\"{prefix}-"))
+            .replace("url(#", &format!("url(#{prefix}-"))
+    }
+}
+
 /// Something the picture does not show although it was asked for.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Remark {

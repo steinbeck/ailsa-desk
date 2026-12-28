@@ -12,6 +12,7 @@ import json
 import re
 import sys
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -140,6 +141,47 @@ for name in ("acs", "rsc", "wiley", "jnp"):
         protons = sum(int(n) for n in re.findall(r"(\d+)H[,)]", text.split("\n")[0]))
         carbons = len(re.findall(r"\d+\.\d", text.split("\n")[1].split("δ")[1]))
         check(f"{name}: numbers of H and C", (protons, carbons) == (18, 14), f"{protons} H, {carbons} C")
+
+# Report: an HTML parser looks for what must not be there and follows every link.
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags, self.ids, self.links, self.bad, self.style = set(), [], [], [], []
+        self.inside = ""
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.add(tag)
+        self.inside = tag
+        self.style += [value for name, value in attrs if name in ("style", "clip-path", "fill", "filter", "mask")]
+        for name, value in attrs:
+            if name == "id":
+                self.ids.append(value)
+            elif name in ("href", "src", "action", "xlink:href"):
+                self.links.append(value)
+            if name.startswith("on") or name in ("srcdoc", "formaction"):
+                self.bad.append(name)
+
+    def handle_endtag(self, tag):
+        self.inside = ""
+
+    def handle_data(self, data):
+        if self.inside == "style":
+            self.style.append(data)
+
+
+for name in ("en", "de", "hostile"):
+    text = (folder / f"report-{name}.html").read_text()
+    page = Page()
+    page.feed(text)
+    active = page.tags & {"script", "img", "iframe", "object", "embed", "form", "link", "base", "image", "foreignobject"}
+    outside = [link for link in page.links if not link.startswith("#")]
+    loaded = [u for u in re.findall(r"(?:url\(|@import)([^)]{0,40})", " ".join(page.style)) if not u.startswith(("data:font/otf", "#"))]
+    check(f"report {name}: nothing active, nothing from outside", not (active or outside or page.bad or loaded), active or loaded)
+    check(f"report {name}: names are used once", len(page.ids) == len(set(page.ids)), len(page.ids))
+    dead = {link[1:] for link in page.links} - set(page.ids)
+    check(f"report {name}: links lead somewhere", not dead, len(page.links))
+    check(f"report {name}: language", f'lang="{"de" if name == "de" else "en"}"' in text[:100])
+    check(f"report {name}: forbids scripts and loading", "default-src 'none'" in text[:400])
 
 # Picture: the marks lie where the numbers on the axes say. Everything is read from the SVG alone.
 svg = ElementTree.parse(folder / "hmbc.svg").getroot()

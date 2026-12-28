@@ -42,10 +42,11 @@ import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
+import { Report } from "./stage/Report";
+import { JournalWindow } from "./stage/report/JournalSheet";
 import { Spectra } from "./stage/Spectra";
-
+import { useTouring } from "./tour/state";
 import { Tour } from "./tour/Tour";
-
 import { FormulaDialog } from "./workbench/FormulaDialog";
 
 export function App() {
@@ -83,6 +84,7 @@ export function App() {
       <DiagnosticsWindow />
       <UpdateWindow />
       <ConcludeWindow />
+      <JournalWindow />
       <ConditionsWindow />
       <AiStartWindow />
     </I18nProvider>
@@ -153,7 +155,9 @@ function Workplace() {
             </Safe>
           </TabPanel>
           <TabPanel id="report" className="view">
-            <p className="empty soft">{t("report.notYet")}</p>
+            <Safe>
+              <Report />
+            </Safe>
           </TabPanel>
         </Tabs>
       </main>
@@ -205,6 +209,7 @@ function TopBar() {
   const { text: notice, news } = useNotice();
   const canUndo = useProject(s => s.undo);
   const canRedo = useProject(s => s.redo);
+  const touring = useTouring() !== null;
   return (
     <div className="bar">
       <Button
@@ -227,7 +232,8 @@ function TopBar() {
       >
         <Icon name="redo" />
       </Button>
-      <GuideOrAi guide={<Guide goTo={goTo} />} />
+      {/* The tour leads by itself; two voices at once would only confuse. */}
+      <GuideOrAi guide={touring ? <span className="guide" /> : <Guide />} />
       <AiButton />
       <SaveState />
       <span className="bar-end">

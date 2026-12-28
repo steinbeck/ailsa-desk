@@ -1,16 +1,16 @@
 //! Fragments written as text: SMILES as people type it, with the part of SMARTS that a fragment can hold.
 //!
-//! What is not written stays open: `C` is a carbon with any number of hydrogens, `[CH3]` a methyl group. An aromatic
-//! carbon is an sp2 carbon, and the bonds between aromatic atoms may be single or double.
+//! What is not written stays open: `C` is a carbon with any number of hydrogens, `[CH3]` a methyl group.
 
 use crate::formula::is_known_element;
+use crate::graph::AROMATIC;
 use crate::problem::FragmentAtom;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Pattern {
     pub atoms: Vec<FragmentAtom>,
-    /// Pairs of atom positions with the bond order, 0 for any.
+    /// Pairs of atom positions with the bond order, 0 for any, 4 for part of an aromatic ring.
     pub bonds: Vec<(usize, usize, u8)>,
     /// What the text says and a fragment does not hold.
     pub ignored: Vec<Ignored>,
@@ -37,6 +37,9 @@ pub enum PatternError {
     Ring(u32),
     #[error("it consists of separate pieces")]
     Pieces,
+    /// A small letter outside a ring that is written in full.
+    #[error("“{0}” stands for an atom of an aromatic ring, and the ring is missing")]
+    NoRing(String),
 }
 
 fn unknown<T>(text: &str, at: usize) -> Result<T, PatternError> {
@@ -195,7 +198,8 @@ impl Reader {
             '-' => 1,
             '=' => 2,
             '#' => 3,
-            ':' | '~' => 0,
+            ':' => AROMATIC,
+            '~' => 0,
             '/' | '\\' => {
                 self.ignore(Ignored::Stereo);
                 1
@@ -207,7 +211,7 @@ impl Reader {
     }
 
     fn join(&mut self, a: usize, b: usize, order: Option<u8>) {
-        let usual = if self.aromatic[a] && self.aromatic[b] { 0 } else { 1 };
+        let usual = if self.aromatic[a] && self.aromatic[b] { AROMATIC } else { 1 };
         self.pattern.bonds.push((a.min(b), a.max(b), order.unwrap_or(usual)));
     }
 }
@@ -273,7 +277,37 @@ pub fn read(text: &str) -> Result<Pattern, PatternError> {
     if r.pattern.atoms.is_empty() {
         return Err(PatternError::Empty);
     }
+    // Between two aromatic rings, as in biphenyl, lies a single bond.
+    let bonds = r.pattern.bonds.clone();
+    for (k, bond) in r.pattern.bonds.iter_mut().enumerate().filter(|(_, b)| b.2 == AROMATIC) {
+        if !is_in_ring(&bonds, k) {
+            bond.2 = 1;
+        }
+    }
+    let in_ring = |i: usize| r.pattern.bonds.iter().any(|b| b.2 == AROMATIC && (b.0 == i || b.1 == i));
+    if let Some(alone) = (0..r.aromatic.len()).find(|i| r.aromatic[*i] && !in_ring(*i)) {
+        let element = r.pattern.atoms[alone].element.clone().unwrap_or_default();
+        return Err(PatternError::NoRing(element.to_lowercase()));
+    }
     Ok(r.pattern)
+}
+
+/// Whether the ends of a bond are connected without it.
+fn is_in_ring(bonds: &[(usize, usize, u8)], bond: usize) -> bool {
+    let (start, end, _) = bonds[bond];
+    let mut reached = vec![start];
+    let mut next = 0;
+    while let Some(&at) = reached.get(next) {
+        next += 1;
+        for (_, &(a, b, _)) in bonds.iter().enumerate().filter(|(k, _)| *k != bond) {
+            for (from, to) in [(a, b), (b, a)] {
+                if from == at && !reached.contains(&to) {
+                    reached.push(to);
+                }
+            }
+        }
+    }
+    reached.contains(&end)
 }
 
 #[cfg(test)]
@@ -302,13 +336,15 @@ mod tests {
     fn rings_and_aromatic_atoms() {
         assert_eq!(short("C1CC1"), "C C C [(0, 1, 1), (1, 2, 1), (0, 2, 1)]");
         let benzene = read("c1ccccc1").unwrap();
-        assert!(benzene.atoms.iter().all(|a| a.hybrid == [2]) && benzene.bonds.iter().all(|b| b.2 == 0));
+        assert!(benzene.atoms.iter().all(|a| a.hybrid == [2]) && benzene.bonds.iter().all(|b| b.2 == AROMATIC));
         assert_eq!(benzene.bonds.len(), 6);
         // The oxygen of furan has no double bond, and the substituent hangs on a single one.
         assert_eq!(
             short("Cc1cocc1"),
-            "C C[2] C[2] O C[2] C[2] [(0, 1, 1), (1, 2, 0), (2, 3, 0), (3, 4, 0), (4, 5, 0), (1, 5, 0)]"
+            "C C[2] C[2] O C[2] C[2] [(0, 1, 1), (1, 2, 4), (2, 3, 4), (3, 4, 4), (4, 5, 4), (1, 5, 4)]"
         );
+        // Biphenyl: the bond between the rings is a single one.
+        assert_eq!(read("c1ccccc1c1ccccc1").unwrap().bonds.iter().filter(|b| b.2 == 1).count(), 1);
         assert_eq!(read("C%12CCC=%12").unwrap().bonds.last(), Some(&(0, 3, 2)));
     }
 
@@ -327,6 +363,8 @@ mod tests {
         assert_eq!(bad("C[CH2"), PatternError::Open);
         assert_eq!(bad("C1CC"), PatternError::Ring(1));
         assert_eq!(bad("CC.O"), PatternError::Pieces);
+        assert_eq!(bad("cC=O"), PatternError::NoRing("c".into()));
+        assert_eq!(bad("Ccc"), PatternError::NoRing("c".into()));
         assert_eq!(bad("CX"), PatternError::Unknown { text: "X".into(), at: 2 });
         assert_eq!(bad("C[$(CO)]"), PatternError::Unknown { text: "[$(CO)]".into(), at: 2 });
         assert_eq!(bad("CC)"), PatternError::Unknown { text: ")".into(), at: 3 });

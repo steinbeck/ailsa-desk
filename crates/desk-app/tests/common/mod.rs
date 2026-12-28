@@ -19,7 +19,7 @@ const SHIFTS: [f64; 14] =
 
 pub struct Session {
     pub app: Arc<App>,
-    _events: Receiver<Event>,
+    pub events: Receiver<Event>,
     pub folder: tempfile::TempDir,
 }
 
@@ -40,7 +40,7 @@ pub fn session() -> Session {
     let app = App::new(places, tell);
     app.live.switch(&app, false);
     app.new_project().unwrap();
-    Session { app, _events: events, folder }
+    Session { app, events, folder }
 }
 
 impl Session {

@@ -24,7 +24,7 @@ const FIRST: Settings = {
   letter_keys: true,
   keys: {},
   updates: { check: null },
-  layout: { left: 240, right: 272, left_open: true, right_open: true },
+  layout: { left: 240, right: 272, left_open: true, right_open: true, record_open: true },
   tour: { step: null, finished: false },
   ai: { services: {}, usual: "claude_code", visitors: false, limits: { usd: 5, tokens: null } },
 };

@@ -1,4 +1,4 @@
-// Takes the pictures of README and website: solves the example with clicks and shows four views, light and dark. The section
+// Takes the pictures of README and website: solves the example with clicks and shows five views, light and dark. The section
 // of the HMBC for the head of the website comes from the core as SVG (chart.svg).
 //   node dev/pictures.mjs <folder>        (AILSA_DESK_PAGE as for the other scripts)
 import { writeFileSync } from "node:fs";
@@ -73,6 +73,11 @@ await take("doubts");
 await view("Compare");
 await page.waitForTimeout(500);
 await take("compare");
+await page.getByRole("button", { name: "AI…" }).click();
+await page.getByRole("dialog").getByRole("list").first().waitFor();
+await page.waitForTimeout(500);
+await take("ai");
+await page.keyboard.press("Escape");
 check(
   "the right structure comes first",
   /1\.9 ppm/.test((await page.locator(".candidate-text").first().textContent()) ?? ""),

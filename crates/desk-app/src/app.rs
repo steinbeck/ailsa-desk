@@ -241,6 +241,7 @@ impl App {
         self.live.stop();
         self.spectra.clear();
         self.bench.clear();
+        self.candidates.clear();
         *lock(&self.desk) = None;
         *lock(&self.latest) = None;
     }
