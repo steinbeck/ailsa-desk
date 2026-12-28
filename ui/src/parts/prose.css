@@ -1,0 +1,39 @@
+.prose {
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.prose > p {
+  white-space: pre-line;
+}
+.prose > :is(ul, ol) {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 16px;
+}
+.prose > ul {
+  list-style: disc;
+}
+.prose > ol {
+  list-style: decimal;
+}
+.prose code {
+  font: inherit;
+  font-feature-settings: "tnum";
+}
+.prose table {
+  display: block;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  font-size: var(--small);
+}
+.prose :is(th, td) {
+  padding: 2px 10px 2px 0;
+  text-align: start;
+  vertical-align: top;
+}
+.prose tr + tr :is(th, td),
+.prose tbody :is(th, td) {
+  border-block-start: 1px solid var(--rule);
+}

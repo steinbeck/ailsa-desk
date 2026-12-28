@@ -215,6 +215,15 @@ impl Session {
                 );
                 // What the user wrote meanwhile joins the turn.
                 self.turn.extend(self.waiting.drain(..).map(|(id, _)| id));
+            } else if let Some(ms) = step["wait_ms"].as_u64() {
+                // As if it were thinking, so that somebody who watches has time to act.
+                let end = std::time::Instant::now() + Duration::from_millis(ms);
+                while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
+                    if self.input.recv_timeout(left).is_ok_and(|message| self.take(&message)) {
+                        self.aborted("aborted_streaming");
+                        return None;
+                    }
+                }
             } else if step["hang"] == true {
                 loop {
                     let message = self.input.recv().unwrap();

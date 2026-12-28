@@ -13,6 +13,7 @@ import { said, useT } from "../i18n";
 import { RoundList } from "../insight/RoundList";
 import { Button, Section } from "../parts";
 import { Icon } from "../parts/icons";
+import { Prose } from "../parts/Prose";
 
 type Shown = "steps" | "rounds";
 
@@ -107,7 +108,7 @@ function Steps() {
               {between(step.step).map(w => (
                 <li key={w.key} className="spoken" data-by={w.by}>
                   {w.by === "user" ? <strong>{t("ai.you")}: </strong> : null}
-                  {w.text}
+                  {w.by === "ai" ? <Prose text={w.text} /> : w.text}
                 </li>
               ))}
             </Fragment>
