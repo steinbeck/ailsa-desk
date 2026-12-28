@@ -73,6 +73,7 @@ function Compounds({ hits }: { hits: readonly LookupHit[] }) {
       className="scroll lookup-compounds"
       items={list.map(family => ({ id: family.hit.id, family }))}
       selectionMode="single"
+      selectionBehavior="replace"
       disallowEmptySelection
       selectedKeys={chosen === null ? [] : [chosen]}
       onSelectionChange={keys => {
