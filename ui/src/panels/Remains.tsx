@@ -5,6 +5,7 @@ import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
 import { useChecks } from "../core/checks";
 import { run } from "../core/client";
+import { useFromFile } from "../core/fromFile";
 import { attempt } from "../core/notice";
 import { useAll, useProject } from "../core/project";
 import { remaining } from "../core/remaining";
@@ -18,6 +19,7 @@ import { JudgeMark } from "../insight/JudgeLine";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
 import { ConclusionNow, useConclusion } from "./Conclude";
+import { FromFile } from "./FromFile";
 
 /** Only what was written down: the number after each step is worked out for the present alone. */
 function RemainedThen() {
@@ -84,6 +86,7 @@ function RemainNow() {
       </div>
       <ConclusionNow />
       <Objections />
+      <FromFile />
       <Candidates />
     </Section>
   );
@@ -162,6 +165,7 @@ function Candidates() {
   const { list, loading, failure, chosen, problem } = useCandidates();
   const present = useProject(s => s.live?.problem);
   const conclusion = useConclusion();
+  const fromFile = useFromFile(s => s.file?.structure.key);
   if (failure) return <p className="empty small attention">{failure}</p>;
   if (!list || list.items.length === 0) return null;
   const more = list.total - list.items.length;
@@ -180,6 +184,7 @@ function Candidates() {
             usual={list.usual_outside ?? 0}
             chosen={chosen.includes(candidate.key)}
             concluded={candidate.key === conclusion?.key ? conclusion : null}
+            fromFile={candidate.key === fromFile}
           />
         ))}
       </ol>
@@ -194,12 +199,15 @@ function CandidateItem({
   chosen,
   concluded,
   usual,
+  fromFile,
 }: {
   candidate: Candidate;
   place: number;
   chosen: boolean;
   /** The conclusion, if it names this one. */
   concluded: Conclusion | null;
+  /** The opened file names the same structure. */
+  fromFile: boolean;
   /** So many carbons outside their range are nothing special in a right structure. */
   usual: number;
 }) {
@@ -222,6 +230,7 @@ function CandidateItem({
         {concluded ? (
           <p className="candidate-concluded">{t(concluded.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</p>
         ) : null}
+        {fromFile ? <p className="candidate-concluded">{t("fromFile.title")}</p> : null}
         {candidate.largest !== null && at !== null ? (
           <p>{t("candidates.largest", { largest: ppm(candidate.largest, 1), at: ppm(at) })}</p>
         ) : null}

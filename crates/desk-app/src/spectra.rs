@@ -40,6 +40,9 @@ pub struct ImportReport {
     /// Files and folders chosen together with this one that could not be opened.
     #[serde(default)]
     pub others: Vec<Unread>,
+    /// What is to be said about an NMReDATA record: what was repaired, guessed or left out.
+    #[serde(default)]
+    pub record: Vec<crate::words::Remark>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -460,6 +463,7 @@ fn look_into(path: &std::path::Path) -> Result<Ready, Box<NotOpened>> {
         let mut seen = BTreeSet::new();
         list.retain(|u| seen.insert((u.path.clone(), u.what.en.clone())));
     }
+    report.record = crate::output::nmredata::remarks(&records);
     if incoming.is_empty() && records.is_empty() {
         return Err(Box::new(no_spectra(remembering.name(), &report)));
     }
@@ -560,11 +564,17 @@ fn put_in(app: &Arc<App>, actor: &Actor, ready: Ready, failed: &[NotOpened]) -> 
             };
             // One case has one assignment. Further records of the file are other compounds.
             if let Some(record) = records.first() {
-                created.extend(crate::output::nmredata::take_in(tx, record)?);
-                let what = crate::output::nmredata::summary(record);
+                let taken = crate::output::nmredata::take_in(tx, record)?;
+                let what = crate::output::nmredata::summary(&taken);
+                created.extend(taken.created);
+                let spectra = match count {
+                    0 => text!("no spectra", "keine Spektren"),
+                    1 => text!("1 spectrum", "1 Spektrum"),
+                    n => text!("{} spectra", "{} Spektren"; n),
+                };
                 text = Text::new(
-                    format!("Opened “{name}”: {}, {count} spectra", what.en),
-                    format!("„{name}“ geöffnet: {}, {count} Spektren", what.de),
+                    format!("Opened “{name}”: {}, {}", what.en, spectra.en),
+                    format!("„{name}“ geöffnet: {}, {}", what.de, spectra.de),
                 );
             }
             if !failed.is_empty() {

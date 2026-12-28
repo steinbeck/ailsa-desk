@@ -411,9 +411,9 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
                 export: output::Export,
             }
             let p: P = take(params)?;
-            output::save(app, &p.export, &p.path)?;
-            give(Value::Null)
+            give(output::save(app, &p.export, &p.path)?)
         }
+        "record.structure" => give(output::original::from_file(app, &*app.state()?)?),
         "import.report" => {
             #[derive(Deserialize)]
             struct P {

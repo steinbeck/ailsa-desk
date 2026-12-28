@@ -2,6 +2,35 @@
 import { define } from "./define";
 
 export const insightTexts = define({
+  "fromFile.title": { en: "Structure from the file", de: "Struktur aus der Datei" },
+  "fromFile.name": { en: "Structure from “{name}”: {smiles}", de: "Struktur aus „{name}“: {smiles}" },
+  "fromFile.place": {
+    en: "The search finds it as well, on place {n} of {m}.",
+    de: "Auch die Suche findet sie, auf Platz {n} von {m}.",
+  },
+  "fromFile.among": { en: "It is one of the {m} candidates.", de: "Sie ist einer der {m} Kandidaten." },
+  "fromFile.fits": {
+    en: "It satisfies all entries, but no complete list of candidates exists yet.",
+    de: "Sie erfüllt alle Einträge; eine vollständige Kandidatenliste gibt es noch nicht.",
+  },
+  "fromFile.excluded": {
+    en: "It is not among the candidates: {n} entries stand against it.",
+    de: "Sie ist nicht unter den Kandidaten: {n} Einträge sprechen dagegen.",
+    one: {
+      en: "It is not among the candidates: one entry stands against it.",
+      de: "Sie ist nicht unter den Kandidaten: Ein Eintrag spricht dagegen.",
+    },
+  },
+  "fromFile.otherAtoms": {
+    en: "It is made of other atoms than the entries say.",
+    de: "Sie besteht aus anderen Atomen, als die Einträge sagen.",
+  },
+  "fromFile.why": { en: "Show why", de: "Gründe zeigen" },
+  "fromFile.remarks": {
+    en: "{n} notes on the file",
+    de: "{n} Hinweise zur Datei",
+    one: { en: "1 note on the file", de: "1 Hinweis zur Datei" },
+  },
   "idea.title": { en: "Your own idea", de: "Deine Vermutung" },
   "idea.action": { en: "Test a structure of your own", de: "Eigene Vermutung prüfen" },
   "idea.placeholder": { en: "Structure as SMILES or InChI", de: "Struktur als SMILES oder InChI" },

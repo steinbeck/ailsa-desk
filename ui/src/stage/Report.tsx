@@ -159,6 +159,12 @@ function Head({ report }: { report: ReportData }) {
       {report.title ? <p className="soft">{report.title}</p> : null}
       <h1>{t(`report.${report.headline}` as Key)}</h1>
       {by ? <p className="soft">{t("report.by", { who: by })}</p> : null}
+      {report.headline === "from_file" ? (
+        <p>
+          {t("report.fromFileText")}
+          {place ? ` ${t("report.fromFileFound", { place: place[0], n: place[1] })}` : ""}
+        </p>
+      ) : null}
       {report.headline === "not_concluded" ? (
         <p>{structure ? t("report.notConcludedText", { n: place?.[1] ?? 1 }) : t("report.nothing")}</p>
       ) : null}

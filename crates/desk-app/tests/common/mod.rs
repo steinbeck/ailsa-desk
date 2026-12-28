@@ -100,6 +100,12 @@ impl Session {
         there
     }
 
+    pub fn has_chem(&self) -> bool {
+        let there = self.app.places.chem.is_some();
+        assert!(there || std::env::var_os("AILSA_DESK_REQUIRE_CHEM").is_none(), "the chemistry is missing");
+        there
+    }
+
     /// Integrals, multiplets, the C=O a person sees at once, and a search.
     pub fn solve(&self) -> EngineRun {
         let proton = self.spectrum(SpectrumKind::Proton).id;
