@@ -19,7 +19,7 @@ use std::sync::Arc;
 use ts_rs::TS;
 
 /// Candidates looked at for the report; the total number is known anyway.
-pub const FOR_REPORT: usize = 24;
+pub const FOR_REPORT: usize = crate::checks::LOOKED_AT;
 
 /// The state of the case that is reported.
 pub struct Case {

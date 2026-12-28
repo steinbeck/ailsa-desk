@@ -285,7 +285,8 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         "settings.set" => give(settings::set(app, &params)?),
         "candidates" => give(&*result_of(app, take(params)?)?.ranked),
         "checks" => {
-            let found = result_of(app, take(params)?)?;
+            let which: Which = take(params)?;
+            let found = result_of(app, Which { most: Some(checks::LOOKED_AT), ..which })?;
             let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
             give(checks::list(app, &found.state, &result))
         }
@@ -296,7 +297,8 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
                 key: Option<String>,
             }
             let p: P = take(params)?;
-            let found = result_of(app, Which { run: None, most: Some(50) })?;
+            let run = conclude::current_run(&*app.state()?);
+            let found = result_of(app, Which { run, most: Some(checks::LOOKED_AT) })?;
             let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
             give(conclude::draft(app, &found.state, &result, p.key.as_deref()))
         }

@@ -20,6 +20,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
 use ts_rs::TS;
 
+/// Best candidates the list looks at. The same number everywhere, so that panel, conclusion, report and AI say the same.
+pub const LOOKED_AT: usize = 50;
+
 /// Cross-peaks this many times above the noise are strong enough to need an explanation.
 const STRONG: f64 = 15.0;
 
