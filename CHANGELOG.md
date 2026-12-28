@@ -36,9 +36,6 @@ The first preview. It is a prototype: please check its results, and expect error
   titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside
   can use the tools as well (Model Context Protocol), asked about in each project.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
-- **AI**: a model of your choice works on the case with the same commands as you, through Claude Code, the Claude API, a service with the
-  interface of OpenAI or a model on your own computer. Every step can be watched, stopped and corrected; you see beforehand what is
-  sent, and names, titles and paths of your data are not. Programs from outside can use the same commands (MCP) if you allow it.
 - **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
   earlier one, one project file with everything in it, recovery after a crash and of damaged files.
 - **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
