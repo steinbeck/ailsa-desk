@@ -13,8 +13,8 @@ export const around = define({
   "action.example": { en: "Open the example", de: "Beispiel öffnen" },
   "action.save": { en: "Save", de: "Sichern" },
   "action.saved": {
-    en: "Every step is already saved. “Save a copy…” puts a file where you want it.",
-    de: "Jeder Schritt ist schon gesichert. „Kopie sichern…“ legt eine Datei ab, wo Du sie haben willst.",
+    en: "Every step is saved by itself.",
+    de: "Jeder Schritt wird von selbst gesichert.",
   },
   "action.saveCopy": { en: "Save a copy…", de: "Kopie sichern…" },
   "action.closeProject": { en: "Close project", de: "Projekt schließen" },

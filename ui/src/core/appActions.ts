@@ -2,7 +2,7 @@
 import type { LinkStatus } from "../generated/LinkStatus";
 import { said, tr } from "../i18n";
 import { type Action, provideActions } from "./actionList";
-import { openExample, openProject, openSpectra, saveCopy } from "./actions";
+import { openExample, openProject, openSpectra, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
 import { attempt, tell } from "./notice";
 import { setPreferences, usePreferences } from "./preferences";
@@ -49,17 +49,25 @@ const file: Action[] = [
     group: "file",
     name: () => tr("action.save"),
     keys: "Mod+S",
-    also: ["speichern", "sichern"],
     can: isOpen,
     inMenu: false,
-    act: () => tell(tr("action.saved")),
+    // Every step is saved by itself; what may be missing is a name.
+    act: () => (useProject.getState().saved?.name ? tell(tr("action.saved")) : saveAs()),
+  },
+  {
+    id: "project.save_as",
+    group: "file",
+    name: () => tr("save.as"),
+    keys: "Mod+Shift+S",
+    also: ["name", "Namen geben", "speichern unter", "store"],
+    can: isOpen,
+    act: saveAs,
   },
   {
     id: "project.save_copy",
     group: "file",
     name: () => tr("action.saveCopy"),
-    keys: "Mod+Shift+S",
-    also: ["save as", "export project", "speichern unter", "wrpa"],
+    also: ["export project", "backup", "Sicherung", "wrpa", "weitergeben"],
     can: isOpen,
     act: saveCopy,
   },

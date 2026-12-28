@@ -10,3 +10,4 @@ pub mod search;
 pub mod settings;
 pub mod spectra;
 pub mod wire;
+pub mod workspace;

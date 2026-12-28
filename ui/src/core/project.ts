@@ -13,6 +13,7 @@ import type { NeighbourRule } from "../generated/NeighbourRule";
 import type { Peak } from "../generated/Peak";
 import type { Range } from "../generated/Range";
 import type { Sample } from "../generated/Sample";
+import type { Saved } from "../generated/Saved";
 import type { SearchSettings } from "../generated/SearchSettings";
 import type { Snapshot } from "../generated/Snapshot";
 import type { Spectrum } from "../generated/Spectrum";
@@ -26,7 +27,10 @@ type Kind = Entity["type"];
 interface ProjectState {
   /** `none`: start screen; `lost`: the core has ended. */
   status: "connecting" | "none" | "open" | "lost";
-  path: string | null;
+  /** Different for each project opened. */
+  opened: number;
+  /** Where the user's file is and whether it holds everything done so far. */
+  saved: Saved | null;
   damage: string | null;
   entities: ReadonlyMap<string, Entity>;
   steps: readonly Step[];
@@ -39,7 +43,8 @@ interface ProjectState {
 
 export const useProject = create<ProjectState>(() => ({
   status: "connecting",
-  path: null,
+  opened: 0,
+  saved: null,
   damage: null,
   entities: new Map(),
   steps: [],
@@ -59,12 +64,16 @@ function apply(entities: ReadonlyMap<string, Entity>, changes: readonly Change[]
   return next;
 }
 
+/** Counts the projects opened, so that nothing fetched for one is taken for another. */
+let opened = 0;
+
 async function load(): Promise<void> {
   try {
     const [snapshot, steps] = await Promise.all([request<Snapshot>("snapshot"), request<Step[]>("journal", {})]);
     useProject.setState({
       status: "open",
-      path: snapshot.path,
+      opened: ++opened,
+      saved: snapshot.saved,
       damage: snapshot.damage,
       entities: new Map((snapshot.entities as Entity[]).map(e => [e.id, e])),
       steps,
@@ -73,7 +82,7 @@ async function load(): Promise<void> {
       live: snapshot.live,
     });
   } catch {
-    useProject.setState({ status: "none", entities: new Map(), steps: [], live: null, path: null, damage: null });
+    useProject.setState({ status: "none", entities: new Map(), steps: [], live: null, saved: null, damage: null });
   }
 }
 
@@ -108,6 +117,9 @@ onEvent(event => {
         else jobs.delete(event.job);
         return { jobs };
       });
+      break;
+    case "saved":
+      useProject.setState({ saved: event.saved });
       break;
     case "chem_ready":
       useProject.setState({ chemReady: event.ready });

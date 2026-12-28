@@ -26,14 +26,23 @@ export async function openProject(): Promise<void> {
   if (path) await attempt(request("project.open", { path }));
 }
 
-/** Puts a copy of the whole project where the user wants it; work goes on in the open one. */
+async function askForPlace(): Promise<string | null> {
+  const { saved, entities } = useProject.getState();
+  const project = entities.get("project");
+  const title = project?.type === "project" ? project.title : "";
+  return shell.saveAs(saved?.name ?? `${title || "project"}.ailsadesk`, ["ailsadesk"]);
+}
+
+/** Gives the project a name, or a new one. Afterwards it is saved by itself. */
+export async function saveAs(): Promise<void> {
+  const path = await askForPlace();
+  if (path) await attempt(request("project.save_as", { path }));
+}
+
+/** Puts a copy of the whole project somewhere, to pass it on; work goes on in the open one. */
 export async function saveCopy(): Promise<void> {
-  const { path, entities } = useProject.getState();
-  const sample = entities.get("sample");
-  const formula = sample?.type === "sample" ? sample.formula : null;
-  const name = path?.split(/[\\/]/).at(-1) ?? `${formula || "Project"}.ailsadesk`;
-  const target = await shell.saveAs(name, ["ailsadesk"]);
-  if (target) await attempt(request("project.save_copy", { path: target }));
+  const path = await askForPlace();
+  if (path) await attempt(request("project.save_copy", { path }));
 }
 
 export async function openExample(): Promise<void> {
