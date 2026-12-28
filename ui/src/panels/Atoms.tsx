@@ -13,9 +13,17 @@ import { ppm, said, useT } from "../i18n";
 import { Button, Disclose, Section } from "../parts";
 import { Icon } from "../parts/icons";
 
-/** HMBC partners of the protons of an atom, held ones included: a doubtful correlation still counts as seen. */
+/** A correlation that fits several atoms is one correlation, not several. */
+export function isAmbiguous(link: Link): boolean {
+  return link.a.length > 1 || link.b.length > 1;
+}
+
+/**
+ * HMBC partners of the protons of an atom. Held ones count, because a doubtful correlation was still seen; those that may
+ * belong to another proton do not.
+ */
 export function partnersOf(atom: string, links: readonly Link[]): Link[] {
-  return links.filter(l => l.kind === "hmbc" && l.status !== "rejected" && l.b.includes(atom));
+  return links.filter(l => l.kind === "hmbc" && l.status !== "rejected" && l.b.length === 1 && l.b[0] === atom);
 }
 
 /** A methyl group has at most four atoms two or three bonds away: its own and three behind it. */

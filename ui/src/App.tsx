@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { onDrop } from "./core/actions";
 import { useFollowCandidates } from "./core/candidates";
 import { request } from "./core/client";
 import { attempt, dismiss, useNotice } from "./core/notice";
@@ -8,6 +9,7 @@ import { pickNothing } from "./core/selection";
 import { shell } from "./core/transport";
 import { said, useLanguage, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
+import { Guide } from "./panels/Guide";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
@@ -56,7 +58,7 @@ export function App() {
 
 function Workplace() {
   const t = useT();
-  const [view, setView] = useState("links");
+  const [view, setView] = useState("spectra");
   const damage = useProject(s => s.damage);
   useFollowCandidates();
   return (
@@ -66,8 +68,10 @@ function Workplace() {
       onKeyDown={e => {
         if (e.key === "Escape") pickNothing();
       }}
+      onDragOver={e => e.preventDefault()}
+      onDrop={onDrop}
     >
-      <TopBar />
+      <TopBar goTo={setView} />
       <aside className="side">
         <AtomsPanel />
       </aside>
@@ -103,7 +107,7 @@ function Workplace() {
   );
 }
 
-function TopBar() {
+function TopBar({ goTo }: { goTo: (view: string) => void }) {
   const t = useT();
   const notice = useNotice(s => s.text);
   const canUndo = useProject(s => s.undo);
@@ -130,6 +134,7 @@ function TopBar() {
       >
         <Icon name="redo" />
       </Button>
+      <Guide goTo={goTo} />
       {notice ? (
         <p className="notice-line" role="alert">
           {notice}

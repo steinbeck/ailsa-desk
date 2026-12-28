@@ -294,3 +294,26 @@
   background: var(--mark-soft);
   color: var(--mark);
 }
+
+/* Next question */
+.guide {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.guide p {
+  min-width: 0;
+}
+.guide-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.start-example {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}

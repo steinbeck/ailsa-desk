@@ -172,6 +172,7 @@ export const texts = define({
   "links.held": { en: "held back", de: "zurückgehalten" },
   "links.rejected": { en: "rejected", de: "verworfen" },
   "links.further": { en: "may span up to {n} bonds", de: "darf bis zu {n} Bindungen reichen" },
+  "links.either": { en: "one of several atoms", de: "eines von mehreren Atomen" },
   "links.use": { en: "Use", de: "Verwenden" },
   "links.hold": { en: "Hold back", de: "Zurückhalten" },
   "links.reject": { en: "Reject", de: "Verwerfen" },
@@ -182,6 +183,58 @@ export const texts = define({
     en: "Links between carbons and protons",
     de: "Verknüpfungen zwischen Kohlenstoffen und Protonen",
   },
+
+  "guide.title": { en: "Next question", de: "Nächste Frage" },
+  "guide.aside": { en: "Not now", de: "Jetzt nicht" },
+  "guide.enter": { en: "Enter it", de: "Eingeben" },
+  "guide.look": { en: "Look at them", de: "Ansehen" },
+  "guide.spectra": { en: "Which spectra belong to the substance?", de: "Welche Spektren gehören zur Substanz?" },
+  "guide.formula": { en: "What is the molecular formula?", de: "Wie lautet die Summenformel?" },
+  "guide.formulaWhy": {
+    en: "Everything is counted against it, and only structures with this formula are searched.",
+    de: "An ihr wird alles nachgezählt, und gesucht werden nur Strukturen mit dieser Formel.",
+  },
+  "guide.pick": {
+    en: "Which lines of the {spectrum} spectrum are signals?",
+    de: "Welche Linien im {spectrum}-Spektrum sind Signale?",
+  },
+  "guide.pickDo": { en: "Pick above 8 × noise", de: "Ab 8 × Rauschen auswählen" },
+  "guide.surplus": {
+    en: "{n} signals for {m} carbons. Which do not belong to the substance?",
+    de: "{n} Signale für {m} Kohlenstoffe. Welche gehören nicht zur Substanz?",
+  },
+  "guide.surplusWhy": { en: "The weakest: {list} ppm.", de: "Die schwächsten: {list} ppm." },
+  "guide.surplusDo": { en: "{list} is impurity", de: "{list} ist Verunreinigung" },
+  "guide.atoms": {
+    en: "{n} signals for {m} carbons. What kind of carbon is each?",
+    de: "{n} Signale für {m} Kohlenstoffe. Was für ein Kohlenstoff ist jeder?",
+  },
+  "guide.atomsWhy": {
+    en: "DEPT, HSQC and the integrals tell. What they leave open stays open.",
+    de: "Das sagen DEPT, HSQC und die Integrale. Was sie offenlassen, bleibt offen.",
+  },
+  "guide.atomsDo": { en: "Propose atoms", de: "Atome vorschlagen" },
+  "guide.cosy": { en: "Which protons are neighbours?", de: "Welche Protonen sind Nachbarn?" },
+  "guide.cosyWhy": {
+    en: "Weak cross-peaks are held back, because they may span four bonds.",
+    de: "Schwache Kreuzsignale werden zurückgehalten, denn sie können über vier Bindungen gehen.",
+  },
+  "guide.hmbc": {
+    en: "Which carbons lie two or three bonds from which protons?",
+    de: "Welche Kohlenstoffe liegen zwei oder drei Bindungen von welchen Protonen?",
+  },
+  "guide.hmbcWhy": {
+    en: "Weak ones are held back, satellites are struck out. You can change each of them.",
+    de: "Schwache werden zurückgehalten, Satelliten gestrichen. Du kannst jede einzelne ändern.",
+  },
+  "guide.linksDo": { en: "Propose links from {spectrum}", de: "Verknüpfungen aus {spectrum} vorschlagen" },
+  "guide.carbonyl": { en: "Is {shift} ppm a C=O?", de: "Ist {shift} ppm ein C=O?" },
+  "guide.carbonylWhy": {
+    en: "The search does not know shifts. Said once, this often removes most of the candidates.",
+    de: "Die Suche kennt keine Verschiebungen. Einmal gesagt, fallen dadurch oft die meisten Kandidaten weg.",
+  },
+  "guide.carbonylDo": { en: "Yes, bond it to {label}", de: "Ja, mit {label} verbinden" },
+  "guide.carbonylReason": { en: "{shift} ppm is typical of C=O", de: "{shift} ppm ist typisch für C=O" },
 
   undo: { en: "Undo", de: "Rückgängig" },
   redo: { en: "Redo", de: "Wiederholen" },
