@@ -41,7 +41,7 @@ fn numbers_of_isomers_as_published() {
         ("C10H22", 75),
         ("C15H32", 4_347),
         ("C20H42", 366_319),
-        // Counted by MOLGEN 5.0 and MAYGEN: Yirik, Sorokina, Steinbeck, J. Cheminform. 2021, 13, 48, tables 3 and 4.
+        // Counted by MOLGEN 5.0 and MAYGEN, tables 3 and 4 of doi:10.1186/s13321-021-00529-9.
         ("C7H10O4", 1_428_242),
         ("C9H7N", 2_521_767),
         ("C5H6N2O3", 4_513_867),
