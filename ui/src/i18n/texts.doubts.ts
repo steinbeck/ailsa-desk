@@ -1,5 +1,7 @@
 /** Texts of the view "Doubts" and of the conclusion. */
-export const doubtTexts = {
+import { define } from "./define";
+
+export const doubtTexts = define({
   "stage.doubts": { en: "Doubts", de: "Zweifel" },
   "doubts.count": {
     en: "{n} objections",
@@ -68,4 +70,4 @@ export const doubtTexts = {
     en: "No correlation is held back at the moment.",
     de: "Zurzeit ist keine Korrelation zurückgehalten.",
   },
-} as const;
+});

@@ -1,6 +1,7 @@
 //! Searches: the explicit ones, kept in the project, and the one that follows every change.
 
 use crate::app::{App, Event, JobState, lock};
+use crate::settings::LiveLimits;
 use case_engine::check::Violation;
 use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search};
 use desk_core::command::Command;
@@ -312,8 +313,10 @@ pub struct Live {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "is", rename_all = "snake_case")]
 pub enum LiveState {
-    /// No atoms yet, or switched off.
+    /// No atoms yet.
     Idle,
+    /// Switched off in the settings; nothing is known about the problem as it is now.
+    Off,
     Searching,
     Done {
         outcome: SearchOutcome,
@@ -324,31 +327,46 @@ pub enum LiveState {
     },
 }
 
-#[derive(Default)]
 pub struct LiveSearch {
     inner: Mutex<LiveInner>,
 }
 
 #[derive(Default)]
 struct LiveInner {
-    off: bool,
+    limits: LiveLimits,
     /// Problem searched last or at the moment.
     problem: String,
     cancel: Option<Cancel>,
     found: Option<(Live, Arc<StoredCandidates>)>,
+    /// What the interface heard last, for one that asks later.
+    told: Option<Live>,
 }
 
-/// Limits of the search that follows: short, because the next change is never far.
-const LIVE: Limits = Limits { time: Duration::from_secs(8), solutions: 3000, combinations: 12, parallel: 2 };
-
 impl LiveSearch {
+    pub fn new(limits: LiveLimits) -> Self {
+        Self { inner: Mutex::new(LiveInner { limits, ..LiveInner::default() }) }
+    }
+
     pub fn switch(&self, app: &Arc<App>, on: bool) {
-        lock(&self.inner).off = !on;
-        if on {
-            self.follow(app);
-        } else {
-            self.stop();
-        }
+        let limits = LiveLimits { on, ..lock(&self.inner).limits.clone() };
+        self.settle(app, &limits);
+    }
+
+    fn tell(&self, app: &App, live: Live) {
+        lock(&self.inner).told = Some(live.clone());
+        app.tell(Event::Live { live });
+    }
+
+    /// The state at this moment, a search still going on included.
+    pub fn state(&self) -> Option<Live> {
+        lock(&self.inner).told.clone()
+    }
+
+    /// New limits: what was found under the old ones is searched again.
+    pub fn settle(&self, app: &Arc<App>, limits: &LiveLimits) {
+        lock(&self.inner).limits = limits.clone();
+        self.stop();
+        self.follow(app);
     }
 
     pub fn stop(&self) {
@@ -358,6 +376,7 @@ impl LiveSearch {
         }
         inner.problem.clear();
         inner.found = None;
+        inner.told = None;
     }
 
     pub fn now(&self) -> Option<(Live, Arc<StoredCandidates>)> {
@@ -366,13 +385,22 @@ impl LiveSearch {
 
     /// Looks whether the problem changed and, if so, searches again.
     pub fn follow(&self, app: &Arc<App>) {
+        self.look(app, false);
+    }
+
+    /// Searches the problem as it is now although the search does not follow every change.
+    pub fn once(&self, app: &Arc<App>) {
+        self.look(app, true);
+    }
+
+    fn look(&self, app: &Arc<App>, asked: bool) {
         let Ok(state) = app.state() else { return };
         let posed = pose(&state);
         let manual = state.search().manual_lsd.is_some();
         let problem = posed.fingerprint();
-        let cancel = {
+        let (cancel, limits) = {
             let mut inner = lock(&self.inner);
-            if inner.off || inner.problem == problem {
+            if inner.problem == problem && (inner.found.is_some() || inner.cancel.is_some() || !asked) {
                 return;
             }
             if let Some(old) = inner.cancel.take() {
@@ -382,14 +410,25 @@ impl LiveSearch {
             inner.found = None;
             if posed.atoms.is_empty() || manual {
                 drop(inner);
-                app.tell(Event::Live { live: Live { problem, state: LiveState::Idle } });
+                self.tell(app, Live { problem, state: LiveState::Idle });
+                return;
+            }
+            if !inner.limits.on && !asked {
+                drop(inner);
+                self.tell(app, Live { problem, state: LiveState::Off });
                 return;
             }
             let cancel = Cancel::default();
             inner.cancel = Some(cancel.clone());
-            cancel
+            let limits = Limits {
+                time: Duration::from_secs(u64::from(inner.limits.seconds)),
+                solutions: inner.limits.solutions,
+                combinations: 12,
+                parallel: 2,
+            };
+            (cancel, limits)
         };
-        app.tell(Event::Live { live: Live { problem: problem.clone(), state: LiveState::Searching } });
+        self.tell(app, Live { problem: problem.clone(), state: LiveState::Searching });
         let app = Arc::clone(app);
         std::thread::spawn(move || {
             // Several changes in a row lead to one search.
@@ -397,7 +436,7 @@ impl LiveSearch {
             if cancel.is_cancelled() {
                 return;
             }
-            let result = run_engine(&app, &posed, LIVE, &cancel, &|_| {});
+            let result = run_engine(&app, &posed, limits, &cancel, &|_| {});
             let live = Live {
                 problem: problem.clone(),
                 state: LiveState::Done {
@@ -417,7 +456,7 @@ impl LiveSearch {
                 }
                 inner.found = Some((live.clone(), stored));
             }
-            app.tell(Event::Live { live });
+            app.live.tell(&app, live);
         });
     }
 }

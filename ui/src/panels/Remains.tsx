@@ -1,8 +1,10 @@
 /** What is left: the number of structures after every step, always with its unit and never looking more certain than it is. */
 import { ToggleButton } from "react-aria-components";
+import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
 import { useChecks } from "../core/checks";
 import { useProject } from "../core/project";
+import { goTo } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import type { LiveState } from "../generated/LiveState";
@@ -14,6 +16,7 @@ type Tone = "plain" | "attention" | "alarm";
 
 function headline(state: LiveState | null): { key: Key; values?: Record<string, number>; tone: Tone; more?: Key } {
   if (!state || state.is === "idle") return { key: "remains.idle", tone: "plain" };
+  if (state.is === "off") return { key: "remains.off", tone: "plain", more: "remains.offText" };
   if (state.is === "searching") return { key: "remains.searching", tone: "plain" };
   const n = state.structures;
   const s = Math.round(state.seconds);
@@ -46,7 +49,7 @@ function headline(state: LiveState | null): { key: Key; values?: Record<string, 
   }
 }
 
-export function RemainsPanel({ goTo }: { goTo: (view: string) => void }) {
+export function RemainsPanel() {
   const t = useT();
   const state = useProject(s => s.live?.state ?? null);
   const { key, values, tone, more } = headline(state);
@@ -58,16 +61,23 @@ export function RemainsPanel({ goTo }: { goTo: (view: string) => void }) {
           <p className="small soft">{t("remains.assignments", { n: state.assignments })}</p>
         ) : null}
         {more ? <p className="small">{t(more)}</p> : null}
+        {state?.is === "off" ? (
+          <p>
+            <Button small onPress={() => act("search.now")}>
+              {t("action.searchNow")}
+            </Button>
+          </p>
+        ) : null}
         {state?.is === "done" && state.message ? <p className="small soft selectable">{state.message}</p> : null}
       </div>
-      <Objections goTo={goTo} />
+      <Objections />
       <Candidates />
     </Section>
   );
 }
 
 /** The gravest things in full, the rest as a number: whoever sees the result has to see these. */
-function Objections({ goTo }: { goTo: (view: string) => void }) {
+function Objections() {
   const t = useT();
   const list = useChecks(s => s.list);
   // What the headline already says is not said twice.

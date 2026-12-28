@@ -6,6 +6,7 @@ use crate::checks;
 use crate::insight;
 use crate::picture::{self, PictureWish};
 use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
+use crate::settings;
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
@@ -120,7 +121,8 @@ fn give(value: impl Serialize) -> Result<Reply, Refusal> {
 
 /// Methods that change the project; they are carried out one after another in the order of their arrival.
 pub fn is_change(method: &str) -> bool {
-    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open") || method.starts_with("project.")
+    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open" | "settings.set" | "live.switch")
+        || method.starts_with("project.")
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
@@ -150,6 +152,10 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.open_project(&take::<PathParam>(params)?.path)?;
             give(Value::Null)
         }
+        "project.save" => {
+            app.write_through();
+            give(app.saved())
+        }
         "project.save_as" => {
             app.save_as(&take::<PathParam>(params)?.path)?;
             give(app.saved())
@@ -172,7 +178,7 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             give(Value::Null)
         }
         "snapshot" => {
-            let live = app.live.now().map(|(live, _)| live);
+            let live = app.live.state();
             let snapshot = app.with_desk(|desk| {
                 Ok(Snapshot {
                     saved: app.saved(),
@@ -228,9 +234,15 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             struct P {
                 on: bool,
             }
-            app.live.switch(app, take::<P>(params)?.on);
+            let on = take::<P>(params)?.on;
+            give(settings::set(app, &json!({ "live": { "on": on } }))?)
+        }
+        "live.once" => {
+            app.live.once(app);
             give(Value::Null)
         }
+        "settings.get" => give(app.settings.now()),
+        "settings.set" => give(settings::set(app, &params)?),
         "candidates" => give(&*result_of(app, take(params)?)?.ranked),
         "checks" => {
             let found = result_of(app, take(params)?)?;
