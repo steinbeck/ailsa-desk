@@ -21,7 +21,7 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [interface.md](interface.md) | working on the window: folders, rules, texts |
 | [interaction.md](interaction.md) | what wheel, drag and keys do, and why |
 | [lookup.md](lookup.md) | search for known compounds, and why it stands apart |
-| [output.md](output.md) | pictures of spectra and structures |
+| [output.md](output.md) | pictures, report, text for journals, tables, structures |
 
 ## What was measured
 

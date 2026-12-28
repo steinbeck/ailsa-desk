@@ -80,6 +80,9 @@ pub struct PictureWish {
     pub atoms: AtomLines,
     /// Peaks, correlations and atoms to emphasise.
     pub chosen: Vec<Id>,
+    /// Name, section and settings above the spectrum, and the meaning of the kinds of line below it.
+    pub title: bool,
+    pub legend: bool,
     /// Size in units of the drawing; text is 12 units high.
     pub width: f64,
     pub height: f64,
@@ -104,6 +107,8 @@ impl Default for PictureWish {
             names: Names::default(),
             atoms: AtomLines::default(),
             chosen: Vec::new(),
+            title: true,
+            legend: true,
             width: 1000.0,
             height: 750.0,
             pixels: 1600,
@@ -307,9 +312,9 @@ pub fn title_of(spectrum: &Spectrum) -> String {
 fn frame(wish: &PictureWish, title: String, subtitle: &Text) -> Frame {
     let language = wish.language.unwrap_or(Language::En);
     Frame {
-        title,
-        subtitle: subtitle.get(language).to_owned(),
-        legend: legend(language),
+        title: if wish.title { title } else { String::new() },
+        subtitle: if wish.title { subtitle.get(language).to_owned() } else { String::new() },
+        legend: if wish.legend { legend(language) } else { Vec::new() },
         width: wish.width,
         height: wish.height,
         palette: if wish.black { Palette::BLACK } else { Palette::CHART },
