@@ -13,6 +13,7 @@ Darwin)
   echo "/Applications/Ailsa-Desk.app/Contents/MacOS/Ailsa-Desk"
   ;;
 Linux)
+  sudo apt-get update -qq
   sudo apt-get install -y ./"$from"/Ailsa-Desk-*.deb > /dev/null
   echo "/opt/Ailsa-Desk/ailsa-desk"
   ;;

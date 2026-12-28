@@ -22,7 +22,12 @@ pub fn project_set(tx: &mut Transaction<'_>, title: &Option<String>, remarks: &O
         project.remarks.clone_from(remarks);
     }
     tx.put(project);
-    Ok(Done::new(text!("Changed title or remarks of the project", "Titel oder Bemerkungen des Projekts geändert")))
+    // The title itself is not repeated: it may name the compound, and the record is read in more places than the title.
+    Ok(Done::new(match (title, remarks) {
+        (Some(_), None) => text!("Named the project", "Projekt benannt"),
+        (None, Some(_)) => text!("Changed the remarks of the project", "Bemerkungen des Projekts geändert"),
+        _ => text!("Changed title and remarks of the project", "Titel und Bemerkungen des Projekts geändert"),
+    }))
 }
 
 pub fn sample_set(

@@ -2,9 +2,10 @@
 
 use crate::app::App;
 use crate::rpc::{Reply, give, take};
-use crate::{conditions, engines};
+use crate::{conditions, engines, fragments};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
+use desk_core::model::{FragmentAtom, FragmentBond};
 use serde::Deserialize;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -20,6 +21,10 @@ const METHODS: &[&str] = &[
     "engine.input",
     "lsd.check",
     "lsd.save",
+    "fragments.blocks",
+    "fragments.block",
+    "fragments.read",
+    "fragments.arrange",
 ];
 
 pub fn knows(method: &str) -> bool {
@@ -50,6 +55,31 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
                 combination: usize,
             }
             give(conditions::input(app, &state, take::<P>(params)?.combination))
+        }
+        "fragments.blocks" => give(fragments::blocks(app)),
+        "fragments.block" => {
+            #[derive(Deserialize)]
+            struct P {
+                key: String,
+            }
+            give(fragments::block(app, &take::<P>(params)?.key)?)
+        }
+        "fragments.read" => {
+            #[derive(Deserialize)]
+            struct P {
+                text: String,
+            }
+            give(fragments::read(app, &take::<P>(params)?.text)?)
+        }
+        "fragments.arrange" => {
+            #[derive(Deserialize)]
+            struct P {
+                atoms: Vec<FragmentAtom>,
+                bonds: Vec<FragmentBond>,
+            }
+            let mut p: P = take(params)?;
+            fragments::arrange(app, &mut p.atoms, &p.bonds);
+            give(p.atoms)
         }
         "lsd.check" => {
             #[derive(Deserialize)]

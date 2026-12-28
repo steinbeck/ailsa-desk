@@ -1,0 +1,149 @@
+/* Drawing fragments and structures */
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 208px;
+  gap: 6px 14px;
+}
+.editor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.editor-toolset,
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+}
+.editor-tools .button.small {
+  min-width: 27px;
+  padding-inline: 5px;
+}
+.editor-area {
+  position: relative;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--chart);
+}
+.editor-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 400 / 176;
+  touch-action: none;
+  user-select: none;
+}
+.editor-canvas:not([data-tool="move"]) {
+  cursor: crosshair;
+}
+.editor-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 60px;
+  pointer-events: none;
+  text-align: center;
+}
+.start-area {
+  fill: transparent;
+}
+.place {
+  outline: none;
+}
+.bond-area {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+.place:hover .atom-area {
+  fill: var(--shallow);
+}
+.place:hover .bond-area {
+  stroke: var(--shallow);
+}
+.place[aria-pressed="true"] .atom-area {
+  fill: var(--mark-soft);
+}
+.place[aria-pressed="true"] .bond-area {
+  stroke: var(--mark-soft);
+}
+.place:focus-visible .atom-area,
+.place:focus-visible .start-area {
+  stroke: var(--focus);
+  stroke-width: 1.8;
+}
+.place:focus-visible .bond-area {
+  stroke: var(--focus);
+}
+.atom-signals {
+  fill: var(--mark);
+  font-size: 9.5px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 2.5px;
+  pointer-events: none;
+}
+.open-bond {
+  stroke-dasharray: 2.2 3;
+}
+.editor-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.editor-details h4 {
+  margin: 0;
+  font-size: var(--text);
+}
+.several,
+.editor-signal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.editor-foot {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.editor-keys {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px;
+}
+.editor-keys div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 10px;
+}
+.editor-keys dt {
+  font-weight: 600;
+}
+.editor-keys dd {
+  max-width: 300px;
+  margin: 0;
+}
+@media (max-width: 860px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-start {
+    padding: 0 12px;
+  }
+}
+@media (forced-colors: active) {
+  .place[aria-pressed="true"] .atom-area,
+  .place[aria-pressed="true"] .bond-area {
+    stroke: Highlight;
+    stroke-width: 2;
+  }
+}

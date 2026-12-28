@@ -2,14 +2,15 @@
  * The next question: one line that says what would bring the case forward now, with the step at hand. It can be put
  * aside and never blocks anything. Everything it offers is also available elsewhere.
  */
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo } from "react";
+import { create } from "zustand";
 import { openSpectra } from "../core/actions";
 import { run } from "../core/client";
 import { parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
 import { inOrder, useAll, useProject, useSample } from "../core/project";
 import { pickMany } from "../core/selection";
-import type { View } from "../core/stage";
+import { goTo, type View } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
 import type { Link } from "../generated/Link";
@@ -22,7 +23,7 @@ import { Button } from "../parts";
 import { Icon } from "../parts/icons";
 import { look, show } from "../spectrum/views";
 
-interface Question {
+export interface Question {
   key: string;
   text: string;
   why?: string;
@@ -191,8 +192,13 @@ function* questions(c: Case): Generator<Question> {
   }
 }
 
-export function Guide({ goTo }: { goTo: (view: View) => void }): ReactNode {
-  const t = useT();
+/** Questions put aside, until the window is closed. */
+const useAside = create<{ keys: readonly string[] }>(() => ({ keys: [] }));
+
+/** The question that would bring the case forward now. */
+export function useQuestion(): Question | null {
+  // Its words follow the language.
+  useT();
   const sample = useSample();
   const spectra = useAll("spectrum");
   const peaks = useAll("peak");
@@ -200,12 +206,25 @@ export function Guide({ goTo }: { goTo: (view: View) => void }): ReactNode {
   const links = useAll("link");
   const bonds = useAll("bond");
   const live = useProject(s => s.live);
-  const [aside, setAside] = useState<readonly string[]>([]);
-  const question = useMemo(() => {
+  const aside = useAside(s => s.keys);
+  return useMemo(() => {
     for (const q of questions({ sample, spectra, peaks, atoms, links, bonds, live, goTo }))
       if (!aside.includes(q.key)) return q;
     return null;
-  }, [sample, spectra, peaks, atoms, links, bonds, live, goTo, aside]);
+  }, [sample, spectra, peaks, atoms, links, bonds, live, aside]);
+}
+
+export function QuestionActions({ question }: { question: Question }) {
+  return question.actions.map(a => (
+    <Button key={a.label} small look={a.primary ? "primary" : "plain"} onPress={() => void a.act()}>
+      {a.label}
+    </Button>
+  ));
+}
+
+export function Guide(): ReactNode {
+  const t = useT();
+  const question = useQuestion();
   if (!question) return <span className="guide" />;
   return (
     <section className="guide" aria-label={t("guide.title")} aria-live="polite">
@@ -213,17 +232,13 @@ export function Guide({ goTo }: { goTo: (view: View) => void }): ReactNode {
         <strong>{question.text}</strong> {question.why ? <span className="soft">{question.why}</span> : null}
       </p>
       <span className="guide-actions">
-        {question.actions.map(a => (
-          <Button key={a.label} small look={a.primary ? "primary" : "plain"} onPress={() => void a.act()}>
-            {a.label}
-          </Button>
-        ))}
+        <QuestionActions question={question} />
         <Button
           look="quiet"
           small
           aria-label={t("guide.aside")}
           hint={t("guide.aside")}
-          onPress={() => setAside([...aside, question.key])}
+          onPress={() => useAside.setState(s => ({ keys: [...s.keys, question.key] }))}
         >
           <Icon name="close" />
         </Button>

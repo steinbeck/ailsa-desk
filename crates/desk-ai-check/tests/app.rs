@@ -350,16 +350,18 @@ fn what_a_person_decided_changes_when_they_agree_and_only_that() {
     desk.human(carbon(31.0));
     desk.agree("claude_api");
     let id = desk.start();
-    // The second question may follow so quickly that nobody sees the time between them.
-    let asks_about = |atom: &'static str| {
-        move |s: &AiState| {
-            let AiState::Asking { wants: Some(wish), .. } = s else { return false };
-            matches!(&wish.command, Command::AtomsSet { atom: a, .. } if a.as_str() == atom)
+    // By the atom, not by the state in between: that one may be over before anybody looks.
+    let asks = |about: &'static str| {
+        move |s: &AiState| match s {
+            AiState::Asking { wants: Some(wish), .. } => {
+                matches!(&wish.command, Command::AtomsSet { atom, .. } if atom.as_str() == about)
+            }
+            _ => false,
         }
     };
-    desk.wait(&id, "the question", asks_about("a1"));
+    desk.wait(&id, "the question", asks("a1"));
     desk.ask("ai.decide", json!({ "agree": true })).unwrap();
-    desk.wait(&id, "the second question", asks_about("a2"));
+    desk.wait(&id, "the second question", asks("a2"));
     assert_eq!(desk.atoms()[0].hydrogens.allowed, [3]);
     assert_eq!(desk.atoms()[1].hydrogens.allowed, [2]);
     desk.ask("ai.stop", json!({})).unwrap();

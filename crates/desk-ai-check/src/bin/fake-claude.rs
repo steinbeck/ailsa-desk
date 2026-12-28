@@ -193,10 +193,19 @@ impl Session {
                 self.message(&json!({ "type": "text", "text": text }));
             } else if let Some(tool) = step["call"].as_str() {
                 let id = format!("toolu_{n}");
-                self.message(&json!({ "type": "tool_use", "id": id, "name": format!("mcp__ailsa__{tool}"), "input": step["input"] }));
+                let block = json!({ "type": "tool_use", "id": id, "name": format!("mcp__ailsa__{tool}"), "input": step["input"] });
+                // The call and the stream take different ways; `early` lets the call arrive so many milliseconds before.
+                let early = step["early"].as_u64();
+                if early.is_none() {
+                    self.message(&block);
+                }
                 let asked = self.tools.ask("tools/call", json!({
                     "name": tool, "arguments": step["input"], "_meta": { "progressToken": n, "claudecode/toolUseId": id }
                 }));
+                if let Some(early) = early {
+                    std::thread::sleep(Duration::from_millis(early));
+                    self.message(&block);
+                }
                 let result = loop {
                     if let Some(answer) = self.tools.next(Duration::from_millis(20)).filter(|m| m["id"] == asked) {
                         break answer["result"].clone();

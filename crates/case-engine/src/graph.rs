@@ -322,9 +322,95 @@ fn rings_of_six(
     }
 }
 
+/// Bonds of aromatic rings: rings of five to seven atoms with six electrons that go around, each ring for itself. The answer
+/// is the same for every placement of the double bonds. A carbon with an exocyclic double bond to O, S or N gives none (as in
+/// a pyridone), O, S and an N without double bond give two. Systems that are aromatic only as a whole, such as azulene, are
+/// not found.
+fn aromatic(s: &Structure, near: &[Vec<(usize, u8)>]) -> Vec<(usize, usize)> {
+    let double = |i: usize| near[i].iter().find(|(_, o)| *o == 2).map(|(to, _)| *to);
+    let lone_pair = |i: usize| matches!(s.nodes[i].element.as_str(), "O" | "S" | "N") && s.nodes[i].charge == 0;
+    let may = |i: usize| match s.hybrid(near, i) {
+        2 => true,
+        3 => lone_pair(i),
+        _ => false,
+    };
+    let mut rings: Vec<Vec<usize>> = Vec::new();
+    for start in (0..s.nodes.len()).filter(|i| may(*i)) {
+        small_rings(near, &may, &mut vec![start], &mut rings);
+    }
+    let electrons = |ring: &[usize], all: &[Vec<usize>]| -> Option<u8> {
+        ring.iter()
+            .map(|&i| match double(i) {
+                None => Some(2),
+                // Inside this ring or one fused to it.
+                Some(to) if all.iter().any(|r| r.contains(&i) && r.contains(&to)) => Some(1),
+                Some(to) if s.nodes[i].element == "C" && matches!(s.nodes[to].element.as_str(), "O" | "S" | "N") => {
+                    Some(0)
+                }
+                Some(_) => None,
+            })
+            .sum()
+    };
+    loop {
+        let good: Vec<Vec<usize>> = rings.iter().filter(|r| electrons(r, &rings) == Some(6)).cloned().collect();
+        if good.len() == rings.len() {
+            break;
+        }
+        // A ring that is none after all takes its support from its neighbours.
+        rings = good;
+    }
+    let mut bonds: Vec<(usize, usize)> = rings
+        .iter()
+        .flat_map(|r| (0..r.len()).map(|k| (r[k], r[(k + 1) % r.len()])))
+        .map(|(a, b)| (a.min(b), a.max(b)))
+        .collect();
+    bonds.sort_unstable();
+    bonds.dedup();
+    bonds
+}
+
+/// Rings of five to seven atoms that can lie flat, each once, starting at its smallest atom: no chord, and no bridge of
+/// one or two atoms between opposite ones.
+fn small_rings(
+    near: &[Vec<(usize, u8)>],
+    may: &impl Fn(usize) -> bool,
+    path: &mut Vec<usize>,
+    found: &mut Vec<Vec<usize>>,
+) {
+    let (first, last) = (path[0], path[path.len() - 1]);
+    let joined = |a: usize, b: usize| near[a].iter().any(|(to, _)| *to == b);
+    if path.len() >= 3 && joined(last, first) {
+        // Closed; anything longer from here would have this bond as a chord. Of the two directions one is kept.
+        let outside = |i: usize| near[i].iter().map(|(to, _)| *to).filter(|to| !path.contains(to));
+        let bridged = |k: usize| {
+            let (from, to) = (path[k], path[(k + 3) % path.len()]);
+            outside(from).any(|a| joined(a, to) || outside(a).any(|b| joined(b, to)))
+        };
+        if path.len() >= 5 && path[1] < last && (path.len() == 5 || !(0..path.len()).any(bridged)) {
+            found.push(path.clone());
+        }
+        return;
+    }
+    if path.len() == 7 {
+        return;
+    }
+    for &(to, _) in &near[last] {
+        let chord = path[1..path.len().max(2) - 1].iter().any(|p| joined(*p, to));
+        if to > first && may(to) && !path.contains(&to) && !chord {
+            path.push(to);
+            small_rings(near, may, path, found);
+            path.pop();
+        }
+    }
+}
+
+/// Order of a bond in a fragment that has to be part of an aromatic ring.
+pub const AROMATIC: u8 = 4;
+
 fn find_fragment(s: &Structure, fragment: &FragmentSpec) -> bool {
     let near = s.neighbours();
     let loose = alternating(s, &near);
+    let rings = if fragment.bonds.iter().any(|b| b.2 == AROMATIC) { aromatic(s, &near) } else { Vec::new() };
     let hybrids: Vec<u8> = (0..s.nodes.len()).map(|i| s.hybrid(&near, i)).collect();
     let fits = |f: usize, i: usize| {
         let want = &fragment.atoms[f];
@@ -334,9 +420,11 @@ fn find_fragment(s: &Structure, fragment: &FragmentSpec) -> bool {
             && (!s.assigned || want.is.is_none_or(|a| a == i))
     };
     let bonded = |i: usize, j: usize, order: u8| {
-        near[i].iter().any(|(to, o)| {
-            *to == j && (order == 0 || order == *o || (order < 3 && loose.contains(&(i.min(j), i.max(j)))))
-        })
+        let pair = (i.min(j), i.max(j));
+        if order == AROMATIC {
+            return rings.contains(&pair);
+        }
+        near[i].iter().any(|(to, o)| *to == j && (order == 0 || order == *o || (order < 3 && loose.contains(&pair))))
     };
     // Visit the fragment's atoms so that each one (but the first) touches an earlier one.
     let mut visit: Vec<usize> = Vec::new();
@@ -453,6 +541,44 @@ mod tests {
         }
         let mixed = Structure::new(vec![carbon(2); 12], bonds, false);
         assert!(mixed.equivalent(&[0, 3]) && mixed.equivalent(&[6, 10]) && !mixed.equivalent(&[0, 6]));
+    }
+
+    /// Nodes `C2` (two hydrogens), `O0` ... and bonds, as a structure.
+    fn made(nodes: &str, bonds: &[(usize, usize, u8)]) -> Structure {
+        let nodes = nodes.split(' ').map(|n| {
+            let (element, h) = n.split_at(n.len() - 1);
+            Node { element: element.into(), hydrogens: h.parse().unwrap(), charge: 0 }
+        });
+        Structure::new(nodes.collect(), bonds.iter().copied(), false)
+    }
+
+    #[test]
+    fn aromatic_rings_whatever_the_places_of_the_double_bonds() {
+        let count = |s: &Structure| aromatic(s, &s.neighbours()).len();
+        // Naphthalene in its three forms: the ring bonds and the one in the middle.
+        let ring = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (0, 9), (4, 9)];
+        for doubles in [[0, 2, 5, 7, 10], [1, 3, 5, 7, 9], [0, 2, 4, 6, 8]] {
+            let bonds: Vec<_> =
+                ring.iter().enumerate().map(|(k, (a, b))| (*a, *b, 1 + u8::from(doubles.contains(&k)))).collect();
+            assert_eq!(count(&made("C1 C1 C1 C1 C0 C1 C1 C1 C1 C0", &bonds)), 11, "{doubles:?}");
+        }
+        let five = |last: &str, extra: &[(usize, usize, u8)]| {
+            let bonds = [&[(0, 1, 2), (1, 2, 1), (2, 3, 2), (3, 4, 1), (0, 4, 1)], extra].concat();
+            count(&made(&format!("C1 C1 C1 C1 {last}"), &bonds))
+        };
+        assert_eq!((five("O0", &[]), five("N1", &[]), five("C2", &[])), (5, 5, 0)); // furan, pyrrole, cyclopentadiene
+        assert_eq!(five("C0 O0", &[(4, 5, 2)]), 0); // cyclopentadienone
+        // 2-Pyridone is, para-quinone is not.
+        let pyridone = [(0, 1, 2), (1, 2, 1), (2, 3, 2), (3, 4, 1), (4, 5, 1), (0, 5, 1), (4, 6, 2)];
+        assert_eq!(count(&made("C1 C1 C1 C1 C0 N1 O0", &pyridone)), 6);
+        let quinone = [(0, 1, 2), (1, 2, 1), (2, 3, 1), (3, 4, 2), (4, 5, 1), (0, 5, 1), (2, 6, 2), (5, 7, 2)];
+        assert_eq!(count(&made("C1 C1 C0 C1 C1 C0 O0 O0", &quinone)), 0);
+        // Opposite carbons of a benzene ring under one CH2: such a ring cannot be flat.
+        let bridged = [(0, 1, 2), (1, 2, 1), (2, 3, 2), (3, 4, 1), (4, 5, 2), (0, 5, 1), (0, 6, 1), (3, 6, 1)];
+        assert_eq!(count(&made("C0 C1 C1 C0 C1 C1 C2", &bridged)), 0);
+        // Styrene: the double bond outside belongs to no ring.
+        let styrene = [(0, 1, 2), (1, 2, 1), (2, 3, 2), (3, 4, 1), (4, 5, 2), (0, 5, 1), (5, 6, 1), (6, 7, 2)];
+        assert_eq!(count(&made("C1 C1 C1 C1 C1 C0 C1 C2", &styrene)), 6);
     }
 
     #[test]

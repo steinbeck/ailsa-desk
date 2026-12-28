@@ -26,6 +26,8 @@ const t0 = Date.now();
 await page.goto(process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/");
 await page.getByRole("button", { name: "Try the example" }).click();
 await page.waitForSelector(".chip");
+// While the tour leads, the line at the top is silent.
+await page.getByRole("button", { name: "Leave the tour" }).click();
 await say();
 await page.locator(".formula").click();
 await page.locator(".formula").fill("C14H18O2");
