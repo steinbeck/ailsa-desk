@@ -1,0 +1,58 @@
+name: File is read wrongly or not at all
+description: A format, a dialect or a spectrometer that Ailsa-Desk does not understand
+labels: [file format]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not attach confidential data.** What is attached here is public for good and may be copied by anybody, also if you delete it later.
+        This concerns unpublished compounds, samples of customers and names in titles and comments. Describe the file first; we then say what would
+        help.
+        [Which formats are read](https://github.com/steinbeck/ailsa-desk/blob/main/docs/file-formats.md)
+  - type: input
+    id: format
+    attributes:
+      label: Format and program
+      description: What wrote the file, with its version if you know it?
+      placeholder: "JEOL Delta 6.1, .jdf"
+    validations:
+      required: true
+  - type: input
+    id: instrument
+    attributes:
+      label: Spectrometer and experiment
+      placeholder: "JNM-ECZ 400, HMBC"
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong?
+      description: |
+        Not recognised, not opened, axis shifted or mirrored, wrong phase, wrong kind of experiment ... If another program shows it correctly, which
+        one, and what is different there? Please paste the message of the app.
+    validations:
+      required: true
+  - type: dropdown
+    id: data
+    attributes:
+      label: Is there a file we may use?
+      options:
+        - Yes, it is public already (please give the address and the licence below)
+        - Yes, I measured it and may publish it under CC0 or CC BY
+        - I can measure a harmless sample
+        - No, the data are confidential
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Address, licence, further information
+      description: |
+        Best is a deposit in a public repository such as [nmrXiv](https://nmrxiv.org) or [Zenodo](https://zenodo.org). For confidential data the
+        parameter files alone often suffice; remove title, comments, names and paths first.
+  - type: checkboxes
+    id: sure
+    attributes:
+      label: Before you send it
+      options:
+        - label: Nothing in this issue is confidential, and I am allowed to publish what I attached.
+          required: true
