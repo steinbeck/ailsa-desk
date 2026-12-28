@@ -76,6 +76,18 @@ const EMPTY: BenchState = {
 
 export const useBench = create<BenchState>(() => EMPTY);
 
+/** Points recorded in the dimension the controls act on. After a change of the dimension the picture of the other one stays
+ * for a moment; its number of points must not. */
+export const measuredPoints = (s: Pick<BenchState, "signal" | "dimension">): number | null =>
+  s.signal && s.signal.dimension === s.dimension ? s.signal.points : null;
+
+/** Sizes worth offering: from half the recorded points to eight times as many. Only the one in use while they are unknown. */
+export function sizesFor(points: number | null, used: number): number[] {
+  if (points === null) return [used];
+  const least = 2 ** Math.ceil(Math.log2(Math.max(2, points / 2)));
+  return [...new Set([least, least * 2, least * 4, least * 8, used])].sort((a, b) => a - b);
+}
+
 /**
  * Settings as the controls show them. Found automatically, they have their pivot at the edge and leave the size open;
  * people turn around the largest signal and want to see the number.

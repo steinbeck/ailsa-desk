@@ -16,12 +16,12 @@ after the other, while other programs were running.
 
 | What | Goal | Measured |
 |---|---|---|
-| from the start of the program until the window can be used | < 2 s | 0.41 to 0.71 s |
+| from the start of the program until the window can be used | < 2 s | 0.41 to 0.94 s; 1.36 s for the very first start after building |
 | 1D spectrum, from the click on its name until it is on the screen | < 200 ms | 52 to 77 ms |
-| 2D spectrum of the example, the same | none | 55 to 66 ms |
+| 2D spectrum of the example, the same | none | 57 to 64 ms |
 | map of 2048 × 2048 points while zooming, moving, changing the level | 60 frames per second | 59.5 to 60; at most 1 late frame of 120 |
 | longest block of the window, import to conclusion | < 100 ms | none over 50 ms |
-| import of the example, six spectra | none | 0.81 to 0.86 s, in the background |
+| import of the example, six spectra | none | 0.81 to 0.87 s, in the background |
 
 ## How it is measured
 
@@ -29,7 +29,9 @@ after the other, while other programs were running.
   answered and the start screen accepts clicks. The chemistry service starts in the background and is not part of it.
 - **Visible.** From the click until the frame after the one in which the plot was drawn (mark `drawn <spectrum>`). Two frames of
   waiting, 33 ms, are therefore in every figure.
-- **Even movement.** One event of the wheel in every frame for two seconds; what counts is the time between frames. A frame is late
+- **Even movement.** The HMBC of the example is processed to 2048 × 2048 points, which the flow reads back from the panel. The panel
+  itself offers no more than eight times the recorded points, 512 for the 128 rows of this spectrum, so the command is sent directly.
+  One event of the wheel in every frame for two seconds; what counts is the time between frames. A frame is late
   if it takes more than 1.6 times as long as it should.
 - **Blocks.** The browser reports frames that took longer than 50 ms (`long-animation-frame`), with the script responsible. The flow
   first blocks the window for 120 ms on purpose and fails if that is not reported, so "none" is a result and not a blind instrument.
