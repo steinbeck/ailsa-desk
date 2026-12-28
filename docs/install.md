@@ -5,10 +5,13 @@ There is **no release yet**. This page describes the first preview, 0.1.0. Until
 
 | | macOS | Windows | Linux |
 |---|---|---|---|
-| System | macOS 14 or later | Windows 10 (1903) or 11 | x86-64 distribution with glibc 2.35 or later, such as Ubuntu 22.04, Debian 12, Fedora 36 |
+| System | macOS 14 or later | Windows 10 (1903) or 11 | glibc 2.35 or later, such as Ubuntu 22.04, Debian 12, Fedora 36 |
+| Tried on | macOS 26 | Windows Server 2025 | Ubuntu 24.04; Fedora 43 (in a container) |
 | Processor | Apple silicon | x64 | x86-64 |
 | Room on disk | 0.4 GB | 0.4 GB | 0.4 GB |
 | Not supported | Intel | ARM | ARM |
+
+If you use another system of the first line, please [tell us](https://github.com/steinbeck/ailsa-desk/issues/49) how it went.
 
 The packages contain all that is needed: LSD, Surge, the prediction of shifts, an example. Nothing is downloaded at the first start.
 The database of known compounds (4.7 GB) is optional and is fetched only if you ask for it.
@@ -50,6 +53,9 @@ gh attestation verify <file> --repo steinbeck/ailsa-desk
 ```
 
 If one of these checks fails, do not open the file, and [tell us](../SECURITY.md).
+
+The next two sections follow what Apple and Microsoft describe. We have not yet seen these warnings with our own packages on an ordinary
+computer; if the words on your screen differ, please [say so](https://github.com/steinbeck/ailsa-desk/issues/49).
 
 ## macOS
 
@@ -97,8 +103,16 @@ chmod +x Ailsa-Desk-0.1.0-linux-x86_64.AppImage
 ./Ailsa-Desk-0.1.0-linux-x86_64.AppImage
 ```
 
-Prefer the `.deb` or `.rpm` where you can: the AppImage cannot set up the protection of the window (sandbox) on every
-distribution, and file types are registered by the packages only.
+Prefer the `.deb` or `.rpm` where you can:
+
+- The part of the app that shows spectra and texts runs in a sandbox, which limits the damage a hostile file could do. On systems that
+  forbid ordinary programs to create namespaces, the AppImage runs with only part of it: the filter for system calls stays, but the page is
+  not kept apart from other processes and from files. Ubuntu 24.04 is known to forbid it; we have measured this in containers, not on
+  Ubuntu itself. The `.deb` brings what Ubuntu asks for.
+- Only the packages register the file types.
+
+The AppImage needs no `libfuse2`. Where it cannot mount itself, for example in a container, unpack it at the start:
+`APPIMAGE_EXTRACT_AND_RUN=1 ./Ailsa-Desk-0.1.0-linux-x86_64.AppImage`.
 
 ## Updates
 

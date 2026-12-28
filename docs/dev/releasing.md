@@ -47,6 +47,9 @@ reserve exists and why the key is not used for anything else.
 
 ## What people see without certificates
 
+Taken from the documentation of Apple and Microsoft, not yet seen with our packages: files on a build machine do not carry the mark of a
+download, so no warning appears there.
+
 macOS says that the app was "not opened" because Apple could not check it. It can be allowed under *System Settings → Privacy &
 Security → Open Anyway*. Windows shows "Windows protected your PC"; *More info → Run anyway* starts the installer. macOS also asks
 for the login password after each update before the app may read a stored API key, because it ties stored secrets to the signature
