@@ -260,7 +260,8 @@ function Reviews({ report, show }: { report: ReportData; show: Show }) {
       {report.reviews.map(review => (
         <div key={review.id}>
           <p>
-            {t(`report.review.${review.verdict}` as Key)} <span className="soft">{whoIs(review.by)}</span>
+            {t(`report.review.${review.verdict}` as Key)}{" "}
+            <span className="soft">{t("report.by", { who: whoIs(review.by) })}</span>
           </p>
           <ul className="claims">
             {review.findings.map((claim, i) => (
@@ -284,7 +285,7 @@ function Judgements({ report }: { report: ReportData }) {
           <li key={j.id} className="judged" data-verdict={j.verdict}>
             <div>
               <strong>{t(j.verdict === "favoured" ? "judge.favoured" : "judge.rejected")}</strong> {j.reason}{" "}
-              <span className="soft">{whoIs(j.by)}</span>
+              <span className="soft">{t("report.by", { who: whoIs(j.by) })}</span>
               <p className="small soft selectable">{j.smiles}</p>
             </div>
           </li>

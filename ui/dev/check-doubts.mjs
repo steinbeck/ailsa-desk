@@ -119,6 +119,12 @@ check(
 );
 await list.evaluate(e => e.scrollIntoView());
 await shot("four-bonds");
+check(
+  "stability says that it stands apart",
+  /0\.93\/163\.\d\d\).*2 (to|bis) 4/.test((await stability.locator(".stability-own").textContent()) ?? ""),
+);
+await stability.evaluate(e => e.scrollIntoView());
+await shot("own-reach");
 await undo();
 
 // A shift taken away, and one typed wrongly

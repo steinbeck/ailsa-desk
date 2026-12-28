@@ -224,6 +224,11 @@ await tab(word("Report", "Bericht"));
 await page.locator(".report").waitFor({ timeout: 20_000 });
 // The list of candidates on the right shows it as well, so only the report itself counts.
 check("and in the report", (await page.locator(".report").textContent()).includes(reason));
+const judged = page.locator(".report-judgements");
+check("with who said it", /by a person|von einem Menschen/.test(await judged.textContent()));
+await judged.scrollIntoViewIfNeeded();
+await page.waitForTimeout(200);
+await shot("report-judged");
 await tab(word("Compare", "Vergleich"));
 await page.getByRole("radio", { name: word(/^All \d/, /^Alle \d/) }).check({ force: true });
 await page.locator(".shared").waitFor();
@@ -235,7 +240,8 @@ const peaks = new Map((await project(page, "peak")).list.map(p => [p.id, p]));
 const all = (await project(page, "link")).list;
 const hmbc = all.filter(l => l.kind === "hmbc" && l.status === "used");
 hmbc.sort((a, b) => (peaks.get(b.peak)?.snr ?? 0) - (peaks.get(a.peak)?.snr ?? 0));
-const weak = hmbc.slice(Math.floor(hmbc.length * 0.4));
+const strong = share => Math.floor(hmbc.length * share);
+const weak = hmbc.slice(strong(0.33));
 await act("links.set", { links: [...weak, ...all.filter(l => l.kind === "cosy")].map(l => l.id), status: "held" });
 await settled();
 await page.waitForFunction(() => /[1-9]\u202f\d{3}/.test(document.querySelector(".shared h3")?.textContent ?? ""));
@@ -248,6 +254,9 @@ await page.waitForTimeout(300);
 await shot("shared-many");
 
 // Assumptions: the C=O taken from the shift alone, and what would be left without it
+// With a few more correlations, so that every search comes to its end and the numbers can be compared.
+await act("links.set", { links: hmbc.slice(strong(0.33), strong(0.45)).map(l => l.id), status: "used" });
+await settled();
 const before = await page.locator(".remains-number").textContent();
 await page.getByRole("button", { name: word(/Yes, bond it to O1/, /Ja, mit O1 verbinden/) }).click();
 await settled();
@@ -258,18 +267,23 @@ const assumed = page.locator('section[aria-labelledby="assumptions"]');
 await assumed.waitFor();
 check("nothing is counted unasked", (await assumed.locator(".carries").count()) === 0);
 await button(word("Count without each", "Ohne jedes zählen"), assumed).click();
-const whole = assumed.getByText(word("without “O1 sp2” as well", "auch ohne „O1 sp2“"));
-await whole.waitFor();
-check(
-  "without the C=O there would be as many as before",
-  (await whole.textContent()).includes(before),
-  `${after}; ${await assumed.locator("li").allTextContents()}`,
+// If the oxygen alone changes something, a second number says so; either way the last one is that of before.
+const entry = assumed.locator("li", { hasText: "C1–O1" });
+const number = /\d[\d\u202f]*/.exec(before)[0];
+await until(
+  page,
+  n =>
+    [...document.querySelectorAll('section[aria-labelledby="assumptions"] li')].some(
+      li => li.textContent.includes("C1–O1") && li.textContent.includes(` ${n} `),
+    ),
+  number,
 );
+check("without the C=O there would be as many as before", after !== before, `${after}; ${await entry.textContent()}`);
 await assumed.scrollIntoViewIfNeeded();
 await page.waitForTimeout(300);
 await shot("assumed");
 await page.keyboard.press("ControlOrMeta+Z");
-await whole.waitFor({ state: "detached" });
+await entry.waitFor({ state: "detached" });
 check("the rule about bridgeheads is there from the start", (await assumed.locator("li").count()) === 1);
 await settled();
 await tab(word("Compare", "Vergleich"));
