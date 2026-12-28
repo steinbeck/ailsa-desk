@@ -23,7 +23,9 @@ export interface SpectrumData {
   axes: SpectrumHead["axes"];
   values: Float32Array;
   matrix: Matrix | null;
+  /** Standard deviation of the noise and its middle. */
   noise: number;
+  offset: number;
   low: number;
   high: number;
 }
@@ -37,6 +39,7 @@ export function unpack({ head, bytes }: Data<SpectrumHead>): SpectrumData {
     values: head.levels.length ? values.subarray(0, width * height) : values,
     matrix: head.levels.length ? { width, height, levels: head.levels, values } : null,
     noise: head.noise,
+    offset: head.offset,
     low: head.low,
     high: head.high,
   };

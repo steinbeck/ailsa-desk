@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { tr, useLanguage } from "../i18n";
 import { act, actionForKey, allActions, GROUPS, keysOf } from "./actionList";
 import { accelerator } from "./keys";
+import { nextPart } from "./parts";
 import { usePreferences } from "./preferences";
 import { useProject } from "./project";
 import { useSelection } from "./selection";
@@ -18,7 +19,8 @@ export function menuModel(): MenuModel {
       items: allActions()
         .filter(a => a.group === group && a.inMenu !== false)
         .map(a => {
-          const keys = accelerator(keysOf(a));
+          // A key that belongs to a spectrum must not act in the whole window.
+          const keys = (a.scope ?? "window") === "window" ? accelerator(keysOf(a)) : undefined;
           return {
             id: a.id,
             label: a.name(),
@@ -54,6 +56,10 @@ export function useMenuAndKeys(): void {
     const stop = [useProject, useSelection, usePreferences, useLanguage, useStage].map(store => store.subscribe(later));
     refresh();
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F6" && nextPart(e.shiftKey)) {
+        e.preventDefault();
+        return;
+      }
       // While a new key is being chosen in the settings, no key means anything else.
       if (e.defaultPrevented || e.isComposing || document.querySelector("[data-listening]")) return;
       const action = actionForKey(e, "window");

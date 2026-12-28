@@ -12,7 +12,8 @@ use std::sync::mpsc::{Sender, channel};
 
 const HELP: &str = "ailsa-desk-core: the core of Ailsa-Desk
 
-  ailsa-desk-core serve [--data DIR] [--resources DIR]   speak with the interface over stdin and stdout
+  ailsa-desk-core serve [--data DIR] [--resources DIR] [--reference DIR]
+      speak with the interface over stdin and stdout
   ailsa-desk-core mcp [--data DIR]                       offer the tools of the running app to an MCP client
   ailsa-desk-core --version";
 
@@ -104,6 +105,17 @@ fn serve(arguments: &[String]) -> ExitCode {
             usual(info);
         }));
     }
+    if let Some(folder) = option(arguments, "--reference", "AILSA_DESK_REFERENCE") {
+        app.lookup.keep_in(&folder);
+    }
+    // For trying out the download without the real one: a file with another offer. Not in released builds.
+    #[cfg(debug_assertions)]
+    if let Some(offer) = std::env::var_os("AILSA_DESK_LOOKUP_OFFER")
+        .and_then(|file| std::fs::read(file).ok())
+        .and_then(|text| serde_json::from_slice(&text).ok())
+    {
+        app.lookup.offer_instead(offer);
+    }
     app.keep_saving();
     {
         let out = out.clone();
@@ -153,6 +165,7 @@ fn serve(arguments: &[String]) -> ExitCode {
         }
     }
     app.finish();
+    app.lookup.pause();
     app.chem.stop();
     drop(out);
     // Threads of finished requests may still hold the channel; the process ends anyway.

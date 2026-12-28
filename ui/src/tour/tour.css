@@ -1,0 +1,74 @@
+.tour {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 6px 32px;
+  min-height: 104px;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel-raised);
+}
+.tour-about h2 {
+  font-size: var(--figure);
+  font-weight: 600;
+}
+.tour-text {
+  max-width: 84ch;
+  margin-top: 2px;
+}
+.tour-do {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--rule);
+}
+.tour-do > p {
+  display: flex;
+  gap: 8px;
+  max-width: 76ch;
+  font-weight: 600;
+}
+.tour-do > p[data-done] {
+  font-weight: 400;
+}
+.tour-do > p .icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--sea);
+}
+.tour-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tour-ways {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+/* The place of the next move, in the colour of what people do. */
+[data-tour-here]:not(:focus-visible) {
+  outline: 2.5px dotted var(--mark);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-tour-here] {
+    animation: here 1.4s ease-in-out 3;
+  }
+}
+@keyframes here {
+  50% {
+    outline-offset: 7px;
+  }
+}
+@media (max-width: 1000px), (max-height: 640px) {
+  .tour {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px 16px;
+    max-height: 38vh;
+    padding: 6px 12px 8px;
+    overflow: auto;
+    font-size: var(--small);
+  }
+}

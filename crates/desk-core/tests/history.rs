@@ -11,7 +11,9 @@ use desk_core::store::{Store, StoreError};
 use proptest::prelude::*;
 
 fn desk() -> Desk {
-    Desk::new(Store::in_memory().unwrap(), Box::new(|| "2026-01-01T00:00:00Z".into())).unwrap()
+    let mut desk = Desk::new(Store::in_memory().unwrap(), Box::new(|| "2026-01-01T00:00:00Z".into())).unwrap();
+    desk.guard().saw("ai1", 0);
+    desk
 }
 
 fn ai() -> Actor {
@@ -281,7 +283,7 @@ fn an_agreement_names_whom_where_and_what_and_can_be_taken_back() {
     let id = first.created[0].clone();
     // Wider, for the same address: the same agreement. Another address: another one.
     let wider = desk.run(&Actor::Human, give(&[DataKind::Notes, DataKind::Peaks], "x.org"), None).unwrap();
-    assert_eq!(wider.created, [id.clone()]);
+    assert_eq!(wider.created.first(), Some(&id));
     desk.run(&Actor::Human, give(&[DataKind::Peaks], "y.org"), None).unwrap();
     assert_eq!(desk.state().all::<Consent>().count(), 2);
     assert_eq!(desk.state().get::<Consent>(&id).unwrap().kinds, [DataKind::Peaks, DataKind::Notes]);

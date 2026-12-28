@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { Checkbox } from "react-aria-components";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
+import { usePreferences } from "../core/preferences";
 import { openDialog, useStage } from "../core/stage";
 import type { Needs } from "../generated/Needs";
-import type { Service } from "../generated/Service";
-import { said, useT } from "../i18n";
+import { language, useT } from "../i18n";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Window } from "../parts/Window";
@@ -23,29 +23,24 @@ export function AiStartWindow() {
 
 function StartForm() {
   const t = useT();
-  const [services, setServices] = useState<readonly Service[] | null>(null);
-  const [service, setService] = useState("");
-  const [model, setModel] = useState("");
-  const [effort, setEffort] = useState("");
+  const { services, usual, limits } = usePreferences(p => p.ai);
+  const list = Object.entries(services);
+  const [service, setService] = useState(services[usual] ? usual : (list[0]?.[0] ?? ""));
   const [message, setMessage] = useState("");
-  const [limit, setLimit] = useState("");
   const [needs, setNeeds] = useState<Needs | null>(null);
   const [agrees, setAgrees] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    void attempt(request<Service[]>("ai.services")).then(list => {
-      setServices(list ?? []);
-      const first = list?.find(s => s.ready) ?? list?.[0];
-      if (first) {
-        setService(first.id);
-        setModel(first.model ?? first.models[0]?.id ?? "");
-      }
-    });
-  }, []);
+  const chosen = services[service];
+  // A subscription and a model of one's own have no price per answer; what counts there is the amount of text.
+  const priced = chosen?.way.by !== "claude_code" && !needs?.here;
+  const [limit, setLimit] = useState<string | null>(null);
+  const preset = priced ? limits.usd : limits.tokens === null ? null : Math.round(limits.tokens / 1000);
+  const amount = limit ?? (preset === null ? "" : String(preset));
   useEffect(() => {
     if (!service) return;
     let current = true;
     setAgrees(false);
+    setNeeds(null);
     void attempt(request<Needs>("ai.needs", { service })).then(n => {
       if (current) setNeeds(n);
     });
@@ -53,36 +48,29 @@ function StartForm() {
       current = false;
     };
   }, [service]);
-  const chosen = services?.find(s => s.id === service);
-  const billed = chosen?.basis === "billed";
   const start = async () => {
     if (!needs) return;
     setBusy(true);
-    if (!needs.agreed && !needs.local) {
-      const given = await attempt(
-        run("consent.give", { recipient: needs.recipient, address: needs.address, kinds: needs.kinds }),
-      );
-      if (!given) {
-        setBusy(false);
-        return;
-      }
-    }
-    const amount = Number.parseFloat(limit.replace(",", "."));
-    const begun = await attempt(
-      request("ai.start", {
-        service,
-        model: model || null,
-        effort: effort || null,
-        message: message.trim() || null,
-        limit_usd: billed && amount > 0 ? amount : null,
-        limit_tokens: !billed && amount > 0 ? Math.round(amount * 1000) : null,
-      }).then(() => true),
-    );
+    const { recipient, address, kinds } = needs;
+    const allowed = needs.agreed || needs.here || (await attempt(run("consent.give", { recipient, address, kinds })));
+    const number = Number.parseFloat(amount.replace(",", "."));
+    const most = number > 0 ? number : null;
+    const begun =
+      allowed &&
+      (await attempt(
+        request("ai.start", {
+          service,
+          message: message.trim() || null,
+          limits: priced
+            ? { usd: most, tokens: null }
+            : { usd: null, tokens: most === null ? null : Math.round(most * 1000) },
+          language: language(),
+        }),
+      ));
     setBusy(false);
     if (begun) openDialog(null);
   };
-  if (!services) return <div className="conclude" aria-busy="true" />;
-  if (services.length === 0) {
+  if (list.length === 0) {
     return (
       <div className="conclude">
         <p>{t("ai.lead")}</p>
@@ -103,32 +91,22 @@ function StartForm() {
         <Choose
           label={t("ai.service")}
           value={service}
-          options={services.map(s => ({ key: s.id, text: s.name }))}
+          options={list.map(([id, s]) => ({ key: id, text: s?.name ?? id }))}
           onChange={id => {
             setService(id);
-            const s = services.find(x => x.id === id);
-            setModel(s?.model ?? s?.models[0]?.id ?? "");
-            setEffort("");
+            setLimit(null);
           }}
         />
-        {chosen && chosen.models.length > 0 ? (
-          <Choose
-            label={t("ai.model")}
-            value={model}
-            options={chosen.models.map(m => ({ key: m.id, text: m.name }))}
-            onChange={setModel}
-          />
+        {chosen ? (
+          <span className="soft">
+            {chosen.model}
+            {chosen.effort ? `, ${t("ai.effort")}: ${chosen.effort}` : ""}
+          </span>
         ) : null}
-        {chosen && chosen.efforts.length > 0 ? (
-          <Choose
-            label={t("ai.effort")}
-            value={effort}
-            options={[{ key: "", text: t("ai.effortUsual") }, ...chosen.efforts.map(e => ({ key: e, text: e }))]}
-            onChange={setEffort}
-          />
-        ) : null}
+        <Button look="quiet" small onPress={() => openDialog("settings", "ai")}>
+          {t("ai.change")}
+        </Button>
       </div>
-      {chosen && !chosen.ready ? <p className="attention">{said(chosen.state)}</p> : null}
       <label className="conclude-own">
         <span className="small">{t("ai.message")}</span>
         <textarea rows={2} value={message} onChange={e => setMessage(e.target.value)} />
@@ -136,13 +114,13 @@ function StartForm() {
       </label>
       <label className="ai-limit">
         {t("ai.limit")}
-        <input value={limit} onChange={e => setLimit(e.target.value)} inputMode="decimal" />
-        {t(billed ? "ai.limitUsd" : "ai.limitTokens")}
+        <input value={amount} onChange={e => setLimit(e.target.value)} inputMode="decimal" />
+        {t(priced ? "ai.limitUsd" : "ai.limitTokens")}
       </label>
       {needs ? (
         <fieldset className="offers">
           <legend>{t("ai.sends")}</legend>
-          {needs.local ? (
+          {needs.here ? (
             <p>{t("ai.staysHere")}</p>
           ) : (
             <>
@@ -169,7 +147,7 @@ function StartForm() {
         <Button onPress={() => openDialog(null)}>{t("cancel")}</Button>
         <Button
           look="primary"
-          isDisabled={busy || !chosen?.ready || !needs || !(needs.agreed || needs.local || agrees)}
+          isDisabled={busy || !chosen || !needs || !(needs.agreed || needs.here || agrees)}
           onPress={() => void start()}
         >
           {t("ai.start")}

@@ -15,20 +15,21 @@ export function RecordPanel() {
   const t = useT();
   const steps = useProject(s => s.steps);
   const words = useAi(s => s.said);
-  const end = useRef<HTMLLIElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow what is new
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    // Only this list, not the column it may be part of.
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [steps.length, words.length]);
   const shown = steps.slice(-300);
   const first = shown[0]?.step ?? 0;
   const between = (after: number) => words.filter(w => w.after === after || (after === first && w.after < first));
   return (
-    <Section title={t("record.title")} grow={2}>
+    <Section title={t("record.title")} grow={2} help="record">
       {steps.length === 0 ? (
         <p className="empty soft">{t("record.none")}</p>
       ) : (
-        <ol className="scroll record">
+        <ol className="scroll record" ref={list}>
           {shown.map(step => (
             <Fragment key={step.step}>
               <StepRow step={step} />
@@ -40,7 +41,6 @@ export function RecordPanel() {
               ))}
             </Fragment>
           ))}
-          <li ref={end} aria-hidden="true" />
         </ol>
       )}
       <SayLine />

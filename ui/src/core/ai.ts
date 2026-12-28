@@ -2,6 +2,8 @@
 import { create } from "zustand";
 import type { AiRun } from "../generated/AiRun";
 import type { RunEvent } from "../generated/RunEvent";
+import type { Said as Line } from "../generated/Said";
+import type { Usage } from "../generated/Usage";
 import { onEvent, request } from "./client";
 import { attempt } from "./notice";
 import { useAll, useProject } from "./project";
@@ -26,17 +28,12 @@ interface AiState {
   plan: number | null;
   /** Why it is waiting for the service. */
   retrying: boolean;
+  /** More recent than the one in the project, which is written when the state changes. */
+  usage: Usage | null;
 }
 
-const nothing: AiState = { said: [], tool: null, thought: "", plan: null, retrying: false };
+const nothing: AiState = { said: [], tool: null, thought: "", plan: null, retrying: false, usage: null };
 export const useAi = create<AiState>(() => nothing);
-
-/** A line of the transcript as the core gives it. */
-interface Told {
-  by: Said["by"];
-  text: string;
-  after_step: number;
-}
 
 const lastStep = () => useProject.getState().steps.at(-1)?.step ?? 0;
 
@@ -54,7 +51,10 @@ function hear(run: string, news: RunEvent): void {
       useAi.setState(s => {
         const known = s.said.findIndex(x => x.key === key && x.open);
         if (known < 0) {
-          return { retrying: false, said: [...s.said, { key, by: "ai", text: news.more, after: lastStep(), open: true }] };
+          return {
+            retrying: false,
+            said: [...s.said, { key, by: "ai", text: news.more, after: lastStep(), open: true }],
+          };
         }
         const said = [...s.said];
         said[known] = { ...(said[known] as Said), text: (said[known] as Said).text + news.more };
@@ -80,6 +80,9 @@ function hear(run: string, news: RunEvent): void {
       useAi.setState({ tool: null });
       break;
     case "delivered":
+      break;
+    case "usage":
+      useAi.setState({ usage: news.usage });
       break;
     case "plan":
       useAi.setState({ plan: news.plan.used });
@@ -108,6 +111,15 @@ onEvent(event => {
   }
 });
 
+/** What a line of the transcript says to people; most lines are about tools and usage. */
+function spokenIn(line: Line): Pick<Said, "by" | "text"> | null {
+  if (line.line === "text" && line.text.trim()) return { by: "ai", text: line.text };
+  if (line.line === "question") return { by: "ai", text: line.text };
+  if (line.line === "answer") return { by: "user", text: line.text };
+  if (line.line === "said" && line.by === "user") return { by: "user", text: line.text };
+  return null;
+}
+
 /** Words of earlier runs, after a project was opened. */
 async function recall(): Promise<void> {
   // The entities arrive with the snapshot; a project without runs has nothing to recall.
@@ -118,10 +130,13 @@ async function recall(): Promise<void> {
     const said: Said[] = [];
     for (const entity of s.entities.values()) {
       if (entity.type !== "ai_run") continue;
-      const lines = await request<Told[]>("ai.transcript", { run: entity.id }).catch(() => []);
+      const lines = await request<Line[]>("ai.transcript", { run: entity.id }).catch(() => []);
       for (const line of lines) {
-        counter += 1;
-        said.push({ key: `${entity.id} told ${counter}`, by: line.by, text: line.text, after: line.after_step });
+        const words = spokenIn(line);
+        if (!words) continue;
+        // The last step taken before this was said.
+        const after = s.steps.findLast(x => x.at <= line.at)?.step ?? 0;
+        said.push({ key: `${entity.id} line ${line.n}`, after, ...words });
       }
     }
     if (said.length > 0) useAi.setState(now => ({ said: [...said, ...now.said] }));

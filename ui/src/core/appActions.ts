@@ -2,7 +2,10 @@
 
 import { columnsNow, toggleSide } from "../around/layout";
 import type { LinkStatus } from "../generated/LinkStatus";
+import { openHelp } from "../help/state";
 import { said, tr } from "../i18n";
+import { joinName, joinPicked, pickedPair } from "../panels/Bonds";
+import { beginTour, resumeTour } from "../tour/state";
 import { type Action, provideActions } from "./actionList";
 import { openExample, openProject, openSpectra, save, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
@@ -43,7 +46,7 @@ const file: Action[] = [
     id: "example.open",
     group: "file",
     name: () => tr("action.example"),
-    also: ["demo", "sample data", "Beispieldaten", "tutorial"],
+    also: ["demo", "sample data", "Beispieldaten"],
     act: openExample,
   },
   {
@@ -128,8 +131,9 @@ const view = (id: View, digit: number, also: string[] = []): Action => ({
 const views: Action[] = [
   view("spectra", 1),
   view("links", 2, ["cross table", "Kreuztabelle", "HMBC", "COSY", "correlation table"]),
-  view("compare", 3, ["candidates", "Kandidaten", "deviation"]),
-  view("report", 4, ["supporting information", "export", "PDF"]),
+  view("doubts", 3, ["objections", "what if", "Einwände", "contradiction", "Widerspruch"]),
+  view("compare", 4, ["candidates", "Kandidaten", "deviation"]),
+  view("report", 5, ["supporting information", "export", "PDF"]),
   {
     id: "column.left",
     group: "view",
@@ -203,6 +207,14 @@ const setLink = (status: LinkStatus, keys: string, also: string[]): Action => ({
 
 const work: Action[] = [
   {
+    id: "ai.start",
+    group: "case",
+    name: () => tr("ai.open"),
+    also: ["AI", "KI", "assistant", "autonomous", "automatic elucidation"],
+    can: isOpen,
+    act: () => openDialog("ai"),
+  },
+  {
     id: "formula.enter",
     group: "case",
     name: () => tr("action.formula"),
@@ -217,6 +229,14 @@ const work: Action[] = [
     also: ["DEPT", "HSQC", "multiplicity", "hybridisation", "MULT"],
     can: () => isOpen() && atoms().length === 0,
     act: () => attempt(run("atoms.propose", {})),
+  },
+  {
+    id: "bond.join",
+    group: "case",
+    name: joinName,
+    also: ["bond", "Bindung", "connect", "BOND", "verbinden"],
+    can: () => pickedPair() !== null,
+    act: joinPicked,
   },
   setLink("used", "U", ["accept", "benutzen"]),
   setLink("held", "H", ["doubt", "Zweifel", "ignore", "zurückstellen"]),
@@ -237,9 +257,48 @@ const work: Action[] = [
     can: () => atoms().length > 0 && !usePreferences.getState().live.on,
     act: () => attempt(request("live.once")),
   },
+  {
+    id: "conclude",
+    group: "case",
+    name: () => tr("conclude.open"),
+    also: ["result", "Ergebnis", "claim", "Fazit", "conclusion"],
+    can: () => useProject.getState().live?.state.is === "done",
+    act: () => openDialog("conclude"),
+  },
 ];
 
 const help: Action[] = [
+  {
+    id: "help",
+    group: "help",
+    name: () => tr("help.here"),
+    keys: "F1 ?",
+    also: ["manual", "Handbuch", "documentation", "Anleitung"],
+    can: () => useStage.getState().dialog === null || useStage.getState().dialog === "search",
+    act: () => openHelp(),
+  },
+  {
+    id: "help.glossary",
+    group: "help",
+    name: () => tr("help.glossary"),
+    also: ["terms", "Begriffe", "definition"],
+    act: () => openHelp("glossary"),
+  },
+  {
+    id: "tour.start",
+    group: "help",
+    name: () => tr("tour.start"),
+    also: ["tutorial", "introduction", "Einführung", "learn", "first steps", "erste Schritte"],
+    act: beginTour,
+  },
+  {
+    id: "tour.resume",
+    group: "help",
+    name: () => tr("tour.resume"),
+    also: ["tutorial"],
+    can: () => usePreferences.getState().tour.step !== null,
+    act: resumeTour,
+  },
   {
     id: "actions.search",
     group: "help",

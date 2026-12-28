@@ -3,9 +3,9 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { decide, goOn, handBack, isLive, pause, resume, say, stop, takeOver, useAi, useRun } from "../core/ai";
 import type { AiRun } from "../generated/AiRun";
 import { type Key, said, tr, useT } from "../i18n";
+import { texts } from "../i18n/texts";
 import { Button } from "../parts";
 import { Icon } from "../parts/icons";
-import { texts } from "../i18n/texts";
 import "./ai.css";
 
 function doing(tool: string): string {
@@ -27,7 +27,9 @@ function explained(run: AiRun): string | null {
       return tr("ai.other_modelText", { asked: state.asked, got: state.got });
     case "quota_used_up":
       return state.resets_at
-        ? tr("ai.quotaResets", { time: new Date(state.resets_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })
+        ? tr("ai.quotaResets", {
+            time: new Date(state.resets_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          })
         : null;
     case "refused":
       return state.explanation;
@@ -41,7 +43,12 @@ function explained(run: AiRun): string | null {
 
 /** The last whole sentence of what it said: enough to know what is going on. */
 function lastWords(text: string): string {
-  const line = text.replace(/[*_`#>]+/g, "").trim().split(/\n+/).at(-1) ?? "";
+  const line =
+    text
+      .replace(/[*_`#>]+/g, "")
+      .trim()
+      .split(/\n+/)
+      .at(-1) ?? "";
   const sentences = line.match(/[^.!?]+[.!?]+(?=\s|$)/g);
   return (sentences?.slice(-2).join("") ?? line).trim();
 }
@@ -112,7 +119,8 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
 
 function Cost({ run }: { run: AiRun }) {
   const t = useT();
-  const { usage } = run;
+  const latest = useAi(a => a.usage);
+  const usage = latest ?? run.usage;
   const usd = usage.cost_usd?.toFixed(2);
   const tokens = usage.input_tokens + usage.output_tokens + usage.cache_read_tokens + usage.cache_write_tokens;
   if (tokens === 0) return null;
@@ -124,7 +132,10 @@ function Cost({ run }: { run: AiRun }) {
     );
   }
   return (
-    <span className="ai-cost small soft" title={usage.basis === "list_price" && usd ? t("ai.costPlan", { usd }) : t("ai.tokensHint")}>
+    <span
+      className="ai-cost small soft"
+      title={usage.basis === "list_price" && usd ? t("ai.costPlan", { usd }) : t("ai.tokensHint")}
+    >
       {t("ai.tokens", { n: Math.max(1, Math.round(tokens / 1000)) })}
     </span>
   );
@@ -203,7 +214,12 @@ export function SayLine() {
         });
       }}
     >
-      <input value={words} onChange={e => setWords(e.target.value)} aria-label={t("ai.sayTo")} placeholder={t("ai.sayTo")} />
+      <input
+        value={words}
+        onChange={e => setWords(e.target.value)}
+        aria-label={t("ai.sayTo")}
+        placeholder={t("ai.sayTo")}
+      />
       <Button small type="submit" isDisabled={!words.trim()}>
         {t("ai.send")}
       </Button>

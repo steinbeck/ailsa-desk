@@ -60,6 +60,64 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
     }
 }
 
+/// How the vendor's software processed one dimension of a spectrum, under the names it uses itself. The numbers are passed
+/// on as they are in the file; nothing is there that the file does not state.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Processing {
+    /// Points after the transform.
+    pub si: Option<usize>,
+    /// Points of the signal that were used, if not all.
+    pub tdeff: Option<usize>,
+    /// Kind of window: 0 none, 1 exponential, 2 Gaussian, 3 sine, 4 squared sine, 5 trapezoid, 6 user-defined, 7 sinc,
+    /// 8 squared sinc, 9 and 10 TRAF.
+    pub wdw: Option<i64>,
+    /// Line broadening in Hz, negative for a Gaussian window. UXNMR data of 1994 with a Gaussian window and a positive value
+    /// turned out to be weighted exponentially only.
+    pub lb: Option<f64>,
+    pub gb: Option<f64>,
+    pub ssb: Option<f64>,
+    /// Phase in degrees, constant and across the width, counted from the highest shift.
+    pub phc0: Option<f64>,
+    pub phc1: Option<f64>,
+    /// Factor for the first point.
+    pub fcor: Option<f64>,
+    /// 0 no phase correction, 1 with `phc0` and `phc1`, 2 magnitude, 3 power.
+    pub ph_mod: Option<i64>,
+    /// How the indirect dimension was transformed: 0 magnitude data, 1 sequential, 2 TPPI, 3 States, 4 States-TPPI,
+    /// 5 echo/antiecho.
+    pub mc2: Option<i64>,
+    /// Linear prediction, 0 for none.
+    pub me_mod: Option<i64>,
+}
+
+/// The vendor's processing of each dimension, indirect dimension first like the axes. For raw data that of `pdata/1`. Empty
+/// if there are no processing parameters.
+pub fn processing(source: &dyn Source, find: &Find) -> Vec<Processing> {
+    let part = if matches!(file_name(&find.part), "fid" | "ser") { "pdata/1" } else { &find.part };
+    let folder = join(&find.path, part);
+    let names: &[[&str; 2]] =
+        if find.dimensions > 1 { &[["proc2s", "proc2"], ["procs", "proc"]] } else { &[["procs", "proc"]] };
+    let all: Vec<Params> = names.iter().map(|names| parameters(source, &folder, *names).0).collect();
+    if all.iter().any(Params::is_empty) {
+        return Vec::new();
+    }
+    let of = |p: &Params| Processing {
+        si: p.size("SI"),
+        tdeff: p.size("TDeff"),
+        wdw: p.integer("WDW"),
+        lb: p.number("LB"),
+        gb: p.number("GB"),
+        ssb: p.number("SSB"),
+        phc0: p.number("PHC0"),
+        phc1: p.number("PHC1"),
+        fcor: p.number("FCOR"),
+        ph_mod: p.integer("PH_mod"),
+        mc2: p.integer("MC2"),
+        me_mod: p.integer("ME_mod"),
+    };
+    all.iter().map(of).collect()
+}
+
 /// Folders that hold a measurement, or a processed spectrum without its measurement.
 fn measurements(source: &dyn Source) -> BTreeSet<String> {
     let mut folders = BTreeSet::new();

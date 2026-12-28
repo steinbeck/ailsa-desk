@@ -10,7 +10,7 @@
   --panel: light-dark(#eef3f4, #13232b);
   --panel-raised: light-dark(#ffffff, #1a2d36);
   --rule: light-dark(#cbd7db, #2b414c);
-  --rule-strong: light-dark(#7d9099, #6b8593);
+  --rule-strong: light-dark(#74878f, #7490a0);
 
   --ink: light-dark(#14242c, #dbe6ea);
   --ink-soft: light-dark(#47606c, #a3b8c1);
@@ -207,8 +207,10 @@ ol {
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
 }
-.bar {
+.head {
   grid-column: 1 / -1;
+}
+.bar {
   display: flex;
   align-items: center;
   gap: 12px;

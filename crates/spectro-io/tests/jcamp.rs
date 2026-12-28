@@ -98,6 +98,25 @@ fn a_spectrum_without_reference_says_so() {
 }
 
 #[test]
+fn programs_count_the_lines_in_their_own_ways() {
+    let nmr = |head: &str, table: &str| {
+        read(&format!(
+            "##TITLE= x\n##JCAMP-DX= 5.00\n##DATA TYPE= NMR SPECTRUM\n##.OBSERVE FREQUENCY= 400\n##.OBSERVE NUCLEUS= ^1H\n##XUNITS= HZ\n##XFACTOR= 100\n##NPOINTS= 81\n{head}\n##XYDATA= (X++(Y..Y))\n{table}\n##END=\n"
+        ))
+    };
+    let table = "80@V0\n40@V1";
+    // Delta: frequencies in the header, lines counted from the right edge.
+    let delta = nmr("##ORIGIN= JEOL\n##FIRSTX= 6000\n##LASTX= -2000\n##DELTAX= 100", table);
+    assert!((delta.axes[0].first - 15.0).abs() < 1e-9 && (delta.axes[0].value(80.0) + 5.0).abs() < 1e-9);
+    assert_eq!(delta.remarks, Vec::<String>::new());
+    // A small export of TopSpin 3.7: first and last exchanged, and `$OFFSET` is the shift of the last point.
+    let head = "##FIRSTX= 0\n##LASTX= 8000\n##.SHIFT REFERENCE= INTERNAL, CDCl3, 1, 15.0\n##$OFFSET= -5.0\n##$BF1= 400";
+    let small = nmr(head, table);
+    assert!((small.axes[0].first - 15.0).abs() < 1e-9 && (small.axes[0].value(80.0) + 5.0).abs() < 1e-9);
+    assert!(small.remarks[0].contains("contradicts"));
+}
+
+#[test]
 fn the_observe_frequency_of_jeol_is_that_of_zero_ppm() {
     let carbon = |origin: &str| {
         let text = format!(
@@ -134,6 +153,23 @@ fn matrix_of_phase_sensitive_raw_data() {
     assert!((data.axes[0].centre_ppm.unwrap() - 100.0).abs() < 1e-6);
     assert!((data.axes[1].centre_ppm.unwrap() - 5.0).abs() < 1e-6);
     assert_eq!(data.axes[1].domain, Domain::Time);
+}
+
+#[test]
+fn a_signal_without_imaginary_part_says_how_it_was_recorded() {
+    let fid = |mode: &str| {
+        read(&format!(
+            "##TITLE= x\n##JCAMP-DX= 5.00\n##DATA TYPE= NMR FID\n##.OBSERVE FREQUENCY= 400.002\n##.OBSERVE NUCLEUS= ^1H\n##$SF= 400\n{mode}##XUNITS= SECONDS\n##FIRSTX= 0\n##LASTX= 0.0003\n##NPOINTS= 4\n##XYDATA= (X++(Y..Y))\n0 1 2 3 4\n##END=\n"
+        ))
+    };
+    let sequential = fid("##.ACQUISITION MODE= SEQUENTIAL\n");
+    assert_eq!(sequential.axes[0].encoding, Some(spectro_io::Encoding2D::Qsec));
+    assert!((sequential.axes[0].width_hz.unwrap() - 5000.0).abs() < 1e-6 && sequential.remarks.is_empty());
+    for mode in ["", "##.ACQUISITION MODE= SIMULTANEOUS\n"] {
+        let single = fid(mode);
+        assert_eq!(single.axes[0].encoding, Some(spectro_io::Encoding2D::Qf));
+        assert!(single.remarks[0].contains("only the real part"));
+    }
 }
 
 #[test]

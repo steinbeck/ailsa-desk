@@ -21,11 +21,16 @@ export function applyLanguage(chosen: Language | null): void {
 
 document.documentElement.lang = useLanguage.getState().language;
 
+/** A number with a decimal point and narrow spaces between thousands: a German full stop would look like a decimal point. */
+export function count(value: number): string {
+  return value.toLocaleString("en").replaceAll(",", "\u202f");
+}
+
 function fill(text: string, values: Record<string, string | number> | undefined): string {
   if (!values) return text;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
     const value = values[name];
-    return value === undefined ? whole : typeof value === "number" ? value.toLocaleString(language()) : value;
+    return value === undefined ? whole : typeof value === "number" ? count(value) : value;
   });
 }
 
