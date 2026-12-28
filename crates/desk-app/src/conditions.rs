@@ -133,18 +133,18 @@ pub struct InputByHand {
     /// Why it cannot be searched.
     pub problem: Option<Text>,
     /// Places outside the folder of the run that it makes LSD open.
-    pub outside: Vec<Outside>,
+    pub outside: Vec<FileElsewhere>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-pub struct Outside {
+pub struct FileElsewhere {
     pub command: String,
     pub path: String,
 }
 
-fn outside(reaches: Vec<Reach>) -> Vec<Outside> {
+fn outside(reaches: Vec<Reach>) -> Vec<FileElsewhere> {
     // Places LSD would write to are refused, not listed.
-    reaches.into_iter().filter(|r| !r.writes).map(|r| Outside { command: r.command, path: r.path }).collect()
+    reaches.into_iter().filter(|r| !r.writes).map(|r| FileElsewhere { command: r.command, path: r.path }).collect()
 }
 
 pub fn input(app: &App, state: &State, combination: usize) -> EngineInput {

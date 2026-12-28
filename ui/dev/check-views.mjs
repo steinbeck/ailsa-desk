@@ -118,6 +118,55 @@ await page.locator(".legend-entry", { hasText: "13C" }).click();
 await rest(300);
 check("the part shown stays when another one is chosen", near((await span("13C")).x[0], 60, 1e-6));
 
+// Four 13C spectra, the example opened a second time: each still has a line and a name of its own
+await page.evaluate(async () => (await import("/src/core/client.ts")).request("example.open"));
+await page.waitForSelector('.chip:text-is("13C (2)")');
+await choose(page, "13C");
+for (const name of ["DEPT-135", "13C (2)", "DEPT-135 (2)"])
+  await page.locator(`.chip:text-is("${name}")`).click({ modifiers: ["Meta"] });
+for (const [how, name] of [
+  ["On top of each other", "overlay-four"],
+  ["Stacked", "stacked-four"],
+]) {
+  await page.locator(".spectra-bar .choose-button").click();
+  await page.getByRole("option", { name: how }).click();
+  await rest(700);
+  const lines = await page
+    .locator(".legend path")
+    .evaluateAll(l => l.map(e => e.getAttribute("stroke-dasharray") || "solid"));
+  const names = await page.locator(".legend-entry").allTextContents();
+  check(
+    `four spectra, ${how.toLowerCase()}: lines and names all differ`,
+    new Set(lines).size === 4 && new Set(names).size === 4 && (await page.locator(".plot-frame").count()) === 1,
+    lines.join(" | "),
+  );
+  await page.screenshot({ path: `${out}/${name}.png` });
+}
+// The same measurement twice: its line at 17.83 ppm has to be equally high in both slots, or heights cannot be compared
+const uppermost = (await project(page, "spectrum")).list.find(s => s.label === "DEPT-135 (2)");
+await lookAt(page, uppermost.id, [60, 10]);
+const [across] = await pixelOf(page, uppermost.id, 17.83);
+const heights = await page.evaluate(across => {
+  const canvas = document.querySelector(".plot-1d canvas");
+  const box = canvas.getBoundingClientRect();
+  const [sx, sy] = [canvas.width / box.width, canvas.height / box.height];
+  const x = Math.round((across - box.left) * sx);
+  const names = [...document.querySelectorAll(".slot-name")];
+  const starts = [0, ...names.map(n => n.transform.baseVal.consolidate().matrix.f), box.height];
+  const { data, width } = canvas.getContext("2d").getImageData(x - 3, 0, 7, canvas.height);
+  return starts.slice(0, -1).map((from, i) => {
+    const rows = [];
+    for (let y = Math.ceil(from * sy) + 1; y < starts[i + 1] * sy - 1; y++)
+      for (let c = 0; c < width; c++) if (data[(y * width + c) * 4 + 3] > 60) rows.push(y);
+    return (Math.max(...rows) - Math.min(...rows)) / sy;
+  });
+}, across);
+check(
+  "stacked, the same line is equally high in every slot",
+  near(heights[0], heights[2], 2),
+  heights.map(h => h.toFixed(0)).join(", "),
+);
+
 // Two maps on top of each other: HSQC over HMBC
 await choose(page, "HMBC");
 await add("HSQC");

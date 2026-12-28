@@ -33,7 +33,8 @@ interface ProjectState {
   opened: number;
   /** Where the user's file is and whether it holds everything done so far. */
   saved: Saved | null;
-  damage: string | null;
+  /** What could be saved of a damaged file, until the project has a name of its own. */
+  damage: Text | null;
   entities: ReadonlyMap<string, Entity>;
   steps: readonly Step[];
   undo: Text | null;
@@ -121,7 +122,7 @@ onEvent(event => {
       });
       break;
     case "saved":
-      useProject.setState({ saved: event.saved });
+      useProject.setState(s => ({ saved: event.saved, damage: event.saved.name ? null : s.damage }));
       break;
     case "chem_ready":
       useProject.setState({ chemReady: event.ready });

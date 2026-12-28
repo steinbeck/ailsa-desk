@@ -295,6 +295,9 @@ pub fn set(app: &Arc<App>, patch: &Value) -> Result<Settings, Refusal> {
     if before.live != now.live {
         app.live.settle(app, &now.live);
     }
+    if now.ai.visitors && !before.ai.visitors {
+        app.ai_open_door()?;
+    }
     Ok(now)
 }
 

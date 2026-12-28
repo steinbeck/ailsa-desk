@@ -311,6 +311,17 @@ const work: Action[] = [
     act: () => attempt(request("live.once")),
   },
   {
+    id: "idea.test",
+    group: "case",
+    name: () => tr("idea.action"),
+    also: ["SMILES", "InChI", "hypothesis", "Hypothese", "check structure", "Struktur prüfen", "propose"],
+    can: () => atoms().length > 0,
+    act: () => {
+      goTo("compare");
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".idea-field")?.focus());
+    },
+  },
+  {
     id: "conclude",
     group: "case",
     name: () => tr("conclude.open"),
