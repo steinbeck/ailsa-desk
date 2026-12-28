@@ -13,8 +13,9 @@ signals?* It stands beside elucidation and is kept apart from it.
 ## Apart from elucidation
 
 - The search is **no command** (`desk_core::command::Command`) and no query, so it is in no tool list. `lookup::search` takes the
-  actor and refuses everybody but a person. `lookup::asked_by_ai(app, actor, tool)` is for the tool host: called with the name of a
-  tool that does not exist, it recognises attempts to look something up, records them and returns the refusal.
+  actor and refuses everybody but a person. When an AI run or a program from outside calls a tool that does not exist, the tool host
+  tells the app (`Tools::unknown`); `lookup::asked_by_ai` recognises attempts to look something up by the name, records them and
+  answers with the refusal.
 - Only `desk-app` depends on `crates/lookup`; a test watches over it. Engines, model and `desk-ai` cannot call it.
 - With a project open, each search leaves an entity `Lookup`: who, how many signals, formula, tolerance, database, and the
   conclusion that stood at that moment. `Lookup::came_before(conclusion)` tells a report whether whoever drew the conclusion could

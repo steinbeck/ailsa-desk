@@ -10,7 +10,8 @@ import {
   TooltipTrigger,
 } from "react-aria-components";
 import { actionForKey, keyHint } from "../core/actionList";
-import { Refused } from "../core/client";
+import { Refused, run } from "../core/client";
+import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, said, useT } from "../i18n";
@@ -40,6 +41,7 @@ import {
   useViews,
 } from "../spectrum/views";
 import { Workbench } from "../workbench/Workbench";
+import { NotRead } from "./NotRead";
 
 /** What the panel opens with. */
 const PANEL_OF: Record<Tool, Panel> = {
@@ -103,6 +105,9 @@ export function Spectra() {
               </button>
             </li>
           ))}
+          <li>
+            <NotRead />
+          </li>
         </ul>
         {canShare(visible) ? (
           <Choose
@@ -169,6 +174,9 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
   const phasing = useBench(s => s.id === spectrum.id && s.recipe?.dims[s.dimension]?.magnitude === false);
   const data = preview ?? used;
   const level = useViews(s => s.level[spectrum.id]);
+  // Single spectra of a mass spectrometry run have a list of their own.
+  const processed = spectrum.versions.filter(v => !v.raw && !/^spectrum \d+$/.test(v.part));
+  const unread = spectrum.non_uniform && spectrum.versions[spectrum.shown]?.raw === true;
   const two = data?.matrix != null;
   const now = level ?? (data && two ? usualLevel(data) : 1);
   return (
@@ -182,6 +190,15 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
       <header className="plot-head">
         {group.length > 1 ? <Legend spectra={group} active={spectrum.id} areas={two} /> : <h3>{spectrum.label}</h3>}
         {preview ? <span className="small preview-note">{t("process.preview")}</span> : null}
+        {processed.length > 1 ? (
+          <Choose
+            label={t("versions.title")}
+            hideLabel
+            value={spectrum.versions[spectrum.shown]?.part ?? ""}
+            options={processed.map(v => ({ key: v.part, text: v.recipe ? t("versions.own") : v.part }))}
+            onChange={part => void attempt(run("spectrum.show_version", { spectrum: spectrum.id, part }))}
+          />
+        ) : null}
         {spectrum.edited ? <span className="small soft">{t("spectra.edited")}</span> : null}
         <span className="plot-level">
           {two ? <span className="small soft">{t("spectra.level", { n: Math.round(now) })}</span> : null}
@@ -209,7 +226,9 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
           </Button>
         </span>
       </header>
-      {data ? (
+      {unread ? (
+        <p className="empty">{t("process.gapsOnly")}</p>
+      ) : data ? (
         two ? (
           <>
             <Plot2D
