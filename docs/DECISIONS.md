@@ -75,6 +75,13 @@ with Surge and RDKit and without any code of ours; 90,000 more of the kind agree
 equivalent atoms" was told to LSD as "on each of them" where the symmetry moves the other end of the correlation, too. *Rejected:* giving the atom the symbol of another element (few to choose from, and
 fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
 
+**D-48 One guard ends what a killed core leaves running.** The core starts its own program a second time as `guard` and tells it over a
+pipe which programs it starts: engines, the chemistry service, Claude Code. When the pipe closes, whatever the reason, the guard ends
+what is left, and itself. The next start of the core puts away the folders of killed searches. *Why:* LSD went on for hours at full
+load and filled the disk with 17 MB per second. *Evidence:* `crates/desk-app/tests/orphans.rs` kills the real program during a search, on all
+three systems. *Rejected:* `PR_SET_PDEATHSIG` on Linux and a job object on Windows, because macOS has neither and three ways would have
+to be tested; a guard for each program, because it doubles the time of a run that needs ten milliseconds.
+
 ## Interface
 
 **D-07 A fixed frame with a changing middle.** Atoms on the left, what remains on the right, spectra, cross table,
