@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stderr)]
 
 use desk_app::app::{App, Event, Places};
-use desk_app::search::{CANDIDATES, LiveState, StoredCandidates};
+use desk_app::search::{CANDIDATES, Live, LiveState, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::model::{Actor, EngineRun, Hybrid, Id, LinkKind, LinkStatus, RunState, SearchOutcome};
 use std::path::PathBuf;
@@ -176,4 +176,46 @@ fn contradicting_counts_are_named_as_such() {
     let said = checks.to_string();
     assert!(said.contains("contradict each other before anything is searched"), "{said}");
     assert!(!said.contains("did not run properly") && !said.contains("raise the limit"), "{said}");
+}
+
+/// A carbon whose signal nobody found must not turn the search into one for another compound.
+#[test]
+fn atoms_that_are_not_those_of_the_formula_are_not_searched() {
+    let Some(lsd) = lsd() else { return };
+    let s = session(lsd);
+    s.app.new_project().unwrap();
+    // Propan-1-ol without the carbon that carries the oxygen.
+    s.run(Command::SampleSet { formula: Some("C3H8O".into()), charge: None, solvent: None, exact_mass: None });
+    let unlike = || {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            assert!(Instant::now() < end, "still searched: {:?}", s.app.live.state());
+            if let Some(Live { state: LiveState::Unlike { text }, .. }) = s.app.live.state() {
+                return text;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    s.atom("C", Some(10.0), 3, Hybrid::Sp3);
+    s.atom("C", Some(25.0), 2, Hybrid::Sp3);
+    s.atom("O", None, 1, Hybrid::Sp3);
+    std::thread::sleep(Duration::from_millis(400));
+    let text = unlike();
+    assert!(text.en.starts_with("The atoms have 1 C fewer than the formula"), "{}", text.en);
+    assert!(s.app.live.now().is_none(), "a result of another formula");
+    let refused = s.app.run(&Actor::Human, Command::SearchStart { long_range: None }, None).unwrap_err();
+    assert_eq!((refused.code.as_str(), &refused.text), ("first", &text));
+    // One too many of another element is named beside it.
+    let sulfur = s.atom("S", None, 0, Hybrid::Sp3);
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(unlike().en.starts_with("The atoms have 1 S more and 1 C fewer than"), "{}", unlike().en);
+    s.run(Command::AtomsRemove { atoms: vec![sulfur] });
+    // With the carbon nobody saw, without a shift, it is searched: propan-1-ol alone fits.
+    while s.events.try_recv().is_ok() {}
+    s.atom("C", None, 2, Hybrid::Sp3);
+    assert_eq!(s.settled(), (SearchOutcome::Solutions, 1));
+    // Another formula for the same atoms is another question.
+    s.run(Command::SampleSet { formula: Some("C4H8O".into()), charge: None, solvent: None, exact_mass: None });
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(unlike().en.contains("1 C fewer"));
 }
