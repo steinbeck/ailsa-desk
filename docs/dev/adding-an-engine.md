@@ -48,7 +48,8 @@ pub trait Engine: Sync {
 | `unavailable` | A reason if it cannot run here, usually because the program is missing. The search then ends as `not_run`. |
 | `input` | What the engine will be given, as lines for people to read: an input file, a command line. Each line names the statement it came from. `weakened` lists the ids of statements passed on in a weaker form or not at all. An error means the engine cannot work on this problem (no formula, charged atoms); the search ends as `refused` with this text. |
 | `run` | Runs once and hands each structure to `take`. |
-| `split` | If the engine gets a weaker statement than the problem makes, the problems with an exact statement that make up the whole: a proton on atom 9 *or* 10 becomes one with 9 and one with 10. The search runs them if the run with the weaker statement does not finish. Every solution has to be a solution of one of them, and theirs have to be solutions of the problem. |
+| `split` | If the engine gets a weaker statement than the problem makes, the problems with stronger statements that make up the whole: a proton on atom 9 *or* 10 becomes one with 9 and one with 10. A part may still contain a weaker statement and is then split again. The search gives the whole two seconds; if that is not enough, it runs the parts side by side and shares the time out among them until all are done. Every solution has to be a solution of one of them, and theirs have to be solutions of the problem. |
+| `blamed` | Optional. The entries an explanation of a contradiction is about, as a guess. The search tells the engine these alone; only if they still contradict each other, and none of them can be left out, does the person read their names. |
 
 ### Atoms, hydrogens, open alternatives
 

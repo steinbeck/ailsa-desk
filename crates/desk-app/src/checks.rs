@@ -204,6 +204,18 @@ fn basis(view: &View<'_>, list: &mut Vec<Check>) {
     ));
 }
 
+/// Names and ids of the entries that exclude each other by themselves; `None` if none are known or one is gone by now.
+fn clash(view: &View<'_>) -> Option<(Vec<Text>, Vec<Id>)> {
+    let known = view.posed.problem.statements();
+    let named = view.result.stored.clash.iter().map(|name| {
+        let statement = known.iter().find(|s| s.to_string() == *name)?;
+        Some(crate::insight::culprit(view.state, &view.posed, statement))
+    });
+    let named = named.collect::<Option<Vec<_>>>().filter(|list| !list.is_empty())?;
+    let refs = named.iter().filter_map(|c| c.id.clone()).collect();
+    Some((named.into_iter().map(|c| c.text).collect(), refs))
+}
+
 fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
     let n = view.result.stored.candidates.len();
     if view.result.outcome == SearchOutcome::Refused {
@@ -255,6 +267,29 @@ fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
             ),
             None,
             vec![],
+        ));
+    } else if let Some((names, refs)) = clash(view).filter(|_| n == 0) {
+        let side = |of: fn(&Text) -> &String| names.iter().map(|n| of(n).clone()).collect::<Vec<_>>();
+        let (en, de) = (listed(&side(|t| &t.en), "and", "more"), listed(&side(|t| &t.de), "und", "weitere"));
+        list.push(check(
+            CheckKind::NothingFits,
+            Weight::Objection,
+            if names.len() == 1 {
+                text!(
+                    "No structure satisfies all entries. {en} is impossible with these atoms, whatever the other entries say.",
+                    "Keine Struktur erfüllt alle Einträge. {de} ist mit diesen Atomen unmöglich, was immer die anderen Einträge sagen."
+                )
+            } else {
+                text!(
+                    "No structure satisfies all entries. These exclude each other, whatever the others say: {en}.",
+                    "Keine Struktur erfüllt alle Einträge. Diese schließen einander aus, was immer die anderen sagen: {de}."
+                )
+            },
+            Some(text!(
+                "One of them is wrong or too strict. Change it or take it back.",
+                "Einer davon ist falsch oder zu streng. Ändere ihn, oder nimm ihn zurück."
+            )),
+            refs,
         ));
     } else if n == 0 {
         list.push(check(
