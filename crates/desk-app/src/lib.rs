@@ -4,6 +4,7 @@ pub mod app;
 pub mod candidates;
 pub mod checks;
 pub mod chem;
+pub mod insight;
 pub mod measure;
 pub mod propose;
 pub mod rpc;

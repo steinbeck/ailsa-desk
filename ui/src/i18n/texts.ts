@@ -1,3 +1,5 @@
+import { doubtTexts } from "./texts.doubts";
+
 interface Entry {
   en: string;
   de: string;
@@ -7,6 +9,7 @@ interface Entry {
 const define = <K extends string>(entries: Record<K, Entry>): Record<K, Entry> => entries;
 
 export const texts = define({
+  ...doubtTexts,
   "save.as": { en: "Save as…", de: "Sichern als…" },
   "save.unnamed": {
     en: "Not named yet. Every step is kept, even if the app ends.",

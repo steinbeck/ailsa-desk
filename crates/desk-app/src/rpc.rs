@@ -3,6 +3,7 @@
 use crate::app::{App, no_project};
 use crate::candidates::{self, CandidateList};
 use crate::checks;
+use crate::insight;
 use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
@@ -235,6 +236,14 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
             give(checks::list(app, &found.state, &result))
         }
+        "what_if" => {
+            #[derive(Deserialize)]
+            struct P {
+                links: Vec<Id>,
+            }
+            give(insight::what_if(app, &*app.state()?, &take::<P>(params)?.links)?)
+        }
+        "blame" => give(insight::blame(app, &*app.state()?)?),
         "example.open" => {
             let example = app.places.example.clone().ok_or_else(|| Refusal {
                 code: "missing".into(),

@@ -116,21 +116,8 @@ impl View<'_> {
         self.atom(index).map_or_else(|| format!("#{}", index + 1), |id| self.label(id))
     }
 
-    /// `HMBC H-9 to C5 (0.93/163.11)`.
     fn link(&self, link: &Link) -> String {
-        let names = |ids: &[Id]| ids.iter().map(|id| self.label(id)).collect::<Vec<_>>().join("/");
-        let at = link
-            .peak
-            .as_ref()
-            .and_then(|p| self.state.get::<Peak>(p))
-            .and_then(|p| Some(format!(" ({:.2}/{:.2})", p.at.get(1)?, p.at.first()?)))
-            .unwrap_or_default();
-        let kind = match link.kind {
-            desk_core::model::LinkKind::OneBond => "HSQC",
-            desk_core::model::LinkKind::Hmbc => "HMBC",
-            desk_core::model::LinkKind::Cosy => "COSY",
-        };
-        format!("{kind} H-{} – {}{at}", names(&link.b), names(&link.a))
+        crate::insight::name_of_link(self.state, link)
     }
 
     fn first(&self) -> Option<&Candidate> {
@@ -235,10 +222,10 @@ fn fit(view: &View<'_>, list: &mut Vec<Check>) {
             let name = view.label(id);
             list.push(check(
                 CheckKind::OneAtomOff,
-                Weight::Caution,
+                Weight::Note,
                 text!(
-                    "{name} is off in the first candidate: measured {seen:.1}, predicted {expected:.1} ppm, although the mean is good.",
-                    "{name} liegt beim ersten Kandidaten daneben: gemessen {seen:.1}, vorhergesagt {expected:.1} ppm, obwohl das Mittel gut ist."
+                    "{name} is off in the first candidate: measured {seen:.1}, predicted {expected:.1} ppm. The mean is good, and one or two such carbons occur in right structures as well.",
+                    "{name} liegt beim ersten Kandidaten daneben: gemessen {seen:.1}, vorhergesagt {expected:.1} ppm. Das Mittel ist gut, und ein oder zwei solche Kohlenstoffe kommen auch bei richtigen Strukturen vor."
                 ),
                 Some(text!("Look at what {name} is bonded to.", "Sieh Dir an, woran {name} gebunden ist.")),
                 vec![id.clone()],
@@ -342,23 +329,31 @@ fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
             .last()
             .and_then(|r| r.best.first().cloned())
     };
-    let changed = best(&run.id).zip(view.first()).filter(|(there, here)| there.key != here.key);
-    let (weight, kind) = match changed {
-        Some(_) => (Weight::Objection, CheckKind::LongRangeChanges),
-        None => (Weight::Caution, CheckKind::LongRangeChanges),
+    let there = best(&run.id).zip(view.first());
+    let (weight, words) = match there {
+        Some((there, here)) if there.key != here.key => (
+            Weight::Objection,
+            text!(
+                "If one correlation may span {LONG_RANGE_REACH} bonds, {more} more structures fit, and another one takes the first place.",
+                "Darf eine Korrelation über {LONG_RANGE_REACH} Bindungen gehen, passen {more} weitere Strukturen, und eine andere steht an erster Stelle."
+            ),
+        ),
+        Some(_) => (
+            Weight::Note,
+            text!(
+                "If one correlation may span {LONG_RANGE_REACH} bonds, {more} more structures fit. The first place stays the same.",
+                "Darf eine Korrelation über {LONG_RANGE_REACH} Bindungen gehen, passen {more} weitere Strukturen. Der erste Platz bleibt derselbe."
+            ),
+        ),
+        None => (
+            Weight::Caution,
+            text!(
+                "If one correlation may span {LONG_RANGE_REACH} bonds, {more} more structures fit.",
+                "Darf eine Korrelation über {LONG_RANGE_REACH} Bindungen gehen, passen {more} weitere Strukturen."
+            ),
+        ),
     };
-    let words = if changed.is_some() {
-        text!(
-            "If one correlation may span {LONG_RANGE_REACH} bonds, {more} more structures fit, and another one takes the first place.",
-            "Darf eine Korrelation über {LONG_RANGE_REACH} Bindungen gehen, passen {more} weitere Strukturen, und eine andere steht an erster Stelle."
-        )
-    } else {
-        text!(
-            "If one correlation may span {LONG_RANGE_REACH} bonds, {more} more structures fit.",
-            "Darf eine Korrelation über {LONG_RANGE_REACH} Bindungen gehen, passen {more} weitere Strukturen."
-        )
-    };
-    list.push(check(kind, weight, words, None, vec![run.id]));
+    list.push(check(CheckKind::LongRangeChanges, weight, words, None, vec![run.id]));
 }
 
 fn evidence(view: &View<'_>, list: &mut Vec<Check>) {
@@ -568,7 +563,7 @@ fn tried(app: &App) -> Option<Check> {
                     desk_core::command::Command::LinksSet { links, status: Some(_), .. } => {
                         switched.extend(links.clone())
                     }
-                    desk_core::command::Command::SearchStart {} => runs += 1,
+                    desk_core::command::Command::SearchStart { .. } => runs += 1,
                     _ => {}
                 }
             }

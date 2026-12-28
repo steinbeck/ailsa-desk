@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { onDrop, saveAs } from "./core/actions";
 import { useFollowCandidates } from "./core/candidates";
+import { useFollowChecks } from "./core/checks";
 import { request } from "./core/client";
 import { attempt, dismiss, useNotice } from "./core/notice";
 import { useProject } from "./core/project";
@@ -16,6 +17,7 @@ import { Start } from "./panels/Start";
 import { Button } from "./parts";
 import { Icon } from "./parts/icons";
 import { Compare } from "./stage/Compare";
+import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
 
@@ -62,6 +64,7 @@ function Workplace() {
   const [view, setView] = useState("spectra");
   const damage = useProject(s => s.damage);
   useFollowCandidates();
+  useFollowChecks();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -81,6 +84,7 @@ function Workplace() {
           <TabList aria-label={t("stage.views")} className="view-list">
             <Tab id="spectra">{t("stage.spectra")}</Tab>
             <Tab id="links">{t("stage.links")}</Tab>
+            <Tab id="doubts">{t("stage.doubts")}</Tab>
             <Tab id="compare">{t("stage.compare")}</Tab>
             <Tab id="report">{t("stage.report")}</Tab>
           </TabList>
@@ -90,13 +94,16 @@ function Workplace() {
           <TabPanel id="links" className="view">
             <LinksTable />
           </TabPanel>
+          <TabPanel id="doubts" className="view">
+            <Doubts />
+          </TabPanel>
           <TabPanel id="compare" className="view">
             <Compare />
           </TabPanel>
         </Tabs>
       </main>
       <aside className="side">
-        <RemainsPanel />
+        <RemainsPanel goTo={setView} />
         <RecordPanel />
       </aside>
       {damage ? (

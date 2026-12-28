@@ -86,7 +86,7 @@ impl Session {
     }
 
     fn search(&self) -> EngineRun {
-        let run = self.run(Command::SearchStart {}).unwrap().remove(0);
+        let run = self.run(Command::SearchStart { long_range: None }).unwrap().remove(0);
         let end = Instant::now() + Duration::from_secs(60);
         loop {
             let entity = self.app.state().unwrap().get::<EngineRun>(&run).cloned().unwrap();

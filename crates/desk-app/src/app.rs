@@ -179,7 +179,8 @@ impl App {
         // Before anything is read from disk or started: some commands do their work before they reach the journal.
         self.with_desk(|desk| desk.admit(actor, &command, why.as_deref()))?;
         match &command {
-            Command::SearchStart {} => return search::start(self, actor, why),
+            Command::SearchStart { long_range } => return search::start(self, actor, why, *long_range),
+            Command::CandidatesRank { run } => return crate::candidates::record(self, actor, why, run),
             Command::SearchCancel { run } => return search::cancel(self, run),
             Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
             Command::PeaksPick { spectrum, min_snr, region } => {

@@ -4,8 +4,10 @@ use crate::app::{App, lock};
 use crate::chem::ChemError;
 use crate::search::StoredCandidates;
 use case_engine::graph::Structure;
-use desk_core::exec::Refusal;
-use desk_core::model::{Atom, Id};
+use desk_core::command::Command;
+use desk_core::desk::Receipt;
+use desk_core::exec::{Done, Refusal};
+use desk_core::model::{Actor, Atom, EngineRun, Id, Kind, Origin, Ranked, Ranking};
 use desk_core::state::State;
 use desk_core::text;
 use serde::{Deserialize, Serialize};
@@ -118,6 +120,64 @@ fn to_mol(s: &Structure) -> Value {
             "id": i + 1, "element": n.element, "h": n.hydrogens, "charge": n.charge,
         })).collect::<Vec<_>>(),
         "bonds": s.bonds.iter().map(|(a, b, o)| json!({ "a": a + 1, "b": b + 1, "order": o })).collect::<Vec<_>>(),
+    })
+}
+
+/// Candidates kept in the record; the complete list is made again from the run when needed.
+const RECORDED: usize = 24;
+
+/// Ranks the candidates of a run and writes the order into the project, so that conclusions can refer to it.
+pub fn record(app: &Arc<App>, actor: &Actor, why: Option<String>, run: &Id) -> Result<Receipt, Refusal> {
+    let state = app.state()?;
+    if state.get::<EngineRun>(run).is_none() {
+        return Err(Refusal::not_found(run));
+    }
+    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), crate::search::CANDIDATES)?))?;
+    let stored: StoredCandidates = bytes.and_then(|b| serde_json::from_slice(&b).ok()).ok_or_else(|| {
+        Refusal::invalid(text!("This search has no candidates.", "Diese Suche hat keine Kandidaten."))
+    })?;
+    let list = list(app, run.as_str(), &stored, &state, RECORDED)?;
+    if let Some(why_not) = &list.unranked {
+        return Err(Refusal::invalid(why_not.clone()));
+    }
+    let best: Vec<Ranked> = list
+        .items
+        .iter()
+        .filter_map(|c| {
+            Some(Ranked {
+                rank: c.rank,
+                key: c.key.clone(),
+                smiles: c.smiles.clone(),
+                mean_deviation: c.mean?,
+                largest_deviation: c.largest?,
+                largest_at: c.largest_at.clone(),
+                support: c.support?,
+                tied: c.tied,
+            })
+        })
+        .collect();
+    app.change(|desk| {
+        desk.record(actor, Command::CandidatesRank { run: run.clone() }, why, |tx| {
+            let id = tx.new_id(Kind::Ranking);
+            let said = match best.first() {
+                Some(first) => text!(
+                    "Ranked {} candidates; the first deviates by {:.1} ppm on average",
+                    "{} Kandidaten geordnet; der erste weicht im Mittel um {:.1} ppm ab";
+                    list.total, first.mean_deviation
+                ),
+                None => text!("Nothing to rank", "Nichts zu ordnen"),
+            };
+            tx.put(Ranking {
+                id: id.clone(),
+                run: run.clone(),
+                predictor: list.predictor.clone().unwrap_or_default(),
+                solvent: list.solvent.clone(),
+                best,
+                total: list.total,
+                origin: Origin::of(actor),
+            });
+            Ok(Done::with(said, vec![id]))
+        })
     })
 }
 
