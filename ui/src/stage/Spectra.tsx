@@ -17,19 +17,45 @@ import { type Key, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { useBench, usePreview } from "../spectrum/bench";
 import { useSpectrumData } from "../spectrum/data";
+import { usualLevel } from "../spectrum/level";
 import { PhaseLines } from "../spectrum/PhaseLines";
 import { Plot1D } from "../spectrum/Plot1D";
-import { Plot2D, usualLevel } from "../spectrum/Plot2D";
-import { activate, lookAtAll, openPanel, setLevel, setTool, show, type Tool, useViews } from "../spectrum/views";
+import { Plot2D } from "../spectrum/Plot2D";
+import { SignalMenu } from "../spectrum/SignalMenu";
+import {
+  activate,
+  lookAtAll,
+  openPanel,
+  type Panel,
+  setLevel,
+  setTool,
+  show,
+  type Tool,
+  useViews,
+} from "../spectrum/views";
 import { Workbench } from "../workbench/Workbench";
 
 /** Tools with the letter that chooses them while a spectrum has the focus. */
 const TOOLS = [
   { id: "zoom", key: "Esc", text: "tools.zoom", hint: "tools.zoomHint" },
   { id: "peak", key: "K", text: "tools.peak", hint: "tools.peakHint" },
+  { id: "integral", key: "I", text: "tools.integral", hint: "tools.integralHint", only: 1 },
+  { id: "multiplet", key: "J", text: "tools.multiplet", hint: "tools.multipletHint", only: 1 },
   { id: "slice", key: "S", text: "tools.slice", hint: "tools.sliceHint", only: 2 },
   { id: "reference", key: "R", text: "tools.reference", hint: "tools.referenceHint" },
+  { id: "assign", key: "A", text: "tools.assign", hint: "tools.assignHint" },
 ] as const satisfies readonly { id: Tool; key: string; text: Key; hint: Key; only?: 1 | 2 }[];
+
+/** What the panel opens with. */
+const PANEL_OF: Record<Tool, Panel> = {
+  zoom: "signals",
+  peak: "signals",
+  integral: "integrals",
+  multiplet: "integrals",
+  slice: "signals",
+  reference: "process",
+  assign: "signals",
+};
 
 export function Spectra() {
   const t = useT();
@@ -98,7 +124,7 @@ export function Spectra() {
         <ToggleButton
           className="button small"
           isSelected={panel !== null}
-          onChange={on => openPanel(on ? "process" : null)}
+          onChange={on => openPanel(on ? PANEL_OF[tool] : null)}
         >
           {t("panel.open")}
         </ToggleButton>
@@ -111,6 +137,7 @@ export function Spectra() {
         </div>
         {active ? <Workbench spectrum={active} /> : null}
       </div>
+      <SignalMenu />
     </div>
   );
 }

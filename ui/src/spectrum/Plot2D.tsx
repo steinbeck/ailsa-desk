@@ -3,12 +3,11 @@ import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
-import { hover, pick, useHoverLit, useLit } from "../core/selection";
+import { useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
-import type { Link } from "../generated/Link";
-import type { Peak } from "../generated/Peak";
 import type { Spectrum } from "../generated/Spectrum";
-import { ppm, tr } from "../i18n";
+import { ppm } from "../i18n";
+import { AssignHere } from "./AssignHere";
 import { AxisLine, axisName } from "./AxisLine";
 import { askHere } from "./ask";
 import { setTraces, useBench } from "./bench";
@@ -16,6 +15,9 @@ import { Crosshair } from "./Crosshair";
 import { type Colours, useColours } from "./colours";
 import { Contours } from "./contours";
 import { type SpectrumData, useSpectrumData } from "./data";
+import { usualLevel } from "./level";
+import { arriveSoon, chosenIn, moveSignal, openMenu, removeChosen, stayWhereItWas, useMarking } from "./marking";
+import { PeakMarks } from "./PeakMarks";
 import { nearestTop2D } from "./place";
 import { ReferenceHere } from "./ReferenceHere";
 import { SliceTrace } from "./SliceTrace";
@@ -26,12 +28,6 @@ import { useSize } from "./useSize";
 import { keepSlice, look, lookAtAll, lookBack, moveCursor, movePlace, setLevel, useViews } from "./views";
 
 const FACTOR = 1.35;
-
-/** Where the contours start if nobody has chosen: low enough for weak correlations, above the noise. */
-export function usualLevel(data: SpectrumData): number {
-  const most = Math.max(data.high, -data.low) / (data.noise || 1);
-  return Math.min(60, Math.max(7, most * 0.018));
-}
 
 /** Largest value of every column (or row), for an edge without a 1D spectrum of its own. */
 function projection(data: SpectrumData, onto: "x" | "y"): Float32Array {
@@ -171,19 +167,47 @@ export function Plot2D({
       moveCursor({});
       movePlace(null);
     },
-    back: () => lookBack(id),
+    back: () => {
+      if (tool === "zoom") lookBack(id);
+    },
   };
   const pointer = usePointer(area, handlers, setBox);
 
+  const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const step = e.shiftKey ? 0.4 : 0.12;
     const [w, h] = [x[1] - x[0], y[1] - y[0]];
+    // In the signal tool the arrows push the chosen signal; everywhere else they move the view.
+    const push = (right: number, down: number) => {
+      const chosen = tool === "peak" ? chosenIn(id).peaks : [];
+      const pushed = chosen.length === 1 ? peaks.find(p => p.id === chosen[0]) : undefined;
+      if (!pushed) return false;
+      const now = useMarking.getState().moving;
+      const [a = 0, b = 0] = now?.id === pushed.id ? now.at : pushed.at;
+      const by = e.shiftKey ? 10 : 1;
+      moveSignal(pushed.id, [a + (h / height) * down * by, b + (w / width) * right * by]);
+      arriveSoon();
+      return true;
+    };
+    if (e.key === "Escape" && stayWhereItWas()) {
+      e.stopPropagation();
+      return;
+    }
     const actions: Record<string, () => void> = {
-      ArrowLeft: () => set([x[0] - w * step, x[1] - w * step], y, false),
-      ArrowRight: () => set([x[0] + w * step, x[1] + w * step], y, false),
-      ArrowUp: () => set(x, [y[0] - h * step, y[1] - h * step], false),
-      ArrowDown: () => set(x, [y[0] + h * step, y[1] + h * step], false),
+      ArrowLeft: () => push(-1, 0) || set([x[0] - w * step, x[1] - w * step], y, false),
+      ArrowRight: () => push(1, 0) || set([x[0] + w * step, x[1] + w * step], y, false),
+      ArrowUp: () => push(0, -1) || set(x, [y[0] - h * step, y[1] - h * step], false),
+      ArrowDown: () => push(0, 1) || set(x, [y[0] + h * step, y[1] + h * step], false),
+      Delete: () => void removeChosen(id),
+      Backspace: () => void removeChosen(id),
+      ContextMenu: () => {
+        const { peaks: ids } = chosenIn(id);
+        const box = area.current?.getBoundingClientRect();
+        const first = peaks.find(p => p.id === ids[0]);
+        if (box && first)
+          openMenu(ids, box.left + toPixel(x, width, first.at[1] ?? 0), box.top + toPixel(y, height, first.at[0] ?? 0));
+      },
       "+": () => setLevel(id, level / 1.25),
       "=": () => setLevel(id, level / 1.25),
       "-": () => setLevel(id, level * 1.25),
@@ -254,7 +278,22 @@ export function Plot2D({
             </g>
           ) : null}
           <BenchLines id={id} x={x} y={y} width={width} height={height} />
-          <PeakMarks spectrum={spectrum} x={x} y={y} width={width} height={height} />
+          <PeakMarks
+            data={data}
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            movable={tool === "peak"}
+            onPick={
+              tool === "assign"
+                ? (peak, px, py) =>
+                    askHere({ kind: "assign", spectrum: id, signal: peak.id, at: peak.at, x: px, y: py })
+                : tool === "reference"
+                  ? (peak, px, py) => askHere({ kind: "reference", spectrum: id, at: peak.at, x: px, y: py })
+                  : null
+            }
+          />
           <Crosshair
             x={{ nucleus: xAxis.nucleus, span: x, length: width }}
             y={{ nucleus: yAxis.nucleus, span: y, length: height }}
@@ -270,6 +309,7 @@ export function Plot2D({
           ) : null}
         </svg>
         <ReferenceHere spectrum={spectrum} />
+        <AssignHere spectrum={spectrum} />
       </div>
       <div className="plot-right">
         <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, "ppm")} />
@@ -401,90 +441,6 @@ function AtomLines({
       {lines.map(l => (
         <path key={l.key} d={l.d} data-lit={l.lit || undefined} />
       ))}
-    </g>
-  );
-}
-
-function PeakMarks({
-  spectrum,
-  x,
-  y,
-  width,
-  height,
-}: {
-  spectrum: Spectrum;
-  x: Span;
-  y: Span;
-  width: number;
-  height: number;
-}) {
-  const peaks = useAll("peak");
-  const links = useAll("link");
-  const lit = useLit();
-  const near = useHoverLit();
-  const byPeak = useMemo(() => new Map(links.filter(l => l.peak).map(l => [l.peak as string, l])), [links]);
-  return (
-    <g className="peak-marks">
-      {peaks.map(peak => {
-        if (peak.spectrum !== spectrum.id) return null;
-        const px = toPixel(x, width, peak.at[1] ?? 0);
-        const py = toPixel(y, height, peak.at[0] ?? 0);
-        if (px < -8 || px > width + 8 || py < -8 || py > height + 8) return null;
-        const link = byPeak.get(peak.id);
-        return (
-          <PeakMark
-            key={peak.id}
-            peak={peak}
-            link={link ?? null}
-            px={px}
-            py={py}
-            lit={lit.has(peak.id)}
-            near={near.has(peak.id)}
-          />
-        );
-      })}
-    </g>
-  );
-}
-
-function PeakMark({
-  peak,
-  link,
-  px,
-  py,
-  lit,
-  near,
-}: {
-  peak: Peak;
-  link: Link | null;
-  px: number;
-  py: number;
-  lit: boolean;
-  near: boolean;
-}) {
-  const far = link?.reach && link.reach[1] > 3;
-  const role = peak.role === "signal" || peak.role === "unsure" ? undefined : peak.role;
-  return (
-    <g
-      transform={`translate(${px.toFixed(1)} ${py.toFixed(1)})`}
-      className="peak-mark"
-      data-status={link?.status}
-      data-far={far || undefined}
-      data-role={role}
-      data-lit={lit || undefined}
-      data-near={near || undefined}
-      onPointerDown={e => {
-        if (e.button !== 0) return;
-        e.stopPropagation();
-        pick(peak.id, e.metaKey || e.ctrlKey ? "toggle" : "only");
-      }}
-      onPointerEnter={() => hover(peak.id)}
-      onPointerLeave={() => hover(null)}
-    >
-      <title>{`${peak.at.map((v, i) => ppm(v, i === 0 ? 1 : 2)).join(" / ")}${peak.snr ? `, ${tr("peak.snr", { n: Math.round(peak.snr) })}` : ""}`}</title>
-      <circle r="11" className="peak-reach" />
-      <rect x="-6.5" y="-5.5" width="13" height="11" rx="5.5" className="peak-shape" />
-      {link?.status === "rejected" || role ? <path d="M-6 5L6 -5" className="peak-shape" /> : null}
     </g>
   );
 }

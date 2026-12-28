@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::sync::Arc;
 
-const METHODS: &[&str] = &["spectrum.preview", "spectrum.suggest", "reference.signals"];
+const METHODS: &[&str] = &["spectrum.preview", "spectrum.suggest", "reference.signals", "peaks.preview"];
 
 pub fn knows(method: &str) -> bool {
     METHODS.contains(&method)
@@ -27,6 +27,17 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             let p: P = take(params)?;
             let (head, bytes) = preview::preview(app, &p.spectrum, &p.recipe, &p.want)?;
             Ok(Reply::Data(head, bytes))
+        }
+        "peaks.preview" => {
+            #[derive(Deserialize)]
+            struct P {
+                spectrum: Id,
+                min_snr: f64,
+                #[serde(default)]
+                region: Option<desk_core::command::Region>,
+            }
+            let p: P = take(params)?;
+            give(crate::measure::find(app, &p.spectrum, p.min_snr, p.region.as_ref())?.2)
         }
         "reference.signals" => {
             #[derive(Deserialize)]
