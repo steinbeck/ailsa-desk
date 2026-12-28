@@ -77,6 +77,15 @@ impl Formula {
         if counts.is_empty() { Err(bad()) } else { Ok(Self(counts)) }
     }
 
+    /// Formula with the given numbers of atoms; elements the app does not know and zeros are left out.
+    pub fn from_counts<'a>(counts: impl IntoIterator<Item = (&'a str, u32)>) -> Self {
+        let mut map = BTreeMap::new();
+        for (element, n) in counts.into_iter().filter(|(e, n)| *n > 0 && is_known_element(e)) {
+            *map.entry(element.to_owned()).or_insert(0) += n;
+        }
+        Self(map)
+    }
+
     pub fn count(&self, element: &str) -> u32 {
         self.0.get(element).copied().unwrap_or(0)
     }

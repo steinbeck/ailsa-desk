@@ -10,6 +10,8 @@
   display: flex;
   flex-direction: column;
   flex: 0 0 252px;
+  width: 252px;
+  min-width: 0;
   min-height: 0;
   border-inline-start: 1px solid var(--rule);
   background: var(--panel);
@@ -261,4 +263,366 @@
   border-color: var(--sea);
   background: var(--shallow);
   color: var(--ink);
+}
+
+/* Tabs of the panel */
+.workbench-tabs,
+.workbench-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  outline-offset: -2px;
+}
+.workbench-list {
+  display: flex;
+  padding-inline: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.workbench-tab {
+  padding: 7px 5px 6px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-soft);
+  outline-offset: -3px;
+}
+.workbench-tab[data-hovered] {
+  color: var(--ink);
+}
+.workbench-tab[data-selected] {
+  border-color: var(--sea);
+  color: var(--ink);
+}
+.workbench-top {
+  padding-inline: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+p.workbench-body {
+  padding-block-start: 10px;
+}
+.workbench-top .row.block {
+  flex-direction: row;
+}
+.workbench-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--rule);
+}
+.workbench-actions .choices {
+  gap: 4px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 0;
+  padding: 0 0 8px;
+  border: 0;
+}
+.filter {
+  min-height: 24px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-soft);
+  font-family: inherit;
+}
+.filter:hover {
+  background: var(--shallow);
+}
+.filter[aria-pressed="true"] {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+.signal-row {
+  display: grid;
+  grid-template-columns: minmax(62px, auto) 1fr auto;
+  align-items: baseline;
+  gap: 0 8px;
+  width: 100%;
+  padding: 4px 12px 4px 9px;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  content-visibility: auto;
+  contain-intrinsic-height: auto 27px;
+}
+.signal-list[data-two] .signal-row {
+  grid-template-columns: 104px 1fr auto;
+}
+.signal-row:focus-visible {
+  outline-offset: -2px;
+}
+.signal-row[data-near] {
+  background: color-mix(in oklab, var(--shallow) 55%, transparent);
+}
+.signal-row[data-lit] {
+  border-color: var(--mark);
+  background: var(--mark-soft);
+}
+.signal-at {
+  font-weight: 600;
+}
+.signal-row[data-role="solvent"] .signal-at,
+.signal-row[data-role="impurity"] .signal-at,
+.signal-row[data-role="artefact"] .signal-at {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+.signal-row[data-role="unsure"] .signal-role {
+  color: var(--sand);
+}
+.signal-hint {
+  grid-column: 1 / -1;
+  color: var(--sand);
+}
+.signal-hint.soft {
+  color: var(--ink-soft);
+}
+.range-form .field {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 26px;
+  padding-inline: 6px;
+}
+.range-form .field.pattern {
+  flex: 0 0 48px;
+}
+.field[aria-invalid="true"] {
+  border-color: var(--alarm);
+}
+.menu-line {
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--rule);
+}
+
+/* Threshold: a line somebody has set */
+.threshold-line {
+  stroke: var(--mark);
+  stroke-dasharray: 6 4;
+}
+.threshold-reach {
+  stroke: transparent;
+  stroke-width: 12px;
+}
+.threshold-handle {
+  cursor: ns-resize;
+}
+.threshold text {
+  fill: var(--mark);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.threshold circle {
+  fill: var(--chart);
+  stroke: var(--mark);
+  stroke-width: 1.3;
+}
+.threshold circle[data-role="unsure"],
+.threshold circle[data-role="solvent"] {
+  stroke-dasharray: 2 2;
+}
+.peak-label-reach {
+  fill: transparent;
+}
+.peak-labels[data-movable] .peak-label {
+  cursor: ew-resize;
+}
+.peak-marks[data-movable] .peak-mark {
+  cursor: move;
+}
+.peak-label[data-moving] path {
+  stroke-dasharray: 3 2.4;
+}
+
+.integral-curve {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.2;
+}
+.integral-limits,
+.integral-grips {
+  fill: none;
+  stroke: var(--ink-soft);
+}
+.integral-reach,
+.integral-edge {
+  fill: transparent;
+}
+.integral-edge {
+  cursor: ew-resize;
+}
+.integral-grips {
+  stroke-width: 2;
+  pointer-events: none;
+}
+.integral text {
+  pointer-events: none;
+  fill: var(--ink);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.integral .integral-multiplet {
+  fill: var(--ink-soft);
+}
+.integral[data-near] .integral-reach {
+  fill: color-mix(in oklab, var(--mark) 10%, transparent);
+}
+.integral[data-lit] path {
+  stroke: var(--mark);
+}
+.integral[data-lit] text {
+  fill: var(--mark);
+}
+
+.assign {
+  max-width: 330px;
+  padding: 10px 12px;
+}
+.assign h3 {
+  font-weight: 600;
+}
+.assign-list {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: 6px;
+}
+.assign-atom {
+  display: grid;
+  grid-template-columns: 16px 52px 40px 30px 1fr;
+  align-items: baseline;
+  justify-content: start;
+  width: 100%;
+  min-height: 26px;
+  padding-inline: 4px;
+  text-align: start;
+}
+.assign-atom[aria-pressed="true"] {
+  background: var(--mark-soft);
+}
+.assign-distance {
+  color: var(--ink-soft);
+  text-align: end;
+}
+.assign-sides {
+  display: grid;
+  gap: 8px;
+}
+.assign-sides h4 {
+  margin: 6px 0 0;
+}
+
+/* The ring belongs to what has the focus, not to the tabs around it. */
+.views[data-focus-visible],
+.workbench-tabs[data-focus-visible] {
+  outline: none;
+}
+
+/* Several spectra in one picture */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.legend-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+}
+.legend-entry:hover {
+  background: var(--shallow);
+}
+.legend-entry[aria-pressed="true"] {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+  font-weight: 600;
+}
+.legend-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.legend-area {
+  fill: color-mix(in oklab, var(--mark) 45%, transparent);
+}
+.slot-name path {
+  stroke: var(--rule);
+}
+.slot-name text {
+  fill: var(--ink-soft);
+  font-size: 11.5px;
+}
+.crosshair [data-other] path {
+  stroke-dasharray: 3 3;
+}
+.measure path {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 1.2;
+}
+.measure text {
+  fill: var(--mark);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.resolution > g:first-child rect:not(.resolution-reach) {
+  fill: color-mix(in oklab, var(--sand) 35%, transparent);
+  stroke: var(--sand);
+}
+.resolution-reach {
+  fill: transparent;
+}
+.resolution text {
+  fill: var(--sand);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.too-close path {
+  fill: none;
+  stroke: var(--sand);
+  stroke-width: 1.4;
+}
+.too-close[data-lit] path {
+  stroke-width: 2.6;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+}
+.facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.remarks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }

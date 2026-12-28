@@ -59,14 +59,13 @@ fn inside(at: &[f64], region: Option<&Region>) -> bool {
     region.is_none_or(|region| at.iter().zip(region).all(|(v, [a, b])| *v >= a.min(*b) && *v <= a.max(*b)))
 }
 
-pub fn pick(
-    app: &Arc<App>,
-    actor: &Actor,
-    why: Option<String>,
+/// Peaks above a multiple of the noise with what speaks against each of them. Nothing is recorded; the ids are empty.
+pub fn find(
+    app: &App,
     id: &Id,
     min_snr: f64,
     region: Option<&Region>,
-) -> Result<Receipt, Refusal> {
+) -> Result<(Spectrum, Arc<Loaded>, Vec<Peak>), Refusal> {
     if !(min_snr.is_finite() && min_snr >= 2.0) {
         return Err(Refusal::invalid(text!(
             "Below twice the noise everything is a peak. Choose at least 2.",
@@ -142,6 +141,18 @@ pub fn pick(
             })
             .collect()
     };
+    Ok((spectrum, loaded, found))
+}
+
+pub fn pick(
+    app: &Arc<App>,
+    actor: &Actor,
+    why: Option<String>,
+    id: &Id,
+    min_snr: f64,
+    region: Option<&Region>,
+) -> Result<Receipt, Refusal> {
+    let (spectrum, loaded, found) = find(app, id, min_snr, region)?;
     let command = Command::PeaksPick { spectrum: id.clone(), min_snr, region: region.cloned() };
     let near = resolution_of(&loaded);
     app.change(|desk| {
@@ -216,7 +227,22 @@ fn climb(data: &Dataset, at: &[f64]) -> Vec<f64> {
         }
         here = best.1;
     }
-    here.iter().zip(&data.axes).map(|(i, a)| a.value(*i as f64)).collect()
+    // The top lies between the points: a parabola through the three highest finds it.
+    (0..here.len())
+        .map(|d| {
+            let side = |up: bool| {
+                let mut next = here.clone();
+                next[d] = if up { next[d] + 1 } else { next[d].checked_sub(1)? };
+                (next[d] < data.axes[d].size).then(|| value(&next) * sign)
+            };
+            let middle = value(&here) * sign;
+            let shift = match (side(false), side(true)) {
+                (Some(a), Some(c)) if a - 2.0 * middle + c < 0.0 => 0.5 * (a - c) / (a - 2.0 * middle + c),
+                _ => 0.0,
+            };
+            data.axes[d].value(here[d] as f64 + shift.clamp(-0.5, 0.5))
+        })
+        .collect()
 }
 
 fn height_at(data: &Dataset, at: &[f64]) -> f64 {
@@ -306,11 +332,23 @@ pub fn move_to(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id, at: 
     })
 }
 
-/// Hydrogens a stretch may stand for, from the area of all stretches and the formula.
-fn area(spectrum: &Spectrum, loaded: &Loaded, from: f64, to: f64) -> Result<f64, Refusal> {
-    spectro_dsp::integrals::integrate(&loaded.data, from, to, Correction::None)
+/// Area of a stretch in units of the data times ppm.
+fn area(spectrum: &Spectrum, data: &Dataset, from: f64, to: f64) -> Result<f64, Refusal> {
+    spectro_dsp::integrals::integrate(data, from, to, Correction::None)
         .map(|i| i.area)
         .map_err(|e| dsp_refusal(spectrum, &e))
+}
+
+/// Protons per area, from the integrals of a spectrum that have a number.
+fn scale_of(ranges: Vec<&Range>, spectrum: &Id) -> Option<f64> {
+    let known = ranges.into_iter().filter(|r| r.spectrum == *spectrum && r.area > 0.0);
+    let (protons, area) =
+        known.filter_map(|r| Some((r.protons?, r.area))).fold((0.0, 0.0), |(p, a), (q, b)| (p + q, a + b));
+    (area > 0.0 && protons > 0.0).then_some(protons / area)
+}
+
+fn rounded(protons: f64) -> f64 {
+    (protons * 100.0).round() / 100.0
 }
 
 pub fn range_add(
@@ -322,17 +360,19 @@ pub fn range_add(
     protons: Option<f64>,
 ) -> Result<Receipt, Refusal> {
     let (spectrum, loaded) = app.loaded(id)?;
-    let area = area(&spectrum, &loaded, from, to)?;
+    let area = area(&spectrum, &loaded.data, from, to)?;
     let command = Command::RangesAdd { spectrum: id.clone(), from, to, protons };
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
+            // Without a number the scale of the integrals already there applies.
+            let protons = protons.or_else(|| Some(scale_of(tx.all::<Range>(), id)? * area)).map(rounded);
             let range = Range {
                 id: tx.new_id(Kind::Range),
                 spectrum: id.clone(),
                 from: from.max(to),
                 to: from.min(to),
                 area,
-                protons,
+                protons: protons.filter(|n| *n > 0.0),
                 multiplet: None,
                 atoms: Vec::new(),
                 origin: Origin::of(actor),
@@ -366,7 +406,7 @@ pub fn stretches(
     let found = spectro_dsp::peaks::ranges(&loaded.data, &peaks, 12.0).map_err(|e| dsp_refusal(spectrum, &e))?;
     let mut list = Vec::new();
     for (from, to) in found {
-        let area = area(spectrum, loaded, from, to)?;
+        let area = area(spectrum, &loaded.data, from, to)?;
         if area > 0.0 {
             list.push(Range {
                 id: Id::from(""),
@@ -384,7 +424,7 @@ pub fn stretches(
     if let Some(n) = hydrogens.filter(|n| *n > 0) {
         let whole: f64 = list.iter().map(|r| r.area).sum();
         for r in &mut list {
-            r.protons = Some((r.area / whole * f64::from(n) * 100.0).round() / 100.0);
+            r.protons = Some(rounded(r.area / whole * f64::from(n)));
         }
     }
     Ok(list)
@@ -442,7 +482,7 @@ pub fn range_set(
     if from.is_some() || to.is_some() {
         let (spectrum, loaded) = app.loaded(&range.spectrum)?;
         let (a, b) = (from.unwrap_or(range.from), to.unwrap_or(range.to));
-        range.area = area(&spectrum, &loaded, a, b)?;
+        range.area = area(&spectrum, &loaded.data, a, b)?;
         (range.from, range.to) = (a.max(b), a.min(b));
     }
     if let Some(n) = protons {
@@ -493,6 +533,29 @@ pub fn range_analyse(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id
     })
 }
 
+/// Heights and areas are in units of the data. Another version of the same measurement has other units, so everything read
+/// off the spectrum is measured again at its place; what people said about it stays.
+fn measure_again(tx: &mut desk_core::state::Transaction<'_>, spectrum: &Spectrum, data: &Dataset) {
+    let mut data = data.clone();
+    for (axis, offset) in data.axes.iter_mut().zip(&spectrum.reference) {
+        axis.first += offset;
+    }
+    let noise = spectro_dsp::noise::overall(&data).unwrap_or_default();
+    for mut peak in tx.all::<Peak>().into_iter().filter(|p| p.spectrum == spectrum.id).cloned().collect::<Vec<_>>() {
+        if peak.at.len() == data.dimensions() {
+            peak.height = height_at(&data, &peak.at);
+            peak.snr = Some(noise.ratio(peak.height));
+            tx.put(peak);
+        }
+    }
+    for mut range in tx.all::<Range>().into_iter().filter(|r| r.spectrum == spectrum.id).cloned().collect::<Vec<_>>() {
+        if let Ok(area) = area(spectrum, &data, range.from, range.to) {
+            range.area = area;
+            tx.put(range);
+        }
+    }
+}
+
 /// Axes and noise of a spectrum after it was processed anew.
 fn put_version(
     tx: &mut desk_core::state::Transaction<'_>,
@@ -515,6 +578,7 @@ fn put_version(
     }
     spectrum.axes = crate::spectra::axes_of(made);
     spectrum.noise = spectro_dsp::noise::overall(made).ok().map(|n| n.sigma);
+    measure_again(tx, &spectrum, made);
     tx.put(spectrum);
 }
 
@@ -596,6 +660,7 @@ pub fn show_version(
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
             let text = text!("{} now shows “{}”", "{} zeigt jetzt „{}“"; spectrum.label, part);
+            measure_again(tx, &spectrum, &data);
             tx.put(spectrum);
             Ok(Done::new(text))
         })
