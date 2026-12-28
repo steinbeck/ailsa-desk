@@ -7,6 +7,7 @@ Real measurements from public repositories, used to test the file readers. The f
 export AILSA_DESK_TESTDATA=/some/folder      # outside the checkout, or testdata/cache (ignored by git)
 python tools/testdata/fetch.py               # ci-small: 42 datasets, 58 MB
 python tools/testdata/fetch.py --subset exercise # two complete cases with published assignment, see below
+python tools/testdata/fetch.py --subset measuring # 17 datasets, 113 MB: what the processing and measuring are compared on
 python tools/testdata/fetch.py --subset full # everything: 61 datasets, 408 MB
 python tools/testdata/fetch.py --list --subset full
 python tools/testdata/fetch.py --verify      # offline check of what is on disk
@@ -49,7 +50,7 @@ Each dataset goes to `$AILSA_DESK_TESTDATA/<id>/`. In the manifest:
 | `redistributable` | whether the files may be passed on; `false` means download only |
 | `lab` | where it was measured, as far as the deposit says |
 | `exercise` | only for the two worked cases: folder with the tables, structure with atom numbers, formula, solvent |
-| `subsets` | `ci-small` for every CI run, `exercise` for the two worked cases, `full` for the complete set, `app` reserved for data shipped with the application (none yet) |
+| `subsets` | `ci-small` small enough for a quick look at every format, `exercise` for the two worked cases, `measuring` for the tests of `spectro-dsp` in every CI run, `full` for the complete set, `app` reserved for data shipped with the application (none yet) |
 | `notes` | what is special about the files |
 | `files` | `path` below the dataset folder, `size`, `sha256`, and either `url` or `archive` plus `member` (a file inside a ZIP or tar.gz archive) |
 

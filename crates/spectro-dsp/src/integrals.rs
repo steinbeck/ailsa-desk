@@ -1,6 +1,7 @@
 //! Areas under a 1D spectrum.
 
 use crate::error::{Error, Result};
+use crate::noise::Noise;
 use crate::slices::index_range;
 use crate::stats::finite;
 use serde::{Deserialize, Serialize};
@@ -72,6 +73,44 @@ pub fn integrate(data: &Dataset, from: f64, to: f64, correction: Correction) -> 
     Ok(Integral { area: sum, offset, slope, curve, first })
 }
 
+/// Part of an area that a line below it has to make up before it counts.
+const WORTH_IT: f64 = 0.05;
+
+/// The straight line a signal stands on where the spectrum is not at zero: on the foot of a solvent line or on a baseline that
+/// rolls. None where there is no such thing, or where it makes no difference.
+///
+/// A limit may also lie on the flank of the signal itself or in the valley before the next one. That is told apart by what lies
+/// beside the stretch: a foot goes on evenly there, a flank falls and a valley ends.
+pub fn foot(data: &Dataset, from: f64, to: f64, noise: Noise) -> Result<Option<Correction>> {
+    let plain = integrate(data, from, to, Correction::None)?;
+    let values: Vec<f64> = data.block.re.iter().map(|v| finite(*v) - noise.offset).collect();
+    let (first, n) = (plain.first, plain.curve.len());
+    let k = (n / 20).max(1);
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    let least = 4.0 * noise.sigma / (k as f64).sqrt();
+    // half a stretch beside it, in pieces as long as the ends
+    let beside = (n / 2).max(4 * k);
+    let level = |end: f64, beside: &[f64]| -> (f64, bool) {
+        let pieces: Vec<f64> = beside.chunks_exact(k).map(mean).collect();
+        let (low, high) = pieces.iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+        if end < 0.0 {
+            // no signal pulls the curve below zero
+            return (end, end < -least);
+        }
+        let even = !pieces.is_empty() && low > 0.5 * end && high < 2.0 * end;
+        (if even { end } else { end.min(low.max(0.0)) }, even && end > least)
+    };
+    let part = |a: usize, b: usize| values.get(a..b.min(values.len())).unwrap_or_default();
+    let left = level(mean(part(first, first + k)), part(first.saturating_sub(beside), first));
+    let right = level(mean(part(first + n - k, first + n)), part(first + n, first + n + beside));
+    if !left.1 && !right.1 {
+        return Ok(None);
+    }
+    let line = Correction::Line { offset: left.0 + noise.offset, slope: right.0 - left.0 };
+    let below = plain.area - integrate(data, from, to, line)?.area;
+    Ok((below.abs() > WORTH_IT * plain.area.abs()).then_some(line))
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -104,5 +143,38 @@ mod tests {
     fn a_range_beside_the_spectrum_is_an_error() {
         let data = lines("1H", 5.0, 100, 1.0, &[]);
         assert_eq!(integrate(&data, 9.0, 8.0, Correction::None), Err(Error::OutOfRange));
+    }
+
+    /// Ratio of two equal doublets, one on the foot of a large line.
+    #[test]
+    fn a_foot_is_taken_off_and_a_flank_is_not() {
+        let noise = Noise { sigma: 1.0, offset: 0.0 };
+        let measure = |data: &Dataset, from: f64, to: f64| {
+            let line = foot(data, from, to, noise).unwrap();
+            (integrate(data, from, to, line.unwrap_or_default()).unwrap().area, line.is_some())
+        };
+        // 4.3 and 3.3 ppm, water at 4.7 ppm
+        let pair = |at: f64| [(at + 0.01, 1000.0, 1.0), (at - 0.01, 1000.0, 1.0)];
+        let mut all = [pair(4.3), pair(3.3)].concat();
+        all.push((4.7, 5e5, 6.0));
+        let data = lines("1H", 5.0, 6000, 1.0, &all);
+        let ((near, found), (far, _)) = (measure(&data, 4.33, 4.27), measure(&data, 3.33, 3.27));
+        assert!(found);
+        let plain = integrate(&data, 4.33, 4.27, Correction::None).unwrap().area;
+        assert!(plain / far > 2.0, "{plain} {far}: the example is too easy");
+        assert!((near / far - 1.0).abs() < 0.05, "{near} {far}");
+
+        // limits on the flanks of a signal, and in the valley between two
+        let data = lines("1H", 5.0, 6000, 1.0, &[(4.0, 1000.0, 3.0), (3.97, 1000.0, 3.0)]);
+        for (from, to) in [(4.012, 3.985), (4.1, 3.985), (4.02, 3.95), (4.3, 3.7), (4.005, 3.995)] {
+            assert_eq!(foot(&data, from, to, noise).unwrap(), None, "{from} to {to}");
+        }
+
+        // a baseline below zero
+        let mut data = lines("1H", 5.0, 6000, 1.0, &pair(4.0));
+        let exact = measure(&data, 4.1, 3.9).0;
+        data.block.re.iter_mut().for_each(|v| *v -= 30.0);
+        let (area, found) = measure(&data, 4.1, 3.9);
+        assert!(found && (area / exact - 1.0).abs() < 0.03, "{area} {exact}");
     }
 }

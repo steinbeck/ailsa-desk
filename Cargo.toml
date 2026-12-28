@@ -57,6 +57,10 @@ opt-level = 2
 [profile.dev.package.case-engine]
 opt-level = 2
 
+# Its tests transform, phase and fit real spectra.
+[profile.dev.package.spectro-dsp]
+opt-level = 2
+
 [profile.release]
 lto = "thin"
 codegen-units = 4
