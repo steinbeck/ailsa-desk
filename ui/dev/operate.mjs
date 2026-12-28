@@ -25,8 +25,10 @@ export async function start({ scheme = "light", locale = "en-GB", width = 1280, 
   return { browser, page };
 }
 
+/** The example without the tour, which would stand in the way. */
 export async function openExample(page) {
-  await page.getByRole("button", { name: /Try the example|Beispiel ausprobieren/ }).click();
+  await page.waitForSelector(".start");
+  await page.evaluate(async () => (await import("/src/core/actions.ts")).openExample());
   await page.waitForSelector(".chip");
 }
 

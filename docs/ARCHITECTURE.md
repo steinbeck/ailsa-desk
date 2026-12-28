@@ -41,10 +41,12 @@ How Ailsa-Desk is put together, as the code stands. Why it is like this is in [D
 | `crates/desk-net` | large downloads that can be interrupted | what is downloaded |
 | `crates/lookup` | search for known compounds by their shifts | projects; engines and AI do not know it |
 | `python/ailsa_desk_chem` | RDKit and prediction of 13C shifts, a process of its own | projects |
-| `ui/` | the window: React, WebGL 2 for contours | files, engines, Python |
+| `ui/` | the page in the window: React, WebGL 2 for contours | files, engines, Python |
+| `desktop/` | the window around it: Electron, menu, dialogs, files from outside, packages | anything of the subject |
+| `e2e/` | operates the installed app on all three systems | |
 
-The shell that turns `ui/` into a desktop app is Electron (decision D-02). The core stays a program of its own: everything of
-substance runs and is tested without a window.
+The core stays a program of its own: everything of substance runs and is tested without a window. Why the shell is Electron is decision
+D-02.
 
 ## One way to change a project
 
@@ -91,7 +93,7 @@ called incomplete, whatever the number.
 
 | Process | Started by | Talks through |
 |---|---|---|
-| window | the person | |
+| window (Electron) | the person | |
 | `ailsa-desk-core serve` | the window | standard input and output, [protocol.md](dev/protocol.md) |
 | LSD, `outlsd`, Surge | the core, one folder per run | files, command line, exit code |
 | chemistry service | the core, at the start, in the background | JSON-RPC on standard input and output, [PROTOCOL.md](../python/PROTOCOL.md) |

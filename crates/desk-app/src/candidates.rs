@@ -181,11 +181,15 @@ pub fn record(app: &Arc<App>, actor: &Actor, why: Option<String>, run: &Id) -> R
     })
 }
 
-/// The measured 13C shifts by the atoms they were given to, as the ranking wants them.
-pub(crate) fn observed(atoms: &[Id], state: &State) -> Vec<Value> {
+/// The measured 13C shifts as the ranking wants them, by the atoms they were given to if the candidates know these.
+pub(crate) fn observed(atoms: &[Id], state: &State, assigned: bool) -> Vec<Value> {
     let line = |(i, id): (usize, &Id)| {
         let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
-        Some(json!({ "atom": i + 1, "shift": atom.shift?, "h": atom.hydrogens.decided() }))
+        let mut line = json!({ "shift": atom.shift?, "h": atom.hydrogens.decided() });
+        if assigned {
+            line["atom"] = json!(i + 1);
+        }
+        Some(line)
     };
     atoms.iter().enumerate().filter_map(line).collect()
 }
@@ -200,7 +204,9 @@ pub fn list(
     state: &State,
     most: usize,
 ) -> Result<Arc<CandidateList>, Refusal> {
-    let observed = observed(&stored.atoms, state);
+    // An engine that knows the formula only cannot say which carbon is which; the signals then go where they fit best.
+    let assigned = stored.candidates.iter().flat_map(|c| &c.assignments).all(|s| s.assigned);
+    let observed = observed(&stored.atoms, state, assigned);
     let solvent = state.sample().solvent;
     let name =
         format!("{name} {most} {solvent:?} {}", desk_core::store::sha256_hex(json!(observed).to_string().as_bytes()));
@@ -295,7 +301,8 @@ pub(crate) fn ranked(
         item.assignments = count(candidate.assignments.len());
         item.mean = number(entry, "mae");
         item.largest = number(entry, "max_error");
-        item.largest_at = whole(entry, "worst_atom").and_then(|n| stored.atoms.get(n.checked_sub(1)?).cloned());
+        let named = structure.assigned.then(|| whole(entry, "worst_atom")).flatten();
+        item.largest_at = named.and_then(|n| stored.atoms.get(n.checked_sub(1)?).cloned());
         item.support = number(entry, "log_evidence").zip(best).map(|(e, b)| e - b);
         item.tied = item.rank > 1 && item.support.is_some_and(|s| s > -TIE);
         item.compared = whole(entry, "compared").map_or(0, count);

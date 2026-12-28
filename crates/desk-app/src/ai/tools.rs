@@ -405,6 +405,7 @@ impl CaseTools {
             let ranked = self.ranked(id.as_str(), &stored, &state);
             return Ok(Found { outcome: run.outcome, state, stored: Arc::new(stored), ranked });
         }
+        crate::engines::admit(&self.actor, &pose(&*self.app.state()?))?;
         // Whoever switched off the search that follows every change still gets an answer when asking for one.
         self.app.live.once(&self.app);
         let end = Instant::now() + Duration::from_secs(30);
@@ -460,7 +461,7 @@ impl CaseTools {
         let end = Instant::now() + SETTLE;
         loop {
             let wanted = pose(&*self.app.state().ok()?);
-            if wanted.atoms.is_empty() {
+            if wanted.atoms.is_empty() || wanted.by_hand.is_some() {
                 return None;
             }
             if let Some((live, _)) = self.app.live.now()

@@ -4,6 +4,7 @@
 //! Names from the data (titles, file names, paths) are never part of an answer: they can give the substance away and they
 //! are text from outside.
 
+pub mod access;
 pub mod consent;
 pub mod describe;
 pub mod methods;

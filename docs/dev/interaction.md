@@ -9,6 +9,7 @@ Analysis V3).
 | Wheel | intensity | contour level |
 | Ctrl/Cmd + wheel, pinch | zoom at the pointer | zoom at the pointer |
 | Wheel over a trace | – | height of the trace |
+| Alt + drag | distance in ppm and Hz | the same, in both directions |
 | Wheel over an axis | zoom this axis | zoom this axis |
 | Two-finger swipe on a trackpad | pan | pan |
 | Alt + two-finger swipe | intensity | contour level |
@@ -26,15 +27,22 @@ Analysis V3).
 | `Esc` | back to the basic tool (zoom), from anywhere |
 | `K` | peaks: click = nearest maximum, Shift + click = exactly here, drag = all maxima in the box |
 | `I` | integral or range: drag |
-| `J` | multiplet: drag |
+| `J` | multiplet: drag, or click an integral |
 | `R` | reference: click a peak, type its value |
-| `A` | assign: click a peak, then an atom, or the other way round |
-| `C` | crosshair on/off; twice: mirrored at the diagonal (COSY) |
-| `S` | slice: the row or column under the pointer below the 1D trace |
+| `A` | assign: click a peak or an integral, then an atom, or the other way round |
+| `C` | crosshair: on, mirrored at the diagonal (only where there is one), off |
+| `S` | slice: row and column under the pointer beside the 1D traces; click or `Enter` keeps them, arrows go on by one row or column. While a phase is turned a click adds a line to phase by |
+| `Enter` | peaks: picks what the threshold shows |
 | `Delete`, `Backspace` | remove what is selected |
 | `U`, `H`, `X` | selected correlation: use, hold back, reject |
 
-- The crosshair is linked across all spectra with the same nucleus. Dragging with Alt measures the distance in ppm and Hz.
+- The crosshair is linked across all spectra with the same nucleus.
+- In the peak tool a peak can be dragged (it finds the next top, with Shift it stays exactly there) and pushed with the arrow
+  keys; many small steps are one step in the record.
+- What is only tried out (threshold, settings of the processing) is drawn with broken lines and is no step in the record.
+- Several spectra: Cmd, Ctrl or Shift + click on a name. With the same axes they can lie on top of each other or be stacked; each has
+  its own kind of line. The tools act on the one chosen in the legend.
+- Outside NMR the threshold is a share of the largest signal, and only zoom and peaks are offered.
 - Phase: the pivot starts at the largest peak, is a vertical line, can be dragged and set from the context menu. Buttons PH0
   and PH1 are held and dragged; number fields and ±90/180 do the same without dragging.
 - Single-letter keys work only while a spectrum has the focus, are named in the tooltip, can be changed and switched off

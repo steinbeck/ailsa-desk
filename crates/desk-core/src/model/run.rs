@@ -79,9 +79,20 @@ pub struct EngineRun {
     pub seconds: f64,
     /// The input was edited by hand and no longer follows from the atoms and links shown.
     pub manual_input: bool,
-    /// Parts of the problem this engine cannot use.
-    pub unused: Vec<String>,
+    /// Parts of the problem this engine did not use.
+    pub unused: Vec<UnusedPart>,
     pub origin: Origin,
+}
+
+/// Something the project says that an engine left aside.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+pub struct UnusedPart {
+    /// `links`, `bonds`, `rules`, `fragments`, `forbidden_rings`, `symmetry`, `bredt`, `hydrogens`, `hybridisation`, `extra`.
+    pub part: String,
+    /// How many entries this is about; 0 if it is not made of single entries.
+    pub entries: u32,
+    /// The app removed the structures that violate it.
+    pub checked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]

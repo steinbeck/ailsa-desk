@@ -276,9 +276,10 @@ fn drawing(
     structure: &Structure,
     ways: &[Structure],
 ) -> Result<(Usual, Candidate), Refusal> {
-    let observed = candidates::observed(&posed.atoms, state);
+    let observed = candidates::observed(&posed.atoms, state, true);
     let alone = case_engine::search::Candidate { identity: String::new(), assignments: ways.to_vec() };
-    let stored = StoredCandidates { atoms: posed.atoms.clone(), candidates: vec![alone] };
+    let stored =
+        StoredCandidates { atoms: posed.atoms.clone(), candidates: vec![alone], by_hand: false, unused: vec![] };
     if !ways.is_empty() && !observed.is_empty() {
         let list = candidates::ranked(app, &stored, &observed, state.sample().solvent.as_deref(), 1)?;
         if let Some(mut first) = list.items.into_iter().next() {
@@ -310,7 +311,7 @@ fn place_among(app: &App, state: &State, posed: &Posed, ways: &[Structure], idea
         idea.verdict = IdeaVerdict::Among;
         let same = |c: &&Candidate| c.key == idea.structure.key;
         idea.structure.rank = ranked.and_then(|l| l.items.iter().find(same).map(|c| c.rank)).unwrap_or(0);
-    } else if outcome.is_complete() {
+    } else if outcome.is_complete() && !stored.by_hand {
         // Two ways to the same answer that disagree: worth knowing for whoever looks for the fault. The structure itself
         // stays out of the diagnostics.
         app.problems.note(

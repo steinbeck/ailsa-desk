@@ -8,7 +8,7 @@ use case_engine::insight::{self, ConflictOptions, Lab, Reading};
 use case_engine::lsd::Lsd;
 use case_engine::problem::Statement;
 use case_engine::search::{Cancel, Limits};
-use desk_core::exec::Refusal;
+use desk_core::exec::{Refusal, rule_sentence};
 use desk_core::model::{Atom, Bond, Fragment, Id, Link, NeighbourRule, Peak, SearchOutcome};
 use desk_core::problem_of::{LONG_RANGE_REACH, Posed, pose};
 use desk_core::state::State;
@@ -173,14 +173,9 @@ pub(crate) fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Cu
             known(id, text!("bond {}", "Bindung {}"; name))
         }
         Statement::Rule { id } => {
-            let about = state
-                .get::<NeighbourRule>(&Id::from(id.as_str()))
-                .map(|r| {
-                    let of = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone());
-                    r.atoms.iter().map(of).collect::<Vec<_>>().join(", ")
-                })
-                .unwrap_or_default();
-            known(id, text!("rule about the neighbours of {}", "Regel über die Nachbarn von {}"; about))
+            let of = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone());
+            let rule = state.get::<NeighbourRule>(&Id::from(id.as_str()));
+            known(id, rule.map_or_else(|| Text::same(id), |r| rule_sentence(r, &of)))
         }
         Statement::Fragment { id } => {
             let name = state.get::<Fragment>(&Id::from(id.as_str())).map_or_else(|| id.clone(), |f| f.name.clone());
@@ -195,6 +190,20 @@ pub(crate) fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Cu
             id: posed.atoms.get(*atom).cloned(),
             text: text!("hybridisation of {}", "Hybridisierung von {}"; label(*atom)),
         },
-        other => Culprit { id: None, text: Text::same(format!("{other:?}")) },
+        Statement::Bredt => {
+            Culprit { id: None, text: text!("no double bonds at bridgeheads", "keine Doppelbindungen am Brückenkopf") }
+        }
+        Statement::Equivalent { class } => {
+            let atoms = &posed.problem.atoms;
+            let members: Vec<usize> = (0..atoms.len()).filter(|i| atoms[*i].class == Some(*class)).collect();
+            let names = members.iter().map(|i| label(*i)).collect::<Vec<_>>().join(", ");
+            Culprit {
+                id: members.first().and_then(|i| posed.atoms.get(*i).cloned()),
+                text: text!("{} are equivalent", "{} sind gleichwertig"; names),
+            }
+        }
+        Statement::Extra => {
+            Culprit { id: None, text: text!("LSD lines added by hand", "von Hand ergänzte LSD-Zeilen") }
+        }
     }
 }

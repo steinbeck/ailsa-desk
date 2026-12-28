@@ -5,4 +5,8 @@ export type Service = { name: string, way: Way,
 /**
  * Taken if nothing else is chosen.
  */
-model: string, effort: string | null, };
+model: string, effort: string | null, 
+/**
+ * The key store holds a key that was entered for this address. For another address it is not used.
+ */
+key_for: string | null, };

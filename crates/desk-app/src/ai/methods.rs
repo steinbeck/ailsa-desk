@@ -1,5 +1,6 @@
 //! The methods about AI that the interface can call. A key goes in and never comes out.
 
+use super::access::Keep;
 use super::consent;
 use super::runs::{Resume, Start};
 use super::services::Limits;
@@ -41,7 +42,25 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
         #[serde(default)]
         after: u64,
     }
+    #[derive(Deserialize)]
+    struct Model {
+        service: String,
+        model: String,
+    }
     match method {
+        "ai.check" => return give(app.ai_check(&take::<Which>(params)?.service)?),
+        "ai.try" => {
+            let p: Model = take(params)?;
+            return give(app.ai_try(&p.service, &p.model)?);
+        }
+        "ai.service.set" => return give(app.ai_keep(take::<Keep>(params)?)?),
+        "ai.service.remove" => return give(app.ai_remove(&take::<Which>(params)?.service)?),
+        "ai.key.set" => {
+            // Read by hand, so that no complaint about the form of the request can quote the key.
+            let part = |name: &str| params.get(name).and_then(Value::as_str).unwrap_or_default();
+            return give(app.ai_key_set(part("service"), part("key"))?);
+        }
+        "ai.key.remove" => return give(app.ai_key_remove(&take::<Which>(params)?.service)?),
         "ai.needs" => return give(consent::needs(app, &take::<Which>(params)?.service)?),
         "ai.start" => return give(json!({ "run": app.ai_start(take::<Start>(params)?)? })),
         "ai.resume" => return give(json!({ "run": app.ai_resume(take::<Resume>(params)?)? })),

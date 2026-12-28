@@ -24,7 +24,7 @@ import { nearestTop2D } from "./place";
 import { RealResolution } from "./RealResolution";
 import { ReferenceHere } from "./ReferenceHere";
 import { SliceTrace } from "./SliceTrace";
-import { type Axis, fromPixel, limited, type Span, toPixel, whole, zoomed } from "./scale";
+import { type Axis, fromPixel, indexAt, limited, type Span, toPixel, valueAt, whole, zoomed } from "./scale";
 import { drawTrace, largest } from "./trace";
 import { type Handlers, usePointer } from "./usePointer";
 import { useSize } from "./useSize";
@@ -163,11 +163,23 @@ export function Plot2D({
       e.stopPropagation();
       return;
     }
+    // In the slice tool Enter keeps the middle, the arrows go from row to row and from column to column.
+    const slide = (right: number, down: number) => {
+      if (tool !== "slice" || !kept) return false;
+      const next = (axis: Axis, at: number, by: number) => valueAt(axis, Math.round(indexAt(axis, at)) + by);
+      const many = e.shiftKey ? 10 : 1;
+      const turn = (axis: Axis, span: Span) => (axis.step > 0 === span[1] > span[0] ? many : -many);
+      keepSlice(id, [next(yAxis, kept[0], down * turn(yAxis, y)), next(xAxis, kept[1], right * turn(xAxis, x))]);
+      return true;
+    };
     const actions: Record<string, () => void> = {
-      ArrowLeft: () => push(-1, 0) || set([x[0] - w * step, x[1] - w * step], y, false),
-      ArrowRight: () => push(1, 0) || set([x[0] + w * step, x[1] + w * step], y, false),
-      ArrowUp: () => push(0, -1) || set(x, [y[0] - h * step, y[1] - h * step], false),
-      ArrowDown: () => push(0, 1) || set(x, [y[0] + h * step, y[1] + h * step], false),
+      Enter: () => {
+        if (tool === "slice" && !kept) keepSlice(id, [(y[0] + y[1]) / 2, (x[0] + x[1]) / 2]);
+      },
+      ArrowLeft: () => push(-1, 0) || slide(-1, 0) || set([x[0] - w * step, x[1] - w * step], y, false),
+      ArrowRight: () => push(1, 0) || slide(1, 0) || set([x[0] + w * step, x[1] + w * step], y, false),
+      ArrowUp: () => push(0, -1) || slide(0, -1) || set(x, [y[0] - h * step, y[1] - h * step], false),
+      ArrowDown: () => push(0, 1) || slide(0, 1) || set(x, [y[0] + h * step, y[1] + h * step], false),
       Delete: () => void removeChosen(id),
       Backspace: () => void removeChosen(id),
       ContextMenu: () => {
@@ -188,12 +200,8 @@ export function Plot2D({
     }
   };
 
-  const top =
-    companions.find(s => s.axes.length === 1 && s.axes[0]?.nucleus === xAxis.nucleus && s.kind === "proton") ?? null;
-  const left =
-    companions.find(
-      s => s.axes.length === 1 && s.axes[0]?.nucleus === yAxis.nucleus && (s.kind === "carbon" || s.kind === "proton"),
-    ) ?? null;
+  const top = edgeFor(spectrum, companions, xAxis.nucleus, ["proton"]);
+  const left = edgeFor(spectrum, companions, yAxis.nucleus, ["carbon", "proton"]);
   const [from, to] = box ? box.split(" ").map(p => p.split(",").map(Number) as [number, number]) : [null, null];
   return (
     <div className="plot plot-2d" data-slices={slicing || undefined}>
@@ -294,6 +302,19 @@ export function Plot2D({
       </div>
     </div>
   );
+}
+
+/** The 1D spectrum that belongs along an edge; one of the same measurement series before one of another sample. */
+function edgeFor(
+  spectrum: Spectrum,
+  companions: readonly Spectrum[],
+  nucleus: string | null,
+  kinds: readonly Spectrum["kind"][],
+): Spectrum | null {
+  const fitting = companions.filter(
+    s => s.axes.length === 1 && s.axes[0]?.nucleus === nucleus && kinds.includes(s.kind) && s.axes[0].unit === "ppm",
+  );
+  return fitting.find(s => s.source === spectrum.source) ?? fitting[0] ?? null;
 }
 
 function EdgeTrace({
