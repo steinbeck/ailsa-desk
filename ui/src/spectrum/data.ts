@@ -36,7 +36,7 @@ function versionOf(s: Spectrum): string {
 }
 
 export function fetchSpectrum(spectrum: Spectrum): Promise<SpectrumData> {
-  const name = `${useProject.getState().path} ${versionOf(spectrum)}`;
+  const name = `${useProject.getState().opened} ${versionOf(spectrum)}`;
   let data = kept.get(name);
   if (!data) {
     data = request<Data<Head>>("spectrum.data", { spectrum: spectrum.id }).then(({ head, bytes }) => {

@@ -26,7 +26,8 @@ pub enum Reply {
 /// What the interface shows of a project; sent once, then kept up to date by the committed changes.
 #[derive(Debug, Clone, Serialize, TS)]
 pub struct Snapshot {
-    pub path: Option<String>,
+    /// Name and place of the user's file and whether it is up to date.
+    pub saved: crate::workspace::Saved,
     pub entities: Vec<Arc<Entity>>,
     #[ts(type = "number")]
     pub step: u64,
@@ -105,26 +106,39 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             "chem": app.chem.is_ready(),
         })),
         "project.new" => {
-            let path = app.new_project()?;
-            give(json!({ "path": path }))
+            app.new_project()?;
+            give(app.saved())
         }
         "project.open" => {
             app.open_project(&take::<PathParam>(params)?.path)?;
             give(Value::Null)
         }
+        "project.save_as" => {
+            app.save_as(&take::<PathParam>(params)?.path)?;
+            give(app.saved())
+        }
+        "project.resume" => {
+            app.resume(&take::<PathParam>(params)?.path)?;
+            give(app.saved())
+        }
+        "project.forget_unsaved" => {
+            app.forget_unsaved(&take::<PathParam>(params)?.path);
+            give(Value::Null)
+        }
+        "projects" => give(json!({ "recent": app.recent(), "unsaved": app.unsaved() })),
         "project.save_copy" => {
             app.save_copy(&take::<PathParam>(params)?.path)?;
             give(Value::Null)
         }
         "project.close" => {
-            app.close();
+            app.finish();
             give(Value::Null)
         }
         "snapshot" => {
             let live = app.live.now().map(|(live, _)| live);
             let snapshot = app.with_desk(|desk| {
                 Ok(Snapshot {
-                    path: desk.store().path().map(|p| p.to_string_lossy().into_owned()),
+                    saved: app.saved(),
                     entities: desk.state().entities().cloned().collect(),
                     step: desk.journal().last_step(),
                     undo: desk.journal().next_undo().map(|e| e.text.clone()),

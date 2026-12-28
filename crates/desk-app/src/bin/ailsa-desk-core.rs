@@ -82,6 +82,7 @@ fn serve(arguments: &[String]) -> ExitCode {
     });
     let (tell, events) = channel::<Event>();
     let app = App::new(places(arguments), tell);
+    app.keep_saving();
     {
         let out = out.clone();
         std::thread::spawn(move || {
@@ -129,7 +130,7 @@ fn serve(arguments: &[String]) -> ExitCode {
             }
         }
     }
-    app.close();
+    app.finish();
     app.chem.stop();
     drop(out);
     // Threads of finished requests may still hold the channel; the process ends anyway.

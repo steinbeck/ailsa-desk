@@ -10,7 +10,9 @@
 //!
 //! Many files state only the frequency of the transmitter (`.OBSERVE FREQUENCY`), not that of 0 ppm. For 13C the two differ
 //! by 100 ppm; dividing by the wrong one shifts a carbonyl by 0.02 ppm. The transmitter stands in the middle of the
-//! spectrum, so the frequency of 0 ppm can be calculated.
+//! spectrum, so the frequency of 0 ppm can be calculated. JEOL is the exception: there the frequency stated is already that
+//! of 0 ppm (those of 1H and 13C have exactly the ratio of the unified scale), also in files that MestReNova made from JEOL
+//! data.
 
 use super::record::{Block, normalised};
 use crate::data::{Axis, Domain, Unit};
@@ -69,9 +71,10 @@ impl Reference {
     pub fn new(block: &Block, n: usize, carrier: Option<f64>) -> Self {
         let plausible = |sf: &f64| *sf > 0.0 && carrier.is_none_or(|c| (c / sf - 1.0).abs() < 2e-3);
         let candidates = [block.nth_number("$SF", n), block.nth_number("$BF1", n)];
+        let is_jeol = block.first("ORIGIN").is_some_and(|o| o.to_ascii_uppercase().contains("JEOL"));
         let point = if n == 0 { block.first(".SHIFTREFERENCE").and_then(|line| shift_reference(&line)) } else { None };
         Self {
-            sf: candidates.into_iter().flatten().find(plausible),
+            sf: candidates.into_iter().flatten().find(plausible).or(carrier.filter(|_| is_jeol)),
             carrier,
             offset: block.nth_number("$OFFSET", n).filter(|o| o.abs() < 1e5),
             point,

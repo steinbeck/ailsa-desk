@@ -1,0 +1,16 @@
+##TITLE= Parameter file, XWIN-NMR		Version 3.5
+##JCAMPDX= 5.0
+##DATATYPE= Parameter Values
+##$BYTORDP= 1
+##$DTYPP= 0
+##$FT_mod= 6
+##$MC2= 0
+##$NC_proc= -4
+##$OFFSET= 15.47866
+##$SF= 300.13
+##$SI= 32768
+##$STSI= 32768
+##$STSR= 0
+##$SW_p= 4789.27203065133
+##$XDIM= 8192
+##END=
