@@ -15,28 +15,10 @@ export const accessTexts = define({
   "access.other": { en: "Another service", de: "Anderer Dienst" },
   "access.use": { en: "Use {name} for new runs", de: "{name} für neue Läufe benutzen" },
   "access.usual": { en: "used for new runs", de: "für neue Läufe" },
-  "access.unchecked": { en: "Not checked yet", de: "Noch nicht geprüft" },
   "access.checking": { en: "Checking…", de: "Wird geprüft…" },
   "access.setUp": { en: "Set up", de: "Einrichten" },
   "access.close": { en: "Close", de: "Schließen" },
   "access.check": { en: "Check connection", de: "Verbindung prüfen" },
-
-  "access.toClaudeCode": {
-    en: "The app starts the Claude Code you have installed and gives it its own tools only: no files, no terminal, no web. Data go to Anthropic with the account you use there, and the terms of that account apply. The app does not see your sign-in.",
-    de: "Die App startet das Claude Code, das Du installiert hast, und gibt ihm nur ihre eigenen Werkzeuge: keine Dateien, kein Terminal, kein Web. Die Daten gehen mit dem Konto, das Du dort benutzt, an Anthropic; es gelten dessen Bedingungen. Die App bekommt Deine Anmeldung nicht zu sehen.",
-  },
-  "access.toClaudeApi": {
-    en: "Data go to Anthropic. What is used is billed to the account the key belongs to, and the terms of that account apply.",
-    de: "Die Daten gehen an Anthropic. Der Verbrauch wird dem Konto berechnet, zu dem der Schlüssel gehört; es gelten dessen Bedingungen.",
-  },
-  "access.toHere": {
-    en: "The model runs on this computer. Data do not leave it.",
-    de: "Das Modell läuft auf diesem Rechner. Die Daten verlassen ihn nicht.",
-  },
-  "access.toOther": {
-    en: "Data go to the address below. What happens to them there is up to whoever runs the service.",
-    de: "Die Daten gehen an die Adresse unten. Was dort mit ihnen geschieht, bestimmt der Betreiber des Dienstes.",
-  },
 
   "access.key": { en: "Key", de: "Schlüssel" },
   "access.keyThere": {

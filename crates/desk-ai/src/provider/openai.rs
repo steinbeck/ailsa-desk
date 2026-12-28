@@ -23,6 +23,13 @@ const MOST_OUTPUT: u64 = 32_000;
 /// How often in a row a model may fail to form a tool call before the run ends.
 const MOST_MISTAKES: u32 = 3;
 
+/// Ollama also offers models that run on the computers of its maker. The program on this computer passes everything on to
+/// them; only the name of the model tells: `gemma4:cloud`, `gpt-oss:120b-cloud`.
+pub fn is_passed_on(ollama_model: &str) -> bool {
+    let tag = ollama_model.trim().rsplit(':').next().unwrap_or_default().to_ascii_lowercase();
+    tag == "cloud" || tag.ends_with("-cloud")
+}
+
 /// Which dialect is spoken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -122,8 +129,10 @@ impl OpenAi {
         Http::new(&s.base, headers, key.map(|k| ("authorization", k)), s.patience)
     }
 
-    fn is_free(&self) -> bool {
-        self.settings.price.is_none() && is_loopback(&self.settings.base)
+    fn is_free(&self, model: &str) -> bool {
+        self.settings.price.is_none()
+            && is_loopback(&self.settings.base)
+            && !(self.settings.profile == Profile::Ollama && is_passed_on(model))
     }
 
     fn head(&self, model: &str, effort: Option<&str>) -> Map<String, Value> {
@@ -214,8 +223,8 @@ impl Provider for OpenAi {
         self.settings.name.clone()
     }
 
-    fn knows_price(&self, _model: &str) -> bool {
-        self.settings.price.is_some() || self.is_free() || self.settings.profile == Profile::OpenRouter
+    fn knows_price(&self, model: &str) -> bool {
+        self.settings.price.is_some() || self.is_free(model) || self.settings.profile == Profile::OpenRouter
     }
 
     fn secrets(&self) -> Vec<Secret> {
@@ -232,7 +241,7 @@ impl Provider for OpenAi {
         let models = list["data"].as_array().into_iter().flatten().filter_map(|m| m["id"].as_str().map(str::to_owned));
         Ok(Readiness {
             sign_in: self.settings.key.as_ref().map(|_| "api_key".into()),
-            billed: !self.is_free(),
+            billed: !self.is_free(""),
             models: models.collect(),
             ..Readiness::default()
         })
@@ -240,7 +249,7 @@ impl Provider for OpenAi {
 
     async fn open(&self, task: Task, link: Arc<Link>) -> Result<Box<dyn Session>, StopCause> {
         let http = self.http()?;
-        link.set_basis(match (self.is_free(), self.knows_price(&task.model)) {
+        link.set_basis(match (self.is_free(&task.model), self.knows_price(&task.model)) {
             (true, _) => CostBasis::Free,
             (false, true) => CostBasis::Billed,
             (false, false) => CostBasis::Unknown,
@@ -263,7 +272,7 @@ impl Provider for OpenAi {
             http,
             link,
             model: task.model.clone(),
-            free: self.is_free(),
+            free: self.is_free(&task.model),
             settings: self.settings.clone(),
             limit_name: self.limit_name(),
             head,
@@ -672,6 +681,16 @@ fn judge(c: &Complaint, model: &str, clean: &dyn Fn(&str) -> String) -> Trouble 
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn models_that_are_not_here_are_known_by_their_name() {
+        for name in ["gemma4:cloud", "gpt-oss:120b-cloud", " Qwen3:480B-Cloud "] {
+            assert!(is_passed_on(name), "{name}");
+        }
+        for name in ["gemma4:26b", "gemma4", "cloudy:7b", "my-cloud-model:latest", ""] {
+            assert!(!is_passed_on(name), "{name}");
+        }
+    }
 
     fn put_together(pieces: &[Value]) -> Vec<(String, String, String)> {
         let mut calls = Vec::new();
