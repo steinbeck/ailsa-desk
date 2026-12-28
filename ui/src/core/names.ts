@@ -22,6 +22,7 @@ export function nameOf(entity: Entity | undefined, entities: Entities): string |
     case "bond":
       return `${several([entity.a])}–${several([entity.b])}`;
     case "fragment":
+    case "source":
       return entity.name || null;
     default:
       return null;

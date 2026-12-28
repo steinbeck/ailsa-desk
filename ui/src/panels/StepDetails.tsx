@@ -209,7 +209,7 @@ function OneLook({ look, alone }: { look: Look; alone: boolean }) {
   return (
     <li ref={box}>
       <div className="look-line">
-        {alone ? null : <Twist open={open} toggle={() => setOpen(!open)} label={`${t("detail.open")}: ${what}`} />}
+        {alone ? null : <Twist open={open} toggle={() => setOpen(!open)} label={t("detail.about", { what })} />}
         <span>{look.refused ? null : what}</span>
         {place ? (
           <Button small look="quiet" aria-label={t("look.showWhat", { what })} onPress={() => goToPlace(place)}>

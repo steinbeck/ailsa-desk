@@ -12,16 +12,18 @@ vi.mock("../src/core/client", () => ({
 
 import { type Look, looksSaid } from "../src/ai/looks";
 import { looksIn, type Said } from "../src/core/ai";
-import { changesOf, settingsOf } from "../src/core/details";
+import { changesOf, SILENT, settingsOf } from "../src/core/details";
 import { around, placeOf, regionOf } from "../src/core/gaze";
 import { lines } from "../src/core/record";
 import { quotaSaid, whenSaid } from "../src/core/when";
 import type { Change } from "../src/generated/Change";
+import commandTypes from "../src/generated/Command.ts?raw";
 import type { Entity } from "../src/generated/Entity";
 import type { Said as Line } from "../src/generated/Said";
 import type { Spectrum } from "../src/generated/Spectrum";
 import type { Step } from "../src/generated/Step";
 import { applyLanguage } from "../src/i18n";
+import { texts } from "../src/i18n/texts";
 import { blocks, unbroken } from "../src/parts/Prose";
 
 beforeEach(() => applyLanguage("en"));
@@ -257,6 +259,19 @@ test("settings are told in words, with names in place of ids", () => {
   expect(said({ text: "used", status: "used" })).toEqual(["Text: used", "Status: verwendet"]);
   applyLanguage("en");
   expect(said({ snap: false, atoms: [] })).toEqual(["At the nearest maximum: no", "Atoms: none"]);
+});
+
+test("every setting of every command has a name for people", () => {
+  const plain = commandTypes.replace(/\/\*\*.*?\*\//gs, "");
+  const commands = [...plain.matchAll(/"cmd": "([\w.]+)", "args": \{(.*?)\} \}/gs)];
+  expect(commands.length).toBeGreaterThan(40);
+  const nameless = commands.flatMap(([, command, args]) =>
+    [...(args ?? "").matchAll(/(\w+)\??:/g)]
+      .map(m => m[1] as string)
+      .filter(field => !SILENT.has(field) && !(`field.${field}` in texts))
+      .map(field => `${command} ${field}`),
+  );
+  expect(nameless).toEqual([]);
 });
 
 test("changes are told with before and after, and what is gone keeps its name", () => {

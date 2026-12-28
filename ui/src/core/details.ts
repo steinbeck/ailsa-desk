@@ -31,8 +31,13 @@ export interface Changes {
 }
 
 /** Bookkeeping, or said elsewhere in the same line. */
-const SILENT = new Set([
+export const SILENT = new Set([
   "why",
+  "kinds",
+  "what",
+  "conclusion",
+  "note",
+  "consent",
   "id",
   "type",
   "origin",
@@ -59,7 +64,9 @@ function valueSaid(field: string, value: unknown, entities: Entities): string | 
   if (typeof value === "number") return SHIFTS.has(field) ? ppm(value) : number(value);
   if (typeof value === "string") {
     if (CODED.has(field) && has(`value.${value}`)) return tr(`value.${value}` as Key);
-    return nameOf(entities.get(value), entities) ?? value;
+    // A note or a conclusion has no name, and its id means nothing to a person.
+    const thing = entities.get(value);
+    return thing ? nameOf(thing, entities) : value;
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return tr("detail.none");
@@ -68,10 +75,11 @@ function valueSaid(field: string, value: unknown, entities: Entities): string | 
     if (field === "reach") return parts.join("–");
     return parts.join(typeof value[0] === "object" ? "; " : ", ");
   }
-  const { allowed, text, pattern, couplings } = value as Fields;
+  const { allowed, text, pattern, couplings, mz, ion } = value as Fields;
   // What is still open names every alternative.
   if (Array.isArray(allowed)) return allowed.map(a => valueSaid(field, a, entities)).join(` ${tr("detail.or")} `);
   if (typeof text === "string") return text;
+  if (typeof mz === "number") return `${mz} ${ion}`;
   if (typeof pattern === "string" && Array.isArray(couplings))
     return [pattern, ...couplings.map(j => `${(j as number).toFixed(1)} Hz`)].join(", ");
   return null;

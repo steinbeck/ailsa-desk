@@ -20,6 +20,7 @@
 }
 .details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   justify-items: start;
   min-width: 0;
@@ -37,6 +38,7 @@
 }
 .detail-facts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   margin: 0;
 }
@@ -53,6 +55,8 @@
 }
 .detail-facts dd {
   min-width: 0;
+  /* A text from outside may turn the direction of writing; not of what stands beside it. */
+  unicode-bidi: isolate;
   margin: 0;
 }
 .exchange {
