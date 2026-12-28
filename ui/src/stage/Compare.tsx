@@ -36,7 +36,9 @@ export function Compare() {
             <figcaption>
               {c.mean !== null ? <strong>{t("candidates.mean", { mean: ppm(c.mean, 1) })}</strong> : null}
               {c.outside > 0 ? (
-                <span className="attention small">{t("candidates.outside", { n: c.outside, m: c.compared })}</span>
+                <span className={c.outside > (list?.usual_outside ?? 0) ? "attention small" : "soft small"}>
+                  {t("candidates.outside", { n: c.outside, m: c.compared })}
+                </span>
               ) : null}
             </figcaption>
           </figure>

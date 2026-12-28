@@ -1,6 +1,20 @@
 /** The way to the core. The shell offers `window.ailsaDesk`; in a browser during development a WebSocket stands in. */
 
-export type MenuAction = string;
+export interface MenuItem {
+  /** Sent back by `onMenu`. */
+  id: string;
+  label: string;
+  enabled: boolean;
+  checked?: boolean;
+  /** Electron's spelling: `CmdOrCtrl+Shift+O`. */
+  accelerator?: string;
+}
+
+/** The whole menu in the language of the interface. The shell adds only what the system expects. */
+export interface MenuModel {
+  language: "en" | "de";
+  menus: { id: string; label: string; items: MenuItem[] }[];
+}
 
 export interface Shell {
   platform: "darwin" | "win32" | "linux";
@@ -14,10 +28,13 @@ export interface Shell {
   saveAs(suggested: string, extensions: string[]): Promise<string | null>;
   /** Path of something dropped on the window. */
   pathOf(file: File): string;
-  onMenu(listener: (action: MenuAction) => void): void;
-  /** Lets the native menu know what can be done now and how undo reads. */
-  setMenu(state: { undo: string | null; redo: string | null; project: boolean; language: string }): void;
+  onMenu(listener: (id: string) => void): void;
+  setMenu(menu: MenuModel): void;
   openExternal(url: string): void;
+  /** Lets title bar and native menus follow the appearance chosen in the app. */
+  setAppearance?(mode: "system" | "light" | "dark"): void;
+  /** For the diagnostic report: names and versions of system and shell, nothing about the person. */
+  info?(): Promise<Record<string, string>>;
 }
 
 declare global {
@@ -50,7 +67,9 @@ function browserShell(): Shell {
     onMenu: listener => {
       Object.assign(window, { menu: listener });
     },
-    setMenu: () => {},
+    setMenu: model => {
+      Object.assign(window, { menuModel: model });
+    },
     openExternal: url => window.open(url, "_blank", "noreferrer"),
   };
 }

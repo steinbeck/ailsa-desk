@@ -317,3 +317,15 @@
   gap: 12px;
   margin-top: 10px;
 }
+
+.objections {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 12px 8px;
+}
+.objection {
+  padding-inline-start: 8px;
+  border-inline-start: 5px solid var(--alarm);
+}
