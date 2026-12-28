@@ -59,9 +59,9 @@ The pictures show the supplied example, measured by Miguel Gilabert, National Un
 
 | | |
 |---|---|
-| **Works on the main branch** | Reading Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML; processing raw data; peaks, integrals, multiplets; atoms and correlations; search with LSD and exact check of each structure; ranking, comparison, what-if; record, undo, project file; separate search for known compounds |
-| **Written, not yet connected to the window** | NMReDATA and mass spectra (mzML), Surge as second engine, AI runs, fragments, editing the LSD input |
-| **In the works** | packages and updates, report, export of structures and tables, tour and help |
+| **Works on the main branch** | Reading Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML; processing raw data; peaks, integrals, multiplets; atoms and correlations; search with LSD and exact check of each structure; ranking, comparison, what-if; record, undo, project file; separate search for known compounds; tour through the example and help, English and German |
+| **Written, not yet connected to the window** | AI runs, test of a structure of your own, NMReDATA and mass spectra (mzML), Surge as second engine |
+| **In the works** | packages and updates, report, export of structures and tables, drawing fragments, editing the LSD input |
 | **Not planned for now** | stereochemistry, reconstruction of non-uniformly sampled data, Macs with Intel processor, Windows on ARM |
 
 [`features.json`](features.json) lists every behaviour the first version must show, with the way to check it. An entry counts as done
@@ -90,7 +90,8 @@ the one we built, and how to open it without switching off any protection.
 
 ## First structure
 
-1. Start the app and choose **Try the example**: six spectra of a natural product, C14H18O2.
+1. Start the app and choose **Try the example**: six spectra of a natural product, C14H18O2. A tour of about ten minutes explains each
+   step; you can leave it at any time.
 2. Enter the formula at the top left.
 3. The line above the spectra asks one question at a time: which lines are signals, what kind of carbon each one is, which protons
    are neighbours, which carbons are two or three bonds away. Answer it, or do something else instead.
