@@ -126,6 +126,10 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `spectrum.data` | `spectrum` | raw data: axes in the JSON, points as 32-bit floating-point numbers |
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
+| `spectrum.scans` | `spectrum` | table of contents of a mass spectrometry run: number, time, level and base peak of each spectrum |
+| `hints` | | marked peaks of mass, infrared and UV spectra with what they may mean |
+| `formula.ions` | | the ion types offered for an exact mass |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`, optional, and further limits | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
 | `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
