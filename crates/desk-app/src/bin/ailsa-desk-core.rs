@@ -123,7 +123,7 @@ fn serve(arguments: &[String]) -> ExitCode {
     }
     app.keep_saving();
     if let Err(refusal) = app.ai_open_door() {
-        app.problems.note("mcp", &refusal.code, &refusal.text.en);
+        desk_app::diagnostics::note(&app, "mcp", &refusal.code, &refusal.text.en, &[]);
     }
     {
         let out = out.clone();

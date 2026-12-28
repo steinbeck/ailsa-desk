@@ -222,7 +222,7 @@ fn run_engine(
 fn note_failure(app: &App, result: &SearchResult) {
     if matches!(result.outcome, Outcome::Failed | Outcome::Refused | Outcome::NotRun) {
         let code = format!("{:?}", result.outcome);
-        app.problems.note("engine", &code, result.message.as_deref().unwrap_or("no message"));
+        crate::diagnostics::note(app, "engine", &code, result.message.as_deref().unwrap_or("no message"), &[]);
     }
 }
 

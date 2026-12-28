@@ -234,6 +234,8 @@ jobs:
           persist-credentials: false
       - name: Links between the pages, methods of the protocol
         run: python3 tools/docs.py
+      - name: The known gaps are the same everywhere
+        run: python3 tools/gaps.py
       - name: Rules of the prepared maintenance
         run: python3 -m unittest discover -s tools/maintenance
 

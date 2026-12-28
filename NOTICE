@@ -40,8 +40,10 @@ nmrglue 0.12, https://www.nmrglue.com
     table of filter delays
 
 MS-Numpress, https://github.com/ms-numpress/ms-numpress
-    Johan Teleman and others, Mol. Cell. Proteomics 2014, 13, 1537. Apache License 2.0 and BSD 3-Clause licence.
-    crates/spectro-io/src/formats/mzml/decode.rs: decoding after the description and the reference implementation
+    Copyright 2013 Johan Teleman. Teleman and others, Mol. Cell. Proteomics 2014, 13, 1537. Offered under the Apache License
+    2.0 or the BSD 3-Clause licence; used here under the Apache License 2.0, text in third_party/licences/Apache-2.0.txt.
+    crates/spectro-io/src/formats/mzml/decode.rs: decoding, written anew in Rust after the description and the
+    reference implementation
 
 AILSA, https://github.com/steinbeck/ailsa
     Copyright (c) 2026 Christoph Steinbeck. MIT licence.

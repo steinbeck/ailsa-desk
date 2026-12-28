@@ -8,6 +8,7 @@ use desk_core::exec::{Refusal, kind_name};
 use desk_core::model::Entity;
 use desk_core::state::State;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -84,14 +85,78 @@ fn is_path(word: &str) -> bool {
     word.contains(['/', '\\'])
 }
 
-/// `spectrum.zip`, `Anna.ailsadesk:`, but not `3.5`, `e.g.` or `C14H18O2.`
+/// `spectrum.zip`, `Anna.ailsadesk:`, `7.zip`, but not `3.5`, `e.g.` or `C14H18O2.`
 fn is_file_name(word: &str) -> bool {
     let word = word.trim_matches(|c: char| !c.is_alphanumeric());
     let Some((name, ending)) = word.rsplit_once('.') else { return false };
-    name.len() > 1
+    !name.is_empty()
+        && !name.contains('@')
         && (2..=10).contains(&ending.len())
         && ending.chars().all(char::is_alphanumeric)
         && ending.starts_with(char::is_alphabetic)
+}
+
+/// Words after which the name of a file may begin.
+const LEADING: &[&str] = &[
+    "open", "read", "reading", "write", "writing", "load", "loading", "save", "saving", "file", "in", "of", "at", "to",
+];
+
+/// `Müller`, `7`, `Brucin`: what may belong to a name with spaces beside a piece of a path. Our own sentences go on in small
+/// letters.
+fn may_belong_to_a_name(word: &str) -> bool {
+    word.chars().find(|c| c.is_alphanumeric()).is_none_or(|c| !c.is_ascii_lowercase())
+}
+
+/// Keys, passwords in the head of a request, addresses of people, and the InChIKey, which names a structure.
+fn is_secret(word: &str) -> bool {
+    let word = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+    let (digits, letters) = (word.chars().any(|c| c.is_ascii_digit()), word.chars().any(|c| c.is_ascii_alphabetic()));
+    let code = word.chars().all(|c| c.is_ascii_alphanumeric() || "-_=+.~".contains(c));
+    let begins =
+        ["sk-", "pk-", "key-", "ghp_", "gho_", "github_pat_", "AIza", "eyJ"].iter().any(|b| word.starts_with(b));
+    let inchikey = word.len() == 27 && word.split('-').map(str::len).eq([14, 10, 1]);
+    (begins && word.len() > 8)
+        || (code && digits && letters && word.len() >= 20)
+        || inchikey
+        || word.split_once('@').is_some_and(|(who, place)| !who.is_empty() && place.contains('.'))
+}
+
+/// What a request brought along from outside: names, paths and their parts, titles, formulas. A refusal may repeat it.
+pub fn given(params: &Value) -> Vec<String> {
+    // `used`, `atoms.set`, `a7`: words of the protocol, which tell what went wrong.
+    let ours = |text: &str| text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._".contains(c));
+    let mut found = Vec::new();
+    let mut open = vec![params];
+    while let Some(value) = open.pop() {
+        match value {
+            Value::String(text) if text.contains(['/', '\\']) => {
+                found.push(text.clone());
+                // Every part of a path is a name, however it is written.
+                found.extend(text.split(['/', '\\']).map(str::to_owned));
+            }
+            Value::String(text) if !ours(text) => found.push(text.clone()),
+            Value::Array(list) => open.extend(list),
+            Value::Object(map) => open.extend(map.values()),
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Notes a problem without the names of the open project and without those in `given`.
+pub fn note(app: &App, place: &str, code: &str, text: &str, given: &[String]) {
+    let text = without(text, given.iter().map(String::as_str).collect());
+    let text = match app.state() {
+        Ok(state) => without_names(&text, &state),
+        Err(_) => text,
+    };
+    app.problems.note(place, code, &text);
+}
+
+fn without(text: &str, mut names: Vec<&str>) -> String {
+    names.retain(|n| n.chars().count() > 2);
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    names.into_iter().fold(text.to_owned(), |text, name| text.replace(name, "…"))
 }
 
 fn own_names() -> Vec<String> {
@@ -124,45 +189,11 @@ pub fn without_names(text: &str, state: &State) -> String {
             _ => {}
         }
     }
-    names.retain(|n| n.chars().count() > 2);
-    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
-    names.into_iter().fold(text.to_owned(), |text, name| text.replace(name, "…"))
+    without(text, names)
 }
 
-/// Names of files and folders in the paths of a request, the longest first. A refusal repeats them without the path around
-/// them, and then they look like any other word.
-pub fn places_in(params: &serde_json::Value) -> Vec<String> {
-    fn collect(value: &serde_json::Value, names: &mut Vec<String>) {
-        match value {
-            serde_json::Value::String(s) if is_path(s) => {
-                for name in s.rsplit(['/', '\\']).filter(|n| !n.is_empty()).take(2) {
-                    names.push(name.to_owned());
-                    names.extend(name.rsplit_once('.').map(|(stem, _)| stem.to_owned()));
-                }
-            }
-            serde_json::Value::Array(list) => list.iter().for_each(|v| collect(v, names)),
-            serde_json::Value::Object(map) => map.values().for_each(|v| collect(v, names)),
-            _ => {}
-        }
-    }
-    let mut names = Vec::new();
-    collect(params, &mut names);
-    names.retain(|n| n.chars().count() > 2);
-    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
-    names
-}
-
-/// Long words of letters and figures, or what follows the word that announces a key.
-fn is_key(word: &str, before: Option<&str>) -> bool {
-    let word = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
-    let mixed = word.contains(|c: char| c.is_ascii_digit()) && word.contains(|c: char| c.is_ascii_alphabetic());
-    let one = word.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
-    word.starts_with("sk-")
-        || (one && mixed && word.len() >= 24)
-        || (word.len() > 7 && before.is_some_and(|b| b.trim_end_matches(':').eq_ignore_ascii_case("bearer")))
-}
-
-/// Takes out everything that may name a person, a sample or a place: quoted words, paths, file names, the user.
+/// Takes out everything that may name a person, a sample or a place, and what looks like a key: quoted words, paths, file
+/// names, the user, addresses.
 pub fn clean(text: &str) -> String {
     clean_of(text, &own_names())
 }
@@ -197,21 +228,33 @@ fn clean_of(text: &str, names: &[String]) -> String {
     let mut lines = Vec::new();
     for line in out.lines() {
         let words: Vec<&str> = line.split(' ').collect();
-        let before = |i: usize| i.checked_sub(1).and_then(|i| words.get(i)).copied();
-        let words: Vec<&str> =
-            words.iter().enumerate().map(|(i, w)| if is_key(w, before(i)) { "[key]" } else { *w }).collect();
         // Folder names may contain spaces: everything from the first to the last piece of a path goes.
         let first = words.iter().position(|w| is_path(w) || is_file_name(w));
         let last = words.iter().rposition(|w| is_path(w) || is_file_name(w));
-        lines.push(match (first, last) {
-            (Some(first), Some(last)) => {
+        let line = match (first, last) {
+            (Some(mut first), Some(mut last)) => {
+                // `Brucine batch 7.zip`, `/data/Brucine 7`: the neighbours belong to the name. Where a file name begins
+                // cannot be seen, so nothing is kept but what stands before the first word that leads up to one.
+                if !is_path(words[first]) {
+                    let leads = |w: &&str| w.ends_with(':') || LEADING.contains(&w.to_lowercase().as_str());
+                    first = words[..first].iter().position(leads).map_or(0, |at| at + 1);
+                }
+                while words.get(last + 1).is_some_and(|w| may_belong_to_a_name(w) && !w.starts_with('(')) {
+                    last += 1;
+                }
                 let mut kept: Vec<&str> = words[..first].to_vec();
                 kept.push("[path]");
                 kept.extend(&words[last + 1..]);
                 kept.join(" ")
             }
-            _ => words.join(" "),
-        });
+            _ => line.to_owned(),
+        };
+        let mut words: Vec<&str> = Vec::new();
+        for word in line.split(' ') {
+            let after_bearer = words.last().is_some_and(|w| w.trim_end_matches(':').eq_ignore_ascii_case("bearer"));
+            words.push(if after_bearer || is_secret(word) { "[key]" } else { word });
+        }
+        lines.push(words.join(" "));
     }
     let mut out = lines.join("\n");
     for name in names {
@@ -332,28 +375,57 @@ mod tests {
             let cleaned = clean_of(text, &names);
             assert!(!cleaned.contains("Brucine") && !cleaned.to_lowercase().contains("erika"), "{text} -> {cleaned}");
         }
-        assert_eq!(clean_of("Error 116 in line 12, e.g. 3.5 ppm.", &names), "Error 116 in line 12, e.g. 3.5 ppm.");
+        // Found by a reviewer: names without quotation marks, with spaces, and keys.
+        for text in [
+            "Brucine batch 7.zip",
+            "Cannot open Brucine from Batch 7.zip",
+            "cannot read /home/erika/Data/Brucine Batch 7: no such file",
+            "file:///Users/erika/Brucine%207/1r failed",
+            r"ENOENT \\server\group\Brucine\ser",
+            "TypeError at C:\\Users\\Erika Brucine\\Batch 7\\pdata\\1\\1r",
+        ] {
+            let cleaned = clean_of(text, &names);
+            assert!(!cleaned.contains("Brucine") && !cleaned.contains("Batch"), "{text} -> {cleaned}");
+        }
+        let (random, long) = ("AbCdEf0123456789".repeat(2), "abcdefghijk1234567890");
+        for text in [
+            format!("key sk-ant-{random} refused"),
+            format!("Authorization: Bearer {long}"),
+            format!("Authorization: Bearer {}", "short"),
+            format!("({random})"),
+            "HENCVVUSSBDNMR-UHFFFAOYSA-N is not among them".to_owned(),
+            "write to erika.muster@example.org, please".to_owned(),
+        ] {
+            let cleaned = clean_of(&text, &names);
+            assert!(cleaned.contains("[key]"), "{text} -> {cleaned}");
+            for part in [&random, long, "short", "HENCVV", "muster"] {
+                assert!(!cleaned.contains(part), "{text} -> {cleaned}");
+            }
+        }
+        for plain in [
+            "Error 116 in line 12, e.g. 3.5 ppm.",
+            "The search stopped: LSD ended with 255 (No solution found.)",
+            "present, SHA-256 begins with 0123456789ab",
+            "called `Option::unwrap()` on a `None` value",
+        ] {
+            let kept = clean_of(plain, &names);
+            assert!(!kept.contains('['), "{plain} -> {kept}");
+        }
         assert_eq!(clean_of("No such file: /a b/c d/e (os error 2)", &names), "No such file: [path] (os error 2)");
     }
 
     #[test]
-    fn names_in_the_paths_of_a_request_are_known() {
-        let params = serde_json::json!({ "command": { "args": { "paths": ["/data/Anna/my Brucine", r"C:\x\Emetine.zip"] } },
-            "why": "no path", "n": 3 });
-        assert_eq!(places_in(&params), ["Emetine.zip", "my Brucine", "Emetine", "Anna"]);
-    }
-
-    #[test]
-    fn keys_are_left_out() {
-        // Put together here, so that no text in this file looks like a key.
-        let (long, short) = ("a1B2c3".repeat(6), "abcd".repeat(3));
-        for text in [format!("401: sk-{}-{short}", "ant"), format!("key {long} refused"), format!("Bearer {short}")] {
-            let cleaned = clean_of(&text, &[]);
-            assert!(cleaned.contains("[key]") && !cleaned.contains(&short) && !cleaned.contains(&long), "{cleaned}");
-        }
-        for text in ["C14H18O2 cannot be read", "The bearer of this", "LSD 3.5.3, error 116"] {
-            assert_eq!(clean_of(text, &[]), text);
-        }
+    fn what_a_request_brought_along_is_not_repeated() {
+        let given = given(&serde_json::json!({
+            "command": { "cmd": "data.import", "args": { "paths": ["/home/x/meine brucin probe", r"D:\\Data\\Alkaloid"] } },
+            "title": "Alkaloid from nux vomica", "status": "used", "atom": "a7", "formula": "C23H26N2O4",
+        }));
+        let told =
+            "meine brucin probe cannot be opened, Alkaloid neither; a7 is used, C23H26N2O4 (Alkaloid from nux vomica)";
+        assert_eq!(
+            without(told, given.iter().map(String::as_str).collect()),
+            "… cannot be opened, … neither; a7 is used, … (…)"
+        );
     }
 
     #[test]
