@@ -81,6 +81,16 @@ pub fn check_points(source: &dyn Source, path: &str, sizes: &[usize]) -> Result<
     Ok(product)
 }
 
+/// Sets values that are not finite to zero and returns the remark that says so.
+pub fn replace_invalid(re: &mut [f64], im: &mut [f64]) -> Option<String> {
+    let mut lost = 0usize;
+    for value in re.iter_mut().chain(im).filter(|v| !v.is_finite()) {
+        *value = 0.0;
+        lost += 1;
+    }
+    (lost > 0).then(|| format!("{lost} values in the file are not numbers and were set to zero"))
+}
+
 /// Folder part of a path inside a source; empty for the root.
 pub fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(dir, _)| dir)

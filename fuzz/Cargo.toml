@@ -33,3 +33,31 @@ path = "fuzz_targets/jcamp.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "jeol"
+path = "fuzz_targets/jeol.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nmrml"
+path = "fuzz_targets/nmrml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nmrpipe"
+path = "fuzz_targets/nmrpipe.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "varian"
+path = "fuzz_targets/varian.rs"
+test = false
+doc = false
+bench = false

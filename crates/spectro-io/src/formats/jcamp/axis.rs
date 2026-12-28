@@ -131,14 +131,19 @@ pub fn shift_axis(grid: Grid, edges: (f64, f64), reference: &Reference, remarks:
     let (high, low) = (edges.0.max(edges.1), edges.0.min(edges.1));
     let middle = f64::midpoint(edges.0, edges.1) + grid.step / 2.0;
     let tolerance = 1.01 * grid.step.abs();
-    let counts_from_edge = low.abs() <= tolerance;
+    // Exactly zero, or near it: then other statements in the file decide.
+    let counts_from_edge = low.abs() <= 0.01 * grid.step.abs();
+    let may_count_from_edge = low.abs() <= tolerance;
     // A place on the axis whose shift is known: position in Hz and shift in ppm.
     let known = |approximate: f64| {
-        let fits = |o: &f64| counts_from_edge || (high / approximate - o).abs() < 0.02 + 2.0 * tolerance / approximate;
+        let fits =
+            |o: &f64| may_count_from_edge || (high / approximate - o).abs() < 0.02 + 2.0 * tolerance / approximate;
         match (reference.offset.filter(fits), reference.point, reference.zero) {
             (Some(offset), ..) => Some((high, offset)),
-            (None, Some((point, shift)), _) if counts_from_edge => Some((edges.0 + (point - 1.0) * grid.step, shift)),
-            (None, None, Some(zero)) if counts_from_edge => Some((zero, 0.0)),
+            (None, Some((point, shift)), _) if may_count_from_edge => {
+                Some((edges.0 + (point - 1.0) * grid.step, shift))
+            }
+            (None, None, Some(zero)) if may_count_from_edge => Some((zero, 0.0)),
             _ if counts_from_edge => None,
             _ => Some((0.0, 0.0)),
         }
