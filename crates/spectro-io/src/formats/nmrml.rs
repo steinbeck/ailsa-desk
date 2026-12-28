@@ -402,13 +402,15 @@ impl Document {
             // Only if it covers the same width.
             if axis.reference_mhz.is_some_and(|reference| (mhz / reference - 1.0).abs() < 1e-3) {
                 axis.centre_ppm = Some((first + last) / 2.0);
+                return axis;
             }
         }
-        if axis.centre_ppm.is_none() {
-            remarks.push(
-                "the file states no reference for the shift axis; the spectrum has to be referenced by hand".into(),
-            );
-        }
+        let remark = if axis.centre_ppm.is_some() {
+            "the shift axis was calculated from the frequencies in the file; it is only as good as their reference"
+        } else {
+            "the file states no reference for the shift axis; the spectrum has to be referenced by hand"
+        };
+        remarks.push(remark.into());
         axis
     }
 
@@ -442,7 +444,8 @@ impl Document {
         if let Some((first, last, is_ppm)) = spectrum.range {
             // The writers state the edges of the spectral width, not the position of the last point.
             let unit = if is_ppm { Unit::Ppm } else { Unit::Hertz };
-            let axis = Axis::new(size, Domain::Frequency, unit, first, (last - first) / size as f64);
+            let mut axis = Axis::new(size, Domain::Frequency, unit, first, (last - first) / size as f64);
+            axis.centre_ppm = is_ppm.then_some((first + last) / 2.0);
             return Ok(finish(axis, first_part, is_pairs.then_some(second_part), remarks));
         }
         if is_pairs {

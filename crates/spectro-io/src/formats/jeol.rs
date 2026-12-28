@@ -87,7 +87,7 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
     let experiment = file.experiment();
     let mut direct_axis = file.axis(direct, None, &mut remarks);
     if direct.is_time() {
-        direct_axis.group_delay = file.group_delay(&mut remarks);
+        direct_axis.group_delay = file.group_delay(direct_axis.step, &mut remarks);
         // The software multiplies the imaginary part by -1 before it transforms.
         data.ri.iter_mut().chain(&mut data.ii).flatten().for_each(|v| *v = -*v);
     }
@@ -565,8 +565,9 @@ impl File {
 
     /// Points by which the receiver filter delays the signal. The filter works in stages; `orders` gives their number and
     /// lengths, `factors` by how much each of them thins out the points. A stage of length n delays by (n - 1) / 2 of its
-    /// input points.
-    fn group_delay(&self, remarks: &mut Vec<String>) -> Option<f64> {
+    /// input points. The pause between pulse and first point (`acq_delay`) acts the other way; in carbon spectra it may last
+    /// several points.
+    fn group_delay(&self, dwell: f64, remarks: &mut Vec<String>) -> Option<f64> {
         if !self.text("digital_filter").is_some_and(|t| t.eq_ignore_ascii_case("true")) {
             return None;
         }
@@ -584,7 +585,8 @@ impl File {
                 thinning *= factor;
                 delay += (order - 1.0) / 2.0 / thinning;
             }
-            Some(delay).filter(|d| *d >= 0.0 && *d < 1e4)
+            let pause = self.number("acq_delay").filter(|t| *t > 0.0 && *t < 0.1).unwrap_or(0.0) / dwell;
+            Some(delay - pause).filter(|d| *d > 0.0 && *d < 1e4)
         });
         if delay.is_none() {
             remarks.push(

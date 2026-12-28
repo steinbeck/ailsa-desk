@@ -8,7 +8,8 @@ use spectro_io::{Dataset, Domain, Encoding2D, ErrorKind, ExperimentKind, Find, F
 use std::path::Path;
 
 fn sample(path: &str) -> Dataset {
-    let source = spectro_io::source::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(path)).unwrap();
+    let source =
+        spectro_io::source::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(path)).unwrap();
     let finds = spectro_io::scan(source.as_ref()).finds;
     assert_eq!(finds.len(), 1, "{finds:?}");
     let data = spectro_io::read(source.as_ref(), &finds[0]).unwrap();
@@ -140,7 +141,10 @@ fn a_varian_measurement_stopped_early_ends_with_the_last_complete_increment() {
     assert_eq!(data.experiment.kind, ExperimentKind::Noesy);
     // The second row of a pair is negated, both are conjugated.
     assert_eq!((at(&data, 2, 0), at(&data, 3, 0)), ((200.0, -201.0), (-300.0, 301.0)));
-    assert_eq!(data.remarks.iter().filter(|r| r.contains("7 of 16") || r.contains("one row instead of two")).count(), 2);
+    assert_eq!(
+        data.remarks.iter().filter(|r| r.contains("7 of 16") || r.contains("one row instead of two")).count(),
+        2
+    );
     assert!(data.axes[0].centre_ppm.is_none());
 }
 
@@ -166,8 +170,8 @@ fn jeol_1d_raw() {
     let axis = &data.axes[0];
     assert_near(axis.step, 3.184e-5, 1e-15);
     assert_near(axis.centre_ppm.unwrap(), 120.0, 1e-9);
-    // Two stages of length 28 and 73 that thin out by 4 and 2.
-    assert_near(axis.group_delay.unwrap(), 27.0 / 2.0 / 8.0 + 72.0 / 2.0 / 2.0, 1e-12);
+    // Two stages of length 28 and 73 that thin out by 4 and 2, less the 21.89 µs between pulse and first point.
+    assert_near(axis.group_delay.unwrap(), 27.0 / 2.0 / 8.0 + 72.0 / 2.0 / 2.0 - 21.89 / 31.84, 1e-9);
     let e = &data.experiment;
     assert_eq!((e.kind, e.pulse_sequence.as_deref()), (ExperimentKind::Dept135, Some("dept.ex2")));
     assert_eq!((e.scans, e.solvent.as_deref()), (Some(500), Some("DMSO-D6")));
@@ -313,7 +317,9 @@ fn nmrml(text: String) -> (MemorySource, Vec<Find>) {
 fn nmrml_fid_and_spectrum() {
     let (source, finds) = nmrml(NMRML.to_owned());
     assert_eq!(finds.iter().map(|f| f.part.as_str()).collect::<Vec<_>>(), ["fid", "spectrum 1"]);
-    assert!(finds.iter().all(|f| f.experiment.kind == ExperimentKind::Other1d || f.experiment.pulse_sequence.is_some()));
+    assert!(
+        finds.iter().all(|f| f.experiment.kind == ExperimentKind::Other1d || f.experiment.pulse_sequence.is_some())
+    );
     let fid = spectro_io::read(&source, &finds[0]).unwrap();
     // The same as in the Varian folder it was made from.
     assert_eq!(fid.block, sample("varian/hygrophorone-dept").block);
@@ -334,7 +340,9 @@ fn with_fid(format: &str, points: usize, bytes: &[u8]) -> String {
     let data = base64::engine::general_purpose::STANDARD.encode(bytes);
     // Some writers break the lines.
     let data = data.as_bytes().chunks(60).map(|l| std::str::from_utf8(l).unwrap()).collect::<Vec<_>>().join("\n    ");
-    format!("{head}<fidData compressed=\"false\" encodedLength=\"7\" byteFormat=\"{format}\">\n{data}\n</fidData>{tail}")
+    format!(
+        "{head}<fidData compressed=\"false\" encodedLength=\"7\" byteFormat=\"{format}\">\n{data}\n</fidData>{tail}"
+    )
 }
 
 #[test]
@@ -361,15 +369,13 @@ fn nmrml_numbers_are_what_they_are_and_not_what_the_file_calls_them() {
 #[test]
 fn nmrml_two_dimensional_raw_data() {
     let numbers: Vec<u8> = (0..32).flat_map(|n| f64::from(n).to_le_bytes()).collect();
-    let text = with_fid("complex128", 8, &numbers)
-        .replace("acquisition1D", "acquisitionMultiD")
-        .replace(
-            "</acquisitionParameterSet>",
-            "<IndirectDimensionParameterSet decoupled=\"false\" numberOfDataPoints=\"4\">
+    let text = with_fid("complex128", 8, &numbers).replace("acquisition1D", "acquisitionMultiD").replace(
+        "</acquisitionParameterSet>",
+        "<IndirectDimensionParameterSet decoupled=\"false\" numberOfDataPoints=\"4\">
              <acquisitionNucleus name=\"hydrogen atom\"/><sweepWidth value=\"5000\"/>
              <effectiveExcitationField value=\"399.8\"/><irradiationFrequency value=\"399.802\"/>
              <encodingMethod name=\"States\"/></IndirectDimensionParameterSet></acquisitionParameterSet>",
-        );
+    );
     let (source, finds) = nmrml(text);
     let data = spectro_io::read(&source, &finds[0]).unwrap();
     assert_eq!((data.shape(), finds[0].dimensions), (vec![4, 4], 2));
