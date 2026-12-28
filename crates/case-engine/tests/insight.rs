@@ -1,0 +1,537 @@
+//! Questions about the example solved by hand (nmrXiv S3041, C14H18O2, CC-BY-4.0, doi:10.57992/nmrxiv.p232.s3041).
+//!
+//! The expected numbers come from the evaluation by hand and from LSD 3.5.3 called directly. Needs LSD, see `example.rs`.
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+mod common;
+
+use case_engine::check::violation;
+use case_engine::graph::Structure;
+use case_engine::insight::{
+    Answer, Conflict, ConflictOptions, Group, Lab, Obstacle, Reading, assumptions, common as shared, compare, conflict,
+    next_evidence, stability, support, what_if,
+};
+use case_engine::lsd::Lsd;
+use case_engine::problem::{LinkKind, Problem, Statement};
+use case_engine::search::{Cancel, Candidate, Outcome, SearchResult, search_with};
+use common::{LIMITS, Naive, atom, bond, held, hmbc, is_right, link, program, round, with};
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+
+struct Desk {
+    engine: Lsd,
+    folder: tempfile::TempDir,
+    cancel: Cancel,
+}
+
+impl Desk {
+    fn new() -> Option<Self> {
+        let engine = Lsd::new(&program("AILSA_DESK_LSD")?);
+        Some(Self { engine, folder: tempfile::tempdir().unwrap(), cancel: Cancel::default() })
+    }
+
+    fn lab(&self) -> Lab<'_> {
+        Lab { engine: &self.engine, folder: self.folder.path(), limits: LIMITS, cancel: &self.cancel }
+    }
+
+    fn search(&self, problem: &Problem) -> SearchResult {
+        let folder = tempfile::tempdir().unwrap();
+        search_with(&self.engine, problem, folder.path(), LIMITS, &self.cancel, &|_| {})
+    }
+
+    fn conflict(&self, problem: &Problem, trusted: Vec<Statement>) -> Conflict {
+        let options = ConflictOptions { trusted, ..ConflictOptions::default() };
+        conflict(&self.lab(), problem, &options, &|_| {}).unwrap()
+    }
+}
+
+fn names(list: &[Statement]) -> Vec<String> {
+    list.iter().map(ToString::to_string).collect()
+}
+
+/// Right one first.
+fn both(result: &SearchResult) -> [&Candidate; 2] {
+    let [a, b] = &result.candidates[..] else { panic!("{} candidates", result.candidates.len()) };
+    if is_right(&a.assignments[0]) { [a, b] } else { [b, a] }
+}
+
+#[test]
+fn rounds_as_written_down() {
+    let Some(desk) = Desk::new() else { return };
+    for (number, assignments, structures) in [(1, 172, 45), (2, 36, 10), (3, 14, 4), (4, 4, 2), (6, 2, 2)] {
+        let result = desk.search(&round(number));
+        assert_eq!((result.assignments(), result.candidates.len()), (assignments, structures), "round {number}");
+    }
+}
+
+#[test]
+fn what_the_correlation_over_four_bonds_would_change() {
+    let Some(desk) = Desk::new() else { return };
+    // 0.93 / 163.11 in round 6: as an ordinary coupling 0, up to four bonds 1, not used 2.
+    let p = with(round(6), held(&[(2, 13)]));
+    let answers = what_if(&desk.lab(), &p, &["hmbc-2-13".into()], &[4, 5], &|_| {}).unwrap();
+    let counts: Vec<(Reading, Outcome, usize)> =
+        answers[0].readings.iter().map(|r| (r.reading, r.count.outcome, r.count.structures)).collect();
+    assert_eq!(
+        counts,
+        [
+            (Reading::Ordinary, Outcome::NoSolution, 0),
+            (Reading::UpTo { bonds: 4 }, Outcome::Solutions, 1),
+            (Reading::UpTo { bonds: 5 }, Outcome::Solutions, 2),
+            (Reading::NotUsed, Outcome::Solutions, 2),
+        ]
+    );
+    // The one structure is the right one.
+    let result = desk.search(&p);
+    assert_eq!(answers[0].readings[1].count.candidates, [both(&result)[0].identity.clone()]);
+}
+
+#[test]
+fn what_if_agrees_with_separate_searches() {
+    let Some(desk) = Desk::new() else { return };
+    let p = with(round(3), held(&[(2, 13), (1, 5), (5, 10), (1, 10), (3, 10)]));
+    let ids: Vec<String> = p.links.iter().map(|l| l.id.clone()).collect();
+    let reported = Mutex::new(BTreeSet::new());
+    let answers = what_if(&desk.lab(), &p, &ids, &[4], &|w| {
+        reported.lock().unwrap().insert(w.link.clone());
+    })
+    .unwrap();
+    assert_eq!(answers.iter().map(|w| w.link.clone()).collect::<Vec<_>>(), ids);
+    assert_eq!(reported.into_inner().unwrap().len(), ids.len());
+    for (i, answer) in answers.iter().enumerate() {
+        for reading in &answer.readings {
+            let mut alone = p.clone();
+            (alone.links[i].used, alone.links[i].reach) = match reading.reading {
+                Reading::Ordinary => (true, None),
+                Reading::UpTo { bonds } if p.links[i].kind == LinkKind::Hmbc => (true, Some((2, bonds))),
+                Reading::UpTo { bonds } => (true, Some((3, bonds))),
+                Reading::NotUsed => (false, None),
+            };
+            let direct = desk.search(&alone);
+            let counted = &reading.count;
+            assert_eq!(
+                (counted.outcome, counted.structures, counted.assignments),
+                (direct.outcome, direct.candidates.len(), direct.assignments()),
+                "{} {:?}",
+                answer.link,
+                reading.reading
+            );
+        }
+    }
+    // Nothing is left behind.
+    assert_eq!(std::fs::read_dir(desk.folder.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn two_weak_peaks_that_exclude_each_other() {
+    let Some(desk) = Desk::new() else { return };
+    // Round 5c: either of the weak peaks 6.64 / 199.95 and 2.66 / 107.20 fits, both together do not. LSD called directly
+    // with each line of the input left out in turn finds solutions in these two cases only.
+    let p = with(round(4), hmbc(&[(1, 5), (5, 10)]));
+    let found = desk.conflict(&p, Vec::new());
+    assert_eq!(found.whole, Some(Answer::Nothing));
+    assert_eq!(names(&found.singles.list), ["hmbc-1-5", "hmbc-5-10"]);
+    assert!(found.singles.complete && found.complete && found.together.list.is_empty());
+    let without = |g| found.groups.iter().find(|x| x.group == g).unwrap().without;
+    assert_eq!(without(Group::Links), Answer::Fits);
+    assert_eq!(without(Group::Bonds), Answer::Nothing);
+    assert_eq!(without(Group::Everything), Answer::Fits);
+    assert!(found.runs <= p.statements().len(), "{} runs", found.runs);
+
+    // The contradictory set is one: nothing fits it. And nothing in it is superfluous.
+    let core = found.core.unwrap();
+    assert!(core.irreducible && core.statements.len() < p.statements().len());
+    let only =
+        |keep: &[Statement]| p.statements().iter().filter(|s| !keep.contains(s)).fold(p.clone(), |p, s| p.without(s));
+    assert_eq!(desk.search(&only(&core.statements)).outcome, Outcome::NoSolution);
+
+    // With all else taken for granted the answer is just these two.
+    let trusted =
+        p.statements().into_iter().filter(|s| !["hmbc-1-5", "hmbc-5-10"].contains(&&*s.to_string())).collect();
+    let found = desk.conflict(&p, trusted);
+    assert_eq!(names(&found.core.unwrap().statements), ["hmbc-1-5", "hmbc-5-10"]);
+}
+
+#[test]
+fn a_methyl_group_with_five_partners() {
+    let Some(desk) = Desk::new() else { return };
+    let p = with(round(3), hmbc(&[(2, 13)]));
+    let found = desk.conflict(&p, Vec::new());
+    assert_eq!(names(&found.singles.list), ["hmbc-2-13"]);
+    let expected = Obstacle::TooManyPartners {
+        atom: 12,
+        kind: LinkKind::Hmbc,
+        most: 4,
+        partners: vec![1, 5, 6, 7, 9],
+        links: hmbc(&[(6, 13), (7, 13), (8, 13), (10, 13), (2, 13)]).into_iter().map(|l| l.id).collect(),
+    };
+    assert_eq!(found.obstacles, [expected]);
+    // In round 1 the peak at 29.43 is as good a suspect: too little is known yet.
+    let early = desk.conflict(&with(round(1), hmbc(&[(2, 13)])), Vec::new());
+    assert_eq!(names(&early.singles.list), ["hmbc-10-13", "hmbc-2-13"]);
+}
+
+#[test]
+fn three_wrong_peaks_at_once() {
+    let Some(desk) = Desk::new() else { return };
+    // Two couplings over four bonds and a satellite, all taken for ordinary ones.
+    let found = desk.conflict(&with(round(6), hmbc(&[(1, 10), (2, 13), (12, 14)])), Vec::new());
+    assert!(found.singles.list.is_empty() && found.singles.complete);
+    let sets: Vec<Vec<String>> = found.together.list.iter().map(|s| names(s)).collect();
+    assert!(sets.contains(&["hmbc-1-10", "hmbc-2-13", "hmbc-12-14"].map(String::from).to_vec()), "{sets:?}");
+    // Sets of three that include bonds were not tried, and the answer says so.
+    assert!(!found.together.complete && !found.complete);
+}
+
+#[test]
+fn no_conflict_where_something_fits() {
+    let Some(desk) = Desk::new() else { return };
+    let found = desk.conflict(&round(6), Vec::new());
+    assert_eq!((found.whole, found.runs, found.complete), (Some(Answer::Fits), 1, true));
+}
+
+#[test]
+fn a_contradiction_lsd_finds_while_reading() {
+    let Some(desk) = Desk::new() else { return };
+    // The methyl group 14 is coupled with CH 8 and cannot have a second neighbour: LSD stops with "error 283".
+    let p = with(round(6), vec![link(LinkKind::Cosy, 14, 10)]);
+    let result = desk.search(&p);
+    assert_eq!(result.outcome, Outcome::NoSolution);
+    assert!(result.message.unwrap().contains("283"));
+    let found = desk.conflict(&p, Vec::new());
+    assert_eq!(found.whole, Some(Answer::Nothing));
+    assert!(names(&found.singles.list).contains(&"cosy-14-10".to_owned()));
+    // The same bond stated twice is no contradiction.
+    let mut twice = round(6);
+    twice.bonds.push(bond(16, 3));
+    twice.bonds[3].id = "again".into();
+    assert_eq!(desk.search(&twice).candidates.len(), 2);
+}
+
+#[test]
+fn long_correlations_in_steps() {
+    let Some(desk) = Desk::new() else { return };
+    // LSD called directly, each COSY correlation with `3 4` and ELIM 1 or 2, and the long correlations in its solutions
+    // counted by an independent script: 36 assignments without a long one, 232 with one, 1118 with two.
+    let order = Mutex::new(Vec::new());
+    let stages = stability(&desk.lab(), &round(2), 2, 4, &|s| order.lock().unwrap().push(s.allowed)).unwrap();
+    assert_eq!(order.into_inner().unwrap(), [0, 1, 2]);
+    let counts: Vec<(usize, usize)> = stages.iter().map(|s| (s.result.assignments(), s.added.len())).collect();
+    assert_eq!(counts, [(36, 10), (36 + 232, 55), (36 + 232 + 1118, 241)]);
+    assert!(stages.iter().all(|s| s.result.outcome == Outcome::Solutions && s.not_reached.is_empty()));
+    assert_eq!(stages[2].result.candidates.len(), 10 + 55 + 241);
+    for stage in &stages {
+        for added in &stage.added {
+            assert_eq!(added.long[0].len(), usize::from(stage.allowed), "{added:?}");
+        }
+    }
+    // In round 6 LSD lists 15, but in nine of them more than two are long: LSD counts 30.73 / 1.08 and 19.70 / 1.45 once,
+    // because they join the same two carbons, and COSY not at all. The check takes them out.
+    let stages = stability(&desk.lab(), &round(6), 2, 4, &|_| {}).unwrap();
+    assert_eq!(stages[2].result.combinations[0].solutions, 15);
+    assert_eq!(stages[2].result.assignments(), 6);
+}
+
+#[test]
+fn a_stage_cut_short_says_so() {
+    let Some(desk) = Desk::new() else { return };
+    let mut lab = desk.lab();
+    lab.limits.solutions = 60;
+    let stages = stability(&lab, &round(2), 1, 4, &|_| {}).unwrap();
+    assert_eq!(stages[0].result.outcome, Outcome::Solutions);
+    assert_eq!(stages[1].result.outcome, Outcome::SolutionLimit);
+    // What was found before and not here is named, so that nobody takes it for excluded.
+    let here: BTreeSet<&String> = stages[1].result.candidates.iter().map(|c| &c.identity).collect();
+    let missing = stages[0].result.candidates.iter().filter(|c| !here.contains(&c.identity)).count();
+    assert_eq!(stages[1].not_reached.len(), missing);
+}
+
+#[test]
+fn what_the_carbonyl_carries() {
+    let Some(desk) = Desk::new() else { return };
+    // "199.95 ppm is the C=O": 10 structures with it, 45 without.
+    let p = round(2);
+    let mut asked = vec![Statement::Bond { id: "bond-1-15".into() }];
+    asked.extend(p.decisions());
+    let (with, carried) = assumptions(&desk.lab(), &p, &asked, &|_| {}).unwrap();
+    assert_eq!((with.structures, carried[0].without.structures, carried[0].more), (10, 45, 35));
+    assert!(carried.iter().all(|c| c.complete), "{carried:#?}");
+    // One hydrogen count alone cannot be different: the formula has 18.
+    assert!(carried.iter().filter(|c| matches!(c.statement, Statement::Hydrogens { .. })).all(|c| c.forced));
+}
+
+/// Bonds between carbon and proton in the solution, from the table of correlations written down by hand.
+const BY_HAND: [(usize, usize, u8); 45] = [
+    (1, 12, 3),
+    (6, 12, 2),
+    (7, 12, 3),
+    (9, 12, 3),
+    (6, 13, 3),
+    (7, 13, 2),
+    (8, 13, 3),
+    (10, 13, 3),
+    (2, 13, 4),
+    (7, 14, 3),
+    (8, 14, 2),
+    (11, 14, 3),
+    (2, 3, 3),
+    (4, 3, 3),
+    (5, 3, 2),
+    (2, 5, 3),
+    (4, 5, 2),
+    (3, 5, 2),
+    (1, 5, 3),
+    (1, 9, 3),
+    (6, 9, 2),
+    (8, 9, 3),
+    (11, 9, 2),
+    (12, 9, 3),
+    (2, 10, 2),
+    (4, 10, 3),
+    (6, 10, 3),
+    (7, 10, 2),
+    (8, 10, 3),
+    (5, 10, 4),
+    (1, 10, 4),
+    (13, 10, 3),
+    (3, 10, 4),
+    (6, 11, 3),
+    (8, 11, 2),
+    (9, 11, 2),
+    (14, 11, 3),
+    (7, 11, 3),
+    (14, 13, 4),
+    (12, 13, 4),
+    (5, 4, 0),
+    (5, 6, 0),
+    (1, 15, 0),
+    (1, 16, 0),
+    (1, 1, 0),
+];
+
+#[test]
+fn what_separates_the_last_two() {
+    let Some(desk) = Desk::new() else { return };
+    let pairs: Vec<(usize, usize)> = BY_HAND.iter().map(|(a, b, _)| (*a, *b)).collect();
+    let links = held(&pairs);
+    let result = desk.search(&round(6));
+    let table = compare(&round(6), &links, &both(&result));
+    for (a, b, bonds) in BY_HAND {
+        let row = table.links.iter().find(|r| r.id == format!("hmbc-{a}-{b}")).unwrap();
+        // The last five name atoms without a proton: no coupling, no number.
+        assert_eq!(row.bonds[0], (bonds > 0).then_some(bonds), "{}", row.id);
+    }
+    // The two weak peaks come first, then the strong one over four bonds that decided the case: four bonds here, five there.
+    let first: Vec<&str> = table.links[..3].iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(first, ["hmbc-1-5", "hmbc-5-10", "hmbc-2-13"]);
+    assert_eq!(table.links[2].bonds, [Some(4), Some(5)]);
+    assert!(table.links[5..].iter().all(|r| !r.differs));
+    // The C=O and the CH2 change places at the furan ring.
+    let bonds: Vec<(usize, usize)> = table.bonds.iter().map(|b| (b.a + 1, b.b + 1)).collect();
+    assert_eq!(bonds, [(1, 2), (1, 4), (2, 10), (4, 10)]);
+}
+
+#[test]
+fn comparison_shows_each_candidate_in_its_best_light() {
+    let Some(desk) = Desk::new() else { return };
+    // Round 1 leaves many ways to assign the signals to the same structure. The weak peaks and the long one are held back.
+    let p = round(1);
+    let result = desk.search(&p);
+    let extra = held(&[(1, 5), (5, 10), (2, 13), (3, 10), (2, 3)]);
+    let many: Vec<&Candidate> = result.candidates.iter().filter(|c| c.assignments.len() > 1).collect();
+    let table = compare(&p, &extra, &many);
+    let satisfied = |s: &Structure| {
+        let each = extra.iter().filter(|l| {
+            let mut used = (*l).clone();
+            used.used = true;
+            violation(&Problem { links: vec![used], ..Problem::default() }, s).is_none()
+        });
+        each.count()
+    };
+    for (c, candidate) in many.iter().enumerate() {
+        let shown = satisfied(&candidate.assignments[table.shown[c]]);
+        assert_eq!(shown, candidate.assignments.iter().map(satisfied).max().unwrap());
+        assert_eq!(shown, table.links.iter().filter(|r| r.within[c]).count());
+    }
+    let differ = |c: &&&Candidate| c.assignments.iter().map(satisfied).collect::<BTreeSet<_>>().len() > 1;
+    assert!(many.iter().any(|c| differ(&c)), "all assignments are equally good: a weak test");
+    for row in &table.links {
+        for (bonds, range) in row.bonds.iter().zip(&row.range) {
+            let (Some(b), Some((least, most))) = (bonds, range) else { continue };
+            assert!(least <= b && b <= most);
+        }
+    }
+}
+
+#[test]
+fn what_45_candidates_share() {
+    let Some(desk) = Desk::new() else { return };
+    let p = round(1);
+    let result = desk.search(&p);
+    let found = shared(&p, &result.candidates, 1.0);
+    assert_eq!((found.candidates, found.assignments), (45, 172));
+    // "The cyclopentane part is the same everywhere": five-membered ring 6-7-8-11-9 with its three methyl groups.
+    let settled: BTreeSet<(usize, usize)> =
+        found.bonds.iter().filter(|b| b.always == 45).map(|b| (b.a + 1, b.b + 1)).collect();
+    for ring in [(6, 7), (7, 8), (8, 11), (9, 11), (6, 9), (6, 12), (7, 13), (8, 14)] {
+        assert!(settled.contains(&ring), "{ring:?}");
+    }
+    // Every number recounted in the plainest way.
+    for b in &shared(&p, &result.candidates, 0.0).bonds {
+        let has = |s: &&Structure| s.bonds.iter().any(|x| (x.0, x.1) == (b.a, b.b));
+        let shares = result.candidates.iter().map(|c| (c.assignments.iter().filter(has).count(), c.assignments.len()));
+        let (mut always, mut sometimes) = (0, 0);
+        for (with, all) in shares {
+            always += usize::from(with == all);
+            sometimes += usize::from(with > 0 && with < all);
+        }
+        assert_eq!((b.always, b.sometimes), (always, sometimes), "{b:?}");
+    }
+    assert!(shared(&p, &result.candidates, 0.8).bonds.iter().any(|b| b.sometimes > 0));
+    // Open are the sp2 carbons, the C=O, one CH2 and the oxygens.
+    let open: BTreeSet<usize> = found.changeable.iter().map(|c| c.atom + 1).collect();
+    assert_eq!(open, BTreeSet::from([1, 2, 3, 4, 5, 10, 15, 16]));
+    assert_eq!(found.rings.iter().map(|r| r.candidates).sum::<usize>(), 45);
+    assert!(
+        found.rings.iter().all(|r| r.rings.len() == 3),
+        "C14H18O2 has six unsaturations, three of them double bonds"
+    );
+}
+
+#[test]
+fn which_correlation_would_decide() {
+    let Some(desk) = Desk::new() else { return };
+    let p = with(round(6), held(&[(1, 5), (5, 10)]));
+    let result = desk.search(&p);
+    let list = next_evidence(&p, &result.candidates, 10);
+    let pairs: Vec<(usize, usize, &[String])> = list.iter().map(|e| (e.a + 1, e.b + 1, &e.held[..])).collect();
+    let held = ["hmbc-1-5".to_owned(), "hmbc-5-10".to_owned()];
+    assert_eq!(pairs, [(1, 5, &held[..1]), (5, 10, &held[1..]), (10, 5, &[][..])]);
+    // Each number is what a search with that correlation would leave.
+    let p = round(2);
+    let result = desk.search(&p);
+    for e in next_evidence(&p, &result.candidates, 8) {
+        let kind = e.kind;
+        let left = desk.search(&with(p.clone(), vec![link(kind, e.a + 1, e.b + 1)])).candidates.len();
+        assert_eq!((e.always + e.sometimes, e.never), (left, result.candidates.len() - left), "{e:?}");
+    }
+}
+
+#[test]
+fn what_no_measurement_supports() {
+    let Some(desk) = Desk::new() else { return };
+    let p = with(round(6), held(&[(1, 5), (13, 10)]));
+    let result = desk.search(&p);
+    let right = &both(&result)[0].assignments[0];
+    let found = support(&p, right);
+    // The oxygen of the C=O, its bond (an assumption) and the bond that decides between the two candidates.
+    assert_eq!(found.unsupported_atoms().map(|a| a.atom + 1).collect::<Vec<_>>(), [15]);
+    let bonds: Vec<(usize, usize, &[String])> =
+        found.unsupported_bonds().map(|b| (b.a + 1, b.b + 1, &b.assumed[..])).collect();
+    assert_eq!(bonds, [(1, 4, &[][..]), (1, 15, &["bond-1-15".to_owned()][..])]);
+    let both_bonds = found.bonds.iter().find(|b| (b.a + 1, b.b + 1) == (7, 13)).unwrap();
+    assert!(["hmbc-7-13", "hmbc-6-13"].iter().all(|id| both_bonds.links.iter().any(|l| l == id)));
+    // Two expected couplings were noted and held back, others never.
+    let held: Vec<(usize, usize)> =
+        found.not_seen.iter().filter(|e| !e.held.is_empty()).map(|e| (e.a + 1, e.b + 1)).collect();
+    assert_eq!(held, [(1, 5), (13, 10)]);
+    assert!(found.not_seen.iter().any(|e| (e.a + 1, e.b + 1, e.bonds) == (7, 8, 2) && e.held.is_empty()));
+}
+
+#[test]
+fn support_follows_the_shortest_ways() {
+    let Some(desk) = Desk::new() else { return };
+    // All ways between the ends of each correlation, tried one by one.
+    fn ways(s: &Structure, path: &mut Vec<usize>, to: usize, left: u8, found: &mut BTreeSet<(usize, usize)>) {
+        let at = *path.last().unwrap();
+        if at == to && left == 0 {
+            found.extend(path.windows(2).map(|w| (w[0].min(w[1]), w[0].max(w[1]))));
+        }
+        if left > 0 {
+            for &(next, _) in &s.neighbours()[at] {
+                if !path.contains(&next) {
+                    path.push(next);
+                    ways(s, path, to, left - 1, found);
+                    path.pop();
+                }
+            }
+        }
+    }
+    for p in [round(2), round(6)] {
+        for s in desk.search(&p).candidates.iter().flat_map(|c| &c.assignments) {
+            let found = support(&p, s);
+            let distances = s.distances();
+            for link in &p.links {
+                let (a, b) = (link.a[0], link.b[0]);
+                let mut expected = BTreeSet::new();
+                ways(s, &mut vec![a], b, distances.between(a, b), &mut expected);
+                let bonds = found.bonds.iter().filter(|x| x.links.contains(&link.id)).map(|x| (x.a, x.b));
+                assert_eq!(bonds.collect::<BTreeSet<_>>(), expected, "{}", link.id);
+                let inner: BTreeSet<usize> =
+                    expected.iter().flat_map(|(x, y)| [*x, *y]).filter(|i| *i != a && *i != b).collect();
+                let atoms = found.atoms.iter().filter(|x| x.inside.contains(&link.id)).map(|x| x.atom);
+                assert_eq!(atoms.collect::<BTreeSet<_>>(), inner, "{}", link.id);
+            }
+        }
+    }
+}
+
+#[test]
+fn lsd_and_trying_everything_agree() {
+    let Some(desk) = Desk::new() else { return };
+    // C6H10O with an sp2 CH that may sit anywhere; few correlations, some of them longer or open.
+    let mut p = Problem {
+        atoms: vec![
+            atom("C", "C1", Some(198.0), &[0], &[2]),
+            atom("C", "C2", Some(155.0), &[0], &[2]),
+            atom("C", "C3", Some(124.0), &[1], &[2]),
+            atom("C", "C4", Some(31.7), &[3], &[3]),
+            atom("C", "C5", Some(27.7), &[3], &[3]),
+            atom("C", "C6", Some(20.7), &[3], &[3]),
+            atom("O", "O1", None, &[0], &[2]),
+        ],
+        hydrogens: Some(10),
+        ..Problem::default()
+    };
+    let compare = |p: &Problem| {
+        let folder = tempfile::tempdir().unwrap();
+        let naive = search_with(&Naive, p, folder.path(), LIMITS, &desk.cancel, &|_| {});
+        let lsd = desk.search(p);
+        assert_eq!(lsd.outcome, naive.outcome);
+        let sets = |r: &SearchResult| {
+            let all = r.candidates.iter().flat_map(|c| c.assignments.iter().map(|s| s.bonds.clone()));
+            (r.candidates.iter().map(|c| c.identity.clone()).collect::<Vec<_>>(), all.collect::<BTreeSet<_>>())
+        };
+        assert_eq!(sets(&lsd), sets(&naive));
+        lsd.candidates.len()
+    };
+    let open = compare(&p);
+    p.links = hmbc(&[(2, 5), (3, 5), (1, 4)]);
+    let some = compare(&p);
+    // COSY links with a reach of their own, up to four bonds and beyond.
+    for reach in [4, 5] {
+        let mut q = p.clone();
+        q.links.push(link(LinkKind::Cosy, 3, 6));
+        q.links[3].reach = Some((3, reach));
+        compare(&q);
+    }
+    p.links[2].reach = Some((2, 4));
+    p.links.push(link(LinkKind::Hmbc, 6, 3));
+    p.links[3].b = vec![2, 4];
+    let far = compare(&p);
+    p.long_range = 1;
+    p.long_range_reach = 4;
+    let tolerant = compare(&p);
+    // The tolerance covers COSY as well: CH and CH3 may be neighbours or one bond further apart.
+    p.links.push(link(LinkKind::Cosy, 3, 6));
+    let coupled = compare(&p);
+    assert!(coupled > 0);
+    p.long_range = 0;
+    assert!(compare(&p) < coupled);
+    p.long_range = 1;
+    p.forbidden_rings = vec![3];
+    p.atoms[2].hydrogens = vec![0, 1, 2];
+    p.atoms[5].hydrogens = vec![2, 3];
+    compare(&p);
+    assert!(open > far && far > 0 && tolerant > far, "{open} {some} {far} {tolerant}");
+}

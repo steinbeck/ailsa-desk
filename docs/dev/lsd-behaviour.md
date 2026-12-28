@@ -109,6 +109,17 @@ while reading; a check that comes later (391) leaves it with `0` ✓. An old `so
 - **`#` in a comment**: LSD solves, `outlsd` answers `This is not a file for OUTLSD.` ✓, because it takes the first `#` for the
   end of the copied input.
 - **4J correlations** without `ELIM` give no solution; with `ELIM 1 4` the right structure appears ✓.
+- **`ELIM` never touches a COSY correlation without a range.** LSD turns it into a bond while reading. To let one be longer,
+  write the range (`COSY 8 14 3 4`); up to four bonds that works without `ELIM`, beyond that it needs one.
+- **`ELIM n` counts pairs of atoms**, not correlations: `HMBC 9 12` and `HMBC 12 9` use up one exception together. A
+  correlation written with a range is not eliminated.
+- **`ELIM` needs a length of 0 or at least 4**, otherwise error 380.
+- **A bond stated twice** is error 282. The same bond from `BOND` and `COSY` is fine.
+- **Contradictions found while reading** come as errors, although the input is well formed and simply has no solution: 283 (an
+  atom would need more neighbours than it has room for), 390 (odd number of sp2 atoms), 391 (odd sum of valences), 392 (too
+  few bonds to connect all atoms), 420 (a bond closes a part off).
+- **Few constraints can take longer than many.** For C14H18O2 with all atoms decided, a full set of correlations takes 10 to
+  20 ms. Without any correlation the *first* solution took 35 s in one case and more than 60 s in another.
 - **`SKEL`** looks for the skeleton library in the folder `Filters` of the working directory and stops with error 430 if it is not
   there. Give the location first: `PATH "/absolute/path/share/lsd/Filters"` ✓.
 - **`PART 1`** writes incomplete structures. `outlsd 5` refuses them.

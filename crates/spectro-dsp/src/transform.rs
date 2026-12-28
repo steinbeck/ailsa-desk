@@ -55,7 +55,7 @@ pub(crate) struct LineSettings<'a> {
     pub recipe: &'a DimRecipe,
     /// Result of [`choose_size`].
     pub size: usize,
-    /// Recorded points available (complex or real, as `sampling` says; pairs count once).
+    /// Points available (complex or real, as `sampling` says; pairs count once), measured or predicted.
     pub available: usize,
     pub sampling: Sampling,
     /// Spectral width in Hz.
@@ -85,7 +85,7 @@ impl Line {
     pub(crate) fn new(s: &LineSettings, planner: &mut FftPlanner<f64>) -> Self {
         let LineSettings { recipe, size, available, sampling, width, group_delay, unphased } = *s;
         let length = if sampling.is_real() { 2 * size } else { size };
-        let used = recipe.points.unwrap_or(available).clamp(1, available.max(1)).min(length);
+        let used = available.max(1).min(length);
         let rate = if sampling.is_real() { 2.0 * width } else { width };
         let mut weights = window::weights(recipe.window, used, rate, group_delay);
         let half_step_late = recipe.phase1.abs() > 90.0;
