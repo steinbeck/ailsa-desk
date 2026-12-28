@@ -26,6 +26,7 @@ const FIRST: Settings = {
   updates: { check: true },
   layout: { left: 240, right: 272, left_open: true, right_open: true },
   tour: { step: null, finished: false },
+  ai: { services: {}, usual: "claude_code", limits: { usd: 5, tokens: null } },
 };
 
 export const usePreferences = create<Settings>(() => FIRST);

@@ -79,6 +79,16 @@ pub enum Actor {
     App,
 }
 
+impl Actor {
+    /// The same person or run. A run may go on with another model.
+    pub fn is_same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Ai { run: a, .. }, Self::Ai { run: b, .. }) => a == b,
+            _ => self == other,
+        }
+    }
+}
+
 /// Where a value comes from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "from", rename_all = "snake_case")]

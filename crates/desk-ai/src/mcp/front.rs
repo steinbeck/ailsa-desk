@@ -4,7 +4,7 @@ use super::socket::{Duplex, Listener};
 use super::talk::{Client, FromApp, ToApp, VERSION, line, read};
 use crate::conductor::Engine;
 use crate::link::Link;
-use crate::tools::{Call, Cancel, Catalogue, OnProgress, ToolOutput, ToolSpec, Tools};
+use crate::tools::{Call, Cancel, Catalogue, OnProgress, ToolOutput, ToolSpec, Tools, plain_name};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io;
@@ -263,14 +263,12 @@ impl Guest {
             }
         }
         let Some(name) = catalogue.original(tool).map(str::to_owned) else {
-            let (tools, wanted) = (tools.clone(), tool.to_owned());
-            if let Ok(Some(answer)) = tokio::task::spawn_blocking(move || tools.unknown(&wanted)).await {
-                return answer;
-            }
-            return ToolOutput::error(format!("There is no tool “{tool}”."));
+            let (tools, asked) = (tools.clone(), plain_name(tool));
+            let own = tokio::task::spawn_blocking(move || tools.unknown(&asked)).await;
+            return own.ok().flatten().unwrap_or_else(|| ToolOutput::error(format!("There is no tool “{tool}”.")));
         };
         let input = if input.is_null() { serde_json::json!({}) } else { input };
-        let call = Call { id: id.to_owned(), cancel, on_progress };
+        let call = Call { id: id.to_owned(), cancel, on_progress, on_wish: Arc::new(|_| None) };
         let tools = tools.clone();
         tokio::task::spawn_blocking(move || tools.call(&name, input, &call))
             .await

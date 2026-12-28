@@ -1,11 +1,13 @@
-//! Judgements, conclusions and reviews.
+//! Judgements, conclusions, reviews and agreements.
 
 use super::{Context, Done, Refusal, Result, find};
 use crate::model::{
-    Conclusion, ConclusionKind, Id, Judgement, Kind, Ranking, Review, ReviewVerdict, Statement, Verdict,
+    Conclusion, ConclusionKind, Consent, DataKind, Id, Judgement, Kind, Ranking, Review, ReviewVerdict, Statement,
+    Verdict,
 };
 use crate::state::Transaction;
 use crate::text;
+use crate::text::Text;
 
 /// SMILES of a candidate that appears in a ranking of this project.
 fn known_candidate(tx: &Transaction<'_>, key: &str) -> Result<(Id, String)> {
@@ -145,4 +147,37 @@ pub fn review(
         ReviewVerdict::Refuted => text!("Review: contradicts the data", "Prüfung: widerspricht den Daten"),
     };
     Ok(Done::with(text, vec![id]))
+}
+
+pub fn consent(tx: &mut Transaction<'_>, recipient: &str, address: &str, kinds: &[DataKind]) -> Result {
+    let (recipient, address) = (recipient.trim(), address.trim());
+    if recipient.is_empty() || address.is_empty() || kinds.is_empty() {
+        return Err(Refusal::invalid(text!(
+            "An agreement needs a recipient, an address and what is sent.",
+            "Eine Zustimmung braucht Empfänger, Adresse und das, was gesendet wird."
+        )));
+    }
+    let mut kinds = kinds.to_vec();
+    kinds.sort_unstable();
+    kinds.dedup();
+    let same = |c: &&Consent| c.address == address && c.recipient == recipient;
+    let earlier = tx.all::<Consent>().into_iter().find(same).map(|c| c.id.clone());
+    let id = earlier.unwrap_or_else(|| tx.new_id(Kind::Consent));
+    let words: Vec<Text> = kinds.iter().map(|k| k.text()).collect();
+    let en: Vec<&str> = words.iter().map(|t| t.en.as_str()).collect();
+    let de: Vec<&str> = words.iter().map(|t| t.de.as_str()).collect();
+    let text = Text::new(
+        format!("Agreed that {recipient} ({address}) receives: {}", en.join(", ")),
+        format!("Zugestimmt, dass {recipient} ({address}) erhält: {}", de.join(", ")),
+    );
+    tx.put(Consent { id: id.clone(), recipient: recipient.to_owned(), address: address.to_owned(), kinds });
+    Ok(Done::with(text, vec![id]))
+}
+
+pub fn consent_withdraw(tx: &mut Transaction<'_>, id: &Id) -> Result {
+    let consent = find::<Consent>(tx, id)?;
+    tx.remove(id);
+    Ok(Done::new(text!(
+        "Withdrew the agreement to send data to {}", "Zustimmung zurückgezogen, Daten an {} zu senden"; consent.recipient
+    )))
 }

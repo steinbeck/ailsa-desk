@@ -727,7 +727,7 @@
    "behaviour": "An elucidation run cannot use the database, whether driven by hand or by an AI.",
    "check": "The tool is absent from the AI's tool list; attempts are refused and recorded.",
    "passes": false,
-   "evidence": "crates/desk-app/tests/lookup.rs: no tool of an AI, a reviewer or a program from outside leads there; a search in the name of an AI and calls of tools that do not exist but sound like looking up are refused and recorded; only desk-app depends on the search. crates/desk-ai-check (mcp.rs, network.rs): calls of unknown tools reach the app from outside (MCP) and from a run. With scripted services, not with a real AI."
+   "evidence": "crates/desk-app/tests/lookup.rs: no tool of an AI, a reviewer or a program from outside leads there; a search in the name of an AI and calls of tools that do not exist but sound like looking up are refused and recorded; only desk-app depends on the search. crates/desk-ai-check (mcp.rs, conductor.rs): calls of unknown tools reach the app from outside (MCP) and from a run. With scripted services, not with a real AI."
   },
   {
    "id": "ai-01",

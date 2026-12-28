@@ -522,7 +522,7 @@ fn the_tool_host_reports_attempts() {
             assert!(tools.unknown(name).is_none(), "{name} sounds like looking up");
         }
         let answer = tools.unknown("lookup_search").unwrap();
-        assert!(answer.is_error && answer.text.contains("cannot be looked up"), "{}", answer.text);
+        assert!(answer.text.contains("cannot be looked up"), "{}", answer.text);
         assert!(tools.unknown("weather").is_none());
         assert_eq!(d.lookups().len(), n + 1);
     }

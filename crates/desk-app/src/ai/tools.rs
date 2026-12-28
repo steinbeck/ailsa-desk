@@ -597,12 +597,6 @@ impl Tools for CaseTools {
         questions.chain(commands).collect()
     }
 
-    /// An AI that asks for a database of known compounds is refused, and the project says so.
-    fn unknown(&self, name: &str) -> Option<ToolOutput> {
-        let refusal = crate::lookup::asked_by_ai(&self.app, &self.actor, name)?;
-        Some(ToolOutput::error(format!("Not done ({}): {}", refusal.code, refusal.text.en)))
-    }
-
     fn call(&self, name: &str, input: Value, call: &Call) -> ToolOutput {
         let result = match QUESTIONS.iter().find(|q| q.name == name) {
             Some(question) => (question.answer)(self, input, call),
@@ -621,5 +615,10 @@ impl Tools for CaseTools {
             }
             ToolOutput::error(format!("Not done ({}): {}", refusal.code, refusal.text.en))
         })
+    }
+
+    /// The wish to look the compound up is recorded and answered; every other unknown name is a mistake like any other.
+    fn unknown(&self, name: &str) -> Option<ToolOutput> {
+        crate::lookup::asked_by_ai(&self.app, &self.actor, name).map(|refusal| ToolOutput::error(refusal.text.en))
     }
 }

@@ -7,14 +7,16 @@ use crate::conductor::{Host, Plan};
 use crate::event::{CostBasis, PlanUse, RunEvent};
 use crate::secret::Scrubber;
 use crate::stop::{Limit, StopCause};
-use crate::tools::{Call, Cancel, Catalogue, Nature, OnProgress, Png, Progress, ToolOutput, ToolSpec, append};
+use crate::tools::{
+    Call, Cancel, Catalogue, Nature, OnProgress, Png, Progress, ToolOutput, ToolSpec, Verdict, append, plain_name,
+};
 use crate::transcript::{ImageRef, Line, Record, Speaker};
-use desk_core::model::{AiState, Usage};
+use desk_core::model::{AiState, Usage, Wish};
 use desk_core::text;
 use desk_core::text::Text;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -33,13 +35,23 @@ enum Hold {
     TakenOver,
 }
 
+/// What the run waits for: words of the user, or their agreement to a command.
+struct Question {
+    text: String,
+    wants: Option<Box<Wish>>,
+}
+
+enum Answer {
+    Words(String),
+    Verdict(Verdict),
+}
+
 struct Inner {
     hold: Hold,
-    question: Option<String>,
-    answer: Option<String>,
+    question: Option<Question>,
+    answer: Option<Answer>,
     inbox: VecDeque<String>,
     usage: Usage,
-    basis: CostBasis,
     limit_usd: Option<f64>,
     limit_tokens: Option<u64>,
     /// Why the run is to stop; the first reason counts.
@@ -62,9 +74,13 @@ pub struct Rendered {
 pub struct Link {
     host: Host,
     model: String,
+    may_ask: bool,
     catalogue: Catalogue,
     scrubber: Scrubber,
     inner: Mutex<Inner>,
+    /// Held while a state is made known, so that the app hears of states in their order.
+    telling: Mutex<()>,
+    me: Weak<Link>,
     bell: watch::Sender<()>,
     stop: CancellationToken,
 }
@@ -83,6 +99,20 @@ impl Drop for UnderWay<'_> {
     fn drop(&mut self) {
         self.0.inner().running -= 1;
         self.0.bell.send_replace(());
+    }
+}
+
+/// A question that is open for as long as this exists, also if whoever waits for the answer goes away.
+struct Asked<'a>(&'a Link);
+
+impl Drop for Asked<'_> {
+    fn drop(&mut self) {
+        {
+            let mut inner = self.0.inner();
+            inner.question = None;
+            inner.answer = None;
+        }
+        self.0.publish();
     }
 }
 
@@ -125,16 +155,17 @@ pub(crate) fn same_model(asked: &str, got: &str) -> bool {
 }
 
 impl Link {
-    pub(crate) fn new(host: Host, plan: &Plan, usage: Usage, scrubber: Scrubber) -> Result<Self, StopCause> {
+    pub(crate) fn new(host: Host, plan: &Plan, usage: Usage, scrubber: Scrubber) -> Result<Arc<Self>, StopCause> {
         let mut tools = host.tools.list();
         if plan.may_ask {
             tools.push(ask_spec());
         }
         let catalogue =
             Catalogue::new(tools).map_err(|name| StopCause::Unexpected(format!("the tool {name} exists twice")))?;
-        Ok(Self {
+        Ok(Arc::new_cyclic(|me| Self {
             host,
             model: plan.model.clone(),
+            may_ask: plan.may_ask,
             catalogue,
             scrubber,
             inner: Mutex::new(Inner {
@@ -143,7 +174,6 @@ impl Link {
                 answer: None,
                 inbox: VecDeque::new(),
                 usage,
-                basis: CostBasis::Unknown,
                 limit_usd: plan.limit_usd,
                 limit_tokens: plan.limit_tokens,
                 wanted: None,
@@ -152,9 +182,11 @@ impl Link {
                 parts: 0,
                 running: 0,
             }),
+            telling: Mutex::new(()),
+            me: me.clone(),
             bell: watch::Sender::new(()),
             stop: CancellationToken::new(),
-        })
+        }))
     }
 
     fn inner(&self) -> MutexGuard<'_, Inner> {
@@ -202,13 +234,26 @@ impl Link {
     pub(crate) fn say(&self, text: String) {
         {
             let mut inner = self.inner();
-            if inner.question.is_some() && inner.answer.is_none() {
-                inner.answer = Some(text);
+            if inner.question.as_ref().is_some_and(|q| q.wants.is_none()) && inner.answer.is_none() {
+                inner.answer = Some(Answer::Words(text));
             } else {
                 inner.inbox.push_back(text);
             }
         }
         self.bell.send_replace(());
+    }
+
+    /// The user agrees to what the AI wants to change, or not. False if it does not want anything.
+    pub(crate) fn decide(&self, verdict: Verdict) -> bool {
+        {
+            let mut inner = self.inner();
+            if inner.question.as_ref().is_none_or(|q| q.wants.is_none()) || inner.answer.is_some() {
+                return false;
+            }
+            inner.answer = Some(Answer::Verdict(verdict));
+        }
+        self.bell.send_replace(());
+        true
     }
 
     pub(crate) fn set_limits(&self, usd: Option<f64>, tokens: Option<u64>) {
@@ -261,7 +306,7 @@ impl Link {
             (Some(cause), ..) => cause.state(),
             (None, Hold::TakenOver, _) => AiState::TakenOver,
             (None, Hold::Paused, _) => AiState::Paused,
-            (None, Hold::No, Some(question)) => AiState::Asking { question: question.clone() },
+            (None, Hold::No, Some(q)) => AiState::Asking { question: q.text.clone(), wants: q.wants.clone() },
             (None, Hold::No, None) => AiState::Running,
         }
     }
@@ -271,6 +316,7 @@ impl Link {
     }
 
     pub(crate) fn publish(&self) {
+        let _one_at_a_time = self.telling.lock().unwrap_or_else(PoisonError::into_inner);
         let state = self.state();
         {
             let mut inner = self.inner();
@@ -413,15 +459,17 @@ impl Link {
             Err(e) => return ToolOutput::error(format!("The input is not valid JSON ({e}). Please repeat the call.")),
         };
         let Some(name) = self.catalogue.original(tool).map(str::to_owned) else {
-            let (tools, wanted) = (self.host.tools.clone(), tool.to_owned());
-            if let Ok(Some(answer)) = tokio::task::spawn_blocking(move || tools.unknown(&wanted)).await {
+            let asked = plain_name(tool);
+            let tools = self.host.tools.clone();
+            let own = tokio::task::spawn_blocking(move || tools.unknown(&asked)).await;
+            if let Ok(Some(answer)) = own {
                 return answer;
             }
             let names = self.catalogue.names().join(", ");
             return ToolOutput::error(format!("There is no tool “{tool}”. Available: {names}."));
         };
         if name == ASK {
-            return self.ask(&input, alive).await;
+            return self.ask(&input, &cancel, alive).await;
         }
         let stop = self.stop.clone();
         let both = cancel.clone();
@@ -432,18 +480,30 @@ impl Link {
             }
         });
         let events = self.host.events.clone();
+        let (me, here, given_up) = (self.me.clone(), tokio::runtime::Handle::current(), cancel.clone());
+        let alive_too = on_progress.clone();
         let call = Call {
             id: id.to_owned(),
             cancel: cancel.clone(),
             on_progress: {
                 let id = id.to_owned();
-                std::sync::Arc::new(move |p: Progress| {
+                Arc::new(move |p: Progress| {
                     if let Some(tell) = &on_progress {
                         tell(p.clone());
                     }
                     events(RunEvent::progress(&id, p));
                 })
             },
+            on_wish: Arc::new(move |wish| {
+                let link = me.upgrade().filter(|l| l.may_ask)?;
+                let alive = || {
+                    if let Some(tell) = &alive_too {
+                        tell(Progress { done: 0.0, total: None, text: "waiting for the user".into() });
+                    }
+                };
+                // Tools run on a thread of their own, where waiting is allowed.
+                here.block_on(link.agreement(wish, &given_up, alive))
+            }),
         };
         let tools = self.host.tools.clone();
         let mut work = tokio::task::spawn_blocking(move || tools.call(&name, input, &call));
@@ -459,31 +519,55 @@ impl Link {
         }
     }
 
-    async fn ask(&self, input: &Value, alive: impl FnMut()) -> ToolOutput {
-        let Some(question) = input.get("question").and_then(Value::as_str).map(str::trim).filter(|q| !q.is_empty())
-        else {
+    /// Puts a question to the user and waits for the answer. None if there is no answer to come.
+    async fn question(&self, question: Question, cancel: &Cancel, alive: impl FnMut()) -> Option<Answer> {
+        let _open = {
+            let mut inner = self.inner();
+            inner.answer = None;
+            inner.question = Some(question);
+            Asked(self)
+        };
+        self.publish();
+        tokio::select! {
+            () = cancel.0.cancelled() => None,
+            answer = self.wait_for(alive, |inner| inner.answer.take()) => answer,
+        }
+    }
+
+    async fn ask(&self, input: &Value, cancel: &Cancel, alive: impl FnMut()) -> ToolOutput {
+        let Some(text) = input.get("question").and_then(Value::as_str).map(str::trim).filter(|q| !q.is_empty()) else {
             return ToolOutput::error("`question` is missing.");
         };
-        {
-            let mut inner = self.inner();
-            if inner.question.is_some() {
-                return ToolOutput::error("Another question is still open. Ask one at a time.");
-            }
-            inner.question = Some(question.to_owned());
-            inner.answer = None;
+        if self.inner().question.is_some() {
+            return ToolOutput::error("Another question is still open. Ask one at a time.");
         }
-        self.write(Line::Question { text: question.to_owned() });
-        self.publish();
-        let answer = self.wait_for(alive, |inner| inner.answer.take()).await;
-        self.inner().question = None;
-        self.publish();
-        match answer {
-            Some(answer) => {
+        self.write(Line::Question { text: text.to_owned() });
+        match self.question(Question { text: text.to_owned(), wants: None }, cancel, alive).await {
+            Some(Answer::Words(answer)) => {
                 self.write(Line::Answer { text: answer.clone() });
                 ToolOutput::text(format!("The user answers: {answer}"))
             }
-            None => ToolOutput::error("The run was stopped before the user answered."),
+            _ => ToolOutput::error("The run was stopped before the user answered."),
         }
+    }
+
+    /// Asks the user to agree to a command that changes what a person decided.
+    async fn agreement(&self, wish: Wish, cancel: &Cancel, alive: impl FnMut()) -> Option<Verdict> {
+        if self.inner().question.is_some() {
+            return None;
+        }
+        let text = wish.text.en.clone();
+        self.write(Line::Question { text: text.clone() });
+        let question = Question { text, wants: Some(Box::new(wish)) };
+        let Some(Answer::Verdict(verdict)) = self.question(question, cancel, alive).await else { return None };
+        self.write(Line::Answer {
+            text: match &verdict {
+                Verdict::Agreed => "agreed".into(),
+                Verdict::Declined(None) => "declined".into(),
+                Verdict::Declined(Some(remark)) => format!("declined: {remark}"),
+            },
+        });
+        Some(verdict)
     }
 
     /// Messages of the user that have not been passed on yet, for providers that put them into the next request.
@@ -551,6 +635,11 @@ impl Link {
         text
     }
 
+    /// The model begins a new answer. Providers call this when everything given to them so far has reached the model.
+    pub fn turn_begins(&self) {
+        (self.host.turn)();
+    }
+
     /// Checks the name in an answer. Another model ends the run.
     pub fn check_model(&self, got: &str) -> Result<(), StopCause> {
         if same_model(&self.model, got) {
@@ -593,7 +682,7 @@ impl Link {
     }
 
     pub fn set_basis(&self, basis: CostBasis) {
-        self.inner().basis = basis;
+        self.inner().usage.basis = basis;
     }
 
     /// One more request was answered. Once the cost of one request is unknown, so is the sum.
@@ -614,13 +703,13 @@ impl Link {
     }
 
     pub(crate) fn change_usage(&self, change: impl FnOnce(&mut Usage)) {
-        let (usage, basis) = {
+        let usage = {
             let mut inner = self.inner();
             change(&mut inner.usage);
-            (inner.usage.clone(), inner.basis)
+            inner.usage.clone()
         };
         self.write(Line::Usage { usage: usage.clone() });
-        self.tell(RunEvent::Usage { usage, basis });
+        self.tell(RunEvent::Usage { usage });
     }
 
     pub fn plan(&self, plan: PlanUse) {
