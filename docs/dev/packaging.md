@@ -48,6 +48,11 @@ npm run pack            # result in dist/
 `.github/workflows/package.yml` does this for all systems on every pull request. The core for Linux is built on Ubuntu 22.04,
 so the packages need glibc 2.35 or later.
 
+**Newer parts than electron-builder asks for.** `overrides` in `desktop/package.json` lifts `tar`, `minimatch` and `semver` above
+known holes that electron-builder 26.18 still allows. They work only while packing and are not shipped. Older `minimatch` (3 and 5)
+stays where it is: those are not affected, and their users need the old interface. When electron-builder is renewed, try without
+the overrides first.
+
 **Signing.** Without certificates the Mac app carries an ad hoc signature: it runs, but the Finder warns after a download. With
 the secrets named at the top of `electron-builder.mjs` it is signed and notarised; nothing else has to change.
 
