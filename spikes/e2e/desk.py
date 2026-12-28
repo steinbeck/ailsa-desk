@@ -104,10 +104,37 @@ def drag(x1, y1, x2, y2):
     time.sleep(0.3); g.mouseUp()
 
 
-def clear():
-    """Put everything else away. On the Windows runner the agent's own console lies on top of new windows."""
+def windows():
+    """Visible top-level windows on Windows: handle, process id, title."""
+    import ctypes
+    u, out = ctypes.windll.user32, []
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(h, _):
+        if u.IsWindowVisible(ctypes.c_void_p(h)):
+            t = ctypes.create_unicode_buffer(300); p = ctypes.c_ulong()
+            u.GetWindowTextW(ctypes.c_void_p(h), t, 300); u.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(p))
+            if t.value: out.append((h, p.value, t.value))
+        return True
+    u.EnumWindows(each, 0)
+    return out
+
+
+def front(pid):
+    """Bring the app to the front. The Windows runner has its own console and two system messages lying around."""
     if WIN:
-        subprocess.run(["powershell", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"], check=True); time.sleep(1)
+        import ctypes, psutil
+        u = ctypes.windll.user32
+        for h, p, title in windows():
+            name = psutil.Process(p).name().lower()
+            print(name, title, file=sys.stderr)
+            if title in ("System Properties", "Performance Options"): u.PostMessageW(ctypes.c_void_p(h), 0x10, 0, 0)
+            elif name in ("windowsterminal.exe", "conhost.exe", "cmd.exe"): u.ShowWindow(ctypes.c_void_p(h), 6)
+        time.sleep(1)
+        for h, p, title in windows():
+            if p == int(pid): g.press("alt"); u.SetForegroundWindow(ctypes.c_void_p(h)); g.press("esc")
+        time.sleep(0.5)
+    elif MAC:
+        osa(f'tell application "System Events" to set frontmost of (first process whose unix id is {pid}) to true')
 
 
 def dark(on):
@@ -149,4 +176,4 @@ if __name__ == "__main__":
     elif c == "click": g.click(float(a[0]), float(a[1]))
     elif c == "scroll": g.moveTo(float(a[0]), float(a[1])); [(g.scroll(int(a[2]), _pause=False), time.sleep(0.016)) for _ in range(int(a[3]))]
     elif c == "size": print(json.dumps(list(g.size())))
-    else: {"shot": shot, "keys": keys, "write": write, "menu": menu, "dialog": dialog, "source": source, "drag": drag, "clear": clear, "dark": dark, "memory": memory}[c](*a)
+    else: {"shot": shot, "keys": keys, "write": write, "menu": menu, "dialog": dialog, "source": source, "drag": drag, "front": front, "dark": dark, "memory": memory}[c](*a)

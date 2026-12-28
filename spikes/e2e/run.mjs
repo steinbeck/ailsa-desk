@@ -109,10 +109,9 @@ if (o.desk === "no") process.exit(0);
 
 // From here on nothing but the desktop: real pointer, real keys, real screen, and the untouched release package.
 const exe = o["release-exe"] ?? o.exe;
-await desk("clear");
 for (let i = 0; i < 4; i++) await step(`restart-${i}`, async () => { const b = await start({ shell: o.shell, exe, args, env, log: out("restart.log"), attach: false }); results.data.readyMs.push(b.readyMs); if (i === 3) { await sleep(1500); results.data.memoryStart = JSON.parse(await desk("memory", o.app.replace("Spike ", "spike-").toLowerCase()).catch(() => "null"));  } await b.stop(); });
 a = await start({ shell: o.shell, exe, args, env: { ...env, SPIKE_OPEN: dense }, log: out("desk.log"), attach: false });
-await sleep(2500);
+await sleep(2500); await desk("front", a.child.pid);
 await step("desk-photo", async () => { await desk("shot", out("20-desktop.png")); results.data.screen = JSON.parse(await desk("size")); });
 await step("desk-memory", async () => { results.data.memory = { path: JSON.parse(await desk("memory", o.app)), name: JSON.parse(await desk("memory", o.app.replace("Spike ", "spike-").toLowerCase())) }; });
 const [W, H] = results.data.screen ?? [1280, 800], mid = [W * 0.5, H * 0.45];
