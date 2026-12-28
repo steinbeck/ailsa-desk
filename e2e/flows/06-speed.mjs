@@ -23,7 +23,9 @@ const round = x => Math.round(x * 10) / 10;
 export default async function flow({ start, step, shot, folder }) {
   const app = await start();
   const { page } = app;
-  const figures = { computer: `${process.platform} ${process.arch}, ${cpus()[0]?.model.trim()}, ${cpus().length} threads` };
+  const figures = {
+    computer: `${process.platform} ${process.arch}, ${cpus()[0]?.model.trim()}, ${cpus().length} threads`,
+  };
 
   /** Blocks since the last question: how long, and which script the browser holds responsible. */
   const blocks = () =>
@@ -39,7 +41,9 @@ export default async function flow({ start, step, shot, folder }) {
   const offered = name => guide.getByRole("button", { name }).count();
   const left = async () => (await page.locator(".remains-number").textContent())?.trim() ?? "";
   const settled = () =>
-    until("the search that follows every change", async () => /^[\d\s.,]+\s?(structures?|Struktur(en)?)$/.test(await left()));
+    until("the search that follows every change", async () =>
+      /^[\d\s.,]+\s?(structures?|Struktur(en)?)$/.test(await left()),
+    );
 
   await step("the window can be used", async () => {
     const page_ = await page.evaluate(() => ({
@@ -60,7 +64,9 @@ export default async function flow({ start, step, shot, folder }) {
         const longest = [...(e.scripts ?? [])].sort((a, b) => b.duration - a.duration)[0];
         window.blocks.push({
           ms: e.blockingDuration + 50,
-          by: longest ? `${longest.invoker || longest.name} ${longest.sourceFunctionName} ${Math.round(longest.duration)} ms` : "layout",
+          by: longest
+            ? `${longest.invoker || longest.name} ${longest.sourceFunctionName} ${Math.round(longest.duration)} ms`
+            : "layout",
           at: e.startTime,
         });
       }
@@ -128,7 +134,8 @@ export default async function flow({ start, step, shot, folder }) {
     await worst("formula");
     await press(/8 × (noise|Rauschen)/);
     await worst("picking");
-    for (let i = 0; i < 5 && (await offered(/impurity|Verunreinigung/)) > 0; i++) await press(/impurity|Verunreinigung/);
+    for (let i = 0; i < 5 && (await offered(/impurity|Verunreinigung/)) > 0; i++)
+      await press(/impurity|Verunreinigung/);
     await press(/Propose atoms|Atome vorschlagen/);
     await until("sixteen atoms", async () => (await page.locator(".atom-row").count()) === 16);
     await worst("atoms");
@@ -139,7 +146,12 @@ export default async function flow({ start, step, shot, folder }) {
     await worst("correlations and candidates");
     if ((await offered(/Yes, bond it|Ja, mit/)) > 0) await press(/Yes, bond it|Ja, mit/);
     await settled();
-    for (const view of [/^(Correlations|Korrelationen)$/, /Doubts|Zweifel/, /^(Compare|Vergleich)$/, /^(Spectra|Spektren)$/]) {
+    for (const view of [
+      /^(Correlations|Korrelationen)$/,
+      /Doubts|Zweifel/,
+      /^(Compare|Vergleich)$/,
+      /^(Spectra|Spektren)$/,
+    ]) {
       await page.getByRole("tab", { name: view }).first().click();
       await sleep(700);
       await worst(`view ${view.source.match(/[A-Z]\w+/)[0]}`);
@@ -149,7 +161,11 @@ export default async function flow({ start, step, shot, folder }) {
     await page.getByRole("button", { name: /Record conclusion|Schluss festhalten/ }).click();
     await page.locator(".conclusion").waitFor({ timeout: 60_000 });
     await worst("conclusion");
-    return Object.entries(work).map(([part, b]) => `${part} ${b.ms} ms`).join(", ") || "nothing over 50 ms";
+    return (
+      Object.entries(work)
+        .map(([part, b]) => `${part} ${b.ms} ms`)
+        .join(", ") || "nothing over 50 ms"
+    );
   });
 
   await step("a map of 2048 × 2048 points moves", async () => {
@@ -158,7 +174,11 @@ export default async function flow({ start, step, shot, folder }) {
     await page.getByRole("tab", { name: /^(Processing|Verarbeitung)$/ }).click();
     const panel = page.locator(".workbench");
     for (const dimension of [/F2/, /F1/]) {
-      await panel.getByRole("radio", { name: dimension }).or(panel.getByRole("button", { name: dimension })).first().click();
+      await panel
+        .getByRole("radio", { name: dimension })
+        .or(panel.getByRole("button", { name: dimension }))
+        .first()
+        .click();
       await panel.locator(".row button[aria-haspopup=listbox]").last().click();
       await page.getByRole("option", { name: /^2[\s.,]?048$/ }).click();
       await sleep(200);
@@ -179,7 +199,12 @@ export default async function flow({ start, step, shot, folder }) {
     const moved = await page.evaluate(async () => {
       const area = document.querySelector(".plot-area");
       const box = area.getBoundingClientRect();
-      const at = { clientX: box.x + box.width * 0.55, clientY: box.y + box.height * 0.45, bubbles: true, cancelable: true };
+      const at = {
+        clientX: box.x + box.width * 0.55,
+        clientY: box.y + box.height * 0.45,
+        bubbles: true,
+        cancelable: true,
+      };
       const run = async (n, event) => {
         const times = [];
         for (let i = 0; i < n; i++) {
