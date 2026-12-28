@@ -9,7 +9,7 @@ use crate::{checks, insight};
 use desk_ai::{Call, Nature, Png, ToolOutput, ToolSpec, Tools};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
-use desk_core::model::{Actor, EngineRun, Id, LinkStatus, SearchOutcome, Spectrum};
+use desk_core::model::{Actor, EngineRun, Id, LinkStatus, SearchOutcome, Spectrum, Wish};
 use desk_core::problem_of::pose;
 use desk_core::state::State;
 use desk_core::text;
@@ -43,7 +43,7 @@ pub enum Answer {
 }
 
 /// Puts such a question to the person: the command, and what the core said about it.
-pub type AskPerson = Arc<dyn Fn(&Command, &Text, &Call) -> Answer + Send + Sync>;
+pub type AskPerson = Arc<dyn Fn(Wish, &Call) -> Answer + Send + Sync>;
 
 pub struct CaseTools {
     app: Arc<App>,
@@ -548,6 +548,18 @@ impl CaseTools {
         }
     }
 
+    /// What was refused just now, for the person who decided it.
+    fn wish(&self, command: &Command, text: &Text, why: Option<String>) -> Wish {
+        let told = self.app.with_desk(|desk| {
+            Ok(desk.objected().map(|(step, changes)| (*step, super::wish::changes(desk.state(), changes))))
+        });
+        let (step, (changes, more)) = match told {
+            Ok(Some((step, words))) => (Some(step), words),
+            _ => (None, (Vec::new(), 0)),
+        };
+        Wish { command: command.clone(), text: text.clone(), changes, more, why, step }
+    }
+
     fn give(&self, name: &str, input: Value, call: &Call) -> Outcome {
         let Value::Object(mut arguments) = input else {
             return Err(Refusal::invalid(text!("The input has to be an object.", "Die Eingabe muss ein Objekt sein.")));
@@ -569,7 +581,7 @@ impl CaseTools {
             && refusal.code == "human_decision"
             && let Some(ask) = &self.ask
         {
-            match ask(&command, &refusal.text, call) {
+            match ask(self.wish(&command, &refusal.text, why.clone()), call) {
                 Answer::Yes => {
                     self.app.with_desk(|desk| {
                         desk.guard().agree(Some((self.actor.clone(), command.clone())));

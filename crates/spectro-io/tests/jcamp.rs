@@ -192,3 +192,63 @@ fn files_are_recognised_by_content_as_well() {
     let scan = spectro_io::scan(&source);
     assert_eq!((scan.finds.len(), scan.ignored), (1, vec!["b.txt".to_owned()]));
 }
+
+/// The head of an FID as Oxford Instruments writes it: header and table agree in seconds, but a factor of 0.1 is stated.
+fn oxford(factor: &str) -> String {
+    let table = |letter: char| {
+        format!(
+            "##PAGE= N=1\n##DATATABLE= (X++({letter}..{letter})), XYDATA\n0 5\n0.000192 4\n0.000384 3\n0.000576 2\n"
+        )
+    };
+    format!(
+        "##TITLE= x\n##JCAMPDX= 6.0\n##DATATYPE= NMR FID\n##DATACLASS= NTUPLES\n##NUMDIM= 1\n##.OBSERVENUCLEUS= ^1H\n\
+         ##.OBSERVEFREQUENCY= 59.6920431\n##$SF= 59.6920431\n##$SFO1= 59.692341601\n##.ACQUISITIONTIME= 0.000576\n\
+         ##.ACQUISITION MODE= SIMULTANEOUS\n##NTUPLES= NMRFID\n##SYMBOL= X, R, I, N\n##VARDIM= 4, 4, 4, 2\n\
+         ##UNITS= SECONDS, ARBITRARY UNITS, ARBITRARY UNITS\n##FIRST= 0, 0, 0, 1\n##LAST= 0.000576, 0, 0, 2\n\
+         ##FACTOR= {factor}, 1, 1, 1\n{}{}##ENDNTUPLES= NMR FID\n##END=\n",
+        table('R'),
+        table('I')
+    )
+}
+
+fn head_and_tables(text: &str) -> (String, String) {
+    let at = text.find("##PAGE=").unwrap();
+    (text[..at].to_owned(), text[at..].to_owned())
+}
+
+#[test]
+fn a_factor_that_fits_neither_header_nor_table_is_left_out() {
+    let right = read(&oxford("1"));
+    assert_eq!(right.remarks, Vec::<String>::new());
+    let data = read(&oxford("0.1"));
+    assert_eq!(data.axes, right.axes);
+    assert!((data.axes[0].width_hz.unwrap() - 5208.33).abs() < 0.01);
+    assert!(data.remarks.iter().any(|r| r.contains("factor")), "{:?}", data.remarks);
+    // Real files count the last point one too far and round the positions, which drift away over a long table.
+    let (n, step) = (32_768u32, 1.0 / 5208.0);
+    let table = |letter: char| {
+        let lines: String = (0..n).map(|k| format!("{:.6} {}\n", f64::from(k) * 0.000_192, k % 7)).collect();
+        format!("##PAGE= N=1\n##DATATABLE= (X++({letter}..{letter})), XYDATA\n{lines}")
+    };
+    let (head, _) = head_and_tables(&oxford("0.1"));
+    let head = head.replace("##VARDIM= 4, 4, 4, 2", "##VARDIM= 32768, 32768, 32768, 2");
+    let head = head.replace("##LAST= 0.000576", &format!("##LAST= {:.12}", f64::from(n) * step));
+    let long = read(&format!("{head}{}{}##ENDNTUPLES= NMR FID\n##END=\n", table('R'), table('I')));
+    assert!((long.axes[0].width_hz.unwrap() - 5208.0).abs() < 0.5, "{:?}", long.axes[0].width_hz);
+    assert_eq!(long.remarks.len(), 1, "{:?}", long.remarks);
+    // A factor the table needs still counts: here it counts tenths of milliseconds.
+    let scaled = oxford("0.0001")
+        .replace("0.000192 4", "1.92 4")
+        .replace("0.000384 3", "3.84 3")
+        .replace("0.000576 2", "5.76 2");
+    let scaled = read(&scaled);
+    assert!((scaled.axes[0].step - 0.000_192).abs() < 1e-12);
+    assert_eq!(scaled.remarks, Vec::<String>::new());
+}
+
+#[test]
+fn a_reference_without_a_standard_is_mentioned() {
+    let with = |line: &str| read(&oxford("1").replace("##$SF= 59.6920431\n##$SFO1= 59.692341601\n", line)).remarks;
+    assert!(with("##.SHIFT REFERENCE= INTERNAL,  ,2.5  ,0\n").iter().any(|r| r.contains("names no standard")));
+    assert_eq!(with("##.SHIFT REFERENCE= INTERNAL, TMS, 2.5, 0\n"), Vec::<String>::new());
+}

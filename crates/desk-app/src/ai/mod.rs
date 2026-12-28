@@ -14,6 +14,7 @@ pub mod services;
 pub mod strategy;
 pub mod tools;
 pub mod visitors;
+mod wish;
 
 use crate::app::{Places, lock};
 use desk_ai::mcp::Front;

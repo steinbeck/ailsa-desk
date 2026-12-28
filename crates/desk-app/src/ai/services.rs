@@ -1,7 +1,7 @@
 //! The connections to AI services a person has set up, as they are kept in the settings. Keys are not part of them.
 
 use crate::app::App;
-use desk_ai::prices::Price;
+use desk_ai::prices::{Price, PriceList};
 use desk_ai::provider::anthropic::{self, Anthropic};
 use desk_ai::provider::claude_code::{self, ClaudeCode};
 use desk_ai::provider::openai::{self, OpenAi, Profile, is_passed_on};
@@ -75,6 +75,10 @@ pub struct Service {
     #[serde(default)]
     pub key_for: Option<String>,
 }
+
+/// Where nobody knows what an answer costs, a run stops after so many tokens unless somebody says otherwise. A whole case
+/// has taken about 200,000.
+const WITHOUT_PRICE: u64 = 1_000_000;
 
 /// Limits of a run; none means no limit.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -330,6 +334,21 @@ impl Service {
         }
     }
 
+    /// The limits a run with this model starts with, in the unit that means something for the service.
+    pub fn limits(&self, model: &str, usual: Limits) -> Limits {
+        let tokens = |tokens| Limits { usd: None, tokens };
+        if self.destination(model).reach == Reach::Here {
+            return Limits::default();
+        }
+        let has_price = match &self.way {
+            // Most people have a plan there; money is not what runs out.
+            Way::ClaudeCode { .. } => return tokens(usual.tokens),
+            Way::ClaudeApi { .. } => PriceList::shipped().model(model).is_some(),
+            Way::OpenAi { profile, price, .. } => price.is_some() || *profile == Profile::OpenRouter,
+        };
+        if has_price { usual } else { tokens(usual.tokens.or(Some(WITHOUT_PRICE))) }
+    }
+
     /// The order in which we recommend them.
     fn rank(&self) -> u8 {
         match &self.way {
@@ -359,17 +378,24 @@ pub struct AiOffer {
     pub says: Text,
     /// Where the data go.
     pub goes: Text,
+    /// What a run starts with.
+    pub limits: Limits,
+    /// What an answer costs is known, so a limit in dollars can be kept.
+    pub priced: bool,
 }
 
 /// All connections, the ones we recommend first.
 pub fn offered(app: &App) -> Vec<AiOffer> {
-    let mut all: Vec<(String, Service)> = app.settings.now().ai.services.into_iter().collect();
+    let settings = app.settings.now().ai;
+    let mut all: Vec<(String, Service)> = settings.services.into_iter().collect();
     all.sort_by(|(_, a), (_, b)| (a.rank(), &a.name).cmp(&(b.rank(), &b.name)));
     all.into_iter()
         .map(|(id, s)| AiOffer {
             here: s.destination(&s.model).reach == Reach::Here,
             says: s.says(),
             goes: s.goes(),
+            limits: s.limits(&s.model, settings.limits),
+            priced: s.limits(&s.model, Limits { usd: Some(1.0), tokens: None }).usd.is_some(),
             name: s.name,
             model: s.model,
             id,

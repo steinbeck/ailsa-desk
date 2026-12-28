@@ -40,7 +40,14 @@ pub fn picture() -> Png {
 
 /// What the stage tool wants to have agreed to if the link is called `human`.
 pub fn human_wish() -> Wish {
-    Wish { command: Command::BondsRemove { bonds: vec!["b1".into()] }, text: Text::same("The user decided this.") }
+    Wish {
+        command: Command::BondsRemove { bonds: vec!["b1".into()] },
+        text: Text::same("The user decided this."),
+        changes: Vec::new(),
+        more: 0,
+        why: None,
+        step: None,
+    }
 }
 
 impl Tools for Bench {

@@ -6,8 +6,28 @@ readable.
 
 ## [Unreleased]
 
+### Added
+
+- A second AI can be asked to refute the conclusion, beside the conclusion and under *Doubts*, with a model of your choice. Its
+  objections stand beside the conclusion and in the report.
+- The AI bar shows how much of your subscription is used, as Claude Code reports it.
+- The limit of an AI run can be changed while it works, and raised to go on when it is reached.
+
+### Changed
+
+- When an AI wants to change what you decided, the question names the signal, what it is and what it would be, and why.
+- An AI service whose price is not known is no longer called free, and a run there stops after a million tokens unless you say
+  otherwise.
+
 ### Fixed
 
+- Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
+  folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
+  please open it again.
+- FIDs of Oxford Instruments had an axis ten times too wide.
+- A Bruker folder converted from Varian data was listed a second time, as an incomplete Varian measurement.
+- After a refusal of the model the window says what that means and what you can do, not only the category.
+- The limit in tokens and the number shown count the same.
 - The diagnostic report could contain the name of a folder that could not be opened. Names, addresses and whatever looks like a key are now
   taken out wherever they stand.
 - The list of components names the fonts and the code taken over from nmrglue, MS-Numpress and AILSA.

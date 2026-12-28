@@ -386,7 +386,7 @@ impl Link {
     fn over_limit(&self) -> Option<Limit> {
         let inner = self.inner();
         let cost = inner.limit_usd.is_some_and(|most| inner.usage.cost_usd.is_some_and(|c| c >= most));
-        let tokens = inner.limit_tokens.is_some_and(|most| counted(&inner.usage) >= most);
+        let tokens = inner.limit_tokens.is_some_and(|most| inner.usage.counted() >= most);
         cost.then_some(Limit::Cost).or(tokens.then_some(Limit::Tokens))
     }
 
@@ -574,7 +574,7 @@ impl Link {
         if self.inner().question.is_some() {
             return ToolOutput::error("Another question is still open. Ask one at a time.");
         }
-        self.write(Line::Question { text: text.to_owned() });
+        self.write(Line::Question { text: text.to_owned(), wish: None });
         match self.question(Question { text: text.to_owned(), wants: None }, cancel, alive).await {
             Some(Answer::Words(answer)) => {
                 self.write(Line::Answer { text: answer.clone() });
@@ -590,8 +590,9 @@ impl Link {
             return None;
         }
         let text = wish.text.en.clone();
-        self.write(Line::Question { text: text.clone() });
-        let question = Question { text, wants: Some(Box::new(wish)) };
+        let wish = Box::new(wish);
+        self.write(Line::Question { text: text.clone(), wish: Some(wish.clone()) });
+        let question = Question { text, wants: Some(wish) };
         let Some(Answer::Verdict(verdict)) = self.question(question, cancel, alive).await else { return None };
         self.write(Line::Answer {
             text: match &verdict {
@@ -768,12 +769,6 @@ impl Link {
         let said = self.foreign(text);
         self.notice(text!("The service says: {}", "Der Dienst meldet: {}"; said));
     }
-}
-
-/// Tokens that count against a limit: everything the model had to process anew. Repeated reading from the cache costs
-/// almost nothing and would make the number useless.
-pub(crate) fn counted(usage: &Usage) -> u64 {
-    usage.input_tokens + usage.cache_write_tokens + usage.output_tokens
 }
 
 #[cfg(test)]
