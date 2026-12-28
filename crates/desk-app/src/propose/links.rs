@@ -644,3 +644,49 @@ fn cosy(
         .collect();
     Ok(list)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn proton(ppm: f64, hydrogens: u8, hybrid: Hybrid) -> Proton {
+        Proton {
+            atom: Id::new(Kind::Atom, (ppm * 100.0) as u64),
+            ppm,
+            hydrogens: Some(hydrogens),
+            hybrid: Some(hybrid),
+            group: format!("{ppm}"),
+        }
+    }
+
+    #[test]
+    fn some_protons_are_never_neighbours() {
+        let methyl = |ppm| proton(ppm, 3, Hybrid::Sp3);
+        let (ch2, vinyl) = (proton(2.1, 2, Hybrid::Sp3), proton(5.1, 1, Hybrid::Sp2));
+        assert!(never_neighbours(&methyl(0.9), &methyl(1.1)).is_some());
+        assert!(never_neighbours(&proton(4.8, 2, Hybrid::Sp2), &ch2).is_some());
+        // CH3-C(=C)-CH2 but not CH3-CH2
+        assert!(never_neighbours(&methyl(1.65), &ch2).is_some());
+        assert!(never_neighbours(&methyl(0.95), &ch2).is_none());
+        assert!(never_neighbours(&vinyl, &ch2).is_none());
+        assert!(never_neighbours(&proton(4.8, 2, Hybrid::Sp2), &vinyl).is_none());
+    }
+
+    #[test]
+    fn an_atom_has_room_for_so_many_neighbours() {
+        let (vinyl, ch2) = (proton(5.1, 1, Hybrid::Sp2), proton(2.1, 2, Hybrid::Sp3));
+        assert_eq!(room(&proton(0.9, 3, Hybrid::Sp3), &ch2), 1);
+        assert_eq!((room(&ch2, &vinyl), room(&vinyl, &ch2), room(&vinyl, &vinyl)), (2, 1, 2));
+        assert_eq!(room(&proton(3.5, 1, Hybrid::Sp3), &ch2), 3);
+    }
+
+    #[test]
+    fn a_singlet_with_neighbours_couples_over_more_bonds() {
+        let methyl = proton(1.65, 3, Hybrid::Sp3);
+        assert!(unsplit(&methyl, &|_| Some(true)).is_some());
+        assert!(unsplit(&methyl, &|_| Some(false)).is_none());
+        // nothing can be said where the line is not clear, and a saturated CH may couple weakly with each neighbour
+        assert!(unsplit(&methyl, &|_| None).is_none());
+        assert!(unsplit(&proton(3.5, 1, Hybrid::Sp3), &|_| Some(true)).is_none());
+    }
+}

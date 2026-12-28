@@ -670,3 +670,120 @@ pub fn weigh(e: &Evidence, formula: &Formula) -> (Evidence, Weighed) {
     drop(tied);
     (read, Weighed { readings, scale, turned })
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::super::conclude::conclude;
+    use super::super::evidence::{Cross, Evidence, Member, Signal, Stretch};
+    use super::*;
+    use desk_core::model::{Id, Kind, Origin, Peak, PeakRole};
+    use spectro_dsp::cross_peaks::CrossPeak;
+
+    fn signal(ppm: f64, height: f64, dept135: Option<f64>, protons: &[f64]) -> Signal {
+        let cross = |h: &f64| Cross {
+            peak: CrossPeak { at: [ppm, *h], height: 1.0, snr: 100.0, local_snr: 50.0, lines: vec![], hints: vec![] },
+            at: [ppm, *h],
+            height: 1.0,
+            doubt: None,
+            rival: false,
+        };
+        let peak = Peak {
+            id: Id::new(Kind::Peak, 1),
+            spectrum: Id::new(Kind::Spectrum, 1),
+            at: vec![ppm],
+            height,
+            snr: Some(100.0),
+            width_hz: None,
+            role: PeakRole::Signal,
+            hint: None,
+            origin: Origin::computed("test", ""),
+        };
+        let cross = protons.iter().map(cross).collect();
+        Signal { peak, ppm, height, dept135, dept90: None, apt: None, in_hsqc: true, cross }
+    }
+
+    /// Integrals as they follow from the hydrogens of each signal: (signal, hydrogens).
+    fn evidence(signals: Vec<Signal>, areas: &[(usize, f64)]) -> Evidence {
+        let stretch = |&(signal, area): &(usize, f64)| Stretch {
+            from: signal as f64 + 0.1,
+            to: signal as f64,
+            area,
+            members: vec![Member { signal, shifts: 1, of: 1, main: true }],
+        };
+        Evidence {
+            stretches: areas.iter().map(stretch).collect(),
+            signals,
+            edited: false,
+            edited_for_sure: false,
+            hsqc_snr: 200.0,
+            hsqc_blur: 1.0,
+            in_one: 0.0,
+            carbon: "13C".into(),
+            dept135: Some("DEPT-135".into()),
+            dept90: None,
+            hsqc: Some("HSQC".into()),
+            offsets: vec![],
+            axis_error: 0.0,
+        }
+    }
+
+    /// 4-Methylanisole, C8H10O, with every DEPT height multiplied by `sign`.
+    fn methylanisole(sign: f64) -> Evidence {
+        let signals = vec![
+            signal(157.5, 0.4, Some(0.0), &[]),
+            signal(129.9, 2.0, Some(2.0 * sign), &[7.08]),
+            signal(129.8, 0.4, Some(0.0), &[]),
+            signal(113.7, 2.0, Some(2.0 * sign), &[6.80]),
+            signal(55.3, 1.0, Some(sign), &[3.77]),
+            signal(20.5, 1.0, Some(sign), &[2.28]),
+        ];
+        evidence(signals, &[(1, 2.0), (3, 2.0), (4, 3.0), (5, 3.0)])
+    }
+
+    #[test]
+    fn height_integral_and_formula_show_equivalent_carbons() {
+        let formula: Formula = Formula::parse("C8H10O").unwrap();
+        let (e, w) = weigh(&methylanisole(1.0), &formula);
+        let c = conclude(&e, &w, &formula);
+        let read: Vec<(u8, &[u8])> = c.carbons.iter().map(|c| (c.count, c.hydrogens.as_slice())).collect();
+        assert_eq!(read, [(1, &[0][..]), (2, &[1]), (1, &[0]), (2, &[1]), (1, &[3]), (1, &[3])]);
+        assert_eq!((c.hidden, c.foreign.len()), (0, 0));
+        assert!((0.8..1.25).contains(&w.scale), "{}", w.scale);
+    }
+
+    #[test]
+    fn a_dept_turned_over_as_a_whole_is_read_the_right_way() {
+        let formula: Formula = Formula::parse("C8H10O").unwrap();
+        let (_, upright) = weigh(&methylanisole(1.0), &formula);
+        let (e, w) = weigh(&methylanisole(-1.0), &formula);
+        assert_eq!((upright.turned.dept, w.turned.dept), (false, true));
+        assert!(conclude(&e, &w, &formula).carbons.iter().all(|c| c.hydrogens != [2]));
+    }
+
+    #[test]
+    fn weak_lines_beside_strong_ones_are_foreign() {
+        let formula: Formula = Formula::parse("C8H10O").unwrap();
+        let mut e = methylanisole(1.0);
+        let strong = e.signals.len();
+        e.signals.extend((0..12).map(|k| signal(25.0 + 9.0 * f64::from(k), 0.06, Some(0.0), &[])));
+        let (e, w) = weigh(&e, &formula);
+        let c = conclude(&e, &w, &formula);
+        assert_eq!((c.carbons.len(), c.foreign.len()), (strong, 12));
+    }
+
+    #[test]
+    fn what_the_spectra_do_not_say_stays_open() {
+        // no DEPT, no integral: CH and CH3 at 20 ppm look alike
+        let formula: Formula = Formula::parse("C8H10O").unwrap();
+        let mut e = methylanisole(1.0);
+        e.dept135 = None;
+        e.signals.iter_mut().for_each(|s| s.dept135 = None);
+        e.stretches.clear();
+        e.signals[5].ppm = 28.0;
+        let (e, w) = weigh(&e, &formula);
+        let c = conclude(&e, &w, &formula);
+        assert!(c.carbons[5].hydrogens.len() > 1, "{:?}", c.carbons[5].hydrogens);
+        assert!(c.carbons[0].hydrogens == [0]);
+    }
+}
