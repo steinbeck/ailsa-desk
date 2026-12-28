@@ -4,6 +4,7 @@ pub mod app;
 pub mod candidates;
 pub mod chem;
 pub mod measure;
+pub mod picture;
 pub mod propose;
 pub mod rpc;
 pub mod search;
