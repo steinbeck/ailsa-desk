@@ -78,10 +78,12 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
 
   await step("the result is doubted once: a coupling over four bonds", async () => {
     await page.getByRole("tab", { name: /Doubts|Zweifel/ }).click();
-    await page.getByRole("button", { name: /one long-range coupling|einer Fernkopplung/ }).click();
-    await until("the outcome", async () =>
-      /spans? 4 bonds|may span 4|über 4 Bindungen gehen/.test(await page.locator(".doubt-list").innerText()),
-    );
+    await page.getByRole("button", { name: /long-range couplings|Fernkopplungen/ }).first().click();
+    // With one and with two couplings over four bonds allowed: does the first candidate stay first?
+    await until("the outcome", async () => {
+      const rows = page.locator(".stability tbody tr");
+      return (await rows.count()) === 3 && (await rows.locator("strong").count()) === 2;
+    });
     await shot(page, "doubts");
   });
 
@@ -114,6 +116,9 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
     await shot(page, "evidence");
     return head;
   });
+
+  // During development the same flow runs in a browser, where there is no dialog of the system.
+  if (!app.child) return;
 
   await step("the report becomes a PDF where the dialog of the system says", async () => {
     const documents = join(homedir(), "Documents");
