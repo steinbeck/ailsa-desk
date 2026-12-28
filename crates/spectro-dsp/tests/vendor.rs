@@ -5,7 +5,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use serde::Deserialize;
-use spectro_dsp::cross_peaks::{CrossHint, CrossOptions, Guide, Known, guided};
+use spectro_dsp::cross_peaks::{CrossHint, CrossOptions, Guide, Known, Side, guided, guided_pairs};
 use spectro_dsp::peaks::{Hint, PeakOptions, pick};
 use spectro_dsp::{Baseline, DimRecipe, Recipe, Unphased, Window, autophase, process, resolution};
 use spectro_io::{Dataset, Domain};
@@ -197,6 +197,8 @@ struct ByHand {
     one_bond: Vec<(usize, usize)>,
     /// 13C, 1H, signal-to-noise ratio read by hand.
     correlations: Vec<(f64, f64, f64)>,
+    /// Pairs of protons seen in the COSY, weak long-range couplings included.
+    cosy: Vec<(f64, f64)>,
     /// Carbon, position of the flaw, proton it belongs to.
     satellites: Vec<(f64, f64, f64)>,
     peaks_13c: Vec<f64>,
@@ -279,4 +281,58 @@ fn carbon_lines_counted_by_hand() {
     let plain = found.iter().filter(|p| p.hints.is_empty()).count();
     let feet = found.iter().filter(|p| matches!(p.hints[..], [Hint::Foot { .. }])).count();
     assert_eq!((plain, feet, found.len()), (18, 1, 19), "{found:?}");
+}
+
+#[test]
+fn a_cosy_evaluated_by_hand() {
+    let Some((raw, vendor)) = load("porella-07", "4") else { return };
+    let reference = by_hand();
+    let bells = [predicted(256, bell(false, 0.0, 1024, true)), bell(false, 0.0, 1024, true)];
+    let own = process(&raw, &Recipe { dims: bells.to_vec(), ..Recipe::default() }).unwrap();
+    let measured = resolution::measured(&raw).unwrap();
+    let protons: Vec<Known> = reference.protons.iter().map(|h| Known::multiplet(h.ppm, h.half_width)).collect();
+    let resolution = Some([measured[0].ppm.unwrap(), measured[1].ppm.unwrap()]);
+    let options = CrossOptions { resolution, ..CrossOptions::default() };
+    // the vendor's matrix was symmetrised, where the presence of both sides means nothing
+    for (name, matrix, symmetrised) in [("own", &own, false), ("vendor", &vendor, true)] {
+        let found = guided_pairs(matrix, &protons, &options).unwrap();
+        assert_eq!(found.symmetrised, symmetrised, "{name}");
+        let is = |p: (usize, usize), (a, b): (f64, f64)| {
+            let (x, y) = (protons[p.0].ppm, protons[p.1].ppm);
+            (x == a && y == b) || (x == b && y == a)
+        };
+        for pair in &reference.cosy {
+            let hit = found.proposals.iter().find(|p| is(p.protons, *pair));
+            let hit = hit.unwrap_or_else(|| panic!("{name}: {pair:?} not proposed"));
+            assert!(hit.on_both_sides(), "{name}: {pair:?}: {:?}", hit.sides);
+        }
+        let further: Vec<_> =
+            found.proposals.iter().filter(|p| !reference.cosy.iter().any(|q| is(p.protons, *q))).collect();
+        let plain = |s: &Side| matches!(s, Side::Seen { peak } if peak.hints.is_empty());
+        let doubted = further.iter().filter(|p| !p.sides.iter().all(plain)).count();
+        let ambiguous = further.iter().filter(|p| p.sides.iter().all(plain) && !p.alternatives.is_empty()).count();
+        for p in further.iter().filter(|p| p.sides.iter().all(plain) && p.alternatives.is_empty()) {
+            eprintln!("{name}: {} {} S/N {:.0}", protons[p.protons.0].ppm, protons[p.protons.1].ppm, p.snr);
+        }
+        assert!(further.len() <= 32, "{name}: {}", further.len());
+        eprintln!(
+            "{name}: {} pairs, {} not in the list ({doubted} one-sided or with a warning, {ambiguous} with other readings)",
+            found.proposals.len(),
+            further.len()
+        );
+        // 1.83 and 1.76 ppm, the two protons at 2.66, two methyl groups
+        assert_eq!(found.too_close.len(), 3, "{name}");
+    }
+}
+
+#[test]
+fn data_with_gaps_are_refused() {
+    let Some(folder) = folder("bruker-nus-citronellol-raw") else { return };
+    let source = spectro_io::source::open(&folder.join("21")).unwrap();
+    let scan = spectro_io::scan(source.as_ref());
+    let find = scan.finds.iter().find(|f| f.domain == Domain::Time).unwrap();
+    let raw = spectro_io::read(source.as_ref(), find).unwrap();
+    let recipe = Recipe::suggest(&raw).unwrap();
+    assert_eq!(process(&raw, &recipe), Err(spectro_dsp::Error::NonUniform));
+    assert!(spectro_dsp::Error::NonUniform.to_string().contains("gaps"));
 }

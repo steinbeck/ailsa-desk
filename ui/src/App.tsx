@@ -8,6 +8,7 @@ import { Splitter } from "./around/Splitter";
 import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
 import { useFollowCandidates } from "./core/candidates";
+import { useFollowChecks } from "./core/checks";
 import { useMenuAndKeys } from "./core/menu";
 import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
@@ -25,6 +26,7 @@ import { Button } from "./parts";
 import { Icon } from "./parts/icons";
 import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
+import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
 
@@ -70,6 +72,7 @@ function Workplace() {
   const { open, width } = useColumns();
   const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
+  useFollowChecks();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -93,6 +96,7 @@ function Workplace() {
           <TabList aria-label={t("stage.views")} className="view-list">
             <Tab id="spectra">{t("stage.spectra")}</Tab>
             <Tab id="links">{t("stage.links")}</Tab>
+            <Tab id="doubts">{t("stage.doubts")}</Tab>
             <Tab id="compare">{t("stage.compare")}</Tab>
             <Tab id="report">{t("stage.report")}</Tab>
           </TabList>
@@ -104,6 +108,11 @@ function Workplace() {
           <TabPanel id="links" className="view">
             <Safe>
               <LinksTable />
+            </Safe>
+          </TabPanel>
+          <TabPanel id="doubts" className="view">
+            <Safe>
+              <Doubts />
             </Safe>
           </TabPanel>
           <TabPanel id="compare" className="view">

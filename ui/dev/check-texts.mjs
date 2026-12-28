@@ -11,7 +11,7 @@ const problems = [];
 
 // Names and units that read the same in every language.
 const SAME =
-  /^(HSQC|HMBC|COSY|DEPT|LSD|Surge|Ailsa-Desk|English|Deutsch|ppm|Hz|MHz|PDF|SVG|PNG|[A-Z][a-z]?|\d*[A-Z][a-z]?|s)$/;
+  /^(HSQC|HMBC|COSY|DEPT|LSD|Surge|Ailsa-Desk|English|Deutsch|PH[01]|ppm|Hz|MHz|PDF|SVG|PNG|[A-Z][a-z]?|\d*[A-Z][a-z]?|s)$/;
 const SHOWN = new Set([
   "aria-label",
   "aria-description",

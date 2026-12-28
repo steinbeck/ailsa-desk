@@ -95,6 +95,7 @@ pub struct App {
     pub(crate) candidates: crate::candidates::Cache,
     pub(crate) spectra: crate::spectra::SpectrumCache,
     pub(crate) workspace: crate::workspace::Workspace,
+    pub(crate) bench: crate::preview::Bench,
 }
 
 pub(crate) fn clock() -> desk_core::desk::Clock {
@@ -144,6 +145,7 @@ impl App {
             candidates: crate::candidates::Cache::default(),
             spectra: crate::spectra::SpectrumCache::default(),
             workspace: crate::workspace::Workspace::default(),
+            bench: crate::preview::Bench::default(),
         })
     }
 
@@ -194,6 +196,7 @@ impl App {
         }
         self.live.stop();
         self.spectra.clear();
+        self.bench.clear();
         *lock(&self.desk) = None;
         *lock(&self.latest) = None;
     }
@@ -211,7 +214,8 @@ impl App {
         // Before anything is read from disk or started: some commands do their work before they reach the journal.
         self.with_desk(|desk| desk.admit(actor, &command, why.as_deref()))?;
         match &command {
-            Command::SearchStart {} => return search::start(self, actor, why),
+            Command::SearchStart { long_range } => return search::start(self, actor, why, *long_range),
+            Command::CandidatesRank { run } => return crate::candidates::record(self, actor, why, run),
             Command::SearchCancel { run } => return search::cancel(self, run),
             Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
             Command::PeaksPick { spectrum, min_snr, region } => {

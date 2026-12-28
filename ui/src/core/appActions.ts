@@ -4,9 +4,9 @@ import { columnsNow, toggleSide } from "../around/layout";
 import type { LinkStatus } from "../generated/LinkStatus";
 import { said, tr } from "../i18n";
 import { type Action, provideActions } from "./actionList";
-import { openExample, openProject, openSpectra, saveAs, saveCopy } from "./actions";
+import { openExample, openProject, openSpectra, save, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
-import { attempt, tell } from "./notice";
+import { attempt } from "./notice";
 import { setPreferences, usePreferences } from "./preferences";
 import { allOf, useProject } from "./project";
 import { pickNothing, useSelection } from "./selection";
@@ -53,15 +53,14 @@ const file: Action[] = [
     keys: "Mod+S",
     can: isOpen,
     inMenu: false,
-    // Every step is saved by itself; what may be missing is a name.
-    act: () => (useProject.getState().saved?.name ? tell(tr("action.saved")) : saveAs()),
+    act: save,
   },
   {
     id: "project.save_as",
     group: "file",
     name: () => tr("save.as"),
     keys: "Mod+Shift+S",
-    also: ["name", "Namen geben", "speichern unter", "store"],
+    also: ["name", "Namen geben", "speichern unter", "umbenennen", "rename"],
     can: isOpen,
     act: saveAs,
   },

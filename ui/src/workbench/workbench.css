@@ -1,0 +1,264 @@
+.spectra-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.spectra-body .plots {
+  min-width: 0;
+}
+.workbench {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 252px;
+  min-height: 0;
+  border-inline-start: 1px solid var(--rule);
+  background: var(--panel);
+}
+.workbench-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px 4px 12px;
+}
+.workbench-head h3 {
+  font-weight: 600;
+}
+.workbench-head .button {
+  margin-inline-start: auto;
+}
+.workbench-body {
+  padding: 0 12px 12px;
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block: 8px;
+}
+.block + .block {
+  border-top: 1px solid var(--rule);
+}
+.block h4 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row-end {
+  margin-inline: auto -8px;
+}
+.workbench-end {
+  position: sticky;
+  bottom: -12px;
+  background: var(--panel);
+  border-top: 1px solid var(--rule);
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-block: 8px;
+}
+
+/* A number that can be turned by its name */
+.dial {
+  display: grid;
+  grid-template-columns: 1fr 74px 26px;
+  align-items: center;
+  gap: 6px;
+}
+.dial-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding-inline: 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.dial-name:hover,
+.dial[data-turning] .dial-name {
+  background: var(--shallow);
+}
+.dial[data-turning] .dial-name {
+  border-color: var(--sea);
+}
+.dial-grip {
+  width: 7px;
+  height: 11px;
+  border-inline: 1px solid var(--ink-soft);
+}
+.dial-grip::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 100%;
+  margin-inline: auto;
+  background: var(--ink-soft);
+}
+.dial .field {
+  width: 100%;
+  min-height: 26px;
+  padding-inline: 6px;
+  text-align: end;
+}
+
+.choose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.choose-button {
+  justify-content: space-between;
+  min-width: 96px;
+  min-height: 26px;
+}
+.choose-arrow {
+  width: 7px;
+  height: 7px;
+  margin-block-start: -4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.radios {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.radio,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+}
+.radio-dot,
+.check-box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--rule-strong);
+  background: var(--panel-raised);
+}
+.radio-dot {
+  border-radius: 50%;
+}
+.check-box {
+  border-radius: 3px;
+}
+.radio[data-selected] .radio-dot {
+  border: 4px solid var(--sea);
+}
+.check[data-selected] .check-box {
+  border-color: var(--sea);
+  background: var(--sea);
+  box-shadow: inset 0 0 0 3px var(--panel-raised);
+}
+.radio[data-focus-visible] .radio-dot,
+.check[data-focus-visible] .check-box {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.signal-picture {
+  display: block;
+  width: 100%;
+  height: 74px;
+  border: 1px solid var(--rule);
+  background: var(--chart);
+}
+.reference-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+}
+.reference-axis {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* What is only tried out has a broken edge, like everything that is not certain. */
+.plot-frame[data-preview] .plot-area {
+  border: 1px dashed var(--mark);
+}
+.preview-note {
+  color: var(--mark);
+}
+.ask-anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+}
+
+.pivot {
+  cursor: ew-resize;
+}
+.pivot-reach {
+  stroke: transparent;
+  stroke-width: 11px;
+}
+.pivot-line {
+  stroke: var(--mark);
+  stroke-width: 1.2;
+}
+.pivot-grip {
+  fill: var(--mark);
+}
+.bench-lines path {
+  stroke: var(--mark);
+  stroke-dasharray: 6 4;
+  opacity: 0.8;
+}
+.phase-lines {
+  display: flex;
+  flex-direction: column;
+  flex: 0.8;
+  min-height: 0;
+  margin-inline: 52px 42px;
+}
+.phase-area {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--rule-strong);
+}
+.phase-line {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.phase-line canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.phase-name {
+  position: absolute;
+  z-index: 1;
+  inset: 2px auto auto 6px;
+  display: flex;
+  align-items: center;
+}
+.phase-area .overlay {
+  pointer-events: none;
+}
+.phase-area .pivot {
+  pointer-events: auto;
+}
+
+.spectra-bar .button[data-selected] {
+  border-color: var(--sea);
+  background: var(--shallow);
+  color: var(--ink);
+}

@@ -310,6 +310,8 @@ fn pausing_and_stopping_work_across_the_programs() {
     assert_eq!(run.wait(Duration::from_secs(15)), Some(StopCause::Stopped));
     assert_eq!(play.stage.states().last(), Some(&AiState::Stopped));
     assert!(play.stage.transcript().contains("\"text\":\"Stopped.\""), "the engine was told");
+    let last = play.stage.lines.lock().unwrap().last().cloned().unwrap();
+    assert!(last.contains("\"line\":\"state\""), "nothing comes after the end: {last}");
 }
 
 #[test]
