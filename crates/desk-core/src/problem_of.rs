@@ -5,6 +5,7 @@ use crate::model::{
     Atom, AtomSet, Bond, Count, Fragment, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus, NeighbourRule,
 };
 use crate::state::State;
+use crate::text::Text;
 use case_engine::formula::Formula;
 use case_engine::problem as engine;
 use std::collections::BTreeMap;
@@ -20,6 +21,9 @@ pub struct Posed {
     pub max_solutions: u32,
     /// Input written by hand that is searched instead of the problem.
     pub by_hand: Option<String>,
+    /// How many atoms of each element the list has more (or, negative, fewer) than the formula, apart from hydrogen. As long as this is
+    /// not empty, every structure found would have another formula than the compound.
+    pub unlike_formula: BTreeMap<String, i64>,
 }
 
 impl Posed {
@@ -37,8 +41,53 @@ impl Posed {
             atom.shift = None;
             atom.label = String::new();
         }
-        hash(serde_json::to_vec(&(imposed, &self.atoms, &self.engine)).unwrap_or_default())
+        if self.unlike_formula.is_empty() {
+            return hash(serde_json::to_vec(&(imposed, &self.atoms, &self.engine)).unwrap_or_default());
+        }
+        hash(serde_json::to_vec(&(imposed, &self.atoms, &self.engine, &self.unlike_formula)).unwrap_or_default())
     }
+
+    /// What keeps this from being searched, for people. A text written by hand is searched whatever the formula says.
+    pub fn unlike(&self) -> Option<Text> {
+        if self.by_hand.is_some() || self.unlike_formula.is_empty() || self.atoms.is_empty() {
+            return None;
+        }
+        let list = |more: bool| {
+            let part = self.unlike_formula.iter().filter(|(_, n)| (**n > 0) == more);
+            part.map(|(element, n)| format!("{} {element}", n.abs())).collect::<Vec<_>>().join(", ")
+        };
+        let (more, fewer) = (list(true), list(false));
+        let and = |en: &str| if more.is_empty() || fewer.is_empty() { String::new() } else { format!(" {en} ") };
+        let word = |list: &str, word: &str| if list.is_empty() { String::new() } else { format!("{list} {word}") };
+        Some(Text::new(
+            format!(
+                "The atoms have {}{}{} than the formula, so every structure found would be of another compound. Complete the list first; an atom whose signal was not found has no shift.",
+                word(&more, "more"),
+                and("and"),
+                word(&fewer, "fewer")
+            ),
+            format!(
+                "Die Atomliste hat {}{}{} als die Summenformel; jede gefundene Struktur wäre eine andere Verbindung. Bitte erst die Liste vervollständigen; ein Atom, dessen Signal fehlt, bekommt keine Verschiebung.",
+                word(&more, "mehr"),
+                and("und"),
+                word(&fewer, "weniger")
+            ),
+        ))
+    }
+}
+
+/// Nothing without a formula: then there is nothing to compare with.
+fn unlike_formula(state: &State) -> BTreeMap<String, i64> {
+    let Ok(formula) = Formula::parse(&state.sample().formula) else { return BTreeMap::new() };
+    let mut difference: BTreeMap<String, i64> = BTreeMap::new();
+    for (element, n) in formula.elements() {
+        *difference.entry(element.to_owned()).or_default() -= i64::from(n);
+    }
+    for atom in state.all::<Atom>() {
+        *difference.entry(atom.element.clone()).or_default() += 1;
+    }
+    difference.retain(|element, n| element != "H" && *n != 0);
+    difference
 }
 
 /// Hybridisation as engines count it: 1 for sp, 2 for sp2, 3 for sp3.
@@ -148,6 +197,7 @@ pub fn pose(state: &State) -> Posed {
         extra_lsd: settings.extra_lsd,
     };
     Posed {
+        unlike_formula: unlike_formula(state),
         problem,
         atoms: atoms.iter().map(|a| a.id.clone()).collect(),
         engine: settings.engine,

@@ -61,6 +61,14 @@ export function App() {
   useEffect(() => {
     if (status === "none" || status === "open") moment("usable");
   }, [status]);
+  const usable = status === "none" || status === "open";
+  useEffect(() => {
+    if (!usable) return;
+    const later = requestIdleCallback(() => {
+      new Worker(new URL("./spectrum/warm.ts", import.meta.url), { type: "module" });
+    });
+    return () => cancelIdleCallback(later);
+  }, [usable]);
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
   if (status === "lost") {
     return (

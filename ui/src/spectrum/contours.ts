@@ -140,7 +140,7 @@ interface Program {
 }
 
 export class Contours {
-  readonly canvas: HTMLCanvasElement;
+  readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   private readonly gl: WebGL2RenderingContext;
   private readonly heights: Program;
   private readonly lines: Program;
@@ -149,13 +149,13 @@ export class Contours {
   private target: { frame: WebGLFramebuffer; texture: WebGLTexture; width: number; height: number } | null = null;
 
   /** Throws if the graphics card or its driver cannot do it; the caller then shows a computed picture. */
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement | OffscreenCanvas) {
     const gl = canvas.getContext("webgl2", {
       alpha: true,
       antialias: false,
       depth: false,
       powerPreference: "high-performance",
-    });
+    }) as WebGL2RenderingContext | null;
     if (!gl) throw new Error("WebGL2 is not available");
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("float targets are not available");
     this.canvas = canvas;
@@ -270,4 +270,13 @@ export class Contours {
   dispose(): void {
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
+}
+
+/** Draws a map of four points, so that the graphics card translates the programs above. See `warm.ts`. */
+export function drawOnce(canvas: OffscreenCanvas): void {
+  const contours = new Contours(canvas);
+  contours.load({ width: 2, height: 2, levels: [[2, 2]], values: new Float32Array([0, 1, 2, 3]) });
+  const look: Look = { base: 0.5, factor: 1.4, count: 4, positive: [0, 0, 0], negative: [0, 0, 0] };
+  contours.draw({ left: -0.5, right: 1.5, top: -0.5, bottom: 1.5 }, look, 16, 16, 1);
+  contours.dispose();
 }
