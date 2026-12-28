@@ -129,6 +129,7 @@ export const aiTexts = define({
   "ai.tool.what_if": { en: "Asks what a correlation decides", de: "Fragt, was eine Korrelation entscheidet" },
   "ai.tool.why_nothing": { en: "Looks for the contradiction", de: "Sucht den Widerspruch" },
   "ai.tool.hypothesis": { en: "Tests a structure of its own", de: "Prüft eine eigene Vermutung" },
+  "ai.tool.stability_look": { en: "Tests how firm the first place is", de: "Prüft, wie fest der erste Platz ist" },
   "ai.tool.rounds_look": { en: "Compares the searches so far", de: "Vergleicht die bisherigen Suchen" },
   "ai.tool.rounds_restore": { en: "Goes back to an earlier search", de: "Geht zu einer früheren Suche zurück" },
   "ai.tool.record_look": { en: "Reads the record", de: "Liest das Protokoll" },

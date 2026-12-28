@@ -1,5 +1,5 @@
-// Development only: what a result rests on, operated on the example: testing a structure of one's own, and the searches one after
-// another.
+// Development only: what a result rests on, operated on the example: testing a structure of one's own, the searches one after
+// another, and whether the first candidate stays first.
 //   AILSA_DESK_PAGE=… node dev/check-insight.mjs <folder for pictures> [light|dark] [en-GB|de-DE]
 import { check, finish, project, start, until } from "./operate.mjs";
 
@@ -152,4 +152,47 @@ await shot("rounds-back");
 await page.keyboard.press("ControlOrMeta+Z");
 await page.waitForFunction(() => document.querySelectorAll(".round")[1]?.hasAttribute("data-current"));
 check("one undo leads back", (await status()) === "used", await status());
+
+// Stability: with the misleading peak in use another one is first as soon as one correlation may be long
+await settled();
+await tab(word("Doubts", "Zweifel"));
+const stability = page.locator('section[aria-labelledby="stability"]');
+const row = n => stability.locator("tbody tr").nth(n);
+await stability.waitFor();
+check("not searched yet", (await row(1).textContent()).includes(word("not searched", "nicht gesucht")));
+await button(word("Search with one and two", "Mit einer und zwei suchen"), stability).click();
+await button(word("Stop", "Anhalten"), stability).waitFor();
+const searchedBoth = () =>
+  until(page, async () => {
+    const { useProject } = await import("/src/core/project.ts");
+    const rows = [...document.querySelectorAll('section[aria-labelledby="stability"] tbody tr')];
+    return (
+      useProject.getState().jobs.size === 0 &&
+      rows.length === 3 &&
+      rows.every(r => r.querySelector(".stability-first p"))
+    );
+  });
+await searchedBoth();
+const another = word("Another one.", "Ein anderer.");
+check("another one is first", (await row(1).textContent()).includes(another), await row(1).textContent());
+check("the misleading peak is named", (await row(1).locator("li").count()) === 1);
+const objection = page.locator('.doubt[data-weight="objection"]', {
+  hasText: word("one correlation may span", "Darf eine Korrelation"),
+});
+check("it is an objection to the result", (await objection.count()) === 1);
+await page.waitForTimeout(300);
+await shot("stability-other");
+await button(word("Compare", "Vergleichen"), row(1)).click();
+await page.locator('.idea-answer[data-verdict="excluded"]').waitFor();
+check("the way leads to the comparison", (await field.inputValue()).length > 5);
+await button(word("Clear", "Leeren")).click();
+await act("links.set", { links: [misleading.id], status: "held" });
+await settled();
+await tab(word("Doubts", "Zweifel"));
+await button(word("Search with one and two", "Mit einer und zwei suchen"), stability).click();
+await searchedBoth();
+const same = word("The same.", "Derselbe.");
+check("without it the first one stays", (await stability.getByText(same).count()) === 2);
+await page.waitForTimeout(300);
+await shot("stability-same");
 await finish(browser);

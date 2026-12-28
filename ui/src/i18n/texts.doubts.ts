@@ -31,7 +31,7 @@ export const doubtTexts = define({
   "doubts.caution": { en: "Caution", de: "Vorsicht" },
   "doubts.note": { en: "Note", de: "Hinweis" },
   "doubts.show": { en: "Show", de: "Zeigen" },
-  "doubts.tryLong": { en: "Search with one long-range coupling", de: "Mit einer Fernkopplung suchen" },
+  "doubts.tryLong": { en: "Search with long-range couplings", de: "Mit Fernkopplungen suchen" },
   "doubts.searching": { en: "Searching…", de: "Sucht…" },
   "doubts.blame": { en: "Why nothing fits", de: "Warum nichts passt" },
   "doubts.blaming": { en: "Leaving out one entry after the other…", de: "Lässt einen Eintrag nach dem anderen weg…" },
