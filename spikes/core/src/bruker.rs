@@ -6,36 +6,67 @@ use std::time::Instant;
 
 fn param(text: &str, key: &str) -> Option<f64> {
     let tag = format!("##${key}=");
-    text.lines().find_map(|l| l.strip_prefix(&tag)).and_then(|v| v.trim().parse().ok())
+    text.lines()
+        .find_map(|l| l.strip_prefix(&tag))
+        .and_then(|v| v.trim().parse().ok())
 }
 
 /// Accept the experiment folder, its pdata folder, a single procno, or any file inside.
 fn find_procno(p: &Path) -> Result<PathBuf, String> {
-    let dir = if p.is_file() { p.parent().unwrap_or(p) } else { p };
+    let dir = if p.is_file() {
+        p.parent().unwrap_or(p)
+    } else {
+        p
+    };
     for c in [dir.to_path_buf(), dir.join("pdata/1"), dir.join("1")] {
         if c.join("2rr").is_file() {
             return Ok(c);
         }
     }
     // One level down: a dataset folder that holds numbered experiments.
-    let mut subs: Vec<_> = fs::read_dir(dir).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).collect();
+    let mut subs: Vec<_> = fs::read_dir(dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
     subs.sort();
-    subs.iter().map(|s| s.join("pdata/1")).find(|c| c.join("2rr").is_file()).ok_or_else(|| format!("no processed 2D spectrum (2rr) in {}", dir.display()))
+    subs.iter()
+        .map(|s| s.join("pdata/1"))
+        .find(|c| c.join("2rr").is_file())
+        .ok_or_else(|| format!("no processed 2D spectrum (2rr) in {}", dir.display()))
 }
 
 /// Returns the metadata and all levels of a max-abs mip pyramid as f32, finest first, tightly packed.
 pub fn open2d(path: &str) -> Result<(Value, &'static [u8]), String> {
     let t0 = Instant::now();
     let dir = find_procno(Path::new(path))?;
-    let text = |n: &str| fs::read(dir.join(n)).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| format!("{n}: {e}"));
+    let text = |n: &str| {
+        fs::read(dir.join(n))
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .map_err(|e| format!("{n}: {e}"))
+    };
     let (p2, p1) = (text("procs")?, text("proc2s")?);
     let need = |t: &str, k: &str| param(t, k).ok_or_else(|| format!("{k} missing"));
     let (nx, ny) = (need(&p2, "SI")? as usize, need(&p1, "SI")? as usize);
-    let tile = |v: Option<f64>, n: usize| v.map(|v| v as usize).filter(|v| *v > 0 && *v <= n).unwrap_or(n);
+    let tile = |v: Option<f64>, n: usize| {
+        v.map(|v| v as usize)
+            .filter(|v| *v > 0 && *v <= n)
+            .unwrap_or(n)
+    };
     let (tx, ty) = (tile(param(&p2, "XDIM"), nx), tile(param(&p1, "XDIM"), ny));
     let raw = fs::read(dir.join("2rr")).map_err(|e| format!("2rr: {e}"))?;
-    if !nx.is_power_of_two() || !ny.is_power_of_two() || nx > 16384 || ny > 16384 || raw.len() != nx * ny * 4 || nx % tx != 0 || ny % ty != 0 {
-        return Err(format!("unexpected layout: {nx} x {ny} points, tiles {tx} x {ty}, {} bytes", raw.len()));
+    if !nx.is_power_of_two()
+        || !ny.is_power_of_two()
+        || nx > 16384
+        || ny > 16384
+        || raw.len() != nx * ny * 4
+        || nx % tx != 0
+        || ny % ty != 0
+    {
+        return Err(format!(
+            "unexpected layout: {nx} x {ny} points, tiles {tx} x {ty}, {} bytes",
+            raw.len()
+        ));
     }
     if param(&p2, "DTYPP").unwrap_or(0.0) != 0.0 {
         return Err("only integer data in this spike".into());
@@ -49,7 +80,12 @@ pub fn open2d(path: &str) -> Result<(Value, &'static [u8]), String> {
             for y in y0..y0 + ty {
                 for v in &mut lvl[y * nx + x0..y * nx + x0 + tx] {
                     let b: [u8; 4] = src.next().unwrap().try_into().unwrap();
-                    *v = (if big { i32::from_be_bytes(b) } else { i32::from_le_bytes(b) }) as f32 * scale;
+                    *v = (if big {
+                        i32::from_be_bytes(b)
+                    } else {
+                        i32::from_le_bytes(b)
+                    }) as f32
+                        * scale;
                 }
             }
         }
@@ -59,7 +95,9 @@ pub fn open2d(path: &str) -> Result<(Value, &'static [u8]), String> {
     let mut sample: Vec<f32> = lvl.iter().step_by(37).map(|v| v.abs()).collect();
     let mid = sample.len() / 2;
     let noise = *sample.select_nth_unstable_by(mid, f32::total_cmp).1 * 1.4826;
-    let (min, max) = lvl.iter().fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+    let (min, max) = lvl
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
 
     let mut all: Vec<f32> = Vec::with_capacity(nx * ny * 4 / 3 + 16);
     let mut dims = vec![[nx, ny]];
@@ -88,8 +126,15 @@ pub fn open2d(path: &str) -> Result<(Value, &'static [u8]), String> {
         (lvl, w, h) = (next, nw, nh);
     }
     let axis = |t: &str, n: usize| {
-        let (sf, sw, off) = (param(t, "SF").unwrap_or(1.0), param(t, "SW_p").unwrap_or(1.0), param(t, "OFFSET").unwrap_or(0.0));
-        let nuc = t.lines().find_map(|l| l.strip_prefix("##$AXNUC=")).map(|v| v.trim().trim_matches(['<', '>']).to_owned());
+        let (sf, sw, off) = (
+            param(t, "SF").unwrap_or(1.0),
+            param(t, "SW_p").unwrap_or(1.0),
+            param(t, "OFFSET").unwrap_or(0.0),
+        );
+        let nuc = t
+            .lines()
+            .find_map(|l| l.strip_prefix("##$AXNUC="))
+            .map(|v| v.trim().trim_matches(['<', '>']).to_owned());
         json!({"n": n, "sf": sf, "offsetPpm": off, "widthPpm": sw / sf, "nucleus": nuc})
     };
     let meta = json!({

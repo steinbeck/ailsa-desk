@@ -1,0 +1,8 @@
+[workspace]
+resolver = "3"
+members = ["spikes/core", "spikes/tauri"]
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 4

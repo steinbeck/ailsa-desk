@@ -67,7 +67,7 @@ app.whenReady().then(() => {
   const bundle = join(app.isPackaged ? process.resourcesPath : here, "bundle"), inside = (...p) => { const f = join(bundle, ...p); return existsSync(f) ? f : undefined; };
   env.SPIKE_LSD ??= inside("engines", "bin", `lsd${exe}`) ?? "lsd";
   env.SPIKE_PYTHON ??= inside("python", ...(exe ? ["python.exe"] : ["bin", "python3.14"])) ?? "python3";
-  core = new Core(env.SPIKE_CORE ?? join(app.isPackaged ? process.resourcesPath : join(here, "../core/target/release"), `spike-core${exe}`), (method, params) => { if (method === "lsd.progress") send({ type: "progress", ms: params.ms }); });
+  core = new Core(env.SPIKE_CORE ?? join(app.isPackaged ? process.resourcesPath : join(here, "../../target/release"), `spike-core${exe}`), (method, params) => { if (method === "lsd.progress") send({ type: "progress", ms: params.ms }); });
   const root = join(here, app.isPackaged ? "ui" : "../ui/dist");
   protocol.handle("app", async (req) => {
     const u = new URL(req.url), file = normalize(join(root, decodeURIComponent(u.pathname)));

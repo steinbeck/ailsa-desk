@@ -6,7 +6,7 @@ export default {
   extraMetadata: { version: process.env.SPIKE_VERSION ?? "0.0.1" },
   directories: { output: process.env.SPIKE_OUT ?? "dist" },
   files: ["main.mjs", "core.mjs", "own-updater.mjs", "preload.cjs", "update-key.pem", { from: "../ui/dist", to: "ui" }],
-  extraResources: [{ from: process.env.SPIKE_CORE ?? `../core/target/release/spike-core${exe}`, to: `spike-core${exe}` }, ...(existsSync("../bundle") ? [{ from: "../bundle", to: "bundle" }] : [])],
+  extraResources: [{ from: process.env.SPIKE_CORE ?? `../../target/release/spike-core${exe}`, to: `spike-core${exe}` }, ...(existsSync("../bundle") ? [{ from: "../bundle", to: "bundle" }] : [])],
   electronLanguages: ["en", "de"],
   electronFuses: {
     runAsNode: false,

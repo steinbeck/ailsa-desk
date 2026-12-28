@@ -12,14 +12,24 @@ use tauri_plugin_updater::UpdaterExt;
 struct Started(u64);
 
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
 }
 fn log(line: &str) {
     println!("{line}");
     // Installers restart the app without our environment, so an existing file in the home folder also switches the log on.
-    let fallback = std::env::home_dir().unwrap_or_default().join("spike-shells.log");
-    if let Some(p) = std::env::var_os("SPIKE_LOG").map(std::path::PathBuf::from).or_else(|| fallback.exists().then_some(fallback))
-        && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p)
+    let fallback = std::env::home_dir()
+        .unwrap_or_default()
+        .join("spike-shells.log");
+    if let Some(p) = std::env::var_os("SPIKE_LOG")
+        .map(std::path::PathBuf::from)
+        .or_else(|| fallback.exists().then_some(fallback))
+        && let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
     {
         let _ = writeln!(f, "{} {line}", now());
     }
@@ -46,7 +56,11 @@ fn open2d(core: State<'_, core::Core>, path: String) -> Result<Response, String>
 
 #[tauri::command(async)]
 fn pick_folder(app: AppHandle) -> Option<String> {
-    app.dialog().file().set_title("Open spectrum").blocking_pick_folder().map(|p| p.to_string())
+    app.dialog()
+        .file()
+        .set_title("Open spectrum")
+        .blocking_pick_folder()
+        .map(|p| p.to_string())
 }
 
 #[tauri::command]
@@ -56,7 +70,10 @@ fn info(app: AppHandle, started: State<'_, Started>) -> Value {
 
 #[tauri::command]
 fn ready(app: AppHandle, ms: f64) {
-    log(&format!("READY {ms} version {}", app.package_info().version));
+    log(&format!(
+        "READY {ms} version {}",
+        app.package_info().version
+    ));
     if std::env::var_os("SPIKE_UPDATE_NOW").is_some() {
         check_for_updates(app);
     }
@@ -76,18 +93,31 @@ fn check_for_updates(app: AppHandle) {
         let work = async {
             let mut b = app.updater_builder();
             if let Ok(u) = std::env::var("SPIKE_UPDATE_URL") {
-                b = b.endpoints(vec![u.parse().map_err(|e| format!("{e}"))?]).map_err(|e| e.to_string())?;
+                b = b
+                    .endpoints(vec![u.parse().map_err(|e| format!("{e}"))?])
+                    .map_err(|e| e.to_string())?;
             }
-            let Some(u) = b.build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())? else {
+            let Some(u) = b
+                .build()
+                .map_err(|e| e.to_string())?
+                .check()
+                .await
+                .map_err(|e| e.to_string())?
+            else {
                 return Ok(false);
             };
             say(format!("Installing {}", u.version));
-            u.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+            u.download_and_install(|_, _| {}, || {})
+                .await
+                .map_err(|e| e.to_string())?;
             Ok::<_, String>(true)
         };
         match work.await {
             Ok(true) => app.restart(),
-            Ok(false) => say(format!("Version {} is up to date", app.package_info().version)),
+            Ok(false) => say(format!(
+                "Version {} is up to date",
+                app.package_info().version
+            )),
             Err(e) => say(format!("Update failed: {e}")),
         }
     });
@@ -96,17 +126,50 @@ fn check_for_updates(app: AppHandle) {
 fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let item = |id: &str, label: &str, key: &str| {
         let b = MenuItemBuilder::with_id(id, label);
-        (if key.is_empty() { b } else { b.accelerator(key) }).build(app)
+        (if key.is_empty() {
+            b
+        } else {
+            b.accelerator(key)
+        })
+        .build(app)
     };
     let mut m = MenuBuilder::new(app);
     if cfg!(target_os = "macos") {
-        m = m.item(&SubmenuBuilder::new(app, "Spike Tauri").about(Some(AboutMetadata::default())).separator().hide().quit().build()?);
+        m = m.item(
+            &SubmenuBuilder::new(app, "Spike Tauri")
+                .about(Some(AboutMetadata::default()))
+                .separator()
+                .hide()
+                .quit()
+                .build()?,
+        );
     }
-    let file = SubmenuBuilder::new(app, "&File").item(&item("open", "Open Spectrum…", "CmdOrCtrl+O")?).separator().close_window().build()?;
-    let edit = SubmenuBuilder::new(app, "&Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
-    let view = SubmenuBuilder::new(app, "&View").item(&item("zoomIn", "Zoom In", "CmdOrCtrl+=")?).item(&item("zoomOut", "Zoom Out", "CmdOrCtrl+-")?).item(&item("fit", "Fit Spectrum", "CmdOrCtrl+0")?).build()?;
-    let tools = SubmenuBuilder::new(app, "&Tools").item(&item("python", "Run Python", "CmdOrCtrl+Shift+Y")?).item(&item("lsd", "Run LSD", "CmdOrCtrl+Shift+L")?).build()?;
-    let help = SubmenuBuilder::new(app, "&Help").item(&item("update", "Check for Updates…", "")?).build()?;
+    let file = SubmenuBuilder::new(app, "&File")
+        .item(&item("open", "Open Spectrum…", "CmdOrCtrl+O")?)
+        .separator()
+        .close_window()
+        .build()?;
+    let edit = SubmenuBuilder::new(app, "&Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+    let view = SubmenuBuilder::new(app, "&View")
+        .item(&item("zoomIn", "Zoom In", "CmdOrCtrl+=")?)
+        .item(&item("zoomOut", "Zoom Out", "CmdOrCtrl+-")?)
+        .item(&item("fit", "Fit Spectrum", "CmdOrCtrl+0")?)
+        .build()?;
+    let tools = SubmenuBuilder::new(app, "&Tools")
+        .item(&item("python", "Run Python", "CmdOrCtrl+Shift+Y")?)
+        .item(&item("lsd", "Run LSD", "CmdOrCtrl+Shift+L")?)
+        .build()?;
+    let help = SubmenuBuilder::new(app, "&Help")
+        .item(&item("update", "Check for Updates…", "")?)
+        .build()?;
     m.items(&[&file, &edit, &view, &tools, &help]).build()
 }
 
@@ -116,7 +179,14 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(started)
-        .invoke_handler(tauri::generate_handler![core_call, open2d, pick_folder, info, ready, note])
+        .invoke_handler(tauri::generate_handler![
+            core_call,
+            open2d,
+            pick_folder,
+            info,
+            ready,
+            note
+        ])
         .menu(menu)
         .on_menu_event(|app, e| {
             log(&format!("MENU {}", e.id().as_ref()));

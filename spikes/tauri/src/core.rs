@@ -3,7 +3,11 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::process::{ChildStdin, Command, Stdio};
-use std::sync::{Arc, Mutex, atomic::{AtomicU32, Ordering}, mpsc};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicU32, Ordering},
+    mpsc,
+};
 
 type Answer = Result<(Value, Vec<u8>), String>;
 
@@ -14,14 +18,21 @@ pub struct Core {
 }
 
 impl Core {
-    pub fn start(exe: &std::path::Path, notify: impl Fn(&str, &Value) + Send + 'static) -> Result<Self, String> {
+    pub fn start(
+        exe: &std::path::Path,
+        notify: impl Fn(&str, &Value) + Send + 'static,
+    ) -> Result<Self, String> {
         let mut cmd = Command::new(exe);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000);
         }
-        let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(|e| format!("{}: {e}", exe.display()))?;
+        let mut child = cmd
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("{}: {e}", exe.display()))?;
         let (stdin, mut out) = (child.stdin.take().unwrap(), child.stdout.take().unwrap());
         let waiting: Arc<Mutex<HashMap<u32, mpsc::Sender<Answer>>>> = Default::default();
         let w = waiting.clone();
@@ -33,10 +44,15 @@ impl Core {
                     break;
                 }
                 if head[4] == 1 {
-                    blobs.insert(u32::from_le_bytes(body[..4].try_into().unwrap()), body.split_off(4));
+                    blobs.insert(
+                        u32::from_le_bytes(body[..4].try_into().unwrap()),
+                        body.split_off(4),
+                    );
                     continue;
                 }
-                let Ok(m) = serde_json::from_slice::<Value>(&body) else { continue };
+                let Ok(m) = serde_json::from_slice::<Value>(&body) else {
+                    continue;
+                };
                 match m["id"].as_u64() {
                     None => notify(m["method"].as_str().unwrap_or(""), &m["params"]),
                     Some(id) => {
@@ -53,7 +69,11 @@ impl Core {
             w.lock().unwrap().clear();
             let _ = child.wait();
         });
-        Ok(Self { stdin: Mutex::new(stdin), next: AtomicU32::new(1), waiting })
+        Ok(Self {
+            stdin: Mutex::new(stdin),
+            next: AtomicU32::new(1),
+            waiting,
+        })
     }
 
     pub fn call(&self, method: &str, params: Value) -> Answer {
@@ -64,7 +84,11 @@ impl Core {
         let mut frame = (b.len() as u32).to_le_bytes().to_vec();
         frame.push(0);
         frame.extend_from_slice(b.as_bytes());
-        self.stdin.lock().unwrap().write_all(&frame).map_err(|e| e.to_string())?;
+        self.stdin
+            .lock()
+            .unwrap()
+            .write_all(&frame)
+            .map_err(|e| e.to_string())?;
         rx.recv().map_err(|_| "the core ended".to_owned())?
     }
 }

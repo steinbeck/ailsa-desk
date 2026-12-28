@@ -20,7 +20,10 @@ impl Out {
         let mut o = self.0.lock().unwrap();
         let mut head = (len as u32).to_le_bytes().to_vec();
         head.push(kind);
-        let ok = o.write_all(&head).and_then(|_| parts.iter().try_for_each(|p| o.write_all(p))).and_then(|_| o.flush());
+        let ok = o
+            .write_all(&head)
+            .and_then(|_| parts.iter().try_for_each(|p| o.write_all(p)))
+            .and_then(|_| o.flush());
         if ok.is_err() {
             std::process::exit(0); // the shell is gone
         }
@@ -45,8 +48,16 @@ fn dispatch(out: &Out, id: u32, method: &str, p: &Value) -> Result<Value, String
             out.binary(id, bytes);
             Ok(meta)
         }
-        "python.call" => python::call(s("python"), p.get("values").cloned().unwrap_or(json!([1, 2, 3]))),
-        "lsd.run" => lsd::run(out, s("lsd"), s("input"), p.get("timeoutMs").and_then(Value::as_u64).unwrap_or(20_000)),
+        "python.call" => python::call(
+            s("python"),
+            p.get("values").cloned().unwrap_or(json!([1, 2, 3])),
+        ),
+        "lsd.run" => lsd::run(
+            out,
+            s("lsd"),
+            s("input"),
+            p.get("timeoutMs").and_then(Value::as_u64).unwrap_or(20_000),
+        ),
         _ => Err(format!("unknown method {method}")),
     }
 }
@@ -64,14 +75,23 @@ fn main() {
         if stdin.read_exact(&mut buf).is_err() {
             break;
         }
-        let Ok(msg) = serde_json::from_slice::<Value>(&buf) else { continue };
+        let Ok(msg) = serde_json::from_slice::<Value>(&buf) else {
+            continue;
+        };
         let out = out.clone();
         std::thread::spawn(move || {
             let id = msg["id"].as_u64().unwrap_or(0) as u32;
-            let r = dispatch(&out, id, msg["method"].as_str().unwrap_or(""), &msg["params"]);
+            let r = dispatch(
+                &out,
+                id,
+                msg["method"].as_str().unwrap_or(""),
+                &msg["params"],
+            );
             out.json(&match r {
                 Ok(v) => json!({"jsonrpc": "2.0", "id": id, "result": v}),
-                Err(e) => json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": e}}),
+                Err(e) => {
+                    json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": e}})
+                }
             });
         });
     }

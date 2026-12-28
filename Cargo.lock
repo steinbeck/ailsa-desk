@@ -3042,6 +3042,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "spike-core"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "spike-tauri"
 version = "0.0.1"
 dependencies = [
