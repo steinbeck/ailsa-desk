@@ -27,11 +27,16 @@ ip -n "$net" link set out up
 ip -n "$net" route add default via 10.20.30.1 dev out
 ip -n "$net" -6 route add default via fd00:20:30::1 dev out
 
-# As the user, and without the name service of the computer outside, which could be reached through a file.
+# As the user, and without the name service of the computer outside, which could be reached through a file. The settings for
+# names are often a link into its folder, so they are put there again.
 inside() {
   ip netns exec "$net" bash -c '
-    [ -d /run/systemd/resolve ] && mount -t tmpfs none /run/systemd/resolve
-    exec setpriv --reuid "$0" --regid "$1" --init-groups "${@:2}"' "$(id -u "$user")" "$(id -g "$user")" \
+    if [ -d /run/systemd/resolve ]; then
+      mount -t tmpfs none /run/systemd/resolve
+      for file in resolv.conf stub-resolv.conf; do cp "$0" "/run/systemd/resolve/$file"; done
+    fi
+    exec setpriv --reuid "$1" --regid "$2" --init-groups "${@:3}"' \
+    "/etc/netns/$net/resolv.conf" "$(id -u "$user")" "$(id -g "$user")" \
     env HOME="$(getent passwd "$user" | cut -d: -f6)" USER="$user" LOGNAME="$user" "$@"
 }
 
@@ -49,8 +54,16 @@ stop() {
   wait "$recorder" || true
 }
 
+# Lines "<seconds since 1970> <host>": from then on a person had agreed to talk to this host. The flow that says yes adds one.
+export AGREED="$out/agreed.txt"
+install -o "$user" -m 644 /dev/null "$AGREED"
+
 # What the system itself says about its own address is not asked by any program.
-seen() { tcpdump -n -r "$1" 'not icmp6 and not igmp' 2> /dev/null || true; }
+seen() {
+  { tcpdump -n -tt -r "$1" 'not icmp6 and not igmp' 2> /dev/null || true; } | awk -v agreed="$AGREED" '
+    BEGIN { while ((getline line < agreed) > 0) { split(line, part, " "); since[part[2]] = part[1] } }
+    { for (host in since) if ($1 + 0 >= since[host] + 0 && index($0, "? " host ". ")) next; print }'
+}
 
 record "$out/control.pcap"
 inside timeout 2 getent ahosts example.org > /dev/null || true

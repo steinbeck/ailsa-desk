@@ -38,7 +38,15 @@ const freePort = () =>
 /** `files` are handed over on the command line, as the system does after a double click. */
 export async function startApp({ program, data = newData(), files = [], switches = [] }) {
   const wanted = await freePort();
-  const args = [`--remote-debugging-port=${wanted}`, `--user-data-dir=${data}`, ...switches, ...files];
+  // Chromium writes down what it asks of the network, on every system.
+  const asked = join(mkdtempSync(join(tmpdir(), "ailsa network ")), "asked.json");
+  const args = [
+    `--remote-debugging-port=${wanted}`,
+    `--user-data-dir=${data}`,
+    `--log-net-log=${asked}`,
+    ...switches,
+    ...files,
+  ];
   const began = Date.now();
   const child = spawn(program, args, { stdio: ["ignore", "ignore", "pipe"] });
   let words = "";
@@ -95,5 +103,11 @@ export async function startApp({ program, data = newData(), files = [], switches
     },
     kill: () => child.kill("SIGKILL"),
     over,
+    /** Every host Chromium wanted something from so far. Core, Python and engines are not seen here, see linux/alone.sh. */
+    asked: () => {
+      if (!existsSync(asked)) throw new Error("Chromium kept no record of the network");
+      const found = readFileSync(asked, "utf8").matchAll(/"url":"(?:https?|wss?):\/\/([^/"]+)/g);
+      return [...new Set([...found].map(m => m[1]))].sort();
+    },
   };
 }

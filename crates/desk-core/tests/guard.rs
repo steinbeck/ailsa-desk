@@ -190,3 +190,89 @@ fn a_run_that_goes_on_with_another_model_knows_its_own_steps() {
     assert!(desk.news(&other).is_empty());
     desk.run(&other, atom(31.0, vec![2]), Some("because".into())).unwrap();
 }
+
+fn add(kind: LinkKind, a: &[&Id], b: &[&Id], status: LinkStatus, reach: Option<[u8; 2]>) -> Command {
+    let ids = |list: &[&Id]| list.iter().map(|i| (*i).clone()).collect();
+    Command::LinksAdd { kind, a: ids(a), b: ids(b), status, reach }
+}
+
+/// Three atoms and one correlation of each kind, all entered by a person.
+fn by_a_person() -> (Desk, [Id; 3], Id, Id) {
+    let mut desk = desk();
+    let atoms = [60.0, 25.0, 10.0].map(|shift| by_hand(&mut desk, atom(shift, vec![2])).created.remove(0));
+    let hmbc = by_hand(&mut desk, hmbc(&atoms[0], &atoms[2])).created.remove(0);
+    let cosy = by_hand(&mut desk, add(LinkKind::Cosy, &[&atoms[0]], &[&atoms[1]], LinkStatus::Used, None));
+    (desk, atoms, hmbc, cosy.created[0].clone())
+}
+
+#[test]
+fn what_a_person_set_aside_does_not_come_back_as_something_new() {
+    use LinkKind::{Cosy, Hmbc};
+    use LinkStatus::{Held, Rejected, Used};
+    for how in [Held, Rejected] {
+        let (mut desk, [x, y, z], h, c) = by_a_person();
+        by_hand(&mut desk, status(&h, how));
+        by_hand(&mut desk, status(&c, how));
+        for again in [
+            add(Hmbc, &[&x], &[&z], Used, None),
+            add(Hmbc, &[&x, &y], &[&z], Used, None),
+            add(Hmbc, &[&x], &[&z], Used, Some([2, 4])),
+            add(Cosy, &[&x], &[&y], Used, None),
+            add(Cosy, &[&y], &[&x], Used, None),
+        ] {
+            assert_eq!(code(by_ai(&mut desk, again.clone())), "human_decision", "{how:?} {again:?}");
+        }
+        // Other pairs, the other direction of an HMBC, and remembering without using are no answer to it.
+        for other in [
+            add(Hmbc, &[&y], &[&z], Used, None),
+            add(Hmbc, &[&z], &[&x], Used, None),
+            add(Hmbc, &[&x], &[&z], Held, None),
+        ] {
+            by_ai(&mut desk, other).unwrap();
+        }
+    }
+    // Removed: the same pair among alternatives is still the same pair.
+    let (mut desk, [x, y, z], h, _) = by_a_person();
+    by_hand(&mut desk, Command::LinksRemove { links: vec![h] });
+    let again = add(Hmbc, &[&x, &y], &[&z], Used, None);
+    assert_eq!(code(by_ai(&mut desk, again.clone())), "human_decision");
+    informed(&mut desk);
+    desk.guard().agree(Some((ai(), again.clone())));
+    by_ai(&mut desk, again).unwrap();
+    // Loosened: a second one of the usual reach would take that back.
+    let (mut desk, [x, _, z], h, _) = by_a_person();
+    let loose = Command::LinksSet { links: vec![h], status: None, a: None, b: None, reach: Some([2, 4]) };
+    by_hand(&mut desk, loose);
+    assert_eq!(code(by_ai(&mut desk, add(Hmbc, &[&x], &[&z], Used, None))), "human_decision");
+}
+
+#[test]
+fn the_usual_value_is_a_decision_too_where_it_says_something() {
+    let (mut desk, [x, ..], h, _) = by_a_person();
+    let loose = Command::LinksSet { links: vec![h], status: None, a: None, b: None, reach: Some([2, 4]) };
+    assert_eq!(code(by_ai(&mut desk, loose)), "human_decision");
+    let change = |charge: Option<i8>, valence: Option<u8>| Command::AtomsSet {
+        atom: x.clone(),
+        shift: None,
+        hydrogens: None,
+        hybrid: None,
+        charge,
+        valence,
+        proton_shifts: Some(vec![3.6]),
+    };
+    assert_eq!(code(by_ai(&mut desk, change(Some(1), None))), "human_decision");
+    // What the person left open may be filled in, and a name is not a statement about the compound.
+    by_ai(&mut desk, change(None, None)).unwrap();
+    by_ai(&mut desk, Command::AtomsName { atom: x.clone(), label: "C-3".into() }).unwrap();
+
+    let nothing = Command::ConclusionDeclare {
+        kind: desk_core::model::ConclusionKind::NotEnoughData,
+        key: None,
+        support: vec![],
+        open: vec![],
+    };
+    let mine = by_hand(&mut desk, nothing.clone()).created.remove(0);
+    assert_eq!(code(by_ai(&mut desk, Command::ConclusionWithdraw { conclusion: mine })), "human_decision");
+    // A conclusion of the AI would take the place of that of the person.
+    assert_eq!(code(by_ai(&mut desk, nothing)), "human_decision");
+}

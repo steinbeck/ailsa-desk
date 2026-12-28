@@ -121,6 +121,9 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
     if posed.atoms.is_empty() && posed.by_hand.is_none() {
         return Err(nothing_to_search());
     }
+    if let Some(text) = posed.unlike() {
+        return Err(Refusal { code: "first".into(), text });
+    }
     engines::admit(actor, &posed)?;
     // Everything that can be wrong before the start is said now and not in the outcome.
     let atoms = match &posed.by_hand {
@@ -378,6 +381,10 @@ pub struct Live {
 pub enum LiveState {
     /// No atoms yet.
     Idle,
+    /// The atoms do not add up to the formula, so that every structure would be of another compound.
+    Unlike {
+        text: Text,
+    },
     /// Switched off in the settings; nothing is known about the problem as it is now.
     Off,
     /// The LSD input was written by hand. It is searched on demand only, and the result does not follow the entries.
@@ -484,6 +491,11 @@ impl LiveSearch {
             if posed.atoms.is_empty() {
                 drop(inner);
                 self.tell(app, Live { problem, state: LiveState::Idle });
+                return;
+            }
+            if let Some(text) = posed.unlike() {
+                drop(inner);
+                self.tell(app, Live { problem, state: LiveState::Unlike { text } });
                 return;
             }
             if !inner.limits.on && !asked {
