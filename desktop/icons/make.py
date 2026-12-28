@@ -3,6 +3,7 @@
 spectrum, with one peak marked in the magenta that charts use for what is added by hand. Needs Pillow.
 
 Run in this folder after a change; the pictures are kept in the repository."""
+
 from math import cos, pi, sin
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -60,7 +61,14 @@ def paper(size, rings):
     box = (x + 0.09 * n, y + 0.27 * n, x + w - 0.09 * n, y + 0.27 * n + 0.46 * n)
     draw.rounded_rectangle(box, 0.03 * n, fill=SEA)
     scale = (box[2] - box[0]) / 316
-    island(draw, (box[0] + box[2]) / 2 - 4 * scale, (box[1] + box[3]) / 2 + 3 * scale, scale, rings, max(S * 0.8, 3.4 * scale))
+    island(
+        draw,
+        (box[0] + box[2]) / 2 - 4 * scale,
+        (box[1] + box[3]) / 2 + 3 * scale,
+        scale,
+        rings,
+        max(S * 0.8, 3.4 * scale),
+    )
     return im.resize((size, size), Image.LANCZOS)
 
 

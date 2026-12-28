@@ -16,6 +16,12 @@ export interface Handlers {
   back(): void;
 }
 
+/** Place inside an element, not counting its frame: that is where the drawing begins. */
+function placeIn(element: HTMLElement, e: { clientX: number; clientY: number }): [number, number] {
+  const box = element.getBoundingClientRect();
+  return [e.clientX - box.left - element.clientLeft, e.clientY - box.top - element.clientTop];
+}
+
 /** A wheel turns in whole notches, a trackpad glides in both directions. */
 function isTrackpad(e: WheelEvent): boolean {
   const notch = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
@@ -37,11 +43,10 @@ export function usePointer(
     if (!element) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const box = element.getBoundingClientRect();
-      const [x, y] = [e.clientX - box.left, e.clientY - box.top];
+      const [x, y] = placeIn(element, e);
       const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
       const [dx, dy] = [e.deltaX * unit, e.deltaY * unit];
-      const outside = y > box.height ? "x" : x < 0 || x > box.width ? "y" : "both";
+      const outside = y > element.clientHeight ? "x" : x < 0 || x > element.clientWidth ? "y" : "both";
       if (e.ctrlKey || e.metaKey)
         latest.current.zoom(x, y, Math.exp(dy * (Math.abs(dy) < 30 ? 0.012 : 0.0022)), outside);
       else if (isTrackpad(e) && !e.altKey) latest.current.pan(-dx, -dy, true);
@@ -67,10 +72,7 @@ export function usePointer(
     moved: boolean;
     shift: boolean;
   } | null>(null);
-  const place = (e: ReactPointerEvent): [number, number] => {
-    const box = area.current?.getBoundingClientRect();
-    return box ? [e.clientX - box.left, e.clientY - box.top] : [0, 0];
-  };
+  const place = (e: ReactPointerEvent): [number, number] => (area.current ? placeIn(area.current, e) : [0, 0]);
 
   return {
     onPointerDown: (e: ReactPointerEvent) => {
