@@ -29,6 +29,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::conclude::Draft::export_all(&config)?;
     desk_app::insight::WhatIf::export_all(&config)?;
     desk_app::insight::Blame::export_all(&config)?;
+    desk_app::conditions::Conditions::export_all(&config)?;
+    desk_app::conditions::EngineInput::export_all(&config)?;
+    desk_app::engines::EngineInfo::export_all(&config)?;
+    desk_app::engines::Isomers::export_all(&config)?;
     desk_app::picture::PictureWish::export_all(&config)?;
     desk_app::settings::Settings::export_all(&config)?;
     desk_app::preview::Suggestion::export_all(&config)?;

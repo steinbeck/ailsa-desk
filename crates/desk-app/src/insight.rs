@@ -8,7 +8,7 @@ use case_engine::insight::{self, ConflictOptions, Lab, Reading};
 use case_engine::lsd::Lsd;
 use case_engine::problem::Statement;
 use case_engine::search::{Cancel, Limits};
-use desk_core::exec::Refusal;
+use desk_core::exec::{Refusal, rule_sentence};
 use desk_core::model::{Atom, Bond, Fragment, Id, Link, NeighbourRule, Peak, SearchOutcome};
 use desk_core::problem_of::{LONG_RANGE_REACH, Posed, pose};
 use desk_core::state::State;
@@ -70,7 +70,10 @@ fn count(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-fn with_lab<T>(app: &App, work: impl FnOnce(&Lab<'_>) -> Result<T, insight::InsightError>) -> Result<T, Refusal> {
+pub(crate) fn with_lab<T>(
+    app: &App,
+    work: impl FnOnce(&Lab<'_>) -> Result<T, insight::InsightError>,
+) -> Result<T, Refusal> {
     let lsd = Lsd::new(app.places.lsd.as_deref().ok_or_else(no_engine)?);
     let trouble = |e: &dyn std::fmt::Display| Refusal {
         code: "engine".into(),
@@ -149,7 +152,7 @@ pub fn name_of_link(state: &State, link: &Link) -> String {
     format!("{kind} H-{} – {}{at}", names(&link.b), names(&link.a))
 }
 
-fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Culprit {
+pub(crate) fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Culprit {
     let label = |atom: usize| {
         posed.atoms.get(atom).and_then(|id| state.get::<Atom>(id)).map_or_else(String::new, |a| a.label.clone())
     };
@@ -170,14 +173,9 @@ fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Culprit {
             known(id, text!("bond {}", "Bindung {}"; name))
         }
         Statement::Rule { id } => {
-            let about = state
-                .get::<NeighbourRule>(&Id::from(id.as_str()))
-                .map(|r| {
-                    let of = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone());
-                    r.atoms.iter().map(of).collect::<Vec<_>>().join(", ")
-                })
-                .unwrap_or_default();
-            known(id, text!("rule about the neighbours of {}", "Regel über die Nachbarn von {}"; about))
+            let of = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| a.label.clone());
+            let rule = state.get::<NeighbourRule>(&Id::from(id.as_str()));
+            known(id, rule.map_or_else(|| Text::same(id), |r| rule_sentence(r, &of)))
         }
         Statement::Fragment { id } => {
             let name = state.get::<Fragment>(&Id::from(id.as_str())).map_or_else(|| id.clone(), |f| f.name.clone());
@@ -192,6 +190,11 @@ fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Culprit {
             id: posed.atoms.get(*atom).cloned(),
             text: text!("hybridisation of {}", "Hybridisierung von {}"; label(*atom)),
         },
-        other => Culprit { id: None, text: Text::same(format!("{other:?}")) },
+        Statement::Bredt => {
+            Culprit { id: None, text: text!("no double bonds at bridgeheads", "keine Doppelbindungen am Brückenkopf") }
+        }
+        Statement::Extra => {
+            Culprit { id: None, text: text!("LSD lines added by hand", "von Hand ergänzte LSD-Zeilen") }
+        }
     }
 }

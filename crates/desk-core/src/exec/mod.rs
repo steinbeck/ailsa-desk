@@ -11,6 +11,7 @@ pub use atoms::in_order;
 
 pub use atoms::next_label;
 pub use misc::{free_label, kind_name};
+pub use rules::rule_sentence;
 
 use crate::command::Command;
 use crate::model::{Actor, Atom, Entity, Id, Origin, Stored};

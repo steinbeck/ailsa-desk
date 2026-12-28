@@ -12,7 +12,6 @@ use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
 use desk_core::model::{Actor, EngineRun, Entity, Id, SearchOutcome};
-use desk_core::problem_of::pose;
 use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
@@ -342,23 +341,6 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             }
             give(app.import_report(&take::<P>(params)?.source)?)
         }
-        "lsd.input" => {
-            let state = app.state()?;
-            let posed = pose(&state);
-            let settings = state.search();
-            let combinations = posed.problem.combinations(settings.max_combinations as usize);
-            let input = combinations
-                .list
-                .first()
-                .map(|c| case_engine::lsd::write(&posed.problem, &c.assignment, settings.max_solutions));
-            give(json!({
-                "atoms": posed.atoms,
-                "input": input,
-                "combinations": combinations.list.iter().map(|c| &c.choices).collect::<Vec<_>>(),
-                "skipped": combinations.skipped,
-                "manual": settings.manual_lsd,
-            }))
-        }
         "job.cancel" => {
             #[derive(Deserialize)]
             struct P {
@@ -367,6 +349,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             app.cancel_job(take::<P>(params)?.job);
             give(Value::Null)
         }
+        _ if crate::conditions_rpc::knows(method) => crate::conditions_rpc::handle(app, method, params),
         _ if crate::spectra_rpc::knows(method) => crate::spectra_rpc::handle(app, method, params),
         _ => Err(Refusal {
             code: "unknown_method".into(),

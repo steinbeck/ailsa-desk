@@ -191,13 +191,19 @@ pub fn list(
     state: &State,
     most: usize,
 ) -> Result<Arc<CandidateList>, Refusal> {
+    // An engine that knows the formula only cannot say which carbon is which; the signals then go where they fit best.
+    let assigned = stored.candidates.iter().flat_map(|c| &c.assignments).all(|s| s.assigned);
     let observed: Vec<Value> = stored
         .atoms
         .iter()
         .enumerate()
         .filter_map(|(i, id)| {
             let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
-            Some(json!({ "atom": i + 1, "shift": atom.shift?, "h": atom.hydrogens.decided() }))
+            let mut line = json!({ "shift": atom.shift?, "h": atom.hydrogens.decided() });
+            if assigned {
+                line["atom"] = json!(i + 1);
+            }
+            Some(line)
         })
         .collect();
     let solvent = state.sample().solvent;
@@ -294,7 +300,8 @@ fn ranked(
         item.assignments = count(candidate.assignments.len());
         item.mean = number(entry, "mae");
         item.largest = number(entry, "max_error");
-        item.largest_at = whole(entry, "worst_atom").and_then(|n| stored.atoms.get(n.checked_sub(1)?).cloned());
+        let named = structure.assigned.then(|| whole(entry, "worst_atom")).flatten();
+        item.largest_at = named.and_then(|n| stored.atoms.get(n.checked_sub(1)?).cloned());
         item.support = number(entry, "log_evidence").zip(best).map(|(e, b)| e - b);
         item.tied = item.rank > 1 && item.support.is_some_and(|s| s > -TIE);
         item.compared = whole(entry, "compared").map_or(0, count);
