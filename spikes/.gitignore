@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-*/
+target/
+data/cache/
+tauri/binaries/
+tauri/gen/
+electron/update-key.pem
+out/

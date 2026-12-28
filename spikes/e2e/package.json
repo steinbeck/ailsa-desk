@@ -1,0 +1,6 @@
+{
+  "name": "spike-e2e",
+  "private": true,
+  "type": "module",
+  "dependencies": { "playwright-core": "1.66.1", "webdriverio": "10.2.0" }
+}

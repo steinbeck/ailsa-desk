@@ -1,0 +1,14 @@
+{
+  "name": "spike-electron",
+  "productName": "Spike Electron",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Throwaway shell comparison: Electron",
+  "author": "Ailsa-Desk contributors <noreply@github.com>",
+  "homepage": "https://github.com/steinbeck/ailsa-desk",
+  "license": "MIT",
+  "main": "main.mjs",
+  "scripts": { "start": "electron .", "dist": "electron-builder --publish never" },
+  "dependencies": { "electron-updater": "6.8.11" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" }
+}
