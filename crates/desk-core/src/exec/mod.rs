@@ -57,11 +57,11 @@ pub struct Done {
 }
 
 impl Done {
-    fn new(text: Text) -> Self {
+    pub fn new(text: Text) -> Self {
         Self { text, created: Vec::new() }
     }
 
-    fn with(text: Text, created: Vec<Id>) -> Self {
+    pub fn with(text: Text, created: Vec<Id>) -> Self {
         Self { text, created }
     }
 }

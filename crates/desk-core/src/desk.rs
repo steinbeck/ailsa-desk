@@ -100,6 +100,23 @@ impl Desk {
         self.commit(actor, EntryKind::Do, command, why, text, created, changes)
     }
 
+    /// Records something the app did or observed: a search that starts or ends, an AI run, an upgrade.
+    ///
+    /// Such steps are facts and must not touch entities that undo works on, or undo would trip over them.
+    pub fn record(
+        &mut self,
+        actor: &Actor,
+        command: Command,
+        why: Option<String>,
+        work: impl FnOnce(&mut Transaction<'_>) -> Result<Done, Refusal>,
+    ) -> Result<Receipt, Refusal> {
+        self.admit(actor, &command, why.as_deref())?;
+        let mut tx = Transaction::new(&self.state);
+        let Done { text, created } = work(&mut tx)?;
+        let changes = tx.finish();
+        self.commit(actor, EntryKind::Do, command, why, text, created, changes)
+    }
+
     fn admit(&self, actor: &Actor, command: &Command, why: Option<&str>) -> Result<(), Refusal> {
         if self.damage.is_some() {
             return Err(Refusal::not_allowed(text!(

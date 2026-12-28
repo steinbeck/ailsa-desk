@@ -234,7 +234,8 @@ impl Default for SearchSettings {
             time_limit_s: 60,
             max_solutions: 20_000,
             long_range: 0,
-            forbidden_rings: vec![3, 4],
+            // An assumption like any other: made visibly by whoever makes it, never by default.
+            forbidden_rings: Vec::new(),
             bredt: true,
             max_combinations: 24,
             extra_lsd: String::new(),
