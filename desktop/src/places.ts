@@ -33,3 +33,12 @@ export function coreEnvironment(packaged: boolean, env: NodeJS.ProcessEnv): Node
   if (!packaged) return env;
   return Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("AILSA_DESK_")));
 }
+
+/**
+ * Folder for the database of known compounds, 4.7 GB. On Windows the usual folder of an app wanders with the profile from
+ * computer to computer, so this one lies elsewhere; on the other systems the core chooses.
+ */
+export function referenceFolder(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
+  const local = env["LOCALAPPDATA"];
+  return platform === "win32" && local ? ["--reference", join(local, "Ailsa-Desk", "reference")] : [];
+}

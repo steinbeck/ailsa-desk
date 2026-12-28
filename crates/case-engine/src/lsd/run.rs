@@ -1,5 +1,6 @@
 //! One run of LSD: write the files, start, watch the clock, read the list.
 
+use super::by_hand::refuse_writing_elsewhere;
 use super::input::unknown_atom;
 use super::split::split;
 use super::{read_report, read_solutions, write};
@@ -88,6 +89,8 @@ impl Engine for Lsd {
         if let Some(why) = unknown_atom(problem) {
             return Err(why);
         }
+        // Lines added by hand are read by LSD like the others.
+        refuse_writing_elsewhere(&problem.extra_lsd).map_err(|e| e.to_string())?;
         // One more than wanted: only then can a complete list be told from one cut short.
         Ok(write(problem, assignment, max_solutions.saturating_add(1)))
     }
@@ -106,6 +109,8 @@ fn wait(child: &mut Child, task: &Task<'_>) -> (Option<End>, Option<String>) {
     let mut stop = None;
     let mut asked: Option<Instant> = None;
     let mut pause = 1;
+    // Of this run alone: the shared number may still be that of the run before.
+    let mut own = 0u32;
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return (stop, Some(status.to_string())),
@@ -122,6 +127,9 @@ fn wait(child: &mut Child, task: &Task<'_>) -> (Option<End>, Option<String>) {
                 stop = Some(End::Cancelled);
             } else if Instant::now() >= task.deadline {
                 stop = Some(End::TimeLimit);
+            } else if own > task.max_solutions {
+                // An input written by hand may have no MAXS; its list would fill the disk.
+                stop = Some(End::SolutionLimit);
             }
             if stop.is_some() {
                 let _ = std::fs::write(task.folder.join("stoplsd"), "");
@@ -131,6 +139,7 @@ fn wait(child: &mut Child, task: &Task<'_>) -> (Option<End>, Option<String>) {
         if let Ok(text) = std::fs::read_to_string(task.folder.join("solncounter"))
             && let Some(n) = text.split_whitespace().next().and_then(|t| t.parse().ok())
         {
+            own = n;
             task.found.store(n, Ordering::Relaxed);
         }
         std::thread::sleep(Duration::from_millis(pause));

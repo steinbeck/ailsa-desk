@@ -72,6 +72,17 @@ part of each release.
 **D-14 Surge as second engine**, to prove that the interface carries more than one. It counts isomers of small formulas and
 says that it ignores 2D correlations.
 
+**D-31 An LSD input written by hand stands apart.** While it is in place, the search takes this text and nothing else, runs only on
+demand and in a folder of its own, and its structures are not checked against the entries. Panel, record and list of doubts say
+so, no conclusion can be drawn from it, and one press returns to the generated input. An AI can neither write nor run it.
+*Why:* a mixture of text and entries would leave nobody able to say what a result rests on. *Rejected:* checking the structures
+against the entries all the same (whoever edits the text usually wants to get past one of them).
+
+**D-32 LSD never writes outside the folder of its run.** `COUF` names a file that LSD overwrites; tried out, it replaced an existing
+file without a word. A project may come from somebody else, and the search starts by itself when it is opened. So a path in `COUF` is
+refused, in a text by hand as well as in lines added to the generated input. Reading elsewhere (`DEFF`, `PATH`, `STOF`) is allowed
+and said.
+
 **D-15 Long-range couplings are tried in steps, not asked for.** *Why:* every CASE program asks for the maximum number of long
 couplings, which nobody knows. The app runs 0, 1 and 2 and shows whether the first candidate stays first. *Evidence:*
 dichomitol: strict and with one long coupling the wrong structure is first, with two the right one (Elyashberg et al.,
@@ -171,6 +182,16 @@ commit and checksum, are marked as not redistributable and never enter the repos
 **D-22 The example is `S3041` from nmrXiv** (C14H18O2, CC-BY-4.0, doi:10.57992/nmrxiv.p232.s3041). *Why:* all 14 carbon lines
 are resolved, the case needs judgement (a long-range coupling as strong as the normal ones, overlapping protons, weak peaks that
 contradict each other), and it was solved by hand without knowledge of the answer, so every stage has a reference value.
+
+## The project on GitHub
+
+**D-50 The website is built by a script of our own** (`site/build.py`, one Markdown package). *Why:* installation, help and developer
+documentation are the files people already read on GitHub and in the app; the script only gives them addresses, a frame and working links,
+and stops if a link leads nowhere. *Rejected:* MkDocs, mdBook and Hugo: each wants the documents in its own folder or with its own headers,
+and brings a theme that would have to be undone first. *Price:* about 300 lines to look after, no search.
+
+**D-51 No scripts, fonts or counters from elsewhere on the website.** *Why:* what the app promises about privacy has to hold for its site.
+A content policy in every page enforces it.
 
 ## Review of the plan
 

@@ -98,9 +98,22 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
-| `lsd.input` | | the input for LSD with the origin of each line, combinations of open alternatives |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |
+
+### Conditions of the search
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `search.settings` | | `SearchSettings` in force, also those nobody has changed |
+| `engines` | | list of `EngineInfo`: what each engine can use and what it would leave aside now |
+| `isomers` | | `Isomers`: how many the formula has, counted by Surge |
+| `conditions.list` | | list of `Named`: bonds, rules, fragments and settings by name, without a search |
+| `conditions` | | `Conditions`: what would be left without each of them; one search for each |
+| `conditions.try` | `command`: `Command` | `Effect`: what would be left after a command, without carrying it out |
+| `engine.input` | `combination`, from 0, optional | `EngineInput`: what the engine is given, with the origin of each line |
+| `lsd.check` | `text` | `InputByHand`: why an LSD input written by hand cannot be used, and which places outside its folder it opens |
+| `lsd.save` | `path`, `text`, `combination` | writes an LSD input with the files it names beside it; other files are never replaced |
 
 ### Spectra
 
@@ -114,10 +127,23 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `formula.ions` | | the ion types offered for an exact mass |
 | `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`, optional, and further limits | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
 | `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
+| `spectrum.scans` | `spectrum` | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
+| `spectrum.scans` | `spectrum` | the single spectra of a run of a mass spectrometer |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
+| `formula.ions` | – | names of the usual ions, `[M+H]+` first |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`: list of `Element`, `most`, both optional | `Formulas`: molecular formulas for a measured mass |
+| `hints` | – | list of `Hint`: marked peaks of mass, infrared and UV spectra and what they fit |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
 | `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
+
+### Formula and other spectra
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `formula.ions` | | the usual ions, `[M+H]+` and others |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | molecular formulas for a measured mass, with their deviation |
+| `hints` | | what marked peaks in mass, infrared and UV spectra say; the search does not use it |
 
 ### AI
 
@@ -125,6 +151,12 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 
 | Method | Parameters | Answer |
 |---|---|---|
+| `ai.check` | `service` | whether the service could start: installed, signed in, reachable, in words; nothing of the project is sent |
+| `ai.try` | `service`, `model` | a tiny request to see whether the model answers, calls tools and sees pictures |
+| `ai.service.set` | `id`, optional, `service`: `Service` | adds or changes a connection |
+| `ai.service.remove` | `service` | removes a connection and its key |
+| `ai.key.set` | `service`, `key` | puts a key into the key store of the operating system; no method gives it back |
+| `ai.key.remove` | `service` | |
 | `ai.needs` | `service` | what would be sent and to whom, in words, and whether the person has agreed for this project |
 | `ai.start` | `service`, `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
 | `ai.review` | `conclusion`, `service`, `model`, `effort`, `limits`, `language`, all optional | `run`; a second AI tries to refute the conclusion that stands |

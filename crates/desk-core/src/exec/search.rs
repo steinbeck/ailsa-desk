@@ -32,7 +32,7 @@ pub fn set(tx: &mut Transaction<'_>, command: &Command) -> Result {
             return Err(Refusal::invalid(text!("There is no engine “{}”.", "Es gibt keine Engine „{}“."; engine)));
         }
         settings.engine.clone_from(engine);
-        said.push(text!("engine {}", "Engine {}"; engine));
+        said.push(text!("engine {}", "Engine {}"; if engine == "surge" { "Surge" } else { "LSD" }));
     }
     if let Some(limit) = *time_limit_s {
         if !(1..=86_400).contains(&limit) {
