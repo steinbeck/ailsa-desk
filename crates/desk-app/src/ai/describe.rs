@@ -246,6 +246,17 @@ pub fn peaks(state: &State, spectrum: &Spectrum, region: Option<&[[f64; 2]]>, mi
         if let Some(m) = &r.multiplet {
             let j = m.couplings.iter().map(|j| format!("{j:.1}")).collect::<Vec<_>>().join(", ");
             let _ = write!(out, ", {} {}", m.pattern, if j.is_empty() { String::new() } else { format!("J = {j} Hz") });
+            if let Some(distance) = m.spacing {
+                let _ = write!(out, "lines {distance:.1} Hz apart");
+            }
+            if let Some(note) = &m.note {
+                let _ = write!(out, " [{}]", note.en);
+            }
+        }
+        if r.line.is_some() {
+            out.push_str(
+                " [on a sloping baseline, a straight line was taken off: the number of protons is less certain]",
+            );
         }
         if !r.atoms.is_empty() {
             let _ = write!(out, ", atoms {}", r.atoms.iter().map(|a| a.as_str()).collect::<Vec<_>>().join(", "));

@@ -138,7 +138,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### peaks.add
 
-Adds a peak. With `snap` it moves to the nearest maximum.
+Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: ppm for each dimension, slowest first; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -147,6 +147,7 @@ Undo: yes. AI: yes. Reason: yes.
 | `spectrum` | id |
 | `at` | list of number |
 | `snap` | boolean |
+| `reach` | list of number, *optional* |
 
 ### peaks.move
 
@@ -184,7 +185,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### ranges.add
 
-Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for.
+Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for. A signal is integrated once: a stretch that is covered already is refused, one that overlaps a little ends where the other one begins.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -208,7 +209,7 @@ Undo: yes. AI: yes. Reason: no.
 
 ### ranges.set
 
-Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are.
+Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are; with new limits the number of protons follows the area.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -223,7 +224,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### ranges.analyse
 
-Determines pattern and coupling constants of a stretch from its peaks.
+Determines pattern and coupling constants of a stretch. A pattern that is not certain is called `m`, with the reason and, if the lines are evenly spaced, their distance.
 
 Undo: yes. AI: yes. Reason: no.
 
@@ -779,8 +780,10 @@ Whether a link takes part in the search.
 | Name | Type | |
 |---|---|---|
 | `shift` | number |  |
-| `pattern` | string | `s`, `d`, `dd`, `t`, `m`, `br s`. |
+| `pattern` | string | `s`, `d`, `dd`, `t`, `nonet`, `m`, `br s`. |
 | `couplings` | list of number | Coupling constants in Hz, largest first. |
+| `spacing` | number, *optional* | Distance of the lines in Hz where it is the same everywhere but no pattern is certain. Not a coupling constant yet. |
+| `note` | [Text](#text), *optional* | Why there is no name, or what is missing in the measurement: a line cut in two, outer lines hidden in the noise. |
 
 ### PeakRole
 
@@ -851,6 +854,15 @@ A sentence with the entities it rests on.
 |---|---|
 | `text` | string |
 | `refs` | list of id |
+
+### Text
+
+The same sentence in every language.
+
+| Name | Type |
+|---|---|
+| `en` | string |
+| `de` | string |
 
 ### Verdict
 

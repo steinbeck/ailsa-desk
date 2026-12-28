@@ -450,6 +450,11 @@ p.workbench-body {
   stroke: var(--ink-soft);
   stroke-width: 1.2;
 }
+.integral-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-dasharray: 5 3;
+}
 .integral-limits,
 .integral-grips {
   fill: none;
@@ -550,6 +555,12 @@ p.workbench-body {
   background: none;
   color: var(--ink-soft);
   font: inherit;
+}
+.legend-name {
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .legend-entry:hover {
   background: var(--shallow);

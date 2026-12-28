@@ -76,11 +76,24 @@ pub fn integrate(data: &Dataset, from: f64, to: f64, correction: Correction) -> 
 /// Part of an area that a line below it has to make up before it counts.
 const WORTH_IT: f64 = 0.05;
 
+/// One end of a stretch.
+struct Side {
+    /// Where the curve is lowest there, in points, and its height above the noise.
+    at: (f64, f64),
+    /// Mean height of the end itself.
+    end: f64,
+    /// The curve goes on at about the same height.
+    even: bool,
+    /// It comes down to less than half.
+    falls: bool,
+}
+
 /// The straight line a signal stands on where the spectrum is not at zero: on the foot of a solvent line or on a baseline that
 /// rolls. None where there is no such thing, or where it makes no difference.
 ///
 /// A limit may also lie on the flank of the signal itself or in the valley before the next one. That is told apart by what lies
-/// beside the stretch: a foot goes on evenly there, a flank falls and a valley ends.
+/// beside the stretch: a foot goes on evenly on at least one side and falls on neither; beside a signal without one the curve comes
+/// down.
 pub fn foot(data: &Dataset, from: f64, to: f64, noise: Noise) -> Result<Option<Correction>> {
     let plain = integrate(data, from, to, Correction::None)?;
     let values: Vec<f64> = data.block.re.iter().map(|v| finite(*v) - noise.offset).collect();
@@ -90,23 +103,34 @@ pub fn foot(data: &Dataset, from: f64, to: f64, noise: Noise) -> Result<Option<C
     let least = 4.0 * noise.sigma / (k as f64).sqrt();
     // half a stretch beside it, in pieces as long as the ends
     let beside = (n / 2).max(4 * k);
-    let level = |end: f64, beside: &[f64]| -> (f64, bool) {
-        let pieces: Vec<f64> = beside.chunks_exact(k).map(mean).collect();
-        let (low, high) = pieces.iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
-        if end < 0.0 {
-            // no signal pulls the curve below zero
-            return (end, end < -least);
-        }
-        let even = !pieces.is_empty() && low > 0.5 * end && high < 2.0 * end;
-        (if even { end } else { end.min(low.max(0.0)) }, even && end > least)
+    let pieces = |a: usize, b: usize| -> Vec<(f64, f64)> {
+        let part = values.get(a..b.min(values.len())).unwrap_or_default();
+        part.chunks_exact(k).enumerate().map(|(i, p)| (a as f64 + (i as f64 + 0.5) * k as f64, mean(p))).collect()
     };
-    let part = |a: usize, b: usize| values.get(a..b.min(values.len())).unwrap_or_default();
-    let left = level(mean(part(first, first + k)), part(first.saturating_sub(beside), first));
-    let right = level(mean(part(first + n - k, first + n)), part(first + n, first + n + beside));
-    if !left.1 && !right.1 {
+    let side = |end: Vec<(f64, f64)>, beside: Vec<(f64, f64)>| -> Side {
+        let here = end.first().copied().unwrap_or_default();
+        let (low, high) = beside.iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v.1), b.max(v.1)));
+        if here.1 < 0.0 {
+            // no signal pulls the curve below zero
+            return Side { at: here, end: here.1, even: here.1 < -least, falls: false };
+        }
+        let falls = here.1 > least && low <= 0.5 * here.1;
+        let even = here.1 > least && !beside.is_empty() && !falls && high < 2.0 * here.1;
+        // where the limits are narrow, the feet of the signal itself still lie on the end; a little further out they do not
+        let close = beside.into_iter().filter(|p| (p.0 - here.0).abs() <= 0.3 * n as f64);
+        let lowest = close.chain([here]).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or(here);
+        Side { at: lowest, end: here.1, even, falls }
+    };
+    let left = side(pieces(first, first + k), pieces(first.saturating_sub(beside), first));
+    let right = side(pieces(first + n - k, first + n), pieces(first + n, first + n + beside));
+    if !(left.even || right.even) || left.falls || right.falls {
         return Ok(None);
     }
-    let line = Correction::Line { offset: left.0 + noise.offset, slope: right.0 - left.0 };
+    let per_point = (right.at.1 - left.at.1) / (right.at.0 - left.at.0).max(1.0);
+    let at = |i: usize| left.at.1 + per_point * (i as f64 + 0.5 - left.at.0);
+    // the curve is bent more often than not; the line must not lie above it
+    let (start, end) = (at(first).min(left.end), at(first + n - 1).min(right.end));
+    let line = Correction::Line { offset: start + noise.offset, slope: end - start };
     let below = plain.area - integrate(data, from, to, line)?.area;
     Ok((below.abs() > WORTH_IT * plain.area.abs()).then_some(line))
 }
@@ -162,7 +186,15 @@ mod tests {
         assert!(found);
         let plain = integrate(&data, 4.33, 4.27, Correction::None).unwrap().area;
         assert!(plain / far > 2.0, "{plain} {far}: the example is too easy");
-        assert!((near / far - 1.0).abs() < 0.05, "{near} {far}");
+        // the foot is bent, the line is not
+        assert!((near / far - 1.0).abs() < 0.07, "{near} {far}");
+        // narrow limits, on which the feet of the lines still lie
+        let ((near, found), (far, _)) = (measure(&data, 4.317, 4.283), measure(&data, 3.317, 3.283));
+        assert!(found && (near / far - 1.0).abs() < 0.07, "{near} {far}");
+
+        // two broad lines: the valley between them is even, but on the other side the curve comes down
+        let data = lines("1H", 5.0, 6000, 1.0, &[(4.0, 1000.0, 7.0), (3.85, 1000.0, 7.0)]);
+        assert_eq!(foot(&data, 4.04, 3.96, noise).unwrap(), None);
 
         // limits on the flanks of a signal, and in the valley between two
         let data = lines("1H", 5.0, 6000, 1.0, &[(4.0, 1000.0, 3.0), (3.97, 1000.0, 3.0)]);

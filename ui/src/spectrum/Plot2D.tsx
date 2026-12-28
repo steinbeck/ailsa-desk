@@ -19,6 +19,7 @@ import { usualLevel } from "./level";
 import { Map2D } from "./Map2D";
 import { Measure, type Stretch } from "./Measure";
 import { arriveSoon, chosenIn, moveSignal, openMenu, removeChosen, stayWhereItWas, useMarking } from "./marking";
+import { AIM, reachOf } from "./other";
 import { PeakMarks } from "./PeakMarks";
 import { nearestTop2D } from "./place";
 import { RealResolution } from "./RealResolution";
@@ -113,8 +114,9 @@ export function Plot2D({
     click: (px, py, event) => {
       setStretch(null);
       const at = [fromPixel(y, height, py), fromPixel(x, width, px)];
-      if (tool === "peak") void attempt(run("peaks.add", { spectrum: id, at, snap: !event.shiftKey }));
-      const reach = [Math.abs(y[1] - y[0]) * (10 / height), Math.abs(x[1] - x[0]) * (10 / width)] as const;
+      const reach = [reachOf(y, height, AIM), reachOf(x, width, AIM)] as const;
+      if (tool === "peak")
+        void attempt(run("peaks.add", { spectrum: id, at, snap: !event.shiftKey, reach: [...reach] }));
       const top = () => nearestTop2D(data.values, [yAxis, xAxis], at as [number, number], reach);
       if (tool === "reference") askHere({ kind: "reference", spectrum: id, at: top(), x: px, y: py });
       if (tool === "slice") {
@@ -135,9 +137,8 @@ export function Plot2D({
       moveCursor({});
       movePlace(null);
     },
-    back: () => {
-      if (tool === "zoom") lookBack(viewKey);
-    },
+    mayBeDouble: () => tool !== "zoom" && (useViews.getState().back[viewKey]?.length ?? 0) > 0,
+    back: () => lookBack(viewKey),
   };
   const pointer = usePointer(area, handlers, setBox);
 

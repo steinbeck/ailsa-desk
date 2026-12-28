@@ -19,6 +19,7 @@ import type { Sample } from "../generated/Sample";
 import type { Saved } from "../generated/Saved";
 import type { SearchSettings } from "../generated/SearchSettings";
 import type { Snapshot } from "../generated/Snapshot";
+import type { SourceFiles } from "../generated/SourceFiles";
 import type { Spectrum } from "../generated/Spectrum";
 import type { Step } from "../generated/Step";
 import type { Text } from "../generated/Text";
@@ -171,6 +172,7 @@ interface ByKind {
   range: Range;
   run: EngineRun;
   judgement: Judgement;
+  source: SourceFiles;
 }
 
 const cache = new WeakMap<ReadonlyMap<string, Entity>, Map<Kind, Entity[]>>();

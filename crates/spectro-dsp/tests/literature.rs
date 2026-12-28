@@ -34,7 +34,7 @@ fn agrees(m: &Multiplet, published: &[f64]) -> bool {
     groups(m).iter().all(|(n, j)| {
         let Some((these, others)) = rest.split_at_checked(*n) else { return false };
         rest = others;
-        (these.iter().sum::<f64>() / *n as f64 - j).abs() <= 0.35
+        (these.iter().sum::<f64>() / *n as f64 - j).abs() <= 0.3
     }) && rest.is_empty()
 }
 
@@ -134,5 +134,23 @@ fn a_stretch_that_cuts_a_signal_says_so() {
     }
     if let Some(m) = signal("bruker-ibuprofen-xwinnmr", (3.76, 3.704)) {
         assert!(m.pattern == "m" && m.doubt.is_some(), "two of four lines: {m:?}");
+    }
+}
+
+/// Six signals of sucrose between 3.4 and 5.4 ppm, all on the foot of the water: their protons are known from the structure.
+#[test]
+fn protons_on_the_foot_of_the_water() {
+    use spectro_dsp::integrals::{Correction, foot, integrate};
+    let Some(spectrum) = real::read("bruker-sucrose-neo", "1", Domain::Frequency) else { return };
+    let noise = spectro_dsp::noise::series(&spectrum.block.re);
+    let signals =
+        [(5.365, 5.335, 1.0), (4.17, 4.13, 1.0), (4.005, 3.965, 1.0), (3.625, 3.603, 2.0), (3.51, 3.475, 1.0)];
+    let area = |from: f64, to: f64, line: Correction| integrate(&spectrum, from, to, line).unwrap().area;
+    let measured = |from: f64, to: f64| area(from, to, foot(&spectrum, from, to, noise).unwrap().unwrap());
+    let (one, plain) = (measured(3.425, 3.385), area(3.425, 3.385, Correction::None));
+    for (from, to, protons) in signals {
+        let (found, without) = (measured(from, to) / one, area(from, to, Correction::None) / plain);
+        eprintln!("{from}: {found:.2} protons, {without:.2} without the line, {protons} expected");
+        assert!((found / protons - 1.0).abs() < 0.2, "{from}: {found:.2} instead of {protons}");
     }
 }

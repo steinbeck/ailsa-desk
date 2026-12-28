@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
 import { latest } from "../src/core/latest";
 import type { DimRecipe } from "../src/generated/DimRecipe";
+import type { Range } from "../src/generated/Range";
 import type { Spectrum } from "../src/generated/Spectrum";
 import type { SpectrumData } from "../src/spectrum/data";
-import { readCouplings } from "../src/spectrum/integral";
-import { common, grouped } from "../src/spectrum/layers";
+import { coveredBy, multipletName, protonsOf, readCouplings, runningArea } from "../src/spectrum/integral";
+import { common, grouped, tellingNames } from "../src/spectrum/layers";
 import { fitted } from "../src/spectrum/other";
 import { pivoted, turned } from "../src/spectrum/phase";
 import { nearestTop, nearestTop2D } from "../src/spectrum/place";
@@ -147,4 +148,71 @@ test("every spectrum in a picture is fitted by the same rule", () => {
   const infrared = data([98, 60, 97], "1/cm", true);
   expect(row(infrared, 98)).toBeCloseTo(20, 4);
   expect(row(infrared, 60)).toBeCloseTo(170, 4);
+});
+
+const range = (from: number, to: number, more: Partial<Range> = {}): Range => ({
+  id: `r${from}`,
+  spectrum: "s1",
+  from,
+  to,
+  area: 1,
+  line: null,
+  protons: null,
+  multiplet: null,
+  atoms: [],
+  origin: { from: "human" },
+  ...more,
+});
+
+test("a multiplet dragged over an integral means that integral", () => {
+  const all = [range(3.8, 3.6), range(3.58, 3.4), range(1.3, 1.2)];
+  expect(coveredBy(all, 3.79, 3.62)?.from).toBe(3.8);
+  expect(coveredBy(all, 3.5, 3.9)?.from).toBe(3.8);
+  // a little overlap is a neighbour, not the same signal
+  expect(coveredBy(all, 4.1, 3.75)).toBeUndefined();
+  expect(coveredBy(all, 2.2, 2.0)).toBeUndefined();
+});
+
+test("the running area ends at the area of the core, with the line below taken off", () => {
+  // ten points of height 5 on a slope from 20 to 2, 0.1 ppm apart
+  const data = {
+    axes: [axis(10, 4, -0.1)],
+    values: Float32Array.from({ length: 10 }, (_, i) => 5 + 20 - 2 * i),
+  } as unknown as SpectrumData;
+  const place = { x: [4, 3.1] as const, width: 90, height: 100, base: 100, scale: 1 } as never;
+  const last = (line: [number, number] | null) => {
+    const path = runningArea(data, { from: 4, to: 3.1, line }, place, 1);
+    return 100 - 16 - Number(path.split(" ").at(-1));
+  };
+  expect(last([20, 2])).toBeCloseTo(5, 1);
+  expect(last(null)).toBeCloseTo(5 + 11, 1);
+});
+
+test("numbers that are less certain say so", () => {
+  const all = [range(4, 3, { area: 2 }), range(2, 1, { area: 3, line: [1, 2] })];
+  expect(all.map(r => protonsOf(r, all))).toEqual(["1.00", "≈ 1.50"]);
+  expect(protonsOf(range(2, 1, { protons: 1.02, line: [1, 2] }), all)).toBe("≈ 1.02 H");
+  const tr = (key: string, values?: Record<string, unknown>) => `${key} ${values?.["n"]}`;
+  const m = { shift: 1.85, pattern: "m", couplings: [], spacing: 6.78, note: null };
+  expect(multipletName(m, tr)).toBe("m, integrals.apart 6.8");
+  expect(multipletName({ ...m, spacing: null }, tr)).toBe("m");
+  expect(multipletName({ ...m, pattern: "nonet", couplings: [6.75], spacing: null }, tr)).toBe("nonet, 6.8 Hz");
+});
+
+test("the same experiment on two samples is told apart by its sample", () => {
+  const spectrum = (id: string, label: string, source: string, title: string | null, path: string) =>
+    ({ id, label, source, title, path }) as Spectrum;
+  const sources = [
+    { id: "f1", name: "ibuprofen.zip" },
+    { id: "f2", name: "anethole" },
+  ];
+  const names = (...list: Spectrum[]) => [...tellingNames(list, sources).values()];
+  const [a, b] = [spectrum("s1", "1H", "f1", "x", "1"), spectrum("s2", "1H (2)", "f2", "x", "1")];
+  expect(names(a, b)).toEqual(["1H · ibuprofen", "1H · anethole"]);
+  // two experiments of one sample need no more than their label
+  expect(names(a, spectrum("s3", "13C", "f1", "x", "2"))).toEqual(["1H", "13C"]);
+  // from one source: the title, and if that is the same or missing, the folder
+  const [c, d] = [spectrum("s4", "1H (3)", "f1", "crude\nCDCl3", "7"), spectrum("s5", "1H", "f1", "pure", "8")];
+  expect(names(c, d)).toEqual(["1H · crude", "1H · pure"]);
+  expect(names(c, { ...d, title: null })).toEqual(["1H · 7", "1H · 8"]);
 });

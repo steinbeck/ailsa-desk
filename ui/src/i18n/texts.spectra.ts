@@ -224,6 +224,11 @@ export const spectraTexts = define({
   "integrals.onlyThis": { en: "Only this", de: "Nur dieses" },
   "integrals.pattern": { en: "Pattern", de: "Muster" },
   "integrals.couplings": { en: "Coupling constants in Hz", de: "Kopplungskonstanten in Hz" },
+  "integrals.apart": { en: "lines {n} Hz apart", de: "Linienabstand {n} Hz" },
+  "integrals.sloping": {
+    en: "sloping baseline taken off (broken line); less certain",
+    de: "schräge Basislinie abgezogen (gestrichelt); weniger sicher",
+  },
   "integrals.analyse": { en: "Determine", de: "Bestimmen" },
 
   "import.notRead": {

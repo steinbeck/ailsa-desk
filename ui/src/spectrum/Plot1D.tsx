@@ -16,7 +16,8 @@ import { Crosshair } from "./Crosshair";
 import { useColours } from "./colours";
 import type { SpectrumData } from "./data";
 import { INTEGRAL_ROOM, Integrals } from "./Integrals";
-import { common, type Layer, STROKES } from "./layers";
+import { coveredBy } from "./integral";
+import { common, type Layer, STROKES, tellingNames } from "./layers";
 import { Measure, type Stretch } from "./Measure";
 import {
   arriveSoon,
@@ -29,7 +30,7 @@ import {
   USUAL_THRESHOLD,
   useMarking,
 } from "./marking";
-import { digitsOf, drawPoints, fitted, isNmr, reachOf, shareBelow, topNear, usualThreshold } from "./other";
+import { AIM, digitsOf, drawPoints, fitted, isNmr, reachOf, shareBelow, topNear, usualThreshold } from "./other";
 import { PeakLabels } from "./PeakLabels";
 import { Pivot } from "./Pivot";
 import type { Place } from "./place";
@@ -71,7 +72,9 @@ export function Plot1D({
   const x = seen?.x ?? whole(frame);
   const gain = useViews(s => s.level[id]) ?? 1;
   const tool = useViews(s => s.tool);
-  const integrals = useAll("range").some(r => r.spectrum === id);
+  const allRanges = useAll("range");
+  const ranges = useMemo(() => allRanges.filter(r => r.spectrum === id), [allRanges, id]);
+  const names = tellingNames([spectrum, ...others.map(o => o.spectrum)], useAll("source"));
   const area = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height: full, ratio } = useSize(area);
@@ -91,7 +94,7 @@ export function Plot1D({
   const extra = stacked ? room - SLOT_ROOM : 0;
   const slot = (full - extra) / (stacked ? others.length + 1 : 1);
   const height = slot + extra;
-  const numbers = integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0;
+  const numbers = ranges.length > 0 || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0;
   const depth = Math.max(slot * (preview && nmr ? 0.3 : shareBelow(data)), numbers);
   const { base, scale } = fitted(data, height, room, depth, gain, preview || undefined);
   const [left, right] = x;
@@ -174,9 +177,14 @@ export function Plot1D({
           const snr = Math.max(3, Math.abs(value) / (data.noise || 1));
           void attempt(run("peaks.pick", { spectrum: id, min_snr: snr, region: [[next[0], next[1]]] }));
         } else if (tool === "integral" || tool === "multiplet") {
-          void attempt(run("ranges.add", { spectrum: id, from: next[0], to: next[1] })).then(done => {
-            const made = done?.created[0];
-            if (!made) return;
+          // The signal may have its integral already. Its limits move then; a second one would count its protons twice.
+          const known = tool === "multiplet" ? coveredBy(ranges, next[0], next[1]) : undefined;
+          const work = known
+            ? run("ranges.set", { range: known.id, from: next[0], to: next[1] })
+            : run("ranges.add", { spectrum: id, from: next[0], to: next[1] });
+          void attempt(work).then(done => {
+            const made = known?.id ?? done?.created[0];
+            if (!done || !made) return;
             if (tool === "multiplet") void analyse(made);
             else pick(made);
           });
@@ -189,12 +197,17 @@ export function Plot1D({
           askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
         }
         if (tool === "peak")
-          // Outside NMR signals may lie much closer than the core would look: what is seen here decides.
+          // What a person can aim at decides how far to look: a pixel may cover sixty points of the spectrum.
           void attempt(
             run(
               "peaks.add",
               nmr || event.shiftKey
-                ? { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }
+                ? {
+                    spectrum: id,
+                    at: [fromPixel(x, width, px)],
+                    snap: !event.shiftKey,
+                    reach: [reachOf(x, width, AIM)],
+                  }
                 : { spectrum: id, at: [top(px, 8)], snap: false },
             ),
           );
@@ -202,9 +215,8 @@ export function Plot1D({
       measure: (a, b) => setStretch([a, b]),
       move: px => moveCursor(axis.nucleus ? { [axis.nucleus]: fromPixel(x, width, px) } : {}),
       leave: () => moveCursor({}),
-      back: () => {
-        if (tool === "zoom") lookBack(viewKey);
-      },
+      mayBeDouble: () => tool !== "zoom" && (useViews.getState().back[viewKey]?.length ?? 0) > 0,
+      back: () => lookBack(viewKey),
     },
     setBox,
   );
@@ -280,7 +292,7 @@ export function Plot1D({
                 >
                   <path d={`M0 0H${width}`} />
                   <text x={6} y={15}>
-                    {o.spectrum.label}
+                    {names.get(o.spectrum.id)}
                   </text>
                 </g>
               ))

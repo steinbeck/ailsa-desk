@@ -200,6 +200,10 @@ pub struct Range {
     pub to: f64,
     /// Area in units of the data.
     pub area: f64,
+    /// Heights at `from` and `to` of a straight line that was taken off below the signal, because the spectrum is not at zero
+    /// there: the foot of the solvent, a rolling baseline. The number of protons is then less certain.
+    #[serde(default)]
+    pub line: Option<[f64; 2]>,
     /// Number of protons this stands for, as decided.
     pub protons: Option<f64>,
     pub multiplet: Option<Multiplet>,
@@ -211,8 +215,14 @@ pub struct Range {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 pub struct Multiplet {
     pub shift: f64,
-    /// `s`, `d`, `dd`, `t`, `m`, `br s`.
+    /// `s`, `d`, `dd`, `t`, `nonet`, `m`, `br s`.
     pub pattern: String,
     /// Coupling constants in Hz, largest first.
     pub couplings: Vec<f64>,
+    /// Distance of the lines in Hz where it is the same everywhere but no pattern is certain. Not a coupling constant yet.
+    #[serde(default)]
+    pub spacing: Option<f64>,
+    /// Why there is no name, or what is missing in the measurement: a line cut in two, outer lines hidden in the noise.
+    #[serde(default)]
+    pub note: Option<Text>,
 }

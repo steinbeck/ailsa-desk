@@ -71,7 +71,7 @@
   },
   {
     "name": "peaks.add",
-    "text": "Adds a peak. With `snap` it moves to the nearest maximum.",
+    "text": "Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: ppm for each dimension, slowest first; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -99,7 +99,7 @@
   },
   {
     "name": "ranges.add",
-    "text": "Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for.",
+    "text": "Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for. A signal is integrated once: a stretch that is covered already is refused, one that overlaps a little ends where the other one begins.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -113,14 +113,14 @@
   },
   {
     "name": "ranges.set",
-    "text": "Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are.",
+    "text": "Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are; with new limits the number of protons follows the area.",
     "undoable": true,
     "ai": true,
     "why": true
   },
   {
     "name": "ranges.analyse",
-    "text": "Determines pattern and coupling constants of a stretch from its peaks.",
+    "text": "Determines pattern and coupling constants of a stretch. A pattern that is not certain is called `m`, with the reason and, if the lines are evenly spaced, their distance.",
     "undoable": true,
     "ai": true,
     "why": false

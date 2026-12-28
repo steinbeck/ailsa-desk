@@ -6,8 +6,20 @@ readable.
 
 ## [Unreleased]
 
+### Added
+
+- Multiplets with up to nine equal neighbours, from `sept` over `oct` and `nonet` to `decet`. Where no pattern is certain the app writes
+  `m` with the reason and the distance of the lines.
+- Several spectra in one picture are named after their sample when they show the same experiment.
+
 ### Fixed
 
+- A click with the tool Peaks in a spectrum shown as a whole landed in the noise beside the line. It now looks as far as you can aim, and
+  sets no signal where nothing stands out from the noise. A double-click goes one zoom step back in every tool.
+- The CH of an isobutyl group was called a septet; it is a nonet. A stretch whose limits cut a multiplet got a wrong name without a word.
+- A multiplet drawn over an integral counted its protons twice.
+- Integrals on the foot of the solvent or on a sloping baseline were several times too large. A straight line is taken off now and
+  shown, and the number is marked as less certain. New limits change the number of protons with the area.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 
 ## [0.1.0] - not yet released

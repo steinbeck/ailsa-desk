@@ -71,8 +71,9 @@ fn the_solved_example_leaves_the_app() {
     }
     let acs = text(Export::Journal { style: Style::Acs, positions: false }, "txt");
     println!("{acs}");
+    // the lines of the furan CH beside oxygen have dented tops: a second coupling of 0.8 Hz
     assert!(
-        acs.starts_with("1H NMR (CDCl3, 300 MHz): δ 7.31 (d, 1H, J = 2.0 Hz), 6.64 (d, 1H, J = 2.0 Hz), "),
+        acs.starts_with("1H NMR (CDCl3, 300 MHz): δ 7.31 (dd, 1H, J = 2.0, 0.8 Hz), 6.64 (d, 1H, J = 2.0 Hz), "),
         "{acs}"
     );
     assert!(acs.contains("13C{1H} NMR (CDCl3, 75 MHz): δ "), "{acs}");

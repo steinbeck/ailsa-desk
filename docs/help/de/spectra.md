@@ -19,11 +19,17 @@ Wenn Du CcpNmr gewohnt bist, kann das Mausrad auch zoomen: [Maus und Tasten](act
 
 ## Signale
 
-Mit dem Werkzeug **Signale** (`K`) setzt ein Klick das nächste Maximum, mit Umschalt genau die angeklickte Stelle; Ziehen wählt alles im Kasten aus. Linien des Lösungsmittels werden erkannt und durchgestrichen. Sie bleiben sichtbar und zählen nicht mit.
+Mit dem Werkzeug **Signale** (`K`) findet ein Klick den Gipfel des nächsten Signals, mit Umschalt sitzt das Signal genau an der angeklickten Stelle; Ziehen wählt alles im Kasten aus. Wo sich nichts vom Rauschen abhebt, sagt die App das und setzt nichts. Linien des Lösungsmittels werden erkannt und durchgestrichen. Sie bleiben sichtbar und zählen nicht mit.
 
 Die Zahl neben einem Signal sagt, das Wievielfache des Rauschens es hoch ist. Unter etwa 10 verdient es Misstrauen. Eine hohe Zahl macht eine Korrelation aber noch nicht richtig.
 
 In 2D-Spektren sind durchgezogene Kreise verwendete Korrelationen, gestrichelte zurückgehaltene, gepunktete dürfen weiter reichen. Siehe [Korrelationen](correlations.md).
+
+## Integrale und Multipletts
+
+Mit **Integral** (`I`) ziehst Du über ein Signal, mit **Multiplett** (`J`) liest die App dazu Muster und Kopplungskonstanten ab. Einen Namen vergibt sie nur, wenn er sicher ist. Sonst schreibt sie `m`, sagt den Grund und nennt den Linienabstand, falls er überall gleich ist. Schneiden die Grenzen eine Linie durch, verschiebe sie.
+
+`≈` vor einer Protonenzahl heißt: Das Signal steht auf einer schrägen Basislinie, oft auf dem Fuß des Lösungsmittels. Die App hat die gestrichelte Linie darunter abgezogen, die Zahl ist also weniger sicher.
 
 ## Verarbeitung
 
