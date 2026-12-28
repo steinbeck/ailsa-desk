@@ -15,8 +15,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use ts_rs::TS;
 
-/// Candidates looked at for the best ones; the total number is known anyway.
-const LOOKED_AT: usize = 24;
+/// Candidates looked at for the report; the total number is known anyway.
+pub const FOR_REPORT: usize = 24;
 
 /// The state of the case that is reported.
 pub struct Case {
@@ -34,8 +34,8 @@ pub struct Case {
     pub chosen: Option<Candidate>,
 }
 
-/// Gathers everything. `key` asks for a certain candidate.
-pub fn gather(app: &App, key: Option<&str>) -> Result<Case, Refusal> {
+/// Gathers everything. `key` asks for a certain candidate, `most` is the number of candidates listed.
+pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal> {
     let state = app.state()?;
     let conclusion = state.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned();
     let ranked = |c: &Conclusion| {
@@ -50,14 +50,14 @@ pub fn gather(app: &App, key: Option<&str>) -> Result<Case, Refusal> {
     let (list, run) = match (&run, live) {
         // Nothing concluded and the entries have changed: what follows every change is nearer to the truth.
         (Some(_), Some((live, stored))) if outdated && conclusion.is_none() => {
-            (Some(candidates::list(app, &live.problem, &stored, &state, LOOKED_AT)), None)
+            (Some(candidates::list(app, &live.problem, &stored, &state, most)), None)
         }
         (Some(r), _) => {
             let bytes = app.with_desk(|desk| Ok(desk.store().artefact(r.id.as_str(), CANDIDATES)?))?;
             let stored = bytes.and_then(|b| serde_json::from_slice::<StoredCandidates>(&b).ok());
-            (stored.map(|s| candidates::list(app, r.id.as_str(), &s, &state, LOOKED_AT)), run)
+            (stored.map(|s| candidates::list(app, r.id.as_str(), &s, &state, most)), run)
         }
-        (None, Some((live, stored))) => (Some(candidates::list(app, &live.problem, &stored, &state, LOOKED_AT)), None),
+        (None, Some((live, stored))) => (Some(candidates::list(app, &live.problem, &stored, &state, most)), None),
         (None, None) => (None, None),
     };
     let (list, trouble) = match list {

@@ -2,6 +2,7 @@
 
 use crate::app::{App, no_project};
 use crate::candidates;
+use crate::output;
 use crate::picture::{self, PictureWish};
 use crate::search::{CANDIDATES, Live, StoredCandidates};
 use desk_core::command::Command;
@@ -251,6 +252,28 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
                 json!({ "width": picture.drawing.width, "height": picture.drawing.height, "text": picture.text });
             let bytes = if p.format == "svg" { picture.drawing.svg.into_bytes() } else { picture.png(u32::MAX)? };
             Ok(Reply::Data(head, bytes))
+        }
+        "report" => give(output::report::report(app)?.0),
+        "journal_text" => {
+            #[derive(Deserialize)]
+            struct P {
+                style: output::journal::Style,
+                #[serde(default)]
+                positions: bool,
+            }
+            let p: P = take(params)?;
+            let case = output::signals::gather(app, None, output::signals::FOR_REPORT)?;
+            give(output::journal::journal_text(&case, p.style, p.positions))
+        }
+        "export" => {
+            #[derive(Deserialize)]
+            struct P {
+                path: PathBuf,
+                export: output::Export,
+            }
+            let p: P = take(params)?;
+            output::save(app, &p.export, &p.path)?;
+            give(Value::Null)
         }
         "import.report" => {
             #[derive(Deserialize)]

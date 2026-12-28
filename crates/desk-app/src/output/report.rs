@@ -491,7 +491,7 @@ fn checks(case: &Case) -> Vec<Claim> {
 
 /// Puts the report together from the project as it is now.
 pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
-    let case = signals::gather(app, None)?;
+    let case = signals::gather(app, None, signals::FOR_REPORT)?;
     let state = &case.state;
     let project = state.get::<desk_core::model::Project>(&"project".into());
     let sample = state.sample();
