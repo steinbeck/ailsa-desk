@@ -13,19 +13,12 @@ type C = Complex<f64>;
 const POINTS: usize = 256;
 
 fn time_axis(size: usize, width: f64, mhz: f64, centre: f64, nucleus: &str) -> Axis {
-    Axis {
-        size,
-        domain: Domain::Time,
-        unit: Unit::Seconds,
-        first: 0.0,
-        step: 1.0 / width,
-        nucleus: Some(nucleus.into()),
-        reference_mhz: Some(mhz),
-        width_hz: Some(width),
-        centre_ppm: Some(centre),
-        group_delay: None,
-        encoding: None,
-    }
+    let mut axis = Axis::new(size, Domain::Time, Unit::Seconds, 0.0, 1.0 / width);
+    axis.nucleus = Some(nucleus.into());
+    axis.reference_mhz = Some(mhz);
+    axis.width_hz = Some(width);
+    axis.centre_ppm = Some(centre);
+    axis
 }
 
 /// Lines as (ppm in F1, ppm in F2, height); 100 MHz / 20000 Hz around 100 ppm and 400 MHz / 4000 Hz around 5 ppm.
@@ -74,7 +67,7 @@ fn data(encoding: Encoding2D, lines: &[(f64, f64, f64)], delay: f64, half_step: 
     let mut experiment = Experiment::unknown();
     experiment.kind = ExperimentKind::Hsqc;
     let block = Block { re: values.iter().map(|z| z.re).collect(), im: Some(values.iter().map(|z| z.im).collect()) };
-    Dataset { axes, block, experiment, remarks: vec![], x: None }
+    Dataset::new(axes, block, experiment)
 }
 
 fn recipe(magnitude: bool, half_step: bool) -> Recipe {

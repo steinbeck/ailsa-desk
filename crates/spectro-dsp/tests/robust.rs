@@ -13,19 +13,18 @@ use spectro_io::{Axis, Block, Dataset, Domain, Encoding2D, Experiment, Unit};
 
 fn axis(size: usize, domain: Domain, encoding: Option<Encoding2D>, delay: Option<f64>, known: bool) -> Axis {
     let time = domain == Domain::Time;
-    Axis {
-        size,
-        domain,
-        unit: if time { Unit::Seconds } else { Unit::Ppm },
-        first: if time { 0.0 } else { 10.0 },
-        step: if time { 0.001 } else { -0.01 },
-        nucleus: known.then(|| "1H".into()),
-        reference_mhz: known.then_some(300.0),
-        width_hz: known.then_some(1000.0),
-        centre_ppm: known.then_some(5.0),
-        group_delay: delay,
-        encoding,
-    }
+    let mut axis = if time {
+        Axis::new(size, domain, Unit::Seconds, 0.0, 0.001)
+    } else {
+        Axis::new(size, domain, Unit::Ppm, 10.0, -0.01)
+    };
+    axis.nucleus = known.then(|| "1H".into());
+    axis.reference_mhz = known.then_some(300.0);
+    axis.width_hz = known.then_some(1000.0);
+    axis.centre_ppm = known.then_some(5.0);
+    axis.group_delay = delay;
+    axis.encoding = encoding;
+    axis
 }
 
 /// Ordinary numbers with a few that are none.
@@ -94,7 +93,7 @@ fn encoding() -> impl Strategy<Value = Option<Encoding2D>> {
 }
 
 fn dataset(axes: Vec<Axis>, re: Vec<f64>, im: Option<Vec<f64>>) -> Dataset {
-    Dataset { axes, block: Block { re, im }, experiment: Experiment::unknown(), remarks: vec![], x: None }
+    Dataset::new(axes, Block { re, im }, Experiment::unknown())
 }
 
 fn finite(d: &Dataset) -> bool {

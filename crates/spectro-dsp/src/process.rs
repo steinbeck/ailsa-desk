@@ -70,17 +70,17 @@ struct Plan {
     remarks: Vec<String>,
 }
 
-fn width_of(axis: &Axis) -> f64 {
+/// Spectral width in Hz. Without it the time from one stored value to the next must do, of which two belong to one complex
+/// point if `halves` is set (real sampling, pairs of rows).
+fn width_of(axis: &Axis, halves: bool) -> f64 {
     match axis.width_hz {
         Some(w) if w.is_finite() && w > 0.0 => w,
-        // points per second
-        _ => 1.0 / axis.step.abs().max(1e-12),
+        _ => 1.0 / axis.step.abs().max(1e-12) / if halves { 2.0 } else { 1.0 },
     }
 }
 
 /// Axis of the spectrum with `size` points that belongs to a recorded axis.
-fn frequency_axis(axis: &Axis, size: usize) -> Axis {
-    let width = width_of(axis);
+fn frequency_axis(axis: &Axis, width: f64, size: usize) -> Axis {
     let centre = axis.centre_ppm.filter(|c| c.is_finite());
     let mhz = axis.reference_mhz.filter(|f| f.is_finite() && *f > 0.0);
     let (unit, scale, middle) = match (centre, mhz) {
@@ -88,19 +88,12 @@ fn frequency_axis(axis: &Axis, size: usize) -> Axis {
         _ => (Unit::Hertz, 1.0, 0.0),
     };
     let step = -width / size as f64 * scale;
-    Axis {
-        size,
-        domain: Domain::Frequency,
-        unit,
-        first: middle - (size / 2) as f64 * step,
-        step,
-        nucleus: axis.nucleus.clone(),
-        reference_mhz: axis.reference_mhz,
-        width_hz: Some(width),
-        centre_ppm: axis.centre_ppm,
-        group_delay: None,
-        encoding: None,
-    }
+    let mut out = Axis::new(size, Domain::Frequency, unit, middle - (size / 2) as f64 * step, step);
+    out.nucleus = axis.nucleus.clone();
+    out.reference_mhz = axis.reference_mhz;
+    out.width_hz = Some(width);
+    out.centre_ppm = axis.centre_ppm;
+    out
 }
 
 impl Plan {
@@ -137,8 +130,8 @@ impl Plan {
         let (direct_axis, direct_recipe) = (&data.axes[dimensions - 1], &recipe.dims[dimensions - 1]);
         let sampling = match (&data.block.im, direct_axis.encoding) {
             (Some(_), _) => Sampling::Complex,
-            (None, Some(Encoding2D::Qsec)) => Sampling::RealUnsigned,
-            (None, _) => Sampling::Real,
+            (None, Some(Encoding2D::Tppi)) => Sampling::Real,
+            (None, _) => Sampling::RealUnsigned,
         };
         let n2 = choose_size(direct_recipe.size, sampling.complex_points(direct_axis.size));
         let indirect = if dimensions == 2 {
@@ -173,6 +166,7 @@ impl Plan {
         if points > MAX_POINTS || n2 as u64 > MAX_POINTS / 2 {
             return Err(Error::TooLarge { points, limit: MAX_POINTS });
         }
+        let direct_width = width_of(direct_axis, sampling.is_real());
         let group_delay = direct_axis.group_delay.filter(|d| d.is_finite() && *d > 0.0 && *d < direct_axis.size as f64);
         let direct = Line::new(
             &LineSettings {
@@ -180,24 +174,17 @@ impl Plan {
                 size: n2,
                 available: direct_axis.size,
                 sampling,
-                width: width_of(direct_axis),
+                width: direct_width,
                 group_delay: group_delay.unwrap_or(0.0),
                 unphased,
             },
             &mut planner,
         );
-        let mut axes = vec![frequency_axis(direct_axis, n2)];
+        let mut axes = vec![frequency_axis(direct_axis, direct_width, n2)];
         let indirect = indirect.map(|(scheme, sampling, available, r, size)| {
-            axes.insert(0, frequency_axis(&data.axes[0], size));
-            let settings = LineSettings {
-                recipe: &r,
-                size,
-                available,
-                sampling,
-                width: width_of(&data.axes[0]),
-                group_delay: 0.0,
-                unphased,
-            };
+            let width = width_of(&data.axes[0], !matches!(scheme, Scheme::Single));
+            axes.insert(0, frequency_axis(&data.axes[0], width, size));
+            let settings = LineSettings { recipe: &r, size, available, sampling, width, group_delay: 0.0, unphased };
             Indirect { line: Line::new(&settings, &mut planner), scheme }
         });
         Ok(Self { direct, indirect, axes, remarks })
@@ -305,7 +292,7 @@ fn finish_1d(
     } else {
         Block { re: line.iter().map(|z| z.re).collect(), im: Some(line.iter().map(|z| -z.im).collect()) }
     };
-    let mut data = Dataset { axes, block, experiment: experiment.clone(), remarks, x: None };
+    let mut data = Dataset { remarks, ..Dataset::new(axes, block, experiment.clone()) };
     baseline::subtract(&mut data.block.re, recipe.baseline);
     data
 }
@@ -330,7 +317,7 @@ fn finish_2d(
             baseline::subtract(r, correction);
         });
     }
-    Dataset { axes, block: Block { re, im: None }, experiment: experiment.clone(), remarks, x: None }
+    Dataset { remarks, ..Dataset::new(axes, Block::real(re), experiment.clone()) }
 }
 
 /// `n2` columns of `n1` values each to rows.

@@ -42,13 +42,7 @@ pub fn nearest(axis: &Axis, position: f64) -> Option<usize> {
 fn line(data: &Dataset, axis: &Axis, re: Vec<f64>, remark: String) -> Dataset {
     let mut remarks = data.remarks.clone();
     remarks.push(remark);
-    Dataset {
-        axes: vec![axis.clone()],
-        block: Block { re, im: None },
-        experiment: data.experiment.clone(),
-        remarks,
-        x: None,
-    }
+    Dataset { remarks, ..Dataset::new(vec![axis.clone()], Block::real(re), data.experiment.clone()) }
 }
 
 /// The row at a position of the indirect dimension (a 1H trace at a carbon shift).

@@ -13,17 +13,15 @@
 //! What the functions find is a measurement, not a decision: a peak that looks like a satellite, a foot of a large line
 //! or a t1 streak carries a [`peaks::Hint`] or [`cross_peaks::CrossHint`] and stays in the list.
 //!
-//! # Conventions of raw data
+//! # Conventions
 //!
-//! Raw data are expected as the spectrometer wrote them; nothing is rotated or re-ordered by the reader.
+//! Raw data follow the conventions of [`spectro_io::Block`] and [`spectro_io::Encoding2D`]; nothing is rotated or re-ordered by the
+//! reader. In addition, real points of the direct dimension whose axis is marked as
+//! [`Tppi`](spectro_io::Encoding2D::Tppi) already have the signs that shift the carrier.
 //!
-//! - Direct dimension with `im`: complex points, a positive frequency of `re + i im` lies at higher ppm.
-//! - Direct dimension without `im`: real points taken one after the other at twice the rate. `encoding` tells which:
-//!   [`Qsec`](spectro_io::Encoding2D::Qsec) as Bruker stores `AQ_mod qseq` (signs `+ + - -` still to be applied), anything else as TPPI.
-//! - Indirect dimension: one row per recorded signal; `encoding` tells how rows belong together. The direction and the
-//!   rotation of each kind were determined against processed spectra of the vendor, see `docs/dev/processing.md`.
-//! - Phases follow Bruker: `phase0 + phase1 * (position - pivot)`, position 0 at the high-ppm edge. With `pivot` 0
-//!   the numbers `PHC0` and `PHC1` of a Bruker data set can be used directly.
+//! Phases follow Bruker: `phase0 + phase1 * (position - pivot)`, position 0 at the high-ppm edge. With `pivot` 0 the numbers
+//! `PHC0` and `PHC1` of a Bruker data set can be used directly. How each encoding is treated and how that was checked against
+//! spectra of the vendor is written down in `docs/dev/processing.md`.
 
 pub mod autophase;
 pub mod baseline;

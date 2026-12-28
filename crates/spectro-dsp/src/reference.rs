@@ -30,7 +30,7 @@ pub fn calibrate(data: &mut Dataset, axis: usize, seen: f64, wanted: f64) -> Res
 
 /// Turns the phase of a finished spectrum along one axis.
 ///
-/// Uses the imaginary part of the data for 1D spectra that have one. Otherwise it is computed from the real part, which is
+/// Uses the imaginary part of the data where there is one that belongs to the axis. Otherwise it is computed from the real part, which is
 /// exact only if the signal had been zero-filled to at least twice its length; a remark says so. A magnitude spectrum has no
 /// phase; the result is meaningless there.
 pub fn rephase(data: &mut Dataset, axis: usize, phase0: f64, phase1: f64, pivot: f64) -> Result<()> {
@@ -65,14 +65,20 @@ pub fn rephase(data: &mut Dataset, axis: usize, phase0: f64, phase1: f64, pivot:
             data.block.re = re;
             data.block.im = Some(im);
         }
-        (2, 1) => {
-            add_remark(&mut data.remarks);
-            data.block.im = None;
-            data.block.re.par_chunks_mut(size).for_each(|row| {
-                let (re, _) = turned(row, &imaginary(row), &turn);
+        (2, 1) => match &mut data.block.im {
+            Some(im) => data.block.re.par_chunks_mut(size).zip(im.par_chunks_mut(size)).for_each(|(row, im)| {
+                let (re, new) = turned(row, im, &turn);
                 row.copy_from_slice(&re);
-            });
-        }
+                im.copy_from_slice(&new);
+            }),
+            None => {
+                add_remark(&mut data.remarks);
+                data.block.re.par_chunks_mut(size).for_each(|row| {
+                    let (re, _) = turned(row, &imaginary(row), &turn);
+                    row.copy_from_slice(&re);
+                });
+            }
+        },
         (2, 0) => {
             add_remark(&mut data.remarks);
             data.block.im = None;
@@ -124,4 +130,74 @@ pub fn imaginary(re: &[f64]) -> Vec<f64> {
     }
     planner.plan_fft_inverse(n).process(&mut z);
     z.iter().map(|v| -v.im / n as f64).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use crate::{DimRecipe, Recipe, process};
+    use spectro_io::{Axis, Block, Experiment, Unit};
+
+    fn spectrum(phase0: f64, phase1: f64) -> Dataset {
+        let n = 512;
+        let (re, im) = (0..n)
+            .map(|k| {
+                let t = k as f64;
+                let z = C64::from_polar((-t / 60.0).exp(), 0.7 * t) + C64::from_polar((-t / 90.0).exp(), -1.3 * t);
+                (z.re, z.im)
+            })
+            .unzip();
+        let axis = Axis::new(n, Domain::Time, Unit::Seconds, 0.0, 1e-3);
+        let raw = Dataset::new(vec![axis], Block::complex(re, im), Experiment::unknown());
+        process(&raw, &Recipe { dims: vec![DimRecipe { phase0, phase1, ..DimRecipe::default() }], ..Recipe::default() })
+            .unwrap()
+    }
+
+    fn difference(a: &[f64], b: &[f64]) -> f64 {
+        let size = b.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        a.iter().zip(b).fold(0.0f64, |m, (a, b)| m.max((a - b).abs())) / size
+    }
+
+    #[test]
+    fn turning_later_is_the_same_as_turning_at_once() {
+        let wanted = spectrum(35.0, -90.0);
+        let mut with = spectrum(0.0, 0.0);
+        let mut without = with.clone();
+        without.block.im = None;
+        rephase(&mut with, 0, 35.0, -90.0, 0.0).unwrap();
+        rephase(&mut without, 0, 35.0, -90.0, 0.0).unwrap();
+        assert!(difference(&with.block.re, &wanted.block.re) < 1e-12);
+        assert!(difference(with.block.im.as_ref().unwrap(), wanted.block.im.as_ref().unwrap()) < 1e-12);
+        // the signal was zero-filled to twice its length, so nothing is lost without the imaginary part
+        assert!(difference(&without.block.re, &wanted.block.re) < 1e-9);
+        assert!(with.remarks.is_empty() && without.remarks.len() == 1);
+    }
+
+    #[test]
+    fn both_axes_of_a_matrix() {
+        let line = spectrum(0.0, 0.0);
+        let turned_line = spectrum(20.0, 0.0);
+        let n = line.block.re.len();
+        let axis = |size| Axis::new(size, Domain::Frequency, Unit::Ppm, 9.0, -0.01);
+        // the line along one dimension, three equal copies along the other
+        let along2: Vec<f64> = (0..3).flat_map(|_| line.block.re.clone()).collect();
+        let mut d = Dataset::new(vec![axis(3), axis(n)], Block::real(along2), Experiment::unknown());
+        rephase(&mut d, 1, 20.0, 0.0, 0.0).unwrap();
+        assert!(difference(&d.block.re[n..2 * n], &turned_line.block.re) < 1e-9);
+        let along1: Vec<f64> = line.block.re.iter().flat_map(|v| [*v; 3]).collect();
+        let mut d = Dataset::new(vec![axis(n), axis(3)], Block::real(along1), Experiment::unknown());
+        rephase(&mut d, 0, 20.0, 0.0, 0.0).unwrap();
+        let second: Vec<f64> = d.block.re[1..].iter().step_by(3).copied().collect();
+        assert!(difference(&second, &turned_line.block.re) < 1e-9);
+    }
+
+    #[test]
+    fn calibration_moves_the_axis() {
+        let mut d = spectrum(0.0, 0.0);
+        let before = d.axes[0].value(100.0);
+        assert_eq!(calibrate(&mut d, 0, 7.30, 7.26).unwrap(), 7.26 - 7.30);
+        assert!((d.axes[0].value(100.0) - before + 0.04).abs() < 1e-12);
+        assert!(shift(&mut d, 1, 0.1).is_err() && shift(&mut d, 0, f64::NAN).is_err());
+    }
 }

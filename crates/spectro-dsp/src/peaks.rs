@@ -343,31 +343,16 @@ pub(crate) mod tests {
     pub(crate) fn lines(nucleus: &str, from: f64, size: usize, noise: f64, lines: &[(f64, f64, f64)]) -> Dataset {
         let mhz = 300.0;
         let step = -0.1 / mhz;
-        let axis = Axis {
-            size,
-            domain: Domain::Frequency,
-            unit: Unit::Ppm,
-            first: from,
-            step,
-            nucleus: Some(nucleus.into()),
-            reference_mhz: Some(mhz),
-            width_hz: Some(size as f64 * 0.1),
-            centre_ppm: None,
-            group_delay: None,
-            encoding: None,
-        };
+        let mut axis = Axis::new(size, Domain::Frequency, Unit::Ppm, from, step);
+        axis.nucleus = Some(nucleus.into());
+        axis.reference_mhz = Some(mhz);
+        axis.width_hz = Some(size as f64 * 0.1);
         let mut re = gauss(size, noise, 5);
         for (i, v) in re.iter_mut().enumerate() {
             let x = axis.value(i as f64);
             *v += lines.iter().map(|(p, h, w)| h / (1.0 + ((x - p) * mhz * 2.0 / w).powi(2))).sum::<f64>();
         }
-        Dataset {
-            axes: vec![axis],
-            block: Block { re, im: None },
-            experiment: Experiment::unknown(),
-            remarks: vec![],
-            x: None,
-        }
+        Dataset::new(vec![axis], Block::real(re), Experiment::unknown())
     }
 
     #[test]

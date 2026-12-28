@@ -31,7 +31,7 @@ pub enum Baseline {
     /// Polynomial through the regions without signal, which are found automatically.
     Polynomial { order: u8 },
     /// Asymmetrically reweighted penalised least squares. `stiffness` is the weight of the smoothness on a spectrum
-    /// condensed to [`crate::baseline::SMOOTH_POINTS`] points; 1e3 follows broad humps, 1e7 is almost a parabola.
+    /// condensed to [`crate::baseline::SMOOTH_POINTS`] points; 1e4 follows broad humps, 1e6 is a good start, 1e8 is almost a parabola.
     Smooth { stiffness: f64 },
 }
 

@@ -41,7 +41,7 @@ fn load(folder: &Path) -> Dataset {
     let meta: Meta = serde_json::from_slice(&std::fs::read(folder.join("meta.json")).unwrap()).unwrap();
     let im = folder.join("im.f64");
     let block = Block { re: numbers(&folder.join("re.f64")), im: im.exists().then(|| numbers(&im)) };
-    Dataset { axes: meta.axes, block, experiment: meta.experiment, remarks: Vec::new(), x: None }
+    Dataset::new(meta.axes, block, meta.experiment)
 }
 
 fn save(folder: &Path, data: &Dataset) {
