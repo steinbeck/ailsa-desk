@@ -46,6 +46,16 @@ engines or Python.
 `npm run check` runs `dev/check-texts.mjs`: both languages, the same values in both, "Du", the right quotation marks, no key
 twice or unused, no text written into a component. Names and units that are the same everywhere are listed there.
 
+## Help and tour
+
+Articles are Markdown files in `docs/help/<language>/`, the same names in both languages; the web page uses them too. The head
+says title, order, `places` (values of `data-help` in the window) and other words to find it by. Links go to other articles
+(`doubts.md`), to an action of the app (`action:tour.start`) or to the web. `dev/check-help.mjs` follows all of them.
+
+The tour is a list of steps in `src/tour/steps.ts`. A step is done when the state of the case says so. `node dev/tour.mjs <folder>`
+goes through it as a person would and takes a picture of each step; with `--keyboard` it uses no mouse. If something it touches is
+renamed, this is where it shows.
+
 ## Trying it out
 
 ```bash

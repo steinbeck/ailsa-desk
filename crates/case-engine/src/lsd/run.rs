@@ -1,5 +1,7 @@
 //! One run of LSD: write the files, start, watch the clock, read the list.
 
+use super::input::unknown_atom;
+use super::split::split;
 use super::{read_report, read_solutions, write};
 use crate::engine::{Abilities, End, Engine, Input, Part, Task};
 use crate::graph::Structure;
@@ -83,8 +85,15 @@ impl Engine for Lsd {
     }
 
     fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String> {
+        if let Some(why) = unknown_atom(problem) {
+            return Err(why);
+        }
         // One more than wanted: only then can a complete list be told from one cut short.
         Ok(write(problem, assignment, max_solutions.saturating_add(1)))
+    }
+
+    fn split(&self, problem: &Problem, assignment: &Assignment) -> Option<Vec<Problem>> {
+        split(problem, assignment)
     }
 
     fn run(&self, task: &Task<'_>, take: &mut dyn FnMut(Structure)) -> End {

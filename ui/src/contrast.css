@@ -1,0 +1,64 @@
+/*
+ * Contrast themes of the system (forced colours). The system draws text and borders itself but drops backgrounds and does not
+ * touch drawings. So drawings get the system's colours through the variables, and what is chosen is marked in its highlight.
+ */
+@media (forced-colors: active) {
+  :root,
+  [data-appearance] {
+    --chart: Canvas;
+    --panel: Canvas;
+    --panel-raised: Canvas;
+    --rule: CanvasText;
+    --rule-strong: CanvasText;
+    --ink: CanvasText;
+    --ink-soft: CanvasText;
+    --sea: CanvasText;
+    --sand: CanvasText;
+    --alarm: CanvasText;
+    --mark: Highlight;
+    --focus: Highlight;
+    --shallow: Canvas;
+    --beach: Canvas;
+    --mark-soft: Canvas;
+    --on-sea: Canvas;
+  }
+  .button.primary,
+  .button[data-selected],
+  .segment[data-selected],
+  .chip[aria-pressed="true"],
+  .settings-pages [role="tab"][data-selected],
+  .menu-item[data-focused],
+  .found-item[data-focused],
+  .switch[data-selected] .switch-track,
+  .slider-thumb {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .button[data-disabled],
+  .recent-main:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+  .atom-row[data-lit],
+  .candidate[data-chosen],
+  .compare-table tr[data-lit],
+  .grid-column[data-lit],
+  .grid-row[data-lit],
+  .grid-cell[data-lit] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  .view-list [role="tab"][data-selected] {
+    outline: 3px solid Highlight;
+    outline-offset: -4px;
+  }
+  .switch-knob,
+  .slider-track::before,
+  .splitter:hover::after,
+  .splitter:focus-visible::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

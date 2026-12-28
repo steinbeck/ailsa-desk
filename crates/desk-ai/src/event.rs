@@ -1,6 +1,7 @@
 //! What the app hears about a run while it goes on.
 
 use crate::tools::Progress;
+pub use desk_core::model::CostBasis;
 use desk_core::model::{AiState, Usage};
 use desk_core::text::Text;
 use serde::Serialize;
@@ -53,7 +54,6 @@ pub enum RunEvent {
     },
     Usage {
         usage: Usage,
-        basis: CostBasis,
     },
     /// How much of a subscription is used.
     Plan {
@@ -70,20 +70,6 @@ pub enum RunEvent {
     Notice {
         text: Text,
     },
-}
-
-/// What a cost figure means.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-pub enum CostBasis {
-    /// Billed to the user, computed from public or entered prices or reported by the service.
-    Billed,
-    /// Covered by a subscription; the figure is what the same use would cost at list price.
-    ListPrice,
-    /// Runs on a computer of the user.
-    Free,
-    #[default]
-    Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

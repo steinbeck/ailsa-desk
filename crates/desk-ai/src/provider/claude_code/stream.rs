@@ -120,6 +120,8 @@ impl Reading {
                 self.parts.clear();
                 self.count(&event["message"]["usage"]);
                 let _ = self.link.check_model(event["message"]["model"].as_str().unwrap_or_default());
+                // The program asks the service by itself; this is the first sign that it has done so.
+                self.link.turn_begins();
             }
             "content_block_start" => {
                 self.parts.insert(index, self.link.next_part());

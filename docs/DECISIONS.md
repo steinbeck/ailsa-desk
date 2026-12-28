@@ -130,6 +130,14 @@ every client, 60 seconds until the first answer).
 **D-30 Asynchronous code stays inside `desk-ai`.** Stopping has to close a connection at once, which needs it; the app calls plain
 functions.
 
+**D-40 Agreement to send is part of the project** and names recipient, address and each kind of data. Another service, another
+address or a kind of data added in a later version is asked for again, also for a service on the same computer. *Why:* the data
+belong to the case, not to the app, and one general “yes” says nothing.
+
+**D-41 An AI is told, then it knows, then it may act.** The core refuses a command that rests on an outdated picture; news count
+as known only when the model begins its next answer. *Why:* models call several tools at once, and the second call was decided
+before the result of the first was read.
+
 ## Known compounds
 
 **D-31 Looking up known compounds is no part of elucidation, and the project says when somebody looked.** The search is not a

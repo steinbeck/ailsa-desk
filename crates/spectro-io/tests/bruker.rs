@@ -116,6 +116,10 @@ fn byte_order_number_type_and_positive_exponents() {
     let data = read_first(&source(vec![("acqus", acqus), ("fid", ints(0..8))]));
     assert_eq!((&data.block.im, data.axes[0].step), (&None, 1.0 / 8000.0));
     assert_eq!(data.axes[0].encoding, Some(Encoding2D::Qsec));
+    // A single detector: spectro-dsp refuses such data instead of guessing, and relies on this statement.
+    let acqus = with(ACQUS, &[("AQ_mod", "0")]);
+    let data = read_first(&source(vec![("acqus", acqus), ("fid", ints(0..8))]));
+    assert_eq!((data.block.im, data.axes[0].encoding), (None, Some(Encoding2D::Qf)));
 }
 
 #[test]
