@@ -3,9 +3,11 @@
 use crate::check::{Violation, violation};
 use crate::engine::{End, Engine, Input, Task, Unused};
 use crate::graph::Structure;
+use crate::groups::with_groups;
 use crate::lsd::Lsd;
 use crate::problem::{Assignment, Combination, Combinations, Problem, Statement};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -211,7 +213,7 @@ pub(crate) fn explore(
     // What the engine cannot work on at all is said first: an unknown element also has no combination.
     let none = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
     let first = combinations.list.first();
-    let settled = first.map_or(std::borrow::Cow::Borrowed(problem), |c| problem.with_valences(&c.valences));
+    let settled = first.map_or(Cow::Borrowed(problem), |c| problem.with_valences(&c.valences));
     if let Err(why) = engine.input(&settled, first.map_or(&none, |c| &c.assignment), limits.solutions) {
         return ended(Outcome::Refused, why);
     }
@@ -664,7 +666,14 @@ impl Kept {
         self.solutions += 1;
         match violation(problem, &s) {
             Some(v) => *self.removed.entry(v).or_default() += 1,
-            None => self.keep(s, None),
+            None => {
+                // Shown as a sulfoximine, not as the ylide that is the same compound.
+                let placed = match with_groups(&s) {
+                    Ok(Cow::Owned(placed)) => Some(placed),
+                    _ => None,
+                };
+                self.keep(placed.unwrap_or(s), None);
+            }
         }
     }
 

@@ -281,3 +281,33 @@ fn lsd_hears_what_the_double_bonds_of_a_group_lead_to() {
     let prop = |n: u8| vec![format!("PROP 3 {n} L1 +")];
     assert_eq!(said, [(None, vec![]), (Some(4), prop(1)), (Some(6), prop(2))]);
 }
+
+/// S-methyl-1,2-thiazine 1-oxide, a cyclic sulfoximine: S(=O)(=N) in a ring with two C=C. With all double bonds moved on by
+/// one, S has one to carbon and none to nitrogen. LSD lists one of the two forms, and the numbers of the atoms decide which.
+#[test]
+fn a_ring_with_moving_double_bonds_is_not_lost() {
+    let Some(lsd) = program("AILSA_DESK_LSD") else { return };
+    let lsd = Lsd::new(&lsd);
+    let ring = |sulfur: usize, step: usize| {
+        // Around the ring: S, N, CH, CH, CH, CH, at the places from 1 to 6 where `sulfur` and `step` put them.
+        let at = |k: usize| (sulfur + k * step) % 6;
+        let mut atoms = vec![atom("C", "C", None, &[1], &[2]); 6];
+        atoms[at(0)] = AtomSpec { valence: Some(6), hybrid: vec![1], ..atom("S", "S", None, &[0], &[1]) };
+        atoms[at(1)] = atom("N", "N", None, &[0], &[2]);
+        atoms.extend([atom("C", "Me", None, &[3], &[3]), atom("O", "O", None, &[0], &[2])]);
+        let mut p = problem(atoms, 7);
+        p.bonds = (0..6).map(|k| bond(at(k) + 1, at((k + 1) % 6) + 1)).collect();
+        p.bonds.extend([bond(at(0) + 1, 7), bond(at(0) + 1, 8)]);
+        (p, at(0), at(1))
+    };
+    for sulfur in 0..6 {
+        for step in [1, 5] {
+            let (p, s, n) = ring(sulfur, step);
+            let found = run(&lsd, &p);
+            assert_eq!(found.candidates.len(), 1, "S as atom {} and N as atom {}: {:?}", s + 1, n + 1, found.removed);
+            // It is shown as what it is, not as an ylide.
+            let shown = &found.candidates[0].assignments[0];
+            assert!(shown.bonds.contains(&(s.min(n), s.max(n), 2)), "{:?}", shown.bonds);
+        }
+    }
+}

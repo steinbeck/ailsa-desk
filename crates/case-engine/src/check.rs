@@ -3,8 +3,8 @@
 //! An engine may receive a weaker statement than the problem makes (see [`crate::engine::Input::weakened`]). What it
 //! returns is checked here, so that a candidate always satisfies the whole problem.
 
-use crate::formula::group;
 use crate::graph::{Distances, FAR, Structure};
+use crate::groups::with_groups;
 use crate::problem::{AtomSet, Count, LinkKind, LinkSpec, Problem, RuleSpec, Statement};
 use serde::{Deserialize, Serialize};
 
@@ -105,7 +105,7 @@ pub fn violation(problem: &Problem, structure: &Structure) -> Option<Violation> 
         }
     }
     let near = structure.neighbours();
-    if let Some(element) = no_group(structure, &near) {
+    if let Err(element) = with_groups(structure) {
         return Some(Violation::Valence { element });
     }
     if !structure.assigned {
@@ -137,20 +137,6 @@ pub fn violation(problem: &Problem, structure: &Structure) -> Option<Violation> 
     broken.map(|rule| Violation::Rule { id: rule.id.clone() })
 }
 
-/// The element of an atom with an unusual number of bonds whose double bonds do not make it a sulfoxide, a sulfone, an
-/// N-oxide, a nitro group or P=O.
-fn no_group(structure: &Structure, near: &[Vec<(usize, u8)>]) -> Option<String> {
-    let odd = structure.nodes.iter().zip(near).find(|(node, near)| {
-        let bonds = near.iter().map(|b| b.1).sum::<u8>().saturating_add(node.hydrogens);
-        node.charge == 0
-            && group(&node.element, bonds).is_some_and(|(partners, least)| {
-                let to = |i: usize| structure.nodes.get(i).is_some_and(|n| partners.contains(&n.element.as_str()));
-                near.iter().filter(|(i, order)| *order == 2 && to(*i)).count() < usize::from(least)
-            })
-    });
-    odd.map(|(node, _)| node.element.clone())
-}
-
 /// Every statement a structure violates, each taken for itself. A link longer than usual is listed even if the general
 /// tolerance would cover it. The rule about bridgeheads and lines written by hand cannot be checked and are never listed.
 pub fn violated(problem: &Problem, structure: &Structure) -> Vec<Statement> {
@@ -159,7 +145,7 @@ pub fn violated(problem: &Problem, structure: &Structure) -> Vec<Statement> {
     let fragments = problem.fragments.iter().filter(|f| structure.contains(f) != f.required);
     list.extend(fragments.map(|f| Statement::Fragment { id: f.id.clone() }));
     let near = structure.neighbours();
-    list.extend(no_group(structure, &near).map(|element| Statement::Valence { element }));
+    list.extend(with_groups(structure).err().map(|element| Statement::Valence { element }));
     if !structure.assigned {
         return list;
     }

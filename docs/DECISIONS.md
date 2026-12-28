@@ -78,7 +78,8 @@ does with hydrogens and hybridisation. A number other than the usual one stands 
 S(VI) with two, N(V) and P(V) with one), and structures without that group are removed. Nitro groups and N-oxides are written with five
 bonds and without charges for the search and drawn with them. *Why:* the app took N with three bonds, S with two, and did not say so. A
 nitro compound entered with perfect data gave two wrong structures and no objection. *Evidence:* for 25 compounds with N and O, opening
-the question took 1.2 to 1.8 times the combinations and hardly more time. *Rejected:* to open it always (caffeine: 7 combinations become
+the question took 1.2 to 1.8 times the combinations and hardly more time. For 122,000 random problems with such
+atoms LSD and a program that tries everything found the same structures. *Rejected:* to open it always (caffeine: 7 combinations become
 19, with 24 as the limit); a list of functional groups to tick (it is the same question in more words, and the list is never complete);
 charges for nitro groups in the engine (two atoms would have to change together).
 
