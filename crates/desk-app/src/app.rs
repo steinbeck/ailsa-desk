@@ -209,7 +209,7 @@ impl App {
         match &command {
             Command::SearchStart { long_range } => return search::start(self, actor, why, *long_range),
             Command::CandidatesRank { run } => return crate::candidates::record(self, actor, why, run),
-            Command::SearchCancel { run } => return search::cancel(self, run),
+            Command::SearchCancel { run } => return search::cancel(self, actor, run),
             Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
             Command::PeaksPick { spectrum, min_snr, region } => {
                 return measure::pick(self, actor, why, spectrum, *min_snr, region.as_ref());
@@ -302,6 +302,11 @@ impl App {
         if let Some((_, cancel)) = lock(&self.jobs).get(&job) {
             cancel.cancel();
         }
+    }
+
+    /// Whether a job that works on an entity is still going on.
+    pub fn is_busy_with(&self, id: &Id) -> bool {
+        lock(&self.jobs).values().any(|(about, _)| about.as_ref() == Some(id))
     }
 
     /// Stops all jobs that work on an entity.

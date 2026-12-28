@@ -1,0 +1,369 @@
+//! The state of a case in words and lines for a model: short, with ids that can be used in commands.
+
+use crate::candidates::{Candidate, CandidateList};
+use crate::checks::Check;
+use crate::insight::name_of_link;
+use desk_core::command::Command;
+use desk_core::exec::in_order;
+use desk_core::journal::Entry;
+use desk_core::model::{
+    Actor, Atom, Bond, Choice, Conclusion, Fragment, Hybrid, Judgement, Link, LinkStatus, NeighbourRule, Note, Origin,
+    Peak, Range, SearchOutcome, Spectrum,
+};
+use desk_core::state::State;
+use std::fmt::Write;
+
+fn by(origin: &Origin) -> &'static str {
+    match origin {
+        Origin::Measured => "file",
+        Origin::Computed { .. } => "app",
+        Origin::Human => "USER",
+        Origin::Ai { .. } => "ai",
+        Origin::Imported { .. } => "imported",
+    }
+}
+
+/// The name of an enum value as used in commands.
+fn word(value: &impl serde::Serialize) -> String {
+    serde_json::to_value(value).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
+}
+
+fn hydrogens(c: &Choice<u8>) -> String {
+    c.allowed.iter().map(|h| format!("H{h}")).collect::<Vec<_>>().join("|")
+}
+
+fn hybrid(c: &Choice<Hybrid>) -> String {
+    c.allowed.iter().map(word).collect::<Vec<_>>().join("|")
+}
+
+fn shifts(list: &[f64]) -> String {
+    list.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(", ")
+}
+
+/// Formula, spectra and how far the case is.
+pub fn overview(state: &State) -> String {
+    let mut out = String::new();
+    let sample = state.sample();
+    let formula = if sample.formula.is_empty() { "unknown" } else { &sample.formula };
+    let _ = write!(out, "Formula {formula}");
+    if let Some(origin) = &sample.formula_origin {
+        let _ = write!(out, " (set by {})", by(origin));
+    }
+    if sample.charge != 0 {
+        let _ = write!(out, ", charge {}", sample.charge);
+    }
+    if let Ok(f) = case_engine::formula::Formula::parse(&sample.formula) {
+        let _ =
+            write!(out, ", double bond equivalents {}", f64::from(f.unsaturation_doubled(sample.charge.into())) / 2.0);
+    }
+    let _ = writeln!(out, ". Solvent {}.", sample.solvent.as_deref().unwrap_or("unknown"));
+    if let Some(mass) = &sample.exact_mass {
+        let _ = writeln!(out, "Exact mass {} m/z {:.4} (tolerance {} ppm).", mass.ion, mass.mz, mass.tolerance_ppm);
+    }
+    let _ = writeln!(out, "\nSpectra (id, kind, ranges in ppm with the slowest dimension first, noise, peaks picked):");
+    for s in state.all::<Spectrum>() {
+        let axes: Vec<String> = s
+            .axes
+            .iter()
+            .map(|a| format!("{} {:.1} to {:.1}", a.nucleus.as_deref().unwrap_or("?"), a.first, a.last))
+            .collect();
+        let peaks = state.all::<Peak>().filter(|p| p.spectrum == s.id).count();
+        let part = s.versions.get(s.shown as usize).map_or("", |v| v.part.as_str());
+        let raw = if s.versions.iter().any(|v| v.raw) { ", raw data present" } else { "" };
+        let _ = write!(out, "{}  {}  {}", s.id, word(&s.kind), axes.join(" x "));
+        if s.edited == Some(true) {
+            let _ = write!(out, ", edited (CH2 opposite to CH and CH3)");
+        }
+        if s.non_uniform {
+            let _ = write!(out, ", non-uniformly sampled");
+        }
+        let _ = writeln!(out, ", version {part}{raw}, {peaks} peaks");
+    }
+    let links = |status: LinkStatus| state.all::<Link>().filter(|l| l.status == status).count();
+    let _ = writeln!(
+        out,
+        "\nAtoms {}, correlations used {}, held back {}, rejected {}, fixed bonds {}, rules {}, fragments {}.",
+        state.all::<Atom>().count(),
+        links(LinkStatus::Used),
+        links(LinkStatus::Held),
+        links(LinkStatus::Rejected),
+        state.all::<Bond>().count(),
+        state.all::<NeighbourRule>().count(),
+        state.all::<Fragment>().count(),
+    );
+    let settings = state.search();
+    let _ = writeln!(
+        out,
+        "Search: at most {} s, {} solutions, {} combinations; {} long-range correlations allowed; forbidden rings {:?}.",
+        settings.time_limit_s,
+        settings.max_solutions,
+        settings.max_combinations,
+        settings.long_range,
+        settings.forbidden_rings
+    );
+    for note in state.all::<Note>() {
+        let about = note.about.as_ref().map(|a| format!(" on {a}")).unwrap_or_default();
+        let _ = writeln!(out, "Note {}{about} by {}: {:?}", note.id, by(&note.origin), note.text);
+    }
+    if let Some(c) = state.all::<Conclusion>().filter(|c| !c.withdrawn).last() {
+        let _ = writeln!(out, "Present conclusion {}: {} {}", c.id, word(&c.kind), c.key.as_deref().unwrap_or(""));
+    }
+    for j in state.all::<Judgement>() {
+        let _ = writeln!(out, "Candidate {} {} by {}: {}", j.key, word(&j.verdict), by(&j.origin), j.reason);
+    }
+    out
+}
+
+pub fn atoms(state: &State) -> String {
+    let mut out = String::from(
+        "id  name  shift  hydrogens  hybridisation  1H shifts of its protons  who decided (hydrogens/hybridisation): why\n",
+    );
+    for a in in_order(state.all::<Atom>().collect()) {
+        let shift = a.shift.map_or_else(|| "-".into(), |s| format!("{s:.2}"));
+        let _ = write!(
+            out,
+            "{}  {}  {shift}  {}  {}  {}",
+            a.id,
+            a.label,
+            hydrogens(&a.hydrogens),
+            hybrid(&a.hybrid),
+            if a.proton_shifts.is_empty() { "-".into() } else { shifts(&a.proton_shifts) }
+        );
+        if a.charge != 0 {
+            let _ = write!(out, "  charge {}", a.charge);
+        }
+        if let Some(v) = a.valence {
+            let _ = write!(out, "  valence {v}");
+        }
+        if let Some(e) = &a.equivalent {
+            let _ = write!(out, "  equivalent group {e}");
+        }
+        let _ = writeln!(
+            out,
+            "  {}/{}: {}; {}",
+            by(&a.hydrogens.origin),
+            by(&a.hybrid.origin),
+            a.hydrogens.basis.en,
+            a.hybrid.basis.en
+        );
+    }
+    for b in state.all::<Bond>() {
+        let name = |id| state.get::<Atom>(id).map_or_else(String::new, |a| a.label.clone());
+        let _ = writeln!(out, "{}  bond {}-{} by {}: {}", b.id, name(&b.a), name(&b.b), by(&b.origin), b.basis.en);
+    }
+    for r in state.all::<NeighbourRule>() {
+        let _ = writeln!(
+            out,
+            "{}  rule {:?} {} {} among {} by {}: {}",
+            r.id,
+            r.atoms.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            word(&r.count),
+            r.n,
+            serde_json::to_string(&r.of).unwrap_or_default(),
+            by(&r.origin),
+            r.basis.en
+        );
+    }
+    for f in state.all::<Fragment>() {
+        let _ = writeln!(out, "{}  fragment {:?} {} by {}: {}", f.id, f.name, word(&f.mode), by(&f.origin), f.basis.en);
+    }
+    out
+}
+
+pub fn links(state: &State, of: Option<&desk_core::model::Id>, status: Option<LinkStatus>) -> String {
+    let mut out = String::from("id  status  correlation (1H/13C)  reach in bonds  peak  peak/noise  by: why\n");
+    let mut n = 0;
+    for l in state.all::<Link>() {
+        if status.is_some_and(|s| s != l.status) || of.is_some_and(|id| !l.a.contains(id) && !l.b.contains(id)) {
+            continue;
+        }
+        n += 1;
+        let reach = l.reach.map_or_else(|| "usual".into(), |[a, b]| format!("{a}-{b}"));
+        let peak = l.peak.as_ref().and_then(|p| state.get::<Peak>(p));
+        let snr = peak.and_then(|p| p.snr).map_or_else(|| "-".into(), |s| format!("{s:.0}"));
+        let hint = peak.and_then(|p| p.hint.as_ref()).map(|h| format!(" [{}]", h.en)).unwrap_or_default();
+        let _ = writeln!(
+            out,
+            "{}  {}  {}  {reach}  {}  {snr}{hint}  {}: {}",
+            l.id,
+            word(&l.status),
+            name_of_link(state, l),
+            l.peak.as_ref().map_or("-", |p| p.as_str()),
+            by(&l.origin),
+            l.basis.en
+        );
+    }
+    let _ = write!(out, "{n} correlations. Several atoms joined by / mean: one of these.");
+    out
+}
+
+pub fn peaks(state: &State, spectrum: &Spectrum, region: Option<&[[f64; 2]]>, min_snr: f64) -> String {
+    let inside = |p: &Peak| {
+        region.is_none_or(|r| r.iter().zip(&p.at).all(|([a, b], x)| *x >= a.min(*b) && *x <= a.max(*b)))
+            && p.snr.is_none_or(|s| s >= min_snr)
+    };
+    let mut out =
+        format!("Peaks of {} ({}): id  position in ppm  height/noise  role\n", spectrum.id, word(&spectrum.kind));
+    let mut list: Vec<&Peak> = state.all::<Peak>().filter(|p| p.spectrum == spectrum.id && inside(p)).collect();
+    list.sort_by(|a, b| b.at.first().partial_cmp(&a.at.first()).unwrap_or(std::cmp::Ordering::Equal));
+    for p in &list {
+        let snr = p.snr.map_or_else(|| "-".into(), |s| format!("{s:.0}"));
+        let sign = if p.height < 0.0 { " negative" } else { "" };
+        let _ = write!(out, "{}  {}  {snr}{sign}  {}", p.id, shifts(&p.at), word(&p.role));
+        if let Some(hint) = &p.hint {
+            let _ = write!(out, "  [{}]", hint.en);
+        }
+        out.push('\n');
+    }
+    for r in state.all::<Range>().filter(|r| r.spectrum == spectrum.id) {
+        let protons = r.protons.map_or_else(|| "?".into(), |n| format!("{n:.1}"));
+        let _ = write!(out, "{}  integral {:.2} to {:.2}: {protons} H", r.id, r.from, r.to);
+        if let Some(m) = &r.multiplet {
+            let j = m.couplings.iter().map(|j| format!("{j:.1}")).collect::<Vec<_>>().join(", ");
+            let _ = write!(out, ", {} {}", m.pattern, if j.is_empty() { String::new() } else { format!("J = {j} Hz") });
+        }
+        if !r.atoms.is_empty() {
+            let _ = write!(out, ", atoms {}", r.atoms.iter().map(|a| a.as_str()).collect::<Vec<_>>().join(", "));
+        }
+        out.push('\n');
+    }
+    let _ = write!(out, "{} peaks.", list.len());
+    out
+}
+
+fn says(outcome: SearchOutcome) -> &'static str {
+    match outcome {
+        SearchOutcome::Solutions => "complete: these are all structures that satisfy the entries",
+        SearchOutcome::NoSolution => "complete: no structure satisfies the entries",
+        SearchOutcome::TimeLimit => "INCOMPLETE: stopped by the clock, there may be more",
+        SearchOutcome::SolutionLimit => "INCOMPLETE: stopped at the largest number of solutions, there are more",
+        SearchOutcome::CombinationLimit => "INCOMPLETE: not every open alternative was searched",
+        SearchOutcome::Cancelled => "INCOMPLETE: cancelled",
+        SearchOutcome::Refused => "not possible: the input was rejected",
+        SearchOutcome::NotRun => "not started",
+        SearchOutcome::Failed => "failed",
+    }
+}
+
+/// The outcome of a search with its best candidates.
+pub fn result(state: &State, outcome: SearchOutcome, list: &CandidateList, most: usize) -> String {
+    let mut out = format!("{} structures, {}.\n", list.total, says(outcome));
+    if let Some(why) = &list.unranked {
+        let _ = writeln!(out, "Not ranked: {}", why.en);
+    }
+    if let Some(usual) = list.usual_mean {
+        let outside = list.usual_outside.unwrap_or(0);
+        let _ = writeln!(
+            out,
+            "95 % of right structures of this size deviate by less than {usual:.1} ppm on average and have at most {outside} carbons outside their usual range. Staying below that confirms nothing."
+        );
+    }
+    if !list.items.is_empty() {
+        let _ = writeln!(
+            out,
+            "rank  key  mean deviation  largest (at)  outside  separated from the first by shifts  SMILES"
+        );
+    }
+    for c in list.items.iter().take(most) {
+        let at = c.largest_at.as_ref().and_then(|id| state.get::<Atom>(id)).map_or("?", |a| a.label.as_str());
+        let number = |x: Option<f64>| x.map_or_else(|| "-".into(), |x| format!("{x:.1}"));
+        let _ = writeln!(
+            out,
+            "{}  {}  {}  {} ({at})  {}/{}  {}  {}",
+            c.rank,
+            c.key,
+            number(c.mean),
+            number(c.largest),
+            c.outside,
+            c.compared,
+            if c.rank <= 1 {
+                "-"
+            } else if c.tied {
+                "NO"
+            } else {
+                "yes"
+            },
+            c.smiles
+        );
+    }
+    out
+}
+
+/// One candidate atom by atom.
+pub fn candidate(state: &State, c: &Candidate) -> String {
+    let name = |i: u32| {
+        let atom = c.atoms.get(i as usize);
+        let known = atom.and_then(|a| a.id.as_ref()).and_then(|id| state.get::<Atom>(id));
+        known.map_or_else(|| format!("#{}", i + 1), |a| a.label.clone())
+    };
+    let mut out = format!("Candidate {} {}\nBonds: ", c.key, c.smiles);
+    let bonds: Vec<String> = c
+        .bonds
+        .iter()
+        .map(|b| {
+            format!(
+                "{}{}{}",
+                name(b.a),
+                if b.aromatic { ":" } else { ["-", "-", "=", "#"][usize::from(b.order.min(3))] },
+                name(b.b)
+            )
+        })
+        .collect();
+    let _ = writeln!(out, "{}", bonds.join(" "));
+    let _ = writeln!(out, "atom  measured  predicted  difference");
+    for (i, a) in (0u32..).zip(&c.atoms) {
+        let (Some(seen), Some(expected), Some(off)) = (a.observed, a.predicted, a.deviation) else { continue };
+        let mark = if a.outside { "  OUTSIDE the usual range" } else { "" };
+        let unknown = if a.uncertain { "  no similar surroundings known" } else { "" };
+        let _ = writeln!(out, "{}  {seen:.1}  {expected:.1}  {off:+.1}{mark}{unknown}", name(i));
+    }
+    out
+}
+
+pub fn checks(list: &[Check]) -> String {
+    let mut out = String::from("What has to be said about this result:\n");
+    for c in list {
+        let refs = c.refs.iter().map(|r| r.as_str()).collect::<Vec<_>>().join(", ");
+        let _ = write!(out, "- {} ({}): {}", word(&c.weight).to_uppercase(), word(&c.kind), c.text.en);
+        if let Some(next) = &c.next {
+            let _ = write!(out, " {}", next.en);
+        }
+        if !refs.is_empty() {
+            let _ = write!(out, " [{refs}]");
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// Steps of the record, oldest first.
+pub fn steps<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> String {
+    let mut out = String::new();
+    for e in entries {
+        let who = match &e.actor {
+            Actor::Human => "user",
+            Actor::Ai { .. } => "ai",
+            Actor::App => "app",
+        };
+        // These sentences contain names of files or titles.
+        let text = match &e.command {
+            Command::DataImport { .. } => "changed which data are open",
+            Command::DataRemove { .. } => "removed data",
+            Command::ProjectSet { .. } => "changed title or remarks",
+            _ => &e.text.en,
+        };
+        let _ = write!(out, "{} {who}: {text}", e.step);
+        if let Some(why) = &e.why {
+            let _ = write!(out, " Reason: {why}");
+        }
+        if !e.changes.is_empty() {
+            let mut ids: Vec<&str> = e.changes.iter().take(12).map(|c| c.id.as_str()).collect();
+            if e.changes.len() > 12 {
+                ids.push("...");
+            }
+            let _ = write!(out, " [{}]", ids.join(", "));
+        }
+        out.push('\n');
+    }
+    out
+}
