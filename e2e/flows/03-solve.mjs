@@ -167,6 +167,7 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
     const before = new Set(places.flatMap(place => readdirSync(place).map(name => join(place, name))));
     let target = null;
     try {
+      await page.getByRole("tab", { name: /^(Report|Bericht)$/ }).click();
       await desk("front", app.child.pid);
       await page.getByRole("button", { name: /Report as PDF…|Bericht als PDF…/ }).click();
       await sleep(3500);
