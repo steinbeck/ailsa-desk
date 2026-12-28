@@ -116,6 +116,10 @@ fn benches(c: &mut Criterion) {
     group.bench_function("2048x2048 states", |b| b.iter(|| process(black_box(&states), &recipe_2d(false)).unwrap()));
     let corrected = Recipe { baseline: Baseline::Polynomial { order: 3 }, ..recipe_2d(false) };
     group.bench_function("2048x2048 states, baseline", |b| b.iter(|| process(black_box(&states), &corrected).unwrap()));
+    let mut predicted = recipe_2d(false);
+    predicted.dims[0].predict = Some(1024);
+    group
+        .bench_function("2048x2048 states, predicted", |b| b.iter(|| process(black_box(&states), &predicted).unwrap()));
     let raw = Unphased::new(&states, &recipe_2d(false)).unwrap();
     group.bench_function("2048x2048 autophase", |b| {
         b.iter(|| autophase::find(black_box(&raw), &recipe_2d(false)).unwrap())
@@ -127,6 +131,10 @@ fn benches(c: &mut Criterion) {
     let level = noise::matrix(&matrix).unwrap().overall;
     for first in [6.0, 3.0] {
         let levels = contours::levels(&level, first, 1.4, 12, true);
+        let drawn = contours::of(&matrix, &levels).unwrap();
+        let count = |c: &contours::Contours| c.levels.iter().flat_map(|l| &l.lines).map(Vec::len).sum::<usize>();
+        eprintln!("{} points in the contours from {first} sigma", count(&drawn));
+        assert!(count(&drawn) > 10_000 && drawn.left_out.is_empty());
         group.bench_function(format!("2048x2048 contours 2x12 from {first} sigma"), |b| {
             b.iter(|| contours::of(black_box(&matrix), &levels).unwrap())
         });

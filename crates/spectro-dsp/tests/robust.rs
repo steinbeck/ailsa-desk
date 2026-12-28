@@ -76,6 +76,7 @@ fn dim() -> impl Strategy<Value = DimRecipe> {
             magnitude,
             first_point: None,
             points,
+            predict: None,
             reverse,
         })
 }
@@ -151,11 +152,11 @@ proptest! {
 
     #[test]
     fn raw_2d(rows in 0..12usize, columns in 0..12usize, pool in proptest::collection::vec((value(), value()), 144), quad in any::<bool>(),
-              encoding in encoding(), d1 in dim(), d2 in dim(), baseline in correction()) {
+              encoding in encoding(), d1 in dim(), d2 in dim(), baseline in correction(), predict in proptest::option::of(0..60usize)) {
         let (re, im): (Vec<f64>, Vec<f64>) = pool.into_iter().take(rows * columns).unzip();
         let axes = vec![axis(rows, Domain::Time, encoding, None, true), axis(columns, Domain::Time, None, None, true)];
         let d = dataset(axes, re, quad.then_some(im));
-        let recipe = Recipe { dims: vec![d1, d2], baseline };
+        let recipe = Recipe { dims: vec![DimRecipe { predict, ..d1 }, d2], baseline };
         let _ = resolution::measured(&d);
         if let Ok(s) = process(&d, &recipe) {
             prop_assert!(s.is_consistent());

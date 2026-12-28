@@ -44,6 +44,11 @@ fn bell(squared: bool, ssb: f64, size: usize, magnitude: bool) -> DimRecipe {
     DimRecipe { window, size, magnitude, ..DimRecipe::default() }
 }
 
+/// The same with the signal continued by linear prediction, as the vendor did.
+fn predicted(to: usize, dim: DimRecipe) -> DimRecipe {
+    DimRecipe { predict: Some(to), ..dim }
+}
+
 /// Position in ppm and height of the maximum of `d` nearest to a position, no further away than `reach`.
 fn nearest_1d(d: &Dataset, ppm: f64, reach: f64) -> Option<(f64, f64)> {
     let axis = &d.axes[0];
@@ -128,20 +133,20 @@ fn lines_of_1d_spectra() {
 fn strongest(d: &Dataset, min_snr: f64, count: usize) -> Vec<Vec<[f64; 2]>> {
     let options = CrossOptions { min_snr, limit: count, ..CrossOptions::default() };
     let found = spectro_dsp::cross_peaks::pick(d, &options).unwrap();
-    found.peaks.into_iter().map(|p| p.lines).collect()
+    found.peaks.into_iter().map(|p| p.lines.iter().map(|l| l.at).collect()).collect()
 }
 
 #[test]
 fn cross_peaks_of_2d_spectra() {
     let cases: Vec<(&str, &str, [DimRecipe; 2], bool)> = vec![
-        // QF: COSY and HMBC; the vendor used linear prediction for these two
-        ("porella-07", "4", [bell(false, 0.0, 1024, true), bell(false, 0.0, 1024, true)], false),
-        ("porella-07", "6", [bell(false, 0.0, 1024, true), bell(false, 0.0, 2048, true)], false),
+        // QF: COSY and HMBC
+        ("porella-07", "4", [predicted(256, bell(false, 0.0, 1024, true)), bell(false, 0.0, 1024, true)], false),
+        ("porella-07", "6", [predicted(256, bell(false, 0.0, 1024, true)), bell(false, 0.0, 2048, true)], false),
         ("bruker-ibuprofen-xwinnmr", "6", [bell(false, 0.0, 512, true), bell(false, 0.0, 512, true)], false),
         ("bruker-ibuprofen-xwinnmr", "7", [bell(false, 0.0, 512, true), bell(false, 0.0, 512, true)], false),
         ("bruker-nus-isoflavone", "72", [bell(false, 0.0, 1024, true), bell(false, 0.0, 1024, true)], false),
         // echo/antiecho: HSQC, HMQC
-        ("porella-07", "5", [bell(true, 2.0, 1024, false), bell(true, 2.0, 1024, false)], true),
+        ("porella-07", "5", [predicted(256, bell(true, 2.0, 1024, false)), bell(true, 2.0, 1024, false)], true),
         ("bruker-caffeine-drx700", "4", [bell(true, 2.0, 1024, false), em(3.0, 1024)], true),
         ("bruker-caffeine-drx700", "6", [bell(true, 2.0, 1024, false), em(3.0, 1024)], true),
         // States-TPPI: NOESY, first point half a step late
@@ -160,8 +165,7 @@ fn cross_peaks_of_2d_spectra() {
         let own = process(&raw, &recipe).unwrap();
         // one measured point in each dimension
         let measured: Vec<f64> = resolution::measured(&raw).unwrap().iter().map(|r| r.ppm.unwrap()).collect();
-        // Two peaks closer than the measurement resolves cannot be compared: linear prediction, which the vendor often used in
-        // the indirect dimension, separates them where the data alone do not.
+        // Two peaks closer than the measurement resolves cannot be compared.
         let all = strongest(&vendor, 20.0, 40);
         let apart = |a: &[f64; 2], b: &[f64; 2]| {
             a == b || (a[0] - b[0]).abs() > 1.5 * measured[0] || (a[1] - b[1]).abs() > 3.0 * measured[1]
@@ -212,8 +216,9 @@ fn by_hand() -> ByHand {
 fn an_hmbc_evaluated_by_hand() {
     let Some((raw, vendor)) = load("porella-07", "6") else { return };
     let reference = by_hand();
-    let bells = [bell(false, 0.0, 1024, true), bell(false, 0.0, 2048, true)];
-    let own = process(&raw, &Recipe { dims: bells.to_vec(), ..Recipe::default() }).unwrap();
+    let plain = [bell(false, 0.0, 1024, true), bell(false, 0.0, 2048, true)];
+    let continued = [predicted(256, plain[0].clone()), plain[1].clone()];
+    let own = |dims: &[DimRecipe]| process(&raw, &Recipe { dims: dims.to_vec(), ..Recipe::default() }).unwrap();
     let measured = resolution::measured(&raw).unwrap();
     let guide = Guide {
         f1: reference.carbons.iter().map(|c| Known::line(*c)).collect(),
@@ -222,7 +227,7 @@ fn an_hmbc_evaluated_by_hand() {
     };
     let resolution = Some([measured[0].ppm.unwrap(), measured[1].ppm.unwrap()]);
     let options = CrossOptions { resolution, ..CrossOptions::default() };
-    for (name, matrix) in [("own", &own), ("vendor", &vendor)] {
+    for (name, matrix) in [("plain", &own(&plain)), ("predicted", &own(&continued)), ("vendor", &vendor)] {
         let found = guided(matrix, &guide, &options).unwrap();
         let crossing = |f1: usize, f2: usize| (guide.f1[f1].ppm, guide.f2[f2].ppm);
         let mut unused = found.proposals.len();
@@ -232,13 +237,17 @@ fn an_hmbc_evaluated_by_hand() {
                 let (a, b) = crossing(p.f1, p.f2);
                 a == *c && (b - h).abs() < 0.02
             });
-            let count = hits.count();
-            assert!(count > 0, "{name}: {c}/{h} (S/N {snr}) not proposed");
-            unused -= count;
+            let hits: Vec<_> = hits.collect();
+            assert!(!hits.is_empty(), "{name}: {c}/{h} (S/N {snr}) not proposed");
+            let doubted = |p: &&spectro_dsp::cross_peaks::Proposal| {
+                p.peak.hints.iter().any(|h| matches!(h, CrossHint::Satellite { .. }))
+            };
+            assert!(!hits.iter().all(doubted), "{name}: {c}/{h} is real, not a satellite");
+            unused -= hits.len();
         }
         for (c, at, of) in &reference.satellites {
             let flaw = found.proposals.iter().find(|p| {
-                (guide.f1[p.f1].ppm - c).abs() < 0.01 && p.peak.lines.iter().any(|l| (l[1] - at).abs() < 0.01)
+                (guide.f1[p.f1].ppm - c).abs() < 0.01 && p.peak.lines.iter().any(|l| (l.at[1] - at).abs() < 0.01)
             });
             let flaw = flaw.unwrap_or_else(|| panic!("{name}: nothing at {c}/{at}"));
             let named = flaw.peak.hints.iter().any(

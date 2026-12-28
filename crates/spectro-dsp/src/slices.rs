@@ -125,3 +125,37 @@ pub(crate) fn index_range(axis: &Axis, a: f64, b: f64) -> Result<(usize, usize)>
     let (low, high) = (p.min(q).ceil().max(0.0), p.max(q).floor().min(axis.size as f64 - 1.0));
     if low > high { Err(Error::OutOfRange) } else { Ok((low as usize, high as usize + 1)) }
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use spectro_io::{Experiment, Unit};
+
+    /// Three rows at 30, 20, 10 ppm and four columns at 4, 3, 2, 1 ppm.
+    fn matrix() -> Dataset {
+        let axis = |size, first, step| Axis::new(size, Domain::Frequency, Unit::Ppm, first, step);
+        let values = vec![1.0, 2.0, 3.0, 4.0, 5.0, -9.0, 7.0, 8.0, f64::NAN, 1.0, 0.0, -1.0];
+        Dataset::new(vec![axis(3, 30.0, -10.0), axis(4, 4.0, -1.0)], Block::real(values), Experiment::unknown())
+    }
+
+    #[test]
+    fn rows_and_columns() {
+        let r = row(&matrix(), 21.0).unwrap();
+        assert_eq!((r.block.re.as_slice(), r.axes[0].first), (&[5.0, -9.0, 7.0, 8.0][..], 4.0));
+        let c = column(&matrix(), 2.9).unwrap();
+        assert_eq!((c.block.re.as_slice(), c.axes[0].first), (&[2.0, -9.0, 1.0][..], 30.0));
+        assert_eq!(row(&matrix(), 36.0), Err(Error::OutOfRange));
+    }
+
+    #[test]
+    fn projections() {
+        let of = |onto, how, range| projection(&matrix(), onto, how, range).unwrap().block.re;
+        assert_eq!(of(1, Projection::Maximum, None), [5.0, 2.0, 7.0, 8.0]);
+        assert_eq!(of(1, Projection::Largest, None), [5.0, -9.0, 7.0, 8.0]);
+        assert_eq!(of(0, Projection::Minimum, None), [1.0, -9.0, -1.0]);
+        assert_eq!(of(0, Projection::Sum, None), [10.0, 11.0, 0.0]);
+        // only the columns at 3 and 2 ppm
+        assert_eq!(of(0, Projection::Maximum, Some((1.6, 3.2))), [3.0, 7.0, 1.0]);
+    }
+}

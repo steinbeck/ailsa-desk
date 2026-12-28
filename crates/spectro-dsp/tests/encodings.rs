@@ -170,3 +170,29 @@ fn automatic_phases_in_both_dimensions() {
     let largest = direct.block.re.iter().fold(0.0f64, |a, v| a.max(v.abs()));
     assert!(d.block.re.iter().zip(&direct.block.re).all(|(a, b)| (a - b).abs() < 1e-5 * largest));
 }
+
+/// Signals of both signs, turned by 50 - 60 x degrees, on a baseline raised by a broken first point.
+#[test]
+fn a_raised_baseline_does_not_shift_the_automatic_phase() {
+    let n = 8192;
+    let places: [f64; 8] = [0.07, 0.21, 0.34, 0.45, 0.58, 0.71, 0.83, 0.93];
+    let mut values = vec![C::default(); n];
+    for (k, x) in places.iter().enumerate() {
+        let phase = (50.0 - 60.0 * x).to_radians();
+        let height = if k % 3 == 2 { -1.0 } else { 1.0 };
+        for (t, v) in values.iter_mut().enumerate() {
+            *v += height * C::from_polar((-(t as f64) / 1500.0).exp(), phase + TAU * (0.5 - x) * t as f64);
+        }
+    }
+    // a line is about 1500 high after the transform
+    values[0] += C::new(20.0, -8.0);
+    let axis = time_axis(n, 4000.0, 400.0, 5.0, "1H");
+    let block = Block::complex(values.iter().map(|z| z.re).collect(), values.iter().map(|z| z.im).collect());
+    let raw = Dataset::new(vec![axis], block, Experiment::unknown());
+    let settings = Recipe { dims: vec![DimRecipe::default()], ..Recipe::default() };
+    let found = autophase::find(&Unphased::new(&raw, &settings).unwrap(), &settings).unwrap();
+    for x in places {
+        let off = found.dims[0].phase0 + found.dims[0].phase1 * x - (50.0 - 60.0 * x);
+        assert!(off.abs() < 1.0, "{off} at {x}: {found:?}");
+    }
+}

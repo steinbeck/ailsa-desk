@@ -2,6 +2,7 @@
 
 use crate::baseline;
 use crate::error::{Error, Result};
+use crate::predict::Predictor;
 use crate::recipe::{Baseline, DimRecipe, Recipe};
 use crate::stats::finite;
 use crate::transform::{C64, Line, LineSettings, Sampling, choose_size, rotation};
@@ -61,6 +62,8 @@ enum Scheme {
 struct Indirect {
     line: Line,
     scheme: Scheme,
+    /// Points that were measured; the rest up to `line.used` is predicted.
+    measured: usize,
 }
 
 struct Plan {
@@ -146,7 +149,6 @@ impl Plan {
             };
             let paired = matches!(scheme, Scheme::Pair | Scheme::PairAlternating | Scheme::EchoAntiecho);
             let mut available = axis.size;
-            let mut r = r.clone();
             if paired {
                 if axis.size < 2 {
                     return Err(Error::Setting("the indirect dimension needs pairs of signals".into()));
@@ -155,13 +157,25 @@ impl Plan {
                     remarks.push("The last signal of the indirect dimension has no partner and was left out.".into());
                 }
                 available = axis.size / 2;
-                r.points = r.points.map(|p| p.div_ceil(2));
             }
-            let size = choose_size(r.size, sampling.complex_points(available));
-            Some((scheme, sampling, available, r, size))
+            // settings count signals as they were recorded
+            let count = |signals: usize| if paired { signals.div_ceil(2) } else { signals };
+            let measured = r.points.map_or(available, |p| count(p).clamp(1, available));
+            let total = r.predict.map_or(measured, |p| count(p).clamp(measured, 8 * measured));
+            if total > measured {
+                let (from, to) = if paired { (2 * measured, 2 * total) } else { (measured, total) };
+                remarks.push(format!(
+                    "The indirect dimension was extended from {from} to {to} signals by linear prediction."
+                ));
+            }
+            let size = choose_size(r.size, sampling.complex_points(total));
+            Some((scheme, sampling, measured, total, size))
         } else {
             None
         };
+        if direct_recipe.predict.is_some() {
+            return Err(Error::Setting("linear prediction is meant for the indirect dimension".into()));
+        }
         let points = n2 as u64 * indirect.as_ref().map_or(1, |i| i.4 as u64);
         if points > MAX_POINTS || n2 as u64 > MAX_POINTS / 2 {
             return Err(Error::TooLarge { points, limit: MAX_POINTS });
@@ -172,7 +186,7 @@ impl Plan {
             &LineSettings {
                 recipe: direct_recipe,
                 size: n2,
-                available: direct_axis.size,
+                available: direct_recipe.points.map_or(direct_axis.size, |p| p.clamp(1, direct_axis.size)),
                 sampling,
                 width: direct_width,
                 group_delay: group_delay.unwrap_or(0.0),
@@ -181,11 +195,12 @@ impl Plan {
             &mut planner,
         );
         let mut axes = vec![frequency_axis(direct_axis, direct_width, n2)];
-        let indirect = indirect.map(|(scheme, sampling, available, r, size)| {
+        let indirect = indirect.map(|(scheme, sampling, measured, total, size)| {
             let width = width_of(&data.axes[0], !matches!(scheme, Scheme::Single));
             axes.insert(0, frequency_axis(&data.axes[0], width, size));
-            let settings = LineSettings { recipe: &r, size, available, sampling, width, group_delay: 0.0, unphased };
-            Indirect { line: Line::new(&settings, &mut planner), scheme }
+            let recipe = &recipe.dims[0];
+            let settings = LineSettings { recipe, size, available: total, sampling, width, group_delay: 0.0, unphased };
+            Indirect { line: Line::new(&settings, &mut planner), scheme, measured }
         });
         Ok(Self { direct, indirect, axes, remarks })
     }
@@ -218,15 +233,23 @@ impl Indirect {
     /// imaginary (`q`) in the direct dimension, both complex in the indirect one. For [`Scheme::Single`] `q` is zero.
     fn run<T: Send>(&self, rows: &[C64], n2: usize, out: &mut [T], finish: impl Fn(&[C64], &[C64], &mut [T]) + Sync) {
         let n1 = self.line.size;
-        let used = self.line.used;
         let per_point = if matches!(self.scheme, Scheme::Single | Scheme::SingleReal) { 1 } else { 2 };
-        let taken = used * per_point;
+        let measured = self.measured.min(self.line.used);
+        let taken = measured * per_point;
+        let zero = C64::default();
         out.par_chunks_mut(n1 * COLUMNS).enumerate().for_each_init(
             || {
-                let zero = C64::default();
-                (self.line.work(), vec![zero; taken * COLUMNS], vec![zero; n1], vec![zero; n1])
+                let gathered = vec![zero; taken * COLUMNS];
+                (
+                    self.line.work(),
+                    gathered,
+                    vec![zero; self.line.used],
+                    vec![zero; n1],
+                    vec![zero; n1],
+                    Predictor::default(),
+                )
             },
-            |(work, gathered, r, q), (block, out)| {
+            |(work, gathered, series, r, q, predictor), (block, out)| {
                 let first = block * COLUMNS;
                 let width = (n2 - first).min(COLUMNS);
                 for k in 0..taken {
@@ -235,10 +258,24 @@ impl Indirect {
                 }
                 for (j, out) in out.chunks_mut(n1).enumerate() {
                     let row = |k: usize| gathered[k * COLUMNS + j];
+                    // fills the series, continues it if wanted
+                    let mut load = |series: &mut Vec<C64>, value: &dyn Fn(usize) -> C64| {
+                        for (k, s) in series[..measured].iter_mut().enumerate() {
+                            *s = value(k);
+                        }
+                        predictor.extend(series, measured);
+                    };
                     match self.scheme {
-                        Scheme::Single => self.line.run(row, work, r),
-                        Scheme::SingleReal => self.line.run_two_real(row, work, r, q),
+                        Scheme::Single => {
+                            load(series, &row);
+                            self.line.run(|k| series[k], work, r);
+                        }
+                        Scheme::SingleReal => {
+                            load(series, &row);
+                            self.line.run_two_real(|k| series[k], work, r, q);
+                        }
                         Scheme::Pair | Scheme::PairAlternating | Scheme::EchoAntiecho => {
+                            // cosine and sine part of a point
                             let pair = |k: usize| -> (C64, C64) {
                                 let (a, b) = (row(2 * k), row(2 * k + 1));
                                 match self.scheme {
@@ -250,14 +287,16 @@ impl Indirect {
                                     _ => (a, b),
                                 }
                             };
-                            let part = |real: bool| {
-                                move |k: usize| {
-                                    let (c, s) = pair(k);
-                                    if real { C64::new(c.re, s.re) } else { C64::new(c.im, s.im) }
-                                }
-                            };
-                            self.line.run(part(true), work, r);
-                            self.line.run(part(false), work, q);
+                            load(series, &|k| {
+                                let (c, s) = pair(k);
+                                C64::new(c.re, s.re)
+                            });
+                            self.line.run(|k| series[k], work, r);
+                            load(series, &|k| {
+                                let (c, s) = pair(k);
+                                C64::new(c.im, s.im)
+                            });
+                            self.line.run(|k| series[k], work, q);
                         }
                     }
                     finish(r, q, out);

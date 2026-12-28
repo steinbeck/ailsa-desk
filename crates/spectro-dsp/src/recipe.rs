@@ -62,6 +62,10 @@ pub struct DimRecipe {
     /// Use only so many recorded points (direct) or signals (indirect) from the start. None uses all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub points: Option<usize>,
+    /// Continue the signal by linear prediction to so many recorded signals. Only for the indirect dimension; the real resolution stays
+    /// what was measured, see [`crate::resolution`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub predict: Option<usize>,
     /// Mirror the frequency axis, for data whose indirect dimension runs the other way than its encoding says.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reverse: bool,
@@ -78,6 +82,7 @@ impl Default for DimRecipe {
             magnitude: false,
             first_point: None,
             points: None,
+            predict: None,
             reverse: false,
         }
     }
@@ -128,7 +133,7 @@ impl Recipe {
     /// Usual settings for the kind of measurement. Phases stay 0; see [`crate::autophase`].
     ///
     /// Data without sign discrimination in the indirect dimension and HMBC become magnitude spectra, everything else stays
-    /// phase-sensitive.
+    /// phase-sensitive. The indirect dimension is doubled by linear prediction.
     pub fn suggest(data: &Dataset) -> Result<Self> {
         let Some(direct) = data.axes.last() else { return Err(Error::Empty) };
         if direct.domain != Domain::Time {
@@ -159,7 +164,9 @@ impl Recipe {
                 } else {
                     DimRecipe { window: Window::Sine { ssb: 0.0 }, magnitude: true, ..DimRecipe::default() }
                 };
-                Ok(Self { dims: vec![f1, f2], baseline: Baseline::None })
+                // as the spectrometers do, twice the number of signals that were measured
+                let predict = (indirect.size >= 32).then_some(2 * indirect.size);
+                Ok(Self { dims: vec![DimRecipe { predict, ..f1 }, f2], baseline: Baseline::None })
             }
             other => Err(Error::Dimensions(other.len())),
         }

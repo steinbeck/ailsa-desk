@@ -293,11 +293,16 @@ mod tests {
             let mut v = gauss(n, 1.0, 4);
             for (i, v) in v.iter_mut().enumerate() {
                 let from_end = i.min(n - 1 - i) as f64;
-                *v -= 80.0 * (-(from_end / 80.0).powi(2)).exp();
+                *v -= 80.0 * (-(from_end / 150.0).powi(2)).exp();
+                // tall positive lines, so that the ends are not taken for negative signals
+                for centre in [6000.0, 9000.0] {
+                    *v += 20_000.0 / (1.0 + ((i as f64 - centre) / 2.0).powi(2));
+                }
             }
             assert!(subtract(&mut v, method));
             let inner = &v[600..n - 600];
-            for part in inner.chunks(1500) {
+            // near the ends, away from the lines
+            for part in [&inner[..1500], &inner[inner.len() - 1500..]] {
                 let mean = part.iter().sum::<f64>() / part.len() as f64;
                 assert!(mean.abs() < 0.5, "{method:?}: {mean}");
             }

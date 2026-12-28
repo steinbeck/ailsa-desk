@@ -56,6 +56,13 @@ pub enum CrossHint {
     Bulge { beside: f64 },
 }
 
+/// One maximum of the matrix.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Maximum {
+    pub at: [f64; 2],
+    pub height: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CrossPeak {
     /// Position in axis units, slowest dimension first: `[13C, 1H]`. For several merged lines the centre weighted by height.
@@ -66,8 +73,8 @@ pub struct CrossPeak {
     pub snr: f64,
     /// Compared with the noise of the row and column it lies in, whichever is larger.
     pub local_snr: f64,
-    /// Positions of the separate maxima.
-    pub lines: Vec<[f64; 2]>,
+    /// The separate maxima, highest first.
+    pub lines: Vec<Maximum>,
     pub hints: Vec<CrossHint>,
 }
 
@@ -263,7 +270,7 @@ impl Matrix<'_> {
             let strongest = spots
                 .iter()
                 .map(|s| (self.position(s.index), (s.height - offset).abs()))
-                .filter(|(at, _)| (at[1] - line[1]).abs() <= width && (at[0] - line[0]).abs() <= reach)
+                .filter(|(at, _)| (at[1] - line.at[1]).abs() <= width && (at[0] - line.at[0]).abs() <= reach)
                 .max_by(|a, b| a.1.total_cmp(&b.1))?;
             let ratio = (peak.height - offset).abs() / strongest.1;
             if ratio > 0.2 {
@@ -290,7 +297,7 @@ impl Matrix<'_> {
             height: top.height,
             snr: self.noise.overall.ratio(top.height),
             local_snr: members.iter().map(|s| self.local_snr(s)).fold(0.0, f64::max),
-            lines: members.iter().map(|s| self.position(s.index)).collect(),
+            lines: members.iter().map(|s| Maximum { at: self.position(s.index), height: s.height }).collect(),
             hints: Vec::new(),
         }
     }
@@ -432,15 +439,20 @@ pub fn guided(data: &Dataset, guide: &Guide, options: &CrossOptions) -> Result<G
     proposals.sort_by_key(|p| (p.f1, p.f2));
 
     let width2 = widths[1] * steps[1];
+    let offset = m.noise.overall.offset;
+    let mhz = hertz_per_point(m.f2) / steps[1];
     for p in &mut proposals {
+        let highest = (p.peak.height - offset).abs();
         for s in satellites.iter().filter(|s| s.f1 == p.f1 && s.f2 != p.f2) {
-            // every line of the proposal must be explained, otherwise something real is underneath
-            let near = |x: f64| {
-                s.at.iter().any(|a| (a - x).abs() <= tolerance[1].max(width2) + guide.f2[s.f2].half_width.abs())
-            };
+            // every line of some height must be explained, otherwise something real is underneath
+            // a narrow multiplet counts as a whole; within the extent of a broad one something real may lie
+            let extent = guide.f2[s.f2].half_width.abs();
+            let extent = if extent * mhz <= 6.0 { extent } else { 0.0 };
+            let near = |x: f64| s.at.iter().any(|a| (a - x).abs() <= tolerance[1].max(width2) + extent);
             let of = guide.f2[s.f2].ppm;
             let said = p.peak.hints.iter().any(|h| matches!(h, CrossHint::Satellite { of: o, .. } if *o == of));
-            if !said && p.peak.lines.iter().all(|l| near(l[1])) {
+            let explained = p.peak.lines.iter().all(|l| near(l.at[1]) || (l.height - offset).abs() < 0.3 * highest);
+            if !said && near(p.peak.lines[0].at[1]) && explained {
                 p.peak.hints.push(CrossHint::Satellite { of, j_hz: s.j_hz });
             }
         }
@@ -540,7 +552,7 @@ fn bulges(
     let mut found = Vec::new();
     let sigma = m.noise.overall.sigma;
     for p in proposals {
-        let line = p.peak.lines[0];
+        let line = p.peak.lines[0].at;
         let (centre, column) = (m.f1.index(line[0]), m.f2.index(line[1]).round() as usize);
         if column >= m.f2.size {
             continue;
