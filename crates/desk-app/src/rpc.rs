@@ -1,7 +1,8 @@
 //! The methods the interface can call. See `docs/dev/protocol.md`.
 
 use crate::app::{App, no_project};
-use crate::search::{Live, StoredCandidates};
+use crate::candidates;
+use crate::search::{CANDIDATES, Live, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
@@ -81,7 +82,7 @@ fn give(value: impl Serialize) -> Result<Reply, Refusal> {
 
 /// Methods that change the project; they are carried out one after another in the order of their arrival.
 pub fn is_change(method: &str) -> bool {
-    matches!(method, "run" | "undo" | "redo" | "withdraw") || method.starts_with("project.")
+    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open") || method.starts_with("project.")
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
@@ -179,9 +180,55 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.live.switch(app, take::<P>(params)?.on);
             give(Value::Null)
         }
-        "live.candidates" => {
-            let (live, stored) = app.live.now().ok_or_else(no_result)?;
-            give(json!({ "live": live, "candidates": listed(&stored, 200) }))
+        "candidates" => {
+            #[derive(Deserialize)]
+            struct P {
+                /// Id of a run; without it the search that follows every change.
+                #[serde(default)]
+                run: Option<Id>,
+                #[serde(default)]
+                most: Option<usize>,
+            }
+            let p: P = take(params)?;
+            let state = app.state()?;
+            let most = p.most.unwrap_or(24).min(200);
+            let list = match p.run {
+                None => {
+                    let (live, stored) = app.live.now().ok_or_else(no_result)?;
+                    candidates::list(app, &live.problem, &stored, &state, most)?
+                }
+                Some(run) => {
+                    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), CANDIDATES)?))?;
+                    let stored: StoredCandidates =
+                        serde_json::from_slice(&bytes.ok_or_else(no_result)?).map_err(|_| no_result())?;
+                    candidates::list(app, run.as_str(), &stored, &state, most)?
+                }
+            };
+            give(&*list)
+        }
+        "example.open" => {
+            let example = app.places.example.clone().ok_or_else(|| Refusal {
+                code: "missing".into(),
+                text: text!("The example is not installed.", "Das Beispiel ist nicht installiert."),
+            })?;
+            let command = Command::DataImport { paths: vec![example.to_string_lossy().into_owned()] };
+            let receipt = app.run(&human, command, None)?;
+            give(json!({ "step": receipt.step, "text": receipt.text, "created": receipt.created }))
+        }
+        "spectrum.data" => {
+            #[derive(Deserialize)]
+            struct P {
+                spectrum: Id,
+            }
+            let (head, bytes) = app.spectrum_data(&take::<P>(params)?.spectrum)?;
+            Ok(Reply::Data(head, bytes))
+        }
+        "import.report" => {
+            #[derive(Deserialize)]
+            struct P {
+                source: Id,
+            }
+            give(app.import_report(&take::<P>(params)?.source)?)
         }
         "lsd.input" => {
             let state = app.state()?;
@@ -220,24 +267,4 @@ fn no_result() -> Refusal {
     refusal.code = "no_result".into();
     refusal.text = text!("There is no result yet.", "Es gibt noch kein Ergebnis.");
     refusal
-}
-
-/// Structures for display: the first assignment of each candidate with the ids of its atoms.
-fn listed(stored: &StoredCandidates, most: usize) -> Vec<Value> {
-    stored
-        .candidates
-        .iter()
-        .take(most)
-        .filter_map(|c| {
-            let s = crate::search::representative(c)?;
-            Some(json!({
-                "identity": c.identity,
-                "assignments": c.assignments.len(),
-                "atoms": s.nodes.iter().zip(&stored.atoms).map(|(n, id)| json!({
-                    "id": id, "element": n.element, "h": n.hydrogens, "charge": n.charge,
-                })).collect::<Vec<_>>(),
-                "bonds": s.bonds,
-            }))
-        })
-        .collect()
 }

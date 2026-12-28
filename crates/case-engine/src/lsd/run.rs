@@ -56,7 +56,7 @@ impl Lsd {
         task.found.store(solutions, Ordering::Relaxed);
         Ok(match stop {
             Some(end) => end,
-            None if solutions >= task.max_solutions => End::SolutionLimit,
+            None if solutions > task.max_solutions => End::SolutionLimit,
             None => match (broken, report.solutions) {
                 // Without a list only an explicit "no solution" counts as none; anything else is a failure.
                 (None, _) | (Some(_), Some(0)) => End::Complete,
@@ -83,7 +83,8 @@ impl Engine for Lsd {
     }
 
     fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String> {
-        Ok(write(problem, assignment, max_solutions))
+        // One more than wanted: only then can a complete list be told from one cut short.
+        Ok(write(problem, assignment, max_solutions.saturating_add(1)))
     }
 
     fn run(&self, task: &Task<'_>, take: &mut dyn FnMut(Structure)) -> End {

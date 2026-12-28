@@ -1,0 +1,583 @@
+//! Cross-peaks of a 2D spectrum, searched freely or at known positions.
+//!
+//! A free search in an HMBC gives thousands of maxima: noise, streaks of t1 noise, feet of the methyl signals. An expert looks
+//! only where a carbon line and a proton signal cross. [`guided`] does the same: it takes the positions known from the 1D spectra
+//! and HSQC, collects what lies on each crossing into one proposal, names other crossings that fit as well, and recognises one-bond
+//! satellites, which sit symmetrically at half the coupling constant on both sides of a proton and may fall onto another one.
+
+use crate::error::{Error, Result};
+use crate::noise::{self, Noise2d};
+use crate::peaks::{Sign, hertz_per_point};
+use crate::slices::matrix_axes;
+use crate::stats::{median, parabola};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use spectro_io::{Axis, Dataset};
+use std::collections::{BTreeMap, HashMap};
+
+/// Index into [`Guide::f1`] and into [`Guide::f2`].
+pub type Crossing = (usize, usize);
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CrossOptions {
+    /// Smallest height in standard deviations of the overall noise.
+    pub min_snr: f64,
+    pub sign: Sign,
+    /// Real resolution in axis units (ppm), slowest dimension first; see [`crate::resolution::measured`]. Measured from the
+    /// width of the strongest cross-peaks if not given.
+    pub resolution: Option<[f64; 2]>,
+    /// Lines of one multiplet are at most so far apart in the direct dimension.
+    pub merge_hz: f64,
+    /// Keep only so many, the highest.
+    pub limit: usize,
+}
+
+impl Default for CrossOptions {
+    fn default() -> Self {
+        Self { min_snr: 6.0, sign: Sign::Both, resolution: None, merge_hz: 20.0, limit: 5000 }
+    }
+}
+
+/// Reasons to look twice at a cross-peak.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "hint", rename_all = "snake_case")]
+pub enum CrossHint {
+    /// One of the two lines at ± half a one-bond coupling around the proton at `of`, bound to this very carbon. Not a long-range
+    /// correlation.
+    Satellite { of: f64, j_hz: f64 },
+    /// Does not stand out from the noise of its own column or row (t1 noise of a strong signal).
+    Streak,
+    /// On the diagonal of a homonuclear spectrum.
+    Diagonal,
+    /// On the foot or a side lobe of a much stronger cross-peak at `beside` in the indirect dimension, in the same column.
+    /// `ratio` is its height relative to that one.
+    Foot { beside: f64, ratio: f64 },
+    /// No maximum of its own, only a bulge on the side of a stronger cross-peak at `beside` in the indirect dimension.
+    Bulge { beside: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CrossPeak {
+    /// Position in axis units, slowest dimension first: `[13C, 1H]`. For several merged lines the centre weighted by height.
+    pub at: [f64; 2],
+    /// Height of the highest line, with sign.
+    pub height: f64,
+    /// Compared with the noise of the whole matrix.
+    pub snr: f64,
+    /// Compared with the noise of the row and column it lies in, whichever is larger.
+    pub local_snr: f64,
+    /// Positions of the separate maxima.
+    pub lines: Vec<[f64; 2]>,
+    pub hints: Vec<CrossHint>,
+}
+
+/// Outcome of a search, with what was left out.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CrossPeaks {
+    /// Highest first.
+    pub peaks: Vec<CrossPeak>,
+    /// Maxima above the threshold before merging.
+    pub maxima: usize,
+    /// Peaks left out because of the limit.
+    pub left_out: usize,
+}
+
+struct Matrix<'a> {
+    f1: &'a Axis,
+    f2: &'a Axis,
+    values: &'a [f64],
+    noise: Noise2d,
+}
+
+/// A single maximum of the matrix.
+#[derive(Debug, Clone, Copy)]
+struct Spot {
+    row: usize,
+    column: usize,
+    /// Interpolated indices.
+    index: [f64; 2],
+    height: f64,
+}
+
+impl Matrix<'_> {
+    fn get(&self, i: usize, j: usize) -> f64 {
+        self.values[i * self.f2.size + j]
+    }
+
+    /// Height above the middle of the noise, positive or negative.
+    fn above(&self, i: usize, j: usize) -> f64 {
+        self.get(i, j) - self.noise.overall.offset
+    }
+
+    fn position(&self, index: [f64; 2]) -> [f64; 2] {
+        [self.f1.value(index[0]), self.f2.value(index[1])]
+    }
+
+    fn local_snr(&self, s: &Spot) -> f64 {
+        self.noise.at(s.row, s.column).ratio(s.height)
+    }
+
+    fn spots(&self, min_snr: f64, sign: Sign) -> Vec<Spot> {
+        let (n1, n2) = (self.f1.size, self.f2.size);
+        let least = min_snr * self.noise.overall.sigma;
+        let offset = self.noise.overall.offset;
+        let row = |i: usize| &self.values[i * n2..(i + 1) * n2];
+        (1..n1.saturating_sub(1))
+            .into_par_iter()
+            .flat_map_iter(|i| {
+                let (up, here, down) = (row(i - 1), row(i), row(i + 1));
+                let mut found = Vec::new();
+                for j in 1..n2.saturating_sub(1) {
+                    let v = here[j] - offset;
+                    if v.is_nan() || v.abs() < least {
+                        continue;
+                    }
+                    let s = v.signum();
+                    if (s > 0.0 && sign == Sign::Negative) || (s < 0.0 && sign == Sign::Positive) {
+                        continue;
+                    }
+                    let v = v * s;
+                    let lower = |w: f64| s * (w - offset) < v;
+                    let not_higher = |w: f64| s * (w - offset) <= v;
+                    // of equal neighbours the last one counts
+                    let top = lower(here[j + 1])
+                        && not_higher(here[j - 1])
+                        && down[j - 1..=j + 1].iter().all(|w| lower(*w))
+                        && up[j - 1..=j + 1].iter().all(|w| not_higher(*w));
+                    if top {
+                        let (o1, h1) = parabola(up[j], here[j], down[j]);
+                        let (o2, h2) = parabola(here[j - 1], here[j], here[j + 1]);
+                        let height = h1 + h2 - here[j];
+                        found.push(Spot { row: i, column: j, index: [i as f64 + o1, j as f64 + o2], height });
+                    }
+                }
+                found
+            })
+            .collect()
+    }
+
+    /// Full widths at half height in points, median over the strongest spots.
+    fn widths(&self, spots: &[Spot]) -> [f64; 2] {
+        let mut strongest: Vec<&Spot> = spots.iter().collect();
+        strongest.sort_by(|a, b| b.height.abs().total_cmp(&a.height.abs()));
+        let (mut w1, mut w2) = (Vec::new(), Vec::new());
+        for s in strongest.iter().take(30) {
+            let half = (s.height - self.noise.overall.offset).abs() / 2.0;
+            let reach = |step: &dyn Fn(usize) -> Option<(usize, usize)>| {
+                (1..200).take_while(|k| step(*k).is_some_and(|(i, j)| self.above(i, j).abs() > half)).count()
+            };
+            let (i, j, n1, n2) = (s.row, s.column, self.f1.size, self.f2.size);
+            let up = reach(&|k| i.checked_sub(k).map(|a| (a, j)));
+            let down = reach(&|k| (i + k < n1).then_some((i + k, j)));
+            let left = reach(&|k| j.checked_sub(k).map(|a| (i, a)));
+            let right = reach(&|k| (j + k < n2).then_some((i, j + k)));
+            w1.push((up + down + 1) as f64);
+            w2.push((left + right + 1) as f64);
+        }
+        [median(&mut w1).max(1.0), median(&mut w2).max(1.0)]
+    }
+
+    fn homonuclear(&self) -> bool {
+        self.f1.nucleus.is_some() && self.f1.nucleus == self.f2.nucleus
+    }
+}
+
+fn prepare(data: &Dataset) -> Result<Matrix<'_>> {
+    let (f1, f2) = matrix_axes(data)?;
+    let noise = noise::matrix(data)?;
+    Ok(Matrix { f1, f2, values: &data.block.re, noise })
+}
+
+/// Finds all cross-peaks above a threshold and merges the lines of a multiplet. Meant for HSQC and COSY; for HMBC see [`guided`].
+pub fn pick(data: &Dataset, options: &CrossOptions) -> Result<CrossPeaks> {
+    let m = prepare(data)?;
+    if m.noise.overall.sigma <= 0.0 {
+        return Ok(CrossPeaks { peaks: vec![], maxima: 0, left_out: 0 });
+    }
+    let mut spots = m.spots(options.min_snr, options.sign);
+    let maxima = spots.len();
+    spots.sort_by(|a, b| b.height.abs().total_cmp(&a.height.abs()));
+    let widths = m.widths(&spots);
+    let near1 = options.resolution.map_or(widths[0], |r| (r[0] / m.f1.step.abs()).max(widths[0] * 0.5)).max(1.0);
+    let near2 = (options.merge_hz / hertz_per_point(m.f2)).max(widths[1]);
+    // A cell list keeps this linear: only neighbouring cells can hold a partner.
+    let cell = |s: &Spot| ((s.index[0] / near1) as i64, (s.index[1] / near2) as i64);
+    let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    let mut group_of = vec![usize::MAX; spots.len()];
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (k, s) in spots.iter().enumerate() {
+        let (a, b) = cell(s);
+        let mut joined = None;
+        for da in -1..=1 {
+            for db in -1..=1 {
+                for &o in cells.get(&(a + da, b + db)).into_iter().flatten() {
+                    let other = &spots[o];
+                    let lead = &spots[groups[group_of[o]][0]];
+                    if other.height * s.height > 0.0
+                        && (lead.index[0] - s.index[0]).abs() <= near1
+                        && (other.index[1] - s.index[1]).abs() <= near2
+                    {
+                        joined = Some(joined.map_or(group_of[o], |g: usize| g.min(group_of[o])));
+                    }
+                }
+            }
+        }
+        let g = joined.unwrap_or_else(|| {
+            groups.push(Vec::new());
+            groups.len() - 1
+        });
+        groups[g].push(k);
+        group_of[k] = g;
+        cells.entry((a, b)).or_default().push(k);
+    }
+    let left_out = groups.len().saturating_sub(options.limit);
+    groups.truncate(options.limit);
+    let peaks = groups
+        .iter()
+        .map(|g| {
+            let members: Vec<Spot> = g.iter().map(|k| spots[*k]).collect();
+            let mut peak = m.merged(&members);
+            if peak.local_snr < options.min_snr {
+                peak.hints.push(CrossHint::Streak);
+            }
+            if m.homonuclear() && m.on_diagonal(peak.at, near1, near2) {
+                peak.hints.push(CrossHint::Diagonal);
+            }
+            peak
+        })
+        .collect();
+    Ok(CrossPeaks { peaks, maxima, left_out })
+}
+
+impl Matrix<'_> {
+    fn on_diagonal(&self, at: [f64; 2], near1: f64, near2: f64) -> bool {
+        (at[0] - at[1]).abs() <= (near1 * self.f1.step.abs()).max(near2 * self.f2.step.abs())
+    }
+
+    /// Whether each line of a cross-peak lies in the column of a much stronger one, `reach` or less away in the indirect
+    /// dimension. The first side lobe of a truncated signal has a fifth of the height, further ones and feet less.
+    fn foot(&self, peak: &CrossPeak, spots: &[Spot], reach: f64, width: f64) -> Option<CrossHint> {
+        let offset = self.noise.overall.offset;
+        let mut answer = None;
+        for line in &peak.lines {
+            let strongest = spots
+                .iter()
+                .map(|s| (self.position(s.index), (s.height - offset).abs()))
+                .filter(|(at, _)| (at[1] - line[1]).abs() <= width && (at[0] - line[0]).abs() <= reach)
+                .max_by(|a, b| a.1.total_cmp(&b.1))?;
+            let ratio = (peak.height - offset).abs() / strongest.1;
+            if ratio > 0.2 {
+                return None;
+            }
+            answer = Some(CrossHint::Foot { beside: strongest.0[0], ratio });
+        }
+        answer
+    }
+
+    /// One cross-peak from its lines, the highest first.
+    fn merged(&self, members: &[Spot]) -> CrossPeak {
+        let offset = self.noise.overall.offset;
+        let (mut sum, mut weight) = ([0.0; 2], 0.0);
+        for s in members {
+            let w = (s.height - offset).abs();
+            sum[0] += w * s.index[0];
+            sum[1] += w * s.index[1];
+            weight += w;
+        }
+        let top = &members[0];
+        CrossPeak {
+            at: self.position([sum[0] / weight.max(1e-300), sum[1] / weight.max(1e-300)]),
+            height: top.height,
+            snr: self.noise.overall.ratio(top.height),
+            local_snr: members.iter().map(|s| self.local_snr(s)).fold(0.0, f64::max),
+            lines: members.iter().map(|s| self.position(s.index)).collect(),
+            hints: Vec::new(),
+        }
+    }
+}
+
+/// A position known from another spectrum.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Known {
+    pub ppm: f64,
+    /// Half the extent of the multiplet, from its middle to its outer lines; 0 for a single line.
+    pub half_width: f64,
+    /// Largest distance at which a maximum still counts as belonging here, on top of `half_width`. Chosen from the real
+    /// resolution and the line width if not given.
+    pub tolerance: Option<f64>,
+}
+
+impl Known {
+    pub fn line(ppm: f64) -> Self {
+        Self { ppm, half_width: 0.0, tolerance: None }
+    }
+
+    pub fn multiplet(ppm: f64, half_width: f64) -> Self {
+        Self { ppm, half_width, tolerance: None }
+    }
+}
+
+/// Where to look.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Guide {
+    /// Positions in the indirect dimension (13C lines).
+    pub f1: Vec<Known>,
+    /// Positions in the direct dimension (1H signals).
+    pub f2: Vec<Known>,
+    /// Pairs of indices (`f1`, `f2`) joined by one bond, from the HSQC. With them, satellites are looked for only where they
+    /// can be; without, around every proton.
+    pub one_bond: Vec<Crossing>,
+}
+
+/// A cross-peak at a crossing of known positions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Proposal {
+    /// Index into [`Guide::f1`] and [`Guide::f2`]: the nearest crossing.
+    pub f1: usize,
+    pub f2: usize,
+    pub peak: CrossPeak,
+    /// Other crossings within the tolerance, nearest first. Not decided here.
+    pub alternatives: Vec<Crossing>,
+}
+
+/// A pair of one-bond satellites. The splitting is a measurement of its own: more than 190 Hz speaks for a furan or another
+/// electron-poor sp2 CH.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SatellitePair {
+    pub f1: usize,
+    pub f2: usize,
+    pub j_hz: f64,
+    /// Positions of the two lines in the direct dimension.
+    pub at: [f64; 2],
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GuidedPeaks {
+    /// Sorted by crossing.
+    pub proposals: Vec<Proposal>,
+    pub satellites: Vec<SatellitePair>,
+    /// Maxima above the threshold that lie on no crossing: how many, and the strongest as peaks.
+    pub elsewhere: usize,
+    pub strongest_elsewhere: Vec<CrossPeak>,
+    /// Tolerances used where none was given, in axis units.
+    pub tolerance: [f64; 2],
+}
+
+/// Looks for cross-peaks only where known positions cross.
+pub fn guided(data: &Dataset, guide: &Guide, options: &CrossOptions) -> Result<GuidedPeaks> {
+    let m = prepare(data)?;
+    if guide.f1.iter().chain(&guide.f2).any(|k| !k.ppm.is_finite() || !k.half_width.is_finite()) {
+        return Err(Error::Setting("a known position is not a number".into()));
+    }
+    let empty = |tolerance| GuidedPeaks {
+        proposals: vec![],
+        satellites: vec![],
+        elsewhere: 0,
+        strongest_elsewhere: vec![],
+        tolerance,
+    };
+    if m.noise.overall.sigma <= 0.0 {
+        return Ok(empty([0.0; 2]));
+    }
+    let mut spots = m.spots(options.min_snr, options.sign);
+    spots.sort_by(|a, b| b.height.abs().total_cmp(&a.height.abs()));
+    let widths = m.widths(&spots);
+    let steps = [m.f1.step.abs(), m.f2.step.abs()];
+    // A maximum is placed much better than the lines are resolved; overlap can move it by about half of a real point. In the
+    // direct dimension neighbouring lines of a multiplet matter more, so a full line width is allowed.
+    let resolution = options.resolution.unwrap_or([widths[0] * steps[0] * 0.8, widths[1] * steps[1] * 0.8]);
+    let tolerance =
+        [(0.6 * resolution[0]).max(steps[0]), (0.5 * resolution[1]).max(0.75 * widths[1] * steps[1]).max(steps[1])];
+    let limit1 = |k: &Known| k.half_width.abs() + k.tolerance.unwrap_or(tolerance[0]);
+    let limit2 = |k: &Known| k.half_width.abs() + k.tolerance.unwrap_or(tolerance[1]);
+
+    // distance to a known position in units of what is allowed, counted from the edge of the multiplet
+    let fits = |known: &[Known], value: f64, limit: &dyn Fn(&Known) -> f64| -> Vec<(usize, f64)> {
+        let mut found: Vec<(usize, f64)> = known
+            .iter()
+            .enumerate()
+            .filter(|(_, k)| (value - k.ppm).abs() <= limit(k))
+            .map(|(i, k)| (i, (value - k.ppm).abs() / limit(k)))
+            .collect();
+        found.sort_by(|a, b| a.1.total_cmp(&b.1));
+        found
+    };
+    let mut on_crossing: BTreeMap<Crossing, (Vec<Spot>, Vec<Crossing>)> = BTreeMap::new();
+    let mut elsewhere = Vec::new();
+    for s in &spots {
+        let at = m.position(s.index);
+        let (c, h) = (fits(&guide.f1, at[0], &limit1), fits(&guide.f2, at[1], &limit2));
+        let (Some(first1), Some(first2)) = (c.first(), h.first()) else {
+            elsewhere.push(*s);
+            continue;
+        };
+        let entry = on_crossing.entry((first1.0, first2.0)).or_default();
+        entry.0.push(*s);
+        let mut others: Vec<(f64, (usize, usize))> =
+            c.iter().flat_map(|a| h.iter().map(move |b| (a.1 + b.1, (a.0, b.0)))).skip(1).collect();
+        others.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, o) in others {
+            if o != (first1.0, first2.0) && !entry.1.contains(&o) {
+                entry.1.push(o);
+            }
+        }
+    }
+
+    let satellites = find_satellites(&m, guide, &spots, &tolerance, &limit1);
+    let mut proposals: Vec<Proposal> = on_crossing
+        .into_iter()
+        .map(|((f1, f2), (members, alternatives))| Proposal { f1, f2, peak: m.merged(&members), alternatives })
+        .collect();
+    proposals.extend(bulges(&m, guide, &proposals, options, &tolerance));
+    proposals.sort_by_key(|p| (p.f1, p.f2));
+
+    let width2 = widths[1] * steps[1];
+    for p in &mut proposals {
+        for s in satellites.iter().filter(|s| s.f1 == p.f1 && s.f2 != p.f2) {
+            // every line of the proposal must be explained, otherwise something real is underneath
+            let near = |x: f64| {
+                s.at.iter().any(|a| (a - x).abs() <= tolerance[1].max(width2) + guide.f2[s.f2].half_width.abs())
+            };
+            let of = guide.f2[s.f2].ppm;
+            let said = p.peak.hints.iter().any(|h| matches!(h, CrossHint::Satellite { of: o, .. } if *o == of));
+            if !said && p.peak.lines.iter().all(|l| near(l[1])) {
+                p.peak.hints.push(CrossHint::Satellite { of, j_hz: s.j_hz });
+            }
+        }
+        if p.peak.local_snr < options.min_snr {
+            p.peak.hints.push(CrossHint::Streak);
+        }
+        if let Some(hint) = m.foot(&p.peak, &spots, 3.0 * resolution[0], width2) {
+            p.peak.hints.push(hint);
+        }
+        if m.homonuclear() && (p.peak.at[0] - p.peak.at[1]).abs() <= tolerance[0].max(tolerance[1]) {
+            p.peak.hints.push(CrossHint::Diagonal);
+        }
+    }
+    let is_satellite = |s: &Spot| {
+        let at = m.position(s.index);
+        satellites.iter().any(|p| {
+            (at[0] - guide.f1[p.f1].ppm).abs() <= limit1(&guide.f1[p.f1])
+                && p.at.iter().any(|a| (a - at[1]).abs() <= width2 + guide.f2[p.f2].half_width.abs())
+        })
+    };
+    elsewhere.retain(|s| !is_satellite(s));
+    let strongest_elsewhere = elsewhere.iter().take(options.limit.min(50)).map(|s| m.merged(&[*s])).collect();
+    Ok(GuidedPeaks { proposals, satellites, elsewhere: elsewhere.len(), strongest_elsewhere, tolerance })
+}
+
+/// One-bond couplings to expect for a carbon at a shift. The splitting grows with s character and with electronegative neighbours,
+/// and so does the shift. The ranges are wide; a cyclopropane (around 160 Hz below 30 ppm) lies outside and is not recognised.
+fn one_bond_range(carbon: f64) -> (f64, f64) {
+    match carbon {
+        c if c < 55.0 => (112.0, 140.0),
+        c if c < 100.0 => (125.0, 255.0),
+        _ => (145.0, 225.0),
+    }
+}
+
+/// Pairs of lines of similar height, symmetrical around a proton, at its own carbon.
+fn find_satellites(
+    m: &Matrix,
+    guide: &Guide,
+    spots: &[Spot],
+    tolerance: &[f64; 2],
+    limit1: &dyn Fn(&Known) -> f64,
+) -> Vec<SatellitePair> {
+    let mhz = hertz_per_point(m.f2) / m.f2.step.abs();
+    let candidates: Vec<(usize, usize)> = if guide.one_bond.is_empty() {
+        (0..guide.f1.len()).flat_map(|c| (0..guide.f2.len()).map(move |h| (c, h))).collect()
+    } else {
+        guide.one_bond.iter().copied().filter(|(c, h)| *c < guide.f1.len() && *h < guide.f2.len()).collect()
+    };
+    let offset = m.noise.overall.offset;
+    let mut found: Vec<SatellitePair> = Vec::new();
+    for (c, h) in candidates {
+        let (carbon, proton) = (&guide.f1[c], &guide.f2[h]);
+        let row: Vec<(f64, f64)> = spots
+            .iter()
+            .map(|s| (m.position(s.index), s.height - offset))
+            .filter(|(at, _)| (at[0] - carbon.ppm).abs() <= limit1(carbon))
+            .map(|(at, height)| (at[1], height))
+            .collect();
+        let (least, most) = one_bond_range(carbon.ppm);
+        let mut best: Option<(f64, SatellitePair)> = None;
+        for (a, high) in row.iter().filter(|(x, _)| *x > proton.ppm) {
+            let j_a = 2.0 * (a - proton.ppm) * mhz;
+            if !(least - 10.0..most + 10.0).contains(&j_a) {
+                continue;
+            }
+            for (b, low) in row.iter().filter(|(x, _)| *x < proton.ppm) {
+                let middle = (a + b) / 2.0;
+                let j = (a - b) * mhz;
+                let ratio = high / low;
+                let off = (middle - proton.ppm).abs() / (tolerance[1] + 0.5 * proton.half_width.abs());
+                if off <= 1.0 && (0.4..2.5).contains(&ratio) && (least..most).contains(&j) {
+                    // the strongest pair, less so if it is not quite symmetrical
+                    let score = high.abs().min(low.abs()) * (1.0 - 0.5 * off);
+                    if best.is_none_or(|b| score > b.0) {
+                        best = Some((score, SatellitePair { f1: c, f2: h, j_hz: j, at: [*a, *b] }));
+                    }
+                }
+            }
+        }
+        found.extend(best.map(|b| b.1));
+    }
+    found
+}
+
+/// Correlations without a maximum of their own because a stronger one is too close in the indirect dimension.
+///
+/// A single cross-peak is symmetrical along the indirect dimension. If the matrix is more than twice as high at a known position
+/// as at the mirrored position on the other side of the neighbour, something else is there.
+fn bulges(
+    m: &Matrix,
+    guide: &Guide,
+    proposals: &[Proposal],
+    options: &CrossOptions,
+    tolerance: &[f64; 2],
+) -> Vec<Proposal> {
+    let mut found = Vec::new();
+    let sigma = m.noise.overall.sigma;
+    for p in proposals {
+        let line = p.peak.lines[0];
+        let (centre, column) = (m.f1.index(line[0]), m.f2.index(line[1]).round() as usize);
+        if column >= m.f2.size {
+            continue;
+        }
+        for (c, known) in guide.f1.iter().enumerate() {
+            let away = m.f1.index(known.ppm) - centre;
+            let distance = away.abs() * m.f1.step.abs();
+            if c == p.f1 || distance < tolerance[0] || distance > 5.0 * tolerance[0] {
+                continue;
+            }
+            if proposals.iter().any(|q| q.f2 == p.f2 && (q.f1 == c || q.alternatives.contains(&(c, p.f2)))) {
+                continue;
+            }
+            let at = |index: f64| -> Option<f64> {
+                let i = index.round();
+                (i >= 0.0 && i < m.f1.size as f64).then(|| m.above(i as usize, column))
+            };
+            let (Some(here), Some(mirrored)) = (at(centre + away), at(centre - away)) else { continue };
+            let sign = p.peak.height.signum();
+            let (here, mirrored) = (here * sign, mirrored * sign);
+            // the neighbour must be the strongest around, or the bulge belongs to something else
+            let height = (p.peak.height - m.noise.overall.offset).abs();
+            let stronger = |q: &&Proposal| {
+                let near = (q.peak.at[0] - known.ppm).abs() <= 6.0 * tolerance[0];
+                q.f2 == p.f2 && near && (q.peak.height - m.noise.overall.offset).abs() > height
+            };
+            if here >= height || proposals.iter().any(|q| stronger(&q)) {
+                continue;
+            }
+            if here > 2.0 * options.min_snr * sigma && here > 2.0 * mirrored.max(0.0) + 3.0 * sigma {
+                let index = [(centre + away).round(), column as f64];
+                let spot = Spot { row: index[0] as usize, column, index, height: here * sign + m.noise.overall.offset };
+                let mut peak = m.merged(&[spot]);
+                peak.hints.push(CrossHint::Bulge { beside: line[0] });
+                found.push(Proposal { f1: c, f2: p.f2, peak, alternatives: vec![] });
+            }
+        }
+    }
+    found
+}

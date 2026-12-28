@@ -1,0 +1,46 @@
+.structure {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  overflow: visible;
+}
+.bonds {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.atom-names {
+  fill: var(--ink);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+.atom-area {
+  fill: transparent;
+}
+.atom-area[data-near] {
+  fill: var(--shallow);
+}
+.atom-area[data-lit] {
+  fill: var(--mark-soft);
+  stroke: var(--mark);
+  stroke-width: 1.4;
+}
+/* A carbon that does not fit: ring of coarse dots, readable without colour. */
+.atom-outside {
+  fill: var(--beach);
+  stroke: var(--sand);
+  stroke-width: 1.2;
+  stroke-dasharray: 2.4 1.8;
+}
+.atom-deviations {
+  fill: var(--sand);
+  font-size: 10px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 2.5px;
+  pointer-events: none;
+}

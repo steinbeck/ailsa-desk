@@ -4,9 +4,9 @@ use crate::engine::{Input, Line};
 use crate::problem::{Assignment, AtomSet, BondSpec, Count, FragmentSpec, LinkKind, LinkSpec, Problem};
 use std::collections::BTreeMap;
 
-/// Limits stated in the manual.
+/// Limits of LSD 3.5.3. The manual says 20 lists; the program takes 19 (`docs/dev/lsd-behaviour.md`).
 const MOST_LINKS: usize = 100;
-const MOST_LISTS: usize = 20;
+const MOST_LISTS: usize = 19;
 const MOST_IN_SET: usize = 4;
 
 struct Writer<'a> {
@@ -245,9 +245,11 @@ impl Writer<'_> {
             // LSD knows neither bond orders nor resonance in a fragment. For a required fragment that is a weaker
             // statement and fine; for a forbidden one it would forbid too much.
             let orders = fragment.bonds.iter().any(|b| b.2 != 0);
-            if orders {
+            // A single sub-atom matches every structure, whatever its element.
+            let single = fragment.bonds.is_empty();
+            if orders || single {
                 self.weakened.push(fragment.id.clone());
-                if !fragment.required {
+                if !fragment.required || single {
                     self.say(&format!("; {} is checked afterwards", clean(&fragment.id)), &fragment.id);
                     continue;
                 }

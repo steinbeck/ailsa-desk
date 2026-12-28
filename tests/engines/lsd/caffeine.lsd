@@ -1,0 +1,24 @@
+; Caffeine with a third of its HMBC correlations: thousands of isomers, enumerated to the end.
+MULT 1 C 3 3
+MULT 2 C 2 1
+MULT 3 C 2 0
+MULT 4 C 2 0
+MULT 5 C 2 0
+MULT 6 C 3 3
+MULT 7 C 2 0
+MULT 8 C 3 3
+MULT 9 N 3 0
+MULT 10 N 2 0
+MULT 11 O 2 0
+MULT 12 N 3 0
+MULT 13 O 2 0
+MULT 14 N 3 0
+HSQC 1 1
+HSQC 2 2
+HSQC 6 6
+HSQC 8 8
+BOND 5 11
+BOND 7 13
+HMBC 1 2
+HMBC 3 8
+HMBC 7 8

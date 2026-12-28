@@ -7,6 +7,9 @@ mod misc;
 mod rules;
 mod search;
 
+pub use atoms::next_label;
+pub use misc::{free_label, kind_name};
+
 use crate::command::Command;
 use crate::model::{Actor, Atom, Entity, Id, Origin, Stored};
 use crate::state::{State, Transaction};
@@ -113,8 +116,8 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::LinksRemove { links } => misc::remove::<crate::model::Link>(
             tx,
             links,
-            &text!("link", "Verknüpfung"),
-            &text!("links", "Verknüpfungen"),
+            &text!("correlation", "Korrelation"),
+            &text!("correlations", "Korrelationen"),
         ),
 
         Command::BondsAdd { a, b } => rules::bond_add(tx, cx, a, b),

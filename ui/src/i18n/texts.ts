@@ -1,0 +1,251 @@
+interface Entry {
+  en: string;
+  de: string;
+  one?: { en: string; de: string };
+}
+
+const define = <K extends string>(entries: Record<K, Entry>): Record<K, Entry> => entries;
+
+export const texts = define({
+  "start.title": { en: "Which structure fits your spectra?", de: "Welche Struktur passt zu Deinen Spektren?" },
+  "start.lead": {
+    en: "Drop the folder from the spectrometer here. Nothing leaves this computer.",
+    de: "Zieh den Ordner vom Spektrometer hierher. Nichts verlässt diesen Rechner.",
+  },
+  "start.openFolder": { en: "Open spectra…", de: "Spektren öffnen…" },
+  "start.openProject": { en: "Open project…", de: "Projekt öffnen…" },
+  "start.example": { en: "Try the example", de: "Beispiel ausprobieren" },
+  "start.exampleText": {
+    en: "A real natural product, C14H18O2. The tour leads to its structure in about ten minutes.",
+    de: "Ein echter Naturstoff, C14H18O2. Die Tour führt in etwa zehn Minuten zur Struktur.",
+  },
+  "start.empty": { en: "Start without spectra", de: "Ohne Spektren beginnen" },
+
+  "lost.title": { en: "The core of the app has ended", de: "Der Kern der App wurde beendet" },
+  "lost.text": {
+    en: "Everything up to the last step is saved. Restart the app to continue.",
+    de: "Alles bis zum letzten Schritt ist gespeichert. Starte die App neu, um weiterzuarbeiten.",
+  },
+  "damaged.text": {
+    en: "This project file is damaged. What could be read is shown; to continue working, save a copy.",
+    de: "Diese Projektdatei ist beschädigt. Zu sehen ist, was lesbar war; zum Weiterarbeiten bitte eine Kopie sichern.",
+  },
+
+  "sample.formula": { en: "Molecular formula", de: "Summenformel" },
+  "sample.formulaHint": { en: "e.g. C14H18O2", de: "z. B. C14H18O2" },
+  "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
+
+  "atoms.title": { en: "Atoms", de: "Atome" },
+  "atoms.add": { en: "Add atom", de: "Atom hinzufügen" },
+  "atoms.none": {
+    en: "Enter the molecular formula and pick the ¹³C peaks; the app then proposes an atom list.",
+    de: "Gib die Summenformel ein und wähle die ¹³C-Signale aus; dann schlägt die App eine Atomliste vor.",
+  },
+  "atoms.shift": { en: "Shift in ppm", de: "Verschiebung in ppm" },
+  "atoms.kind": { en: "Hydrogens and hybridisation", de: "Wasserstoffe und Hybridisierung" },
+  "atoms.partners": { en: "Partners", de: "Partner" },
+  "atoms.partnersText": {
+    en: "{n} HMBC partners",
+    de: "{n} HMBC-Partner",
+    one: { en: "1 HMBC partner", de: "1 HMBC-Partner" },
+  },
+  "atoms.open": { en: "open", de: "offen" },
+  "atoms.balance": { en: "Balance", de: "Bilanz" },
+  "atoms.balanceFine": {
+    en: "Atoms and hydrogens match the formula.",
+    de: "Atome und Wasserstoffe passen zur Formel.",
+  },
+  "atoms.missing": { en: "{what} missing", de: "{what} fehlen" },
+  "atoms.surplus": { en: "{what} too many", de: "{what} zu viel" },
+  "atoms.dbe": { en: "{n} double bond equivalents", de: "{n} Doppelbindungsäquivalente" },
+  "atoms.edit": { en: "Edit {label}", de: "{label} bearbeiten" },
+  "atoms.hydrogens": { en: "Hydrogens", de: "Wasserstoffe" },
+  "atoms.hybrid": { en: "Hybridisation", de: "Hybridisierung" },
+  "atoms.severalHint": {
+    en: "Choose more than one to leave the question open. Every combination that fits the formula is searched.",
+    de: "Wähle mehrere aus, um die Frage offenzulassen. Durchsucht wird jede Kombination, die zur Formel passt.",
+  },
+  "atoms.remove": { en: "Remove atom", de: "Atom entfernen" },
+  "atoms.why": { en: "Why", de: "Warum" },
+
+  "remains.title": { en: "What remains", de: "Was übrig bleibt" },
+  "remains.idle": { en: "Nothing to search yet", de: "Noch nichts zu suchen" },
+  "remains.searching": { en: "Searching…", de: "Suche läuft…" },
+  "remains.structures": {
+    en: "{n} structures",
+    de: "{n} Strukturen",
+    one: { en: "1 structure", de: "1 Struktur" },
+  },
+  "remains.assignments": {
+    en: "{n} assignments of the signals",
+    de: "{n} Zuordnungen der Signale",
+    one: { en: "1 assignment of the signals", de: "1 Zuordnung der Signale" },
+  },
+  "remains.none": { en: "No structure fits", de: "Keine Struktur passt" },
+  "remains.noneText": {
+    en: "At least one entry must be wrong, or a coupling reaches further than assumed.",
+    de: "Mindestens ein Eintrag muss falsch sein, oder eine Kopplung reicht weiter als angenommen.",
+  },
+  "remains.time": {
+    en: "More than {n} structures; stopped after {s} s",
+    de: "Mehr als {n} Strukturen; nach {s} s beendet",
+  },
+  "remains.timeNone": { en: "Nothing found yet; stopped after {s} s", de: "Noch nichts gefunden; nach {s} s beendet" },
+  "remains.limit": { en: "At least {n} structures", de: "Mindestens {n} Strukturen" },
+  "remains.limitNone": { en: "Nothing found so far", de: "Bisher nichts gefunden" },
+  "remains.incomplete": {
+    en: "The search was cut short, so this says nothing about what else fits. More entries make it complete.",
+    de: "Die Suche wurde vorzeitig beendet und sagt nichts darüber, was sonst noch passt. Mehr Einträge machen sie vollständig.",
+  },
+  "remains.combinations": {
+    en: "{n} structures so far; not every combination was searched",
+    de: "Bisher {n} Strukturen; nicht jede Kombination durchsucht",
+  },
+  "remains.refused": { en: "The entries contradict each other", de: "Die Einträge widersprechen sich" },
+  "remains.failed": { en: "The search failed", de: "Die Suche ist fehlgeschlagen" },
+  "remains.notRun": { en: "LSD is missing", de: "LSD fehlt" },
+  "remains.single": {
+    en: "One structure is no proof. Look at its deviations and at what was left out.",
+    de: "Eine einzige Struktur ist kein Beweis. Sieh Dir die Abweichungen an und das, was weggelassen wurde.",
+  },
+
+  "candidates.mean": { en: "{mean} ppm mean deviation", de: "{mean} ppm mittlere Abweichung" },
+  "candidates.largest": { en: "largest {largest} ppm at {at}", de: "größte {largest} ppm bei {at}" },
+  "candidates.outside": {
+    en: "{n} of {m} carbons outside the usual range",
+    de: "{n} von {m} Kohlenstoffen außerhalb des üblichen Bereichs",
+    one: {
+      en: "1 of {m} carbons outside the usual range",
+      de: "1 von {m} Kohlenstoffen außerhalb des üblichen Bereichs",
+    },
+  },
+  "candidates.tied": {
+    en: "Shifts do not separate it from the first",
+    de: "Verschiebungen trennen es nicht vom ersten",
+  },
+  "candidates.ordered": {
+    en: "Ordered by predicted ¹³C shifts",
+    de: "Geordnet nach vorhergesagten ¹³C-Verschiebungen",
+  },
+  "candidates.compare": { en: "Compare", de: "Vergleichen" },
+  "candidates.name": { en: "Candidate {n}: {smiles}", de: "Kandidat {n}: {smiles}" },
+  "candidates.more": { en: "{n} more", de: "{n} weitere" },
+  "candidates.chooseTwo": {
+    en: "Choose two or three candidates on the right to put them side by side.",
+    de: "Wähle rechts zwei oder drei Kandidaten aus, um sie nebeneinanderzustellen.",
+  },
+  "compare.observed": { en: "Observed", de: "Gemessen" },
+  "compare.predicted": { en: "Predicted, deviation", de: "Vorhersage, Abweichung" },
+  "compare.differs": {
+    en: "Rows in which the candidates differ most stand first.",
+    de: "Zuoberst stehen die Zeilen, in denen sich die Kandidaten am meisten unterscheiden.",
+  },
+
+  "record.title": { en: "Record", de: "Verlauf" },
+  "record.none": {
+    en: "Every step appears here and can be taken back.",
+    de: "Hier erscheint jeder Schritt und lässt sich zurücknehmen.",
+  },
+  "record.withdraw": { en: "Take back this step", de: "Diesen Schritt zurücknehmen" },
+  "record.you": { en: "You", de: "Du" },
+
+  "stage.spectra": { en: "Spectra", de: "Spektren" },
+  "stage.links": { en: "Correlations", de: "Korrelationen" },
+  "stage.compare": { en: "Compare", de: "Vergleich" },
+  "stage.report": { en: "Report", de: "Bericht" },
+  "stage.views": { en: "Views", de: "Ansichten" },
+
+  "spectra.none": {
+    en: "No spectra yet. Drop a folder, a ZIP archive or a file from the spectrometer on this window.",
+    de: "Noch keine Spektren. Zieh einen Ordner, ein ZIP-Archiv oder eine Datei vom Spektrometer auf dieses Fenster.",
+  },
+  "spectra.edited": { en: "CH and CH₃ against CH₂", de: "CH und CH₃ gegen CH₂" },
+  "spectra.level": { en: "from {n} × noise", de: "ab {n} × Rauschen" },
+  "spectra.levelName": { en: "Lowest contour", de: "Unterste Höhenlinie" },
+  "spectra.gain": { en: "Intensity", de: "Intensität" },
+  "spectra.all": { en: "Show all", de: "Alles zeigen" },
+  "tools.title": { en: "Tools", de: "Werkzeuge" },
+  "tools.zoom": { en: "Zoom", de: "Zoom" },
+  "tools.peak": { en: "Peaks", de: "Signale" },
+  "peak.snr": { en: "{n} × noise", de: "{n} × Rauschen" },
+
+  "links.none": {
+    en: "Correlations appear here once atoms and cross-peaks are there. Rows are carbons, columns are protons.",
+    de: "Hier erscheinen die Korrelationen, sobald Atome und Kreuzsignale da sind. Zeilen sind Kohlenstoffe, Spalten Protonen.",
+  },
+  "links.used": { en: "used", de: "verwendet" },
+  "links.held": { en: "held back", de: "zurückgehalten" },
+  "links.rejected": { en: "rejected", de: "verworfen" },
+  "links.further": { en: "may span up to {n} bonds", de: "darf bis zu {n} Bindungen reichen" },
+  "links.either": { en: "one of several atoms", de: "eines von mehreren Atomen" },
+  "links.use": { en: "Use", de: "Verwenden" },
+  "links.hold": { en: "Hold back", de: "Zurückhalten" },
+  "links.reject": { en: "Reject", de: "Verwerfen" },
+  "links.reachFour": { en: "Allow four bonds", de: "Vier Bindungen zulassen" },
+  "links.reachUsual": { en: "Usual reach", de: "Übliche Reichweite" },
+  "links.add": { en: "Add HMBC correlation", de: "HMBC-Korrelation hinzufügen" },
+  "links.tableLabel": {
+    en: "Correlations between carbons and protons",
+    de: "Korrelationen zwischen Kohlenstoffen und Protonen",
+  },
+
+  "guide.title": { en: "Next question", de: "Nächste Frage" },
+  "guide.aside": { en: "Not now", de: "Jetzt nicht" },
+  "guide.enter": { en: "Enter it", de: "Eingeben" },
+  "guide.look": { en: "Look at them", de: "Ansehen" },
+  "guide.spectra": { en: "Which spectra belong to the substance?", de: "Welche Spektren gehören zur Substanz?" },
+  "guide.formula": { en: "What is the molecular formula?", de: "Wie lautet die Summenformel?" },
+  "guide.formulaWhy": {
+    en: "Everything is counted against it, and only structures with this formula are searched.",
+    de: "An ihr wird alles nachgezählt, und gesucht werden nur Strukturen mit dieser Formel.",
+  },
+  "guide.pick": {
+    en: "Which lines of the {spectrum} spectrum are signals?",
+    de: "Welche Linien im {spectrum}-Spektrum sind Signale?",
+  },
+  "guide.pickDo": { en: "Pick above 8 × noise", de: "Ab 8 × Rauschen auswählen" },
+  "guide.surplus": {
+    en: "{n} signals for {m} carbons. Which do not belong to the substance?",
+    de: "{n} Signale für {m} Kohlenstoffe. Welche gehören nicht zur Substanz?",
+  },
+  "guide.surplusWhy": { en: "The weakest: {list} ppm.", de: "Die schwächsten: {list} ppm." },
+  "guide.surplusDo": { en: "{list} is impurity", de: "{list} ist Verunreinigung" },
+  "guide.atoms": {
+    en: "{n} signals for {m} carbons. What kind of carbon is each?",
+    de: "{n} Signale für {m} Kohlenstoffe. Was für ein Kohlenstoff ist jeder?",
+  },
+  "guide.atomsWhy": {
+    en: "DEPT, HSQC and the integrals tell. What they leave open stays open.",
+    de: "Das sagen DEPT, HSQC und die Integrale. Was sie offenlassen, bleibt offen.",
+  },
+  "guide.atomsDo": { en: "Propose atoms", de: "Atome vorschlagen" },
+  "guide.cosy": { en: "Which protons are neighbours?", de: "Welche Protonen sind Nachbarn?" },
+  "guide.cosyWhy": {
+    en: "Weak cross-peaks are held back, because they may span four bonds.",
+    de: "Schwache Kreuzsignale werden zurückgehalten, denn sie können über vier Bindungen gehen.",
+  },
+  "guide.hmbc": {
+    en: "Which carbons lie two or three bonds from which protons?",
+    de: "Welche Kohlenstoffe liegen zwei oder drei Bindungen von welchen Protonen?",
+  },
+  "guide.hmbcWhy": {
+    en: "Weak ones are held back, satellites are struck out. You can change each of them.",
+    de: "Schwache werden zurückgehalten, Satelliten gestrichen. Du kannst jede einzelne ändern.",
+  },
+  "guide.linksDo": { en: "Propose correlations from {spectrum}", de: "Korrelationen aus {spectrum} vorschlagen" },
+  "guide.carbonyl": { en: "Is {shift} ppm a C=O?", de: "Ist {shift} ppm ein C=O?" },
+  "guide.carbonylWhy": {
+    en: "The search does not know shifts. Said once, this often removes most of the candidates.",
+    de: "Die Suche kennt keine Verschiebungen. Einmal gesagt, fallen dadurch oft die meisten Kandidaten weg.",
+  },
+  "guide.carbonylDo": { en: "Yes, bond it to {label}", de: "Ja, mit {label} verbinden" },
+  "guide.carbonylReason": { en: "{shift} ppm is typical of C=O", de: "{shift} ppm ist typisch für C=O" },
+
+  undo: { en: "Undo", de: "Rückgängig" },
+  redo: { en: "Redo", de: "Wiederholen" },
+  undoWhat: { en: "Undo: {what}", de: "Rückgängig: {what}" },
+  redoWhat: { en: "Redo: {what}", de: "Wiederholen: {what}" },
+  close: { en: "Close", de: "Schließen" },
+  cancel: { en: "Cancel", de: "Abbrechen" },
+  apply: { en: "Apply", de: "Übernehmen" },
+});

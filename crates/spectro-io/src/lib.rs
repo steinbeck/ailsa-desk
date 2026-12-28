@@ -16,13 +16,16 @@
 //! # }
 //! ```
 
+pub mod bytes;
+pub mod classify;
 pub mod data;
 pub mod error;
 pub mod experiment;
+pub mod formats;
 pub mod scan;
 pub mod source;
 
-pub use data::{Axis, Block, Dataset, Domain, Encoding2D, Unit};
+pub use data::{Axis, Block, Dataset, Domain, Encoding2D, Sampling, Unit};
 pub use error::{Error, ErrorKind, Result};
 pub use experiment::{Experiment, ExperimentKind};
 pub use scan::{Find, FindStatus, Format, Scan, read, scan};

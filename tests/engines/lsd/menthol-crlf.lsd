@@ -1,0 +1,29 @@
+; Menthol, no COSY, a fifth of the HMBC correlations. This file has Windows line ends (CRLF).
+MULT 1 C 3 3
+MULT 2 C 3 1
+MULT 3 C 3 2
+MULT 4 C 3 2
+MULT 5 C 3 1
+MULT 6 C 3 1
+MULT 7 C 3 3
+MULT 8 C 3 3
+MULT 9 C 3 1
+MULT 10 C 3 2
+MULT 11 O 3 1
+HSQC 1 1
+HSQC 2 2
+HSQC 3 3
+HSQC 4 4
+HSQC 5 5
+HSQC 6 6
+HSQC 7 7
+HSQC 8 8
+HSQC 9 9
+HSQC 10 10
+HMBC 2 4
+HMBC 2 9
+HMBC 4 5
+HMBC 5 7
+HMBC 6 4
+HMBC 9 4
+HMBC 9 5
