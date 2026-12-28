@@ -198,6 +198,15 @@ test("the Mac gets an app menu with settings, and a window menu before help", ()
   assert.ok(!menus[2]?.submenu?.some(i => i.id === "settings"));
 });
 
+test("the Mac offers recent projects right after opening one", () => {
+  const items = (platform: NodeJS.Platform) =>
+    ((template(model, platform, () => {}) as Shown[]).find(m => m.id === "file")?.submenu ?? []).map(
+      i => i.id ?? i.role,
+    );
+  assert.deepEqual(items("darwin").slice(0, 2), ["project.open", "recentDocuments"]);
+  assert.ok(!items("win32").includes("recentDocuments"));
+});
+
 test("undo keeps its name, the clipboard follows it, and the page hears what was chosen", () => {
   const chosen: string[] = [];
   const edit = (template(model, "darwin", id => chosen.push(id)) as Shown[])[2]?.submenu ?? [];

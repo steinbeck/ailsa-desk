@@ -215,7 +215,14 @@ async function askWhere(suggested: string, extensions: string[]): Promise<string
     defaultPath: join(app.getPath("documents"), basename(suggested)),
     filters: extensions.length ? [{ name, extensions }] : [],
   });
-  return canceled || !filePath ? null : filePath;
+  if (canceled || !filePath) return null;
+  remember(filePath);
+  return filePath;
+}
+
+/** For "Open Recent" on the Mac and the list at the task bar of Windows. */
+function remember(path: string | null): void {
+  if (path?.toLowerCase().endsWith(".ailsadesk")) app.addRecentDocument(path);
 }
 
 /** Ends the core, exchanges the versions and starts the new one. If that fails, the old one goes on. */
@@ -243,7 +250,12 @@ function connect(): void {
     if (frame instanceof Uint8Array) core?.send(frame);
   });
   on("restart", () => window?.webContents.reload());
-  on("ready-to-open", () => arrivals.give(paths => window?.webContents.send("open", paths)));
+  on("ready-to-open", () =>
+    arrivals.give(paths => {
+      for (const path of paths) remember(path);
+      window?.webContents.send("open", paths);
+    }),
+  );
   on("set-menu", (model: MenuModel) => showMenu(model));
   on("appearance", (mode: unknown) => {
     if (mode === "system" || mode === "light" || mode === "dark") nativeTheme.themeSource = mode;
@@ -260,7 +272,9 @@ function connect(): void {
   });
   answer("pick-project", async () => {
     const filters = [{ name: word("projects", language), extensions: ["ailsadesk"] }];
-    return (await pick({ properties: ["openFile"], filters }))[0] ?? null;
+    const path = (await pick({ properties: ["openFile"], filters }))[0] ?? null;
+    remember(path);
+    return path;
   });
   answer("save-as", (suggested: unknown, extensions: unknown) => {
     if (typeof suggested !== "string" || !Array.isArray(extensions)) return null;
