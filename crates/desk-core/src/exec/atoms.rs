@@ -247,6 +247,24 @@ fn is_blank(tx: &Transaction<'_>, atom: &Atom, picked: &Atom) -> bool {
         && !super::is_mentioned(tx, &atom.id)
 }
 
+/// True for an atom that has been given the same line and can be the same kind of atom.
+fn has_same_line(atom: &Atom, picked: &Atom) -> bool {
+    let may_be = |a: &Atom, b: &Atom| {
+        b.hydrogens.allowed.iter().all(|h| a.hydrogens.allowed.contains(h))
+            && b.hybrid.allowed.iter().all(|h| a.hybrid.allowed.contains(h))
+    };
+    // Without a line the shifts as they were typed.
+    let together = match (&atom.peak, &picked.peak) {
+        (None, None) => picked.shift.is_some() && atom.shift == picked.shift,
+        (a, b) => a == b,
+    };
+    atom.id != picked.id
+        && atom.element == picked.element
+        && atom.equivalent.is_none()
+        && together
+        && (may_be(atom, picked) || may_be(picked, atom))
+}
+
 /// `C7'`, `C7''`: the next one nobody has.
 fn free_name(tx: &Transaction<'_>, group: &[Atom], name: &str, from: usize) -> String {
     let taken =
@@ -270,6 +288,19 @@ pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, coun
         .cloned()
         .collect();
     let want = usize::from(count);
+    // Two atoms on one line are what was meant, with the names they have.
+    let same: Vec<Atom> = tx.all::<Atom>().into_iter().filter(|a| has_same_line(a, &picked)).cloned().collect();
+    let mut joined = Vec::new();
+    for other in same.into_iter().take(want.saturating_sub(group.len())) {
+        joined.push(other.label.clone());
+        group.push(Atom {
+            id: other.id,
+            label: other.label,
+            named: other.named,
+            origin: cx.origin(),
+            ..picked.clone()
+        });
+    }
     // An atom of the formula without a signal of its own is most likely one of these; a copy would be one atom too many.
     let blank: Vec<Atom> = tx.all::<Atom>().into_iter().filter(|a| is_blank(tx, a, &picked)).cloned().collect();
     let mut taken = Vec::new();
@@ -329,6 +360,11 @@ pub fn set_equivalents(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, coun
         remove_with_dependants(tx, base, &surplus);
     }
     let mut text = text!("{} stands for {} equivalent atoms", "{} steht für {} gleichwertige Atome"; name, count);
+    if !joined.is_empty() {
+        let names = super::list(&joined);
+        text.en.push_str(&format!("; {} with the same line is meant", names.en));
+        text.de.push_str(&format!("; {} mit derselben Linie ist gemeint", names.de));
+    }
     if !taken.is_empty() {
         let names = super::list(&taken);
         text.en.push_str(&format!("; {} without a signal of its own became part of them", names.en));

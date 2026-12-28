@@ -312,6 +312,11 @@ const main = define({
     de: "Wasserstoff an O oder N zeigen die Kohlenstoffspektren nicht. Oder trägt ein Kohlenstoff mehr als eingetragen?",
   },
   "guide.heteroDo": { en: "{list} may carry H", de: "{list}: H möglich" },
+  "guide.charge": { en: "Which atom carries the charge {charge}?", de: "Welches Atom trägt die Ladung {charge}?" },
+  "guide.chargeWhy": {
+    en: "In cations it is mostly a nitrogen with four bonds, in anions an oxygen with one.",
+    de: "In Kationen ist es meist ein Stickstoff mit vier Bindungen, in Anionen ein Sauerstoff mit einer.",
+  },
   "guide.bonds": {
     en: "{list}: taken with {n} bonds, {what}. Is that so?",
     de: "{list}: mit {n} Bindungen angenommen, {what}. Stimmt das?",

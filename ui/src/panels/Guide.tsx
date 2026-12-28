@@ -6,7 +6,8 @@ import { type ReactNode, useMemo } from "react";
 import { create } from "zustand";
 import { toggleSide } from "../around/layout";
 import { openSpectra } from "../core/actions";
-import { leftOut, openBonds, others, settleBonds, unsaidBonds, usualBonds } from "../core/bonds";
+import { unsaidBonds, usualBonds } from "../core/bonds";
+import { leftOut, openBonds, others, settleBonds } from "../core/bondWords";
 import { run } from "../core/client";
 import { balance, mayCarry, ON_HETERO, parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
@@ -64,6 +65,11 @@ function carbonyls(c: Case): { atom: Atom; oxygen: Atom }[] {
       !bonded.has(a.id),
   );
   return list.flatMap((atom, i) => (oxygens[i] ? [{ atom, oxygen: oxygens[i] }] : []));
+}
+
+function toAtoms(): void {
+  toggleSide("left", true);
+  window.setTimeout(() => document.querySelector<HTMLElement>(".atom-main")?.focus(), 60);
 }
 
 function* questions(c: Case): Generator<Question> {
@@ -214,13 +220,33 @@ function* questions(c: Case): Generator<Question> {
         {
           label: tr("guide.toAtoms"),
           primary: !opens,
-          act: () => {
-            toggleSide("left", true);
-            window.setTimeout(() => document.querySelector<HTMLElement>(".atom-main")?.focus(), 60);
-          },
+          act: toAtoms,
         },
       ],
     };
+  }
+  // An ion without a charged atom is no molecule with this formula.
+  const open = (c.sample?.charge ?? 0) - c.atoms.reduce((n, a) => n + a.charge, 0);
+  if (open !== 0 && c.atoms.length > 0) {
+    const usual = open > 0 ? ["N", "P", "S", "O"] : ["O", "S", "N"];
+    const element = usual.find(e => c.atoms.some(a => a.element === e));
+    const by = Math.sign(open);
+    yield {
+      key: `charge ${open}`,
+      text: tr("guide.charge", { charge: `${open > 0 ? "+" : "−"}${Math.abs(open)}` }),
+      why: tr("guide.chargeWhy"),
+      actions: [
+        ...c.atoms
+          .filter(a => a.element === element && a.charge === 0)
+          .slice(0, 3)
+          .map(a => ({
+            label: a.label,
+            act: () => attempt(run("atoms.set", { atom: a.id, charge: by })),
+          })),
+        { label: tr("guide.toAtoms"), act: toAtoms },
+      ],
+    };
+    return;
   }
   // Sulfur with two bonds excludes every sulfone for good. Nobody would notice, so it is asked before anything is searched.
   for (const { element, atoms } of c.atoms.length > 0 ? unsaidBonds(c.atoms, formula) : []) {

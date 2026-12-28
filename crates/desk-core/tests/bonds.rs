@@ -154,3 +154,41 @@ fn an_equivalent_atom_is_first_looked_for_among_those_without_a_signal() {
     run(&mut desk, "atoms.set_equivalents", json!({ "atom": known, "count": 1 })).unwrap();
     assert!(desk.state().get::<Atom>(&known).is_some() && desk.state().get::<Atom>(&ch).is_none());
 }
+
+/// Two atoms that were given the same line one after the other: said to be equivalent, they are the two, and no third is made.
+#[test]
+fn atoms_with_the_same_line_become_equivalent_as_they_are() {
+    let mut desk = desk();
+    let one = add(&mut desk, "C", Some(129.4), &[1]);
+    let bare = add(&mut desk, "C", Some(129.4), &[0]);
+    let two = add(&mut desk, "C", Some(129.4), &[1]);
+    let link = json!({ "kind": "hmbc", "a": [bare], "b": [two], "status": "used", "reach": null });
+    let link = run(&mut desk, "links.add", link).unwrap().created.remove(0);
+    let done = run(&mut desk, "atoms.set_equivalents", json!({ "atom": one, "count": 2 })).unwrap();
+    assert!(done.created.is_empty(), "{:?}", done.text);
+    let (one_now, two_now) = (atom(&desk, &one), atom(&desk, &two));
+    assert_eq!((one_now.label.as_str(), two_now.label.as_str()), ("C1", "C3"));
+    assert_eq!((&one_now.equivalent, &two_now.equivalent), (&Some("C1".into()), &Some("C1".into())));
+    // One without hydrogen is not equivalent to a CH, whatever its line.
+    assert_eq!(atom(&desk, &bare).equivalent, None);
+    assert_eq!(desk.state().get::<Link>(&link).unwrap().b, [one, two]);
+}
+
+#[test]
+fn the_line_counts_and_not_the_last_digit_of_the_shift() {
+    let mut desk = desk();
+    let (one, two) = (add(&mut desk, "C", Some(142.8), &[1]), add(&mut desk, "C", Some(142.796), &[1]));
+    let line = Id::from("p1");
+    let work = |tx: &mut desk_core::state::Transaction<'_>| {
+        for id in [&one, &two] {
+            let mut a = tx.get::<Atom>(id).cloned().unwrap();
+            a.peak = Some(line.clone());
+            tx.put(a);
+        }
+        Ok(desk_core::exec::Done::new(desk_core::text::Text::default()))
+    };
+    desk.record(&Actor::Human, Command::AtomsPropose {}, None, work).unwrap();
+    let done = run(&mut desk, "atoms.set_equivalents", json!({ "atom": one, "count": 2 })).unwrap();
+    assert!(done.created.is_empty(), "{:?}", done.text);
+    assert_eq!(atom(&desk, &two).equivalent, Some("C1".into()));
+}

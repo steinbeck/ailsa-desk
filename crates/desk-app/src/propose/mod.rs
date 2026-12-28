@@ -365,6 +365,9 @@ fn put_one_bond(tx: &mut Transaction<'_>, hsqc: &Spectrum, atoms: &[Id], cross: 
 
 /// Atoms other than carbon, as the formula counts them. `left`: hydrogens not on carbon, if all of those are known.
 fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, created: &mut Vec<Id>) {
+    let charge = tx.base().sample().charge;
+    // Charges that add up stay where they are: somebody may have moved them.
+    let settled = tx.all::<Atom>().iter().map(|a| i32::from(a.charge)).sum::<i32>() == i32::from(charge);
     let have: BTreeMap<String, u32> = tx.all::<Atom>().into_iter().fold(BTreeMap::new(), |mut map, a| {
         *map.entry(a.element.clone()).or_default() += 1;
         map
@@ -404,7 +407,10 @@ fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, cr
                 atom.valence.clone_from(&valence);
                 atom.hybrid.allowed.clone_from(&hybrid);
             }
-            atom.charge = 0;
+            let had = std::mem::take(&mut atom.charge);
+            for _ in 0..if settled { had.unsigned_abs() } else { 0 } {
+                hetero::add_charge(&mut atom, had.signum());
+            }
             tx.put(atom);
         }
         for _ in have.get(element).copied().unwrap_or(0)..n {
@@ -436,7 +442,6 @@ fn put_others(tx: &mut Transaction<'_>, formula: &Formula, left: Option<u32>, cr
             created.push(id);
         }
     }
-    let charge = tx.base().sample().charge;
     hetero::put_charge(tx, charge);
 }
 

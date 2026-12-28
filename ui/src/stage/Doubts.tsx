@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Reviews } from "../ai/Reviews";
 import { act } from "../core/actionList";
-import { openBonds, others, settleBonds } from "../core/bonds";
+import { openBonds, others, settleBonds } from "../core/bondWords";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
 import { parseFormula } from "../core/formula";

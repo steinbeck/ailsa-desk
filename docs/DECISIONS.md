@@ -72,6 +72,21 @@ without a message. *Evidence:* found by comparing LSD with a program that tries 
 690,000 complete runs had missed something, and none of 350,000 afterwards. *Rejected:* giving the atom the symbol of another element (few to choose from, and
 fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
 
+**D-46 The number of bonds of S, N and P is an entry that can stay open.** Nobody has to know in advance that a sulfur is that of a
+sulfone: with 2, 4 or 6 bonds allowed the search goes through the readings for which the formula has the oxygens and nitrogens, as it
+does with hydrogens and hybridisation. A number other than the usual one stands for a group (S(IV) with one double bond to O or N,
+S(VI) with two, N(V) and P(V) with one), and structures without that group are removed. Nitro groups and N-oxides are written with five
+bonds and without charges for the search and drawn with them. *Why:* the app took N with three bonds, S with two, and did not say so. A
+nitro compound entered with perfect data gave two wrong structures and no objection. *Evidence:* for 25 compounds with N and O, opening
+the question took 1.2 to 1.8 times the combinations and hardly more time. *Rejected:* to open it always (caffeine: 7 combinations become
+19, with 24 as the limit); a list of functional groups to tick (it is the same question in more words, and the list is never complete);
+charges for nitro groups in the engine (two atoms would have to change together).
+
+**D-47 What nobody has said is called an assumption.** A proposal leaves the number open for up to two atoms of an element. Beyond that, and
+for atoms entered by hand, the usual number is used, and the next question, the doubts, the list of assumptions and the conclusion say
+so until a person answers "I know that" or lets the others be searched. Charges are never guessed in silence: the charge of an ion
+stands behind its formula, and without an atom that carries it nothing is searched.
+
 ## Interface
 
 **D-07 A fixed frame with a changing middle.** Atoms on the left, what remains on the right, spectra, cross table,

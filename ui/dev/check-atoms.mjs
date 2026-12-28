@@ -23,6 +23,8 @@ const words = {
     known: "Yes, I know that",
     assumed: "no nitro group, no N-oxide",
     odd: "is odd",
+    equivalent: "Yes, they are equivalent",
+    uncharged: "charge",
   },
   "de-DE": {
     empty: "Ohne Spektren beginnen",
@@ -39,6 +41,8 @@ const words = {
     known: "Ja, das weiß ich",
     assumed: "keine Nitrogruppe, kein N-Oxid",
     odd: "ist ungerade",
+    equivalent: "Ja, sie sind gleichwertig",
+    uncharged: "Ladung",
   },
 };
 
@@ -168,6 +172,11 @@ for (const [locale, scheme] of [
     await add("C", [h], ["sp3"], s);
   await add("N", [0], ["sp3"]);
   await add("O", [0, 1], ["sp3"]);
+  await page.waitForTimeout(400);
+  const waits = await page.locator("aside").last().innerText();
+  say("without a charged atom the search says what is missing", waits.includes(w.uncharged), waits.split("\n")[2]);
+  await shot("charge-missing");
+  // The guide asks for it; here it is entered in the form and, further below, answered with the button.
   await edit("N1");
   await press(w.charge, "text='+1'");
   say("a charged nitrogen is not asked about its bonds", (await answers(w.bonds).count()) === 0);
@@ -176,6 +185,9 @@ for (const [locale, scheme] of [
   const ion = await left();
   say("the cation is found", ion.includes("C[N+](C)(C)CCO"), ion.join(" "));
   await shot("choline");
+  await run("atoms.set", { atom: (await named("N1")).id, charge: 0 });
+  await page.locator(".guide").getByRole("button", { name: "N1", exact: true }).click();
+  say("the guide asks which atom has the charge", (await left()).length === ion.length);
 
   // Double bonds against the formula.
   await fresh();
@@ -233,5 +245,31 @@ for (const [locale, scheme] of [
     "a new name decides nothing",
     JSON.stringify([was.hydrogens, was.hybrid]) === JSON.stringify([now.hydrogens, now.hybrid]),
   );
+
+  // A second atom on a line that has one already. The first keeps it.
+  const second = (await add("C", [1], ["sp2"]))[0];
+  await page.locator(".chip", { hasText: /^13C$/ }).click();
+  await page.locator(".plot-area").first().focus();
+  await page.keyboard.press("a");
+  await page.locator(".peak-label", { hasText: "142.8" }).click();
+  await page.locator(".assign").waitFor();
+  const own = (await atoms()).find(a => a.id === second).label;
+  const choice = page.locator(".assign-list li", { has: page.getByText(own, { exact: true }) });
+  await shot("assign");
+  await choice.locator(".assign-also").click();
+  await page.waitForTimeout(200);
+  const on = async () => (await atoms()).filter(a => a.shift !== null && Math.abs(a.shift - 142.8) < 0.05);
+  const both = await on();
+  say("a second atom gets the line and the first keeps it", both.length === 2 && both[0].peak === both[1].peak);
+  await shot("assign-both");
+  await page.locator(".assign").getByRole("button", { name: w.equivalent }).click();
+  await page.waitForTimeout(200);
+  const equal = await on();
+  say(
+    "and both can be called equivalent",
+    equal.length === 2 && equal.every(a => a.equivalent) && equal.some(a => a.label === own),
+    equal.map(a => a.label).join(),
+  );
+  await page.keyboard.press("Escape");
 }
 await finish(browser);

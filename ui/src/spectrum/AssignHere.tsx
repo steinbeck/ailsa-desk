@@ -108,17 +108,37 @@ function OneSignal({ ask, nucleus }: { ask: Ask; nucleus: string | null }) {
   // one more is said with a button of its own.
   const several = signal.type === "range";
   const together = atoms.filter(a => now.includes(a.id));
-  const lonely = together.length > 1 && together.every(a => a.equivalent === null);
+  // A carbon without hydrogen and a CH can share a line by chance only.
+  const meet = (a: readonly unknown[], b: readonly unknown[]) => a.some(x => b.includes(x));
+  const alike = together.every(
+    a =>
+      a.equivalent === null &&
+      meet(a.hydrogens.allowed, together[0]?.hydrogens.allowed ?? []) &&
+      meet(a.hybrid.allowed, together[0]?.hybrid.allowed ?? []),
+  );
+  // The nearest, and those that have no signal yet: they are what a line without an atom is most likely to be.
+  const near = list.filter(x => x.by !== null).slice(0, 6);
+  const offered = [...near, ...list.filter(x => x.by === null).slice(0, 8 - near.length + 2)];
   return (
     <>
       {several ? <p className="small soft">{t("assign.several")}</p> : null}
-      {lonely && !several ? (
-        <p className="small soft assign-text">
-          {t("assign.sameLine", { list: together.map(a => a.label).join(", ") })}
+      {together.length > 1 && alike && !several ? (
+        <p className="small assign-text">
+          <span className="soft">{t("assign.sameLine", { list: together.map(a => a.label).join(", ") })}</span>{" "}
+          <Button
+            look="quiet"
+            small
+            onPress={() => {
+              const args = { atom: together[0]?.id ?? "", count: together.length };
+              void attempt(run("atoms.set_equivalents", args));
+            }}
+          >
+            {t("assign.equivalent")}
+          </Button>
         </p>
       ) : null}
       <ul className="assign-list">
-        {list.slice(0, 8).map(({ atom, by }) => (
+        {offered.map(({ atom, by }) => (
           <AtomChoice
             key={atom.id}
             atom={atom}

@@ -71,8 +71,8 @@ npm --prefix ui run dev                               # http://127.0.0.1:5199
 node ui/dev/solve.mjs /tmp                            # solves the example with clicks, one picture per step
 ```
 
-`check-processing.mjs`, `check-signals.mjs`, `check-views.mjs`, `check-other-spectra.mjs` and `check-import.mjs` in `ui/dev/`
-operate everything that is done with spectra, with mouse and keyboard, and say what they expected. `AILSA_DESK_PAGE` names
+`check-atoms.mjs`, `check-processing.mjs`, `check-signals.mjs`, `check-views.mjs`, `check-other-spectra.mjs` and `check-import.mjs` in `ui/dev/`
+operate everything that is done with atoms and spectra, with mouse and keyboard, and say what they expected. `AILSA_DESK_PAGE` names
 another address than the usual one. Restart Vite before them: after an edit the page may hold a module twice.
 
 `AILSA_DESK_LSD`, `AILSA_DESK_CHEM_RUNTIME` and `AILSA_DESK_EXAMPLE` say where engine, chemistry runtime and example are. Look at

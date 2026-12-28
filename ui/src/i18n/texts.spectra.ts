@@ -292,9 +292,10 @@ export const spectraTexts = define({
   "assign.also": { en: "also", de: "auch" },
   "assign.alsoLong": { en: "This line belongs to {label} as well", de: "Diese Linie gehört auch zu {label}" },
   "assign.sameLine": {
-    en: "{list} have this line in common. If they are equivalent by symmetry, enter that in the form of the atom.",
-    de: "{list} haben diese Linie gemeinsam. Sind sie durch Symmetrie gleichwertig, trag das im Formular des Atoms ein.",
+    en: "{list} have this line in common. By symmetry?",
+    de: "{list} haben diese Linie gemeinsam. Durch Symmetrie?",
   },
+  "assign.equivalent": { en: "Yes, they are equivalent", de: "Ja, sie sind gleichwertig" },
   "assign.cross": {
     en: "More than one atom on a side means: one of these.",
     de: "Mehrere Atome auf einer Seite bedeuten: eines von ihnen.",

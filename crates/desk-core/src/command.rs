@@ -147,8 +147,8 @@ commands! {
         #[serde(default, deserialize_with = "one_or_more")] valence: Option<Vec<u8>>, proton_shifts: Option<Vec<f64>>
     } [decision],
     /// Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring).
-    /// Atoms of the same element about which nothing is known yet are taken for it first, then copies are created. With a
-    /// smaller number the surplus is removed. All of them share the links.
+    /// Atoms with the same line are taken for it first, then atoms of the same element about which nothing is known yet, then
+    /// copies are created. With a smaller number the surplus is removed. All of them share the links.
     "atoms.set_equivalents" AtomsSetEquivalents { atom: Id, count: u8 } [decision],
     /// Gives an atom another name, such as its position number in the literature (`C-4a`). Changes nothing else.
     "atoms.name" AtomsName { atom: Id, label: String } [step],

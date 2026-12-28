@@ -12,6 +12,12 @@ readable.
   objections stand beside the conclusion and in the report.
 - The AI bar shows how much of your subscription is used, as Claude Code reports it.
 - The limit of an AI run can be changed while it works, and raised to go on when it is reached.
+- Sulfoxides, sulfones, nitro groups, N-oxides and phosphates: the number of bonds of S, N and P can be entered for an atom, or left
+  open so that the search tries each.
+- Salts: write the charge behind the formula of the ion (C5H14NO+) and say which atom carries it.
+- The form of an atom has the number of equivalent atoms, and shows why its hydrogens and its hybridisation were proposed.
+- A line can be given to a second atom without taking it from the first.
+- Below the list of atoms you read whether the hybridisations agree with the double bond equivalents of the formula.
 
 ### Changed
 
@@ -22,6 +28,10 @@ readable.
 
 ### Fixed
 
+- Nitrogen was taken with three bonds and sulfur with two without a word, so a nitro compound or a sulfone was missing among the
+  structures. If the formula allows another number and nobody has said anything, the app now asks, and says so beside the result.
+- Renaming an atom turned its proposed hydrogens and hybridisation into decisions of yours.
+- Proposing atoms again moved a charge you had entered.
 - Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.

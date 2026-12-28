@@ -306,7 +306,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### atoms.set_equivalents
 
-Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Atoms of the same element about which nothing is known yet are taken for it first, then copies are created. With a smaller number the surplus is removed. All of them share the links.
+Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Atoms with the same line are taken for it first, then atoms of the same element about which nothing is known yet, then copies are created. With a smaller number the surplus is removed. All of them share the links.
 
 Undo: yes. AI: yes. Reason: yes.
 

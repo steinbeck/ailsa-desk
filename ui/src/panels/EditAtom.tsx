@@ -1,7 +1,8 @@
 /** The form of an atom. It changes what was changed in it and nothing else: a new name is no decision about hydrogens. */
 import { useState } from "react";
 import { Input, Label, TextField, ToggleButton, ToggleButtonGroup } from "react-aria-components";
-import { bondNumbers, bondsInWords, leftOut, otherBonds, usualBonds } from "../core/bonds";
+import { bondNumbers, otherBonds, usualBonds } from "../core/bonds";
+import { bondsInWords, leftOut } from "../core/bondWords";
 import { run } from "../core/client";
 import { hydrogensName, parseFormula } from "../core/formula";
 import { attempt, complain } from "../core/notice";
