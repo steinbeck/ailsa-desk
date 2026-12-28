@@ -58,7 +58,7 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
   });
 
   if (mac)
-    await step("the system adds no entry to our menu that is there already", async () => {
+    await step("the menu names everything once, together with what the system adds", async () => {
       const names = (await desk("entries", child.pid, "View"))
         .split("\n")
         .map(name => name.trim())
