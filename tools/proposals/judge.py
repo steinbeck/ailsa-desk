@@ -15,7 +15,8 @@ Per case:
   long         used correlations that span more bonds than they may (HMBC more than three, COSY more than neighbours)
   short        held correlations that would have been allowed
   foreign      proposed carbons that fit no carbon of the structure
-  fits         the right structure satisfies everything that was imposed
+  fits         the right structure satisfies everything that was imposed; by an assignment made here, which can be too kind or too
+               strict, or with --exact by the check of the core (exact.py)
   found        the right structure is among the candidates (of at most 200 that are listed)
 """
 
@@ -250,6 +251,7 @@ def main():
     p.add_argument("--markdown", type=Path)
     p.add_argument("--details", action="store_true")
     p.add_argument("--only", nargs="*")
+    p.add_argument("--exact", type=Path, help="verdicts of exact.py, used for the column `fits`")
     p.add_argument("--table", type=Path, help="write every correlation with its real length, for looking at rules")
     p.add_argument("--half", choices=("development", "test"))
     a = p.parse_args()
@@ -259,6 +261,10 @@ def main():
         half = "development" if case[0] == "D" or int(case[1:]) % 2 else "test"
         if case in keys and (not a.only or case in a.only) and a.half in (None, half):
             rows.append(judge(json.load(open(f)), keys[case]))
+    if a.exact:
+        verdicts = json.loads(a.exact.read_text())
+        for r in rows:
+            r["fits"] = verdicts.get(r["case"], {}).get("verdict") == "fits"
     head = "| case | C | H right / open / wrong | hybrid wrong | foreign, missing | HMBC used, too long | held, short | COSY used, too long | held, short | outcome | structures | fits | found |"
     lines = [head, "|---" * head.count(" | ") + "|---|"]
     for r in rows:
