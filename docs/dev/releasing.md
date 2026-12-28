@@ -15,7 +15,7 @@ machines, collects everything in a draft and publishes the draft in one moment.
 | `…-mac-arm64.zip` | the Mac app when it renews itself |
 | `update.json`, `update.json.sig` | what the app asks for, and its signature |
 | `lsd-3.5.3-corresponding-source.tar.gz` | source of LSD with build instructions, as the GPL asks |
-| `….cdx.json` | bills of materials (CycloneDX) of core, page, shell and chemistry |
+| `….cdx.json` | bills of materials (CycloneDX): core, page, and the programs shipped with them (engines, chemistry runtime, Electron) |
 | `SHA256SUMS` | checksums; `gh attestation verify <file> -R steinbeck/ailsa-desk` proves where a file was built |
 
 Versions `0.x` are ordinary releases on GitHub, not "pre-releases": the app asks for the latest release, and GitHub leaves

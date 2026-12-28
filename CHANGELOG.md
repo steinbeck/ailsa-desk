@@ -6,6 +6,10 @@ readable.
 
 ## [Unreleased]
 
+### Fixed
+
+- Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+
 ## [0.1.0] - not yet released
 
 The first preview. It is a prototype: please check its results, and expect errors.

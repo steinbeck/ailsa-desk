@@ -5,6 +5,7 @@ pub mod app;
 pub mod candidates;
 pub mod checks;
 pub mod chem;
+pub mod compare;
 pub mod conclude;
 pub mod conditions;
 pub mod conditions_rpc;

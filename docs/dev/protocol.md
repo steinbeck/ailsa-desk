@@ -101,6 +101,8 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `rounds` | | `Round[]`, oldest first: each search with what changed since the one before, how many structures dropped out or are new, and whether its entries are those of now |
 | `stability` | | `Stability`: the result with none, one and two long-range couplings, and whether the first candidate stays first |
 | `stability.start` | | makes the searches that are missing for it, as a job of the kind `stability` |
+| `compare` | `shown`: two or more `Candidate`s as drawn | `Compared`: correlations with a different number of bonds in them, those that separate them first, and the bonds not all of them have |
+| `shared` | | `Shared` or null: what all candidates of the present entries have in common, and the correlations that would divide them |
 | `idea` | `text`: SMILES or InChI, or `mol`: atoms and bonds | `Idea`: whether this structure satisfies the entries, its place among the candidates, what excludes it, its deviation from the shifts |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |

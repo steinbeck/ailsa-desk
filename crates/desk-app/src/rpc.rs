@@ -311,6 +311,15 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         }
         "blame" => give(insight::blame(app, &*app.state()?)?),
         "rounds" => give(crate::rounds::list(app)?),
+        "compare" => {
+            #[derive(Deserialize)]
+            struct P {
+                shown: Vec<crate::compare::Shown>,
+            }
+            let p: P = take(params)?;
+            give(crate::compare::side_by_side(app, &*app.state()?, &p.shown)?)
+        }
+        "shared" => give(crate::compare::shared(app, &*app.state()?)?),
         "stability" => give(crate::stability::look(app, &*app.state()?)?),
         "stability.start" => {
             crate::stability::start(app, &human)?;

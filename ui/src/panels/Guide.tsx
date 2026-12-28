@@ -184,6 +184,11 @@ function* questions(c: Case): Generator<Question> {
         .filter(x => Math.sign(x.n) === sign)
         .map(x => x.what)
         .join(", ");
+    // Hydrogens on oxygen and nitrogen show in no carbon spectrum, so they are the first to be missed. Leaving open whether
+    // these atoms carry any excludes nothing.
+    const closed = c.atoms.filter(a => a.element in ON_HETERO && Math.max(...a.hydrogens.allowed) === 0);
+    const room = closed.reduce((n, a) => n + Math.max(...(ON_HETERO[a.element] ?? [0])), 0);
+    const opens = least > 0 && least <= room && off.elements.every(([, n]) => n === 0);
     yield {
       key: `balance ${wrong.map(x => x.n).join()}`,
       text: [
@@ -192,11 +197,26 @@ function* questions(c: Case): Generator<Question> {
       ]
         .filter(Boolean)
         .join(" "),
-      why: tr("guide.balanceWhy"),
+      why: tr(opens ? "guide.heteroWhy" : "guide.balanceWhy"),
       actions: [
+        ...(opens
+          ? [
+              {
+                label: tr("guide.heteroDo", { list: closed.map(a => a.label).join(", ") }),
+                primary: true,
+                act: () =>
+                  attempt(
+                    (async () => {
+                      for (const a of closed)
+                        await run("atoms.set", { atom: a.id, hydrogens: [...(ON_HETERO[a.element] ?? [0])] });
+                    })(),
+                  ),
+              },
+            ]
+          : []),
         {
           label: tr("guide.toAtoms"),
-          primary: true,
+          primary: !opens,
           act: () => {
             toggleSide("left", true);
             window.setTimeout(() => document.querySelector<HTMLElement>(".atom-main")?.focus(), 60);
@@ -248,6 +268,9 @@ function* questions(c: Case): Generator<Question> {
     };
   }
 }
+
+/** Hydrogens an atom may carry that the formula names but no carbon spectrum shows. */
+const ON_HETERO: Readonly<Record<string, readonly number[]>> = { O: [0, 1], S: [0, 1], N: [0, 1, 2] };
 
 /** Questions put aside or looked into, until the window is closed. */
 const useGuide = create<{ aside: readonly string[]; looked: string | null }>(() => ({ aside: [], looked: null }));

@@ -534,8 +534,8 @@
    "title": "Help with too many solutions",
    "behaviour": "With too many solutions the app shows what the candidates have in common, where they differ and which data would separate them.",
    "check": "Performed with a problem of more than 1000 solutions.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/compare.rs (more than 1000 candidates; the first correlation named, once added, removes exactly the number said); operated with ui/dev/check-insight.mjs on 2026-12-28 with 1133 structures, light and dark, English and German"
   },
   {
    "id": "solve-18",
@@ -558,24 +558,24 @@
    "title": "Compare candidates",
    "behaviour": "Two or more candidates are shown side by side with their deviations.",
    "check": "Performed in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated with ui/dev/check-insight.mjs on 2026-12-28: two candidates and an own structure side by side with their deviations, light and dark, English and German"
   },
   {
    "id": "solve-21",
    "title": "What separates two candidates",
    "behaviour": "For two candidates the app names the correlations and shifts that support one against the other.",
    "check": "Checked by hand on the example with an independent path-length script.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/compare.rs: for all pairs of candidates of the example the correlations named and their lengths equal those of an independent path length count (Floyd-Warshall on the drawing); shifts in the table below"
   },
   {
    "id": "solve-22",
    "title": "Judge candidates",
    "behaviour": "Candidates can be favoured or rejected with a reason.",
    "check": "Performed in the app; the reason is in the report.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated with ui/dev/check-insight.mjs on 2026-12-28: rejected with a reason, which then stands beside the structure, in the list of candidates and in the report"
   },
   {
    "id": "solve-23",
@@ -638,8 +638,8 @@
    "title": "Assumptions are visible",
    "behaviour": "What is concluded from a shift alone (199.95 ppm is a C=O) is asked for and kept as an entry of its own, and the app can show what the result would be without it.",
    "check": "On the example: 45 structures without, 10 with this entry.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/conditions.rs (45 structures without the C=O bond, 10 with it), crates/desk-app/tests/compare.rs (bond and sp2 oxygen counted as one assumption); asked for by the question about 199.95 ppm and shown among the doubts, operated with ui/dev/check-insight.mjs on 2026-12-28 (191 structures with it, 1133 without), light and dark, English and German"
   },
   {
    "id": "solve-31",

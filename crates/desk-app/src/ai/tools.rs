@@ -180,6 +180,43 @@ const QUESTIONS: &[Question] = &[
         },
     },
     Question {
+        name: "compare.look",
+        text: "What separates two or three candidates: the correlations that span a different number of bonds in them, those first that some can explain and others cannot. Held ones count as well: one that fits only one of the candidates is an argument. Look at its cross-peak before you rely on it.",
+        input: || {
+            json!({ "type": "object", "required": ["keys"], "properties": {
+            "keys": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 3, "description": "InChIKeys as listed in result.look." } } })
+        },
+        answer: |t, input, call| {
+            #[derive(Deserialize)]
+            struct P {
+                keys: Vec<String>,
+            }
+            let p: P = take(input)?;
+            let found = t.found(None, call)?;
+            let candidate = |key: &String| {
+                found.ranked.items.iter().find(|c| c.key == *key).ok_or_else(|| {
+                    Refusal::invalid(
+                        text!("{} is not among the candidates.", "{} ist nicht unter den Kandidaten."; key),
+                    )
+                })
+            };
+            let candidates: Vec<_> = p.keys.iter().map(candidate).collect::<Result<_, _>>()?;
+            let shown: Vec<_> = candidates.iter().map(|c| crate::compare::Shown::from(*c)).collect();
+            let compared = crate::compare::side_by_side(&t.app, &found.state, &shown)?;
+            Ok(ToolOutput::text(describe::compared(&candidates, &compared)))
+        },
+    },
+    Question {
+        name: "common.look",
+        text: "With many candidates: how many bonds all of them share, whose neighbours are open, the sizes of their rings, and which correlation not used yet would divide them best, with the number that would drop out if it is there.",
+        input: none,
+        answer: |t, _, call| {
+            let found = t.found(None, call)?;
+            let shared = crate::compare::shared(&t.app, &found.state)?;
+            Ok(ToolOutput::text(describe::shared(&found.state, shared.as_ref())))
+        },
+    },
+    Question {
         name: "what_if",
         text: "For each of the correlations named: how many structures are left if it spans two or three bonds, up to four, or is not used. Changes nothing. Use it to see what a doubtful correlation decides, never to pick the reading with the nicest number.",
         input: || {

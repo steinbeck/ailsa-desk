@@ -1,7 +1,8 @@
 /** From an entry to what was measured: the cross-peak of a correlation, the line of an atom. */
 import { useProject } from "../core/project";
-import { pick } from "../core/selection";
+import { pick, pickMany } from "../core/selection";
 import { goTo } from "../core/stage";
+import type { Atom } from "../generated/Atom";
 import type { Peak } from "../generated/Peak";
 import { look, show, useViews } from "../spectrum/views";
 
@@ -35,4 +36,20 @@ export function showSignal(id: string): void {
     const other = spectrum.kind === "cosy" ? AROUND.proton : AROUND.carbon;
     look(peak.spectrum, { x: span(second, AROUND.proton), y: span(first, other) });
   }
+}
+
+/** Shows the place where a cross-peak between two atoms would be, whether or not there is one. */
+export function showPlace(kind: "hmbc" | "cosy" | "one_bond", a: Atom, b: Atom): void {
+  pickMany([a.id, b.id]);
+  const spectrum = [...useProject.getState().entities.values()].find(e => e.type === "spectrum" && e.kind === kind);
+  goTo("spectra");
+  if (spectrum?.type !== "spectrum") return;
+  if (!useViews.getState().shown.includes(spectrum.id)) show(spectrum.id, false);
+  const span = (at: readonly number[], by: number) => [Math.max(...at) + by, Math.min(...at) - by] as const;
+  const [across, up] = [b.proton_shifts, kind === "cosy" ? a.proton_shifts : a.shift === null ? [] : [a.shift]];
+  if (across.length === 0 || up.length === 0) return;
+  look(spectrum.id, {
+    x: span(across, AROUND.proton),
+    y: span(up, kind === "cosy" ? AROUND.proton : AROUND.carbon),
+  });
 }

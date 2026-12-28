@@ -11,7 +11,7 @@
 //!
 //! Each step leaves the folder in a state from which the next start continues.
 
-use super::{OfferFacts, Stage, Work, problem, storage};
+use super::{OfferFacts, Stage, Work, Worker, problem, storage};
 use crate::app::{App, lock};
 use desk_core::exec::Refusal;
 use desk_core::text;
@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -313,8 +314,12 @@ fn gigabytes(bytes: u64) -> String {
 
 fn begin(app: &Arc<App>, work: impl FnOnce(&App, &Stop) -> Result<(), End> + Send + 'static) -> Result<(), Refusal> {
     let mut worker = lock(&app.lookup.worker);
-    if worker.as_ref().is_some_and(|(_, thread)| !thread.is_finished()) {
+    if worker.as_ref().is_some_and(|w| !w.over.load(Ordering::Acquire) && !w.thread.is_finished()) {
         return Err(busy());
+    }
+    if let Some(old) = worker.take() {
+        // It has nothing left to do but to tell its end, which must not come after the news of the new one.
+        let _ = old.thread.join();
     }
     let folder = app.lookup.folder();
     let alone =
@@ -324,7 +329,8 @@ fn begin(app: &Arc<App>, work: impl FnOnce(&App, &Stop) -> Result<(), End> + Sen
     }
     *lock(&app.lookup.trouble) = None;
     let stop = Stop::default();
-    let (app, seen) = (Arc::clone(app), stop.clone());
+    let over = Arc::new(AtomicBool::new(false));
+    let (app, seen, done) = (Arc::clone(app), stop.clone(), Arc::clone(&over));
     let thread = std::thread::spawn(move || {
         let end = work(&app, &seen);
         drop(alone);
@@ -332,9 +338,10 @@ fn begin(app: &Arc<App>, work: impl FnOnce(&App, &Stop) -> Result<(), End> + Sen
             *lock(&app.lookup.trouble) = Some(text);
         }
         *lock(&app.lookup.working) = None;
+        done.store(true, Ordering::Release);
         app.tell_lookup();
     });
-    *worker = Some((stop, thread));
+    *worker = Some(Worker { stop, over, thread });
     Ok(())
 }
 
