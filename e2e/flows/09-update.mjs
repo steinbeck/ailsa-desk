@@ -1,6 +1,15 @@
 /** From this version to the next: asked first, loaded, checked, exchanged. A changed package is refused. */
 import assert from "node:assert/strict";
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { sleep, until } from "../lib/app.mjs";
@@ -17,6 +26,9 @@ function usualData() {
   if (process.platform === "win32") return join(process.env.APPDATA, "Ailsa-Desk");
   return join(homedir(), ".config", "Ailsa-Desk");
 }
+
+/** Hosts this flow agrees to talk to, by saying yes. */
+export const agreed = ["github.com"];
 
 export default async function flow({ start, step, shot, screen, next, program, packages, stopByLog, folder, desk }) {
   const names = readdirSync(next);
@@ -52,6 +64,8 @@ export default async function flow({ start, step, shot, screen, next, program, p
     });
 
     await step("a yes brings the offer with its text", async () => {
+      // linux/alone.sh records what leaves the computer; from now on this is no surprise.
+      if (process.env.AGREED) appendFileSync(process.env.AGREED, `${Date.now() / 1000} ${agreed[0]}\n`);
       await page.getByRole("button", { name: "Yes, look for them" }).click();
       await page.getByRole("button", { name: `Version ${version} is there` }).click();
       await page.getByRole("button", { name: /^Load it/ }).waitFor();
