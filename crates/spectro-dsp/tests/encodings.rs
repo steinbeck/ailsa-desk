@@ -172,6 +172,21 @@ fn automatic_phases_in_both_dimensions() {
 }
 
 #[test]
+fn a_single_detector_is_refused() {
+    let mut axis = time_axis(POINTS, 4000.0, 400.0, 5.0, "1H");
+    let raw = |axis: &Axis| {
+        let re = (0..POINTS).map(|k| (0.3 * k as f64).cos()).collect();
+        Dataset::new(vec![axis.clone()], Block::real(re), Experiment::unknown())
+    };
+    let settings = Recipe { dims: vec![DimRecipe::default()], ..Recipe::default() };
+    axis.encoding = Some(Encoding2D::Qf);
+    assert_eq!(process(&raw(&axis), &settings), Err(spectro_dsp::Error::SingleDetector));
+    // sequential points of two detectors are fine
+    axis.encoding = Some(Encoding2D::Qsec);
+    assert!(process(&raw(&axis), &settings).is_ok());
+}
+
+#[test]
 fn a_quarter_turn_in_the_indirect_dimension_is_found() {
     // the second row of each pair with the opposite sign turns both dimensions by a quarter
     let lines = [(148.0, 7.3, 1.0), (125.0, 6.9, 0.8), (71.0, 3.9, 0.7), (31.0, 1.2, 0.6), (18.0, 0.9, 0.9)];

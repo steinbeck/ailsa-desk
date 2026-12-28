@@ -33,7 +33,8 @@ column the same in the indirect dimension; then baselines (columns before rows).
 | States-TPPI | 5 | `±r1` | `±r2` | as States; sign changes with each pair |
 | Echo/antiecho | 6 | `i (r1 + r2)` | `r2 - r1` | as States |
 
-The sequential points of old instruments (`AQ_mod qseq`) in the direct dimension are treated like QSEQ.
+The sequential points of old instruments (`AQ_mod qseq`) in the direct dimension are treated like QSEQ. Data of a single detector
+(`AQ_mod qf`) are refused: they do not say on which side of the carrier a line lies.
 
 ## Checks
 
