@@ -2,7 +2,7 @@
 
 use super::access::Keep;
 use super::consent;
-use super::runs::{Resume, Start};
+use super::runs::{Look, Resume, Start};
 use super::services::Limits;
 use crate::app::App;
 use crate::rpc::{Reply, give, take};
@@ -20,6 +20,10 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
     #[derive(Deserialize)]
     struct Which {
         service: String,
+    }
+    #[derive(Deserialize)]
+    struct Name {
+        name: String,
     }
     #[derive(Deserialize)]
     struct Words {
@@ -64,7 +68,11 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
         "ai.needs" => return give(consent::needs(app, &take::<Which>(params)?.service)?),
         "ai.start" => return give(json!({ "run": app.ai_start(take::<Start>(params)?)? })),
         "ai.resume" => return give(json!({ "run": app.ai_resume(take::<Resume>(params)?)? })),
+        "ai.review" => return give(json!({ "run": app.ai_review(take::<Look>(params)?)? })),
         "ai.going" => return give(app.ai_going()),
+        "ai.visitors" => return give(app.ai_visitors()),
+        "ai.visitor.decline" => app.ai_decline(&take::<Name>(params)?.name),
+        "ai.outside" => return give(app.ai_outside()),
         "ai.transcript" => {
             let p: Lines = take(params)?;
             return give(app.ai_transcript(&p.run, p.after)?);
