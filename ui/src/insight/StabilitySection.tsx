@@ -10,13 +10,16 @@ import { testIdea, useIdea } from "./idea";
 import { findStability, stopJob, useStability, useStabilityJob } from "./stability";
 import "./insight.css";
 
+/** Searched, but not to the end: with more freedom a search only gets longer. */
+const cutShort = (stage: Stage | null | undefined) => stage != null && stage.outcome !== null && !stage.complete;
+
 export function StabilitySection() {
   const t = useT();
   const answer = useStability();
   const job = useStabilityJob();
   if (!answer || (answer.stages.length === 0 && !answer.refused)) return null;
   const { stages, refused } = answer;
-  const missing = stages.some((s, i) => s.outcome === null && stages[i - 1]?.complete !== false);
+  const missing = stages.some((s, i) => s.outcome === null && !cutShort(stages[i - 1]));
   const progress = job?.state.is === "running" ? job.state.text : null;
   return (
     <section aria-labelledby="stability" aria-busy={job !== null}>
@@ -75,7 +78,7 @@ function Row({ stage, before }: { stage: Stage; before: Stage | null }) {
         {stage.outcome ? (
           number
         ) : (
-          <span className="soft">{t(before?.complete === false ? "stability.pointless" : "stability.open")}</span>
+          <span className="soft">{t(cutShort(before) ? "stability.pointless" : "stability.open")}</span>
         )}
       </td>
       <td className="stability-first">

@@ -313,7 +313,8 @@ pub(crate) fn ranked(
     let ask = |solvent: Option<&str>| {
         app.chem.call(
             "rank.candidates",
-            json!({ "candidates": mols, "observed": observed, "solvent": solvent, "details": most }),
+            // Twice as many, because of the repetitions left out below.
+            json!({ "candidates": mols, "observed": observed, "solvent": solvent, "details": 2 * most }),
             Duration::from_secs(120),
         )
     };
@@ -327,11 +328,17 @@ pub(crate) fn ranked(
     let whole = |v: &Value, key: &str| v.get(key).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok());
     let ranking = answer.get("ranking").and_then(Value::as_array).cloned().unwrap_or_default();
     let best = ranking.first().and_then(|r| number(r, "log_evidence"));
-    let mut items = Vec::new();
-    for entry in ranking.iter().take(most) {
+    let mut items: Vec<Candidate> = Vec::new();
+    // The service tells structures apart by the places of their double bonds as well. Two ways to draw them, as in a
+    // cyclobutadiene, are one candidate here; the one that fits better stands for it.
+    let mut listed: BTreeSet<&str> = BTreeSet::new();
+    for entry in &ranking {
         let Some((candidate, structure)) = whole(entry, "candidate").and_then(|i| all.get(i)) else { continue };
+        if items.len() >= most || !listed.insert(&candidate.identity) {
+            continue;
+        }
         let mut item = drawn(app, stored, structure)?;
-        item.rank = whole(entry, "rank").map_or(0, count);
+        item.rank = whole(entry, "rank").map_or(0, |_| count(items.len() + 1));
         if let Some(key) = entry.get("inchikey").and_then(Value::as_str) {
             item.key = key.to_owned();
         }

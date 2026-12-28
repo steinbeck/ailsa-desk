@@ -251,3 +251,26 @@
   margin-top: 6px;
   text-align: center;
 }
+
+/* What is assumed */
+.assumed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assumed li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--rule);
+}
+.assumed .basis {
+  margin-inline-start: 8px;
+}
+.assumed-without {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}

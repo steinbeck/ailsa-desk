@@ -13,6 +13,7 @@ import type { Left } from "../generated/Left";
 import type { Link } from "../generated/Link";
 import type { WhatIf } from "../generated/WhatIf";
 import { ppm, said, useT } from "../i18n";
+import { AssumptionsSection } from "../insight/AssumptionsSection";
 import { StabilitySection } from "../insight/StabilitySection";
 import { findStability } from "../insight/stability";
 import { Button } from "../parts";
@@ -39,6 +40,7 @@ export function Doubts() {
         </section>
       ) : null}
       <StabilitySection />
+      <AssumptionsSection />
       {links.length > 0 ? <WhatIfTable links={links} /> : null}
     </div>
   );

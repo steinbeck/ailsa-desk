@@ -144,7 +144,8 @@ function Candidates() {
       <ol>
         {list.items.map((candidate, i) => (
           <CandidateItem
-            key={candidate.key}
+            // Tautomers are candidates of their own, but can share an InChIKey.
+            key={`${candidate.key} ${candidate.smiles}`}
             candidate={candidate}
             place={i + 1}
             usual={list.usual_outside ?? 0}

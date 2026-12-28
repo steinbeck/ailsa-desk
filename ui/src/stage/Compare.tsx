@@ -78,7 +78,7 @@ export function Compare() {
             style={{ gridTemplateColumns: `repeat(${picked.length}, minmax(0, 1fr))` }}
           >
             {picked.map((c, i) => (
-              <figure key={c.key}>
+              <figure key={`${c.key} ${c.smiles}`}>
                 <Structure
                   candidate={c}
                   label={
@@ -114,7 +114,7 @@ export function Compare() {
               <tr>
                 <th scope="col">{t("compare.observed")}</th>
                 {picked.map(c => (
-                  <th scope="col" key={c.key}>
+                  <th scope="col" key={`${c.key} ${c.smiles}`}>
                     {t("compare.predicted")}
                   </th>
                 ))}
@@ -122,7 +122,11 @@ export function Compare() {
             </thead>
             <tbody>
               {rows.map(atom => (
-                <CompareRow key={atom.id} atom={atom} cells={picked.map(c => ({ key: c.key, atom: of(c, atom) }))} />
+                <CompareRow
+                  key={atom.id}
+                  atom={atom}
+                  cells={picked.map(c => ({ key: `${c.key} ${c.smiles}`, atom: of(c, atom) }))}
+                />
               ))}
             </tbody>
           </table>

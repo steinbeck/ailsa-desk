@@ -135,6 +135,21 @@ export const insightTexts = define({
   "shared.held": { en: "measured, held back", de: "gemessen, zurückgehalten" },
   "shared.unseen": { en: "not entered", de: "nicht eingetragen" },
   "shared.look": { en: "Look there", de: "Dort nachsehen" },
+  "assumed.title": { en: "What is assumed", de: "Was vorausgesetzt wird" },
+  "assumed.text": {
+    en: "No correlation says this. If one of these is wrong, the right structure is missing. Count what would be left without each.",
+    de: "Das sagt keine Korrelation. Trifft eines davon nicht zu, fehlt die richtige Struktur. Lass zählen, was ohne jedes davon bliebe.",
+  },
+  "assumed.nor": { en: "without “{what}” as well", de: "auch ohne „{what}“" },
+  "assumed.some": {
+    en: "{n} structures",
+    de: "{n} Strukturen",
+    one: { en: "1 structure", de: "1 Struktur" },
+  },
+  "assumed.more": { en: "more than {n} structures", de: "mehr als {n} Strukturen" },
+  "assumed.none": { en: "none either", de: "keine" },
+  "assumed.count": { en: "Count without each", de: "Ohne jedes zählen" },
+  "assumed.change": { en: "Change…", de: "Ändern…" },
   "stability.title": { en: "If couplings reach further", de: "Wenn Kopplungen weiter reichen" },
   "stability.text": {
     en: "An HMBC signal can also come from a coupling over four bonds. Here you see whether the first candidate stays first if one or two correlations do, whichever they are.",

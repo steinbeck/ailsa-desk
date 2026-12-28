@@ -9,10 +9,11 @@ use desk_ai::{Call, Tools};
 use desk_app::ai::tools::{Access, CaseTools};
 use desk_app::candidates::{Candidate, CandidateList};
 use desk_app::compare::{Compared, Shared, Shown};
+use desk_app::conditions::Conditions;
 use desk_app::rpc::{Reply, handle};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
-use desk_core::model::{Actor, Atom, Id, Link, LinkKind, LinkStatus};
+use desk_core::model::{Actor, Atom, Hybrid, Id, Link, LinkKind, LinkStatus};
 use desk_core::problem_of::pose;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -179,11 +180,8 @@ fn everywhere_is_everywhere(s: &Session, shared: &Shared) {
     assert!(marks[0] > 0 && marks[1] > 0, "{marks:?}");
 }
 
-#[test]
-fn more_than_a_thousand_candidates_are_summed_up_and_the_measurement_named_divides_them() {
-    let Some(s) = ready() else { return };
-    everywhere_is_everywhere(&s, &ask::<Shared>(&s, "shared", json!({})).unwrap());
-    // Without COSY and somewhat more than the weaker half of the HMBC.
+/// Without COSY and somewhat more than the weaker half of the HMBC.
+fn with_few_correlations(s: &Session) {
     let state = s.app.state().unwrap();
     let strength = |l: &Link| {
         let peak = l.peak.as_ref().and_then(|p| state.get::<desk_core::model::Peak>(p));
@@ -194,7 +192,14 @@ fn more_than_a_thousand_candidates_are_summed_up_and_the_measurement_named_divid
     hmbc.sort_by(|a, b| strength(b).total_cmp(&strength(a)));
     let weak = hmbc[hmbc.len() * 9 / 20..].iter().map(|l| l.id.clone());
     let cosy = state.all::<Link>().filter(|l| l.kind == LinkKind::Cosy).map(|l| l.id.clone());
-    set(&s, weak.chain(cosy).collect(), LinkStatus::Held);
+    set(s, weak.chain(cosy).collect(), LinkStatus::Held);
+}
+
+#[test]
+fn more_than_a_thousand_candidates_are_summed_up_and_the_measurement_named_divides_them() {
+    let Some(s) = ready() else { return };
+    everywhere_is_everywhere(&s, &ask::<Shared>(&s, "shared", json!({})).unwrap());
+    with_few_correlations(&s);
     let shared: Shared = ask(&s, "shared", json!({})).unwrap();
     assert!(shared.candidates > 1000 && shared.complete, "{}, {}", shared.candidates, shared.complete);
     everywhere_is_everywhere(&s, &shared);
@@ -242,4 +247,58 @@ fn an_ai_asks_what_separates_and_what_is_shared() {
     let said = ask("common.look", json!({}));
     assert!(said.text.starts_with(&format!("{} candidates. ", all.len())), "{}", said.text);
     assert!(said.text.contains("drop out if it is there"), "{}", said.text);
+}
+
+/// Two ways to place the double bonds of a cyclobutadiene are one candidate, with one place in the order.
+fn each_candidate_is_listed_once(s: &Session) {
+    let found = s.app.live.now().unwrap().1.candidates.len();
+    let list = candidates(s);
+    assert!(list.iter().any(|c| c.smiles.contains("C=C2") || c.smiles.contains("C=C3")), "no such ring in the list");
+    assert_eq!(list.len(), found);
+    assert_eq!(list.iter().map(|c| c.rank as usize).collect::<Vec<_>>(), (1..=found).collect::<Vec<_>>());
+    assert_eq!(list.iter().map(|c| &c.key).collect::<std::collections::BTreeSet<_>>().len(), found);
+}
+
+#[test]
+fn an_assumption_made_of_two_entries_is_counted_as_a_whole() {
+    let Some(s) = ready() else { return };
+    with_few_correlations(&s);
+    let now = |s: &Session| u32::try_from(s.app.live.now().unwrap().1.candidates.len()).unwrap();
+    let before = now(&s);
+    // As the question about 199.95 ppm does it: the oxygen is sp2, and it is bonded to the carbon.
+    let state = s.app.state().unwrap();
+    let oxygen = state.all::<Atom>().find(|a| a.element == "O").unwrap().id.clone();
+    let sp2 = |atom: &Id| Command::AtomsSet {
+        atom: atom.clone(),
+        shift: None,
+        hydrogens: None,
+        hybrid: Some(vec![Hybrid::Sp2]),
+        charge: None,
+        valence: None,
+        proton_shifts: None,
+    };
+    s.run(sp2(&oxygen)).unwrap();
+    settled(&s);
+    let half = now(&s);
+    let bond = s.run(Command::BondsAdd { a: s.atom(199.95).id, b: oxygen.clone() }).unwrap().remove(0);
+    settled(&s);
+    let all = now(&s);
+    assert!(all < half && half < before, "{all}, {half}, {before}");
+    each_candidate_is_listed_once(&s);
+    let found: Conditions = ask(&s, "conditions", json!({})).unwrap();
+    assert_eq!(found.now.structures, all);
+    let item = found.items.iter().find(|c| c.id == bond.as_str()).unwrap();
+    assert_eq!(item.without.structures, half);
+    let together = item.together.as_ref().unwrap();
+    assert_eq!((together.without.structures, together.without.complete), (before, true));
+    assert_eq!(together.text.en, "O1 sp2");
+    assert!(found.items.iter().filter(|c| c.id != bond.as_str()).all(|c| c.together.is_none()));
+
+    // A carbon has a shift that speaks for itself, even if a person settled it.
+    let carbon = s.atom(107.20);
+    assert!(carbon.hybrid.is_open());
+    s.run(sp2(&carbon.id)).unwrap();
+    let bond = s.run(Command::BondsAdd { a: carbon.id, b: s.atom(117.32).id }).unwrap().remove(0);
+    let found: Conditions = ask(&s, "conditions", json!({})).unwrap();
+    assert!(found.items.iter().find(|c| c.id == bond.as_str()).unwrap().together.is_none());
 }

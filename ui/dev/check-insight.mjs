@@ -1,5 +1,6 @@
 // Development only: what a result rests on, operated on the example: testing a structure of one's own, the searches one after
-// another, whether the first candidate stays first, and what separates candidates or is common to all of them.
+// another, whether the first candidate stays first, what the result would be without an assumption, and
+// what separates candidates or is common to all of them.
 //   AILSA_DESK_PAGE=… node dev/check-insight.mjs <folder for pictures> [light|dark] [en-GB|de-DE]
 import AxeBuilder from "@axe-core/playwright";
 import { check, finish, project, start, until } from "./operate.mjs";
@@ -188,7 +189,8 @@ await tab(word("Doubts", "Zweifel"));
 const stability = page.locator('section[aria-labelledby="stability"]');
 const row = n => stability.locator("tbody tr").nth(n);
 await stability.waitFor();
-check("not searched yet", (await row(1).textContent()).includes(word("not searched", "nicht gesucht")));
+for (const n of [1, 2])
+  check(`${n}: not searched yet`, (await row(n).textContent()).includes(word("not searched", "nicht gesucht")));
 await button(word("Search with one and two", "Mit einer und zwei suchen"), stability).click();
 await button(word("Stop", "Anhalten"), stability).waitFor();
 const searchedBoth = () =>
@@ -275,6 +277,34 @@ const measure = page.locator(".shared .link-table tbody tr");
 check("measurements that would divide them", (await measure.count()) > 3, await measure.first().textContent());
 await page.waitForTimeout(300);
 await shot("shared-many");
+
+// Assumptions: the C=O taken from the shift alone, and what would be left without it
+const before = await page.locator(".remains-number").textContent();
+await page.getByRole("button", { name: word(/Yes, bond it to O1/, /Ja, mit O1 verbinden/) }).click();
+await settled();
+await page.waitForFunction(b => document.querySelector(".remains-number")?.textContent !== b, before);
+const after = await page.locator(".remains-number").textContent();
+await tab(word("Doubts", "Zweifel"));
+const assumed = page.locator('section[aria-labelledby="assumptions"]');
+await assumed.waitFor();
+check("nothing is counted unasked", (await assumed.locator(".carries").count()) === 0);
+await button(word("Count without each", "Ohne jedes zählen"), assumed).click();
+const whole = assumed.getByText(word("without “O1 sp2” as well", "auch ohne „O1 sp2“"));
+await whole.waitFor();
+check(
+  "without the C=O there would be as many as before",
+  (await whole.textContent()).includes(before),
+  `${after}; ${await assumed.locator("li").allTextContents()}`,
+);
+await assumed.scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+await shot("assumed");
+await page.keyboard.press("ControlOrMeta+Z");
+await whole.waitFor({ state: "detached" });
+check("the rule about bridgeheads is there from the start", (await assumed.locator("li").count()) === 1);
+await settled();
+await tab(word("Compare", "Vergleich"));
+await measure.first().waitFor();
 await button(
   word("Look there", "Dort nachsehen"),
   measure.filter({ hasText: word("not entered", "nicht eingetragen") }).first(),
