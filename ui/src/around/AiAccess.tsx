@@ -77,7 +77,7 @@ function Row({ offer, service, isUsual }: { offer: AiOffer; service: Service; is
           {t(open ? "access.close" : "access.setUp")}
         </Button>
       </div>
-      {open ? <Connection id={id} service={service} /> : null}
+      {open ? <Connection offer={offer} service={service} /> : null}
     </div>
   );
 }

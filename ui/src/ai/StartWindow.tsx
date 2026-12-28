@@ -135,19 +135,18 @@ function StartForm() {
                 ))}
               </ul>
               <p className="small soft">{t("ai.stays")}</p>
-              {needs.agreed ? (
-                <p className="small">{t("ai.agreed")}</p>
-              ) : (
-                <Checkbox className="check" isSelected={agrees} onChange={setAgrees}>
-                  <span className="check-box" aria-hidden="true" />
-                  {t("ai.agree")}
-                </Checkbox>
-              )}
+              {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
             </>
           )}
         </fieldset>
       ) : null}
       <div className="conclude-end">
+        {needs && !needs.agreed ? (
+          <Checkbox className="check ai-agree" isSelected={agrees} onChange={setAgrees}>
+            <span className="check-box" aria-hidden="true" />
+            {t("ai.agree")}
+          </Checkbox>
+        ) : null}
         <Button onPress={() => openDialog(null)}>{t("cancel")}</Button>
         <Button
           look="primary"

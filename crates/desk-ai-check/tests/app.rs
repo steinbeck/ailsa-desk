@@ -906,4 +906,9 @@ fn services_are_offered_in_the_order_we_recommend_with_what_they_take() {
     let says = |i: usize| all[i]["says"]["en"].as_str().unwrap();
     assert!(says(0).contains("quota") && says(1).contains("billed") && says(2).contains("Costs nothing"));
     assert_eq!((&all[2]["here"], &all[3]["here"]), (&json!(true), &json!(false)));
+    // Where the data go is said for the model that is chosen now.
+    let goes = || desk.ask("ai.services", json!({})).unwrap()[2]["goes"]["en"].as_str().unwrap().to_owned();
+    assert!(goes().contains("Data do not leave it"), "{}", goes());
+    desk.ask("settings.set", json!({ "ai": { "services": { "ollama": { "model": "gemma4:cloud" } } } })).unwrap();
+    assert!(goes().contains("passes the data on to its own servers (ollama.com)"), "{}", goes());
 }

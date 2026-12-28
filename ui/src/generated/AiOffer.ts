@@ -8,4 +8,12 @@ export type AiOffer = { id: string, name: string, model: string,
 /**
  * The model runs on this computer.
  */
-here: boolean, says: Text, };
+here: boolean, 
+/**
+ * What it takes and what it costs.
+ */
+says: Text, 
+/**
+ * Where the data go.
+ */
+goes: Text, };

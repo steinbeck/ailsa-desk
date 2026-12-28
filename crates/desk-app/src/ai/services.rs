@@ -284,6 +284,52 @@ impl Service {
         }
     }
 
+    /// Where the data of a run go, and who decides what happens to them there.
+    fn goes(&self) -> Text {
+        let to = self.destination(&self.model);
+        match (&self.way, to.reach) {
+            (Way::ClaudeCode { .. }, _) => text!(
+                "The app starts the Claude Code you have installed and gives it its own tools only: no files, no \
+                 terminal, no web. Data go to Anthropic with the account you use there, and the terms of that account \
+                 apply. The app does not see your sign-in.",
+                "Die App startet das Claude Code, das Du installiert hast, und gibt ihm nur ihre eigenen Werkzeuge: \
+                 keine Dateien, kein Terminal, kein Web. Die Daten gehen mit dem Konto, das Du dort benutzt, an \
+                 Anthropic; es gelten dessen Bedingungen. Die App bekommt Deine Anmeldung nicht zu sehen."
+            ),
+            (Way::ClaudeApi { address: None }, _) => text!(
+                "Data go to Anthropic. What is used is billed to the account the key belongs to, and the terms of that \
+                 account apply.",
+                "Die Daten gehen an Anthropic. Der Verbrauch wird dem Konto berechnet, zu dem der Schlüssel gehört; es \
+                 gelten dessen Bedingungen."
+            ),
+            (_, Reach::Here) => text!(
+                "The model runs on this computer. Data do not leave it.",
+                "Das Modell läuft auf diesem Rechner. Die Daten verlassen ihn nicht."
+            ),
+            (_, Reach::Unknown) => text!(
+                "Data go to a program on this computer. Whether it passes them on is not known here.",
+                "Die Daten gehen an ein Programm auf diesem Rechner. Ob es sie weitergibt, ist hier nicht bekannt."
+            ),
+            (Way::OpenAi { profile: Profile::Ollama, .. }, _) if is_passed_on(&self.model) => text!(
+                "This model does not run on this computer: Ollama passes the data on to its own servers ({}).",
+                "Dieses Modell läuft nicht auf diesem Rechner: Ollama gibt die Daten an seine eigenen Server weiter ({}).";
+                to.address
+            ),
+            (_, Reach::Open) => text!(
+                "Data go to {} without encryption; others on the way could read them. What happens to them there is up \
+                 to whoever runs the service.",
+                "Die Daten gehen unverschlüsselt an {}; andere auf dem Weg könnten sie lesen. Was dort mit ihnen \
+                 geschieht, bestimmt der Betreiber des Dienstes.";
+                to.address
+            ),
+            (_, Reach::Away) => text!(
+                "Data go to {}. What happens to them there is up to whoever runs the service.",
+                "Die Daten gehen an {}. Was dort mit ihnen geschieht, bestimmt der Betreiber des Dienstes.";
+                to.address
+            ),
+        }
+    }
+
     /// The order in which we recommend them.
     fn rank(&self) -> u8 {
         match &self.way {
@@ -309,7 +355,10 @@ pub struct AiOffer {
     pub model: String,
     /// The model runs on this computer.
     pub here: bool,
+    /// What it takes and what it costs.
     pub says: Text,
+    /// Where the data go.
+    pub goes: Text,
 }
 
 /// All connections, the ones we recommend first.
@@ -320,6 +369,7 @@ pub fn offered(app: &App) -> Vec<AiOffer> {
         .map(|(id, s)| AiOffer {
             here: s.destination(&s.model).reach == Reach::Here,
             says: s.says(),
+            goes: s.goes(),
             name: s.name,
             model: s.model,
             id,
