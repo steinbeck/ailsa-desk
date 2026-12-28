@@ -54,8 +54,9 @@ export function template(model: MenuModel, platform: NodeJS.Platform, act: (id: 
     }
     if (menu.id === "view") {
       list.push(LINE, role("zoomIn", "zoomIn"), role("zoomOut", "zoomOut"), role("resetZoom", "resetZoom"));
-      // macOS adds full screen to this menu itself, with the key of the system; a second one of ours would stand beside it.
-      if (!mac) list.push(LINE, role("togglefullscreen", "fullscreen"));
+      list.push(LINE);
+      // macOS adds full screen to the end of this menu itself, with the key of the system; ours would stand beside it.
+      if (!mac) list.push(role("togglefullscreen", "fullscreen"));
     }
     return {
       id: menu.id,

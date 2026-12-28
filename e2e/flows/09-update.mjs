@@ -18,7 +18,7 @@ function usualData() {
   return join(homedir(), ".config", "Ailsa-Desk");
 }
 
-export default async function flow({ start, step, shot, screen, next, program, packages, stopByLog, folder }) {
+export default async function flow({ start, step, shot, screen, next, program, packages, stopByLog, folder, desk }) {
   const names = readdirSync(next);
   const files = Object.fromEntries(names.map(n => [n, join(next, n)]));
   const { version } = JSON.parse(readFileSync(files["update.json"], "utf8"));
@@ -40,7 +40,9 @@ export default async function flow({ start, step, shot, screen, next, program, p
   }
   const log = join(data, "logs", "desktop.log");
   try {
-    const { page } = await start({ program: app, data, switches: github.switches });
+    const { page, child } = await start({ program: app, data, switches: github.switches });
+    // As in the other flows. Once, on a Mac, a click on a window nobody had brought to the front never arrived.
+    if (process.platform === "darwin") await desk("front", child.pid);
 
     await step("nothing goes over the network before the question is answered", async () => {
       await page.getByText(/Shall the app look for new versions/).waitFor();
