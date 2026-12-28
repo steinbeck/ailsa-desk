@@ -54,9 +54,10 @@ jobs:
           case "$RUNNER_OS" in macOS) e=macos-arm64 t=aarch64-apple-darwin;; Windows) e=windows-x86_64 t=x86_64-pc-windows-msvc;; *) e=linux-x86_64 t=x86_64-unknown-linux-gnu;; esac
           gh run download "$ENGINES_RUN" -R "$GITHUB_REPOSITORY" -n engines-$e -D "$RUNNER_TEMP/e"
           gh run download "$PYTHON_RUN" -R "$GITHUB_REPOSITORY" -n python-runtime-$t -D "$RUNNER_TEMP/p"
-          mkdir -p bundle/engines; cd "$RUNNER_TEMP"; tar xzf e/*.tar.gz -C "$GITHUB_WORKSPACE/spikes/bundle/engines"; tar xzf p/*.tar.gz -C p
-          mv p/ailsa-desk-chem-*/python p/ailsa-desk-chem-*/THIRD-PARTY-LICENSES.txt "$GITHUB_WORKSPACE/spikes/bundle/"
-          cd "$GITHUB_WORKSPACE/spikes"; rm -rf bundle/engines/share; du -sh bundle/*; ls bundle/python; find bundle -type l | head
+          # Git Bash on Windows: tar takes "D:" for a host name, so stay with relative and /d/ paths.
+          here=$(pwd); mkdir -p bundle/engines; cd "$RUNNER_TEMP"; tar xzf e/*.tar.gz -C "$here/bundle/engines"; tar xzf p/*.tar.gz -C p
+          mv p/ailsa-desk-chem-*/python p/ailsa-desk-chem-*/THIRD-PARTY-LICENSES.txt "$here/bundle/"; cd "$here"
+          rm -rf bundle/engines/share; du -sh bundle/*; ls bundle/python; find bundle -type l | head
       - name: Linux libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev patchelf rpm
