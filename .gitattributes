@@ -1,0 +1,4 @@
+tests/engines/lsd/*.lsd -text
+tests/engines/expected/*.smi text eol=lf
+tools/engines/* text eol=lf
+third_party/** text eol=lf
