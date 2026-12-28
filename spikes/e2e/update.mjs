@@ -5,7 +5,7 @@
 import { execFile } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join, normalize } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { mac, sleep, until, win } from "./drive.mjs";
@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 const run = promisify(execFile);
 const { values: o } = parseArgs({ options: Object.fromEntries(["shell", "mode", "exe", "feed", "out", "tamper", "expect", "app"].map((k) => [k, { type: "string" }])) });
 mkdirSync(o.out, { recursive: true });
-const log = join(tmpdir(), "spike-shells.log"), name = `${o.shell}-${o.mode}${o.tamper ? `-${o.tamper}` : ""}`, hits = [];
+const log = join(homedir(), "spike-shells.log"), name = `${o.shell}-${o.mode}${o.tamper ? `-${o.tamper}` : ""}`, hits = [];
 writeFileSync(log, "");
 const server = createServer((q, r) => {
   const f = normalize(join(o.feed, decodeURIComponent(new URL(q.url, "http://x").pathname)));

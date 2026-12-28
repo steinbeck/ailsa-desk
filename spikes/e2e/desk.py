@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Real mouse, keyboard and screen of the operating system. Works on the untouched release package of any app."""
-import json, os, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 
-import pyautogui as g
+if sys.argv[1:2] != ["source"]:
+    import pyautogui as g
+    g.FAILSAFE = False
+    g.PAUSE = 0.08
 
-g.FAILSAFE = False
-g.PAUSE = 0.08
 MAC, WIN = sys.platform == "darwin", sys.platform == "win32"
 
 
@@ -27,6 +28,10 @@ def shot(path):
 
 
 def keys(combo):
+    if MAC:  # synthetic modifier keys get lost on the way to the menu bar, System Events delivers them
+        *mods, key = combo.split("+")
+        names = {"mod": "command down", "shift": "shift down", "alt": "option down", "ctrl": "control down"}
+        return osa(f'tell application "System Events" to keystroke "{key}" using {{{", ".join(names[m] for m in mods)}}}')
     g.hotkey(*[{"mod": "command" if MAC else "ctrl"}.get(k, k) for k in combo.split("+")], interval=0.05)
 
 
@@ -58,16 +63,20 @@ def menu(pid, title, item, photo):
 def dialog(path, photo):
     """Type a folder into the native dialog that is already open, and confirm it."""
     if MAC:
-        g.hotkey("command", "shift", "g", interval=0.05); time.sleep(1); write(path); time.sleep(0.8)
+        keys("mod+shift+g"); time.sleep(1); write(path); time.sleep(0.8)
         g.press("enter"); time.sleep(1); shot(photo); g.press("enter")
     elif WIN:
-        write(path); time.sleep(0.6); shot(photo); g.press("enter"); time.sleep(1.2)
+        write(path); time.sleep(0.6); shot(photo); g.press("enter"); time.sleep(1.5)  # the first Enter walks into the folder, the second one chooses it
+        g.press("enter"); time.sleep(0.8)
     else:
         write(path); time.sleep(0.8); shot(photo); g.press("enter")
 
 
 def source(path, seconds):
     """A small window that offers a folder for dragging, as a file manager would."""
+    if not (MAC or WIN):
+        # Tk's drag source loses the drop on X11, GTK is what the file managers use. Needs the distribution's Python.
+        os.execv("/usr/bin/python3", ["/usr/bin/python3", os.path.join(os.path.dirname(os.path.abspath(__file__)), "linux", "dragsource.py"), path, seconds])
     from tkinterdnd2 import COPY, DND_FILES, TkinterDnD
     root = TkinterDnD.Tk()
     root.title("drag source"); root.geometry("150x90+0+40"); root.attributes("-topmost", True)
@@ -101,14 +110,20 @@ def dark(on):
 
 def memory(name):
     """Resident memory of all processes whose path or name contains `name`, in MiB."""
+    if MAC:  # asking for more than the resident size opens a password dialog
+        ps = subprocess.run(["ps", "-axo", "rss=,comm="], capture_output=True, text=True, check=True).stdout.splitlines()
+        out = [[os.path.basename(c), round(int(r) / 1024, 1), 0] for r, c in (p.strip().split(None, 1) for p in ps) if name.lower() in c.lower() or (name == "spike-tauri" and "com.apple.WebKit" in c)]
+        return print(json.dumps({"processes": out, "rss": round(sum(o[1] for o in out), 1), "unique": None}))
     import psutil
     out = []
     for p in psutil.process_iter(["name", "exe", "memory_info", "cmdline"]):
         i = p.info; text = " ".join([i["name"] or "", i["exe"] or "", *(i["cmdline"] or [])[:1]])
+        if name == "spike-tauri" and re.match("msedgewebview2|WebKit", i["name"] or ""): text = name
         if name.lower() in text.lower() and "python" not in (i["name"] or "").lower() and "node" not in (i["name"] or "").lower():
             m = i["memory_info"].rss
             try: m = p.memory_full_info().uss
             except Exception: pass
+            if "--no-sandbox" in (i["cmdline"] or []): out.append(["runs without sandbox", 0, 0])
             out.append([i["name"], round(i["memory_info"].rss / 2**20, 1), round(m / 2**20, 1)])
     print(json.dumps({"processes": out, "rss": round(sum(o[1] for o in out), 1), "unique": round(sum(o[2] for o in out), 1)}))
 

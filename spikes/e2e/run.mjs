@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { mac, sleep, start, until, win } from "./drive.mjs";
 
-const { values: o } = parseArgs({ options: Object.fromEntries(["shell", "exe", "release-exe", "app", "data", "out", "python", "lsd", "skip", "desk"].map((k) => [k, { type: "string" }])) });
+const { values: o } = parseArgs({ options: Object.fromEntries(["shell", "exe", "release-exe", "app", "data", "out", "python", "lsd", "skip", "desk", "app-python", "args"].map((k) => [k, { type: "string" }])) });
 const here = import.meta.dirname, out = (f) => join(o.out, f), py = o.python ?? (win ? "python" : "python3");
 mkdirSync(o.out, { recursive: true });
 const run = promisify(execFile);
@@ -25,15 +25,23 @@ async function step(name, f) {
   console.log(results.steps[name].ok ? "ok  " : "FAIL", name, results.steps[name].note ?? ""); save();
 }
 
-const env = { SPIKE_PYTHON: o.python ?? py, ...(o.lsd ? { SPIKE_LSD: o.lsd } : {}) };
+const env = { ...(o["app-python"] ? { SPIKE_PYTHON: o["app-python"] } : {}), ...(o.lsd ? { SPIKE_LSD: o.lsd } : {}) };
 const usnic = join(o.data, "usnic-hmbc"), dense = join(o.data, "dense-hmbc");
-let a = await start({ shell: o.shell, exe: o.exe, env, log: out("app.log") }), d = a.d;
+const args = o.args ? o.args.split(" ") : [];
+let a = await start({ shell: o.shell, exe: o.exe, args, env, log: out("app.log") }), d = a.d;
 Object.assign(results.data, { via: d.via, trustedInput: d.trusted, version: a.version, readyMs: [a.readyMs] });
 const state = () => d.eval(() => window.spike.state());
 const status = (re, ms = 20000) => until(`status ${re}`, async () => { const s = (await state()).status; return re.test(s) && s; }, ms);
 
 await step("start-page", async () => { await d.shot(out("01-start.png")); const s = await state(); results.data.page = s; return s.font; });
-await step("open-spectrum", async () => { await d.eval((p) => window.spike.open(p), usnic); await status(/2048 × 2048/); await sleep(300); await d.shot(out("02-spectrum.png")); results.data.open = await d.eval(() => window.spike.result.open); });
+await step("open-spectrum", async () => { await d.eval((p) => window.spike.open(p), usnic); await status(/2048 × 2048/); await sleep(300); await d.shot(out("02-spectrum.png")); await desk("shot", out("02-screen.png")); results.data.open = await d.eval(() => window.spike.result.open); });
+await step("webgl-on-screen", async () => {
+  // What a driver photographs is not always what the screen shows. Four canvases that differ in their context options, each half drawn.
+  await d.eval(() => { const kinds = [["webgl2", {}], ["webgl2", { alpha: false }], ["webgl2", { preserveDrawingBuffer: true }], ["webgl", {}]];
+    window.probes = kinds.map(([k, o], i) => { const c = document.createElement("canvas"); c.width = 120; c.height = 80; Object.assign(c.style, { position: "fixed", left: `${200 + i * 140}px`, top: "200px", zIndex: 9 }); document.body.append(c);
+      const g = c.getContext(k, o); g.clearColor(0.9, 0.1, 0.5, 1); g.clear(g.COLOR_BUFFER_BIT); return c; }); });
+  await sleep(600); await desk("shot", out("02-screen-probes.png")); await d.eval(() => { window.probes.forEach((c) => c.remove()); });
+});
 await step("open-dense", async () => { await d.eval((p) => window.spike.open(p), dense); await status(/4096 × 2048/); await sleep(300); await d.shot(out("03-dense.png")); results.data.openDense = await d.eval(() => window.spike.result.open); });
 
 const box = async () => { const p = (await state()).plot; return { x: p.left, y: p.top, w: p.width, h: p.height }; };
@@ -101,8 +109,8 @@ if (o.desk === "no") process.exit(0);
 
 // From here on nothing but the desktop: real pointer, real keys, real screen, and the untouched release package.
 const exe = o["release-exe"] ?? o.exe;
-for (let i = 0; i < 4; i++) await step(`restart-${i}`, async () => { const b = await start({ shell: o.shell, exe, env, log: out("restart.log"), attach: false }); results.data.readyMs.push(b.readyMs); if (i === 3) { await sleep(1500); results.data.memoryStart = JSON.parse(await desk("memory", o.app.replace("Spike ", "spike-").toLowerCase()).catch(() => "null")); results.data.memoryStart2 = JSON.parse(await desk("memory", o.app).catch(() => "null")); } await b.stop(); });
-a = await start({ shell: o.shell, exe, env: { ...env, SPIKE_OPEN: dense }, log: out("desk.log"), attach: false });
+for (let i = 0; i < 4; i++) await step(`restart-${i}`, async () => { const b = await start({ shell: o.shell, exe, args, env, log: out("restart.log"), attach: false }); results.data.readyMs.push(b.readyMs); if (i === 3) { await sleep(1500); results.data.memoryStart = JSON.parse(await desk("memory", o.app.replace("Spike ", "spike-").toLowerCase()).catch(() => "null")); results.data.memoryStart2 = JSON.parse(await desk("memory", o.app).catch(() => "null")); } await b.stop(); });
+a = await start({ shell: o.shell, exe, args, env: { ...env, SPIKE_OPEN: dense }, log: out("desk.log"), attach: false });
 await sleep(2500);
 await step("desk-photo", async () => { await desk("shot", out("20-desktop.png")); results.data.screen = JSON.parse(await desk("size")); });
 await step("desk-memory", async () => { results.data.memory = { path: JSON.parse(await desk("memory", o.app)), name: JSON.parse(await desk("memory", o.app.replace("Spike ", "spike-").toLowerCase())) }; });

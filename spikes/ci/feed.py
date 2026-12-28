@@ -33,7 +33,7 @@ with open(f"{out}/own/manifest.json", "w", newline="\n") as f:
 subprocess.run(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", f"{out}/own/manifest.json", "-out", f"{out}/own/manifest.sig"], check=True)
 assert os.path.getsize(f"{out}/own/manifest.sig") == 64
 
-pkg = one(ta + {"darwin": "/macos/*.app.tar.gz", "win32": "/nsis/*-setup.exe", "linux": "/appimage/*.AppImage"}[plat])
+pkg = one(ta + {"darwin": "/macos/*.app.tar.gz", "win32": "/nsis/*-setup.exe", "linux": "/appimage/Spike*.AppImage"}[plat])
 name = os.path.basename(pkg).replace(" ", "-")
 shutil.copy(pkg, f"{out}/tauri/{name}")
 target = {"darwin": "darwin", "win32": "windows", "linux": "linux"}[plat] + ("-aarch64" if arch == "arm64" else "-x86_64")

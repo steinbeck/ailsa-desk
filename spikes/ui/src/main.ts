@@ -5,7 +5,8 @@ import { getShell, type Shell } from "./shell.ts";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const plot = document.querySelector("main")!, axes = $<HTMLCanvasElement>("axes"), level = $<HTMLInputElement>("level");
 const status = (t: string) => { $("status").textContent = t; };
-const c = new Contours($<HTMLCanvasElement>("gl"));
+let c: Contours;
+try { c = new Contours($<HTMLCanvasElement>("gl")); } catch (e) { $("empty").textContent = `The spectrum view cannot start: ${e instanceof Error ? e.message : e}`; status("No WebGL2"); throw e; }
 let shell: Shell, dirty = false, cursor: [number, number] | null = null;
 const frames: number[] = [];
 let lastFrame = 0;
@@ -146,6 +147,9 @@ async function start() {
     else if (e.type === "progress") status(`LSD is running, ${(e.ms / 1000).toFixed(1)} s`);
     else if (e.type === "update") { result.update = e.text; status(e.text); }
   });
+  // The graphics process can go away (driver update, sleep, too little memory). Say so and draw again when it is back.
+  c.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); shell.log(`WEBGL LOST ${(e as WebGLContextEvent).statusMessage}`); status("The graphics driver was reset"); });
+  c.canvas.addEventListener("webglcontextrestored", () => { shell.log("WEBGL RESTORED"); location.reload(); });
   theme(); await document.fonts.load('13px "Inter Variable"');
   const i = await shell.info();
   $("version").textContent = `${shell.name} ${i.version}`;

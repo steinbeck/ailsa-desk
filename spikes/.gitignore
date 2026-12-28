@@ -7,3 +7,4 @@ tauri/binaries/
 tauri/gen/
 electron/update-key.pem
 out/
+bundle/

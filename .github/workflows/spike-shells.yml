@@ -12,6 +12,8 @@ concurrency:
 env:
   # If this file names a run, its packages are tested and nothing is built.
   REUSE: spikes/ci/reuse-run.txt
+  ENGINES_RUN: "52288147090"
+  PYTHON_RUN: "52288466241"
 jobs:
   plan:
     runs-on: ubuntu-24.04
@@ -46,6 +48,15 @@ jobs:
         with: { toolchain: 1.101.0 }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { workspaces: "spikes/core\nspikes/tauri" }
+      - name: Engines and Python runtime from the two sister spikes
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          case "$RUNNER_OS" in macOS) e=macos-arm64 t=aarch64-apple-darwin;; Windows) e=windows-x86_64 t=x86_64-pc-windows-msvc;; *) e=linux-x86_64 t=x86_64-unknown-linux-gnu;; esac
+          gh run download "$ENGINES_RUN" -R "$GITHUB_REPOSITORY" -n engines-$e -D "$RUNNER_TEMP/e"
+          gh run download "$PYTHON_RUN" -R "$GITHUB_REPOSITORY" -n python-runtime-$t -D "$RUNNER_TEMP/p"
+          mkdir -p bundle/engines; cd "$RUNNER_TEMP"; tar xzf e/*.tar.gz -C "$GITHUB_WORKSPACE/spikes/bundle/engines"; tar xzf p/*.tar.gz -C p
+          mv p/ailsa-desk-chem-*/python p/ailsa-desk-chem-*/THIRD-PARTY-LICENSES.txt "$GITHUB_WORKSPACE/spikes/bundle/"
+          cd "$GITHUB_WORKSPACE/spikes"; rm -rf bundle/engines/share; du -sh bundle/*; ls bundle/python; find bundle -type l | head
       - name: Linux libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev patchelf rpm
@@ -73,11 +84,11 @@ jobs:
           pub=$(cat "$RUNNER_TEMP/tauri.key.pub")
           case "$RUNNER_OS" in macOS) b=app,dmg;; Windows) b=nsis;; *) b=appimage,deb,rpm;; esac
           for v in 0.0.1 0.0.2; do
-            npx tauri build --bundles $b --config "{\"version\":\"$v\",\"plugins\":{\"updater\":{\"pubkey\":\"$pub\"}}}"
+            npx tauri build --bundles $b --config "{\"version\":\"$v\",\"bundle\":{\"resources\":{\"../bundle/\":\"bundle/\"}},\"plugins\":{\"updater\":{\"pubkey\":\"$pub\"}}}"
             mkdir -p ../out/tauri-$v && mv target/release/bundle ../out/tauri-$v/
           done
           if [ "$RUNNER_OS" = macOS ]; then
-            npx tauri build --bundles dmg --features webdriver --config "{\"plugins\":{\"updater\":{\"pubkey\":\"$pub\"}}}"
+            npx tauri build --bundles dmg --features webdriver --config "{\"bundle\":{\"resources\":{\"../bundle/\":\"bundle/\"}},\"plugins\":{\"updater\":{\"pubkey\":\"$pub\"}}}"
             mkdir -p ../out/tauri-webdriver && mv target/release/bundle ../out/tauri-webdriver/
           fi
       - name: Self-signed variant
@@ -89,8 +100,8 @@ jobs:
           mkdir -p pkg/electron pkg/tauri
           python3 ci/feed.py electron/dist-0.0.2 out/tauri-0.0.2/bundle "$RUNNER_TEMP/own.pem" pkg/feed 0.0.2
           for e in dmg zip exe AppImage deb rpm; do
-            find electron/dist-0.0.1 -maxdepth 1 -name "*.$e" -exec cp {} pkg/electron/ \;
-            find out/tauri-0.0.1/bundle -name "*.$e" -exec cp {} pkg/tauri/ \;
+            find electron/dist-0.0.1 -maxdepth 1 -iname "spike*.$e" -exec cp {} pkg/electron/ \;
+            find out/tauri-0.0.1/bundle -iname "spike*.$e" -exec cp {} pkg/tauri/ \;
           done
           if [ -d out/tauri-webdriver ]; then mkdir -p pkg/tauri-webdriver && find out/tauri-webdriver -name '*.dmg' -exec cp {} pkg/tauri-webdriver/ \; ; fi
           ls -lR pkg
@@ -135,7 +146,7 @@ jobs:
           python -m pip install -q pyautogui tkinterdnd2 psutil pillow numpy nmrglue
           python data/fetch.py data/cache
           (cd e2e && npm ci --no-audit --no-fund)
-          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 webkit2gtk-driver xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend libfuse2t64 python3-tk; touch ~/.Xauthority; fi
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick dbus-x11 webkit2gtk-driver xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend libfuse2t64 python3-gi gir1.2-gtk-3.0; touch ~/.Xauthority; fi
       - name: Install the package
         run: ci/install.sh "${{ matrix.shell }}"
       - name: Drive it

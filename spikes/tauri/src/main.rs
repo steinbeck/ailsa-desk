@@ -16,8 +16,8 @@ fn now() -> u64 {
 }
 fn log(line: &str) {
     println!("{line}");
-    // Installers restart the app without our environment, so an existing file in the temp folder also switches the log on.
-    let fallback = std::env::temp_dir().join("spike-shells.log");
+    // Installers restart the app without our environment, so an existing file in the home folder also switches the log on.
+    let fallback = std::env::home_dir().unwrap_or_default().join("spike-shells.log");
     if let Some(p) = std::env::var_os("SPIKE_LOG").map(std::path::PathBuf::from).or_else(|| fallback.exists().then_some(fallback))
         && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p)
     {
@@ -133,6 +133,15 @@ fn main() {
         let exe = std::env::var_os("SPIKE_CORE").map(Into::into).unwrap_or_else(|| {
             tauri::process::current_binary(&app.env()).unwrap_or_default().with_file_name(if cfg!(windows) { "spike-core.exe" } else { "spike-core" })
         });
+        // Engines and the Python runtime travel inside the package.
+        let bundle = app.path().resource_dir()?.join("bundle");
+        let x = if cfg!(windows) { ".exe" } else { "" };
+        for (var, file) in [("SPIKE_LSD", format!("engines/bin/lsd{x}")), ("SPIKE_PYTHON", if cfg!(windows) { "python/python.exe" } else { "python/bin/python3.14" }.into())] {
+            if std::env::var_os(var).is_none() && bundle.join(&file).exists() {
+                // Before any other thread reads the environment: the core starts below.
+                unsafe { std::env::set_var(var, bundle.join(&file)) };
+            }
+        }
         let h = app.handle().clone();
         app.manage(core::Core::start(&exe, move |method, p| {
             if method == "lsd.progress" {

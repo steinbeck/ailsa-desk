@@ -1,8 +1,11 @@
 /** One small driver interface for every shell and system. */
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { existsSync, readFileSync, rmSync } from "node:fs";
+import { basename } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+const run = promisify(execFile);
 const win = process.platform === "win32", mac = process.platform === "darwin";
 
 async function until(what, f, ms = 45000) {
@@ -11,9 +14,9 @@ async function until(what, f, ms = 45000) {
 }
 
 /** Chromium and WebView2: the unmodified release package, remote debugging port, trusted input. */
-async function cdp(port) {
+async function cdp(port, ms) {
   const { chromium } = await import("playwright-core");
-  await until("debugging port", async () => (await fetch(`http://127.0.0.1:${port}/json/version`)).ok);
+  await until("debugging port", async () => (await fetch(`http://127.0.0.1:${port}/json/version`)).ok, ms);
   const b = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   const p = await until("page", () => b.contexts()[0].pages().find((q) => /ui|localhost/.test(q.url())));
   return {
@@ -62,7 +65,18 @@ export async function start({ shell, exe, env, log, args = [], attach = true }) 
   let child, t0 = Date.now(), d = null, helper = null;
   if (!attach) child = spawn(exe, args, { env: e, ...io });
   else if (shell === "electron") { child = spawn(exe, ["--remote-debugging-port=9222", ...args], { env: e, ...io }); d = await cdp(9222); }
-  else if (win) { child = spawn(exe, args, { env: { ...e, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222" }, ...io }); d = await cdp(9222); }
+  else if (win) {
+    // Two ways to open the debugging port of an unmodified package. The environment variable is the documented one.
+    for (const way of ["environment variable", "machine policy"]) {
+      if (way === "machine policy") await run("reg", ["add", "HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments", "/v", basename(exe), "/t", "REG_SZ", "/d", "--remote-debugging-port=9222", "/f"]);
+      t0 = Date.now(); child = spawn(exe, args, { env: way === "machine policy" ? e : { ...e, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222" }, ...io });
+      try { d = await cdp(9222, 15000); d.via += `, port opened by ${way}`; break; } catch (x) {
+        console.log(`WebView2: ${way} did not open the port`);
+        const q = await run("powershell", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine; whoami /groups | Select-String 'Mandatory Label'"]).catch((y) => y); console.log(q.stdout);
+        child.kill(); await sleep(1500); if (way === "machine policy") throw x;
+      }
+    }
+  }
   else if (mac) { child = spawn(exe, args, { env: { ...e, TAURI_WEBDRIVER_PORT: "4445" }, ...io }); d = await wd(4445, {}, "WebDriver server embedded into a test build", false); }
   else {
     helper = spawn("WebKitWebDriver", ["--port=4444"], { env: { ...e, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true" }, ...io });
@@ -73,7 +87,7 @@ export async function start({ shell, exe, env, log, args = [], attach = true }) 
   return {
     d, child, readyMs: Number(line.split(" ")[0]) - t0, version: line.split(" version ")[1]?.trim(),
     logText: () => readFileSync(log, "utf8"),
-    async stop() { await d?.close().catch(() => {}); child?.kill(); helper?.kill(); await sleep(800); if (child && child.exitCode === null) child.kill("SIGKILL"); if (helper) spawn("pkill", ["-f", exe]); },
+    async stop() { await d?.close().catch(() => {}); child?.kill(); helper?.kill(); if (helper) await run("pkill", ["-x", basename(exe).slice(0, 15)]).catch(() => {}); await sleep(800); if (child && child.exitCode === null) child.kill("SIGKILL"); },
   };
 }
 export { sleep, until, win, mac };

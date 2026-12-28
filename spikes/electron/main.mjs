@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session } from "electron";
 import { appendFileSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Core } from "./core.mjs";
@@ -8,8 +8,8 @@ import { update } from "./own-updater.mjs";
 
 const here = import.meta.dirname, env = process.env;
 const exe = process.platform === "win32" ? ".exe" : "";
-// Installers restart the app without our environment, so an existing file in the temp folder also switches the log on.
-const fallbackLog = join(tmpdir(), "spike-shells.log"), logFile = env.SPIKE_LOG ?? (existsSync(fallbackLog) ? fallbackLog : null);
+// Installers restart the app without our environment, so an existing file in the home folder also switches the log on.
+const fallbackLog = join(homedir(), "spike-shells.log"), logFile = env.SPIKE_LOG ?? (existsSync(fallbackLog) ? fallbackLog : null);
 const log = (line) => { console.log(line); if (logFile) appendFileSync(logFile, `${Date.now()} ${line}\n`); };
 let win = null, core = null;
 const send = (m) => win?.webContents.send("shell-event", m);
@@ -45,8 +45,17 @@ function menu() {
   ]));
 }
 
+// Measured without a GPU, four CPU threads, 4096 x 2048 points: by default there is no WebGL2 at all. "enable-unsafe-swiftshader"
+// alone creates a context that is lost at the first upload. "use-angle=swiftshader-webgl" draws in 67 ms, Mesa's llvmpipe in 33 ms.
+// Chromium's blocklist is what keeps llvmpipe out.
+if (process.platform === "linux" && !env.SPIKE_SWITCHES) app.commandLine.appendSwitch("ignore-gpu-blocklist");
+if (env.SPIKE_SWITCHES) for (const s of env.SPIKE_SWITCHES.split(" ")) { const [k, v] = s.replace(/^--/, "").split("="); app.commandLine.appendSwitch(k, v); }
 app.enableSandbox();
 app.whenReady().then(() => {
+  // Engines and the Python runtime travel inside the package.
+  const bundle = join(app.isPackaged ? process.resourcesPath : here, "bundle"), inside = (...p) => { const f = join(bundle, ...p); return existsSync(f) ? f : undefined; };
+  env.SPIKE_LSD ??= inside("engines", "bin", `lsd${exe}`) ?? "lsd";
+  env.SPIKE_PYTHON ??= inside("python", ...(exe ? ["python.exe"] : ["bin", "python3.14"])) ?? "python3";
   core = new Core(env.SPIKE_CORE ?? join(app.isPackaged ? process.resourcesPath : join(here, "../core/target/release"), `spike-core${exe}`), (method, params) => { if (method === "lsd.progress") send({ type: "progress", ms: params.ms }); });
   const root = join(here, app.isPackaged ? "ui" : "../ui/dist");
   protocol.handle("app", async (req) => {
