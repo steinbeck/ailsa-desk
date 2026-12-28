@@ -57,9 +57,14 @@ async function through(name, options) {
       n => /\d+/.exec(document.querySelector(".tour-about p")?.textContent ?? "")?.[0] === String(n),
       i + 1,
     );
-    const doIt = page.locator(".tour-buttons > .button").first();
+    // Either the button of the tour itself or the one of the question it shows; looking may come before deciding.
+    const doIt = page.locator(".tour-buttons > .button:first-child, .tour-offer .button.primary").first();
     const next = page.locator(".tour-ways .button").last();
-    if (await next.isDisabled()) await doIt.click();
+    for (let n = 0; n < 3 && (await next.isDisabled()) && (await doIt.count()) > 0; n++) {
+      // The button goes away as soon as the step before has worked, perhaps just now.
+      await doIt.click({ timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(400);
+    }
     await page.waitForFunction(
       () => !document.querySelector(".tour-ways .button:last-child")?.hasAttribute("data-disabled"),
       null,
