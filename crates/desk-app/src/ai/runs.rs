@@ -13,7 +13,7 @@ use desk_ai::transcript::{Line, Record};
 use desk_ai::{Call, Host, Past, Plan, Run, RunEvent, ToolOutput, ToolSpec, Tools, Verdict};
 use desk_core::command::Command;
 use desk_core::exec::{Done, Refusal};
-use desk_core::model::{Actor, AiRole, AiRun, AiState, Id, Kind, Usage, Wish};
+use desk_core::model::{Actor, AiRole, AiRun, AiState, Conclusion, ConclusionKind, Id, Kind, Usage, Wish};
 use desk_core::text;
 use desk_core::text::{Language, Text};
 use serde::{Deserialize, Serialize};
@@ -31,7 +31,9 @@ const FAREWELL: Duration = Duration::from_secs(15);
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Start {
-    pub service: String,
+    /// None: the one set as usual.
+    #[serde(default)]
+    pub service: Option<String>,
     /// None: as set for the service.
     #[serde(default)]
     pub model: Option<String>,
@@ -43,6 +45,25 @@ pub struct Start {
     #[serde(default)]
     pub limits: Option<Limits>,
     /// In which the AI writes; the interface knows it if the settings follow the system.
+    #[serde(default)]
+    pub language: Option<Language>,
+}
+
+/// A second AI that tries to refute the present conclusion.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Look {
+    /// None: the one that stands.
+    #[serde(default)]
+    pub conclusion: Option<Id>,
+    #[serde(default)]
+    pub service: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
+    #[serde(default)]
+    pub limits: Option<Limits>,
     #[serde(default)]
     pub language: Option<Language>,
 }
@@ -354,10 +375,14 @@ impl Runs {
         lock(&self.going).retain(|g| !Arc::ptr_eq(g, done));
     }
 
-    /// Takes the place of a run, unless it is taken.
+    pub(crate) fn is_at_work(&self) -> bool {
+        !lock(&self.going).is_empty()
+    }
+
+    /// Takes the only place there is: a reviewer has to look at something that stands still.
     fn enter(&self, going: &Arc<Going>) -> Result<(), Refusal> {
         let mut all = lock(&self.going);
-        if all.iter().any(|g| g.role == going.role) {
+        if !all.is_empty() {
             return Err(busy());
         }
         all.push(Arc::clone(going));
@@ -375,7 +400,7 @@ struct Ready {
 }
 
 impl Ready {
-    fn new(app: &App, id: &str, model: Option<String>, effort: Option<String>) -> Result<Self, Refusal> {
+    fn new(app: &Arc<App>, id: &str, model: Option<String>, effort: Option<String>) -> Result<Self, Refusal> {
         let service = services::find(app, id)?;
         // Said before the key is taken out of its store, which may ask the person for permission.
         consent::require(&*app.state()?, &service.destination())?;
@@ -396,16 +421,8 @@ impl App {
 
     /// Starts an AI that works on the case. Returns the run at once.
     pub fn ai_start(self: &Arc<Self>, wanted: Start) -> Result<Id, Refusal> {
-        let ready = Ready::new(self, &wanted.service, wanted.model, wanted.effort)?;
-        let usual = self.settings.now().ai.limits;
-        let limits = wanted.limits.unwrap_or(Limits {
-            // Where the price is unknown, a limit on money would only keep the run from starting.
-            usd: usual.usd.filter(|_| ready.provider.knows_price(&ready.model)),
-            ..usual
-        });
-        limits.check()?;
+        let ready = Ready::new(self, &self.service_or_usual(wanted.service), wanted.model, wanted.effort)?;
         let language = self.language(wanted.language);
-        let Strategy { version, text } = strategy::solver(language);
         let message = wanted.message.filter(|m| !m.trim().is_empty()).unwrap_or_else(|| {
             text!(
                 "Determine the constitution of the compound in this project.",
@@ -414,6 +431,71 @@ impl App {
             .get(language)
             .to_owned()
         });
+        self.begin(ready, wanted.limits, AiRole::Solver, None, strategy::solver(language), message)
+    }
+
+    /// Starts an AI that tries to refute a conclusion. It sees the data, the entries and the conclusion, but none of the
+    /// reasons an AI gave for them, and it can change nothing except record its verdict.
+    pub fn ai_review(self: &Arc<Self>, wanted: Look) -> Result<Id, Refusal> {
+        let state = self.state()?;
+        let standing = match &wanted.conclusion {
+            Some(id) => state.get::<Conclusion>(id).filter(|c| !c.withdrawn),
+            None => state.all::<Conclusion>().filter(|c| !c.withdrawn).last(),
+        };
+        let standing = standing.ok_or_else(|| {
+            Refusal::invalid(text!(
+                "There is no conclusion that could be reviewed.",
+                "Es gibt keinen Schluss, der sich prüfen ließe."
+            ))
+        })?;
+        let ready = Ready::new(self, &self.service_or_usual(wanted.service), wanted.model, wanted.effort)?;
+        let language = self.language(wanted.language);
+        let what = match (standing.kind, &standing.smiles) {
+            (ConclusionKind::Proposal, Some(smiles)) => {
+                let key = standing.key.as_deref().unwrap_or("");
+                text!("the structure {} ({})", "die Struktur {} ({})"; smiles, key)
+            }
+            (ConclusionKind::Proposal, None) => text!("a structure", "eine Struktur"),
+            (ConclusionKind::Undecided, _) => {
+                text!("that several structures remain possible", "dass mehrere Strukturen möglich bleiben")
+            }
+            (ConclusionKind::NothingFits, _) => {
+                text!("that no structure fits the data", "dass keine Struktur zu den Daten passt")
+            }
+            (ConclusionKind::NotEnoughData, _) => {
+                text!("that the data are not sufficient", "dass die Daten nicht ausreichen")
+            }
+        };
+        let message = Text::new(
+            format!("Conclusion {} of this project is {}. Try to refute it.", standing.id, what.en),
+            format!("Der Schluss {} dieses Projekts lautet: {}. Versuche, ihn zu widerlegen.", standing.id, what.de),
+        );
+        let message = message.get(language).to_owned();
+        let about = Some(standing.id.clone());
+        self.begin(ready, wanted.limits, AiRole::Reviewer, about, strategy::reviewer(language), message)
+    }
+
+    fn service_or_usual(&self, id: Option<String>) -> String {
+        id.unwrap_or_else(|| self.settings.now().ai.usual)
+    }
+
+    fn begin(
+        self: &Arc<Self>,
+        ready: Ready,
+        limits: Option<Limits>,
+        role: AiRole,
+        about: Option<Id>,
+        strategy: Strategy,
+        message: String,
+    ) -> Result<Id, Refusal> {
+        let Strategy { version, text } = strategy;
+        let usual = self.settings.now().ai.limits;
+        let limits = limits.unwrap_or(Limits {
+            // Where the price is unknown, a limit on money would only keep the run from starting.
+            usd: usual.usd.filter(|_| ready.provider.knows_price(&ready.model)),
+            ..usual
+        });
+        limits.check()?;
         let to = ready.service.destination();
         let mut going = None;
         self.change(|desk| {
@@ -422,7 +504,7 @@ impl App {
             let now = desk.journal().last_step();
             let new = Arc::new(Going {
                 id: id.clone(),
-                role: AiRole::Solver,
+                role,
                 actor: Actor::Ai { run: id.to_string(), model: ready.model.clone() },
                 recipient: to.recipient.clone(),
                 address: to.address.clone(),
@@ -437,7 +519,8 @@ impl App {
                 let id = tx.new_id(Kind::AiRun);
                 tx.put(AiRun {
                     id: id.clone(),
-                    role: AiRole::Solver,
+                    role,
+                    about: about.clone(),
                     provider: ready.service.name.clone(),
                     service: ready.service_id.clone(),
                     recipient: to.recipient.clone(),
@@ -451,9 +534,15 @@ impl App {
                     limit_tokens: limits.tokens,
                     told: now,
                 });
-                let text = text!(
-                    "AI started: {} through {}", "KI gestartet: {} über {}"; ready.model, ready.service.name
-                );
+                let text = match role {
+                    AiRole::Solver => text!(
+                        "AI started: {} through {}", "KI gestartet: {} über {}"; ready.model, ready.service.name
+                    ),
+                    AiRole::Reviewer => text!(
+                        "Review by an AI started: {} through {}", "Prüfung durch eine KI gestartet: {} über {}";
+                        ready.model, ready.service.name
+                    ),
+                };
                 Ok(Done::with(text, vec![id]))
             });
             if recorded.is_err() {
@@ -472,7 +561,8 @@ impl App {
             strategy: version,
             limit_usd: limits.usd,
             limit_tokens: limits.tokens,
-            may_ask: true,
+            // Nobody helps a reviewer.
+            may_ask: role == AiRole::Solver,
         };
         self.launch(&going, |engine, host| engine.start(ready.provider, plan, host, message));
         Ok(going.id.clone())
@@ -552,7 +642,10 @@ impl App {
             model: ready.model,
             effort: ready.effort,
             // The instructions stay those the run was started with, also after an update of the app.
-            system: past.system.clone().unwrap_or_else(|| strategy::solver(self.language(None)).text),
+            system: past.system.clone().unwrap_or_else(|| match run.role {
+                AiRole::Solver => strategy::solver(self.language(None)).text,
+                AiRole::Reviewer => strategy::reviewer(self.language(None)).text,
+            }),
             strategy: run.strategy,
             limit_usd: limits.usd,
             limit_tokens: limits.tokens,
@@ -584,36 +677,36 @@ impl App {
         }
     }
 
-    fn solver(&self) -> Result<Run, Refusal> {
-        self.ai.runs.all().iter().find(|g| g.role == AiRole::Solver).and_then(|g| g.run()).ok_or_else(not_running)
+    fn at_work(&self) -> Result<Run, Refusal> {
+        self.ai.runs.all().first().and_then(|g| g.run()).ok_or_else(not_running)
     }
 
     /// Holds the run before its next step.
     pub fn ai_pause(&self) -> Result<(), Refusal> {
-        self.solver().map(|run| run.pause())
+        self.at_work().map(|run| run.pause())
     }
     pub fn ai_go_on(&self) -> Result<(), Refusal> {
-        self.solver().map(|run| run.go_on())
+        self.at_work().map(|run| run.go_on())
     }
     /// The person works by hand; the AI waits.
     pub fn ai_take_over(&self) -> Result<(), Refusal> {
-        self.solver().map(|run| run.take_over())
+        self.at_work().map(|run| run.take_over())
     }
     pub fn ai_hand_back(&self, note: Option<String>) -> Result<(), Refusal> {
-        self.solver().map(|run| run.hand_back(note))
+        self.at_work().map(|run| run.hand_back(note))
     }
     /// A message to the AI, or the answer to its question.
     pub fn ai_say(&self, text: String) -> Result<(), Refusal> {
         if text.trim().is_empty() {
             return Err(Refusal::invalid(text!("The message is empty.", "Die Nachricht ist leer.")));
         }
-        self.solver().map(|run| run.say(text))
+        self.at_work().map(|run| run.say(text))
     }
     /// The answer to its wish to change what a person decided.
     pub fn ai_decide(&self, agree: bool, remark: Option<String>) -> Result<(), Refusal> {
         let remark = remark.filter(|r| !r.trim().is_empty());
         let verdict = if agree { Verdict::Agreed } else { Verdict::Declined(remark) };
-        if self.solver()?.decide(verdict) {
+        if self.at_work()?.decide(verdict) {
             return Ok(());
         }
         Err(Refusal::invalid(text!(
@@ -622,12 +715,12 @@ impl App {
         )))
     }
     pub fn ai_stop(&self) -> Result<(), Refusal> {
-        self.solver().map(|run| run.stop())
+        self.at_work().map(|run| run.stop())
     }
 
     pub fn ai_limits(self: &Arc<Self>, limits: Limits) -> Result<(), Refusal> {
         limits.check()?;
-        let going = self.ai.runs.all().into_iter().find(|g| g.role == AiRole::Solver).ok_or_else(not_running)?;
+        let going = self.ai.runs.all().into_iter().next().ok_or_else(not_running)?;
         going.run().ok_or_else(not_running)?.set_limits(limits.usd, limits.tokens);
         record(self, &going.id, |run| {
             (run.limit_usd, run.limit_tokens) = (limits.usd, limits.tokens);

@@ -5,7 +5,9 @@ import { accessTexts } from "./texts.ai-settings";
 import { around } from "./texts.around";
 import { conditionTexts } from "./texts.conditions";
 import { doubtTexts } from "./texts.doubts";
+import { insightTexts } from "./texts.insight";
 import { lookup } from "./texts.lookup";
+import { outsideTexts } from "./texts.outside";
 import { reportTexts } from "./texts.report";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
@@ -40,10 +42,6 @@ const main = define({
     de: "Alles bis zum letzten Schritt ist gespeichert. Starte die App neu, um weiterzuarbeiten.",
   },
   "lost.restart": { en: "Restart", de: "Neu starten" },
-  "damaged.text": {
-    en: "This project file is damaged. What could be read is shown; to continue working, save a copy.",
-    de: "Diese Projektdatei ist beschädigt. Zu sehen ist, was lesbar war; zum Weiterarbeiten bitte eine Kopie sichern.",
-  },
 
   "sample.formula": { en: "Molecular formula", de: "Summenformel" },
   "sample.formulaHint": { en: "e.g. C14H18O2", de: "z. B. C14H18O2" },
@@ -268,7 +266,9 @@ const main = define({
 export const texts = {
   ...main,
   ...accessTexts,
+  ...outsideTexts,
   ...doubtTexts,
+  ...insightTexts,
   ...aiTexts,
   ...spectraTexts,
   ...around,

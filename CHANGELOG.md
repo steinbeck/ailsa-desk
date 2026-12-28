@@ -23,11 +23,17 @@ The first preview. It is a prototype: please check its results, and expect error
   Nuzillard.
 - **Judge**: ranking by predicted 13C shifts with the deviation of each atom, comparison side by side, what follows if a correlation is
   read differently, which entries contradict each other, a list of what a result rests on.
+- **Work with an AI, if you want**: Claude Code with your own account, the Claude API, local models or other services. It works with the
+  same commands as you, you see each step, can pause it, ask it, correct it and take over. Nothing is sent before you agree in the project;
+  titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside
+  can use the tools as well (Model Context Protocol), asked about in each project.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **AI**: a model of your choice works on the case with the same commands as you, through Claude Code, the Claude API, a service with the
   interface of OpenAI or a model on your own computer. Every step can be watched, stopped and corrected; names, titles and paths of
   your data are not sent.
 - **Record**: every step with its reason, undo and redo without limit, one project file with everything in it, recovery after a crash.
+- **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
+  put together again.
 - English and German, light and dark, operation by keyboard.
 
 ### Known limits

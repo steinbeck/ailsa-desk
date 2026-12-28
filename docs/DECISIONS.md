@@ -30,6 +30,18 @@ first. *Rejected for now:* a Rust cheminformatics library; PyInstaller one-file 
 each step, readable for decades with common tools, one file to pass on. *Rejected:* a ZIP container (every save rewrites
 everything, so crash safety needs a second mechanism); a folder (falls apart when mailed or synchronised).
 
+**D-60 An old project opens by what it contains, not by what its commands were called.** The state follows from the changes of the steps; an
+unknown command is kept as text and cannot be undone. Older formats are upgraded in the app's own copy, and the user's file gets a copy
+beside it before it is replaced. A project of each format stays in the tests. *Why:* commands will change with every version, and a case
+from years ago must open. *Rejected:* translating old commands (work with every change, and wrong the day one is forgotten); upgrading the
+user's file when it is opened (looking at something must not change it).
+
+**D-61 A damaged project is put together anew instead of being opened for reading up to the damage.** Each step has a checksum, and the app
+reads the pages of the file itself where SQLite gives up. What was lost is said in the window and in the record; the damaged file stays
+untouched. *Why:* steps after a damaged one are usually whole, and they contain the entities as they were. *Evidence:*
+`crates/desk-core/tests/damaged_files.rs`: random faults never bring a step that says something else than before. *Rejected:* SQLite's own
+`.recover`, which is part of its command line, not of the library, and knows nothing of steps and their checksums.
+
 **D-06 Some statements LSD cannot express are checked afterwards.** LSD has no way to say "this proton belongs to C-9 or
 C-10", and its tolerance for long couplings (`ELIM`) applies to all correlations together. LSD receives the weaker
 statement; the app removes candidates that violate the exact one and reports the number. *Evidence:* evaluation by hand:
@@ -148,6 +160,12 @@ belong to the case, not to the app, and one general “yes” says nothing.
 **D-41 An AI is told, then it knows, then it may act.** The core refuses a command that rests on an outdated picture; news count
 as known only when the model begins its next answer. *Why:* models call several tools at once, and the second call was decided
 before the result of the first was read.
+
+**D-42 A program from outside is asked about in each project, not once for all.** *Why:* the plan had one permission per program,
+but the next project may be confidential, and the program sends what it reads to a service we do not know. Off by default.
+
+**D-43 The reviewer does not see why an AI made an entry.** It sees who made it and what people wrote. *Why:* reasons lead along
+the same path; what can be checked is in the data.
 
 ## Known compounds
 

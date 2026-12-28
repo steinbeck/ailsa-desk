@@ -1,0 +1,1179 @@
+{
+  "steps": [
+    {
+      "step": 1,
+      "at": "2026-12-28T12:00:01Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Changed title or remarks of the project",
+        "de": "Titel oder Bemerkungen des Projekts geändert"
+      }
+    },
+    {
+      "step": 2,
+      "at": "2026-12-28T12:00:02Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": "from the mass",
+      "text": {
+        "en": "Set charge 0, formula C10H14O, solvent CDCl3, exact mass 151.1117",
+        "de": "Gesetzt: Ladung 0, Summenformel C10H14O, Lösungsmittel CDCl3, exakte Masse 151.1117"
+      }
+    },
+    {
+      "step": 3,
+      "at": "2026-12-28T12:00:03Z",
+      "actor": {
+        "who": "app"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "The app recorded: import",
+        "de": "Die App hielt fest: import"
+      }
+    },
+    {
+      "step": 4,
+      "at": "2026-12-28T12:00:04Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Added C1 (148.20 ppm, C, sp2)",
+        "de": "C1 (148.20 ppm, C, sp2) hinzugefügt"
+      }
+    },
+    {
+      "step": 5,
+      "at": "2026-12-28T12:00:05Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Added C2 (33.40 ppm, CH/CH3, sp3)",
+        "de": "C2 (33.40 ppm, CH/CH3, sp3) hinzugefügt"
+      }
+    },
+    {
+      "step": 6,
+      "at": "2026-12-28T12:00:06Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Added O1 (OH, sp3)",
+        "de": "O1 (OH, sp3) hinzugefügt"
+      }
+    },
+    {
+      "step": 7,
+      "at": "2026-12-28T12:00:07Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Added HMBC C1 – H-C2, used",
+        "de": "HMBC C1 – H-C2 hinzugefügt, verwendet"
+      }
+    },
+    {
+      "step": 8,
+      "at": "2026-12-28T12:00:08Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": "weak, could span four bonds",
+      "text": {
+        "en": "Added HMBC C1 – H-C2, held back",
+        "de": "HMBC C1 – H-C2 hinzugefügt, zurückgehalten"
+      }
+    },
+    {
+      "step": 9,
+      "at": "2026-12-28T12:00:09Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": "a phenol",
+      "text": {
+        "en": "Bonded C1 to O1",
+        "de": "C1 mit O1 verbunden"
+      }
+    },
+    {
+      "step": 10,
+      "at": "2026-12-28T12:00:10Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Rule: C1 with at most 1 neighbour(s) among O",
+        "de": "Regel: C1 mit höchstens 1 Nachbarn unter O"
+      }
+    },
+    {
+      "step": 11,
+      "at": "2026-12-28T12:00:11Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Rule: C1 with at most 1 neighbour(s) among C2",
+        "de": "Regel: C1 mit höchstens 1 Nachbarn unter C2"
+      }
+    },
+    {
+      "step": 12,
+      "at": "2026-12-28T12:00:12Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Fragment “isopropyl”: required",
+        "de": "Fragment „isopropyl“: vorgeschrieben"
+      }
+    },
+    {
+      "step": 13,
+      "at": "2026-12-28T12:00:13Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Search: time limit 90 s, 1 correlation(s) may be long-range, no rings of 3, 4 atoms, no double bonds at bridgeheads",
+        "de": "Suche: Zeitgrenze 90 s, 1 Korrelation(en) dürfen weiter reichen, keine Ringe aus 3, 4 Atomen, keine Doppelbindungen am Brückenkopf"
+      }
+    },
+    {
+      "step": 14,
+      "at": "2026-12-28T12:00:14Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Agreed that Somebody (localhost:11434) receives: formula, solvent and mass, peak lists and integrals, pictures of the spectra, atoms, correlations and candidate structures, your notes",
+        "de": "Zugestimmt, dass Somebody (localhost:11434) erhält: Summenformel, Lösungsmittel und Masse, Signallisten und Integrale, Bilder der Spektren, Atome, Korrelationen und Strukturvorschläge, Deine Notizen"
+      }
+    },
+    {
+      "step": 15,
+      "at": "2026-12-28T12:00:15Z",
+      "actor": {
+        "who": "app"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "The app recorded: ai",
+        "de": "Die App hielt fest: ai"
+      }
+    },
+    {
+      "step": 16,
+      "at": "2026-12-28T12:00:16Z",
+      "actor": {
+        "who": "ai",
+        "run": "ai1",
+        "model": "model-1"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": "seen in the COSY",
+      "text": {
+        "en": "Added COSY H-C2 – H-O1, held back",
+        "de": "COSY H-C2 – H-O1 hinzugefügt, zurückgehalten"
+      }
+    },
+    {
+      "step": 17,
+      "at": "2026-12-28T12:00:17Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": "not sure",
+      "text": {
+        "en": "HMBC C1 – H-C2: held back",
+        "de": "HMBC C1 – H-C2: zurückgehalten"
+      }
+    },
+    {
+      "step": 18,
+      "at": "2026-12-28T12:00:18Z",
+      "actor": {
+        "who": "ai",
+        "run": "ai1",
+        "model": "model-1"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Wrote a note",
+        "de": "Notiz geschrieben"
+      }
+    },
+    {
+      "step": 19,
+      "at": "2026-12-28T12:00:19Z",
+      "actor": {
+        "who": "app"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "The app recorded: ai",
+        "de": "Die App hielt fest: ai"
+      }
+    },
+    {
+      "step": 20,
+      "at": "2026-12-28T12:00:20Z",
+      "actor": {
+        "who": "app"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "The app recorded: search",
+        "de": "Die App hielt fest: search"
+      }
+    },
+    {
+      "step": 21,
+      "at": "2026-12-28T12:00:21Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Favoured CC(C)c1ccc(C)cc1O",
+        "de": "CC(C)c1ccc(C)cc1O bevorzugt"
+      }
+    },
+    {
+      "step": 22,
+      "at": "2026-12-28T12:00:22Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Proposed CC(C)c1ccc(C)cc1O",
+        "de": "Vorschlag: CC(C)c1ccc(C)cc1O"
+      }
+    },
+    {
+      "step": 23,
+      "at": "2026-12-28T12:00:23Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Review: objections remain",
+        "de": "Prüfung: Einwände bleiben"
+      }
+    },
+    {
+      "step": 24,
+      "at": "2026-12-28T12:00:24Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Wrote a note",
+        "de": "Notiz geschrieben"
+      }
+    },
+    {
+      "step": 25,
+      "at": "2026-12-28T12:00:25Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "undo",
+        "of": 24
+      },
+      "why": null,
+      "text": {
+        "en": "Undone: Wrote a note",
+        "de": "Rückgängig: Notiz geschrieben"
+      }
+    },
+    {
+      "step": 26,
+      "at": "2026-12-28T12:00:26Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "redo",
+        "of": 24
+      },
+      "why": null,
+      "text": {
+        "en": "Redone: Wrote a note",
+        "de": "Wiederholt: Notiz geschrieben"
+      }
+    },
+    {
+      "step": 27,
+      "at": "2026-12-28T12:00:27Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "undo",
+        "of": 24
+      },
+      "why": null,
+      "text": {
+        "en": "Undone: Wrote a note",
+        "de": "Rückgängig: Notiz geschrieben"
+      }
+    },
+    {
+      "step": 28,
+      "at": "2026-12-28T12:00:28Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Added C3 (20.00 ppm, CH3, sp3)",
+        "de": "C3 (20.00 ppm, CH3, sp3) hinzugefügt"
+      }
+    },
+    {
+      "step": 29,
+      "at": "2026-12-28T12:00:29Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "do"
+      },
+      "why": null,
+      "text": {
+        "en": "Wrote a note",
+        "de": "Notiz geschrieben"
+      }
+    },
+    {
+      "step": 30,
+      "at": "2026-12-28T12:00:30Z",
+      "actor": {
+        "who": "human"
+      },
+      "kind": {
+        "kind": "withdraw",
+        "of": 28
+      },
+      "why": null,
+      "text": {
+        "en": "Taken back: Added C3 (20.00 ppm, CH3, sp3)",
+        "de": "Zurückgenommen: C3 (20.00 ppm, CH3, sp3) hinzugefügt"
+      }
+    }
+  ],
+  "entities": [
+    {
+      "type": "atom",
+      "id": "a1",
+      "element": "C",
+      "label": "C1",
+      "shift": 148.2,
+      "peak": null,
+      "proton_shifts": [],
+      "hydrogens": {
+        "allowed": [
+          0
+        ],
+        "basis": {
+          "en": "",
+          "de": ""
+        },
+        "origin": {
+          "from": "human"
+        }
+      },
+      "hybrid": {
+        "allowed": [
+          "sp2"
+        ],
+        "basis": {
+          "en": "",
+          "de": ""
+        },
+        "origin": {
+          "from": "human"
+        }
+      },
+      "charge": 0,
+      "valence": null,
+      "equivalent": null,
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "atom",
+      "id": "a2",
+      "element": "C",
+      "label": "C2",
+      "shift": 33.4,
+      "peak": null,
+      "proton_shifts": [
+        2.85
+      ],
+      "hydrogens": {
+        "allowed": [
+          1,
+          3
+        ],
+        "basis": {
+          "en": "",
+          "de": ""
+        },
+        "origin": {
+          "from": "human"
+        }
+      },
+      "hybrid": {
+        "allowed": [
+          "sp3"
+        ],
+        "basis": {
+          "en": "",
+          "de": ""
+        },
+        "origin": {
+          "from": "human"
+        }
+      },
+      "charge": 0,
+      "valence": null,
+      "equivalent": null,
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "atom",
+      "id": "a3",
+      "element": "O",
+      "label": "O1",
+      "shift": null,
+      "peak": null,
+      "proton_shifts": [],
+      "hydrogens": {
+        "allowed": [
+          1
+        ],
+        "basis": {
+          "en": "",
+          "de": ""
+        },
+        "origin": {
+          "from": "human"
+        }
+      },
+      "hybrid": {
+        "allowed": [
+          "sp3"
+        ],
+        "basis": {
+          "en": "",
+          "de": ""
+        },
+        "origin": {
+          "from": "human"
+        }
+      },
+      "charge": 0,
+      "valence": null,
+      "equivalent": null,
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "ai_run",
+      "id": "ai1",
+      "role": "solver",
+      "provider": "Test",
+      "service": "test",
+      "recipient": "Somebody",
+      "address": "localhost:11434",
+      "model": "model-1",
+      "effort": "high",
+      "strategy": "1",
+      "state": {
+        "state": "finished"
+      },
+      "usage": {
+        "input_tokens": 1200,
+        "output_tokens": 80,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.02,
+        "basis": "unknown",
+        "requests": 3
+      },
+      "limit_usd": 5.0,
+      "limit_tokens": null,
+      "told": 17
+    },
+    {
+      "type": "bond",
+      "id": "b1",
+      "a": "a1",
+      "b": "a3",
+      "basis": {
+        "en": "a phenol",
+        "de": "a phenol"
+      },
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "consent",
+      "id": "c1",
+      "recipient": "Somebody",
+      "address": "localhost:11434",
+      "kinds": [
+        "sample",
+        "peaks",
+        "pictures",
+        "structure",
+        "notes"
+      ]
+    },
+    {
+      "type": "fragment",
+      "id": "f1",
+      "name": "isopropyl",
+      "mode": "required",
+      "atoms": [
+        {
+          "element": "C",
+          "hybrid": [
+            "sp3"
+          ],
+          "hydrogens": [],
+          "is": "a2",
+          "x": 0.0,
+          "y": 0.5
+        },
+        {
+          "element": "C",
+          "hybrid": [
+            "sp3"
+          ],
+          "hydrogens": [],
+          "is": null,
+          "x": 1.0,
+          "y": 0.5
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "order": 1
+        }
+      ],
+      "basis": {
+        "en": "",
+        "de": ""
+      },
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "range",
+      "id": "i1",
+      "spectrum": "s1",
+      "from": 3.0,
+      "to": 2.7,
+      "area": 1.02,
+      "protons": 1.0,
+      "multiplet": {
+        "shift": 2.85,
+        "pattern": "sept",
+        "couplings": [
+          6.9
+        ]
+      },
+      "atoms": [],
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "judgement",
+      "id": "j1",
+      "key": "RECUKUPTGUEGMW-UHFFFAOYSA-N",
+      "smiles": "CC(C)c1ccc(C)cc1O",
+      "verdict": "favoured",
+      "reason": "smells right",
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "ranking",
+      "id": "k1",
+      "run": "r1",
+      "predictor": "test 1",
+      "solvent": "CDCl3",
+      "best": [
+        {
+          "rank": 1,
+          "key": "RECUKUPTGUEGMW-UHFFFAOYSA-N",
+          "smiles": "CC(C)c1ccc(C)cc1O",
+          "mean_deviation": 1.4,
+          "largest_deviation": 3.9,
+          "largest_at": "a1",
+          "support": 0.8,
+          "tied": false
+        }
+      ],
+      "total": 2,
+      "origin": {
+        "from": "computed",
+        "by": "rank",
+        "with": ""
+      }
+    },
+    {
+      "type": "link",
+      "id": "l1",
+      "kind": "hmbc",
+      "peak": null,
+      "a": [
+        "a1"
+      ],
+      "b": [
+        "a2"
+      ],
+      "status": "held",
+      "reach": [
+        2,
+        3
+      ],
+      "basis": {
+        "en": "not sure",
+        "de": "not sure"
+      },
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "link",
+      "id": "l2",
+      "kind": "hmbc",
+      "peak": null,
+      "a": [
+        "a1"
+      ],
+      "b": [
+        "a2"
+      ],
+      "status": "held",
+      "reach": [
+        2,
+        4
+      ],
+      "basis": {
+        "en": "weak, could span four bonds",
+        "de": "weak, could span four bonds"
+      },
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "link",
+      "id": "l3",
+      "kind": "cosy",
+      "peak": null,
+      "a": [
+        "a2"
+      ],
+      "b": [
+        "a3"
+      ],
+      "status": "held",
+      "reach": null,
+      "basis": {
+        "en": "seen in the COSY",
+        "de": "seen in the COSY"
+      },
+      "origin": {
+        "from": "ai",
+        "run": "ai1",
+        "model": "model-1"
+      }
+    },
+    {
+      "type": "rule",
+      "id": "n1",
+      "atoms": [
+        "a1"
+      ],
+      "count": "at_most",
+      "n": 1,
+      "of": {
+        "among": "element",
+        "symbol": "O"
+      },
+      "basis": {
+        "en": "",
+        "de": ""
+      },
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "rule",
+      "id": "n2",
+      "atoms": [
+        "a1"
+      ],
+      "count": "at_most",
+      "n": 1,
+      "of": {
+        "among": "atoms",
+        "ids": [
+          "a2"
+        ]
+      },
+      "basis": {
+        "en": "",
+        "de": ""
+      },
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "outcome",
+      "id": "o1",
+      "kind": "proposal",
+      "key": "RECUKUPTGUEGMW-UHFFFAOYSA-N",
+      "smiles": "CC(C)c1ccc(C)cc1O",
+      "ranking": "k1",
+      "support": [
+        {
+          "text": "all shifts within 4 ppm",
+          "refs": [
+            "a1"
+          ]
+        }
+      ],
+      "open": [
+        {
+          "text": "the isomer is close",
+          "refs": []
+        }
+      ],
+      "withdrawn": false,
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "peak",
+      "id": "p1",
+      "spectrum": "s1",
+      "at": [
+        148.2
+      ],
+      "height": 812.5,
+      "snr": 230.0,
+      "width_hz": 1.8,
+      "role": "signal",
+      "hint": null,
+      "origin": {
+        "from": "computed",
+        "by": "pick",
+        "with": "10 times the noise"
+      }
+    },
+    {
+      "type": "peak",
+      "id": "p2",
+      "spectrum": "s1",
+      "at": [
+        77.16
+      ],
+      "height": 812.5,
+      "snr": 230.0,
+      "width_hz": 1.8,
+      "role": "solvent",
+      "hint": {
+        "en": "position of CDCl3",
+        "de": "Lage von CDCl3"
+      },
+      "origin": {
+        "from": "computed",
+        "by": "pick",
+        "with": "10 times the noise"
+      }
+    },
+    {
+      "type": "project",
+      "id": "project",
+      "title": "Prüfung „Übung“ 1",
+      "remarks": "made up"
+    },
+    {
+      "type": "lookup",
+      "id": "q1",
+      "by": {
+        "who": "human"
+      },
+      "allowed": true,
+      "signals": 10,
+      "formula": "C10H14O",
+      "tolerance": 2.0,
+      "database": "test",
+      "conclusion": null
+    },
+    {
+      "type": "run",
+      "id": "r1",
+      "engine": "lsd",
+      "engine_version": "3.5.3",
+      "state": "done",
+      "outcome": "solutions",
+      "settings": {
+        "id": "search",
+        "engine": "lsd",
+        "time_limit_s": 90,
+        "max_solutions": 20000,
+        "long_range": 1,
+        "forbidden_rings": [
+          3,
+          4
+        ],
+        "bredt": true,
+        "max_combinations": 24,
+        "extra_lsd": "",
+        "manual_lsd": null
+      },
+      "of_step": 19,
+      "problem": "0123abcd",
+      "combinations": [
+        {
+          "choices": [
+            "C-2: CH"
+          ],
+          "outcome": "solutions",
+          "solutions": 4,
+          "seconds": 0.3,
+          "message": null
+        }
+      ],
+      "combinations_skipped": 0,
+      "solutions": 4,
+      "structures": 2,
+      "removed": [
+        {
+          "count": 2,
+          "because": "longer than allowed"
+        }
+      ],
+      "seconds": 0.4,
+      "manual_input": false,
+      "unused": [],
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "spectrum",
+      "id": "s1",
+      "source": "src1",
+      "path": "1",
+      "label": "13C",
+      "title": "text from outside",
+      "kind": "carbon",
+      "kind_basis": "pulse sequence zgpg30",
+      "kind_origin": {
+        "from": "measured"
+      },
+      "solvent": "CDCl3",
+      "pulse_sequence": "zgpg30",
+      "edited": null,
+      "non_uniform": false,
+      "versions": [
+        {
+          "part": "fid",
+          "raw": true,
+          "recipe": null
+        },
+        {
+          "part": "own",
+          "raw": false,
+          "recipe": {
+            "dims": [
+              {
+                "window": {
+                  "shape": "exponential",
+                  "hz": 1.0
+                },
+                "size": 2048,
+                "phase0": 12.5,
+                "phase1": -3.0,
+                "pivot": 0.4,
+                "magnitude": false
+              }
+            ],
+            "baseline": {
+              "method": "smooth",
+              "stiffness": 1000000.0
+            }
+          }
+        }
+      ],
+      "shown": 1,
+      "axes": [
+        {
+          "nucleus": "13C",
+          "unit": "ppm",
+          "size": 65536,
+          "first": 220.0,
+          "last": -10.0,
+          "mhz": 125.76
+        }
+      ],
+      "reference": [
+        0.07
+      ],
+      "reference_basis": "CDCl3 at 77.16",
+      "noise": 3.5,
+      "remarks": [
+        "a remark"
+      ]
+    },
+    {
+      "type": "spectrum",
+      "id": "s2",
+      "source": "src1",
+      "path": "2",
+      "label": "HMBC",
+      "title": null,
+      "kind": "hmbc",
+      "kind_basis": "pulse sequence zgpg30",
+      "kind_origin": {
+        "from": "measured"
+      },
+      "solvent": "CDCl3",
+      "pulse_sequence": "zgpg30",
+      "edited": false,
+      "non_uniform": true,
+      "versions": [
+        {
+          "part": "pdata/1",
+          "raw": false,
+          "recipe": null
+        }
+      ],
+      "shown": 0,
+      "axes": [
+        {
+          "nucleus": "13C",
+          "unit": "ppm",
+          "size": 1024,
+          "first": 210.0,
+          "last": 0.0,
+          "mhz": 125.76
+        },
+        {
+          "nucleus": "1H",
+          "unit": "ppm",
+          "size": 2048,
+          "first": 10.0,
+          "last": 0.0,
+          "mhz": 500.13
+        }
+      ],
+      "reference": [
+        0.0,
+        0.0
+      ],
+      "reference_basis": null,
+      "noise": null,
+      "remarks": []
+    },
+    {
+      "type": "sample",
+      "id": "sample",
+      "formula": "C10H14O",
+      "formula_origin": {
+        "from": "human"
+      },
+      "charge": 0,
+      "solvent": "CDCl3",
+      "exact_mass": {
+        "mz": 151.1117,
+        "ion": "[M+H]+",
+        "tolerance_ppm": 5.0
+      }
+    },
+    {
+      "type": "search",
+      "id": "search",
+      "engine": "lsd",
+      "time_limit_s": 90,
+      "max_solutions": 20000,
+      "long_range": 1,
+      "forbidden_rings": [
+        3,
+        4
+      ],
+      "bredt": true,
+      "max_combinations": 24,
+      "extra_lsd": "",
+      "manual_lsd": null
+    },
+    {
+      "type": "source",
+      "id": "src1",
+      "name": "Messung <b>1</b>",
+      "files": [
+        {
+          "path": "1/fid",
+          "bytes": 660,
+          "sha256": "c263bbd50ffab8ae9cb446051cdac65f8e994a147b1dee4002e7bf1856edbc21"
+        }
+      ]
+    },
+    {
+      "type": "note",
+      "id": "t1",
+      "about": "l3",
+      "text": "Check <script>alert(1)</script> this.",
+      "origin": {
+        "from": "ai",
+        "run": "ai1",
+        "model": "model-1"
+      }
+    },
+    {
+      "type": "note",
+      "id": "t3",
+      "about": "a3",
+      "text": "exchangeable",
+      "origin": {
+        "from": "human"
+      }
+    },
+    {
+      "type": "review",
+      "id": "v1",
+      "of": "o1",
+      "verdict": "objections",
+      "findings": [
+        {
+          "text": "all shifts within 4 ppm",
+          "refs": [
+            "a1"
+          ]
+        }
+      ],
+      "origin": {
+        "from": "human"
+      }
+    }
+  ]
+}

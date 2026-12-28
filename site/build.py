@@ -207,6 +207,7 @@ class Writer:
             "navigation": "\n        ".join(links),
             "content": content,
             "source": SOURCE,
+            "picture": ADDRESS + self.asset("docs/images/social.png"),
         }
         return re.sub(r"\{\{(\w+)\}\}", lambda m: values[m[1]], template)
 
