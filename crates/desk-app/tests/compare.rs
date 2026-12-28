@@ -180,8 +180,19 @@ fn everywhere_is_everywhere(s: &Session, shared: &Shared) {
     assert!(marks[0] > 0 && marks[1] > 0, "{marks:?}");
 }
 
-/// Without COSY and somewhat more than the weaker half of the HMBC.
-fn with_few_correlations(s: &Session) {
+/// Without COSY and with this share of the HMBC, the strongest first, and 107.20 ppm may be an acetal as well: with an odd number of
+/// sp2 carbons an oxygen would have to be sp2, whatever anybody assumes.
+fn with_few_correlations(s: &Session, kept: f64) {
+    s.run(Command::AtomsSet {
+        atom: s.atom(107.2).id,
+        shift: None,
+        hydrogens: None,
+        hybrid: Some(vec![Hybrid::Sp2, Hybrid::Sp3]),
+        charge: None,
+        valence: None,
+        proton_shifts: None,
+    })
+    .unwrap();
     let state = s.app.state().unwrap();
     let strength = |l: &Link| {
         let peak = l.peak.as_ref().and_then(|p| state.get::<desk_core::model::Peak>(p));
@@ -190,7 +201,8 @@ fn with_few_correlations(s: &Session) {
     let mut hmbc: Vec<&Link> =
         state.all::<Link>().filter(|l| l.kind == LinkKind::Hmbc && l.status == LinkStatus::Used).collect();
     hmbc.sort_by(|a, b| strength(b).total_cmp(&strength(a)));
-    let weak = hmbc[hmbc.len() * 9 / 20..].iter().map(|l| l.id.clone());
+    let kept = (hmbc.len() as f64 * kept) as usize;
+    let weak = hmbc[kept..].iter().map(|l| l.id.clone());
     let cosy = state.all::<Link>().filter(|l| l.kind == LinkKind::Cosy).map(|l| l.id.clone());
     set(s, weak.chain(cosy).collect(), LinkStatus::Held);
 }
@@ -199,7 +211,7 @@ fn with_few_correlations(s: &Session) {
 fn more_than_a_thousand_candidates_are_summed_up_and_the_measurement_named_divides_them() {
     let Some(s) = ready() else { return };
     everywhere_is_everywhere(&s, &ask::<Shared>(&s, "shared", json!({})).unwrap());
-    with_few_correlations(&s);
+    with_few_correlations(&s, 0.45);
     let shared: Shared = ask(&s, "shared", json!({})).unwrap();
     assert!(shared.candidates > 1000 && shared.complete, "{}, {}", shared.candidates, shared.complete);
     everywhere_is_everywhere(&s, &shared);
@@ -262,7 +274,7 @@ fn each_candidate_is_listed_once(s: &Session) {
 #[test]
 fn an_assumption_made_of_two_entries_is_counted_as_a_whole() {
     let Some(s) = ready() else { return };
-    with_few_correlations(&s);
+    with_few_correlations(&s, 0.5);
     let now = |s: &Session| u32::try_from(s.app.live.now().unwrap().1.candidates.len()).unwrap();
     let before = now(&s);
     // As the question about 199.95 ppm does it: the oxygen is sp2, and it is bonded to the carbon.
