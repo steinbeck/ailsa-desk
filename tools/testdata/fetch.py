@@ -5,6 +5,7 @@ Python 3.9 or newer, standard library only.
 
     export AILSA_DESK_TESTDATA=/some/folder
     python tools/testdata/fetch.py                     # the small set used in CI
+    python tools/testdata/fetch.py --subset exercise   # two complete cases with published assignment
     python tools/testdata/fetch.py --subset full       # everything
     python tools/testdata/fetch.py --format jeol-jdf   # one format, any subset
     python tools/testdata/fetch.py --id varian-hygrophorone --id jcamp-ethylbenzene
@@ -451,7 +452,7 @@ def select(manifest: dict, args: argparse.Namespace) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Download and check the Ailsa-Desk test data.")
-    parser.add_argument("--subset", choices=["ci-small", "full", SHIPPED_SUBSET], help="default: ci-small")
+    parser.add_argument("--subset", choices=["ci-small", "exercise", "full", SHIPPED_SUBSET], help="default: ci-small")
     parser.add_argument("--format", action="append", help="only this format (repeatable)")
     parser.add_argument("--id", action="append", help="only this dataset (repeatable)")
     parser.add_argument("--dest", type=Path, help=f"target folder, default ${ENV_VAR}")

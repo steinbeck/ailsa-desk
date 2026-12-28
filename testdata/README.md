@@ -6,7 +6,8 @@ Real measurements from public repositories, used to test the file readers. The f
 ```sh
 export AILSA_DESK_TESTDATA=/some/folder      # outside the checkout, or testdata/cache (ignored by git)
 python tools/testdata/fetch.py               # ci-small: 42 datasets, 58 MB
-python tools/testdata/fetch.py --subset full # everything: 59 datasets, 368 MB
+python tools/testdata/fetch.py --subset exercise # two complete cases with published assignment, see below
+python tools/testdata/fetch.py --subset full # everything: 61 datasets, 408 MB
 python tools/testdata/fetch.py --list --subset full
 python tools/testdata/fetch.py --verify      # offline check of what is on disk
 python tools/testdata/fetch.py --audit       # offline check that nothing download-only is in this repository
@@ -17,7 +18,7 @@ The script needs Python 3.9 or newer and nothing else. Its tests run without a n
 
 ## Rules
 
-- **What may be passed on.** 52 datasets are under **CC0 1.0** or **CC BY** (3.0 or 4.0). They are marked
+- **What may be passed on.** 54 datasets are under **CC0 1.0** or **CC BY** (3.0 or 4.0). They are marked
   `"redistributable": true` and may be copied into this repository or shipped with the application.
 - **What may only be downloaded.** 7 datasets come from two GitHub repositories under the **MIT licence**. They fill gaps for
   which no CC0 or CC BY data exist: nmrML and rare forms of JCAMP-DX. They are marked `"redistributable": false`, **are not
@@ -47,7 +48,8 @@ Each dataset goes to `$AILSA_DESK_TESTDATA/<id>/`. In the manifest:
 | `source`, `url`, `doi`, `license`, `title`, `attribution` | where it comes from, and what the licence asks us to name |
 | `redistributable` | whether the files may be passed on; `false` means download only |
 | `lab` | where it was measured, as far as the deposit says |
-| `subsets` | `ci-small` for every CI run, `full` for the complete set, `app` reserved for data shipped with the application (none yet) |
+| `exercise` | only for the two worked cases: folder with the tables, structure with atom numbers, formula, solvent |
+| `subsets` | `ci-small` for every CI run, `exercise` for the two worked cases, `full` for the complete set, `app` reserved for data shipped with the application (none yet) |
 | `notes` | what is special about the files |
 | `files` | `path` below the dataset folder, `size`, `sha256`, and either `url` or `archive` plus `member` (a file inside a ZIP or tar.gz archive) |
 
@@ -55,7 +57,7 @@ Each dataset goes to `$AILSA_DESK_TESTDATA/<id>/`. In the manifest:
 
 | Format | Datasets | Named laboratories |
 |---|---:|---:|
-| Bruker TopSpin and XWIN-NMR | 8 | 8 |
+| Bruker TopSpin and XWIN-NMR | 10 | 8 |
 | Bruker, non-uniformly sampled | 3 | 2 |
 | Varian / Agilent VnmrJ | 5 | 4 |
 | JEOL .jdf | 7 | 6 |
@@ -79,6 +81,43 @@ nmrML comes from two laboratories only. Not covered at all, because no file with
 - **JEOL files that are big-endian, or two-dimensional and already processed.** Processed one-dimensional `.jdf` files are there
   (`jeol-malonate`, `jeol-siloxane-29si`).
 
+## Two complete cases
+
+`exercises/` holds two compounds with a full set of spectra and a published assignment, for development and for tests that need
+to know the right answer. **They are open: name, structure and assignment are given.** The spectra are downloaded with
+`--subset exercise`, the tables are in this repository.
+
+| | `exercise-anethole` | `exercise-galanthamine` |
+|---|---|---|
+| Formula, solvent | C10H12O, CDCl3 | C17H21NO3, CDCl3 |
+| Why this one | para-disubstituted ring: two pairs of equivalent CH, 8 lines for 10 carbons | tertiary amine, exchangeable OH, four CH2 with two different hydrogens each |
+| Spectra (Bruker, raw and processed) | 1H, APT, COSY, NOESY, HSQC, HMBC | 1H, APT, COSY, NOESY, multiplicity-edited HSQC, HMBC |
+| Solutions of `problem.lsd` with LSD 3.5.3 | 2, the right one among them | 151, the right one among them |
+
+- `assignment.csv`: one line per carbon, and per other atom that carries hydrogen. `atom` is the number in the published NMReDATA file and in
+  the atom-mapped SMILES of the manifest, `label` the number used in the literature. `delta_c_published` and `delta_h_published` come from
+  that file; `delta_c_measured` and `apt_sign` were read by us from the processed APT (CH and CH3 positive, C and CH2 negative).
+- `correlations.csv`: `atom_f1` and `atom_f2` are the atoms joined; for hydrogens the atom that carries them. Several atoms in one field
+  are equivalent or cannot be told apart in the spectrum; `|` separates the number of bonds for the latter. `source` says whether a
+  correlation is `published` (galanthamine; we looked up each one in the spectrum and give the signal-to-noise ratio) or was
+  `picked` by us (anethole, whose file lists none).
+- `problem.lsd`: a solver input from these correlations. Hydrogen counts and hybridisation are taken from the known structure, so the
+  number of solutions shows what the correlations are worth, not how hard the case is from the spectra alone.
+
+What to expect in the data:
+
+- The published 13C shifts were read from 2D spectra. For galanthamine they are about 0.4 ppm lower than the APT, for anethole
+  they scatter by up to 0.7 ppm.
+- The parameter files name D2O or DMSO as solvent for some experiments. The solvent lines in the APT and the 1H spectrum say CDCl3.
+- Anethole: HMBC peaks at a carbon's own shift are three-bond correlations to the equivalent position, not artefacts. C-2 and
+  C-3 (130.8 and 130.3 ppm) cannot be separated in F1.
+- Galanthamine: the published COSY peak at 4.14/2.40 ppm would span nine bonds if it belonged to N-CH3. The exchangeable OH under that
+  line is the likely partner. It is in the table with a comment and not used in `problem.lsd`.
+- Galanthamine: the folder of the COSY contains a `fid` next to the `ser`; the `ser` is the measurement.
+
+Source of both: Stefan Berger and Dieter Sicker, "Classics in Spectroscopy for Case Studies", nmrXiv P22, samples S576 and S578,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The tables are derived from the assignment files there, with our additions as described.
+
 ## A file we made ourselves
 
 `generated/citronellol-acetylation-1h.nmrML` is in this repository. It was written by `tools/testdata/make_nmrml.py` from the free induction
@@ -98,6 +137,8 @@ not count as one in the table above.
 - **`bruker-spirocyclobutane`** (1H, 13C; ci-small). Maksim A Boichenko, Timur P Tikhonov, Vitaly V Shorokhov, Danyla S Lebedev, Ernal Gaiazov, Sergey S Zhokhov et al.: "Primary NMR data for "Synthesis of Densely Substituted Spirocyclobutanes from Activated Alkenes and Sulfur Ylides"", nmrXiv P170, sample S1828, [doi:10.57992/nmrxiv.p170.s1828](https://doi.org/10.57992/nmrxiv.p170.s1828), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Lomonosov Moscow State University, Department of Chemistry. Experiment folders are named after the nucleus instead of a number, including braces; big-endian, GRPDLY=-1.
 - **`bruker-quinoxaline`** (1H; ci-small). Amie Saidykhan, Nathan W Fenwick, Richard Bowen, Richard Telford, Colin C Seaton: "Isostructurality of quinoxaline crystal phases: the interplay of weak hydrogen bonds and halogen bonding", nmrXiv P95, sample S844, [doi:10.57992/nmrxiv.p95.s844](https://doi.org/10.57992/nmrxiv.p95.s844), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). University of Bradford, School of Chemistry and Biosciences. Plain modern 1D: TopSpin 3.5, 32-bit integers, little-endian.
 - **`bruker-ascorbic-acid-t1`** (T1 inversion recovery (pseudo-2D); ci-small). Muhammad Roy Asrori, Mailinda Ayu Hana Margareta, Surjani Wonorahardjo: "T1 relaxation time in ascorbic acid", nmrXiv P144, sample S1403, [doi:10.57992/nmrxiv.p144.s1403](https://doi.org/10.57992/nmrxiv.p144.s1403), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Universitas Negeri Malang, Laboratory of Minerals and Advanced Materials. Benchtop Fourier 80, TopSpin 4.4: pseudo-2D (FnMODE=0) with vdlist, float64; the rows of the ser file are padded to blocks of 1024 bytes (TD=7692). Folder name contains spaces.
+- **`exercise-anethole`** (1H, APT, COSY, NOESY, HSQC, HMBC). Stefan Berger, Dieter Sicker: "CLASSICS IN SPECTROSCOPY FOR CASE STUDIES", nmrXiv P22, sample S576, [doi:10.57992/nmrxiv.p22.s576](https://doi.org/10.57992/nmrxiv.p22.s576), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Leipzig University, Institute of Analytical Chemistry. Worked exercise: a para-disubstituted ring with two pairs of equivalent CH. The folder names a wrong solvent for experiments 2 to 4 (D2O instead of CDCl3).
+- **`exercise-galanthamine`** (1H, APT, COSY, NOESY, HSQC (edited), HMBC). Stefan Berger, Dieter Sicker: "CLASSICS IN SPECTROSCOPY FOR CASE STUDIES", nmrXiv P22, sample S578, [doi:10.57992/nmrxiv.p22.s578](https://doi.org/10.57992/nmrxiv.p22.s578), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Leipzig University, Institute of Analytical Chemistry. Worked exercise: a tertiary amine with an exchangeable OH, four CH2 with diastereotopic hydrogens. The assignment file lists the HSQC, HMBC and COSY correlations.
 
 ### Bruker, non-uniformly sampled
 

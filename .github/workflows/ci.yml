@@ -120,3 +120,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: python3 tools/features.py check --base "origin/${GITHUB_BASE_REF:-main}"
+
+  testdata:
+    name: Test data rules
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No network: licence gate, tables of the exercises, and no download-only file in the repository.
+      - run: python3 tools/testdata/fetch.py --audit
+      - run: python3 -m unittest discover -s tools/testdata

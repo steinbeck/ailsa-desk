@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import contextlib
+import csv
 import hashlib
 import io
 import json
@@ -383,6 +384,84 @@ class ManifestTest(unittest.TestCase):
     def test_small_set_stays_small(self):
         size = sum(f["size"] for d in self.datasets if "ci-small" in d["subsets"] for f in d["files"])
         self.assertLess(size, 60e6)
+
+
+class ExerciseTest(unittest.TestCase):
+    """The tables in testdata/exercises agree with the formula, with each other and with the solver problem."""
+
+    @classmethod
+    def setUpClass(cls):
+        datasets = json.loads(fetch.MANIFEST.read_text(encoding="utf-8"))["datasets"]
+        cls.exercises = {d["id"]: d["exercise"] for d in datasets if "exercise" in d}
+
+    def tables(self):
+        for name, exercise in self.exercises.items():
+            folder = fetch.REPOSITORY / exercise["folder"]
+            with open(folder / "assignment.csv", encoding="utf-8", newline="") as handle:
+                atoms = {int(row["atom"]): row for row in csv.DictReader(handle)}
+            with open(folder / "correlations.csv", encoding="utf-8", newline="") as handle:
+                links = list(csv.DictReader(handle))
+            with self.subTest(name):
+                yield exercise, atoms, links, (folder / "problem.lsd").read_text(encoding="utf-8")
+
+    def test_there_are_two(self):
+        self.assertEqual(len(self.exercises), 2)
+
+    def test_atoms_add_up_to_the_formula(self):
+        for exercise, atoms, _, _ in self.tables():
+            count = {element: int(n or 1) for element, n in re.findall(r"([A-Z][a-z]?)(\d*)", exercise["formula"])}
+            self.assertEqual(sum(row["element"] == "C" for row in atoms.values()), count["C"])
+            self.assertEqual(sum(int(row["hydrogens"]) for row in atoms.values()), count["H"])
+            numbers = {int(n) for n in re.findall(r":(\d+)\]", exercise["smiles"])}
+            self.assertEqual(numbers, set(range(1, sum(n for e, n in count.items() if e != "H") + 1)))
+            self.assertLessEqual(set(atoms), numbers)
+
+    def test_signs_and_shifts_fit_the_hydrogen_count(self):
+        for _, atoms, _, _ in self.tables():
+            for row in atoms.values():
+                if row["element"] == "C":
+                    self.assertEqual(row["apt_sign"], "+" if int(row["hydrogens"]) % 2 else "-", row)
+                    self.assertLess(abs(float(row["delta_c_published"]) - float(row["delta_c_measured"])), 0.75, row)
+                    self.assertEqual(bool(row["delta_h_published"]), int(row["hydrogens"]) > 0, row)
+
+    def test_equivalent_atoms_are_mutual_and_alike(self):
+        for _, atoms, _, _ in self.tables():
+            for number, row in atoms.items():
+                for other in map(int, row["equivalent_atoms"].split()):
+                    self.assertIn(str(number), atoms[other]["equivalent_atoms"].split())
+                    self.assertEqual(row["delta_c_measured"], atoms[other]["delta_c_measured"])
+
+    def test_correlations_name_known_atoms_at_their_shifts(self):
+        for _, atoms, links, _ in self.tables():
+            self.assertLessEqual({"HSQC", "HMBC", "COSY"}, {link["experiment"] for link in links})
+            for link in links:
+                first, second = ([atoms[int(n)] for n in link[key].split()] for key in ("atom_f1", "atom_f2"))
+                hydrogen = [float(v) for row in second for v in row["delta_h_published"].split()]
+                self.assertLess(min(abs(v - float(link["delta_f2"])) for v in hydrogen), 0.05, link)
+                if link["experiment"] != "COSY":
+                    carbon = [float(row["delta_c_published"]) for row in first]
+                    self.assertLess(min(abs(v - float(link["delta_f1"])) for v in carbon), 1.0, link)
+                if link["experiment"] == "HSQC":
+                    self.assertEqual(link["atom_f1"], link["atom_f2"])
+                if link["experiment"] == "HMBC":
+                    self.assertTrue(set(re.findall(r"\d", link["bonds"])) & {"2", "3"}, link)
+
+    def test_solver_problem_uses_only_listed_correlations(self):
+        for _, atoms, links, problem in self.tables():
+            allowed = {
+                (link["experiment"], frozenset((a, b)))
+                for link in links
+                for a in link["atom_f1"].split()
+                for b in link["atom_f2"].split()
+            }
+            lines = [line.split(";")[0].split() for line in problem.splitlines()]
+            for command, *rest in (line for line in lines if line and line[0] in ("HMBC", "COSY")):
+                *carbons, hydrogen = [word.strip("()") for word in rest]
+                for carbon in carbons:
+                    self.assertIn((command, frozenset((carbon, hydrogen))), allowed)
+            hydrogens = {int(line[1]): line[4] for line in lines if line and line[0] == "MULT"}
+            for number, row in atoms.items():
+                self.assertEqual(hydrogens[number], row["hydrogens"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,21 @@
+experiment,atom_f1,atom_f2,bonds,delta_f1,delta_f2,signal_to_noise,source,comment
+HSQC,7,7,1,55.39,3.779,411,picked,
+HSQC,8,8,1,18.10,1.841,321,picked,
+HSQC,4 9,4 9,1,126.46,7.243,188,picked,
+HSQC,6 10,6 10,1,113.80,6.822,103,picked,
+HSQC,5,5,1,123.65,6.094,41,picked,
+HSQC,3,3,1,129.98,6.296,-27,picked,"weak and with the wrong sign; APT, COSY and HMBC place this CH"
+HMBC,1,7,3,158.83,3.779,349,picked,
+HMBC,5,8,2,123.65,1.841,151,picked,
+HMBC,2 3,8,4 | 3,130.69,1.841,124,picked,F1 cannot tell the carbons apart
+HMBC,1,4 9,3,158.83,7.243,95,picked,
+HMBC,1,6 10,2,158.83,6.831,49,picked,
+HMBC,2 3,6 10,3 | 4,130.69,6.840,36,picked,F1 cannot tell the carbons apart
+HMBC,2 3,4 9,2 | 3,130.69,7.261,32,picked,F1 cannot tell the carbons apart
+HMBC,4 9,4 9,3,126.46,7.243,22,picked,own shift: three bonds to the equivalent position
+HMBC,6 10,6 10,3,113.80,6.805,19,picked,own shift: three bonds to the equivalent position
+HMBC,2 3,5,3 | 2,130.69,6.059,15,picked,F1 cannot tell the carbons apart
+COSY,4 9,6 10,3,7.241,6.831,9447,picked,
+COSY,5,8,3,6.081,1.841,4384,picked,
+COSY,3,5,3,6.327,6.094,3360,picked,
+COSY,3,8,4,6.327,1.841,1611,picked,"allylic, four bonds"

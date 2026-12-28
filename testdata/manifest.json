@@ -2647,6 +2647,1320 @@
    ]
   },
   {
+   "id": "exercise-anethole",
+   "format": "bruker",
+   "experiments": [
+    "1H",
+    "APT",
+    "COSY",
+    "NOESY",
+    "HSQC",
+    "HMBC"
+   ],
+   "lab": "Leipzig University, Institute of Analytical Chemistry",
+   "raw": true,
+   "processed": true,
+   "subsets": [
+    "exercise",
+    "full"
+   ],
+   "license": "CC-BY-4.0",
+   "redistributable": true,
+   "source": {
+    "kind": "nmrxiv",
+    "project": "P22",
+    "sample": "S576"
+   },
+   "title": "CLASSICS IN SPECTROSCOPY FOR CASE STUDIES",
+   "url": "https://nmrxiv.org/sample/S576",
+   "doi": "10.57992/nmrxiv.p22.s576",
+   "attribution": "Stefan Berger, Dieter Sicker",
+   "notes": "Worked exercise: a para-disubstituted ring with two pairs of equivalent CH. The folder names a wrong solvent for experiments 2 to 4 (D2O instead of CDCl3).",
+   "exercise": {
+    "folder": "testdata/exercises/anethole",
+    "smiles": "[c:1]1([O:11][CH3:7])[cH:6][cH:4][c:2](/[CH:3]=[CH:5]/[CH3:8])[cH:9][cH:10]1",
+    "inchikey": "RUVINXPYWBROJD-ONEGZZNKSA-N",
+    "formula": "C10H12O",
+    "solvent": "CDCl3",
+    "lsd_solutions": 2
+   },
+   "files": [
+    {
+     "path": "1/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/acqu",
+     "size": 8846,
+     "sha256": "cb95f7f97d544b949bb3674456f42f985fa814943900f02b8f499ce4ae4a6193"
+    },
+    {
+     "path": "1/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/acqus",
+     "size": 8927,
+     "sha256": "6958de38c120e15f5223ba16f58c27e19859d49e68f2110870afd647ec615f7d"
+    },
+    {
+     "path": "1/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/audita.txt",
+     "size": 843,
+     "sha256": "a13462117d328719d60f617251d009423e003abc85961b76976300c2cd03287b"
+    },
+    {
+     "path": "1/fid",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/fid",
+     "size": 131072,
+     "sha256": "4d01be113cc7dc62b4f8913245243ca7cfe0698f13f785627136b8a4f3c8f4eb"
+    },
+    {
+     "path": "1/pdata/1/1i",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/1i",
+     "size": 131072,
+     "sha256": "4640fbaecdabf968069ba834449a8d76bb3d2cb0eb0678349c92bf4c88a3825a"
+    },
+    {
+     "path": "1/pdata/1/1r",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/1r",
+     "size": 131072,
+     "sha256": "2701a1d54a7bc1934489c0e127c236d47274613b18c50a8a5fe845950bd38ea2"
+    },
+    {
+     "path": "1/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/auditp.txt",
+     "size": 1853,
+     "sha256": "50a7664eed73ce417528d78bb6102f966d5df928db507d0970256d474fd963b4"
+    },
+    {
+     "path": "1/pdata/1/integrals.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/integrals.txt",
+     "size": 425,
+     "sha256": "06c7cb23bd8f6beecef151b145a0fa22509c2b0233c966d1b03bc416f99ff915"
+    },
+    {
+     "path": "1/pdata/1/intrng",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/intrng",
+     "size": 464,
+     "sha256": "623638db9ba915e57627be38d127eaefb9e39cb5b94c8aff436bc6ad7b3e1f3a"
+    },
+    {
+     "path": "1/pdata/1/peaklist.xml",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/peaklist.xml",
+     "size": 2986,
+     "sha256": "4f81bd47c2fe8def06a66493ba19fb1e36e153672a5ce11929304569fa49bb3a"
+    },
+    {
+     "path": "1/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/proc",
+     "size": 2331,
+     "sha256": "1ba259128735916ac448095d9b5b3d603265395cd048570e2a35d04006f65055"
+    },
+    {
+     "path": "1/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/procs",
+     "size": 2567,
+     "sha256": "7e6ac5cf3eb47afac28792b06acda79f2871824f5f20f7e40d2bba3ca1014e32"
+    },
+    {
+     "path": "1/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pdata/1/title",
+     "size": 64,
+     "sha256": "66b12e0bb366ca3b1f7e31f7d9be2f1a16f991f7b22855ac7f30292b4a072930"
+    },
+    {
+     "path": "1/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/1/pulseprogram",
+     "size": 1660,
+     "sha256": "6357b1245ec7733e98e3bd5619a4bf2ff7d58360ee136c800fbb92d39a2523e5"
+    },
+    {
+     "path": "2/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/acqu",
+     "size": 8911,
+     "sha256": "204ba0eacc62638b4a56f659c00d05ae80ac7e5317e88af5d139e1b7545f4c36"
+    },
+    {
+     "path": "2/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/acqus",
+     "size": 9044,
+     "sha256": "e751155f6f69fcf6ce24785d09a586b9441c2ade87ff1d761515aa2cb2c3cff7"
+    },
+    {
+     "path": "2/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/audita.txt",
+     "size": 843,
+     "sha256": "fcef8ff74350fb819df5e78cdec3cae4c5aa6da2a4c345889b696c3efd0cfd29"
+    },
+    {
+     "path": "2/fid",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/fid",
+     "size": 262144,
+     "sha256": "ce2153e70f102c9ca38b3aa42a7b9ee2b44fe06fc5376ffe1116088d11c2422e"
+    },
+    {
+     "path": "2/pdata/1/1i",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/pdata/1/1i",
+     "size": 524288,
+     "sha256": "5bb5f1acea05ec1ebec68a170d941c5748c875caec8b437f004f9334b6a5a03d"
+    },
+    {
+     "path": "2/pdata/1/1r",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/pdata/1/1r",
+     "size": 524288,
+     "sha256": "0f9678c7fc2f1562aefdc97e42aa88ce7d2e221b5f2112c86ae9a312948bc42a"
+    },
+    {
+     "path": "2/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/pdata/1/auditp.txt",
+     "size": 1868,
+     "sha256": "d13b140ed1556176d3bccd9255f94c5654530c4f7589d422fee682e97d0ceaf0"
+    },
+    {
+     "path": "2/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/pdata/1/proc",
+     "size": 2339,
+     "sha256": "81f584d854e0a90bced743671390d8489699ba37b3ca8b349a8f3f695dd546d8"
+    },
+    {
+     "path": "2/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/pdata/1/procs",
+     "size": 2548,
+     "sha256": "d6c2a9e90423a8dff8403550669febf129b70d358596cd89c44ec6602783cbbc"
+    },
+    {
+     "path": "2/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/pdata/1/title",
+     "size": 8,
+     "sha256": "8660a55f3b48286e5790cf1edfd155b7cee3cee4eeaebce442c2d91e5ede53bb"
+    },
+    {
+     "path": "2/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/2/pulseprogram",
+     "size": 2666,
+     "sha256": "fb1c512df24ff225adef18c1d42d09c77a3bc3adaf91e83770baef093b1ace3d"
+    },
+    {
+     "path": "3/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/acqu",
+     "size": 8914,
+     "sha256": "7af687385ac6f922a58fbf0ac21b172b0a209e0b602e2501c0055bd514f7cc24"
+    },
+    {
+     "path": "3/acqu2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/acqu2",
+     "size": 575,
+     "sha256": "1b3ba9a5db169e9ddcb7bedfc7443c1ff25c2849caebd816661cbe6384527f8b"
+    },
+    {
+     "path": "3/acqu2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/acqu2s",
+     "size": 579,
+     "sha256": "5fe7eecd7507b688122af156951d6826535ca9cecac8c446d60075c64ec3152d"
+    },
+    {
+     "path": "3/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/acqus",
+     "size": 9001,
+     "sha256": "47b33846fc6cf6d130c28e75da734b3fce0d2e7a095cae5994cb6402951146d7"
+    },
+    {
+     "path": "3/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/audita.txt",
+     "size": 853,
+     "sha256": "f08b20efbde69abc6d7f1996d67c9964bb47c9fd10f847d2e0d2f4cdbf9826cb"
+    },
+    {
+     "path": "3/pdata/1/2rr",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pdata/1/2rr",
+     "size": 1048576,
+     "sha256": "2b0aa07a4ac0ec7da9b726cfdbb7cd12b45ebd598c6317d5732ad4eacaa9d475"
+    },
+    {
+     "path": "3/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pdata/1/auditp.txt",
+     "size": 1832,
+     "sha256": "361ddd20da8569a59926a6101791793ba3c97247a3e71d61c115306ea49cbec8"
+    },
+    {
+     "path": "3/pdata/1/clevels",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pdata/1/clevels",
+     "size": 1284,
+     "sha256": "3d6000b4b7b37910e50e6b66e52f3f719ea477d518a89cb3f6fe888ee07fe23f"
+    },
+    {
+     "path": "3/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pdata/1/proc",
+     "size": 2167,
+     "sha256": "9d4fae0fd17ce5715fe22933463b5ec55e670a02538cf5997359c5fb439aae29"
+    },
+    {
+     "path": "3/pdata/1/proc2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pdata/1/proc2",
+     "size": 2179,
+     "sha256": "51b2a1198d89e328cde3cd62ec8225c3eb15ad952e4f502b4bec4136410b6f5c"
+    },
+    {
+     "path": "3/pdata/1/proc2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pdata/1/proc2s",
+     "size": 2530,
+     "sha256": "023ebbf855fb23df3192778dfbdb382f89da8bb1a39d40c9f7769144ec614a24"
+    },
+    {
+     "path": "3/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pdata/1/procs",
+     "size": 2551,
+     "sha256": "3a6ec07bcda22ae6b59567b1bfb44266f818c115fe2ce0df3984454882a315b9"
+    },
+    {
+     "path": "3/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pdata/1/title",
+     "size": 7,
+     "sha256": "7402cdeb7949b52f2545f2557f469828912d6fc59d36f048fda50c48e20c002d"
+    },
+    {
+     "path": "3/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/pulseprogram",
+     "size": 2737,
+     "sha256": "f3d2032ca7b28dd90119b65920a00225fdc44cf1c5714d9788cebb784e8e2dc5"
+    },
+    {
+     "path": "3/ser",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/3/ser",
+     "size": 1048576,
+     "sha256": "da76294058eacff59bff66ff8ad285f88ec9ad4420df5349108932b77b0616e6"
+    },
+    {
+     "path": "4/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/acqu",
+     "size": 8919,
+     "sha256": "1037096958a64e82ce21c95ab332ddf777e2918cca4b84232520b691f56055a8"
+    },
+    {
+     "path": "4/acqu2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/acqu2",
+     "size": 575,
+     "sha256": "7612fc4f19e7f44f96e329262174a1ed4976aa2851dd4d68c8038fdcef5b763e"
+    },
+    {
+     "path": "4/acqu2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/acqu2s",
+     "size": 579,
+     "sha256": "f53fe9cb051c753ba5a06011febc6213ea4a93b4f2eaae0b34d035cb65cd31b3"
+    },
+    {
+     "path": "4/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/acqus",
+     "size": 9007,
+     "sha256": "1c25e6b50080bb421e34cfbeb8aafc0d0118a280cf668f77d265e38a310f5ab1"
+    },
+    {
+     "path": "4/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/audita.txt",
+     "size": 853,
+     "sha256": "2962cd9a1017a203b924ee853069fecf70c706174663deb6091b45c05e3dd450"
+    },
+    {
+     "path": "4/pdata/1/2rr",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pdata/1/2rr",
+     "size": 1048576,
+     "sha256": "2475610bb2d96d84afd9e2b02b69fc005d20a46420df4c5753b495bb78a5cf22"
+    },
+    {
+     "path": "4/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pdata/1/auditp.txt",
+     "size": 2050,
+     "sha256": "cc290c5a863e92279170eea17fc7bda9f6f8128c6692472b3978fcd90783e65c"
+    },
+    {
+     "path": "4/pdata/1/clevels",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pdata/1/clevels",
+     "size": 1282,
+     "sha256": "0872915d0a842a0e90717c913575e5a73204b506712cb9249951e44bb2013377"
+    },
+    {
+     "path": "4/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pdata/1/proc",
+     "size": 2295,
+     "sha256": "1e65cdd609384a58870ee29534777a530a64e0613d067a3ff14eb6b2dfee2c92"
+    },
+    {
+     "path": "4/pdata/1/proc2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pdata/1/proc2",
+     "size": 2311,
+     "sha256": "2c0d4fd144ffb6274e2e8228961e4de95e28335f5704812ca3d51182c89eefa3"
+    },
+    {
+     "path": "4/pdata/1/proc2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pdata/1/proc2s",
+     "size": 2549,
+     "sha256": "1c171f5c47d89b7777d7a3f88395af309d7e1790983438a0fa1d90e35ad8419d"
+    },
+    {
+     "path": "4/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pdata/1/procs",
+     "size": 2550,
+     "sha256": "df95d64da17f841e902fc573b81b88ab83970733a1e4fb429d433b582ac40ae2"
+    },
+    {
+     "path": "4/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pdata/1/title",
+     "size": 11,
+     "sha256": "b1653c496c93f28a2f0e62c87d99d11de08bf108a1104a50a7d3147aee27a9d7"
+    },
+    {
+     "path": "4/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/pulseprogram",
+     "size": 4440,
+     "sha256": "573505d46fd908c1426ad102210c8f1c9510486dacb19ee8e48d465c337ce9af"
+    },
+    {
+     "path": "4/ser",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/4/ser",
+     "size": 2097152,
+     "sha256": "415d4f632256ca41735dd1037afc739470513dc289a6f5d999c9e57ccb4f3ba1"
+    },
+    {
+     "path": "5/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/acqu",
+     "size": 8931,
+     "sha256": "3fab24bf5b952fb0f1cb5dbcf1d2513ff9ec901e769961ca9af969af05ab0b4b"
+    },
+    {
+     "path": "5/acqu2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/acqu2",
+     "size": 583,
+     "sha256": "b15304d399497253128270a0be63f3e3b4926c010d9b438b586429a4aa1231f6"
+    },
+    {
+     "path": "5/acqu2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/acqu2s",
+     "size": 584,
+     "sha256": "462a6b05fc2329d4acfd38e0a42c966057ef6092734fcfae1d23abc3a8e01b2d"
+    },
+    {
+     "path": "5/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/acqus",
+     "size": 9029,
+     "sha256": "317a133947717717d029facf3fd4b71bf74d313ba543954ff87eca18f2b69e77"
+    },
+    {
+     "path": "5/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/audita.txt",
+     "size": 853,
+     "sha256": "3110b53e54dcf3cbd387016d748f22c7639a0a7fa3073e51b759e4d432ad86fc"
+    },
+    {
+     "path": "5/pdata/1/2rr",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pdata/1/2rr",
+     "size": 1048576,
+     "sha256": "68ada5588364cfe58ba7ec90ac6fd282a4f43e78d8df90a5605d2dfd870dc0bc"
+    },
+    {
+     "path": "5/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pdata/1/auditp.txt",
+     "size": 2077,
+     "sha256": "2981bbbf1061aa4d8ae22073212767322427b4e45423fb88cd7f14ce2131e89f"
+    },
+    {
+     "path": "5/pdata/1/clevels",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pdata/1/clevels",
+     "size": 1204,
+     "sha256": "03b90e9e93d86d035d45eb54bee46cc84b8f392662cc31cf5553aacd174aed48"
+    },
+    {
+     "path": "5/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pdata/1/proc",
+     "size": 2320,
+     "sha256": "c0a51e5284a63bd706ebe41e60bbeb78287961e2dc0906efd7dfe749c74def26"
+    },
+    {
+     "path": "5/pdata/1/proc2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pdata/1/proc2",
+     "size": 2305,
+     "sha256": "ed43418d792cbb0e8a5ce5216ea816144800e05cc1bff10e8e8efbde987937f7"
+    },
+    {
+     "path": "5/pdata/1/proc2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pdata/1/proc2s",
+     "size": 2546,
+     "sha256": "e7429718131fe8918dc7e54e83a5eba6dc6d293cbc65d18e1a6a169d9492324a"
+    },
+    {
+     "path": "5/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pdata/1/procs",
+     "size": 2549,
+     "sha256": "5d3cc08d10e4e39576fe5243674524d7cd0726cd471ef2a90f63a7969f191bd4"
+    },
+    {
+     "path": "5/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pdata/1/title",
+     "size": 4,
+     "sha256": "5a962a6f3c4f17f6ec787ef615bbf86d63588ce1440ed9103b9e31f56872eff2"
+    },
+    {
+     "path": "5/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/pulseprogram",
+     "size": 5463,
+     "sha256": "cf5b2c41e542784308e506b8b5e204d6759657f10e88f088197ce247c04a336d"
+    },
+    {
+     "path": "5/ser",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/5/ser",
+     "size": 2097152,
+     "sha256": "8ace2e3638d08f37e13743a1156a2f7d08a12dba09d78c7d8e8751c2d8ed37b2"
+    },
+    {
+     "path": "6/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/acqu",
+     "size": 8949,
+     "sha256": "9975d3b1cf9d9b930ea642b80c4b246b650025e2606824bf366b73c93048319e"
+    },
+    {
+     "path": "6/acqu2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/acqu2",
+     "size": 582,
+     "sha256": "4dc3721f7307950a2eb809960b86479e920393e18a07cefaf331fd79597d5b02"
+    },
+    {
+     "path": "6/acqu2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/acqu2s",
+     "size": 584,
+     "sha256": "ec260854c372fd69d58ec6a3a00e1a1963db14bc8b3d2558dcec25c26efebce2"
+    },
+    {
+     "path": "6/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/acqus",
+     "size": 9040,
+     "sha256": "f641e396518d85718390ab4bf44a4315b71a99c8c6dc85aa21fe05b3d867fefa"
+    },
+    {
+     "path": "6/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/audita.txt",
+     "size": 853,
+     "sha256": "fc4b96e0eb666bf637d44ffaab762f63cfdba5625d92b657c8079d62574c42d0"
+    },
+    {
+     "path": "6/pdata/1/2rr",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pdata/1/2rr",
+     "size": 1048576,
+     "sha256": "623702f6e982dd280a374050c7c66f9c4de2d5cfcbb02ce97fdd1e6b4a05c4f9"
+    },
+    {
+     "path": "6/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pdata/1/auditp.txt",
+     "size": 2049,
+     "sha256": "68f119a28333eb1f101576693d1488a3afdd08c065ada38d07684e887ca2740b"
+    },
+    {
+     "path": "6/pdata/1/clevels",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pdata/1/clevels",
+     "size": 1212,
+     "sha256": "94c35df67f8082eb9f56e827b5f1e31c7637ec9a3255a6b72e5fb8ae0b7ccca2"
+    },
+    {
+     "path": "6/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pdata/1/proc",
+     "size": 2329,
+     "sha256": "40229fbd23191cd9fdb439729c89fae9f61ab5556057dce8e32f9919fb465708"
+    },
+    {
+     "path": "6/pdata/1/proc2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pdata/1/proc2",
+     "size": 2294,
+     "sha256": "e7e576f6558f37326875d2fb6575b84a07355939ea5de16121986e7b3d897ad4"
+    },
+    {
+     "path": "6/pdata/1/proc2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pdata/1/proc2s",
+     "size": 2524,
+     "sha256": "3a0c6c72757a277d313228ea97a07b91f63f0e3712bb45afb8b0a2ac894899ce"
+    },
+    {
+     "path": "6/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pdata/1/procs",
+     "size": 2574,
+     "sha256": "19ab2d1ce24c0609281692a9b3ae71defedfb3c09cb21033c65838ac4e6051f1"
+    },
+    {
+     "path": "6/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pdata/1/title",
+     "size": 12,
+     "sha256": "3a6330b2c0f5c6ca326b278cb74d3990780f97a64a5ca4ae16dfd1c5f003c1e1"
+    },
+    {
+     "path": "6/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/pulseprogram",
+     "size": 5463,
+     "sha256": "021ff82e975233554497d73b4306aff773ad8ad33c50d5c76a6b6c0bbff562a7"
+    },
+    {
+     "path": "6/ser",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/6/ser",
+     "size": 2097152,
+     "sha256": "281cf4a4362891e3240cfdfef896a65b8018697d17c11288107c8ede5c862566"
+    },
+    {
+     "path": "Classics_Anethole_cmcse.nmredata.sdf",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/bafd5eae-095f-4a89-af24-57b91ab6316c/Classics_Anethole_DB.zip",
+     "member": "Classics_Anethole_DB/Classics_Anethole_cmcse.nmredata.sdf",
+     "size": 2114,
+     "sha256": "52d59a4649a21b937a1ac95f69f7d4b046ff88deeb2628c062a267e82ac69122"
+    }
+   ]
+  },
+  {
+   "id": "exercise-galanthamine",
+   "format": "bruker",
+   "experiments": [
+    "1H",
+    "APT",
+    "COSY",
+    "NOESY",
+    "HSQC (edited)",
+    "HMBC"
+   ],
+   "lab": "Leipzig University, Institute of Analytical Chemistry",
+   "raw": true,
+   "processed": true,
+   "subsets": [
+    "exercise",
+    "full"
+   ],
+   "license": "CC-BY-4.0",
+   "redistributable": true,
+   "source": {
+    "kind": "nmrxiv",
+    "project": "P22",
+    "sample": "S578"
+   },
+   "title": "CLASSICS IN SPECTROSCOPY FOR CASE STUDIES",
+   "url": "https://nmrxiv.org/sample/S578",
+   "doi": "10.57992/nmrxiv.p22.s578",
+   "attribution": "Stefan Berger, Dieter Sicker",
+   "notes": "Worked exercise: a tertiary amine with an exchangeable OH, four CH2 with diastereotopic hydrogens. The assignment file lists the HSQC, HMBC and COSY correlations.",
+   "exercise": {
+    "folder": "testdata/exercises/galanthamine",
+    "smiles": "[c:1]12[c:2]([O:21][CH3:12])[cH:8][cH:7][c:4]3[c:3]1[C@@:14]1([CH:6]=[CH:5][C@H:10]([OH:19])[CH2:17][C@@H:9]1[O:20]2)[CH2:16][CH2:13][N:18]([CH3:15])[CH2:11]3",
+    "inchikey": "ASUTZQLVASHGKV-JDFRZJQESA-N",
+    "formula": "C17H21NO3",
+    "solvent": "CDCl3",
+    "lsd_solutions": 151
+   },
+   "files": [
+    {
+     "path": "1/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/acqu",
+     "size": 8796,
+     "sha256": "8106be372de78fc643b6c6c423ee8e6bf5e713ad62ab50086c4ee2abec18111a"
+    },
+    {
+     "path": "1/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/acqus",
+     "size": 8902,
+     "sha256": "db11217621f80797419fe781c9d588306122f9b9b1b002a76721b9fc3e397d63"
+    },
+    {
+     "path": "1/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/audita.txt",
+     "size": 861,
+     "sha256": "3c5a5b19574d209f97baa5b440bcd6e31f1e3207653a4308fcafc7e655f69358"
+    },
+    {
+     "path": "1/fid",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/fid",
+     "size": 262144,
+     "sha256": "e309471eed323c46c6383e8e0a40b51bf39f8f204b0879c8981606c74183522e"
+    },
+    {
+     "path": "1/pdata/1/1i",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/1i",
+     "size": 131072,
+     "sha256": "55a92a0af1b8035040df112b4c05ebe724e24cb719a3650a2be070e06070aa02"
+    },
+    {
+     "path": "1/pdata/1/1r",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/1r",
+     "size": 131072,
+     "sha256": "0375277a6c57b85ba7d1f16174111d7e8d4e8432edc0190735172901e363e6cf"
+    },
+    {
+     "path": "1/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/auditp.txt",
+     "size": 1193,
+     "sha256": "796d229e246fef9e8ec8388e7604d62fac7e920bd72d86e33623dc99969f2e71"
+    },
+    {
+     "path": "1/pdata/1/integrals.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/integrals.txt",
+     "size": 710,
+     "sha256": "3a4d8170813440561e6e0f786c307bff548a02029cec2431b831032e030ea344"
+    },
+    {
+     "path": "1/pdata/1/intrng",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/intrng",
+     "size": 874,
+     "sha256": "855da62a70e97c73e330e081a1c5272dd04ead7a5643219a1487de6d82ee5512"
+    },
+    {
+     "path": "1/pdata/1/peaklist.xml",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/peaklist.xml",
+     "size": 3257,
+     "sha256": "0c7ee5c215d2f2fe30f7b5c0800807b91d3935a0c61950aaef4e14bf335313cd"
+    },
+    {
+     "path": "1/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/proc",
+     "size": 2223,
+     "sha256": "ee23ef8a36e78a9ea29bee0e97f82ac26a7724ad2b483d74bd0a8df50aa0fb2d"
+    },
+    {
+     "path": "1/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/procs",
+     "size": 2435,
+     "sha256": "8fa547425ca0e9e8589ed4a9e11f9bedf35ddfe27b59cfb4c82d7afd9acf1a91"
+    },
+    {
+     "path": "1/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pdata/1/title",
+     "size": 2,
+     "sha256": "0166c7ec13e72cdd14ad7a02182f00119378abed713338f2e22e6202ff77b34f"
+    },
+    {
+     "path": "1/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/1/pulseprogram",
+     "size": 1773,
+     "sha256": "84acd02bb6d146ec7bb81978b904ff9e6a4cd3face0034849d86b8bcd13ff3bc"
+    },
+    {
+     "path": "2/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/acqu",
+     "size": 8848,
+     "sha256": "3309271ca231d9f47d078c47ee160e26f5bde10d736d63d6c76de9caf185a59d"
+    },
+    {
+     "path": "2/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/acqus",
+     "size": 8977,
+     "sha256": "ba1dd85f1ee84ddeb767f79dd70d551aecf8c910d8cf549076838a64b93af27d"
+    },
+    {
+     "path": "2/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/audita.txt",
+     "size": 898,
+     "sha256": "5cd83074d9124e2a97a062a8fa07bff6e16ddcc3a014e1eb599c249afe20ab07"
+    },
+    {
+     "path": "2/fid",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/fid",
+     "size": 262144,
+     "sha256": "848ebbd20b39573b073dd8662dc3859f9b20d574f4533c9913d098d230c8f83c"
+    },
+    {
+     "path": "2/pdata/1/1i",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/1i",
+     "size": 131072,
+     "sha256": "d90358eab5ff22db357dabe9d4cb7e1df3707c8b7d176dc68d286c6e29dbfd99"
+    },
+    {
+     "path": "2/pdata/1/1r",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/1r",
+     "size": 131072,
+     "sha256": "7391faca26d458f7cd013239dbdb7a9ac9b8c4708fe89b8b570b67d2eb931913"
+    },
+    {
+     "path": "2/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/auditp.txt",
+     "size": 1237,
+     "sha256": "9486359c9f86b57b6825f99eee0cb7c519310d0a2425cfa5664150484dbac6ff"
+    },
+    {
+     "path": "2/pdata/1/integrals.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/integrals.txt",
+     "size": 165,
+     "sha256": "a40c6e73c48c20e30888994d1067781f33cdfc2ea7768eceed6aa618134cfc18"
+    },
+    {
+     "path": "2/pdata/1/intrng",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/intrng",
+     "size": 68,
+     "sha256": "49f9fb41eb6a58241957a83f60584b120bcb021231b52f28fa48e38e2f93cda6"
+    },
+    {
+     "path": "2/pdata/1/peaklist.xml",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/peaklist.xml",
+     "size": 1509,
+     "sha256": "87d2bd2905ea70540b242f1aebac7cebdf9d6e977ba1745528d29df188d222f9"
+    },
+    {
+     "path": "2/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/proc",
+     "size": 2220,
+     "sha256": "b6af704d3058c054cc05301b585f925fd8329a4e40f5c7ac9c927696b15eec6c"
+    },
+    {
+     "path": "2/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/procs",
+     "size": 2424,
+     "sha256": "29c2195779de9d920ac624a09965b3e4b743bf2519f645f78d33f906108be9d6"
+    },
+    {
+     "path": "2/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pdata/1/title",
+     "size": 7,
+     "sha256": "e5888762aea264e4f925abb0efe31484e06c1f874cde3355c4841ebb961c5a36"
+    },
+    {
+     "path": "2/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/2/pulseprogram",
+     "size": 2765,
+     "sha256": "35f7e697acbc61f2b1b86b20c8b41a0209b73bf4d124c9f5794233163946081d"
+    },
+    {
+     "path": "3/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/acqu",
+     "size": 8835,
+     "sha256": "ea07a64052f37fc0139358063cfef45978ac871ba8f97f9815d069de0df0e237"
+    },
+    {
+     "path": "3/acqu2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/acqu2",
+     "size": 581,
+     "sha256": "c77313dfa190e71ca3f5e138838097a74c9394b421411d51eecc87d94d84b07c"
+    },
+    {
+     "path": "3/acqu2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/acqu2s",
+     "size": 582,
+     "sha256": "595eea7a6e7972134493dfe34334031589caa55104c937b628afd58f395c685a"
+    },
+    {
+     "path": "3/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/acqus",
+     "size": 8961,
+     "sha256": "c981f30f864bb567a8aed5d24aece2c5fdf79626be0788c54ac25c9520aaef42"
+    },
+    {
+     "path": "3/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/audita.txt",
+     "size": 783,
+     "sha256": "d14058aac6d18715834a4678900425cb1034e04f6b1e79cedf3ac33361314266"
+    },
+    {
+     "path": "3/fid",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/fid",
+     "size": 262144,
+     "sha256": "b6f57449a0fc0deafb6f910f2c70dafb090eb7714576bc82fd89eb0268b16013"
+    },
+    {
+     "path": "3/pdata/1/2rr",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pdata/1/2rr",
+     "size": 4194304,
+     "sha256": "493fdc38db06b26695c79556822b165877cd3fe4baaf4baa6aeebc7e48aff615"
+    },
+    {
+     "path": "3/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pdata/1/auditp.txt",
+     "size": 1196,
+     "sha256": "d9f9fe79dfba2c794605e748c2f8e9881ea598cb1081126c91bbadb3b54e6912"
+    },
+    {
+     "path": "3/pdata/1/clevels",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pdata/1/clevels",
+     "size": 1192,
+     "sha256": "570e60f9f1a4afe44fa1e772fa741efc75aa2f801e5339ce637f2dbac8b68c9d"
+    },
+    {
+     "path": "3/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pdata/1/proc",
+     "size": 2199,
+     "sha256": "0b6171f0024ce56bc6815207e8aacb66a93ce9bfe3bb3ec99c25c1dd158d2254"
+    },
+    {
+     "path": "3/pdata/1/proc2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pdata/1/proc2",
+     "size": 2189,
+     "sha256": "9be7f64518cff0ec7f5e53c024ab83da4eafaf27a2ae427e4b72cd9986213c22"
+    },
+    {
+     "path": "3/pdata/1/proc2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pdata/1/proc2s",
+     "size": 2419,
+     "sha256": "eaf70c606004929aaff4ee13a041a0987cf97fec16186509fffbd100889584c7"
+    },
+    {
+     "path": "3/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pdata/1/procs",
+     "size": 2441,
+     "sha256": "572d4315db31c3e0cd31a03a310ac3776d6e7cc25305252d76188a1536763c5c"
+    },
+    {
+     "path": "3/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pdata/1/title",
+     "size": 8,
+     "sha256": "4871ba3034e74cb71f0c69f1132c0a41394047628f6ed36cfaa298ee8beae0f9"
+    },
+    {
+     "path": "3/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/pulseprogram",
+     "size": 3419,
+     "sha256": "b7f327fbdd6c594aad5e7e519cc518e9da7c440e9064b609c42919b134b1a773"
+    },
+    {
+     "path": "3/ser",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/3/ser",
+     "size": 2097152,
+     "sha256": "97eedf3e413ebd16ec911629cc3df9b7afb621e7acd6d077690a71de103656fd"
+    },
+    {
+     "path": "4/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/acqu",
+     "size": 8835,
+     "sha256": "2dacf96157d704f99d426e2708c496133a602d2710503b2ba3572d5f4eb2ab99"
+    },
+    {
+     "path": "4/acqu2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/acqu2",
+     "size": 581,
+     "sha256": "94eace0fea4b0a52e7130f3b27d3e8ccbd1943323991b77245ea0056ce113f98"
+    },
+    {
+     "path": "4/acqu2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/acqu2s",
+     "size": 582,
+     "sha256": "a1f57ff02feb4947952442c64679d7a5317eee7129238a0ebec5a8d93869861f"
+    },
+    {
+     "path": "4/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/acqus",
+     "size": 8941,
+     "sha256": "ec368b0a9a3c6619be9aab38f726765f49f1ca840ccec6939cb07b7d0b4d067d"
+    },
+    {
+     "path": "4/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/audita.txt",
+     "size": 871,
+     "sha256": "3f8eb180148da4331bd22b3d536ed0b7610d53ec33e9204a448ccf07fbcfca16"
+    },
+    {
+     "path": "4/pdata/1/2rr",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pdata/1/2rr",
+     "size": 4194304,
+     "sha256": "921a4f036a30bf592254fd81f4ed0b9d6df2f215d394c6d7f6ab62825323ee38"
+    },
+    {
+     "path": "4/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pdata/1/auditp.txt",
+     "size": 1293,
+     "sha256": "6db65c9febf0ff733b90838c2fbc2613dfd32307f3b8e0d51bbb898d0ab6d0e5"
+    },
+    {
+     "path": "4/pdata/1/clevels",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pdata/1/clevels",
+     "size": 1190,
+     "sha256": "00e356bd6a7150bb0620ceb18c8f981afc671067dad0ab1486334c5233983837"
+    },
+    {
+     "path": "4/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pdata/1/proc",
+     "size": 2198,
+     "sha256": "94c277abfcb89f6c9822724c23fbb3c82c1629a4b4a55c20b3fac0db72dddc98"
+    },
+    {
+     "path": "4/pdata/1/proc2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pdata/1/proc2",
+     "size": 2200,
+     "sha256": "ca6b58523409b2403ea411008e7e2b647b5cf2c4ab08cd9ad7d167251356ba95"
+    },
+    {
+     "path": "4/pdata/1/proc2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pdata/1/proc2s",
+     "size": 2431,
+     "sha256": "18847d56ff6922773d3982e16e2126dab84ae2ffaec91abf38675fc5ff2bf10f"
+    },
+    {
+     "path": "4/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pdata/1/procs",
+     "size": 2441,
+     "sha256": "5807591cb6dbfd5b139aaae8e221cfe905c4f4e4bb8b0357880c7b02ed04ff08"
+    },
+    {
+     "path": "4/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pdata/1/title",
+     "size": 13,
+     "sha256": "eca202de88a2439bd2997e1e2090dacb483871b81adfea6db88f1ad4f6abfc16"
+    },
+    {
+     "path": "4/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/pulseprogram",
+     "size": 4634,
+     "sha256": "dbaac6af7ca7c35415bbb9176d348541227cd19fafdd9757f82c83cbda5ad385"
+    },
+    {
+     "path": "4/ser",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/4/ser",
+     "size": 2097152,
+     "sha256": "452bfd6f599cc9ad31eed1ffcdadc833004abf1f77910ffe15afff9bd16a3343"
+    },
+    {
+     "path": "5/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/acqu",
+     "size": 8884,
+     "sha256": "51ced170ded8a55f9c860a5a298a2dd619d9a62b17f17ad372ca8fe986d1965c"
+    },
+    {
+     "path": "5/acqu2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/acqu2",
+     "size": 591,
+     "sha256": "ceac0c3eca7c09aab6545c7ee35c0bf42acdcb2a0c8ff76e6edb5961265667a8"
+    },
+    {
+     "path": "5/acqu2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/acqu2s",
+     "size": 592,
+     "sha256": "ba2ff5a55577fd3bbe13b3ab8a8c5c79886cf16ea834354ba0cb35b61f1b562c"
+    },
+    {
+     "path": "5/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/acqus",
+     "size": 9004,
+     "sha256": "3fc1b4e5d9188b8af4667ca3f7749e78c27de06056777d53ebc39b4348c61a29"
+    },
+    {
+     "path": "5/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/audita.txt",
+     "size": 871,
+     "sha256": "3a8e30f8b390844bc6066b985b9e43a859d2bf82c0707a9fb7f064405c8ceb62"
+    },
+    {
+     "path": "5/pdata/1/2rr",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pdata/1/2rr",
+     "size": 4194304,
+     "sha256": "15d99017683164791af935e282236e260f9c7a5fe436b5a3dd0e53ed9e5349dc"
+    },
+    {
+     "path": "5/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pdata/1/auditp.txt",
+     "size": 1295,
+     "sha256": "15cc723465fb929b036a8ff3aacb2fa9d2c29c0d5331197905756d8285f6d7ed"
+    },
+    {
+     "path": "5/pdata/1/clevels",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pdata/1/clevels",
+     "size": 1202,
+     "sha256": "a8813d06e676537b2d74885ea28ccc96172da9d853cde8164d5dace8083868cc"
+    },
+    {
+     "path": "5/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pdata/1/proc",
+     "size": 2169,
+     "sha256": "ed0668011b039cd91d5aebd7316f5bf56e7ccc14ef5781801af1e4a132a7f6e9"
+    },
+    {
+     "path": "5/pdata/1/proc2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pdata/1/proc2",
+     "size": 2204,
+     "sha256": "fa5e3e2ab944092047cb370b5c4092b85ba88ba94c48798fd8df23ea02ef7352"
+    },
+    {
+     "path": "5/pdata/1/proc2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pdata/1/proc2s",
+     "size": 2435,
+     "sha256": "8a37d3cd195908aa12f6d0755ccf73b6aa0121a971689937820e537b4a442f1a"
+    },
+    {
+     "path": "5/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pdata/1/procs",
+     "size": 2411,
+     "sha256": "f19ff39b563915844b000c54dd4ceb956b6440fa38d236cc3e79afcc5027ebb8"
+    },
+    {
+     "path": "5/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pdata/1/title",
+     "size": 4,
+     "sha256": "5a962a6f3c4f17f6ec787ef615bbf86d63588ce1440ed9103b9e31f56872eff2"
+    },
+    {
+     "path": "5/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/pulseprogram",
+     "size": 6763,
+     "sha256": "babe88685134e1bf690b6a458dc2517e4f24d3cb5246d04c41a880d9d7dc07f0"
+    },
+    {
+     "path": "5/ser",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/5/ser",
+     "size": 2097152,
+     "sha256": "82431908d3e0ed3fa8af4a1a1cf5e367996e1b96e70829cf5802d7fbe6df6e38"
+    },
+    {
+     "path": "6/acqu",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/acqu",
+     "size": 8871,
+     "sha256": "143a4d8b66d76d60cfc4930f95841d638053ed0af6fd2a3d6f7170e1765be833"
+    },
+    {
+     "path": "6/acqu2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/acqu2",
+     "size": 590,
+     "sha256": "5cf78baef4449d46f12dea8e492210e1f4a204c022ce4f0e31d7380ab99c1c3b"
+    },
+    {
+     "path": "6/acqu2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/acqu2s",
+     "size": 592,
+     "sha256": "dce314372162cbc8f5d516832b1c60adcdf1c7409c1abb3284f0af1059393100"
+    },
+    {
+     "path": "6/acqus",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/acqus",
+     "size": 8981,
+     "sha256": "e6b851cc70b305f0cc8cc2366e143bfe92f7fdf31329488dfedaf2fb038c2644"
+    },
+    {
+     "path": "6/audita.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/audita.txt",
+     "size": 871,
+     "sha256": "da42857d0eae7e11f55c426b1eba829fe38c9998da80dfa833c64e84554c67ac"
+    },
+    {
+     "path": "6/pdata/1/2rr",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pdata/1/2rr",
+     "size": 4194304,
+     "sha256": "07a8021e45a36925d665e18aa1494d3885a9c29b9a1c57736db0ace8d39d7f7f"
+    },
+    {
+     "path": "6/pdata/1/auditp.txt",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pdata/1/auditp.txt",
+     "size": 1278,
+     "sha256": "ef0f88751d14c7ac60f6bf4c3f9ff812fe14ee15dea0c4e896c13124511b7eec"
+    },
+    {
+     "path": "6/pdata/1/clevels",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pdata/1/clevels",
+     "size": 1220,
+     "sha256": "8c9b55b1a0293fcb821689a735268cf477ae1429222bd3f1802493be4c29a57d"
+    },
+    {
+     "path": "6/pdata/1/proc",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pdata/1/proc",
+     "size": 2169,
+     "sha256": "27a7694647e4eaf5f1e4ce2f1862054c4e0fb9ac53283039da248cfe8ca52257"
+    },
+    {
+     "path": "6/pdata/1/proc2",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pdata/1/proc2",
+     "size": 2193,
+     "sha256": "17069cedb5f3f2d6e9190a387e5ed26609bf63bdd7fb719ba17fc8e86775d695"
+    },
+    {
+     "path": "6/pdata/1/proc2s",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pdata/1/proc2s",
+     "size": 2416,
+     "sha256": "079f92dab1b841934581ec379288261a9da587f23e69d4e1cdd1d318e6afc383"
+    },
+    {
+     "path": "6/pdata/1/procs",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pdata/1/procs",
+     "size": 2403,
+     "sha256": "b3d5cfa183b1bb05f98d8137ce450ef557249149acbae68f18f997583ecd4749"
+    },
+    {
+     "path": "6/pdata/1/title",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pdata/1/title",
+     "size": 15,
+     "sha256": "5a3eb5c3df64e6cc20a87ee3fd6c81b8204b5fd5b0bffd88a4081634d6bac40d"
+    },
+    {
+     "path": "6/pulseprogram",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/pulseprogram",
+     "size": 5044,
+     "sha256": "2940ad2a19452542f23ad27a7e69d0877528cbfaa268e7a6cfe392870ba83251"
+    },
+    {
+     "path": "6/ser",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/6/ser",
+     "size": 2097152,
+     "sha256": "ffe307e279d66580589efe977c0f0fbf923f082845e8c57e951e25a944f9739f"
+    },
+    {
+     "path": "Classics_Galanthamine.nmredata.sdf",
+     "archive": "https://s3.uni-jena.de/nmrxiv/production/archive/3b7f27aa-2e77-46bf-b6d6-a2f3b509cddb/Classics_Galanthamine.zip",
+     "member": "Classics_Galanthamine/Classics_Galanthamine.nmredata.sdf",
+     "size": 7562,
+     "sha256": "7a125c257e4dce8e6a39de840e7ff418699c0b954da0dbed56ca5356eb1486e5"
+    }
+   ]
+  },
+  {
    "id": "bruker-nus-citronellol-raw",
    "format": "bruker-nus",
    "experiments": [
