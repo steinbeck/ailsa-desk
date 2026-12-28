@@ -89,6 +89,15 @@ def source(path, seconds):
 
 def drag(x1, y1, x2, y2):
     x1, y1, x2, y2 = (float(v) for v in (x1, y1, x2, y2))
+    if MAC:  # pyautogui sends "moved" instead of "dragged" while a button is down, and nothing on macOS drags on that
+        import Quartz as Q
+        def ev(kind, x, y):
+            Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateMouseEvent(None, kind, (x, y), Q.kCGMouseButtonLeft))
+        ev(Q.kCGEventMouseMoved, x1, y1); time.sleep(0.3); ev(Q.kCGEventLeftMouseDown, x1, y1); time.sleep(0.3)
+        for k in range(1, 41):
+            ev(Q.kCGEventLeftMouseDragged, x1 + (x2 - x1) * k / 40, y1 + (y2 - y1) * k / 40); time.sleep(0.03)
+        time.sleep(0.5); ev(Q.kCGEventLeftMouseUp, x2, y2)
+        return
     g.moveTo(x1, y1); time.sleep(0.2); g.mouseDown(); time.sleep(0.2)
     for k in range(1, 31):
         g.moveTo(x1 + (x2 - x1) * k / 30, y1 + (y2 - y1) * k / 30, _pause=False); time.sleep(0.02)

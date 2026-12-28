@@ -117,9 +117,10 @@ await step("desk-photo", async () => { await desk("shot", out("20-desktop.png"))
 await step("desk-memory", async () => { results.data.memory = { path: JSON.parse(await desk("memory", o.app)), name: JSON.parse(await desk("memory", o.app.replace("Spike ", "spike-").toLowerCase())) }; });
 const [W, H] = results.data.screen ?? [1280, 800], mid = [W * 0.5, H * 0.45];
 const logged = (re, ms = 8000) => until(`log ${re}`, () => re.test(a.logText()), ms);
+const view = () => a.logText().split("\n").filter((l) => l.includes(" VIEW ")).at(-1)?.split(" ").slice(2).map(Number);
 await step("desk-click", async () => { await desk("click", ...mid); });
-await step("desk-wheel", async () => { await desk("scroll", ...mid, win ? 240 : 3, 8); await sleep(400); await desk("shot", out("21-desk-wheel.png")); });
-await step("desk-drag", async () => { await desk("drag", ...mid, mid[0] + 180, mid[1] + 60); await sleep(300); await desk("shot", out("22-desk-drag.png")); });
+await step("desk-wheel", async () => { await desk("scroll", ...mid, win ? 240 : 3, 8); await sleep(600); await desk("shot", out("21-desk-wheel.png")); const v = view(); if (!v || !(v[2] < 3)) throw new Error(`the view did not zoom: ${v}`); return `points per pixel ${v[2]}`; });
+await step("desk-drag", async () => { const u = view(); await desk("drag", ...mid, mid[0] + 180, mid[1] + 60); await sleep(600); await desk("shot", out("22-desk-drag.png")); const w = view(), px = (u[0] - w[0]) / u[2]; if (!(px > 150 && px < 190)) throw new Error(`moved by ${px} px instead of 180`); return `moved by ${px.toFixed(1)} px`; });
 await step("desk-shortcut", async () => { await desk("keys", "mod+shift+l"); await logged(/MENU lsd/); await sleep(800); await desk("shot", out("23-desk-shortcut.png")); });
 await step("desk-menu", async () => { const n = a.logText().split("MENU lsd").length; await desk("menu", a.child.pid, "Tools", "Run LSD", out("24-desk-menu.png")); await until("second menu call", () => a.logText().split("MENU lsd").length > n, 8000); });
 await step("desk-dialog", async () => { await desk("keys", "mod+o"); await logged(/MENU open/); await sleep(2500); await desk("shot", out("25-desk-dialog.png")); await desk("dialog", usnic, out("26-desk-dialog-path.png")); await sleep(2000); await desk("shot", out("27-desk-dialog-done.png")); await logged(/OPEN .*usnic-hmbc/); });

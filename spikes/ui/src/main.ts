@@ -4,6 +4,8 @@ import { getShell, type Shell } from "./shell.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const plot = document.querySelector("main")!, axes = $<HTMLCanvasElement>("axes"), level = $<HTMLInputElement>("level");
+let viewTimer = 0;
+const noteView = () => { clearTimeout(viewTimer); viewTimer = window.setTimeout(() => shell.log(`VIEW ${Object.values(c.view).map((v) => v.toFixed(4)).join(" ")}`), 150); };
 const status = (t: string) => { $("status").textContent = t; };
 let c: Contours;
 try { c = new Contours($<HTMLCanvasElement>("gl")); } catch (e) { $("empty").textContent = `The spectrum view cannot start: ${e instanceof Error ? e.message : e}`; status("No WebGL2"); throw e; }
@@ -129,7 +131,7 @@ async function start() {
   level.addEventListener("input", setLevel);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => { theme(); shell.log(`DARK ${e.matches}`); });
   new ResizeObserver(() => { if (c.meta) fit(); }).observe(plot);
-  plot.addEventListener("wheel", (e) => { e.preventDefault(); const b = plot.getBoundingClientRect(); zoom(Math.exp((e.deltaMode ? e.deltaY * 30 : e.deltaY) * 0.0022), e.clientX - b.left, e.clientY - b.top, e.shiftKey ? "x" : e.altKey ? "y" : undefined); }, { passive: false });
+  plot.addEventListener("wheel", (e) => { e.preventDefault(); const b = plot.getBoundingClientRect(); zoom(Math.exp((e.deltaMode ? e.deltaY * 30 : e.deltaY) * 0.0022), e.clientX - b.left, e.clientY - b.top, e.shiftKey ? "x" : e.altKey ? "y" : undefined); noteView(); }, { passive: false });
   let last: [number, number] | null = null;
   plot.addEventListener("pointerdown", (e) => { last = [e.clientX, e.clientY]; if (e.button === 0) { plot.setPointerCapture(e.pointerId); } });
   plot.addEventListener("pointermove", (e) => {
@@ -139,6 +141,7 @@ async function start() {
     last = [e.clientX, e.clientY];
     invalidate();
   });
+  plot.addEventListener("pointerup", noteView);
   plot.addEventListener("dblclick", fit);
   shell.onEvent((e) => {
     if (e.type === "menu") actions[e.id]?.();
