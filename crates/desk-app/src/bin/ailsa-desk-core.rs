@@ -41,9 +41,12 @@ fn places(arguments: &[String]) -> Places {
         .map(PathBuf::from)
         .or_else(|| resources.as_ref().map(|r| r.join("chem")))
         .and_then(|folder| ChemProgram::in_folder(&folder).ok());
+    let data = data(arguments);
     Places {
-        scratch: std::env::temp_dir().join("ailsa-desk-scratch"),
-        data: data(arguments),
+        // Not in the folder for temporary files: on Linux all people of a computer share it, whoever came first would own our
+        // folder there, and everybody could read the input of the searches.
+        scratch: data.join("scratch"),
+        data,
         lsd: program(resources.as_ref(), "lsd", "AILSA_DESK_LSD"),
         surge: program(resources.as_ref(), "surge", "AILSA_DESK_SURGE"),
         chem,
@@ -195,5 +198,18 @@ fn main() -> ExitCode {
             eprintln!("{HELP}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_the_app_writes_goes_below_its_own_folder() {
+        let given = ["serve", "--data", "home/anna/ailsa"].map(String::from);
+        let places = places(&given);
+        assert_eq!(places.data, PathBuf::from("home/anna/ailsa"));
+        assert!(places.scratch.starts_with(&places.data), "{}", places.scratch.display());
     }
 }
