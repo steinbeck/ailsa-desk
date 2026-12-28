@@ -622,8 +622,8 @@
    "title": "Stability of the result",
    "behaviour": "The app repeats the search with one and two correlations allowed to be long-range and says whether the first candidate stays first.",
    "check": "Performed on the example and on a case where it does not stay first.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/desk-app/tests/stability.rs (example: the first candidate stays first with one and two; with the misleading peak 2.66/107.20 in use another one is first and that peak is named; cancelling); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German"
   },
   {
    "id": "solve-29",
