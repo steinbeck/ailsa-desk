@@ -40,6 +40,17 @@ pub fn scan(source: &dyn Source) -> Vec<Find> {
                 }
                 finds.extend(scan_folder(source, dir));
             }
+            // Processed data exist only inside an experiment open in VnmrJ; the raw data usually lie beside them.
+            "phasefile" if file_name(dir) == "datdir" => {
+                let experiment = parent(dir);
+                if !source.exists(&join(experiment, "acqfil/fid")) && !source.exists(&join(experiment, "fid")) {
+                    finds.push(Find {
+                        domain: Domain::Frequency,
+                        status: FindStatus::Recognised { product: "VnmrJ".into() },
+                        ..damaged(experiment, Error::unsupported(&entry.path, PROCESSED))
+                    });
+                }
+            }
             "procpar" if !source.exists(&join(dir, "fid")) && !is_open_experiment(source, dir) => {
                 let message = "only the parameters (procpar) are here, the file fid with the measured data is missing";
                 finds.push(damaged(dir, Error::new(ErrorKind::NotAccessible, &entry.path, message)));
@@ -50,9 +61,12 @@ pub fn scan(source: &dyn Source) -> Vec<Find> {
     finds
 }
 
+const PROCESSED: &str = "these are processed data in the internal format of VnmrJ, which cannot be read; save the measurement in VnmrJ \
+                         (File, Save as) and open the folder whose name ends in .fid";
+
 /// The folder of an experiment open in VnmrJ keeps its data in `acqfil` and `datdir`.
 fn is_open_experiment(source: &dyn Source, dir: &str) -> bool {
-    file_name(dir) == "acqfil" || source.exists(&join(dir, "acqfil/fid")) || source.exists(&join(dir, "curpar"))
+    file_name(dir) == "acqfil" || source.exists(&join(dir, "datdir/phasefile")) || source.exists(&join(dir, "curpar"))
 }
 
 fn damaged(dir: &str, error: Error) -> Find {
@@ -100,6 +114,9 @@ fn scan_folder(source: &dyn Source, dir: &str) -> Vec<Find> {
 }
 
 pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
+    if matches!(find.status, FindStatus::Recognised { .. }) {
+        return Err(Error::unsupported(&find.path, PROCESSED));
+    }
     let measurement = Measurement::open(source, &find.path)?;
     let layout = measurement.layout()?;
     let part = layout.parts().into_iter().find(|&p| layout.part_name(p) == find.part).ok_or_else(|| {

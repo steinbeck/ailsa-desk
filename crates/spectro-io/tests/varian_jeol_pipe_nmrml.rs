@@ -160,6 +160,22 @@ fn varian_files_that_belong_together_are_asked_for() {
     assert!(matches!(&only_parameters[0].status, FindStatus::Damaged { error } if error.message.contains("fid")));
 }
 
+#[test]
+fn an_experiment_open_in_vnmrj_offers_its_raw_data_or_says_what_to_do() {
+    let move_to = |folder: &str| {
+        let files = varian(1, &[], 1).into_iter().map(move |(name, b)| (name.replace("a.fid", folder), b));
+        files.collect::<Vec<_>>()
+    };
+    let rest = [("exp1/procpar".to_owned(), vec![0]), ("exp1/datdir/phasefile".to_owned(), vec![0; 64])];
+    let (source, with_raw) = finds(&[move_to("exp1/acqfil"), rest.to_vec()].concat());
+    assert_eq!(with_raw.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["exp1/acqfil"]);
+    assert!(spectro_io::read(&source, &with_raw[0]).is_ok());
+    let (source, without) = finds(&rest);
+    assert_eq!((without.len(), without[0].path.as_str()), (1, "exp1"));
+    assert_eq!(without[0].status, FindStatus::Recognised { product: "VnmrJ".into() });
+    assert!(spectro_io::read(&source, &without[0]).unwrap_err().message.contains(".fid"));
+}
+
 // --- JEOL -----------------------------------------------------------------------------------------------------------------
 
 #[test]
