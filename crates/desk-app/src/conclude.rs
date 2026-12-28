@@ -27,8 +27,9 @@ pub struct Draft {
     pub run: Option<Id>,
 }
 
-/// A ranked, finished search of exactly the present entries.
-fn current_run(state: &State) -> Option<Id> {
+/// A ranked, finished search of exactly the present entries. A conclusion rests on it, not on the search that follows every
+/// change, which gives up earlier.
+pub(crate) fn current_run(state: &State) -> Option<Id> {
     let wanted = pose(state).fingerprint();
     state
         .all::<EngineRun>()

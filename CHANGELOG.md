@@ -35,6 +35,9 @@ The first preview. It is a prototype: please check its results, and expect error
   same commands as you, you see each step, can pause it, ask it, correct it and take over. Nothing is sent before you agree in the project;
   titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside
   can use the tools as well (Model Context Protocol), asked about in each project.
+- **Take the results along**: a report in which every statement leads to its peak, as PDF; text for the supporting information in the
+  style of ACS, RSC, Wiley or J. Nat. Prod.; shifts as CSV, structures as SDF and SMILES, NMReDATA to write and to read, pictures of
+  spectra as SVG and PNG, and a copy of the project without names and paths.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
   earlier one, one project file with everything in it, recovery after a crash and of damaged files.
