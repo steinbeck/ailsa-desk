@@ -2834,6 +2834,7 @@ dependencies = [
  "flate2",
  "proptest",
  "quick-xml",
+ "rustfft",
  "serde",
  "serde_json",
  "thiserror",
