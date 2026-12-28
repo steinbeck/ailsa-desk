@@ -13,7 +13,7 @@ use rustfft::num_complex::Complex;
 const POINTS_MAX: usize = 4096;
 const PAIRS_MAX: usize = 512;
 const PLACES: usize = 32;
-/// Between 24 files of ten sequences, States stayed below -0.35 and echo/antiecho above 0.65.
+/// In 17 measurements of five sequences States stayed below -0.35 and echo/antiecho above 0.65.
 const DECISIVE: f64 = 0.15;
 
 /// [`Encoding2D::States`], [`Encoding2D::EchoAntiecho`] or nothing if the data do not decide.
