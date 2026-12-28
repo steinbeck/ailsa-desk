@@ -2,6 +2,7 @@
 
 pub mod engine;
 pub mod journal;
+pub mod nmredata;
 pub mod report;
 pub mod rich;
 pub mod signals;
@@ -30,6 +31,8 @@ pub enum Export {
     Shifts,
     /// One candidate or all: `sdf`, `smi`.
     Structures { key: Option<String> },
+    /// The structure with assignment, multiplets and the correlations in use as an NMReDATA record: `sdf`.
+    Nmredata { key: Option<String> },
     /// A spectrum: `svg`, `png`.
     Picture { wish: Box<PictureWish> },
     /// A structure with its shifts: `svg`, `png`.
@@ -116,6 +119,10 @@ pub fn content(app: &App, export: &Export, ending: &str) -> Result<Vec<u8>, Refu
                 _ => Err(wrong_ending("sdf, smi")),
             }
         }
+        Export::Nmredata { key } => match ending {
+            "sdf" => Ok(nmredata::write(&signals::gather(app, key.as_deref(), signals::FOR_REPORT)?)?.into_bytes()),
+            _ => Err(wrong_ending("sdf")),
+        },
         Export::Picture { wish } => {
             let picture = picture::draw(app, wish)?;
             match ending {

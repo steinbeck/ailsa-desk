@@ -298,6 +298,16 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
             },
         }
     }
+    // A record holds no points but an assignment; it is taken in as atoms and correlations.
+    let mut records = Vec::new();
+    groups.retain(|(_, finds)| {
+        let Some(find) = finds.iter().find(|f| f.format == spectro_io::Format::NmreData) else { return true };
+        match spectro_io::formats::nmredata::open(&source, find) {
+            Ok(record) => records.push(record),
+            Err(e) => report.damaged.push(Unread::damaged(e.path, e.message)),
+        }
+        false
+    });
     join_raw_and_processed(&mut groups);
     let mut incoming = Vec::new();
     for (_, finds) in groups {
@@ -312,7 +322,7 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
         list.retain(|u| seen.insert((u.path.clone(), u.what.clone())));
     }
     let name = source.name().to_owned();
-    if incoming.is_empty() {
+    if incoming.is_empty() && records.is_empty() {
         return Err(no_spectra(&name, &report));
     }
     let used = lock(&source.read).clone();
@@ -394,6 +404,16 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                     sample.solvent = Some(solvent);
                     tx.put(sample);
                 }
+            }
+            // One case has one assignment. Further records of the file are other compounds.
+            if let Some(record) = records.first() {
+                created.extend(crate::output::nmredata::take_in(tx, record)?);
+                let what = crate::output::nmredata::summary(record);
+                let text = Text::new(
+                    format!("Opened “{name}”: {}, {count} spectra", what.en),
+                    format!("„{name}“ geöffnet: {}, {count} Spektren", what.de),
+                );
+                return Ok(Done::with(text, created));
             }
             let text = if count == 1 {
                 text!("Opened “{}”: 1 spectrum", "„{}“ geöffnet: 1 Spektrum"; name)

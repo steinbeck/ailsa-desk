@@ -7,7 +7,10 @@ use common::{keep, session};
 use desk_app::output::journal::Style;
 use desk_app::output::{Export, content, report, save};
 use desk_app::picture::PictureWish;
-use desk_core::model::{LinkKind, LinkStatus, SpectrumKind};
+use desk_core::command::Command;
+use desk_core::model::{Atom, Fragment, FragmentUse, Id, Link, LinkKind, LinkStatus, Origin, SpectrumKind};
+use desk_core::state::State;
+use std::collections::BTreeSet;
 
 #[test]
 fn the_solved_example_leaves_the_app() {
@@ -67,6 +70,9 @@ fn the_solved_example_leaves_the_app() {
     keep("candidates.sdf", sdf.as_bytes());
     assert_eq!(sdf.matches("$$$$").count(), 6);
     keep("candidates.smi", &get(Export::Structures { key: None }, "smi"));
+    let sdf = get(Export::Nmredata { key: None }, "sdf");
+    keep("record.nmredata.sdf", &sdf);
+    a_record_comes_back(&s, &sdf);
     keep("structure.svg", &get(Export::Structure { key: None }, "svg"));
     keep("structure.png", &get(Export::Structure { key: None }, "png"));
     let peaks = s.app.state().unwrap();
@@ -82,6 +88,65 @@ fn the_solved_example_leaves_the_app() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), csv);
     assert_eq!(save(&s.app, &Export::Shifts, &path.with_extension("xls")).unwrap_err().code, "invalid");
     assert!(save(&s.app, &Export::Shifts, &s.folder.path().join("missing/x.csv")).is_err());
+}
+
+/// Opened in a new project, the record gives the same atoms, shifts and correlations.
+fn a_record_comes_back(first: &common::Session, sdf: &[u8]) {
+    let path = first.folder.path().join("record.nmredata.sdf");
+    std::fs::write(&path, sdf).unwrap();
+    let again = session();
+    again.run(Command::DataImport { paths: vec![path.to_string_lossy().into_owned()] }).unwrap();
+    let (old, new) = (first.app.state().unwrap(), again.app.state().unwrap());
+    let atoms = |s: &State| -> Vec<_> {
+        let mut list: Vec<_> = s
+            .all::<Atom>()
+            .map(|a| {
+                let mut protons = a.proton_shifts.clone();
+                protons.sort_by(f64::total_cmp);
+                (a.label.clone(), a.shift.map(|v| (v * 100.0).round() as i64), a.hydrogens.allowed.clone(), protons)
+            })
+            .collect();
+        list.sort_by(|a, b| a.0.cmp(&b.0));
+        list
+    };
+    for (was, is) in atoms(&old).into_iter().zip(atoms(&new)) {
+        assert_eq!((&was.0, was.1, &was.2, was.3.len()), (&is.0, is.1, &is.2, is.3.len()));
+        // The record holds the middle of the multiplet, the atom the place of its cross-peak in the HSQC.
+        assert!(was.3.iter().zip(&is.3).all(|(a, b)| (a - b).abs() < 0.012), "{was:?} {is:?}");
+    }
+    let links = |s: &State, used: &dyn Fn(&Link) -> bool| -> BTreeSet<_> {
+        let names = |ids: &[Id]| -> BTreeSet<String> {
+            ids.iter().map(|id| s.get::<Atom>(id).unwrap().label.clone()).collect()
+        };
+        s.all::<Link>().filter(|l| used(l)).map(|l| (l.kind, names(&l.a), names(&l.b))).collect()
+    };
+    let used = links(&old, &|l| l.status == LinkStatus::Used);
+    assert!(used.len() > 50, "{}", used.len());
+    assert_eq!(used, links(&new, &|_| true));
+    assert_eq!((new.sample().formula.as_str(), new.sample().solvent.as_deref()), ("C14H18O2", Some("CDCl3")));
+    let drawing = new.all::<Fragment>().next().unwrap();
+    assert_eq!((drawing.mode, drawing.atoms.len(), drawing.bonds.len()), (FragmentUse::Off, 16, 18));
+    // A second record would mix two compounds.
+    let more = Command::DataImport { paths: vec![path.to_string_lossy().into_owned()] };
+    assert_eq!(again.run(more).unwrap_err().code, "invalid");
+}
+
+#[test]
+fn a_published_record_opens() {
+    let s = session();
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../spectro-io/tests/data/nmredata/eugenol");
+    s.run(Command::DataImport { paths: vec![folder.into()] }).unwrap();
+    let state = s.app.state().unwrap();
+    assert_eq!(state.sample().formula, "C10H12O2");
+    let methoxy = s.atom(55.955);
+    assert_eq!((methoxy.hydrogens.decided(), methoxy.proton_shifts.as_slice()), (Some(3), &[3.868][..]));
+    assert_eq!(methoxy.origin, Origin::Imported { by: "NMReDATA".into() });
+    let hmbc: Vec<&Link> = state.all::<Link>().filter(|l| l.kind == LinkKind::Hmbc).collect();
+    assert!(hmbc.len() > 10);
+    // What is longer than three bonds in the structure of the record is no condition for a search.
+    assert!(
+        hmbc.iter().filter(|l| l.status == LinkStatus::Held).all(|l| l.basis.en.contains("bonds in its structure"))
+    );
 }
 
 #[test]

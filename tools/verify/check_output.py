@@ -71,6 +71,46 @@ same = all(
 )
 check("SMILES: the maps are the positions of the SDF", same)
 
+# NMReDATA: the molfile by RDKit, the tags by a few lines of our own.
+supplier = Chem.SDMolSupplier()
+supplier.SetData((folder / "record.nmredata.sdf").read_text())
+(record,) = supplier
+check("NMReDATA: structure", Chem.MolToInchiKey(record) == structure["key"])
+tags = {n: record.GetProp(n) for n in record.GetPropNames() if n.startswith("NMREDATA_")}
+parts = {n: [line.rstrip("\\").strip() for line in v.splitlines() if line.strip("\\ ")] for n, v in tags.items()}
+labels = {}
+for line in parts["NMREDATA_ASSIGNMENT"]:
+    label, shift, *atoms = [p.strip() for p in line.split(",")]
+    labels[label] = (float(shift), [int(a.lstrip("H")) - 1 for a in atoms], atoms[0].startswith("H"))
+carbons = {k[1:]: v[0] for k, v in labels.items() if not v[2]}
+check("NMReDATA: shifts", carbons == {k: float(v) for k, v in expected.items()}, len(carbons))
+elements = all(record.GetAtomWithIdx(i).GetSymbol() == "C" for v in labels.values() for i in v[1])
+bonded = all(record.GetAtomWithIdx(i).GetTotalNumHs() > 0 for v in labels.values() if v[2] for i in v[1])
+check("NMReDATA: signals sit on carbons, protons on carbons with hydrogen", elements and bonded)
+protons = sum(int(m[1]) for line in parts["NMREDATA_1D_1H"] for m in [re.search(r"N=(\d+)", line)] if m)
+check("NMReDATA: protons", protons == 18, protons)
+
+
+def pairs(tag):
+    """Both sides as sets of atoms of the molfile; brackets hold alternatives."""
+    found = set()
+    for line in parts[tag]:
+        m = re.match(r"(\([^)]*\)|[^/=,]+)/(\([^)]*\)|[^/=,]+)(,|$)", line)
+        if m:
+            sides = [re.split(r"[,\s]+", side.strip("() ")) for side in m.groups()[:2]]
+            found.add(tuple(frozenset(i for label in side for i in labels[label][1]) for side in sides))
+    return found
+
+
+place = {a["id"]: i for i, a in enumerate(structure["atoms"])}
+for tag, kind in (("NMREDATA_2D_13C_NJ_1H", "hmbc"), ("NMREDATA_2D_1H_NJ_1H", "cosy"), ("NMREDATA_2D_13C_1J_1H", "one_bond")):
+    used = {
+        tuple(frozenset(place[s["atom"]] for s in c[side]) for side in ("a", "b"))
+        for c in report["correlations"]
+        if c["kind"] == kind and c["status"] == "used"
+    }
+    check(f"NMReDATA: correlations of the {kind}", pairs(tag) == used, len(used))
+
 # Table of shifts.
 table = list(csv.DictReader(io.StringIO((folder / "shifts.csv").read_bytes().decode("utf-8"), newline="")))
 check("CSV: a row for each position", [r["position"] for r in table] == [p["name"].replace("′", "'") for p in report["positions"]])
