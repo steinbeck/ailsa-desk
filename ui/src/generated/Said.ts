@@ -20,7 +20,7 @@ system: string, tools: Array<string>,
 /**
  * Fingerprint of everything that precedes the messages in a request.
  */
-prefix: string, resumed: boolean, } | { "line": "session", id: string, } | { "line": "said", by: Speaker, text: string, } | { "line": "text", text: string, } | { "line": "thought", text: string, } | { "line": "call", call: string, tool: string, input: unknown, } | { "line": "result", call: string, text: string, images?: Array<ImageRef>, is_error: boolean, } | { "line": "question", text: string, 
+prefix: string, resumed: boolean, } | { "line": "said", by: Speaker, text: string, } | { "line": "text", text: string, } | { "line": "thought", text: string, } | { "line": "call", call: string, tool: string, input: unknown, } | { "line": "result", call: string, text: string, images?: Array<ImageRef>, is_error: boolean, } | { "line": "question", text: string, 
 /**
  * Set if it was about a decision of a person.
  */
