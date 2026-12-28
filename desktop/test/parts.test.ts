@@ -10,7 +10,7 @@ import { FrameReader, lengthOf } from "../src/frames.ts";
 import { placeOn, readKept } from "../src/keepWindow.ts";
 import { HOME, isPage, mayOpen } from "../src/links.ts";
 import { template, withLetters } from "../src/menu.ts";
-import { coreEnvironment, places } from "../src/places.ts";
+import { coreEnvironment, places, referenceFolder } from "../src/places.ts";
 
 const wire = (...frames: number[][]) =>
   Buffer.concat(frames.flatMap(f => [lengthOf(Uint8Array.from(f)), Buffer.from(f)]));
@@ -225,4 +225,12 @@ test("on Windows every entry has a letter of its own within its menu", () => {
 test("the packaged core sees no settings meant for development", () => {
   assert.deepEqual(coreEnvironment(true, { PATH: "/bin", AILSA_DESK_LSD: "/tmp/evil" }), { PATH: "/bin" });
   assert.match(places(true, "/r", "/r/app.asar/out", {}).core, /^[/\\]r[/\\]bin[/\\]ailsa-desk-core/);
+});
+
+test("the large database stays on this computer under Windows", () => {
+  const [flag, folder] = referenceFolder("win32", { LOCALAPPDATA: "C:/Users/Zoë/AppData/Local" });
+  assert.equal(flag, "--reference");
+  assert.match(folder ?? "", /Local[/\\]Ailsa-Desk[/\\]reference$/);
+  assert.deepEqual(referenceFolder("win32", {}), []);
+  assert.deepEqual(referenceFolder("darwin", { LOCALAPPDATA: "x" }), []);
 });

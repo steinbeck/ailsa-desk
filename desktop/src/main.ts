@@ -22,7 +22,7 @@ import { type Kept, placeOn, readKept, SMALLEST } from "./keepWindow.ts";
 import { HOME, isPage, mayOpen } from "./links.ts";
 import { firstMenu, template } from "./menu.ts";
 import { announcePage, confine, servePage } from "./page.ts";
-import { coreEnvironment, places } from "./places.ts";
+import { coreEnvironment, places, referenceFolder } from "./places.ts";
 import { type Language, word } from "./words.ts";
 
 const here = import.meta.dirname;
@@ -68,7 +68,14 @@ function startCore(): void {
   early = [];
   const mine = new Core(
     where.core,
-    ["serve", "--data", join(app.getPath("userData"), "core"), "--resources", where.resources],
+    [
+      "serve",
+      "--data",
+      join(app.getPath("userData"), "core"),
+      "--resources",
+      where.resources,
+      ...referenceFolder(process.platform, process.env),
+    ],
     coreEnvironment(app.isPackaged, process.env),
     {
       frame: frame => {
