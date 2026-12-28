@@ -141,12 +141,11 @@ pub fn shift_axis(grid: Grid, edges: (f64, f64), reference: &Reference, remarks:
     let known = |approximate: f64| {
         let fits =
             |o: &f64| may_count_from_edge || (high / approximate - o).abs() < 0.02 + 2.0 * tolerance / approximate;
-        match (reference.offset.filter(fits), reference.point, reference.zero) {
-            (Some(offset), ..) => Some((high, offset)),
-            (None, Some((point, shift)), _) if may_count_from_edge => {
-                Some((edges.0 + (point - 1.0) * grid.step, shift))
-            }
-            (None, None, Some(zero)) if may_count_from_edge => Some((zero, 0.0)),
+        // The standard record first: some versions of TopSpin write the shift of the last point into `$OFFSET`.
+        match (reference.point, reference.offset.filter(fits), reference.zero) {
+            (Some((point, shift)), ..) if may_count_from_edge => Some((edges.0 + (point - 1.0) * grid.step, shift)),
+            (_, Some(offset), _) => Some((high, offset)),
+            (_, _, Some(zero)) if may_count_from_edge => Some((zero, 0.0)),
             _ if counts_from_edge => None,
             _ => Some((0.0, 0.0)),
         }

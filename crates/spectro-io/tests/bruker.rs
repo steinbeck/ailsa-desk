@@ -114,7 +114,8 @@ fn byte_order_number_type_and_positive_exponents() {
     assert!(data.remarks[0].contains("1 values"));
     let acqus = with(ACQUS, &[("AQ_mod", "2")]);
     let data = read_first(&source(vec![("acqus", acqus), ("fid", ints(0..8))]));
-    assert_eq!((data.block.im, data.axes[0].step), (None, 1.0 / 8000.0));
+    assert_eq!((&data.block.im, data.axes[0].step), (&None, 1.0 / 8000.0));
+    assert_eq!(data.axes[0].encoding, Some(Encoding2D::Qsec));
 }
 
 #[test]
