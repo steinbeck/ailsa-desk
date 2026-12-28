@@ -356,7 +356,16 @@ pub(crate) fn read_entry(json: &str, sum: Option<String>) -> Result<Entry, Strin
     if sum.is_some_and(|sum| sum != sha256_hex(json.as_bytes())) {
         return Err("the step does not match its checksum".into());
     }
-    serde_json::from_str(json).map_err(|e| e.to_string())
+    let entry: Entry = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    // No command writes such a step, but files of format 1 have no checksum that would show the fault.
+    let mut seen = std::collections::BTreeSet::new();
+    for change in &entry.changes {
+        let named = change.before.iter().chain(&change.after).all(|entity| entity.id() == &change.id);
+        if !named || !seen.insert(&change.id) {
+            return Err(format!("the step says two things about {}", change.id));
+        }
+    }
+    Ok(entry)
 }
 
 /// Unpacks at most so many bytes: a few kilobytes can stand for terabytes.

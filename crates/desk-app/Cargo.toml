@@ -30,6 +30,8 @@ desk-render = { path = "../desk-render" }
 tempfile = "3"
 desk-net = { path = "../desk-net", features = ["test-server"] }
 rusqlite.workspace = true
+quick-xml.workspace = true
+sha2.workspace = true
 md-5 = "0.11"
 
 [lints]

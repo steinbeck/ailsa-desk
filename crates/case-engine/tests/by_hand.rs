@@ -107,3 +107,51 @@ fn no_file_outside_is_overwritten() {
     assert_eq!(result.outcome, Outcome::Refused);
     assert_eq!(std::fs::read_to_string(&precious).unwrap(), "precious");
 }
+
+/// However a line is spelled: if LSD itself would write to the file it names, it is refused. LSD is the judge of its own
+/// grammar, so each spelling is tried with it.
+#[test]
+fn every_spelling_that_makes_lsd_write_is_refused() {
+    let Some(lsd) = lsd() else { return };
+    let folder = tempfile::tempdir().unwrap();
+    let before = [
+        "",
+        " ",
+        "\t",
+        "\u{b}",
+        "BOND 1 2",
+        "BOND 1 2 ",
+        "HMBC (1 2) 1",
+        "LIST L1",
+        "LIST L1 (1 2)",
+        "BOND 1 2A",
+        "STOF \"a\"",
+        "STOF \"a\n\"",
+        "STOF \"EXIT\" ",
+        "STOF \";\" ",
+        "STOF \"a\\\" ",
+        "; x\r",
+        "; \"\n",
+        "; x\u{0}",
+        "EXIT ",
+        "EXIT1\n",
+        "1EXIT\n",
+        "\u{a0}",
+        "é ",
+    ];
+    let between = ["", " ", "\t", "\r", "\n", "\u{c}", "\u{a0}", " ; x\n", " ; \"x\"\n", " 1 ", " x "];
+    let mut written = 0;
+    for (n, (before, between)) in before.iter().flat_map(|b| between.iter().map(move |t| (b, t))).enumerate() {
+        let target = folder.path().join(format!("{n}.txt"));
+        let line = format!("{before}COUF{between}\"{}\"\n", target.to_string_lossy().replace('\\', "/"));
+        let text = format!("MULT 1 C 3 3\nMULT 2 C 3 3\nBOND 1 2\n{line}EXIT\n");
+        let input = folder.path().join("in.lsd");
+        std::fs::write(&input, &text).unwrap();
+        let done = std::process::Command::new(&lsd).arg(&input).current_dir(folder.path()).output().unwrap();
+        if target.exists() {
+            written += 1;
+            assert!(ByHand::new(&lsd, &text, BTreeMap::new()).is_err(), "{line:?} was let through: {done:?}");
+        }
+    }
+    assert!(written > 20, "only {written} spellings do anything, so this proves little");
+}

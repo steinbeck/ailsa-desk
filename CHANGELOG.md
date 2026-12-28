@@ -32,6 +32,8 @@ The first preview. It is a prototype: please check its results, and expect error
   interface of OpenAI or a model on your own computer. Every step can be watched, stopped and corrected; names, titles and paths of
   your data are not sent.
 - **Record**: every step with its reason, undo and redo without limit, one project file with everything in it, recovery after a crash.
+- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
+  reach outside their folder, and nothing connects to the network without being asked.
 - **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
   put together again.
 - English and German, light and dark, operation by keyboard.

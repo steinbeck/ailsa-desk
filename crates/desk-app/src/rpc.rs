@@ -131,7 +131,11 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
     if let Err(refusal) = &reply
         && !diagnostics::is_ordinary(refusal)
     {
-        app.problems.note(method, &refusal.code, &refusal.text.en);
+        let text = match app.state() {
+            Ok(state) => diagnostics::without_names(&refusal.text.en, &state),
+            Err(_) => refusal.text.en.clone(),
+        };
+        app.problems.note(method, &refusal.code, &text);
     }
     reply
 }

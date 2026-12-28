@@ -29,6 +29,8 @@ Ailsa-Desk opens files from strangers, starts programs, may talk to AI services 
 LSD, Surge, RDKit and the other parts have their own projects. If the problem is in one of them, report it there, and to us if it can be
 reached through a file or an action in Ailsa-Desk.
 
+What stands against these, how it is checked and where the gaps are: [docs/dev/security.md](docs/dev/security.md).
+
 ## Known
 
 The preview packages for macOS and Windows are not signed with a certificate the systems know. How to check a download all the same is in
