@@ -54,8 +54,16 @@ stop() {
   wait "$recorder" || true
 }
 
+# Lines "<seconds since 1970> <host>": from then on a person had agreed to talk to this host. The flow that says yes adds one.
+export AGREED="$out/agreed.txt"
+install -o "$user" -m 644 /dev/null "$AGREED"
+
 # What the system itself says about its own address is not asked by any program.
-seen() { tcpdump -n -r "$1" 'not icmp6 and not igmp' 2> /dev/null || true; }
+seen() {
+  { tcpdump -n -tt -r "$1" 'not icmp6 and not igmp' 2> /dev/null || true; } | awk -v agreed="$AGREED" '
+    BEGIN { while ((getline line < agreed) > 0) { split(line, part, " "); since[part[2]] = part[1] } }
+    { for (host in since) if ($1 + 0 >= since[host] + 0 && index($0, "? " host ". ")) next; print }'
+}
 
 record "$out/control.pcap"
 inside timeout 2 getent ahosts example.org > /dev/null || true
