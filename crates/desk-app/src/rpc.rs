@@ -4,6 +4,7 @@ use crate::app::{App, no_project};
 use crate::candidates::{self, CandidateList};
 use crate::checks;
 use crate::insight;
+use crate::picture::{self, PictureWish};
 use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
@@ -259,6 +260,20 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
                 spectrum: Id,
             }
             let (head, bytes) = app.spectrum_data(&take::<P>(params)?.spectrum)?;
+            Ok(Reply::Data(head, bytes))
+        }
+        "picture" => {
+            #[derive(Deserialize)]
+            struct P {
+                wish: PictureWish,
+                /// `png` or `svg`.
+                format: String,
+            }
+            let p: P = take(params)?;
+            let picture = picture::draw(app, &p.wish)?;
+            let head =
+                json!({ "width": picture.drawing.width, "height": picture.drawing.height, "text": picture.text });
+            let bytes = if p.format == "svg" { picture.drawing.svg.into_bytes() } else { picture.png(u32::MAX)? };
             Ok(Reply::Data(head, bytes))
         }
         "import.report" => {

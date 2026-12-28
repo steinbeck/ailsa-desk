@@ -28,6 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::checks::Check::export_all(&config)?;
     desk_app::insight::WhatIf::export_all(&config)?;
     desk_app::insight::Blame::export_all(&config)?;
+    desk_app::picture::PictureWish::export_all(&config)?;
     let commands: Vec<_> = Command::ALL
         .iter()
         .map(|(name, text, spec)| {
