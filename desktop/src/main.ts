@@ -42,6 +42,8 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 
 const kept = { file: join(app.getPath("userData"), "window.json") };
 const log = join(app.getPath("userData"), "logs", "desktop.log");
+/** The start script of an AppImage does this by itself where the system forbids an ordinary program to make a sandbox. */
+const bare = app.commandLine.hasSwitch("no-sandbox");
 const arrivals = new Arrivals();
 
 let window: BrowserWindow | null = null;
@@ -66,7 +68,7 @@ function openLog(): void {
   mkdirSync(dirname(log), { recursive: true });
   if ((statSync(log, { throwIfNoEntry: false })?.size ?? 0) > 1 << 20) renameSync(log, `${log}.old`);
   note(
-    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}, process ${process.pid}`,
+    `Ailsa-Desk ${app.getVersion()} starts, ${process.platform} ${process.arch}, Electron ${process.versions.electron}${bare ? ", without the sandbox" : ""}, process ${process.pid}`,
   );
 }
 
@@ -298,7 +300,7 @@ function connect(): void {
   answer("info", () => ({
     system: `${{ darwin: "macOS", win32: "Windows", linux: "Linux" }[process.platform as string]} ${process.getSystemVersion()}, ${process.arch}`,
     shell: `Electron ${process.versions.electron}, Chromium ${process.versions.chrome}`,
-    package: app.isPackaged ? (process.env["APPIMAGE"] ? "AppImage" : "installed") : "development",
+    package: `${app.isPackaged ? (process.env["APPIMAGE"] ? "AppImage" : "installed") : "development"}${bare ? ", without the sandbox" : ""}`,
   }));
 }
 
