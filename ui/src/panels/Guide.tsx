@@ -7,7 +7,7 @@ import { create } from "zustand";
 import { toggleSide } from "../around/layout";
 import { openSpectra } from "../core/actions";
 import { run } from "../core/client";
-import { balance, parseFormula } from "../core/formula";
+import { balance, mayCarry, ON_HETERO, parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
 import { inOrder, useAll, useProject, useSample } from "../core/project";
 import { pickMany } from "../core/selection";
@@ -184,11 +184,8 @@ function* questions(c: Case): Generator<Question> {
         .filter(x => Math.sign(x.n) === sign)
         .map(x => x.what)
         .join(", ");
-    // Hydrogens on oxygen and nitrogen show in no carbon spectrum, so they are the first to be missed. Leaving open whether
-    // these atoms carry any excludes nothing.
-    const closed = c.atoms.filter(a => a.element in ON_HETERO && Math.max(...a.hydrogens.allowed) === 0);
-    const room = closed.reduce((n, a) => n + Math.max(...(ON_HETERO[a.element] ?? [0])), 0);
-    const opens = least > 0 && least <= room && off.elements.every(([, n]) => n === 0);
+    const closed = off.elements.length === 0 && least > 0 ? mayCarry(c.atoms, least) : [];
+    const opens = closed.length > 0;
     yield {
       key: `balance ${wrong.map(x => x.n).join()}`,
       text: [
@@ -208,7 +205,7 @@ function* questions(c: Case): Generator<Question> {
                   attempt(
                     (async () => {
                       for (const a of closed)
-                        await run("atoms.set", { atom: a.id, hydrogens: [...(ON_HETERO[a.element] ?? [0])] });
+                        await run("atoms.set", { atom: a.id, hydrogens: [...(ON_HETERO[a.element] ?? [])] });
                     })(),
                   ),
               },
@@ -268,9 +265,6 @@ function* questions(c: Case): Generator<Question> {
     };
   }
 }
-
-/** Hydrogens an atom may carry that the formula names but no carbon spectrum shows. */
-const ON_HETERO: Readonly<Record<string, readonly number[]>> = { O: [0, 1], S: [0, 1], N: [0, 1, 2] };
 
 /** Questions put aside or looked into, until the window is closed. */
 const useGuide = create<{ aside: readonly string[]; looked: string | null }>(() => ({ aside: [], looked: null }));
