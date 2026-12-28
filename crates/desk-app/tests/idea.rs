@@ -30,7 +30,7 @@ fn ready() -> Option<Session> {
 }
 
 fn ask(s: &Session, text: &str) -> Result<Idea, Refusal> {
-    test(&s.app, &*s.app.state().unwrap(), &Drawn::Text(text.into()))
+    test(&s.app, &s.app.state().unwrap(), &Drawn::Text(text.into()))
 }
 
 /// The HMBC correlation of a proton with a carbon.
@@ -78,7 +78,7 @@ fn the_right_structure_is_found_and_a_misleading_peak_is_named() {
     let idea = ask(&s, RIGHT).unwrap();
     assert_eq!((idea.verdict, idea.at_least, idea.complete), (IdeaVerdict::Excluded, 1, true));
     let [group] = &idea.against[..] else { panic!("{:?}", idea.against) };
-    assert_eq!(group.iter().map(|a| a.id.clone().unwrap()).collect::<Vec<_>>(), [misleading.clone()]);
+    assert_eq!(group.iter().map(|a| a.id.as_ref().unwrap()).collect::<Vec<_>>(), [&misleading]);
     assert_eq!((group[0].bonds, group[0].reach), (Some(4), Some([2, 3])));
     assert!(group[0].text.en.contains("107."), "{}", group[0].text.en);
     // It fits the shifts as well as before, and better than anything in the list.
@@ -109,7 +109,7 @@ fn what_is_no_such_structure_is_said_in_words() {
         "atoms": [{ "id": 7, "element": "C", "h": 3 }, { "id": 9, "element": "O", "h": 1 }],
         "bonds": [{ "a": 7, "b": 9, "order": 1 }] } });
     let drawn: Drawn = serde_json::from_value(drawn).unwrap();
-    assert_eq!(test(&s.app, &*s.app.state().unwrap(), &drawn).unwrap().verdict, IdeaVerdict::OtherAtoms);
+    assert_eq!(test(&s.app, &s.app.state().unwrap(), &drawn).unwrap().verdict, IdeaVerdict::OtherAtoms);
 }
 
 #[test]
