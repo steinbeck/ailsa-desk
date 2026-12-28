@@ -65,11 +65,21 @@ def test_coordinates_of_a_molblock_are_kept_until_a_new_layout_is_requested(serv
     assert [(a["x"], a["y"]) for a in new["atoms"]] != [(10.0, 0.0), (11.5, 0.0), (12.0, 1.4)]
 
 
-def test_wedges_show_the_configuration(service):
-    left = service.call("mol.from_smiles", smiles="C[C@H](N)C(=O)O")
-    wedges = [b["wedge"] for b in left["bonds"] if b["wedge"]]
-    assert len(wedges) == 1
-    assert service.call("mol.from_smiles", smiles="CC(N)C(=O)O")["bonds"][0]["wedge"] is None
+@pytest.mark.parametrize("smiles", ["C[C@H](N)C(=O)O", "C[C@@H](N)C(=O)O", "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2"])
+def test_a_drawing_from_atoms_and_bonds_shows_the_configuration(service, smiles):
+    """Rebuild the structure only from what a client draws: positions, bonds and wedges."""
+    drawn = service.call("mol.from_smiles", smiles=smiles)
+    assert any(b["wedge"] for b in drawn["bonds"])
+    lines = ["", "", "", f"{len(drawn['atoms']):3}{len(drawn['bonds']):3}  0  0  1  0  0  0  0  0999 V2000"]
+    lines += [f"{a['x']:10.4f}{a['y']:10.4f}    0.0000 {a['element']:3} 0  0" for a in drawn["atoms"]]
+    wedge = {None: 0, "up": 1, "down": 6}
+    lines += [f"{b['a']:3}{b['b']:3}{b['order']:3}{wedge[b['wedge']]:3}" for b in drawn["bonds"]]
+    assert Chem.MolToSmiles(Chem.MolFromMolBlock("\n".join([*lines, "M  END"]))) == Chem.CanonSmiles(smiles)
+
+
+def test_no_wedge_without_a_configuration(service):
+    result = service.call("mol.from_smiles", smiles="CC(N)C(=O)O")
+    assert {b["wedge"] for b in result["bonds"]} == {None}
 
 
 def test_explicit_hydrogens_are_folded_and_the_other_atoms_keep_their_numbers(service):

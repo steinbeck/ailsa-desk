@@ -1,10 +1,16 @@
 """Does shiftpred's accurate tier rank candidate structures better than its fast tier?
 
     python tools/chem-evaluation/tiers.py nmrshiftdb2withsignals.sd --cases 400 --jobs 16 --output tiers.json
+    python tools/chem-evaluation/tiers.py NMRexp_10to24_1_1004.parquet --cases 400 --jobs 16 --output tiers.json
 
-Cases: measured, assigned 13C spectra of nmrshiftdb2 (https://nmrshiftdb.nmr.uni-koeln.de) that neither tier has
-seen, because their scaffold belongs to the test part of shiftpred's split. The split is a salted hash of the
-scaffold and is computed again here; the data themselves are not part of this repository.
+Cases, none of which either tier has seen in training (the data themselves are not part of this repository):
+
+- nmrshiftdb2 (https://nmrshiftdb.nmr.uni-koeln.de, file nmrshiftdb2withsignals.sd): measured spectra with an
+  assignment for every carbon, if their scaffold belongs to the test part of shiftpred's split. The split is a
+  salted hash of the scaffold and is computed again here.
+- NMRexp (https://doi.org/10.5281/zenodo.17296666, CC BY 4.0; needs pyarrow): peak lists from papers that the
+  American Chemical Society received in 2024; shiftpred was trained on papers up to 2022. The lists have neither
+  assignments nor hydrogen counts. Used if they have as many lines as the structure has different carbons.
 
 Rivals: constitutional isomers made from the right structure by exchanging the ends of two bonds of the same
 order, one to three times in a row. Every atom keeps its element, hydrogens and hybridisation, so the rivals are
@@ -17,6 +23,7 @@ Each tier ranks with the evidence and the parameters that shiftpred ships for it
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import random
@@ -30,7 +37,7 @@ from rdkit import Chem, RDLogger
 from shiftpred.chem import canonical_order, carbon_class, murcko_scaffold
 from shiftpred.data.nmrshiftdb2_sd import MULT_H, is_calculated, iter_records
 from shiftpred.graph import HeavyGraph
-from shiftpred.scoring import calibrated_loglik, rank_candidates
+from shiftpred.scoring import assign, calibrated_loglik, rank_candidates
 
 RDLogger.DisableLog("rdApp.*")
 ELEMENTS = {"C", "N", "O", "S", "P", "F", "Cl", "Br", "I"}
@@ -43,15 +50,48 @@ def in_test_split(smiles: str, inchikey: str) -> bool:
     return int(hashlib.sha256(("shiftpred-v1" + key).encode()).hexdigest()[:12], 16) / 16**12 < 0.1
 
 
-def cases(path: Path, limits: tuple[int, int]) -> list[dict]:
+def suitable(mol: Chem.Mol | None, limits: tuple[int, int]) -> bool:
+    if mol is None or not limits[0] <= mol.GetNumAtoms() <= limits[1] or len(Chem.GetMolFrags(mol)) > 1:
+        return False
+    return all(a.GetSymbol() in ELEMENTS and not a.GetFormalCharge() for a in mol.GetAtoms())
+
+
+def constitution(mol: Chem.Mol) -> str:
+    """Molblock without stereochemistry: the rivals have none either."""
+    flat = Chem.Mol(mol)
+    Chem.RemoveStereochemistry(flat)
+    return Chem.MolToMolBlock(flat)
+
+
+def nmrexp_cases(path: Path, limits: tuple[int, int]) -> list[dict]:
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+
+    table = pq.read_table(path, columns=["Filename", "SMILES", "NMR_type", "NMR_processed"])
+    table = table.filter(pc.equal(table["NMR_type"], "13C NMR"))
+    table = table.filter(pc.match_substring_regex(table["Filename"], r"^10\.1021_acs\.[a-z]+\.4c\d{5}$"))
+    found = {}
+    for number, row in enumerate(table.to_pylist()):
+        mol = Chem.MolFromSmiles(row["SMILES"] or "")
+        if not suitable(mol, limits):
+            continue
+        ranks = list(Chem.CanonicalRankAtoms(mol, breakTies=False, includeChirality=False))
+        different = {ranks[a.GetIdx()] for a in carbon_atoms(mol)}
+        values = [x[0] for x in ast.literal_eval(row["NMR_processed"])]
+        if not all(isinstance(x, (int, float)) for x in values):  # ranges and unreadable numbers
+            continue
+        lines = sorted({round(float(x), 2) for x in values})
+        if len(lines) == len(different) and all(-10 < x < 230 for x in lines):
+            case = {"id": f"{row['Filename']}:{number}", "molblock": constitution(mol), "lines": lines}
+            found.setdefault(Chem.MolToInchiKey(mol).split("-")[0], case)
+    return list(found.values())
+
+
+def nmrshiftdb2_cases(path: Path, limits: tuple[int, int]) -> list[dict]:
     found = {}
     for record in iter_records(str(path)):
         mol = Chem.MolFromMolBlock(record.molblock)
-        if mol is None or not limits[0] <= mol.GetNumAtoms() <= limits[1] or "." in Chem.MolToSmiles(mol):
-            continue
-        if {a.GetSymbol() for a in mol.GetAtoms()} - ELEMENTS or any(
-            a.GetFormalCharge() for a in mol.GetAtoms()
-        ):
+        if not suitable(mol, limits):
             continue
         inchikey = Chem.MolToInchiKey(mol)
         if not inchikey or inchikey.split("-")[0] in found:
@@ -66,11 +106,9 @@ def cases(path: Path, limits: tuple[int, int]) -> list[dict]:
             shifts = {atom: shift for shift, _, atom in spectrum.signals}
             wrong = [a for _, m, a in spectrum.signals if m and MULT_H[m] != carbons.get(a)]
             if shifts.keys() == carbons.keys() and len(shifts) == len(spectrum.signals) and not wrong:
-                flat = Chem.Mol(mol)
-                Chem.RemoveStereochemistry(flat)
                 found[inchikey.split("-")[0]] = {
                     "id": f"{record.nmrshiftdb_id}:{spectrum.index}",
-                    "molblock": Chem.MolToMolBlock(flat),
+                    "molblock": constitution(mol),
                     "shifts": shifts,
                 }
                 break
@@ -158,8 +196,11 @@ def evaluate(job: tuple[dict, int]) -> dict | None:
         return None
     mols = [truth, *decoys]
     graphs = [HeavyGraph.from_rdkit(m) for m in mols]
-    shifts = {int(k): v for k, v in case["shifts"].items()}
-    peaks = [(s, truth.GetAtomWithIdx(a).GetTotalNumHs()) for a, s in shifts.items()]
+    shifts = case.get("shifts")  # by position of the atom; the rivals keep the positions
+    if shifts:
+        peaks = [(s, truth.GetAtomWithIdx(a).GetTotalNumHs()) for a, s in shifts.items()]
+    else:
+        peaks = [(s, None) for s in case["lines"]]
     result = {"id": case["id"], "smiles": Chem.MolToSmiles(truth), "candidates": len(mols)}
     for tier in TIERS:
         params = shiftpred.scoring_params(str(Path(shiftpred.MODEL_DIR) / tier / "scoring.json"))
@@ -176,16 +217,21 @@ def evaluate(job: tuple[dict, int]) -> dict | None:
                 if a.GetSymbol() == "C"
             }
             terms.append(list(carbons.values()))
-            pairs = [(shifts[i], c[0], c[1], c[3]) for i, c in carbons.items()]
-            assigned.append(calibrated_loglik(pairs, params["kappa"], params["nu"], norm=params["norm"]))
+            if shifts:
+                pairs = [(shifts[i], c[0], c[1], c[3]) for i, c in carbons.items()]
+                assigned.append(calibrated_loglik(pairs, params["kappa"], params["nu"], norm=params["norm"]))
         posterior, evidence = rank_candidates(peaks, terms, params)
-        errors = [abs(shifts[a.GetIdx()] - c[0]) for a, c in zip(carbon_atoms(truth), terms[0], strict=True)]
+        if shifts:
+            pairs = [(shifts[a.GetIdx()], c[0]) for a, c in zip(carbon_atoms(truth), terms[0], strict=True)]
+        else:
+            pairs = assign(peaks, terms[0])
+        errors = [abs(p[0] - p[1]) for p in pairs]
         result[tier] = {
             "rank": place(evidence),
             "posterior": float(posterior[0]),
             "mae": float(np.mean(errors)),
             "max_error": float(np.max(errors)),
-            "assigned_rank": place(assigned),
+            "assigned_rank": place(assigned) if assigned else None,
         }
     return result
 
@@ -214,8 +260,9 @@ def summary(results: list[dict]) -> dict:
         "top 3": lambda r: r["rank"] <= 3,
         "log loss": lambda r: -np.log(max(r["posterior"], 1e-12)),
         "MAE of the right structure": lambda r: r["mae"],
-        "top 1, compared atom by atom": lambda r: r["assigned_rank"] <= 1,
     }
+    if results[0]["fast"]["assigned_rank"] is not None:
+        measures["top 1, compared atom by atom"] = lambda r: r["assigned_rank"] <= 1
     out = {"cases": len(results), "median candidates": float(np.median([r["candidates"] for r in results]))}
     for name, measure in measures.items():
         values = {t: np.array([measure(r[t]) for r in results], dtype=float) for t in TIERS}
@@ -234,9 +281,10 @@ def main() -> None:
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    everything = cases(args.spectra, tuple(args.atoms))
+    read = nmrexp_cases if args.spectra.suffix == ".parquet" else nmrshiftdb2_cases
+    everything = read(args.spectra, tuple(args.atoms))
     random.Random(0).shuffle(everything)
-    print(f"{len(everything)} unseen measured spectra with complete assignment", flush=True)
+    print(f"{len(everything)} unseen measured spectra", flush=True)
     with ProcessPoolExecutor(args.jobs) as pool:
         jobs = [(c, args.rivals) for c in everything[: args.cases]]
         results = [r for r in pool.map(evaluate, jobs, chunksize=4) if r]
