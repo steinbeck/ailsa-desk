@@ -36,9 +36,9 @@ const freePort = () =>
   });
 
 /** `files` are handed over on the command line, as the system does after a double click. */
-export async function startApp({ program, data = newData(), files = [] }) {
+export async function startApp({ program, data = newData(), files = [], switches = [] }) {
   const wanted = await freePort();
-  const args = [`--remote-debugging-port=${wanted}`, `--user-data-dir=${data}`, ...files];
+  const args = [`--remote-debugging-port=${wanted}`, `--user-data-dir=${data}`, ...switches, ...files];
   const began = Date.now();
   const child = spawn(program, args, { stdio: ["ignore", "ignore", "pipe"] });
   let words = "";
@@ -51,12 +51,22 @@ export async function startApp({ program, data = newData(), files = [] }) {
   let page;
   const problems = [];
   try {
-    const listed = async () => (await (await fetch(`http://127.0.0.1:${wanted}/json/list`)).json()).some(t => t.url.startsWith("app://"));
+    const listed = async () =>
+      (await (await fetch(`http://127.0.0.1:${wanted}/json/list`)).json()).some(t => t.url.startsWith("app://"));
     await until("the app", async () => !alive() || (await listed()), 60_000);
     if (!alive()) throw new Error(`the app ended at once: ${words.slice(-600)}`);
     // Attaching while the page is still being made can hang; then a second attempt succeeds.
-    browser = await until("the page to answer", () => chromium.connectOverCDP(`http://127.0.0.1:${wanted}`, { timeout: 8000 }), 60_000);
-    page = await until("the page", () => browser.contexts()[0]?.pages().find(p => p.url().startsWith("app://")));
+    browser = await until(
+      "the page to answer",
+      () => chromium.connectOverCDP(`http://127.0.0.1:${wanted}`, { timeout: 8000 }),
+      60_000,
+    );
+    page = await until("the page", () =>
+      browser
+        .contexts()[0]
+        ?.pages()
+        .find(p => p.url().startsWith("app://")),
+    );
     page.on("pageerror", e => problems.push(String(e)));
     await page.locator(".start, .frame:not([aria-busy])").first().waitFor({ timeout: 60_000 });
   } catch (e) {

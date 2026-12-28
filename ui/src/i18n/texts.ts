@@ -10,6 +10,7 @@ import { lookup } from "./texts.lookup";
 import { outsideTexts } from "./texts.outside";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
+import { update } from "./texts.update";
 
 const main = define({
   "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
@@ -273,5 +274,6 @@ export const texts = {
   ...around,
   ...lookup,
   ...tour,
+  ...update,
   ...conditionTexts,
 };

@@ -11,7 +11,7 @@
   "main": "out/main.js",
   "scripts": {
     "build": "node build.mjs",
-    "check": "tsc --noEmit && biome check .",
+    "check": "tsc --noEmit && biome check . && cd ../e2e && ../desktop/node_modules/.bin/biome check .",
     "test": "node --test 'test/*.test.ts'",
     "start": "node build.mjs && electron .",
     "pack": "node build.mjs && electron-builder --config electron-builder.mjs --publish never"

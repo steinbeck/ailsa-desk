@@ -101,17 +101,11 @@ pub struct Tour {
     pub finished: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Updates {
-    /// Look for a new version when the app starts. Nothing is installed without a question.
-    pub check: bool,
-}
-
-impl Default for Updates {
-    fn default() -> Self {
-        Self { check: true }
-    }
+    /// Look for a new version once a day. None: not asked yet, so the app keeps off the network and asks.
+    pub check: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
