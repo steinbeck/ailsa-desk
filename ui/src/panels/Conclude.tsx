@@ -4,7 +4,8 @@ import { Checkbox, Radio, RadioGroup } from "react-aria-components";
 import { useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
-import { useAll, useProject } from "../core/project";
+import { useAll, useIsPast } from "../core/project";
+import { rankedRun } from "../core/ranked";
 import { pickMany } from "../core/selection";
 import { openDialog, useStage } from "../core/stage";
 import type { Conclusion } from "../generated/Conclusion";
@@ -26,26 +27,6 @@ export function ConcludeWindow() {
       {open ? <ConcludeForm /> : null}
     </Window>
   );
-}
-
-/** Waits until the search made for the record is ranked. */
-async function rankedRun(): Promise<boolean> {
-  const receipt = await attempt(run("search.start", { long_range: null }));
-  const id = receipt?.created[0];
-  if (!id) return false;
-  return new Promise(resolve => {
-    const look = () => {
-      const { entities, jobs } = useProject.getState();
-      const ranked = [...entities.values()].some(e => e.type === "ranking" && e.run === id);
-      const busy = [...jobs.values()].some(j => j.about === id);
-      const entity = entities.get(id);
-      if (!ranked && (busy || (entity?.type === "run" && entity.state === "running"))) return;
-      stop();
-      resolve(ranked);
-    };
-    const stop = useProject.subscribe(look);
-    look();
-  });
 }
 
 function ConcludeForm() {
@@ -197,6 +178,7 @@ export function useConclusion(): Conclusion | undefined {
 /** The conclusion in one or two lines, with a way back. The candidate it names is marked in the list. */
 export function ConclusionNow() {
   const t = useT();
+  const past = useIsPast();
   const now = useConclusion();
   const place = useCandidates(s => (now?.key ? (s.list?.items.findIndex(c => c.key === now.key) ?? -1) : -1));
   if (!now) return null;
@@ -210,9 +192,11 @@ export function ConclusionNow() {
         <Button look="quiet" small onPress={() => pickMany([...now.support, ...now.open].flatMap(s => s.refs))}>
           {t("doubts.show")}
         </Button>
-        <Button look="quiet" small onPress={() => void attempt(run("conclusion.withdraw", { conclusion: now.id }))}>
-          {t("conclude.withdraw")}
-        </Button>
+        {past ? null : (
+          <Button look="quiet" small onPress={() => void attempt(run("conclusion.withdraw", { conclusion: now.id }))}>
+            {t("conclude.withdraw")}
+          </Button>
+        )}
       </div>
     </div>
   );

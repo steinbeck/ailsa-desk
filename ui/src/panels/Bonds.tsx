@@ -1,7 +1,7 @@
 /** Bonds known in advance: two atoms are picked in the list and joined, or parted again. */
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
-import { allOf, useAll, useProject } from "../core/project";
+import { allOf, useAll, useIsPast, useProject } from "../core/project";
 import { useSelection } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
@@ -42,8 +42,9 @@ export function BondBar() {
   const t = useT();
   useSelection(s => s.picked);
   useAll("bond");
+  const past = useIsPast();
   const pair = pickedPair();
-  if (!pair) return null;
+  if (!pair || past) return null;
   return (
     <div className="bond-bar">
       <span>

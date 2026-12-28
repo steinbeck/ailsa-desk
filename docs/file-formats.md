@@ -58,6 +58,16 @@ reading of the parameters, raw data after a transform with the vendor's processe
 [`tools/verify`](../tools/verify), the files and their sources in [`testdata`](../testdata/README.md). Damaged and hostile files are
 part of the tests.
 
-For some variants no real file was at hand. If you have one that is read wrongly or not at all,
+For some variants no real file was at hand:
+
+- processed 2D data and J-resolved spectra of JEOL;
+- Varian data with 16-bit numbers, with non-uniform sampling, and J-resolved spectra;
+- 2D raw data in nmrML;
+- data of Varian, JEOL and NMRPipe recorded with TPPI.
+
+The readers accept them, but check the shifts before you rely on them. NMRPipe files that are not transformed in the indirect
+dimension do not say in which direction its axis runs; the app mentions that when it opens one.
+
+If you have a file of these kinds, or one that is read wrongly or not at all,
 [tell us](https://github.com/steinbeck/ailsa-desk/issues/new/choose). **Do not attach unpublished data**: an issue is public
 for good. Often the first kilobytes of the parameter files are enough, without title and name.

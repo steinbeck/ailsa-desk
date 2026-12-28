@@ -25,6 +25,8 @@ pub enum ByHandError {
     Mult(String),
     #[error("COUF would overwrite “{0}”")]
     WritesElsewhere(String),
+    #[error("“{0}” lies on another computer")]
+    OtherComputer(String),
 }
 
 /// A place on the disk outside the folder of the run that an input names.
@@ -37,7 +39,8 @@ pub struct Reach {
     pub writes: bool,
 }
 
-/// Words of an input without its comments. A text in quotes is one word and keeps the opening quote.
+/// Words of an input without its comments. A text in quotes is one word and keeps the opening quote. As LSD reads it, a
+/// number ends where a letter begins: `BOND 1 2COUF "x"` holds the command COUF.
 fn words(text: &str) -> Vec<String> {
     let mut list = Vec::new();
     let mut chars = text.chars().peekable();
@@ -53,9 +56,14 @@ fn words(text: &str) -> Vec<String> {
         } else if c.is_whitespace() {
             chars.next();
         } else {
-            list.push(
-                std::iter::from_fn(|| chars.next_if(|c| !c.is_whitespace() && !matches!(c, ';' | '"'))).collect(),
-            );
+            let mut word = String::new();
+            while let Some(c) = chars.next_if(|c| {
+                let new = word.ends_with(|w: char| w.is_ascii_digit()) && c.is_alphabetic();
+                !new && !c.is_whitespace() && !matches!(c, ';' | '"')
+            }) {
+                word.push(c);
+            }
+            list.push(word);
         }
     }
     // What follows EXIT is not read.
@@ -88,12 +96,25 @@ fn is_elsewhere(path: &str) -> bool {
     path.contains(['/', '\\', ':']) || path == ".."
 }
 
-/// LSD writes its counter wherever COUF says. A project from somebody else must not be able to overwrite a file.
-pub(super) fn refuse_writing_elsewhere(text: &str) -> Result<(), ByHandError> {
-    match reaches(text).into_iter().find(|r| r.writes) {
-        Some(reach) => Err(ByHandError::WritesElsewhere(reach.path)),
-        None => Ok(()),
+/// `\\\\server\\share`: opening it makes Windows sign in there with the name and the password hash of the user.
+fn is_on_another_computer(path: &str) -> bool {
+    let mut start = path.trim_start().chars();
+    let slash = |c: Option<char>| matches!(c, Some('/' | '\\'));
+    slash(start.next()) && slash(start.next())
+}
+
+/// A project from somebody else is searched as soon as it is opened. It must not be able to overwrite a file, which LSD does
+/// wherever COUF says, or to make the computer ask another one for a file.
+pub(super) fn refuse_harm(text: &str) -> Result<(), ByHandError> {
+    for reach in reaches(text) {
+        if reach.writes {
+            return Err(ByHandError::WritesElsewhere(reach.path));
+        }
+        if is_on_another_computer(&reach.path) {
+            return Err(ByHandError::OtherComputer(reach.path));
+        }
     }
+    Ok(())
 }
 
 /// Symbols with another valence than usual.
@@ -160,7 +181,7 @@ impl ByHand {
     /// `files` are further files the text may name: the definitions that belong to the generated input it started from.
     pub fn new(program: &Path, text: &str, files: BTreeMap<String, String>) -> Result<Self, ByHandError> {
         let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
-        refuse_writing_elsewhere(&text)?;
+        refuse_harm(&text)?;
         let (problem, assignment) = atoms(&text)?;
         let line = |text: &str| Line { text: text.trim_end().to_owned(), from: String::new() };
         let mut lines: Vec<Line> = text.lines().map(line).collect();
@@ -233,10 +254,15 @@ mod tests {
         let list = reaches(text);
         let seen: Vec<(&str, &str)> = list.iter().map(|r| (r.command.as_str(), r.path.as_str())).collect();
         assert_eq!(seen, [("DEFF", "/home/x/ring4"), ("STOF", "..\\halt"), ("PATH", "Filters"), ("FEXP", "C:rule")]);
-        assert!(list.iter().all(|r| !r.writes) && refuse_writing_elsewhere(text).is_ok());
+        assert!(list.iter().all(|r| !r.writes) && refuse_harm(text).is_ok());
         for text in ["COUF \"/etc/hosts\"\n", "COUF\n; x\n\"../../important\"\n", "COUF \"a/b\" EXIT"] {
-            assert!(refuse_writing_elsewhere(text).is_err(), "{text}");
+            assert!(refuse_harm(text).is_err(), "{text}");
         }
-        assert!(refuse_writing_elsewhere("EXIT\nCOUF \"/etc/hosts\"\n").is_ok());
+        assert!(refuse_harm("EXIT\nCOUF \"/etc/hosts\"\n").is_ok());
+        assert!(refuse_harm("BOND 1 2COUF \"/etc/hosts\"\n").is_err(), "a number ends where a letter begins");
+        for path in ["\\\\server\\share\\ring", "//server/share/ring", "\\/server/ring"] {
+            let refused = refuse_harm(&format!("DEFF F1 \"{path}\"\n"));
+            assert_eq!(refused, Err(ByHandError::OtherComputer(path.to_owned())));
+        }
     }
 }

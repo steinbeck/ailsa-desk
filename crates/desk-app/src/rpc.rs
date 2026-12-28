@@ -133,7 +133,11 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
     if let Err(refusal) = &reply
         && !diagnostics::is_ordinary(refusal)
     {
-        app.problems.note(method, &refusal.code, &refusal.text.en);
+        let text = match app.state() {
+            Ok(state) => diagnostics::without_names(&refusal.text.en, &state),
+            Err(_) => refusal.text.en.clone(),
+        };
+        app.problems.note(method, &refusal.code, &text);
     }
     reply
 }
@@ -269,6 +273,22 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             })?;
             give(steps)
         }
+        "journal.about" => {
+            #[derive(Deserialize)]
+            struct P {
+                ids: Vec<Id>,
+            }
+            let p: P = take(params)?;
+            give(app.with_desk(|desk| Ok(desk.journal().about(&p.ids)))?)
+        }
+        "journal.state" => {
+            #[derive(Deserialize)]
+            struct P {
+                after: u64,
+            }
+            let state = app.state_after(Some(take::<P>(params)?.after))?;
+            give(state.entities().cloned().collect::<Vec<_>>())
+        }
         "live.switch" => {
             #[derive(Deserialize)]
             struct P {
@@ -307,8 +327,19 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             }
             give(insight::what_if(app, &*app.state()?, &take::<P>(params)?.links)?)
         }
+        "signals.outside" => give(crate::propose::outside(app)?),
+        "atoms.insight" => give(crate::propose::insight(app)?),
         "blame" => give(insight::blame(app, &*app.state()?)?),
         "rounds" => give(crate::rounds::list(app)?),
+        "compare" => {
+            #[derive(Deserialize)]
+            struct P {
+                shown: Vec<crate::compare::Shown>,
+            }
+            let p: P = take(params)?;
+            give(crate::compare::side_by_side(app, &*app.state()?, &p.shown)?)
+        }
+        "shared" => give(crate::compare::shared(app, &*app.state()?)?),
         "stability" => give(crate::stability::look(app, &*app.state()?)?),
         "stability.start" => {
             crate::stability::start(app, &human)?;
@@ -325,11 +356,8 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             give(json!({ "step": receipt.step, "text": receipt.text, "created": receipt.created }))
         }
         "spectrum.data" => {
-            #[derive(Deserialize)]
-            struct P {
-                spectrum: Id,
-            }
-            let (head, bytes) = app.spectrum_data(&take::<P>(params)?.spectrum)?;
+            let p: crate::spectra_rpc::SpectrumAfter = take(params)?;
+            let (head, bytes) = app.spectrum_data_after(p.after, &p.spectrum)?;
             Ok(Reply::Data(head, bytes))
         }
         "picture" => {

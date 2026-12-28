@@ -138,6 +138,18 @@ async function through(name, options) {
     .locator(".help")
     .getByRole("button", { name: /Close help|Hilfe schließen/ })
     .click();
+  await action("playback");
+  await page.waitForSelector(".past");
+  await page
+    .locator(".past")
+    .getByRole("button", { name: /One step back|Einen Schritt zurück/ })
+    .click();
+  await look(page, `${name} the past`);
+  await page.getByRole("button", { name: /Back to the present|Zurück zur Gegenwart/ }).click();
+  if (await page.locator("#side-right").isHidden()) await key("Shift+b");
+  await page.getByRole("button", { name: /Search the record|Verlauf durchsuchen/ }).click();
+  await page.locator(".record-search input").fill("nothing like this");
+  await look(page, `${name} search of the record`);
   await action("start screen");
   await page.waitForSelector(".recent");
   await look(page, `${name} start with projects`);

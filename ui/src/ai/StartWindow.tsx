@@ -1,12 +1,13 @@
 /** Letting an AI begin: which one, up to which limit, and what leaves the computer for it. */
 import { useEffect, useState } from "react";
 import { Checkbox } from "react-aria-components";
+import { useOffers } from "../around/offers";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
 import { usePreferences } from "../core/preferences";
 import { openDialog, useStage } from "../core/stage";
 import type { Needs } from "../generated/Needs";
-import { language, useT } from "../i18n";
+import { language, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Window } from "../parts/Window";
@@ -24,13 +25,15 @@ export function AiStartWindow() {
 function StartForm() {
   const t = useT();
   const { services, usual, limits } = usePreferences(p => p.ai);
-  const list = Object.entries(services);
-  const [service, setService] = useState(services[usual] ? usual : (list[0]?.[0] ?? ""));
+  const offers = useOffers() ?? [];
+  const [picked, setService] = useState(usual);
+  const service = services[picked] ? picked : (offers[0]?.id ?? "");
   const [message, setMessage] = useState("");
   const [needs, setNeeds] = useState<Needs | null>(null);
   const [agrees, setAgrees] = useState(false);
   const [busy, setBusy] = useState(false);
   const chosen = services[service];
+  const offer = offers.find(o => o.id === service);
   // A subscription and a model of one's own have no price per answer; what counts there is the amount of text.
   const priced = chosen?.way.by !== "claude_code" && !needs?.here;
   const [limit, setLimit] = useState<string | null>(null);
@@ -70,7 +73,7 @@ function StartForm() {
     setBusy(false);
     if (begun) openDialog(null);
   };
-  if (list.length === 0) {
+  if (Object.keys(services).length === 0) {
     return (
       <div className="conclude">
         <p>{t("ai.lead")}</p>
@@ -91,7 +94,7 @@ function StartForm() {
         <Choose
           label={t("ai.service")}
           value={service}
-          options={list.map(([id, s]) => ({ key: id, text: s?.name ?? id }))}
+          options={offers.map(o => ({ key: o.id, text: o.name }))}
           onChange={id => {
             setService(id);
             setLimit(null);
@@ -107,6 +110,7 @@ function StartForm() {
           {t("ai.change")}
         </Button>
       </div>
+      {offer ? <p className="small soft">{said(offer.says)}</p> : null}
       <label className="conclude-own">
         <span className="small">{t("ai.message")}</span>
         <textarea rows={2} value={message} onChange={e => setMessage(e.target.value)} />
@@ -131,19 +135,18 @@ function StartForm() {
                 ))}
               </ul>
               <p className="small soft">{t("ai.stays")}</p>
-              {needs.agreed ? (
-                <p className="small">{t("ai.agreed")}</p>
-              ) : (
-                <Checkbox className="check" isSelected={agrees} onChange={setAgrees}>
-                  <span className="check-box" aria-hidden="true" />
-                  {t("ai.agree")}
-                </Checkbox>
-              )}
+              {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
             </>
           )}
         </fieldset>
       ) : null}
       <div className="conclude-end">
+        {needs && !needs.agreed ? (
+          <Checkbox className="check ai-agree" isSelected={agrees} onChange={setAgrees}>
+            <span className="check-box" aria-hidden="true" />
+            {t("ai.agree")}
+          </Checkbox>
+        ) : null}
         <Button onPress={() => openDialog(null)}>{t("cancel")}</Button>
         <Button
           look="primary"

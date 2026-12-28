@@ -3,12 +3,15 @@
 import { hover, pick } from "../core/selection";
 import { goTo } from "../core/stage";
 import type { Stage } from "../generated/Stage";
-import { ppm, said, useT } from "../i18n";
+import { count, ppm, said, useT } from "../i18n";
 import { Structure } from "../molecule/Structure";
 import { Button } from "../parts";
 import { testIdea, useIdea } from "./idea";
 import { findStability, stopJob, useStability, useStabilityJob } from "./stability";
 import "./insight.css";
+
+/** Searched, but not to the end: with more freedom a search only gets longer. */
+const cutShort = (stage: Stage | null | undefined) => stage != null && stage.outcome !== null && !stage.complete;
 
 export function StabilitySection() {
   const t = useT();
@@ -16,7 +19,7 @@ export function StabilitySection() {
   const job = useStabilityJob();
   if (!answer || (answer.stages.length === 0 && !answer.refused)) return null;
   const { stages, refused } = answer;
-  const missing = stages.some((s, i) => s.outcome === null && stages[i - 1]?.complete !== false);
+  const missing = stages.some((s, i) => s.outcome === null && !cutShort(stages[i - 1]));
   const progress = job?.state.is === "running" ? job.state.text : null;
   return (
     <section aria-labelledby="stability" aria-busy={job !== null}>
@@ -64,9 +67,7 @@ function Row({ stage, before }: { stage: Stage; before: Stage | null }) {
   const t = useT();
   const { first, allowed } = stage;
   const names = [t("stability.none"), t("stability.one"), t("stability.two")];
-  const number = stage.complete
-    ? stage.structures.toLocaleString()
-    : t("doubts.atLeast", { n: stage.structures.toLocaleString() });
+  const number = stage.complete ? count(stage.structures) : t("doubts.atLeast", { n: stage.structures });
   const other = stage.stays === false && first !== null;
   // Drawn once is enough.
   const known = other && before?.stays === false && before.first?.key === first.key;
@@ -77,7 +78,7 @@ function Row({ stage, before }: { stage: Stage; before: Stage | null }) {
         {stage.outcome ? (
           number
         ) : (
-          <span className="soft">{t(before?.complete === false ? "stability.pointless" : "stability.open")}</span>
+          <span className="soft">{t(cutShort(before) ? "stability.pointless" : "stability.open")}</span>
         )}
       </td>
       <td className="stability-first">

@@ -1,6 +1,6 @@
 //! Nothing of a project goes to an AI service before a person has agreed to it: to whom, to which address and what.
 
-use super::services::{self, Destination};
+use super::services::{self, Destination, Reach};
 use crate::app::App;
 use desk_core::exec::Refusal;
 use desk_core::model::{Consent, DataKind};
@@ -15,9 +15,9 @@ pub struct Needs {
     pub recipient: String,
     pub address: String,
     pub kinds: Vec<DataKind>,
-    /// The service runs on this computer; nothing leaves it.
+    /// The model runs on this computer; nothing leaves it, and nobody has to agree.
     pub here: bool,
-    /// A person has already agreed in this project.
+    /// A person has agreed in this project, or does not have to.
     pub agreed: bool,
     pub text: Text,
 }
@@ -34,8 +34,8 @@ pub(crate) fn is_agreed(state: &State, recipient: &str, address: &str) -> bool {
 fn words(to: &Destination) -> Text {
     let what = |pick: fn(Text) -> String| SENT.iter().map(|k| pick(k.text())).collect::<Vec<_>>().join(", ");
     let (en, de) = (what(|t| t.en), what(|t| t.de));
-    let Destination { recipient, address, here, open } = to;
-    let (to_en, to_de) = if *here {
+    let Destination { recipient, address, reach } = to;
+    let (to_en, to_de) = if *reach == Reach::Here {
         (
             format!("{recipient} on this computer ({address}); the data do not leave it"),
             format!("{recipient} auf diesem Rechner ({address}); die Daten verlassen ihn nicht"),
@@ -45,7 +45,16 @@ fn words(to: &Destination) -> Text {
             format!("{recipient}, through Claude Code with the account you use there"),
             format!("{recipient}, über Claude Code mit dem Konto, das Du dort benutzt"),
         )
-    } else if *open {
+    } else if *reach == Reach::Unknown {
+        (
+            format!(
+                "{recipient}, a program on this computer ({address}); where it passes them on to is not known here"
+            ),
+            format!(
+                "{recipient}, ein Programm auf diesem Rechner ({address}); wohin es sie weitergibt, ist hier nicht bekannt"
+            ),
+        )
+    } else if *reach == Reach::Open {
         (
             format!("{recipient} ({address}), without encryption, so that others on the way could read them"),
             format!("{recipient} ({address}), unverschlüsselt, sodass andere auf dem Weg sie lesen könnten"),
@@ -66,22 +75,29 @@ fn words(to: &Destination) -> Text {
     )
 }
 
-pub fn needs(app: &App, service: &str) -> Result<Needs, Refusal> {
-    let to = services::find(app, service)?.destination();
-    let agreed = is_agreed(&*app.state()?, &to.recipient, &to.address);
+/// `model`: if another one than usual is meant; it can decide where the data go.
+pub fn needs(app: &App, service: &str, model: Option<&str>) -> Result<Needs, Refusal> {
+    let service = services::find(app, service)?;
+    let to = service.destination(model.unwrap_or(&service.model));
+    let agreed = may_send(&*app.state()?, &to);
     Ok(Needs {
         text: words(&to),
         agreed,
         kinds: SENT.to_vec(),
-        here: to.here,
+        here: to.reach == Reach::Here,
         recipient: to.recipient,
         address: to.address,
     })
 }
 
+/// Somebody has agreed, or nothing leaves this computer.
+pub(crate) fn may_send(state: &State, to: &Destination) -> bool {
+    to.reach == Reach::Here || is_agreed(state, &to.recipient, &to.address)
+}
+
 /// Refuses if nobody has agreed. Asked again in the same moment in which a run is recorded.
 pub(crate) fn require(state: &State, to: &Destination) -> Result<(), Refusal> {
-    if is_agreed(state, &to.recipient, &to.address) {
+    if may_send(state, to) {
         return Ok(());
     }
     Err(Refusal { code: "consent".into(), text: words(to) })

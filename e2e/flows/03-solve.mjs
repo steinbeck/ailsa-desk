@@ -1,6 +1,6 @@
 /** The example solved by hand: from the raw data to a recorded conclusion and its PDF, with nothing but clicks and keys. */
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { sleep, until } from "../lib/app.mjs";
@@ -120,13 +120,51 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
     return head;
   });
 
+  await step("the way there can be looked at again, and nothing changes", async () => {
+    await page.getByRole("tab", { name: /Correlations|Korrelationen/ }).click();
+    const marks = () =>
+      page
+        .locator(".view table [data-status]")
+        .evaluateAll(all => all.map(m => m.getAttribute("data-status")).join(" "));
+    const seen = async () => `${await page.locator(".atoms").innerText()} ${await marks()}`;
+    const [case_, record, number] = [await seen(), await page.locator(".record").innerText(), await left()];
+    const past = page.locator(".past");
+    const button = name => past.getByRole("button", { name });
+    await page.getByRole("button", { name: /^(Look back|Zurückschauen)$/ }).click();
+    await past.waitFor();
+    assert.equal(await seen(), case_, "the last step differs from the project");
+    await button(/^(To the beginning|Zum Anfang)$/).click();
+    await until("the empty project", async () => (await page.locator(".atom-row").count()) === 0);
+    await past.locator(".choose-button").click();
+    await page.getByRole("option", { name: /Fast|Schnell/ }).click();
+    await button(/^(Play|Abspielen)$/).click();
+    await until("the atoms", async () => (await page.locator(".atom-row").count()) === 16, 60_000);
+    await shot(page, "looking-back");
+    const steps = await page.locator(".record .step").count();
+    await until(
+      "the last step",
+      async () =>
+        (await page
+          .locator(".record .step")
+          .nth(steps - 1)
+          .getAttribute("aria-current")) === "step",
+      60_000,
+    );
+    assert.equal(await seen(), case_, "playing ends elsewhere than the project");
+    await button(/^(Back to the present|Zurück zur Gegenwart)$/).click();
+    await settled();
+    assert.equal(await left(), number);
+    assert.equal(await page.locator(".record").innerText(), record, "looking back left something in the record");
+    return `${steps} steps`;
+  });
+
   // During development the same flow runs in a browser, where there is no dialog of the system.
   if (!app.child) return;
 
   await step("the report becomes a PDF where the dialog of the system says", async () => {
-    const documents = join(homedir(), "Documents");
-    mkdirSync(documents, { recursive: true });
-    const there = new Set(readdirSync(documents));
+    // The system says where documents go. A Linux without such a folder proposes the home folder.
+    const places = [join(homedir(), "Documents"), homedir()].filter(existsSync);
+    const before = new Set(places.flatMap(place => readdirSync(place).map(name => join(place, name))));
     let target = null;
     try {
       await desk("front", app.child.pid);
@@ -140,8 +178,8 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
         async () => /: (.+\.pdf)$/.exec((await page.locator(".notice-line").innerText()).split("\n")[0])?.[1],
         60_000,
       );
-      assert.ok(!there.has(name), `${name} was there before`);
-      target = join(documents, name);
+      target = places.map(place => join(place, name)).find(file => existsSync(file) && !before.has(file)) ?? null;
+      assert.ok(target, `no new ${name} in ${places.join(" or ")}`);
       const pdf = readFileSync(target, "latin1");
       assert.ok(pdf.startsWith("%PDF-") && pdf.trimEnd().endsWith("%%EOF"));
       for (const part of ["/StructTreeRoot", "/Outlines"]) assert.ok(pdf.includes(part), `${part} is missing`);

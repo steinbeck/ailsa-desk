@@ -13,12 +13,14 @@ export const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
 
 export async function start({ scheme = "light", locale = "en-GB", width = 1280, height = 800, ratio = 1 } = {}) {
   const browser = await chromium.launch({ args: ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
-  const page = await browser.newPage({
-    viewport: { width, height },
-    colorScheme: scheme,
-    locale,
-    deviceScaleFactor: ratio,
-  });
+  const page = await (
+    await browser.newContext({
+      viewport: { width, height },
+      colorScheme: scheme,
+      locale,
+      deviceScaleFactor: ratio,
+    })
+  ).newPage();
   page.on("console", m => m.type() === "error" && check("no error in the console", false, m.text()));
   page.on("pageerror", e => check("no error in the page", false, String(e)));
   await page.goto(ADDRESS);

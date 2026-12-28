@@ -1,0 +1,74 @@
+/* Looking back. The colour of things that need attention runs around the whole window. */
+.past {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 24px;
+  height: 112px;
+  padding: 8px 16px;
+  border-bottom: 2px solid var(--sand);
+  background: var(--beach);
+}
+.frame[data-past]::after {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  border: 3px solid var(--sand);
+  content: "";
+  pointer-events: none;
+}
+.past-where {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.past .past-slider {
+  flex: none;
+}
+.link-actions[hidden] {
+  display: none;
+}
+.past-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.past-keys .choose {
+  margin-inline: 6px;
+}
+.past-what {
+  max-width: 100ch;
+  height: 100%;
+  padding-top: 1px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.past .soft {
+  color: var(--ink);
+}
+.past-who {
+  padding: 0 5px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+}
+.past-who[data-who="ai"] {
+  border-color: var(--mark);
+  color: var(--mark);
+}
+.past-said {
+  margin-top: 4px;
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--sea);
+  white-space: pre-line;
+}
+.past-said[data-by="ai"] {
+  border-inline-start-color: var(--mark);
+}
+@media (max-width: 1000px) {
+  .past {
+    grid-template-columns: 270px minmax(0, 1fr) auto;
+    gap: 6px 14px;
+    padding-inline: 10px;
+  }
+}

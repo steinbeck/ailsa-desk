@@ -2,6 +2,7 @@
 
 use crate::candidates::{Candidate, CandidateList};
 use crate::checks::Check;
+use crate::compare::{Compared, Shared};
 use crate::idea::{Idea, IdeaVerdict};
 use crate::insight::name_of_link;
 use crate::rounds::{Round, ShiftKind};
@@ -10,8 +11,8 @@ use desk_core::command::Command;
 use desk_core::exec::in_order;
 use desk_core::journal::Entry;
 use desk_core::model::{
-    Actor, Atom, Bond, Choice, Conclusion, Fragment, Hybrid, Judgement, Link, LinkStatus, NeighbourRule, Note, Origin,
-    Peak, Range, SearchOutcome, Spectrum,
+    Actor, Atom, Bond, Choice, Conclusion, Fragment, Hybrid, Id, Judgement, Link, LinkKind, LinkStatus, NeighbourRule,
+    Note, Origin, Peak, Range, SearchOutcome, Spectrum,
 };
 use desk_core::state::State;
 use std::fmt::Write;
@@ -340,6 +341,67 @@ pub fn candidate(state: &State, c: &Candidate) -> String {
         let mark = if a.outside { "  OUTSIDE the usual range" } else { "" };
         let unknown = if a.uncertain { "  no similar surroundings known" } else { "" };
         let _ = writeln!(out, "{}  {seen:.1}  {expected:.1}  {off:+.1}{mark}{unknown}", name(i));
+    }
+    out
+}
+
+/// What separates candidates, correlation by correlation.
+pub fn compared(candidates: &[&Candidate], compared: &Compared) -> String {
+    let mut out = String::new();
+    for (i, c) in candidates.iter().enumerate() {
+        let mean = c.mean.map(|m| format!(", mean deviation {m:.2} ppm")).unwrap_or_default();
+        let _ = writeln!(out, "{}: {}{mean}", i + 1, c.smiles);
+    }
+    if compared.links.is_empty() {
+        out.push_str("No correlation of the project, used or held, spans a different number of bonds in them.\n");
+        return out;
+    }
+    out.push_str("Bonds spanned in 1 / 2 / ...; ! marks one out of reach:\n");
+    for row in &compared.links {
+        let cells: Vec<String> = row
+            .cells
+            .iter()
+            .map(|c| {
+                let bonds = c.bonds.map_or_else(|| "no proton".to_owned(), |b| b.to_string());
+                match (c.within, c.otherwise) {
+                    (true, _) => bonds,
+                    (false, Some(b)) => format!("{bonds}! ({b} with another assignment)"),
+                    (false, None) => format!("{bonds}!"),
+                }
+            })
+            .collect();
+        let status = if row.status == LinkStatus::Used { "used" } else { "held" };
+        let weight = if row.separates { "SEPARATES " } else { "" };
+        let _ = writeln!(out, "{weight}{} {} ({status}): {}", row.id, row.text, cells.join(" / "));
+    }
+    let _ = writeln!(out, "{} more correlations are alike in all of them.", compared.alike);
+    out
+}
+
+/// What all candidates share and what would divide them.
+pub fn shared(state: &State, shared: Option<&Shared>) -> String {
+    let Some(s) = shared else {
+        return "There are fewer than two candidates that know which atom is which signal.".into();
+    };
+    let label = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| format!("{id} {}", a.label));
+    let found = if s.complete { "" } else { " found so far; there are more" };
+    let mut out = format!("{} candidates{found}. {} bonds are in all of them.\n", s.candidates, s.settled);
+    let rings: Vec<String> = s.rings.iter().map(|r| format!("{}: {}", r.size, r.candidates)).collect();
+    let _ = writeln!(out, "Candidates with a ring of this size: {}", rings.join(", "));
+    let open: Vec<String> = s.open.iter().map(|o| format!("{} ({})", label(&o.id), o.surroundings)).collect();
+    let _ = writeln!(out, "Atoms with open neighbours (number of possibilities): {}", open.join(", "));
+    out.push_str("Correlations that would divide them, best first:\n");
+    for n in &s.next {
+        let kind = if n.kind == LinkKind::Cosy { "COSY" } else { "HMBC" };
+        let _ = write!(out, "{kind} H on {} - {}: {} drop out if it is there", label(&n.b), label(&n.a), n.against);
+        if n.depends > 0 {
+            let _ = write!(out, ", {} allow it in some assignments", n.depends);
+        }
+        if !n.held.is_empty() {
+            let held: Vec<&str> = n.held.iter().map(Id::as_str).collect();
+            let _ = write!(out, "; already measured but held: {}", held.join(", "));
+        }
+        out.push('\n');
     }
     out
 }

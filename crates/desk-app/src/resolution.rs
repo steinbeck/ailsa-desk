@@ -4,6 +4,7 @@ use crate::app::App;
 use crate::preview;
 use desk_core::exec::Refusal;
 use desk_core::model::{Id, Spectrum};
+use desk_core::state::State;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -23,8 +24,7 @@ pub struct Resolved {
 }
 
 /// Resolution of each dimension from the raw data; none if the folder holds no raw data to tell it by.
-pub fn of(app: &App, id: &Id) -> Result<Option<Vec<Resolved>>, Refusal> {
-    let state = app.state()?;
+pub fn of(app: &App, state: &State, id: &Id) -> Result<Option<Vec<Resolved>>, Refusal> {
     let spectrum = state.get::<Spectrum>(id).ok_or_else(|| Refusal::not_found(id))?;
     if !spectrum.versions.iter().any(|v| v.raw) {
         return Ok(None);

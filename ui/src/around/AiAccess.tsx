@@ -1,6 +1,7 @@
 /** Access to AI services: which there are, which is used, how far a run may go. Keys never go into the settings. */
 import { Menu, MenuItem, MenuTrigger, Popover, Radio, RadioGroup } from "react-aria-components";
 import { setPreferences, usePreferences } from "../core/preferences";
+import type { AiOffer } from "../generated/AiOffer";
 import type { Service } from "../generated/Service";
 import { said, useT } from "../i18n";
 import { Outside } from "../outside/Outside";
@@ -8,6 +9,7 @@ import { Button } from "../parts";
 import { NumberLine, OnOff } from "../parts/fields";
 import { add, type Profile, toggle, useAccess } from "./access";
 import { Connection } from "./Connection";
+import { useOffers } from "./offers";
 
 /** Names of programs and companies. */
 const OFFERED: readonly [Profile, string][] = [
@@ -26,7 +28,8 @@ const CLAUDE: readonly [string, string][] = [
 export function AiAccess() {
   const t = useT();
   const { services, usual } = usePreferences(s => s.ai);
-  const all = Object.entries(services);
+  // A connection that was just removed is still among the offers for a moment, and a new one is not yet.
+  const all = (useOffers() ?? []).filter(o => services[o.id]);
   return (
     <>
       <p>{t("access.lead")}</p>
@@ -34,15 +37,15 @@ export function AiAccess() {
         <h3 id="access-connections">{t("access.connections")}</h3>
         <Add />
       </div>
-      {all.length === 0 ? <p className="soft">{t("access.none")}</p> : null}
+      {Object.keys(services).length === 0 ? <p className="soft">{t("access.none")}</p> : null}
       <RadioGroup
         aria-labelledby="access-connections"
         className="access-list"
         value={usual}
         onChange={id => void setPreferences({ ai: { usual: id } })}
       >
-        {all.map(([id, service]) => (
-          <Row key={id} id={id} service={service} isUsual={id === usual} />
+        {all.map(offer => (
+          <Row key={offer.id} offer={offer} service={services[offer.id] as Service} isUsual={offer.id === usual} />
         ))}
       </RadioGroup>
       <Limits />
@@ -51,12 +54,13 @@ export function AiAccess() {
   );
 }
 
-function Row({ id, service, isUsual }: { id: string; service: Service; isUsual: boolean }) {
+function Row({ offer, service, isUsual }: { offer: AiOffer; service: Service; isUsual: boolean }) {
   const t = useT();
+  const { id } = offer;
   const open = useAccess(s => s.open === id);
   const checked = useAccess(s => s.checked[id]);
   const busy = useAccess(s => s.busy[id]);
-  const state = busy ? t("access.checking") : checked ? said(checked.text) : t("access.unchecked");
+  const state = busy ? t("access.checking") : checked ? said(checked.text) : said(offer.says);
   return (
     <div className="access-row" data-open={open || undefined}>
       <div className="access-line">
@@ -73,7 +77,7 @@ function Row({ id, service, isUsual }: { id: string; service: Service; isUsual: 
           {t(open ? "access.close" : "access.setUp")}
         </Button>
       </div>
-      {open ? <Connection id={id} service={service} /> : null}
+      {open ? <Connection offer={offer} service={service} /> : null}
     </div>
   );
 }

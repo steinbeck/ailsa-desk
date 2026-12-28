@@ -235,6 +235,7 @@ impl Guest {
     ) -> ToolOutput {
         let (client, tools, catalogue, admitted) = match self {
             Self::Run(link) => {
+                link.until_announced(id).await;
                 let done = link.call(id, tool, Ok(input), cancel, Some(on_progress)).await;
                 return ToolOutput { text: done.text, data: None, images: done.images, is_error: done.is_error };
             }

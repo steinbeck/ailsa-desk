@@ -81,6 +81,10 @@ pub fn problem_of_text(problem: &ByHandError) -> Text {
             "COUF würde LSD die Datei „{}“ überschreiben lassen. Gib einen einfachen Dateinamen an oder lass den Befehl weg.";
             path
         ),
+        ByHandError::OtherComputer(path) => text!(
+            "“{}” lies on another computer. Copy the file to this one first.",
+            "„{}“ liegt auf einem anderen Rechner. Kopiere die Datei zuerst auf diesen."; path
+        ),
     }
 }
 

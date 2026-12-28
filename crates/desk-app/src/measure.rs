@@ -1,7 +1,7 @@
 //! Commands that need the numbers of a spectrum: peaks, stretches, processing, referencing.
 
 use crate::app::App;
-use crate::solvents::solvent_signal;
+use crate::solvents::{self, solvent_signal};
 use crate::spectra::{Loaded, OWN, from_dsp, to_dsp};
 use crate::{marks, place};
 use desk_core::command::{Command, Region};
@@ -109,11 +109,24 @@ pub fn find(
             ..PeakOptions::default()
         };
         let nucleus = loaded.data.axes.first().and_then(|a| a.nucleus.clone());
-        spectro_dsp::peaks::pick(&loaded.data, &options)
-            .map_err(|e| dsp_refusal(&spectrum, &e))?
+        let lines = spectro_dsp::peaks::pick(&loaded.data, &options).map_err(|e| dsp_refusal(&spectrum, &e))?;
+        let multiplets = if nucleus.as_deref() == Some("13C") {
+            let mhz = loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(0.0);
+            let places: Vec<(f64, f64)> = lines.iter().map(|p| (p.position, p.height)).collect();
+            solvents::multiplets(solvent.as_deref(), &places, mhz)
+        } else {
+            Vec::new()
+        };
+        lines
             .into_iter()
             .map(|p| {
-                let solvent = solvent_signal(solvent.as_deref(), nucleus.as_deref(), p.position);
+                let by_pattern = multiplets.iter().find(|m| (m.middle - p.position).abs() <= m.half_width);
+                let solvent = match by_pattern {
+                    Some(m) => solvent.clone().map(|name| (name, m.usual)),
+                    // where the pattern was found elsewhere, its usual place is free for the substance
+                    None => solvent_signal(solvent.as_deref(), nucleus.as_deref(), p.position)
+                        .filter(|(_, at)| !multiplets.iter().any(|m| m.usual == *at)),
+                };
                 let hint = p.hints.first().map(hint_text);
                 let (role, hint) = match (solvent, hint) {
                     (Some((name, at)), _) => (

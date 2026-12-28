@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
+import { asOf } from "../core/project";
 import type { Scan } from "../generated/Scan";
 import type { Scans as ScanList } from "../generated/Scans";
 import type { Spectrum } from "../generated/Spectrum";
@@ -16,7 +17,7 @@ export function useScans(spectrum: Spectrum): ScanList | null {
   useEffect(() => {
     if (kind !== "mass_spectrum") return;
     let current = true;
-    request<ScanList>("spectrum.scans", { spectrum: id }).then(
+    request<ScanList>("spectrum.scans", { spectrum: id, ...asOf() }).then(
       list => current && setFound({ id, list }),
       () => {},
     );

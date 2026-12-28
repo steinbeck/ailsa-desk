@@ -323,6 +323,20 @@ fn a_wrong_checksum_is_not_unpacked() {
     assert_eq!(d.app.lookup.status().trouble, None);
 }
 
+/// Whoever is told that it failed can try again in the same moment.
+#[test]
+fn trying_again_at_once_is_not_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let source = source(0);
+    let d = desk(home.path(), &source.offer);
+    source.server.always(Manner::Status(404, 0));
+    for n in 0..300 {
+        let status = d.download();
+        assert!(status.trouble.is_some_and(|t| t.en.contains("404")), "attempt {n}");
+    }
+    assert_eq!(source.server.requests().len(), 300);
+}
+
 #[test]
 fn too_little_room_is_said_before_the_download() {
     let home = tempfile::tempdir().unwrap();

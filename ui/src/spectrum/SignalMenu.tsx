@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Menu, MenuItem, Popover, Separator } from "react-aria-components";
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
-import { useProject } from "../core/project";
+import { useIsPast, useProject } from "../core/project";
 import type { Peak } from "../generated/Peak";
 import type { PeakRole } from "../generated/PeakRole";
 import { useT } from "../i18n";
@@ -17,10 +17,11 @@ export function SignalMenu() {
   const t = useT();
   const menu = useMarking(s => s.menu);
   const entities = useProject(s => s.entities);
+  const past = useIsPast();
   const anchor = useRef<HTMLSpanElement>(null);
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => setReady(menu !== null), [menu]);
-  if (!menu) return null;
+  if (!menu || past) return null;
   const first = entities.get(menu.ids[0] ?? "") as (Peak & { type: "peak" }) | undefined;
   if (first?.type !== "peak") return null;
   // A click on one of several chosen signals is about all of them.
