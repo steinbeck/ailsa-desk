@@ -68,6 +68,10 @@ pub enum Event {
     Lookup {
         status: Box<crate::lookup::LookupStatus>,
     },
+    /// A program from outside knocks, or its question is answered.
+    Visitor {
+        visitor: Box<crate::ai::visitors::Visitor>,
+    },
     /// Whether the user's file holds everything done so far.
     Saved {
         saved: crate::workspace::Saved,
@@ -218,6 +222,7 @@ impl App {
 
     pub fn close(&self) {
         self.ai_leave();
+        self.ai.visitors.forget_answers();
         for (_, (_, cancel)) in lock(&self.jobs).drain() {
             cancel.cancel();
         }

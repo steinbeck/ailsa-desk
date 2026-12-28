@@ -1,4 +1,5 @@
 /** What is asked of the record of steps: which ones were taken back, and which ones somebody is looking for. */
+import type { Actor } from "../generated/Actor";
 import type { Step } from "../generated/Step";
 import type { Said } from "./ai";
 
@@ -18,6 +19,11 @@ export function takenBack(steps: readonly Step[], upTo = Number.POSITIVE_INFINIT
     if (kind.kind !== "do") take(kind.of, kind.kind !== "redo");
   }
   return out;
+}
+
+/** Name of a program from outside; null for everybody else. See `crates/desk-app/src/ai/visitors.rs`. */
+export function visitor(actor: Actor): string | null {
+  return actor.who === "ai" && actor.run.startsWith("mcp:") ? actor.run.slice(4) : null;
 }
 
 export type Who = "all" | "human" | "ai" | "app";

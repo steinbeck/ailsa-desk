@@ -118,6 +118,9 @@ pub struct Usage {
 pub struct AiRun {
     pub id: Id,
     pub role: AiRole,
+    /// The conclusion a reviewer looks at.
+    #[serde(default)]
+    pub about: Option<Id>,
     /// Name of the connection as set up by the user: `Claude Code`, `Claude API`, `Ollama on this computer`.
     pub provider: String,
     /// Which connection of the settings this is.

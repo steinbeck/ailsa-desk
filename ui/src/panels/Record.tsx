@@ -7,7 +7,7 @@ import { request } from "../core/client";
 import { attempt } from "../core/notice";
 import { lookBack } from "../core/past";
 import { useProject } from "../core/project";
-import { lines, takenBack, type Who } from "../core/record";
+import { lines, takenBack, visitor, type Who } from "../core/record";
 import { hover, pickMany, useSelection } from "../core/selection";
 import type { Entity } from "../generated/Entity";
 import type { Step } from "../generated/Step";
@@ -211,7 +211,8 @@ function SpokenRow({ words, later }: { words: Said; later: boolean }) {
 
 function StepRow({ step, back, past }: { step: Step; back: boolean; past: number | null }) {
   const t = useT();
-  const who = step.actor.who === "ai" ? t("record.ai") : "";
+  const outside = visitor(step.actor);
+  const who = outside ? t("outside.who", { name: outside }) : step.actor.who === "ai" ? t("record.ai") : null;
   return (
     <li
       className="step"

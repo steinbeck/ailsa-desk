@@ -243,7 +243,7 @@ pub fn suggest(app: &App, id: &Id, recipe: Option<&Recipe>) -> Result<Suggestion
     let spectrum = find(app, id)?;
     let (_, raw) = raw_of(app, &spectrum)?;
     let recipe = match recipe {
-        None => usual_recipe(&raw).map_err(|e| impossible(&spectrum, &e))?,
+        None => usual_recipe(&raw).map_err(|e| impossible(&spectrum, &e))?.0,
         Some(recipe) => {
             let mut recipe = to_dsp(recipe);
             let unphased = transformed(app, &spectrum, &from_dsp(&recipe))?;
@@ -262,8 +262,13 @@ pub fn suggest(app: &App, id: &Id, recipe: Option<&Recipe>) -> Result<Suggestion
         matches!(raw.axes.as_slice(), [indirect, _] if matches!(indirect.encoding, None | Some(Encoding2D::Qf)));
     if axes.len() == 2 && !magnitude_only {
         for along in [1, 0] {
-            let marks = unphased.landmarks(along, 3);
-            traces.extend(marks.iter().filter_map(|l| Some(TraceAt { along, at: place(l, 1 - along)? })));
+            for landmark in unphased.landmarks(along, 3) {
+                let Some(at) = place(&landmark, 1 - along) else { continue };
+                // Two strong signals may lie on the same line; it is wanted once.
+                if !traces.iter().any(|t: &TraceAt| t.along == along && t.at == at) {
+                    traces.push(TraceAt { along, at });
+                }
+            }
         }
     }
     let pivots = unphased.landmarks(1, 1).into_iter().next().unwrap_or_else(|| vec![0.0; axes.len()]);

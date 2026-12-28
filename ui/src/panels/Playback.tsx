@@ -7,7 +7,7 @@ import { Slider, SliderThumb, SliderTrack, ToggleButton } from "react-aria-compo
 import { type Said, useAi } from "../core/ai";
 import { followSteps, lookBack, toPresent, useSeeking } from "../core/past";
 import { useProject } from "../core/project";
-import { takenBack } from "../core/record";
+import { takenBack, visitor } from "../core/record";
 import type { Step } from "../generated/Step";
 import { said, useLanguage, useT } from "../i18n";
 import { Button } from "../parts";
@@ -155,7 +155,9 @@ function StepTold({ step, back }: { step: Step; back: boolean }) {
   const language = useLanguage(s => s.language);
   const { actor } = step;
   const at = new Date(step.at);
-  const who = actor.who === "human" ? t("record.you") : actor.who === "ai" ? t("record.ai") : t("record.app");
+  const outside = visitor(actor);
+  const program = outside ? t("outside.who", { name: outside }) : t("record.ai");
+  const who = actor.who === "human" ? t("record.you") : actor.who === "ai" ? program : t("record.app");
   return (
     <>
       <p className="small soft">

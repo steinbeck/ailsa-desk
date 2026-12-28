@@ -16,6 +16,7 @@ import { allOf, useProject } from "./project";
 import { pickNothing, useSelection } from "./selection";
 import { goTo, openDialog, useStage, type View } from "./stage";
 
+const inPresent = () => useProject.getState().past === null;
 const isOpen = () => useProject.getState().status === "open";
 const atoms = () => allOf(useProject.getState().entities, "atom");
 
@@ -26,6 +27,7 @@ const file: Action[] = [
     name: () => tr("start.openFolder"),
     keys: "Mod+O",
     also: ["import", "importieren", "load data", "Daten laden", "Ordner", "folder", "zip", "re", ".open"],
+    can: inPresent,
     act: openSpectra,
   },
   {
@@ -225,7 +227,7 @@ const work: Action[] = [
     group: "case",
     name: () => tr("ai.open"),
     also: ["AI", "KI", "assistant", "autonomous", "automatic elucidation"],
-    can: () => isOpen() && useProject.getState().past === null,
+    can: isOpen,
     act: () => openDialog("ai"),
   },
   {
@@ -256,6 +258,57 @@ const work: Action[] = [
   setLink("held", "H", ["doubt", "Zweifel", "ignore", "zurückstellen"]),
   setLink("rejected", "X", ["artefact", "Artefakt", "delete", "löschen"]),
   {
+    id: "conditions.rules",
+    group: "case",
+    name: () => tr("action.rules"),
+    also: ["conditions", "Bedingungen", "PROP", "BOND", "LIST", "neighbour", "Nachbar", "constraint", "Randbedingung"],
+    can: isOpen,
+    act: () => openDialog("conditions", "rules"),
+  },
+  {
+    id: "conditions.search",
+    group: "case",
+    name: () => tr("action.engine"),
+    also: [
+      "Surge",
+      "LSD",
+      "ELIM",
+      "Bredt",
+      "ring",
+      "Ringe",
+      "isomers",
+      "Isomere",
+      "long-range",
+      "Fernkopplung",
+      "limit",
+    ],
+    can: isOpen,
+    act: () => openDialog("conditions", "search"),
+  },
+  {
+    id: "conditions.input",
+    group: "case",
+    name: () => tr("action.lsdInput"),
+    also: ["LSD file", "LSD-Datei", "expert", "Experte", "MULT", "HMBC", "export LSD"],
+    can: isOpen,
+    act: () => openDialog("conditions", "input"),
+  },
+  {
+    id: "input.back",
+    group: "case",
+    name: () => tr("action.lsdBack"),
+    can: () => useProject.getState().live?.state.is === "by_hand",
+    act: () => attempt(run("search.set_manual_lsd", { text: "" })),
+  },
+  {
+    id: "search.start",
+    group: "case",
+    name: () => tr("action.searchStart"),
+    also: ["LSD", "Surge", "run", "generate structures", "solve"],
+    can: () => atoms().length > 0,
+    act: () => attempt(run("search.start", { long_range: null })),
+  },
+  {
     id: "search.follow",
     group: "case",
     name: () => tr("action.liveSearch"),
@@ -270,6 +323,17 @@ const work: Action[] = [
     also: ["LSD", "run", "generate structures", "Strukturen erzeugen", "solve"],
     can: () => atoms().length > 0 && !usePreferences.getState().live.on,
     act: () => attempt(request("live.once")),
+  },
+  {
+    id: "idea.test",
+    group: "case",
+    name: () => tr("idea.action"),
+    also: ["SMILES", "InChI", "hypothesis", "Hypothese", "check structure", "Struktur prüfen", "propose"],
+    can: () => atoms().length > 0,
+    act: () => {
+      goTo("compare");
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".idea-field")?.focus());
+    },
   },
   {
     id: "conclude",
@@ -352,4 +416,7 @@ const help: Action[] = [
   },
 ];
 
-provideActions([...file, ...edit, ...views, ...work, ...help]);
+/** What works on the case works on the present one. */
+const now = (action: Action): Action => ({ ...action, can: () => inPresent() && (action.can?.() ?? true) });
+
+provideActions([...file, ...edit, ...views, ...work.map(now), ...help]);

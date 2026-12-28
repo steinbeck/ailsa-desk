@@ -63,7 +63,7 @@ function turnTo(tool: string, input: unknown): void {
     goTo("links");
     if (Array.isArray(wish.links)) pickMany(wish.links.filter((l): l is string => typeof l === "string"));
   } else if (name === "what_if" || name === "why_nothing") goTo("doubts");
-  else if (name === "candidate_look" || name === "result_look") goTo("compare");
+  else if (name === "candidate_look" || name === "result_look" || name === "hypothesis") goTo("compare");
 }
 
 export const follow = (on: boolean) => useAi.setState({ follow: on });

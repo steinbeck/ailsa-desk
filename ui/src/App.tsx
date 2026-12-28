@@ -7,6 +7,8 @@ import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
+import { ConditionsWindow } from "./conditions/ConditionsWindow";
+import { useFollowConditions } from "./conditions/data";
 import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
 import { isLive, useRun } from "./core/ai";
@@ -23,7 +25,9 @@ import { articleFor } from "./help/articles";
 import { Help } from "./help/Help";
 import { openHelp } from "./help/state";
 import { language, said, tr, useLanguage, useT } from "./i18n";
+import { useFollowIdea } from "./insight/idea";
 import { LookupWindow } from "./lookup/Lookup";
+import { VisitorQuestion } from "./outside/Question";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
@@ -78,6 +82,7 @@ export function App() {
       <AboutWindow />
       <DiagnosticsWindow />
       <ConcludeWindow />
+      <ConditionsWindow />
       <AiStartWindow />
     </I18nProvider>
   );
@@ -93,6 +98,8 @@ function Workplace() {
   const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
   useFollowChecks();
+  useFollowConditions();
+  useFollowIdea();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -107,6 +114,7 @@ function Workplace() {
     >
       <div className="head" data-help="question">
         <TopBar />
+        <VisitorQuestion />
         {past === null ? <Tour /> : <Playback />}
       </div>
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
@@ -142,7 +150,7 @@ function Workplace() {
             <Safe>{past === null ? <Compare /> : <NotThen />}</Safe>
           </TabPanel>
           <TabPanel id="report" className="view">
-            <p className="empty soft">{t("report.notYet")}</p>
+            {past === null ? <p className="empty soft">{t("report.notYet")}</p> : <NotThen />}
           </TabPanel>
         </Tabs>
       </main>

@@ -181,6 +181,15 @@ pub fn record(app: &Arc<App>, actor: &Actor, why: Option<String>, run: &Id) -> R
     })
 }
 
+/// The measured 13C shifts by the atoms they were given to, as the ranking wants them.
+pub(crate) fn observed(atoms: &[Id], state: &State) -> Vec<Value> {
+    let line = |(i, id): (usize, &Id)| {
+        let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
+        Some(json!({ "atom": i + 1, "shift": atom.shift?, "h": atom.hydrogens.decided() }))
+    };
+    atoms.iter().enumerate().filter_map(line).collect()
+}
+
 /// The `most` best candidates of a search, ranked if possible.
 ///
 /// `name` identifies the search and the shifts it is compared with.
@@ -191,15 +200,14 @@ pub fn list(
     state: &State,
     most: usize,
 ) -> Result<Arc<CandidateList>, Refusal> {
-    let observed: Vec<Value> = stored
-        .atoms
-        .iter()
-        .enumerate()
-        .filter_map(|(i, id)| {
-            let atom = state.get::<Atom>(id).filter(|a| a.element == "C")?;
-            Some(json!({ "atom": i + 1, "shift": atom.shift?, "h": atom.hydrogens.decided() }))
-        })
-        .collect();
+    // An engine that knows the formula only cannot say which carbon is which; the signals then go where they fit best.
+    let assigned = stored.candidates.iter().flat_map(|c| &c.assignments).all(|s| s.assigned);
+    let mut observed = observed(&stored.atoms, state);
+    if !assigned {
+        for line in observed.iter_mut().filter_map(Value::as_object_mut) {
+            line.remove("atom");
+        }
+    }
     let solvent = state.sample().solvent;
     let name =
         format!("{name} {most} {solvent:?} {}", desk_core::store::sha256_hex(json!(observed).to_string().as_bytes()));
@@ -253,7 +261,7 @@ fn make(
     Ok(CandidateList { total, predictor: None, solvent, unranked, usual_mean: None, usual_outside: None, items })
 }
 
-fn ranked(
+pub(crate) fn ranked(
     app: &App,
     stored: &StoredCandidates,
     observed: &[Value],
@@ -294,7 +302,8 @@ fn ranked(
         item.assignments = count(candidate.assignments.len());
         item.mean = number(entry, "mae");
         item.largest = number(entry, "max_error");
-        item.largest_at = whole(entry, "worst_atom").and_then(|n| stored.atoms.get(n.checked_sub(1)?).cloned());
+        let named = structure.assigned.then(|| whole(entry, "worst_atom")).flatten();
+        item.largest_at = named.and_then(|n| stored.atoms.get(n.checked_sub(1)?).cloned());
         item.support = number(entry, "log_evidence").zip(best).map(|(e, b)| e - b);
         item.tied = item.rank > 1 && item.support.is_some_and(|s| s > -TIE);
         item.compared = whole(entry, "compared").map_or(0, count);
@@ -323,7 +332,7 @@ fn ranked(
 }
 
 /// A structure with coordinates, before anything is known about its shifts.
-fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Result<Candidate, Refusal> {
+pub(crate) fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Result<Candidate, Refusal> {
     #[derive(Deserialize)]
     struct Place {
         id: usize,

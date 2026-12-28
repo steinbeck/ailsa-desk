@@ -120,6 +120,10 @@ kbd {
   grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
   min-height: 0;
 }
+/* The focus is on something inside, which shows it itself. */
+.settings[data-focus-visible] {
+  outline: none;
+}
 .settings-pages {
   padding: 10px 8px;
   border-inline-end: 1px solid var(--rule);
@@ -378,4 +382,131 @@ kbd {
 }
 .recent-main:disabled {
   color: var(--ink-soft);
+}
+
+/* Connections to AI services */
+.access-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.settings-page .access-head h3 {
+  margin-top: 0;
+}
+.access-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--rule);
+}
+.access-row {
+  border-bottom: 1px solid var(--rule);
+}
+.access-line {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 0;
+}
+.access-name {
+  display: flex;
+  flex-direction: column;
+}
+.access-radio {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+.access-dot {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 50%;
+  background: var(--panel-raised);
+}
+.access-radio[data-selected] .access-dot {
+  border: 5px solid var(--sea);
+}
+.access-radio[data-focus-visible] {
+  outline: none;
+}
+.access-radio[data-focus-visible] .access-dot {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.access-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 16px 32px;
+}
+.access-details .set-line {
+  grid-template-columns: minmax(110px, 150px) minmax(0, 1fr);
+}
+.access-details p {
+  max-width: 62ch;
+}
+.access-field {
+  display: contents;
+}
+.access-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.access-key .field {
+  flex: 1;
+  min-width: 0;
+}
+.access-try,
+.access-sure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.access-models {
+  max-height: 260px;
+  overflow: auto;
+}
+
+/* A program from outside waits for an answer */
+.visitor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--beach);
+}
+.visitor p {
+  max-width: 110ch;
+}
+.visitor-answer {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.recipe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 8px;
+}
+.recipe span {
+  grid-column: 1 / -1;
+}
+.recipe pre {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }

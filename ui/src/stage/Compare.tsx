@@ -5,6 +5,8 @@ import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import { ppm, useT } from "../i18n";
+import { IdeaPanel } from "../insight/IdeaPanel";
+import { useIdea } from "../insight/idea";
 import { Structure } from "../molecule/Structure";
 
 export function Compare() {
@@ -12,10 +14,14 @@ export function Compare() {
   const { list, chosen } = useCandidates();
   const items = list?.items ?? [];
   // Without a choice the first two are compared: what separates them is the question that matters most.
-  const picked =
+  const chosenOnes =
     chosen.length > 0 ? chosen.map(k => items.find(c => c.key === k)).filter(c => c !== undefined) : items.slice(0, 2);
+  const idea = useIdea(s => s.idea);
+  const own = idea && idea.verdict !== "other_atoms" ? idea.structure : null;
+  // One's own structure stands beside the candidates unless it is one of those shown already.
+  const picked = own && !chosenOnes.some(c => c.key === own.key) ? [...chosenOnes.slice(0, 2), own] : chosenOnes;
   const atoms = inOrder(useAll("atom")).filter(a => a.element === "C" && a.shift !== null);
-  if (picked.length === 0) return <p className="empty soft">{t("candidates.chooseTwo")}</p>;
+  if (atoms.length === 0) return <p className="empty soft">{t("candidates.chooseTwo")}</p>;
   const of = (c: Candidate, atom: Atom) => c.atoms.find(a => a.id === atom.id) ?? null;
   const spread = (atom: Atom) => {
     const values = picked.map(c => of(c, atom)?.predicted).filter((v): v is number => typeof v === "number");
@@ -24,16 +30,21 @@ export function Compare() {
   const rows = picked.length > 1 ? [...atoms].sort((a, b) => spread(b) - spread(a)) : atoms;
   return (
     <div className="scroll compare">
+      <IdeaPanel />
+      {picked.length === 0 ? <p className="soft">{t("candidates.chooseTwo")}</p> : null}
       <div className="compare-structures" style={{ gridTemplateColumns: `repeat(${picked.length}, minmax(0, 1fr))` }}>
         {picked.map(c => (
           <figure key={c.key}>
             <Structure
               candidate={c}
-              label={t("candidates.name", { n: c.rank || 1, smiles: c.smiles })}
+              label={
+                c.rank > 0 ? t("candidates.name", { n: c.rank, smiles: c.smiles }) : `${t("idea.name")}: ${c.smiles}`
+              }
               deviations
               maxScale={1.7}
             />
             <figcaption>
+              {c.key === own?.key ? <span className="idea-name small">{t("idea.name")}</span> : null}
               {c.mean !== null ? <strong>{t("candidates.mean", { mean: ppm(c.mean, 1) })}</strong> : null}
               {c.outside > 0 ? (
                 <span className={c.outside > (list?.usual_outside ?? 0) ? "attention small" : "soft small"}>

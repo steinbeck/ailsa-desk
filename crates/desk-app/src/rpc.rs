@@ -5,6 +5,7 @@ use crate::candidates::{self, CandidateList};
 use crate::checks;
 use crate::conclude;
 use crate::insight;
+use crate::output;
 use crate::picture::{self, PictureWish};
 use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
 use crate::{diagnostics, settings};
@@ -12,7 +13,6 @@ use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
 use desk_core::model::{Actor, EngineRun, Entity, Id, SearchOutcome};
-use desk_core::problem_of::pose;
 use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
@@ -188,6 +188,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             app.save_copy(&take::<PathParam>(params)?.path)?;
             give(Value::Null)
         }
+        "project.save_clean" => give(output::clean::save(app, &take::<PathParam>(params)?.path)?),
         // Nothing if the app was started without its package, as during development.
         "about.licences" => {
             let bytes = app.licences.get().and_then(|file| std::fs::read(file).ok());
@@ -321,6 +322,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             give(insight::what_if(app, &*app.state()?, &take::<P>(params)?.links)?)
         }
         "blame" => give(insight::blame(app, &*app.state()?)?),
+        "idea" => give(crate::idea::test(app, &*app.state()?, &take(params)?)?),
         "example.open" => {
             let example = app.places.example.clone().ok_or_else(|| Refusal {
                 code: "missing".into(),
@@ -349,29 +351,41 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             let bytes = if p.format == "svg" { picture.drawing.svg.into_bytes() } else { picture.png(u32::MAX)? };
             Ok(Reply::Data(head, bytes))
         }
+        "report" => give(output::report::report(app)?.0),
+        "engine.record" => {
+            #[derive(Deserialize)]
+            struct P {
+                run: Id,
+            }
+            give(output::engine::record(app, &take::<P>(params)?.run)?)
+        }
+        "journal_text" => {
+            #[derive(Deserialize)]
+            struct P {
+                style: output::journal::Style,
+                #[serde(default)]
+                positions: bool,
+            }
+            let p: P = take(params)?;
+            let case = output::signals::gather(app, None, output::signals::FOR_REPORT)?;
+            give(output::journal::journal_text(&case, p.style, p.positions))
+        }
+        "export" => {
+            #[derive(Deserialize)]
+            struct P {
+                path: PathBuf,
+                export: output::Export,
+            }
+            let p: P = take(params)?;
+            output::save(app, &p.export, &p.path)?;
+            give(Value::Null)
+        }
         "import.report" => {
             #[derive(Deserialize)]
             struct P {
                 source: Id,
             }
             give(app.import_report(&take::<P>(params)?.source)?)
-        }
-        "lsd.input" => {
-            let state = app.state()?;
-            let posed = pose(&state);
-            let settings = state.search();
-            let combinations = posed.problem.combinations(settings.max_combinations as usize);
-            let input = combinations
-                .list
-                .first()
-                .map(|c| case_engine::lsd::write(&posed.problem, &c.assignment, settings.max_solutions));
-            give(json!({
-                "atoms": posed.atoms,
-                "input": input,
-                "combinations": combinations.list.iter().map(|c| &c.choices).collect::<Vec<_>>(),
-                "skipped": combinations.skipped,
-                "manual": settings.manual_lsd,
-            }))
         }
         "job.cancel" => {
             #[derive(Deserialize)]
@@ -381,6 +395,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             app.cancel_job(take::<P>(params)?.job);
             give(Value::Null)
         }
+        _ if crate::conditions_rpc::knows(method) => crate::conditions_rpc::handle(app, method, params),
         _ if crate::spectra_rpc::knows(method) => crate::spectra_rpc::handle(app, method, params),
         _ if crate::ai::methods::knows(method) => crate::ai::methods::handle(app, method, params),
         _ if method.starts_with("lookup.") => crate::lookup::handle(app, method, params),

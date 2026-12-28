@@ -100,9 +100,23 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
-| `lsd.input` | | the input for LSD with the origin of each line, combinations of open alternatives |
+| `idea` | `text`: SMILES or InChI, or `mol`: atoms and bonds | `Idea`: whether this structure satisfies the entries, its place among the candidates, what excludes it, its deviation from the shifts |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |
+
+### Conditions of the search
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `search.settings` | | `SearchSettings` in force, also those nobody has changed |
+| `engines` | | list of `EngineInfo`: what each engine can use and what it would leave aside now |
+| `isomers` | | `Isomers`: how many the formula has, counted by Surge |
+| `conditions.list` | | list of `Named`: bonds, rules, fragments and settings by name, without a search |
+| `conditions` | | `Conditions`: what would be left without each of them; one search for each |
+| `conditions.try` | `command`: `Command` | `Effect`: what would be left after a command, without carrying it out |
+| `engine.input` | `combination`, from 0, optional | `EngineInput`: what the engine is given, with the origin of each line |
+| `lsd.check` | `text` | `InputByHand`: why an LSD input written by hand cannot be used, and which places outside its folder it opens |
+| `lsd.save` | `path`, `text`, `combination` | writes an LSD input with the files it names beside it; other files are never replaced |
 
 ### Spectra
 
@@ -111,15 +125,25 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `spectrum.data` | `spectrum`, `after`: a step, optional | raw data: axes in the JSON, points as 32-bit floating-point numbers |
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
-| `spectrum.scans` | `spectrum`, `after`, optional | table of contents of a mass spectrometry run: number, time, level and base peak of each spectrum |
-| `hints` | `after`, optional | marked peaks of mass, infrared and UV spectra with what they may mean |
-| `formula.ions` | | the ion types offered for an exact mass |
-| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`, optional, and further limits | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
+| `spectrum.scans` | `spectrum`, `after`, optional | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
 | `spectrum.resolution` | `spectrum`, `after`, optional | `Resolved`: resolution as measured, not as stored |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
+| `report` | none | `Report`: claims with what they rest on, checks, rival, assignment, correlations, searches, programs |
+| `engine.record` | `run` | `EngineRecord`: what the engine was given, line by line with the entity each line was written for, and how it ended |
+| `journal_text` | `style`, `positions` | `JournalText`: text for the supporting information, and what does not add up |
+| `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format |
+| `project.save_clean` | `path` | `Cleaned`: writes a copy without AI transcripts and names from the files; what may still name something |
 | `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
+
+### Formula and other spectra
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `formula.ions` | | the usual ions, `[M+H]+` and others |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
+| `hints` | `after`, optional | marked peaks of mass, infrared and UV spectra with what they may mean; the search does not use them |
 
 ### AI
 
@@ -127,8 +151,15 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 
 | Method | Parameters | Answer |
 |---|---|---|
+| `ai.check` | `service` | whether the service could start: installed, signed in, reachable, in words; nothing of the project is sent |
+| `ai.try` | `service`, `model` | a tiny request to see whether the model answers, calls tools and sees pictures |
+| `ai.service.set` | `id`, optional, `service`: `Service` | adds or changes a connection |
+| `ai.service.remove` | `service` | removes a connection and its key |
+| `ai.key.set` | `service`, `key` | puts a key into the key store of the operating system; no method gives it back |
+| `ai.key.remove` | `service` | |
 | `ai.needs` | `service` | what would be sent and to whom, in words, and whether the person has agreed for this project |
-| `ai.start` | `service`; `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
+| `ai.start` | `service`, `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
+| `ai.review` | `conclusion`, `service`, `model`, `effort`, `limits`, `language`, all optional | `run`; a second AI tries to refute the conclusion that stands |
 | `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason |
 | `ai.going` | | runs that are going on, with state and use, for a window that was just opened |
 | `ai.transcript` | `run`, `after`: number of a line | what was said since |
@@ -139,6 +170,15 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 | `ai.decide` | `agree`, `remark`, optional | whether the AI may change what a person decided |
 | `ai.limits` | `usd`, `tokens`, both optional | new limits for the run |
 | `ai.stop` | | |
+| `ai.check` | `service` | `Checked`: whether a connection works, in words, and its models; nothing of a project is sent |
+| `ai.try` | `service`, `model` | `Tried`: whether the model calls tools and sees pictures; two very small requests |
+| `ai.service.set` | `service`: `Service`, `id`, none for a new one | `Kept`: its `id` and the settings |
+| `ai.service.remove` | `service` | the settings; its key is removed as well |
+| `ai.key.set` | `service`, `key` | the settings; the key goes into the key store of the system and is never given out |
+| `ai.key.remove` | `service` | the settings |
+| `ai.visitors` | | programs from outside that have knocked, `needs` while one waits for an answer; the answer yes is `consent.give` |
+| `ai.visitor.decline` | `name` | the answer no, for this project |
+| `ai.outside` | | how to make the tools known to other programs |
 
 ### Known compounds
 
@@ -178,6 +218,7 @@ An event is a message without `id`. The interface keeps its copy of the project 
 | `live` | news of the search that follows every change |
 | `job` | progress and end of longer work; `running`, `finished`, `cancelled` or `failed` |
 | `ai` | what happens in an AI run: words, steps, use, questions |
+| `visitor` | a program from outside waits for an answer, or has got one |
 | `chem_ready` | the chemistry service has started or ended |
 | `lookup` | news of the database of known compounds |
 

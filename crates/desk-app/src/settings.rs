@@ -250,8 +250,27 @@ impl Keeper {
     }
 
     fn change(&self, patch: &Value) -> Result<(Settings, Settings), Refusal> {
+        self.exchange(|now| now.with(patch))
+    }
+
+    /// Changes settings from within the core.
+    pub(crate) fn update(&self, work: impl FnOnce(&mut Settings) -> Result<(), Refusal>) -> Result<Settings, Refusal> {
+        let (_, now) = self.exchange(|now| {
+            let mut next = now.clone();
+            work(&mut next)?;
+            next.check()?;
+            Ok(next)
+        })?;
+        Ok(now)
+    }
+
+    /// The settings before and after.
+    fn exchange(
+        &self,
+        work: impl FnOnce(&Settings) -> Result<Settings, Refusal>,
+    ) -> Result<(Settings, Settings), Refusal> {
         let mut now = lock(&self.now);
-        let next = now.with(patch)?;
+        let next = work(&now)?;
         if next != *now {
             write_whole(&self.file, &next).map_err(|e| Refusal {
                 code: "storage".into(),
@@ -281,6 +300,9 @@ pub fn set(app: &Arc<App>, patch: &Value) -> Result<Settings, Refusal> {
     let (before, now) = app.settings.change(patch)?;
     if before.live != now.live {
         app.live.settle(app, &now.live);
+    }
+    if now.ai.visitors && !before.ai.visitors {
+        app.ai_open_door()?;
     }
     Ok(now)
 }

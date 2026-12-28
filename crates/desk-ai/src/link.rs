@@ -48,6 +48,8 @@ enum Answer {
 
 struct Inner {
     hold: Hold,
+    /// The user has worked by hand and given the case back, and the model has not heard of it yet.
+    handed_back: bool,
     question: Option<Question>,
     answer: Option<Answer>,
     inbox: VecDeque<String>,
@@ -170,6 +172,7 @@ impl Link {
             scrubber,
             inner: Mutex::new(Inner {
                 hold: Hold::No,
+                handed_back: false,
                 question: None,
                 answer: None,
                 inbox: VecDeque::new(),
@@ -217,6 +220,10 @@ impl Link {
     pub(crate) fn hand_back(&self, note: Option<String>) {
         if let Some(note) = note.filter(|n| !n.trim().is_empty()) {
             self.say(note);
+        }
+        {
+            let mut inner = self.inner();
+            inner.handed_back |= inner.hold == Hold::TakenOver;
         }
         self.hold(|_| Hold::No);
     }
@@ -411,6 +418,8 @@ impl Link {
         self.write(Line::Call { call: id.to_owned(), tool: tool.to_owned(), input: shown.clone() });
         self.tell(RunEvent::Call { call: id.to_owned(), tool: tool.to_owned(), input: shown });
         let output = self.carry_out(id, tool, input, cancel, on_progress).await.within_limits();
+        // The model goes on anyway and hears of the changes with this result.
+        self.inner().handed_back = false;
         let mut text = output.full_text();
         if !self.is_stopped()
             && let Some(news) = (self.host.news)()
@@ -601,10 +610,9 @@ impl Link {
     /// The model has ended its turn. Gives the text for another turn if the user wants one, or nothing if the run is
     /// over. While the user works by hand, this waits.
     pub(crate) async fn after_turn(&self) -> Option<String> {
-        let by_hand = self.inner().hold == Hold::TakenOver;
-        if by_hand {
-            self.wait_for(|| {}, |inner| (inner.hold != Hold::TakenOver).then_some(())).await?;
-        }
+        self.wait_for(|| {}, |inner| (inner.hold != Hold::TakenOver).then_some(())).await?;
+        // Also if this happened while the model was still speaking.
+        let by_hand = std::mem::take(&mut self.inner().handed_back);
         let said = self.messages();
         if !by_hand && said.is_none() {
             return None;

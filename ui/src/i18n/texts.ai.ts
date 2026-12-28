@@ -128,6 +128,7 @@ export const aiTexts = define({
   "ai.tool.candidate_look": { en: "Looks at a candidate", de: "Sieht sich einen Kandidaten an" },
   "ai.tool.what_if": { en: "Asks what a correlation decides", de: "Fragt, was eine Korrelation entscheidet" },
   "ai.tool.why_nothing": { en: "Looks for the contradiction", de: "Sucht den Widerspruch" },
+  "ai.tool.hypothesis": { en: "Tests a structure of its own", de: "Prüft eine eigene Vermutung" },
   "ai.tool.record_look": { en: "Reads the record", de: "Liest das Protokoll" },
   "ai.tool.search_start": { en: "Searches for structures", de: "Sucht Strukturen" },
   "ai.tool.other": { en: "Changes something in the case", de: "Ändert etwas am Fall" },

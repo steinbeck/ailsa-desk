@@ -2,7 +2,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use desk_ai::{KeyStore as _, RunEvent, Secret, secret::MemoryKeys};
+use desk_ai::RunEvent;
+use desk_ai::secret::MemoryKeys;
+use desk_ai_check::client::Client;
 use desk_ai_check::service::{Options, Reply, Service};
 use desk_ai_check::stage::MARKER;
 use desk_app::ai::Equipment;
@@ -10,7 +12,7 @@ use desk_app::app::{App, Event, Places};
 use desk_app::rpc::{Reply as Answer, handle};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
-use desk_core::model::{Actor, AiRun, AiState, Atom, CostBasis, Hybrid, Id, Lookup, Note};
+use desk_core::model::{Actor, AiRole, AiRun, AiState, Atom, Conclusion, CostBasis, Hybrid, Id, Lookup, Note, Review};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
@@ -34,10 +36,8 @@ fn app_in(folder: &Path) -> (Arc<App>, Arc<Mutex<Vec<Event>>>) {
         chem: None,
         example: None,
     };
-    let keys = MemoryKeys::default();
-    keys.set("claude_api", &Secret::new(MARKER)).unwrap();
     let equipment = Equipment {
-        keys: Box::new(keys),
+        keys: Box::new(MemoryKeys::default()),
         bridge: (PathBuf::from(env!("CARGO_BIN_EXE_sample-bridge")), vec![places.data.to_string_lossy().into_owned()]),
         extra: vec![
             ("FAKE_CLAUDE".into(), folder.join("script.json").into()),
@@ -110,6 +110,7 @@ fn ask(app: &Arc<App>, method: &str, params: Value) -> Result<Value, Refusal> {
 fn connect(app: &Arc<App>, service: &Service) {
     let way = json!({ "by": "claude_api", "address": service.address });
     ask(app, "settings.set", json!({ "ai": { "services": { "claude_api": { "way": way } } } })).unwrap();
+    ask(app, "ai.key.set", json!({ "service": "claude_api", "key": MARKER })).unwrap();
 }
 
 /// What the interface does when the person presses “Agree”.
@@ -550,4 +551,293 @@ fn an_ai_that_wants_to_look_the_compound_up_is_refused_and_it_is_recorded() {
     let looked: Vec<Lookup> = desk.app.state().unwrap().all::<Lookup>().cloned().collect();
     assert_eq!(looked.len(), 1);
     assert!(!looked[0].allowed && matches!(&looked[0].by, Actor::Ai { run, .. } if *run == id.to_string()));
+}
+
+fn setting(desk: &Desk, id: &str) -> Value {
+    desk.ask("settings.get", json!({})).unwrap()["ai"]["services"][id].clone()
+}
+
+#[test]
+fn a_connection_is_set_up_checked_and_removed() {
+    let service = Service::start(Options::default(), []);
+    let desk = desk(None);
+    let checked = |id: &str| desk.ask("ai.check", json!({ "service": id })).unwrap();
+    let said = |v: &Value| v["text"]["en"].as_str().unwrap().to_owned();
+
+    let before = checked("claude_api");
+    assert_eq!(before["ready"], false);
+    assert!(said(&before).contains("Enter a key"), "{before}");
+    let first = &before["models"][0];
+    assert_eq!((&first["id"], &first["recommended"]), (&json!("claude-opus-5-6"), &json!(true)));
+    assert_eq!(first["price"], json!({ "input": 4.0, "output": 20.0 }));
+    assert_eq!(before["prices_of"].as_str().unwrap().len(), 10);
+
+    // A key that cannot be one, or is a sign-in of Claude Code, is refused and not quoted.
+    for (key, why) in
+        [("", "not a key"), ("two words", "not a key"), ("sk-ant-oat01-abcdefghijkl", "sign-in of Claude Code")]
+    {
+        let refused = desk.ask("ai.key.set", json!({ "service": "claude_api", "key": key })).unwrap_err();
+        assert!(refused.text.en.contains(why), "{}", refused.text.en);
+        assert!(key.is_empty() || !refused.text.en.contains(key));
+    }
+    assert!(desk.ask("ai.key.set", json!({ "service": "claude_code", "key": MARKER })).is_err());
+
+    desk.connect(&service);
+    let after = checked("claude_api");
+    assert_eq!(after["ready"], true, "{after}");
+    assert_eq!(service.seen().last().unwrap().key_in, Some("x-api-key"));
+    let everything = desk.ask("settings.get", json!({})).unwrap().to_string();
+    assert!(!everything.contains(MARKER) && everything.contains("key_for"));
+
+    // The key was entered for one address. It does not go to another one, however the address was changed.
+    let other = Service::start(Options::default(), []);
+    let mut moved = setting(&desk, "claude_api");
+    moved["way"]["address"] = json!(other.address);
+    moved["key_for"] = json!(other.address.trim_start_matches("http://"));
+    desk.ask("ai.service.set", json!({ "id": "claude_api", "service": moved })).unwrap();
+    assert!(said(&checked("claude_api")).contains("Enter a key"));
+    assert!(other.seen().is_empty());
+
+    // A new connection gets an id of its own; what it can do is tried out.
+    let way = json!({ "by": "open_ai", "profile": "ollama", "address": format!("{}/v1", service.address) });
+    let mine = json!({ "name": " Ollama ", "way": way, "model": "gemma4:26b" });
+    let kept = desk.ask("ai.service.set", json!({ "service": mine })).unwrap();
+    assert_eq!(
+        (&kept["id"], &kept["settings"]["ai"]["services"]["ollama"]["name"]),
+        (&json!("ollama"), &json!("Ollama"))
+    );
+    assert_eq!(desk.ask("ai.service.set", json!({ "service": mine })).unwrap()["id"], "ollama_2");
+    assert!(said(&checked("ollama")).contains("answers on this computer"));
+    let tried = desk.ask("ai.try", json!({ "service": "ollama", "model": "gemma4:26b" })).unwrap();
+    assert_eq!(tried["usable"], true, "{tried}");
+    assert_eq!(setting(&desk, "ollama")["way"]["images"], true);
+
+    desk.ask("settings.set", json!({ "ai": { "usual": "ollama" } })).unwrap();
+    let left = desk.ask("ai.service.remove", json!({ "service": "ollama" })).unwrap();
+    assert!(left["ai"]["services"]["ollama"].is_null() && left["ai"]["usual"] != "ollama");
+    assert_eq!(desk.ask("ai.service.set", json!({ "id": "ollama", "service": mine })).unwrap_err().code, "invalid");
+    desk.ask("ai.key.remove", json!({ "service": "claude_api" })).unwrap();
+    assert_eq!(setting(&desk, "claude_api")["key_for"], Value::Null);
+}
+
+#[test]
+fn a_model_without_tools_or_eyes_is_told_apart() {
+    for (options, usable, says) in [
+        (Options { clumsy: true, ..Options::default() }, false, "does not call tools"),
+        (Options { blind: true, ..Options::default() }, true, "does not see pictures"),
+    ] {
+        let service = Service::start(options, []);
+        let desk = desk(None);
+        let way = json!({ "by": "open_ai", "profile": "other", "address": format!("{}/v1", service.address) });
+        let id = desk.ask("ai.service.set", json!({ "service": { "name": "Lab", "way": way } })).unwrap()["id"].clone();
+        let tried = desk.ask("ai.try", json!({ "service": id, "model": "m" })).unwrap();
+        assert_eq!(tried["usable"], usable);
+        assert!(tried["text"]["en"].as_str().unwrap().contains(says), "{tried}");
+        assert_eq!(setting(&desk, "other")["way"]["images"], says != "does not see pictures");
+    }
+}
+
+#[test]
+fn a_connection_that_does_not_work_says_what_helps() {
+    let desk = desk(None);
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let way = json!({ "by": "open_ai", "profile": "lm_studio", "address": format!("http://{nobody}/v1") });
+    desk.ask("ai.service.set", json!({ "service": { "name": "LM Studio", "way": way } })).unwrap();
+    let checked = desk.ask("ai.check", json!({ "service": "lm_studio" })).unwrap();
+    assert!(checked["text"]["en"].as_str().unwrap().contains("Is LM Studio running?"), "{checked}");
+
+    let program = json!({ "way": { "by": "claude_code", "program": env!("CARGO_BIN_EXE_fake-claude") } });
+    desk.ask("settings.set", json!({ "ai": { "services": { "claude_code": program } } })).unwrap();
+    let script = |s: Value| std::fs::write(desk.folder.path().join("script.json"), s.to_string()).unwrap();
+    script(json!({ "turns": [] }));
+    let checked = desk.ask("ai.check", json!({ "service": "claude_code" })).unwrap();
+    assert!(
+        checked["ready"] == true && checked["text"]["en"].as_str().unwrap().contains("covered by your plan"),
+        "{checked}"
+    );
+    script(json!({ "turns": [], "account": { "loggedIn": false } }));
+    let checked = desk.ask("ai.check", json!({ "service": "claude_code" })).unwrap();
+    assert!(checked["text"]["de"].as_str().unwrap().contains("tippe claude und melde Dich dort"), "{checked}");
+    let nowhere = json!({ "way": { "program": "/nowhere/claude" } });
+    desk.ask("settings.set", json!({ "ai": { "services": { "claude_code": nowhere } } })).unwrap();
+    let checked = desk.ask("ai.check", json!({ "service": "claude_code" })).unwrap();
+    assert_eq!(checked["ready"], false);
+
+    // Whoever reads along on the way is mentioned when the person is asked.
+    let way = json!({ "by": "open_ai", "profile": "vllm", "address": "http://lab.example.org:8000/v1" });
+    desk.ask("ai.service.set", json!({ "service": { "name": "Lab", "way": way } })).unwrap();
+    let needs = desk.ask("ai.needs", json!({ "service": "vllm" })).unwrap();
+    assert!(needs["text"]["en"].as_str().unwrap().contains("without encryption"), "{needs}");
+    assert_eq!(needs["address"], "lab.example.org:8000");
+}
+
+/// A program from outside and the calls it makes, one after another.
+struct Outsider(Client);
+
+impl Outsider {
+    fn start(desk: &Desk) -> Self {
+        let data = desk.folder.path().join("data").to_string_lossy().into_owned();
+        let bridge = PathBuf::from(env!("CARGO_BIN_EXE_sample-bridge"));
+        Self(Client::start(&bridge, &[&data], &[], true))
+    }
+    fn call(&mut self, name: &str, input: &Value) -> (bool, String) {
+        let done = self.0.get("tools/call", json!({ "name": name, "arguments": input })).unwrap();
+        (done["isError"] == true, done["content"][0]["text"].as_str().unwrap().to_owned())
+    }
+}
+
+fn knocks(desk: &Desk) -> Option<Value> {
+    let all = desk.ask("ai.visitors", json!({})).unwrap();
+    all.as_array().unwrap().iter().find(|v| !v["needs"].is_null()).cloned()
+}
+
+#[test]
+fn a_program_from_outside_works_on_a_project_only_after_agreement() {
+    let desk = desk(None);
+    desk.ask("settings.set", json!({ "ai": { "visitors": true } })).unwrap();
+    let mut outsider = Outsider::start(&desk);
+    let calling = std::thread::spawn(move || {
+        let first = outsider.call("case_look", &json!({}));
+        (outsider, first)
+    });
+    wait_until("the question", || knocks(&desk).is_some());
+    let asked = knocks(&desk).unwrap();
+    assert_eq!(asked["name"], "Sample Client");
+    let text = asked["needs"]["text"]["de"].as_str().unwrap();
+    assert!(text.contains("das sich „Sample Client“ nennt") && text.contains("nicht isoliert"), "{text}");
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!calling.is_finished(), "it gets nothing before");
+    let needs = &asked["needs"];
+    let args = json!({ "recipient": needs["recipient"], "address": needs["address"], "kinds": needs["kinds"] });
+    desk.ask("run", json!({ "command": { "cmd": "consent.give", "args": args } })).unwrap();
+    let (mut outsider, first) = calling.join().unwrap();
+    assert!(!first.0 && first.1.contains("Formula unknown"), "{}", first.1);
+    assert!(knocks(&desk).is_none());
+    assert!(!outsider.call("notes_add", &json!({ "text": "From outside." })).0);
+    let last = desk.app.with_desk(|d| Ok(d.journal().entries().last().cloned())).unwrap().unwrap();
+    assert!(matches!(&last.actor, Actor::Ai { run, .. } if run == "mcp:Sample Client"), "{:?}", last.actor);
+
+    // What it was told counts as read, but not before.
+    desk.human(carbon(30.0));
+    let (refused, text) = outsider.call("notes_add", &json!({ "text": "Too early." }));
+    assert!(refused && text.contains("outdated") && text.contains("[Changed by others"), "{text}");
+    assert!(!outsider.call("notes_add", &json!({ "text": "In time." })).0);
+
+    // What a person decided stays, because nobody can be asked here.
+    let set = json!({ "atom": "a1", "hydrogens": [3], "why": "It is a methyl." });
+    let (refused, text) = outsider.call("atoms_set", &set);
+    assert!(refused && text.contains("human_decision"), "{text}");
+
+    // Another project is another question, and a surprise.
+    desk.app.new_project().unwrap();
+    let calling = std::thread::spawn(move || {
+        let no = outsider.call("case_look", &json!({}));
+        let again = outsider.call("case_look", &json!({}));
+        (outsider, no, again)
+    });
+    wait_until("the question", || knocks(&desk).is_some());
+    desk.ask("ai.visitor.decline", json!({ "name": "Sample Client" })).unwrap();
+    let (mut outsider, no, again) = calling.join().unwrap();
+    assert!(no.0 && no.1.contains("does not want you to work"), "{}", no.1);
+    assert_eq!(no, again, "it is not asked twice");
+    // The no was meant for that project.
+    desk.app.new_project().unwrap();
+    let calling = std::thread::spawn(move || {
+        let done = outsider.call("notes_add", &json!({ "text": "Wrong project." }));
+        (outsider, done)
+    });
+    wait_until("the question", || knocks(&desk).is_some());
+    desk.ask("run", json!({ "command": { "cmd": "consent.give", "args": args } })).unwrap();
+    let (mut outsider, (refused, text)) = calling.join().unwrap();
+    assert!(refused && text.contains("Another project is open"), "{text}");
+    assert!(!outsider.call("notes_add", &json!({ "text": "Now I know." })).0);
+
+    desk.ask("settings.set", json!({ "ai": { "visitors": false } })).unwrap();
+    let (refused, text) = outsider.call("case_look", &json!({}));
+    assert!(refused && text.contains("not let in"), "{text}");
+    desk.app.close();
+    desk.ask("settings.set", json!({ "ai": { "visitors": true } })).unwrap();
+    assert!(outsider.call("case_look", &json!({})).1.contains("No project is open"));
+    let how = desk.ask("ai.outside", json!({})).unwrap();
+    assert!(how["claude_code"].as_str().unwrap().starts_with("claude mcp add --transport stdio"), "{how}");
+    assert!(serde_json::from_str::<Value>(how["claude_desktop"].as_str().unwrap()).unwrap()["mcpServers"].is_object());
+}
+
+#[test]
+fn while_an_ai_of_the_app_works_a_program_from_outside_only_looks() {
+    let service = Service::start(Options::default(), [Reply::Silence(LONG * 3)]);
+    let desk = desk(Some(&service));
+    desk.ask("settings.set", json!({ "ai": { "visitors": true } })).unwrap();
+    let all = json!(["sample", "peaks", "pictures", "structure", "notes"]);
+    let args = json!({ "recipient": "Sample Client", "address": "MCP", "kinds": all });
+    desk.ask("run", json!({ "command": { "cmd": "consent.give", "args": args } })).unwrap();
+    desk.agree("claude_api");
+    let id = desk.start();
+    let mut outsider = Outsider::start(&desk);
+    assert!(!outsider.call("case_look", &json!({})).0);
+    let (refused, text) = outsider.call("notes_add", &json!({ "text": "x" }));
+    assert!(refused && text.contains("change nothing until it is done"), "{text}");
+    desk.ask("ai.stop", json!({})).unwrap();
+    desk.end(&id);
+    assert!(!outsider.call("notes_add", &json!({ "text": "x" })).0);
+}
+
+#[test]
+fn a_reviewer_sees_the_case_but_not_the_reasons() {
+    const REASON: &str = "Because of a hunch about thujone.";
+    let add = json!({ "element": "C", "shift": 55.1, "hydrogens": [3], "hybrid": ["sp3"], "proton_shifts": [], "why": REASON });
+    let support = json!([{ "text": REASON, "refs": [] }]);
+    let declare = json!({ "kind": "undecided", "key": null, "support": support, "open": support, "why": REASON });
+    let service = Service::start(
+        Options::default(),
+        [Reply::Calls(vec![call("atoms_add", &add), note(REASON), call("conclusion_declare", &declare)])],
+    );
+    let desk = desk(Some(&service));
+    desk.human(Command::NotesAdd { about: None, text: "Isolated from sage.".into() });
+    desk.agree("claude_api");
+    assert_eq!(desk.ask("ai.review", json!({ "service": "claude_api" })).unwrap_err().code, "invalid");
+    let solver = desk.start();
+    desk.end(&solver);
+    let conclusion = desk.app.state().unwrap().all::<Conclusion>().next().cloned();
+    let conclusion = conclusion.unwrap_or_else(|| panic!("{:?}", results(&service, 1)));
+
+    let verdict = json!({ "conclusion": conclusion.id, "verdict": "objections", "why": "Looked at everything.",
+        "findings": [{ "text": "Nothing excludes the rival.", "refs": ["a1"] }] });
+    let looks = ["case_look", "atoms_look", "record_look"].map(|n| call(n, &json!({})));
+    let second = Service::start(
+        Options::default(),
+        [
+            Reply::Calls(looks.to_vec()),
+            Reply::Calls(vec![note("x")]),
+            Reply::Calls(vec![call("review_record", &verdict)]),
+        ],
+    );
+    desk.connect(&second);
+    desk.agree("claude_api");
+    desk.ask("settings.set", json!({ "ai": { "usual": "claude_api" } })).unwrap();
+    let id: Id = serde_json::from_value(desk.ask("ai.review", json!({})).unwrap()["run"].clone()).unwrap();
+    let run = desk.end(&id);
+    assert_eq!((run.state, run.role, run.about), (AiState::Finished, AiRole::Reviewer, Some(conclusion.id.clone())));
+    second.audit().unwrap();
+    let asked = second.asked();
+    let first = &asked[0];
+    assert!(
+        first.raw.contains("Your task is to refute it") && first.raw.contains("several structures remain possible")
+    );
+    let names: Vec<&str> =
+        first.body["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"review_record") && names.contains(&"spectrum_picture"));
+    for name in ["ask_user", "record_look", "atoms_set", "conclusion_declare", "notes_add"] {
+        assert!(!names.contains(&name), "{name}");
+    }
+    let told = results(&second, 1);
+    assert!(told[0].contains("Isolated from sage.") && told[1].contains("55.1"), "{told:?}");
+    assert!(told[2].contains("There is no tool"), "{}", told[2]);
+    assert!(results(&second, 2)[0].contains("There is no tool"));
+    for request in &asked {
+        assert!(!request.raw.contains("hunch"), "{}", request.raw);
+    }
+    let review = desk.app.state().unwrap().all::<Review>().next().cloned().unwrap();
+    assert_eq!((&review.of, review.findings.len()), (&conclusion.id, 1));
+    assert_eq!(desk.app.state().unwrap().all::<Note>().count(), 2);
 }
