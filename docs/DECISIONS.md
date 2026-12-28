@@ -69,7 +69,10 @@ two entries are enough for it, the app names them, after trying that they really
 **D-45 LSD is told apart equal heteroatoms where an entry names one of them.** By a correlation that says nothing, see
 `docs/dev/lsd-behaviour.md`. *Why:* without it, a rule such as "this oxygen carries the methyl group" could lose the right structure
 without a message. *Evidence:* found by comparing LSD with a program that tries everything on two million random inputs; ten of
-690,000 complete runs had missed something, and none of 350,000 afterwards. *Rejected:* giving the atom the symbol of another element (few to choose from, and
+690,000 complete runs had missed something, and none of 350,000 afterwards. A reviewer found the same fault independently with known
+structures. `tests/engines/known/complete.txt` holds 1,280 problems with several equal heteroatoms and their complete answers, worked out
+with Surge and RDKit and without any code of ours; 90,000 more of the kind agree as well. They also showed that "a proton on one of these
+equivalent atoms" was told to LSD as "on each of them" where the symmetry moves the other end of the correlation, too. *Rejected:* giving the atom the symbol of another element (few to choose from, and
 fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
 
 ## Interface
@@ -248,6 +251,19 @@ of the app. *Rejected:* asking figshare for the newest file and its checksum, as
 `ailsa dereplicate`, line by line. Without one, AILSA's allowance for coinciding signals puts the largest molecules first, so every
 distinct shift counts. *Evidence:* four spectra derived from known compounds: with the allowance the example of the tour was answered
 with a molecule of 83 carbon atoms, without it each of the four came first among 1.1 million (`docs/dev/lookup.md`).
+
+## Report
+
+**D-39 A report shows the entries its conclusion was drawn from.** If somebody changes a correlation afterwards, the report still
+shows the earlier entries and says at its head that there are later ones. *Why:* a conclusion states facts about its entries
+("satisfies all 42 correlations used"); beside newer entries such sentences are false, and nobody who has only the report can see
+that. *Rejected:* showing the newest entries with a warning; withdrawing a conclusion with every change, which would take a person's
+judgement away. *Price:* files exported on their own hold the newest entries.
+
+**D-44 Every sentence of a report is checked against its project, and an unknown one is an error.** `tools/verify/check_report.py`
+reads the project with its own code. *Why:* a reviewer found that the report named wrong protons, left out lines written by hand and
+passed the choices of the app off as those of a person, while all tests were green. They had compared files, not sentences.
+*Price:* a new sentence needs a rule in both languages.
 
 ## Data and rules
 

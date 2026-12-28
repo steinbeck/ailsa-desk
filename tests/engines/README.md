@@ -41,3 +41,19 @@ python tests/engines/known/check_known.py tests/engines/known/known.txt solution
 ```
 
 `known/make_known.py` writes `known.txt` again; its first lines say where the structures come from.
+
+## Small problems with their complete answer
+
+`known/complete.txt` holds 1,280 problems of three to eight heavy atoms, most with several equal O, N, S or halogen atoms: correlations
+(also of OH and NH, also with a proton on one of several atoms), rules, bonds, fragments with given atoms, equivalent atoms, a tolerance
+for long couplings. `make_complete.py` takes every isomer from Surge, tries every numbering of its atoms against every entry with
+code of its own, and writes down all isomers that fit. LSD and our code have no part in it.
+
+`cargo test -p case-engine --test known` requires exactly these isomers, and among the assignments the one the entries were made from.
+
+More of them, with other dice:
+
+```
+python tests/engines/known/make_complete.py <archive>/bin/surge 7 500 > more.txt
+AILSA_DESK_LSD=<archive>/bin/lsd AILSA_DESK_COMPLETE=$PWD/more.txt cargo test --release -p case-engine --test known small
+```

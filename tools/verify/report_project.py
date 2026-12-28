@@ -1,0 +1,217 @@
+"""A project read from its journal, after docs/project-format.md, and the structures of its SDF. For check_report.py."""
+
+import json
+import re
+import sqlite3
+from collections import deque
+from decimal import ROUND_HALF_UP, Decimal
+
+USUAL = {"hmbc": 3, "cosy": 3, "one_bond": 1}
+KIND = {"hmbc": "HMBC", "cosy": "COSY", "one_bond": "HSQC"}
+STATUS = {
+    "en": {"used": "used", "held": "held back", "rejected": "rejected"},
+    "de": {"used": "verwendet", "held": "zurückgehalten", "rejected": "verworfen"},
+}
+
+
+# What a conclusion is drawn from.
+SETTLED = ("atom", "link", "bond", "rule", "fragment", "search", "peak", "range")
+
+
+def fixed(value, digits=2):
+    """Rounded as by hand, from the decimal digits and not from the binary ones."""
+    return str(Decimal(repr(round(value, 9))).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP))
+
+
+def signed(value):
+    return ("−" if value < 0 else "+") + fixed(abs(value), 1)
+
+
+# ---------------------------------------------------------------------------------------------------------------- the project
+
+
+class Project:
+    def __init__(self, path):
+        with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+            self.journal = [json.loads(e) for (e,) in db.execute("SELECT entry FROM journal ORDER BY step")]
+        self.fold(len(self.journal))
+        now = self.state
+        standing = [c for c in self.all("outcome") if not c["withdrawn"]]
+        self.conclusion = standing[-1] if standing else None
+        self.changed_since = False
+        if self.conclusion:
+            # A report shows the entries a conclusion was drawn from, whatever became of them.
+            name = self.conclusion["id"]
+            made = [k for k, e in enumerate(self.journal) for c in e["changes"] if c["id"] == name and c["before"] is None]
+            self.fold(made[-1] + 1)
+            then = {i: e for i, e in self.state.items() if e["type"] in SETTLED}
+            self.changed_since = then != {i: e for i, e in now.items() if e["type"] in SETTLED}
+            if not self.changed_since:
+                self.fold(len(self.journal))
+            self.state = {**{i: e for i, e in now.items() if e["type"] not in SETTLED}, **then}
+        self.atoms = self.all("atom")
+        self.links = [l for l in self.all("link") if l["kind"] != "one_bond"]
+        self.run = self.basis()
+
+    def fold(self, upto):
+        """The entries after so many steps, with what the app had proposed and who changed the settings."""
+        self.state, self.proposed = {}, {"link": {}, "hydrogens": {}, "hybrid": {}, "atom": {}}
+        self.at_step, self.settings_by, self.removed, self.reasons = {}, {}, set(), {}
+        for entry in self.journal[:upto]:
+            command = (entry["command"] or {}).get("cmd", "")
+            for change in entry["changes"]:
+                new, old, name = change["after"], change["before"], change["id"]
+                if new is None:
+                    self.state.pop(name, None)
+                    if command.endswith(".remove") and name in self.proposed["link"]:
+                        self.removed.add(name)
+                    continue
+                self.state[name] = new
+                self.removed.discard(name)
+                if new["type"] == "link" and not decided(new["origin"]):
+                    self.proposed["link"][name] = new
+                own = {"peak": ("role", "at"), "atom": ("shift", "proton_shifts", "charge", "valence")}.get(new["type"], ())
+                if own and decided(new["origin"]) and (not old or any(old[k] != new[k] for k in own) or new["type"] == "peak"):
+                    self.reasons[name] = entry["why"]
+                if new["type"] == "atom":
+                    if not decided(new["origin"]):
+                        self.proposed["atom"][name] = new
+                    for part in ("hydrogens", "hybrid"):
+                        if not decided(new[part]["origin"]):
+                            self.proposed[part][name] = new[part]
+                if new["type"] == "search":
+                    for key in new:
+                        if new[key] != (old or DEFAULTS).get(key, DEFAULTS.get(key)):
+                            self.settings_by[key] = (entry["actor"], entry["why"])
+            self.at_step[entry["step"]] = self.relevant()
+
+    def all(self, kind):
+        number = lambda e: int(re.sub(r"\D", "", e["id"]) or 0)
+        return sorted((e for e in self.state.values() if e["type"] == kind), key=number)
+
+    def relevant(self):
+        """What a search depends on."""
+        keep = {
+            "atom": ("element", "hydrogens", "hybrid", "charge", "valence", "equivalent"),
+            "link": ("kind", "a", "b", "reach"),
+            "bond": ("a", "b"),
+            "rule": ("atoms", "count", "n", "of"),
+            "fragment": ("mode", "atoms", "bonds"),
+        }
+        out = {}
+        for e in self.state.values():
+            if e["type"] not in keep or (e["type"] == "link" and e["status"] != "used") or e.get("mode") == "off":
+                continue
+            part = {k: e[k]["allowed"] if k in ("hydrogens", "hybrid") else e[k] for k in keep[e["type"]]}
+            out[e["id"]] = json.dumps(part, sort_keys=True)
+        return out
+
+    def basis(self):
+        """The search the structure comes from."""
+        runs = {r["id"]: r for r in self.all("run")}
+        if self.conclusion and self.conclusion["ranking"]:
+            return runs[self.state[self.conclusion["ranking"]]["run"]]
+        done = [r for r in runs.values() if r["state"] == "done" and r["structures"] > 0]
+        # A search whose atoms are gone says nothing about this project any more.
+        return done[-1] if done and self.atoms else None
+
+    def ranking(self):
+        if self.conclusion and self.conclusion["ranking"]:
+            return self.state[self.conclusion["ranking"]]
+        found = [k for k in self.all("ranking") if self.run and k["run"] == self.run["id"]]
+        return found[-1] if found else None
+
+    def settings(self):
+        return self.run["settings"] if self.run else {**DEFAULTS, **self.state.get("search", {})}
+
+    def label(self, name):
+        return self.state[name]["label"]
+
+    def position(self, name):
+        atom = self.state[name]
+        return (atom["label"][1:] if atom["element"] == "C" else atom["label"]).replace("'", "′")
+
+    def called(self, name):
+        atom = self.state[name]
+        return atom["label"] if atom["shift"] is None else f"{atom['label']} ({fixed(atom['shift'])})"
+
+    def ends(self, link):
+        """Shifts on the sides a and b. Which axis of a COSY shows which proton follows from the distances alone."""
+        peak = self.state.get(link["peak"] or "")
+        near = lambda name, to: min(self.state[name]["proton_shifts"], key=lambda s: abs(s - to), default=None)
+        if link["kind"] != "cosy":
+            a = [[self.state[i]["shift"]] for i in link["a"]]
+            b = [[near(i, peak["at"][1])] if peak else self.state[i]["proton_shifts"] for i in link["b"]]
+            return a, b, peak and peak["at"]
+        if not peak:
+            return *([self.state[i]["proton_shifts"] for i in link[s]] for s in "ab"), None
+        away = lambda side, to: sum(abs(near(i, to) - to) for i in link[side]) / len(link[side])
+        y, x = peak["at"]
+        if away("a", y) + away("b", x) > away("a", x) + away("b", y):
+            y, x = x, y
+        return [[near(i, y)] for i in link["a"]], [[near(i, x)] for i in link["b"]], [y, x]
+
+    def side(self, ids, shifts):
+        names = [fixed(s) if s is not None else self.position(i) for i, of in zip(ids, shifts) for s in (of or [None])]
+        return ", ".join(n for k, n in enumerate(names) if k == 0 or n != names[k - 1])
+
+    def short(self, link):
+        """`HMBC 0.93 / 163.11`"""
+        a, b, _ = self.ends(link)
+        return f"{KIND[link['kind']]} {self.side(link['b'], b)} / {self.side(link['a'], a)}"
+
+    def long(self, link):
+        """`HMBC H-C13 – C2 (0.93/163.11)`"""
+        a, b, at = self.ends(link)
+        names = lambda ids: "/".join(self.label(i) for i in ids)
+        one = lambda side, place: side[0][0] if len(side) == 1 and side[0] and side[0][0] is not None else place
+        where = f" ({fixed(one(b, at[1]))}/{fixed(one(a, at[0]))})" if at else ""
+        return f"{KIND[link['kind']]} H-{names(link['b'])} – {names(link['a'])}{where}"
+
+
+def decided(origin):
+    return origin["from"] in ("human", "ai")
+
+
+DEFAULTS = {"engine": "lsd", "long_range": 0, "forbidden_rings": [], "bredt": True, "extra_lsd": "", "manual_lsd": None}
+
+
+class Structure:
+    """A structure of the SDF, with the atoms of the project by their positions."""
+
+    def __init__(self, record, project):
+        lines = record.split("\n")
+        n, m = int(lines[3][:3]), int(lines[3][3:6])
+        tags = dict(re.findall(r"> <(\w+)>\n(.*?)\n\n", record, re.S))
+        self.key, self.smiles = tags["INCHIKEY"], tags["SMILES"]
+        by_name = {project.position(a["id"]).replace("′", "'"): a["id"] for a in project.atoms}
+        rows = [line.split() for line in tags["ASSIGNMENT"].splitlines()]
+        self.atom = {int(r[0]): by_name.get(r[1]) for r in rows}
+        self.predicted = {by_name.get(r[1]): None if r[3] == "-" else float(r[3]) for r in rows}
+        near = {i: [] for i in range(1, n + 1)}
+        self.bonds = set()
+        for line in lines[4 + n : 4 + n + m]:
+            x, y = int(line[:3]), int(line[3:6])
+            near[x].append(y)
+            near[y].append(x)
+            self.bonds.add(frozenset((self.atom[x], self.atom[y])))
+        self.steps = {}
+        for start in near:
+            found, open_ = {start: 0}, deque([start])
+            while open_:
+                i = open_.popleft()
+                for j in near[i]:
+                    if j not in found:
+                        found[j] = found[i] + 1
+                        open_.append(j)
+            self.steps.update({(self.atom[start], self.atom[j]): d for j, d in found.items()})
+
+    def span(self, kind, a, b):
+        steps = self.steps.get((a, b))
+        return None if steps is None else steps + (2 if kind == "cosy" else 1)
+
+    def length(self, link):
+        pairs = [(a, b) for a in link["a"] for b in link["b"]]
+        pairs = [p for p in pairs if p[0] != p[1]] or pairs
+        found = [self.span(link["kind"], a, b) for a, b in pairs]
+        return min((n for n in found if n is not None), default=None)
