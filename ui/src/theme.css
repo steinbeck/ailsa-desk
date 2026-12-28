@@ -301,3 +301,27 @@ ol {
 .icon path[d*="h.01"] {
   stroke-width: 2.4;
 }
+
+.save-state {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  min-width: 0;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.save-name {
+  overflow: hidden;
+  max-width: 22ch;
+  text-overflow: ellipsis;
+}
+
+.save-word {
+  color: var(--ink-soft);
+}
+
+.save-state[data-problem] .save-word {
+  color: var(--sand);
+  white-space: normal;
+}

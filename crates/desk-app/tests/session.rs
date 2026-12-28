@@ -102,7 +102,9 @@ fn the_number_of_structures_follows_each_step() {
     let Some(lsd) = lsd() else { return };
     let s = session(lsd);
     s.app.live.switch(&s.app, false);
-    let path = s.app.new_project().unwrap();
+    s.app.new_project().unwrap();
+    let path = s.folder.path().join("Prüfung 1.ailsadesk");
+    s.app.save_as(&path).unwrap();
     s.run(Command::SampleSet {
         formula: Some("C14H18O2".into()),
         charge: None,
@@ -149,7 +151,7 @@ fn the_number_of_structures_follows_each_step() {
 
     // Opened again, everything is there; nothing of the scratch files is left.
     let before = s.app.state().unwrap();
-    s.app.close();
+    s.app.finish();
     s.app.open_project(&path).unwrap();
     assert_eq!(s.app.state().unwrap(), before);
     std::thread::sleep(Duration::from_millis(500));

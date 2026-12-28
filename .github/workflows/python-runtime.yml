@@ -1,0 +1,87 @@
+name: Python runtime
+
+# Builds, tests and measures the Python runtime for the three supported platforms.
+#
+# Another workflow can call this one and then download the artifact python-runtime-<target>, which holds
+# ailsa-desk-chem-<target>.tar.gz. Unpack it with tar, so that the executable bit survives.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - "python/**"
+      - "tools/python-runtime/**"
+      - "tools/chem-evaluation/**"
+      - ".github/workflows/python-runtime.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: "3.14"
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest available images, because the runtime must also work on older systems.
+          - { os: macos-15, target: aarch64-apple-darwin }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: windows-2022, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.19"
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
+      - name: Install the build and test tools
+        run: uv sync --project python --locked --group build --group measure
+      - name: Build the runtime
+        run: uv run --project python --no-sync python tools/python-runtime/build.py --output dist
+      - name: Test the finished runtime
+        run: uv run --no-sync python -m pytest --maxfail 3
+        working-directory: python
+        env:
+          AILSA_DESK_CHEM_RUNTIME: ${{ github.workspace }}/dist/ailsa-desk-chem-${{ matrix.target }}
+      - name: Measure start-up, speed and memory
+        run: uv run --project python --no-sync python tools/python-runtime/measure.py dist/ailsa-desk-chem-${{ matrix.target }}.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-runtime-${{ matrix.target }}
+          path: dist/ailsa-desk-chem-${{ matrix.target }}.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+
+  original:
+    name: Comparison with PyTorch and SciPy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.19"
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
+      - run: uv sync --project python --locked --group reference
+      - run: uv run --no-sync ruff check $PLACES && uv run --no-sync ruff format --check $PLACES
+        working-directory: python
+        env:
+          PLACES: . ../tools/python-runtime ../tools/chem-evaluation
+      - name: Test the source tree (PyTorch must be there, or its comparison would be skipped)
+        run: uv run --no-sync python -c "import torch" && uv run --no-sync python -m pytest
+        working-directory: python

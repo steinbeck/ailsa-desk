@@ -71,3 +71,38 @@ pub fn integrate(data: &Dataset, from: f64, to: f64, correction: Correction) -> 
         .collect();
     Ok(Integral { area: sum, offset, slope, curve, first })
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use crate::peaks::tests::lines;
+
+    #[test]
+    fn area_of_a_line_on_a_slope() {
+        // a Lorentzian line of height h and width w has the area h w pi / 2; 1 Hz are 1/300 ppm
+        let mut data = lines("1H", 5.0, 6000, 0.0, &[(4.0, 1000.0, 2.0)]);
+        let exact = 1000.0 * 2.0 / 300.0 * std::f64::consts::FRAC_PI_2;
+        let plain = integrate(&data, 4.5, 3.5, Correction::None).unwrap();
+        // the feet beyond 150 Hz hold 0.4 %
+        assert!((plain.area / exact - 0.996).abs() < 0.002, "{} {exact}", plain.area);
+        assert_eq!(plain.curve.last(), Some(&plain.area));
+        assert_eq!(integrate(&data, 3.5, 4.5, Correction::None).unwrap().area, plain.area);
+
+        let n = data.block.re.len();
+        data.block.re.iter_mut().enumerate().for_each(|(i, v)| *v += 30.0 - 20.0 * i as f64 / n as f64);
+        let ends = integrate(&data, 4.5, 3.5, Correction::Ends).unwrap();
+        assert!((ends.area / exact - 0.99).abs() < 0.01, "{} {exact}", ends.area);
+        // the same line given by hand
+        let line = Correction::Line { offset: ends.offset, slope: ends.slope };
+        let by_hand = integrate(&data, 4.5, 3.5, line).unwrap();
+        assert!((by_hand.area - ends.area).abs() < 1e-9 * exact);
+        assert!((ends.slope + 10.0).abs() < 1.0, "{}", ends.slope);
+    }
+
+    #[test]
+    fn a_range_beside_the_spectrum_is_an_error() {
+        let data = lines("1H", 5.0, 100, 1.0, &[]);
+        assert_eq!(integrate(&data, 9.0, 8.0, Correction::None), Err(Error::OutOfRange));
+    }
+}
