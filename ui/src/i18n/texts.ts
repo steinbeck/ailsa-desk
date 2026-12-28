@@ -140,9 +140,10 @@ const main = define({
     de: "Verschiebungen trennen es nicht vom ersten",
   },
   "candidates.ordered": {
-    en: "Ordered by predicted ¹³C shifts",
-    de: "Geordnet nach vorhergesagten ¹³C-Verschiebungen",
+    en: "Deviation from predicted ¹³C shifts",
+    de: "Abweichung von der ¹³C-Vorhersage",
   },
+  "candidates.average": { en: "{mean} ppm on average", de: "{mean} ppm im Mittel" },
   "candidates.compare": { en: "Compare", de: "Vergleichen" },
   "candidates.name": { en: "Candidate {n}: {smiles}", de: "Kandidat {n}: {smiles}" },
   "candidates.more": { en: "{n} more", de: "{n} weitere" },
@@ -163,6 +164,8 @@ const main = define({
     de: "Hier erscheint jeder Schritt und lässt sich zurücknehmen.",
   },
   "record.ai": { en: "AI", de: "KI" },
+  "record.fold": { en: "Fold the record", de: "Verlauf einklappen" },
+  "record.unfold": { en: "Unfold the record", de: "Verlauf aufklappen" },
   "record.withdraw": { en: "Take back this step", de: "Diesen Schritt zurücknehmen" },
 
   "stage.spectra": { en: "Spectra", de: "Spektren" },

@@ -29,6 +29,8 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
   await step("the example opens", async () => {
     await page.getByRole("button", { name: /Try the example|Beispiel ausprobieren/ }).click();
     await page.locator(".chip").first().waitFor({ timeout: 60_000 });
+    // While the tour leads, the line at the top is silent.
+    await page.getByRole("button", { name: /Leave the tour|Tour verlassen/ }).click();
   });
 
   await step("the formula is entered", async () => {
@@ -90,8 +92,15 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
     await page.getByRole("button", { name: /Record conclusion|Schluss festhalten/ }).click();
     await page.locator(".conclusion").waitFor({ timeout: 60_000 });
     await shot(page, "concluded");
-    const last = await page.locator(".record").innerText();
-    assert.ok(last.includes(RIGHT), "the record does not name the structure");
+    const last = await page.locator(".record .step").last().innerText();
+    assert.match(last, /candidate 1 of \d+ \(\d\.\d ppm\)|Kandidat 1 von \d+ \(\d\.\d ppm\)/);
+    const named = page.locator(".candidate", { has: page.locator(".candidate-concluded") });
+    const drawing = (await named.locator("svg").first().getAttribute("aria-label")) ?? "";
+    assert.ok(drawing.includes(RIGHT), `the conclusion names ${drawing}`);
+    // Whether even the best one is good enough must be readable without scrolling.
+    const figures = await named.locator(".candidate-text p", { hasText: /largest|größte/ }).boundingBox();
+    const list = await page.locator(".candidates").boundingBox();
+    assert.ok(figures && list && figures.y + figures.height <= list.y + list.height, "the deviation is cut off");
   });
 
   await step("the report leads from a statement to the measured peak", async () => {
