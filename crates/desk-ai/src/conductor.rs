@@ -80,9 +80,21 @@ impl Engine {
         self.handle.block_on(work)
     }
 
-    /// Starts a run with the first message.
+    /// Starts a run with the first message, in the words of the user.
     pub fn start(&self, provider: Arc<dyn Provider>, plan: Plan, host: Host, message: impl Into<String>) -> Run {
-        self.launch(provider, plan, host, Past::default(), message.into(), Speaker::User)
+        self.begin(provider, plan, host, message, Speaker::User)
+    }
+
+    /// Starts a run with the first message, and says whose words it holds: nobody is quoted with a sentence of the app.
+    pub fn begin(
+        &self,
+        provider: Arc<dyn Provider>,
+        plan: Plan,
+        host: Host,
+        message: impl Into<String>,
+        by: Speaker,
+    ) -> Run {
+        self.launch(provider, plan, host, Past::default(), message.into(), by)
     }
 
     /// Continues a run from its transcript, for example after the app was restarted, with a message of the user or

@@ -124,7 +124,12 @@ async function through(name, options) {
     await page.keyboard.press("Escape");
     await closed();
   }
-  for (const window of ["conclusion", "dereplication", "nuzillard", "diagnos"]) {
+  // Everything that can be opened in a line of the record.
+  await page.locator(".step .twist").nth(3).click();
+  await page.locator(".details").waitFor();
+  await look(page, `${name} details of a step`);
+  await page.locator(".step .twist").nth(3).click();
+  for (const window of ["conclusion", "dereplication", "nuzillard", "diagnos", "prompt"]) {
     await action(window);
     await look(page, `${name} window ${window}`);
     await page.keyboard.press("Escape");

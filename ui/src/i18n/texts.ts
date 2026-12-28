@@ -11,6 +11,7 @@ import { outsideTexts } from "./texts.outside";
 import { recordTexts } from "./texts.record";
 import { reportTexts } from "./texts.report";
 import { spectraTexts } from "./texts.spectra";
+import { stepTexts } from "./texts.steps";
 import { tour } from "./texts.tour";
 import { update } from "./texts.update";
 
@@ -311,6 +312,7 @@ export const texts = {
   ...reportTexts,
   ...lookup,
   ...recordTexts,
+  ...stepTexts,
   ...tour,
   ...update,
   ...conditionTexts,

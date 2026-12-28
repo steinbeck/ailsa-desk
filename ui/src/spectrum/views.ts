@@ -69,17 +69,25 @@ export function lookBack(id: string): void {
   });
 }
 
-export function lookAtAll(id: string): void {
+export function lookAtAll(id: string, remember = true): void {
   useViews.setState(s => {
     const before = s.seen[id];
     if (!before) return s;
     const { [id]: _, ...seen } = s.seen;
-    return { seen, back: { ...s.back, [id]: [...(s.back[id] ?? []), before].slice(-40) } };
+    return { seen, back: remember ? { ...s.back, [id]: [...(s.back[id] ?? []), before].slice(-40) } : s.back };
   });
 }
 
 export function setLevel(id: string, level: number): void {
   useViews.setState(s => ({ level: { ...s.level, [id]: Math.min(1e6, Math.max(level, 0.01)) } }));
+}
+
+/** The usual level again. */
+export function forgetLevel(id: string): void {
+  useViews.setState(s => {
+    const { [id]: _, ...level } = s.level;
+    return { level };
+  });
 }
 
 export function show(id: string, beside: boolean): void {

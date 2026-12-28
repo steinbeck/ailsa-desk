@@ -6,7 +6,22 @@ readable.
 
 ## [Unreleased]
 
+### Added
+
+- Each step in the record opens: its settings, what is new, changed or gone, and for an AI the exchange with the app word by word. What an
+  AI only looked at, and changes that were refused, stand as quiet lines between the steps.
+- The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
+- The model is named in the bar as long as a run is on show; its instructions can be read in the app, with their version, which is
+  also in the record.
+
+### Changed
+
+- What is sent to an AI service and what is not stand side by side before you agree, on a small screen as well.
+- A used-up quota is told with the day it is renewed, not only the time.
+
 ### Fixed
+
+- After opening a project again, the task the app gives an AI no longer stands there as words of yours.
 
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 

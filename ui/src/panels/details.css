@@ -1,0 +1,131 @@
+/* What opens below a line of the record. */
+.twist {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+}
+.twist:hover {
+  color: var(--ink);
+}
+.twist .icon {
+  width: 12px;
+  height: 12px;
+}
+.details {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+  padding: 2px 12px 10px 24px;
+  overflow-wrap: anywhere;
+}
+.details > * {
+  max-width: 100%;
+}
+.details ul,
+.looks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.detail-facts {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+}
+.detail-facts > div {
+  display: flex;
+  gap: 6px;
+}
+.detail-facts dt {
+  flex: none;
+  color: var(--ink-soft);
+}
+.detail-facts dt::after {
+  content: ":";
+}
+.detail-facts dd {
+  min-width: 0;
+  margin: 0;
+}
+.exchange {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+}
+.exchange h3 {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: inherit;
+  font-weight: 400;
+}
+/* Words of a program: they keep their lines and get a place of their own to scroll in. */
+.exact {
+  max-height: 190px;
+  margin: 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  font:
+    11px / 1.45 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Looking changes nothing: a quiet line among the steps. */
+.look {
+  color: var(--ink-soft);
+  font-size: var(--small);
+}
+.look[data-later] {
+  opacity: 0.75;
+}
+.look-head {
+  display: flex;
+  align-items: flex-start;
+}
+.details .look-head {
+  margin-inline-start: -7px;
+  color: var(--ink-soft);
+}
+.look-head .twist {
+  height: 24px;
+}
+.look-text {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 12px 3px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.looks {
+  display: grid;
+  gap: 2px;
+  padding: 0 12px 8px 24px;
+  color: var(--ink);
+}
+.look-line {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}
+.look-line > span {
+  flex: 1;
+  min-width: 0;
+}

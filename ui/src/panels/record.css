@@ -5,7 +5,11 @@
 .step {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
+}
+.step > .details {
+  flex-basis: 100%;
 }
 .step:hover {
   background: color-mix(in oklab, var(--shallow) 55%, transparent);
@@ -13,7 +17,7 @@
 .step-main {
   flex: 1;
   min-width: 0;
-  padding: 4px 4px 4px 12px;
+  padding: 4px 4px 4px 0;
   border: 0;
   background: none;
   color: inherit;
@@ -45,6 +49,15 @@
 }
 .step-back {
   display: flex;
+}
+/* The column is narrow; the text needs the room more than the air around two icons does. */
+.step-back .button {
+  min-width: 24px;
+  padding-inline: 4px;
+}
+/* Words begin where the text of the steps begins. */
+.record .spoken {
+  padding-inline-start: 21px;
 }
 /* Not yet done at the step the window shows. */
 .step[data-later],

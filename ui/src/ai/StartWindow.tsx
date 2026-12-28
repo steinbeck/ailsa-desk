@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Checkbox } from "react-aria-components";
 import { useOffers } from "../around/offers";
+import { saidBefore } from "../core/ai";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
 import { usePreferences } from "../core/preferences";
@@ -11,6 +12,7 @@ import { language, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Window } from "../parts/Window";
+import { Instructions } from "./Instructions";
 
 export function AiStartWindow() {
   const t = useT();
@@ -32,6 +34,7 @@ function StartForm() {
   const [needs, setNeeds] = useState<Needs | null>(null);
   const [agrees, setAgrees] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const chosen = services[service];
   const offer = offers.find(o => o.id === service);
   // A subscription and a model of one's own have no price per answer; what counts there is the amount of text.
@@ -71,7 +74,9 @@ function StartForm() {
         }),
       ));
     setBusy(false);
-    if (begun) openDialog(null);
+    if (!begun) return;
+    saidBefore(message);
+    openDialog(null);
   };
   if (Object.keys(services).length === 0) {
     return (
@@ -87,32 +92,51 @@ function StartForm() {
       </div>
     );
   }
-  return (
-    <div className="conclude">
-      <p>{t("ai.lead")}</p>
-      <div className="ai-choice">
-        <Choose
-          label={t("ai.service")}
-          value={service}
-          options={offers.map(o => ({ key: o.id, text: o.name }))}
-          onChange={id => {
-            setService(id);
-            setLimit(null);
-          }}
-        />
-        {chosen ? (
-          <span className="soft">
-            {chosen.model}
-            {chosen.effort ? `, ${t("ai.effort")}: ${chosen.effort}` : ""}
-          </span>
-        ) : null}
-        <Button look="quiet" small onPress={() => openDialog("settings", "ai")}>
-          {t("ai.change")}
-        </Button>
+  if (reading) {
+    // In the place of the form, which keeps what was entered.
+    return (
+      <div className="window-body ai-instructions">
+        <Instructions run={null} />
+        <div>
+          <Button onPress={() => setReading(false)}>{t("ai.back")}</Button>
+        </div>
       </div>
-      {offer ? <p className="small soft">{said(offer.says)}</p> : null}
+    );
+  }
+  return (
+    <div className="conclude ai-begin">
+      <p>{t("ai.lead")}</p>
+      <div>
+        <div className="ai-choice">
+          <Choose
+            label={t("ai.service")}
+            value={service}
+            options={offers.map(o => ({ key: o.id, text: o.name }))}
+            onChange={id => {
+              setService(id);
+              setLimit(null);
+            }}
+          />
+          {chosen ? (
+            <span className="soft">
+              {chosen.model}
+              {chosen.effort ? `, ${t("ai.effort")}: ${chosen.effort}` : ""}
+            </span>
+          ) : null}
+          <span className="ai-choice-more">
+            <Button look="quiet" small onPress={() => openDialog("settings", "ai")}>
+              {t("ai.change")}
+            </Button>
+            <Button look="quiet" small onPress={() => setReading(true)}>
+              {t("ai.instructionsShort")}
+            </Button>
+          </span>
+        </div>
+        {offer ? <p className="small soft">{said(offer.says)}</p> : null}
+      </div>
+      {needs ? <Leaves needs={needs} /> : null}
       <label className="conclude-own">
-        <span className="small">{t("ai.message")}</span>
+        <span>{t("ai.message")}</span>
         <textarea rows={2} value={message} onChange={e => setMessage(e.target.value)} />
         <span className="small soft">{t("ai.messageHint")}</span>
       </label>
@@ -121,25 +145,6 @@ function StartForm() {
         <input value={amount} onChange={e => setLimit(e.target.value)} inputMode="decimal" />
         {t(priced ? "ai.limitUsd" : "ai.limitTokens")}
       </label>
-      {needs ? (
-        <fieldset className="offers">
-          <legend>{t("ai.sends")}</legend>
-          {needs.here ? (
-            <p>{t("ai.staysHere")}</p>
-          ) : (
-            <>
-              <p>{t("ai.to", { recipient: needs.recipient, address: needs.address })}</p>
-              <ul className="ai-kinds">
-                {needs.kinds.map(k => (
-                  <li key={k}>{t(`ai.data.${k}`)}</li>
-                ))}
-              </ul>
-              <p className="small soft">{t("ai.stays")}</p>
-              {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
-            </>
-          )}
-        </fieldset>
-      ) : null}
       <div className="conclude-end">
         {needs && !needs.agreed ? (
           <Checkbox className="check ai-agree" isSelected={agrees} onChange={setAgrees}>
@@ -157,5 +162,45 @@ function StartForm() {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** What goes to the service and what does not, side by side: whoever agrees has seen both without scrolling. */
+function Leaves({ needs }: { needs: Needs }) {
+  const t = useT();
+  if (needs.here) {
+    return (
+      <fieldset className="offers">
+        <legend>{t("ai.sends")}</legend>
+        <p>{t("ai.staysHere")}</p>
+      </fieldset>
+    );
+  }
+  return (
+    <fieldset className="offers">
+      <legend>{t("ai.sends")}</legend>
+      {/* The first line of the core says to whom, and warns if others could read it on the way. */}
+      <p>{said(needs.text).split("\n")[0]}</p>
+      <div className="ai-leaves">
+        <section>
+          <h3>{t("ai.sent")}</h3>
+          <ul className="ai-kinds">
+            {needs.kinds.map(k => (
+              <li key={k}>{t(`ai.data.${k}`)}</li>
+            ))}
+            <li>{t("ai.data.words")}</li>
+          </ul>
+        </section>
+        <section>
+          <h3>{t("ai.notSent")}</h3>
+          <ul className="ai-keeps">
+            <li>{t("ai.keeps.names")}</li>
+            <li>{t("ai.keeps.titles")}</li>
+          </ul>
+          <p className="small soft">{t("ai.keepsWhy")}</p>
+        </section>
+      </div>
+      {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
+    </fieldset>
   );
 }
