@@ -11,8 +11,8 @@ app ──► Conductor ──► Provider ──► service
  └── tools, news, events, transcript
 ```
 
-The app hands over a `Plan` (model, effort, instructions, limits) and a `Host` (tools, news, two callbacks) and gets a `Run`
-with `pause`, `go_on`, `take_over`, `hand_back`, `say`, `set_limits`, `stop`. A run has exactly one end, a `StopCause`. It has an
+The app hands over a `Plan` (model, effort, instructions, limits) and a `Host` (tools, news, callbacks) and gets a `Run`
+with `pause`, `go_on`, `take_over`, `hand_back`, `say`, `decide`, `set_limits`, `stop`. A run has exactly one end, a `StopCause`. It has an
 explanation in the languages of the app and maps to the `AiState` of the project.
 
 What concerns the user is implemented once, in `link.rs`, for all services:
@@ -21,15 +21,35 @@ What concerns the user is implemented once, in `link.rs`, for all services:
 |---|---|
 | Pause, taking over | the next tool call waits, and so does the next request; what is running is finished |
 | Question | the tool `ask_user`; the next message of the user is the answer |
+| Wish | a tool can ask the user to agree to one command (`Call::wish`); only `decide` answers it, a message does not |
 | Message | goes to the model with the next tool result, or begins another turn |
 | News | what the user changed is appended to the next tool result; the app supplies the words |
+| Turn | `Host::turn` tells when the model begins an answer and has read everything handed out before. Two calls in one answer rest on the same picture, so news in the result of the first do not count for the second |
 | Limits | checked before each request and each tool call; an answer is only allowed to become as long as the rest of the money lasts |
 | Model | the name in each answer is compared with the one chosen; another one ends the run |
 | Transcript | one JSON object per line, cleaned of keys; a run is continued from it |
 
 The app writes the transcript into the project. For the network services it contains the messages exactly as sent, because
-Claude's thinking is only valid if every byte before it is unchanged. Claude Code keeps its own conversation; if that is gone,
-the run is told again from the transcript.
+Claude's thinking is only valid if every byte before it is unchanged. Claude Code keeps its own conversation. If that is gone, or
+if the model, the service, the instructions or the tools are others than before (a new version of the app), the run is told again
+in words from the transcript.
+
+## In the app
+
+`crates/desk-app/src/ai`:
+
+| | |
+|---|---|
+| `services.rs` | connections as kept in the settings, without keys; from there to a `Provider` |
+| `consent.rs` | what would go where; `ai.start` and `ai.resume` refuse with the code `consent` until the project holds an agreement for this recipient, this address and every kind of data. Checked again in the step that records the run, and after every change: taking the agreement back ends the run |
+| `runs.rs` | one solver at a time. The entity `AiRun` is written by the app when the state changes; use of tokens in between is only in the transcript, from which it is read after a crash |
+| `tools.rs`, `describe.rs`, `strategy.rs` | the tools, their words, the instructions |
+| `methods.rs` | `ai.needs`, `ai.start`, `ai.resume`, `ai.pause`, `ai.go_on`, `ai.take_over`, `ai.hand_back`, `ai.say`, `ai.decide`, `ai.limits`, `ai.stop`, `ai.going`, `ai.transcript`; events `{ event: "ai", run, news }` |
+
+The core admits an AI to a project when its run begins (`Guard::saw`) and turns it away when the run ends (`Guard::leave`), so a
+slow tool that outlives its run changes nothing, also not in a project opened meanwhile. Closing a project interrupts its run and
+waits for it; `AiRun::told` is the last step the AI was told about, and what others changed after it is told first when the run
+goes on.
 
 ## Services
 
@@ -82,5 +102,7 @@ each request, wait for `stopped` beside everything else, and give each failure i
 - `claude_code.rs`: against `fake-claude`, on all systems.
 - `claude_code_itself.rs`: the installed Claude Code against the scripted service, with decoys, without an account. Skipped where
   it is not installed. Worth running daily, because Claude Code changes daily.
+- `app.rs`: runs through the whole app: consent, project, record, wish, pause, kill and restart, change of service, Claude Code
+  through the bridge.
 - `mcp.rs`: the bridge as a program. `tools/check-mcp.py` compares its messages with the official schemas.
 - `examples/live.rs`: a small task for a real service.

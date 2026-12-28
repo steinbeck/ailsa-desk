@@ -55,6 +55,7 @@ fn reason(v: &Violation) -> String {
         Violation::TooManyLong => "long_range".into(),
         Violation::Atoms => "atoms".into(),
         Violation::Ring { size } => format!("ring:{size}"),
+        Violation::Symmetry { class } => format!("equivalent:{class}"),
     }
 }
 

@@ -37,12 +37,21 @@ export function provideActions(actions: readonly Action[]): void {
   for (const action of actions) list.set(action.id, action);
 }
 
+const sources: (() => readonly Action[])[] = [];
+
+/** Actions that come and go with the case, such as one for each spectrum. They have no keys. */
+export function provideSource(source: () => readonly Action[]): void {
+  sources.push(source);
+}
+
 export function allActions(): readonly Action[] {
-  return [...list.values()].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+  return [...list.values(), ...sources.flatMap(s => s())].sort(
+    (a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group),
+  );
 }
 
 export function actionOf(id: string): Action | undefined {
-  return list.get(id);
+  return list.get(id) ?? sources.flatMap(s => s()).find(a => a.id === id);
 }
 
 /** The keys that count: those of the user, else the usual ones. Empty if there are none. */
@@ -76,7 +85,7 @@ let last = { id: "", at: 0 };
 
 /** Carries an action out if it is possible. */
 export function act(id: string, from: "window" | "menu" = "window"): boolean {
-  const action = list.get(id);
+  const action = actionOf(id);
   // Some systems report a menu key to the page and to the menu.
   if (from === "menu" && last.id === id && performance.now() - last.at < 150) return true;
   if (!action || action.can?.() === false) return false;

@@ -2,10 +2,10 @@
  * What can be done with the spectra on the stage, for tooltips, keys, menu and the search for actions. Also found by the
  * names other programs use: `.ph`, `apk`, `abs`.
  */
-import { type Action, provideActions } from "../core/actionList";
+import { type Action, provideActions, provideSource } from "../core/actionList";
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
-import { useProject } from "../core/project";
+import { allOf, useProject } from "../core/project";
 import { goTo, useStage } from "../core/stage";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, tr } from "../i18n";
@@ -19,6 +19,7 @@ import {
   openPanel,
   type Panel,
   setTool,
+  show,
   type Tool,
   useViews,
 } from "./views";
@@ -137,15 +138,55 @@ const others: Action[] = [
     },
   },
   {
+    id: "spectrum.pick",
+    group: "spectra",
+    name: () => tr("action.pickPeaks"),
+    also: ["peak picking", "pp", "pps", "pp2d", "auto pick"],
+    can: onStage,
+    act: () => {
+      const s = activeSpectrum();
+      if (s) return attempt(run("peaks.pick", { spectrum: s.id, min_snr: 8 }));
+    },
+  },
+  {
+    id: "spectrum.integrate",
+    group: "spectra",
+    name: () => tr("action.detectRanges"),
+    also: ["int", "intser", "auto integrate", "Integrale"],
+    can: () => onStage() && activeSpectrum()?.axes.length === 1 && activeSpectrum()?.axes[0]?.unit === "ppm",
+    act: () => {
+      const s = activeSpectrum();
+      if (!s) return;
+      openPanel("integrals");
+      return attempt(run("ranges.detect", { spectrum: s.id, min_snr: 8 }));
+    },
+  },
+  panel("signals", ["peak list", "Peakliste"]),
+  panel("integrals", ["integral list", "Integralliste", "multiplet"]),
+  panel("process", [
+    ".ph",
+    "phase",
+    "window function",
+    "baseline",
+    "baseline correction",
+    "Basislinie",
+    "abs",
+    "bas",
+    "em",
+    "gm",
+    "ft",
+    "efp",
+    "zero filling",
+    "apodization",
+    "Fensterfunktion",
+  ]),
+  {
     id: "formula.from_mass",
     group: "case",
     name: () => tr("mass.title"),
     also: ["HRMS", "exact mass", "exakte Masse", "elemental composition", "Summenformel"],
     act: () => askFormula(null),
   },
-  panel("signals", ["peak list", "Peakliste"]),
-  panel("integrals", ["integral list", "Integralliste", "multiplet"]),
-  panel("process", [".ph", "phase", "window function", "baseline", "abs", "em", "ft", "efp", "Fensterfunktion"]),
   panel("scans", ["scan", "retention time", "MS2", "Retentionszeit"]),
   panel("about", ["experiment type", "Experimenttyp", "resolution", "Auflösung", "pulse program"]),
   arrangement("beside", ["tile"]),
@@ -154,3 +195,18 @@ const others: Action[] = [
 ];
 
 provideActions([...tools, ...others]);
+
+/** Every spectrum by its name, so that `hsqc` finds it. */
+provideSource(() =>
+  allOf(useProject.getState().entities, "spectrum").map(s => ({
+    id: `spectrum.show.${s.id}`,
+    group: "spectra" as const,
+    name: () => tr("action.show", { what: s.label }),
+    also: [s.kind],
+    on: () => useViews.getState().shown.includes(s.id),
+    act: () => {
+      goTo("spectra");
+      show(s.id, false);
+    },
+  })),
+);

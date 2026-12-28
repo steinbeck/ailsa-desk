@@ -1,0 +1,5 @@
+# Only for the tests, never shipped.
+pillow; sys_platform == "win32"
+psutil; sys_platform == "win32"
+pyobjc-framework-Quartz; sys_platform == "darwin"
+tkinterdnd2; sys_platform != "linux"

@@ -5,8 +5,11 @@ use desk_ai::provider::Patience;
 use desk_ai::provider::{anthropic, openai};
 use desk_ai::{
     Call, Engine, Host, Nature, Plan, Png, Provider, Run, RunEvent, Secret, StopCause, ToolOutput, ToolSpec, Tools,
+    Verdict,
 };
-use desk_core::model::AiState;
+use desk_core::command::Command;
+use desk_core::model::{AiState, Wish};
+use desk_core::text::Text;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -33,6 +36,11 @@ impl Bench {
 /// A valid picture without content that matters: left half red, right half blue.
 pub fn picture() -> Png {
     Png(include_bytes!("../data/halves.png").to_vec())
+}
+
+/// What the stage tool wants to have agreed to if the link is called `human`.
+pub fn human_wish() -> Wish {
+    Wish { command: Command::BondsRemove { bonds: vec!["b1".into()] }, text: Text::same("The user decided this.") }
 }
 
 impl Tools for Bench {
@@ -67,6 +75,14 @@ impl Tools for Bench {
                 ..ToolOutput::text("{\"formula\":\"C10H16O\"}")
             },
             "links.set" => match input["id"].as_str() {
+                // Something a person decided.
+                Some("human") => match call.wish(human_wish()) {
+                    Some(Verdict::Agreed) => ToolOutput::text("Changed as agreed."),
+                    Some(Verdict::Declined(remark)) => {
+                        ToolOutput::error(format!("Not wanted: {}", remark.unwrap_or_default()))
+                    }
+                    None => ToolOutput::error("Nobody to ask."),
+                },
                 Some(id) => ToolOutput::text(format!("Link {id} is held back.")),
                 None => ToolOutput::error("`id` is missing."),
             },
@@ -89,6 +105,13 @@ impl Tools for Bench {
             _ => panic!("a mistake on purpose"),
         }
     }
+
+    fn unknown(&self, name: &str) -> Option<ToolOutput> {
+        name.contains("database").then(|| {
+            self.calls.lock().unwrap().push(("unknown".into(), name.into()));
+            ToolOutput::error("There is no database here.")
+        })
+    }
 }
 
 /// Everything around a run.
@@ -99,6 +122,8 @@ pub struct Stage {
     pub lines: Arc<Mutex<Vec<String>>>,
     /// What the user changed; handed out once.
     pub news: Arc<Mutex<Option<String>>>,
+    /// News handed out and answers begun, in their order.
+    pub order: Arc<Mutex<Vec<&'static str>>>,
 }
 
 impl Default for Stage {
@@ -109,6 +134,7 @@ impl Default for Stage {
             events: Arc::default(),
             lines: Arc::default(),
             news: Arc::default(),
+            order: Arc::default(),
         }
     }
 }
@@ -128,9 +154,15 @@ pub fn plan(model: &str) -> Plan {
 impl Stage {
     pub fn host(&self) -> Host {
         let (news, events, lines) = (self.news.clone(), self.events.clone(), self.lines.clone());
+        let (told, began) = (self.order.clone(), self.order.clone());
         Host {
             tools: self.bench.clone(),
-            news: Arc::new(move || news.lock().unwrap().take()),
+            news: Arc::new(move || {
+                let news = news.lock().unwrap().take();
+                told.lock().unwrap().extend(news.is_some().then_some("news"));
+                news
+            }),
+            turn: Arc::new(move || began.lock().unwrap().push("turn")),
             events: Arc::new(move |e| events.lock().unwrap().push(e)),
             transcript: Arc::new(move |l| lines.lock().unwrap().push(l)),
         }

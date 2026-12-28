@@ -20,6 +20,11 @@ pub fn program(variable: &str) -> Option<PathBuf> {
     found
 }
 
+/// Random cases to try: `PROPTEST_CASES` for a longer run, otherwise so many.
+pub fn cases(usual: u32) -> u32 {
+    std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(usual)
+}
+
 pub fn atom(element: &str, label: &str, shift: Option<f64>, hydrogens: &[u8], hybrid: &[u8]) -> AtomSpec {
     AtomSpec {
         element: element.into(),
@@ -129,6 +134,18 @@ pub fn with(mut problem: Problem, links: Vec<LinkSpec>) -> Problem {
 /// The two structures left in round 6 differ in the place of the C=O at the furan ring: C-3 (right) or C-2.
 pub fn is_right(structure: &Structure) -> bool {
     structure.bonds.iter().any(|b| (b.0, b.1) == (0, 3))
+}
+
+/// As if drawn: the atoms in another order, no names.
+pub fn drawn(structure: &Structure, seed: usize) -> Structure {
+    let n = structure.nodes.len();
+    let step = (seed % n..).find(|s| (1..=n).filter(|k| (k * s) % n == 0).count() == 1).unwrap();
+    let place = |i: usize| (i * step + seed) % n;
+    let mut nodes = structure.nodes.clone();
+    for (i, node) in structure.nodes.iter().enumerate() {
+        nodes[place(i)] = node.clone();
+    }
+    Structure::new(nodes, structure.bonds.iter().map(|(a, b, o)| (place(*a), place(*b), *o)), false)
 }
 
 /// An engine that tries every way to connect the atoms. Good for seven atoms, hopeless for fifteen.

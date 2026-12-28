@@ -4,14 +4,15 @@
 
 mod common;
 
+use case_engine::check::violated;
 use case_engine::graph::{Node, Structure};
 use case_engine::insight::{
-    Answer, ConflictOptions, Lab, Obstacle, Reading, assumptions, common as shared, conflict, next_evidence, obstacles,
-    stability, what_if,
+    Answer, ConflictOptions, Lab, Obstacle, Reading, Verdict, assumptions, common as shared, conflict, hypothesis,
+    next_evidence, obstacles, stability, what_if,
 };
 use case_engine::problem::{BondSpec, Count, LinkKind, LinkSpec, Problem, RuleSpec, Statement};
 use case_engine::search::{Cancel, Candidate, Limits, Outcome, SearchResult, search_with};
-use common::{LIMITS, Naive, atom, bond, hmbc, link, round};
+use common::{LIMITS, Naive, atom, bond, cases, drawn, hmbc, link, program, round};
 use proptest::prelude::*;
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
@@ -74,7 +75,7 @@ fn pairs() -> impl Strategy<Value = Vec<(usize, usize)>> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 40, failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(40), failure_persistence: None, ..ProptestConfig::default() })]
 
     #[test]
     fn conflicts_are_found_completely(hmbc in pairs(), cosy in prop::collection::vec((2usize..=3, 4usize..=6), 0..3)) {
@@ -174,6 +175,187 @@ proptest! {
             prop_assert_eq!(found, expected, "stage {}", stage.allowed);
         }
     }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: cases(80), failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn a_drawn_structure_is_judged_by_its_best_assignment(
+        pairs in pairs(),
+        cosy in prop::collection::vec((2usize..=3, 4usize..=6), 0..3),
+        which in any::<prop::sample::Index>(),
+        either in prop::collection::vec((1usize..=6, 2usize..=4, 5usize..=6), 0..2),
+        tolerance in 0u8..3,
+        opened in any::<bool>(),
+        equivalent in any::<bool>(),
+    ) {
+        let mut p = ketone(&pairs, &cosy);
+        for (k, (a, b, c)) in either.iter().enumerate() {
+            let link = LinkSpec { id: format!("either-{k}"), a: vec![a - 1], b: vec![b - 1, c - 1], ..p.links[0].clone() };
+            p.links.push(link);
+        }
+        p.rules.push(RuleSpec {
+            id: "rule".into(),
+            atoms: vec![1],
+            count: Count::AtLeast,
+            n: 1,
+            of: case_engine::problem::AtomSet::Atoms(vec![3, 4]),
+        });
+        if equivalent {
+            // Mentioned one by one in the correlations, now and then together.
+            p.atoms[3].class = Some(1);
+            p.atoms[4].class = Some(1);
+            let both = LinkSpec { id: "both".into(), a: vec![1], b: vec![3, 4], ..p.links[0].clone() };
+            p.links.retain(|l| pairs.len() % 2 == 0 || ![3, 4].iter().any(|i| l.a.contains(i) || l.b.contains(i)));
+            p.links.push(both);
+        }
+        p.forbidden_rings = vec![3, 4];
+        p.long_range = tolerance;
+        p.long_range_reach = 4;
+        // All structures from these atoms with every assignment; half of the time from atoms with exchanged hydrogens.
+        let mut free = Problem { atoms: ketone(&[], &[]).atoms, hydrogens: p.hydrogens, ..Problem::default() };
+        if opened {
+            free.atoms[1].hydrogens = vec![2];
+            free.atoms[2].hydrogens = vec![1];
+        }
+        let everything = search(&free);
+        let candidate = which.get(&everything.candidates);
+        // The cost of an assignment, counted by the check of finished structures.
+        let strict = Problem { long_range: 0, ..p.clone() };
+        let cost = |s: &Structure| {
+            let near = s.neighbours();
+            let kinds = (0..s.nodes.len()).map(|i| {
+                usize::from(!p.atoms[i].hydrogens.contains(&s.nodes[i].hydrogens))
+                    + usize::from(!p.atoms[i].hybrid.contains(&s.hybrid(&near, i)))
+            });
+            let kinds: usize = kinds.sum();
+            let against = violated(&strict, s);
+            let long = if tolerance > 0 { against.iter().filter(|v| is_long(&strict, s, v)).count() } else { 0 };
+            kinds + against.len() - long + long.saturating_sub(usize::from(tolerance))
+        };
+        // Every way to number the six carbons, also with hydrogens the problem gives to another one.
+        let one = &candidate.assignments[0];
+        let mut least = usize::MAX;
+        for order in orders(6) {
+            let at = |i: usize| order.get(i).copied().unwrap_or(i);
+            let mut nodes = one.nodes.clone();
+            (0..6).for_each(|i| nodes[at(i)] = one.nodes[i].clone());
+            let bonds = one.bonds.iter().map(|(a, b, o)| (at(*a), at(*b), *o));
+            least = least.min(cost(&Structure::new(nodes, bonds, true)));
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let lab = Lab { engine: &Naive, folder: folder.path(), limits: LIMITS, cancel: &Cancel::default() };
+        let found = hypothesis(&lab, &p, &drawn(&candidate.assignments[0], usize::from(tolerance) + 1)).unwrap();
+        prop_assert!(found.complete && found.differences.is_empty());
+        prop_assert_eq!(found.at_least, least, "{:?}", found);
+        prop_assert_eq!(found.verdict, if found.at_least == 0 { Verdict::Fits } else { Verdict::Excluded });
+        for o in &found.objections {
+            prop_assert_eq!(cost(&o.assignment), found.at_least);
+            prop_assert_eq!(o.against.len() + o.long.len().saturating_sub(usize::from(tolerance)), found.at_least);
+        }
+        if found.verdict == Verdict::Fits {
+            prop_assert!(search(&p).candidates.iter().any(|c| c.identity == candidate.identity));
+            prop_assert_eq!(found.confirmed, Some(true));
+        }
+    }
+}
+
+/// All orders of the numbers below `n`.
+fn orders(n: usize) -> Vec<Vec<usize>> {
+    if n == 0 {
+        return vec![Vec::new()];
+    }
+    let shorter = orders(n - 1);
+    shorter.iter().flat_map(|o| (0..n).map(move |at| [&o[..at], &[n - 1], &o[at..]].concat())).collect()
+}
+
+fn is_long(strict: &Problem, s: &Structure, statement: &Statement) -> bool {
+    let Statement::Link { id } = statement else { return false };
+    let mut far = strict.clone();
+    far.links.iter_mut().filter(|l| l.id == *id && l.reach.is_none()).for_each(|l| {
+        l.reach = Some((l.kind.usual_reach().0, 4));
+    });
+    !violated(&far, s).contains(statement)
+}
+
+#[test]
+fn a_drawing_of_other_atoms_is_named_as_such() {
+    let folder = tempfile::tempdir().unwrap();
+    let lab = Lab { engine: &Naive, folder: folder.path(), limits: LIMITS, cancel: &Cancel::default() };
+    let p = ketone(&[(1, 4)], &[]);
+    let mut other = drawn(&search(&p).candidates[0].assignments[0], 1);
+    let carbon = other.nodes.iter().position(|n| n.element == "C" && n.hydrogens == 3).unwrap();
+    other.nodes[carbon] = Node { element: "O".into(), hydrogens: 1, charge: 0 };
+    let found = hypothesis(&lab, &p, &other).unwrap();
+    assert_eq!(found.verdict, Verdict::OtherAtoms);
+    let said: Vec<(&str, u32, u32)> =
+        found.differences.iter().map(|d| (d.element.as_str(), d.in_problem, d.in_structure)).collect();
+    assert_eq!(said, [("C", 6, 5), ("H", 12, 10), ("O", 1, 2)]);
+}
+
+#[test]
+fn a_nitro_group_may_be_drawn_either_way() {
+    // Nitromethane with N(V), and as N+ and O-.
+    let node = |element: &str, hydrogens, charge| Node { element: element.into(), hydrogens, charge };
+    let five = Structure::new(
+        vec![node("C", 3, 0), node("N", 0, 0), node("O", 0, 0), node("O", 0, 0)],
+        [(0, 1, 1), (1, 2, 2), (1, 3, 2)],
+        false,
+    );
+    let charged = Structure::new(
+        vec![node("C", 3, 0), node("N", 0, 1), node("O", 0, 0), node("O", 0, -1)],
+        [(0, 1, 1), (1, 2, 2), (1, 3, 1)],
+        false,
+    );
+    let mut neutral = Problem {
+        atoms: vec![
+            atom("C", "C1", Some(62.0), &[3], &[3]),
+            atom("N", "N1", None, &[0], &[1]),
+            atom("O", "O1", None, &[0], &[2]),
+            atom("O", "O2", None, &[0], &[2]),
+        ],
+        hydrogens: Some(3),
+        ..Problem::default()
+    };
+    neutral.atoms[1].valence = Some(5);
+    let mut ionic = neutral.clone();
+    ionic.atoms[1] = atom("N", "N1", None, &[0], &[2]);
+    ionic.atoms[1].charge = 1;
+    ionic.atoms[3] = atom("O", "O2", None, &[0], &[3]);
+    ionic.atoms[3].charge = -1;
+    let engine = program("AILSA_DESK_LSD").map(|p| case_engine::lsd::Lsd::new(&p));
+    let Some(engine) = engine else { return };
+    let folder = tempfile::tempdir().unwrap();
+    let lab = Lab { engine: &engine, folder: folder.path(), limits: LIMITS, cancel: &Cancel::default() };
+    for p in [&neutral, &ionic] {
+        for drawing in [&five, &charged] {
+            let found = hypothesis(&lab, p, drawing).unwrap();
+            assert_eq!((found.verdict, found.confirmed), (Verdict::Fits, Some(true)), "{found:?}");
+        }
+    }
+}
+
+#[test]
+fn a_drawing_far_off_gets_an_honest_answer() {
+    // A solution of round 6 with every second atom renamed: no assignment is near. The time ends the proof, not the answer.
+    let p = round(6);
+    let ring: Vec<(usize, usize, u8)> = (0..16).map(|i| (i, (i + 1) % 16, 1)).collect();
+    let mut nodes: Vec<Node> =
+        p.atoms.iter().map(|a| Node { element: a.element.clone(), hydrogens: a.hydrogens[0], charge: 0 }).collect();
+    nodes.iter_mut().for_each(|n| n.hydrogens = if n.element == "C" { 2 } else { 0 });
+    let far = Structure::new(nodes, ring, false);
+    let folder = tempfile::tempdir().unwrap();
+    let limits = Limits { time: Duration::from_secs(2), ..LIMITS };
+    let lab = Lab { engine: &Naive, folder: folder.path(), limits, cancel: &Cancel::default() };
+    let started = Instant::now();
+    let p = Problem { hydrogens: Some(28), ..p };
+    let found = hypothesis(&lab, &p, &far).unwrap();
+    assert!(started.elapsed() < Duration::from_secs(4));
+    assert_eq!(found.verdict, Verdict::Excluded);
+    assert!(found.at_least > 5 && !found.objections.is_empty());
+    let shown = found.objections[0].against.len();
+    assert!(shown >= found.at_least && (!found.complete || shown == found.at_least));
 }
 
 /// For each used link longer than usual: is it one bond too long (and not more)?

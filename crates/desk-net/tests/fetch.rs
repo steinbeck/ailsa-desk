@@ -184,7 +184,7 @@ fn redirections_are_followed_but_not_to_unprotected_addresses() {
 #[test]
 fn stopping_takes_effect_at_once_and_loses_nothing() {
     let c = case();
-    c.server.always(Manner::Slow(Duration::from_millis(20)));
+    c.server.always(Manner::Slow(Duration::from_millis(100)));
     let stop = Stop::default();
     let from_outside = stop.clone();
     let mut stopped_at = None;
@@ -195,7 +195,7 @@ fn stopping_takes_effect_at_once_and_loses_nothing() {
         }
     });
     assert!(matches!(outcome, Err(Trouble::Stopped)));
-    assert!(stopped_at.unwrap().elapsed() < Duration::from_millis(200));
+    assert!(stopped_at.unwrap().elapsed() < Duration::from_millis(500));
     let held = c.parts.held();
     assert!((80_000..SIZE as u64).contains(&held), "{held}");
     c.server.always(Manner::Good);

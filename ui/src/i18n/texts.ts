@@ -1,9 +1,11 @@
 /** Every visible text. Larger areas have a file of their own; a key belongs to exactly one of them. */
 import { define } from "./define";
+import { aiTexts } from "./texts.ai";
 import { around } from "./texts.around";
 import { doubtTexts } from "./texts.doubts";
 import { lookup } from "./texts.lookup";
 import { spectraTexts } from "./texts.spectra";
+import { tour } from "./texts.tour";
 
 const main = define({
   "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
@@ -60,6 +62,8 @@ const main = define({
     en: "Atoms and hydrogens match the formula.",
     de: "Atome und Wasserstoffe passen zur Formel.",
   },
+  "atoms.tooMany": { en: "more than a methyl group can have", de: "mehr, als eine Methylgruppe haben kann" },
+  "atoms.isOpen": { en: "left open", de: "offen gelassen" },
   "atoms.missing": { en: "{what} missing", de: "{what} fehlen" },
   "atoms.surplus": { en: "{what} too many", de: "{what} zu viel" },
   "atoms.dbe": { en: "{n} double bond equivalents", de: "{n} Doppelbindungsäquivalente" },
@@ -254,4 +258,4 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...doubtTexts, ...spectraTexts, ...around, ...lookup };
+export const texts = { ...main, ...doubtTexts, ...aiTexts, ...spectraTexts, ...around, ...lookup, ...tour };

@@ -1,0 +1,121 @@
+Ailsa-Desk
+Copyright (c) 2026 Christoph Steinbeck and the Ailsa-Desk contributors
+Licensed under the MIT licence, see LICENSE.
+
+This file names what Ailsa-Desk took over from others, and the programs, data and fonts it brings along. The complete list of
+all libraries with their licence texts is made by tools/licences.py when the app is packed, and shown in the app under "About".
+
+
+1. Structure generators, shipped as programs of their own
+---------------------------------------------------------
+
+LSD (Logic for Structure Determination) 3.5.3, with outlsd
+    Jean-Marc Nuzillard, CNRS and University of Reims Champagne-Ardenne
+    https://nuzillard.github.io/LSD/
+    GNU General Public License, version 2 or (at your option) any later version. WITHOUT ANY WARRANTY.
+    Unchanged. Runs as a separate program and is addressed through files and the command line; no part of it is linked into,
+    copied into or translated for Ailsa-Desk. The complete corresponding source is offered next to the packages of every
+    release (lsd-3.5.3-corresponding-source.tar.gz). Contains the InChI software 1.01 of IUPAC.
+    Details: third_party/lsd/README.md
+
+Surge 2.0
+    Brendan D. McKay, Mehmet Aziz Yirik, Christoph Steinbeck
+    https://github.com/StructureGenerator/surge
+    Apache License 2.0. Unchanged.
+
+nauty and Traces 2.9.3 (part of the Surge program)
+    Brendan D. McKay, Adolfo Piperno and others
+    https://users.cecs.anu.edu.au/~bdm/nauty/
+    Apache License 2.0. Unchanged. The planarity code belongs to the Magma project, same licence.
+
+
+2. Code ported to or adapted for this project
+---------------------------------------------
+
+nmrglue 0.12, https://www.nmrglue.com
+    Copyright Notice and Statement for the nmrglue Project
+    Copyright (c) 2010-2015 Jonathan J. Helmus
+    All rights reserved. BSD 3-Clause licence, text in section 5.
+    crates/spectro-io/src/formats/bruker, jcamp, varian.rs, jeol.rs, nmrpipe.rs: layout of the files, decoding of numbers,
+    table of filter delays
+
+MS-Numpress, https://github.com/ms-numpress/ms-numpress
+    Johan Teleman and others, Mol. Cell. Proteomics 2014, 13, 1537. Apache License 2.0 and BSD 3-Clause licence.
+    crates/spectro-io/src/formats/mzml/decode.rs: decoding after the description and the reference implementation
+
+AILSA, https://github.com/steinbeck/ailsa
+    Copyright (c) 2026 Christoph Steinbeck. MIT licence.
+    crates/spectro-io/src/formats/jcamp: private parameters, anchoring of the axes
+    crates/lookup: comparison of shifts and order of the results
+    python/ailsa_desk_chem: layout of LSD's output, ranking of assigned candidates, names of solvents
+
+shiftpred 1.2.0, https://github.com/steinbeck/shiftpred
+    Copyright (c) 2026 Christoph Steinbeck. MIT licence.
+    python/ailsa_desk_chem: forward pass of the network without PyTorch, support by training data, evidence of candidates
+
+SciPy, https://scipy.org
+    BSD 3-Clause licence, text in tools/python-runtime/licenses/SciPy.txt; author of the file: PM Larsen
+    python/ailsa_desk_chem/scoring.py: linear_sum_assignment
+
+
+3. Chemistry runtime
+--------------------
+
+CPython (Python Software Foundation License), built by python-build-standalone; RDKit (BSD 3-Clause), NumPy (BSD 3-Clause)
+and others. tools/python-runtime/runtime.toml lists all of them; the runtime contains THIRD-PARTY-LICENSES.txt.
+
+Weights of shiftpred
+    Unchanged. Trained on measured spectra of nmrshiftdb2 (https://nmrshiftdb.nmr.uni-koeln.de, nmrshiftdb2 Database License)
+    and NMRexp (https://doi.org/10.5281/zenodo.17296666, CC BY 4.0). shiftpred's LICENSES.md has the details.
+    python/ailsa_desk_chem/usual.json holds statistics computed from spectra of nmrshiftdb2.
+
+
+4. Data and fonts in this repository
+------------------------------------
+
+Example (resources/example)
+    NMR spectra by Miguel Gilabert, National University of Tucuman, Argentina, https://doi.org/10.57992/nmrxiv.p232.s3041
+    CC BY 4.0. Shortened and renamed, see resources/example/README.md.
+
+Samples for tests (crates/*/tests/data, testdata)
+    CC0 or CC BY. Each folder names its source in SOURCE.md; testdata/README.md lists the larger files, which are only downloaded.
+
+Source Sans 3, Source Serif 4 (crates/desk-render/fonts)
+    Copyright Adobe, with Reserved Font Name "Source". SIL Open Font License 1.1.
+
+
+5. Licence text of nmrglue
+--------------------------
+
+Copyright Notice and Statement for the nmrglue Project
+
+Copyright (c) 2010-2015 Jonathan J. Helmus
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+a. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+b. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the
+   distribution.
+
+c. Neither the name of the author nor the names of contributors may
+   be used to endorse or promote products derived from this software
+   without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

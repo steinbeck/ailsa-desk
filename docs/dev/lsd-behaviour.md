@@ -112,7 +112,13 @@ while reading; a check that comes later (391) leaves it with `0` ✓. An old `so
 - **`ELIM` never touches a COSY correlation without a range.** LSD turns it into a bond while reading. To let one be longer,
   write the range (`COSY 8 14 3 4`); up to four bonds that works without `ELIM`, beyond that it needs one.
 - **`ELIM n` counts pairs of atoms**, not correlations: `HMBC 9 12` and `HMBC 12 9` use up one exception together. A
-  correlation written with a range is not eliminated.
+  correlation written with a range is not eliminated. So one single correlation can be allowed to be longer, exactly: write
+  `2 3` behind all other HMBC correlations, `2 4` behind this one, and `ELIM 1 4`.
+- **Correlations of the same two atoms are combined**: the length has to satisfy all of them. If none can (`HMBC 2 3 3 3` and
+  `COSY 2 3`), LSD stops with error 258, which means "no solution".
+- **An atom that correlates with itself** is error 241, also as one of several in parentheses.
+- **An empty list** (`CH2 L1` without any CH2) is error 261.
+- **An element symbol in a fragment** covers atoms of the usual valence only: phosphorus(V) needs `P5`.
 - **`ELIM` needs a length of 0 or at least 4**, otherwise error 380.
 - **A bond stated twice** is error 282. The same bond from `BOND` and `COSY` is fine.
 - **Contradictions found while reading** come as errors, although the input is well formed and simply has no solution: 283 (an

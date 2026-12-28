@@ -39,6 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::settings::Settings::export_all(&config)?;
     desk_app::preview::Suggestion::export_all(&config)?;
     desk_app::solvents::KnownSignal::export_all(&config)?;
+    desk_app::ai::consent::Needs::export_all(&config)?;
+    desk_app::ai::runs::Now::export_all(&config)?;
+    desk_app::ai::runs::Said::export_all(&config)?;
     desk_app::resolution::Resolved::export_all(&config)?;
     desk_app::masses::Scans::export_all(&config)?;
     desk_app::masses::Formulas::export_all(&config)?;

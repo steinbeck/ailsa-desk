@@ -136,6 +136,8 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--rule-strong);
+  /* The frame lies outside the area, or the trace would run one pixel beside the numbers on the axes. */
+  margin: -1px;
   touch-action: none;
   cursor: crosshair;
 }

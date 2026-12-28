@@ -10,7 +10,7 @@ use crate::link::Link;
 use crate::prices::{Price, Tokens};
 use crate::secret::Secret;
 use crate::stop::{Limit, StopCause};
-use crate::tools::{Cancel, Png};
+use crate::tools::{Cancel, Png, append};
 use crate::transcript::Line;
 use async_trait::async_trait;
 use desk_core::text;
@@ -258,6 +258,7 @@ impl Provider for OpenAi {
         head.insert("stream".into(), true.into());
         head.insert("stream_options".into(), json!({ "include_usage": true }));
         head.insert("tools".into(), tools.into());
+        let preface = task.past.preface();
         let mut conversation = Conversation {
             http,
             link,
@@ -271,6 +272,7 @@ impl Provider for OpenAi {
             gauge: Gauge::default(),
             unsent: Weight::default(),
             mistakes: 0,
+            preface,
         };
         conversation.unsent = Weight::of(&conversation.head["tools"]);
         if conversation.history.is_empty() {
@@ -298,6 +300,8 @@ struct Conversation {
     gauge: Gauge,
     unsent: Weight,
     mistakes: u32,
+    /// Told before the first message if the old conversation cannot be continued.
+    preface: Option<String>,
 }
 
 #[derive(Default)]
@@ -374,6 +378,7 @@ impl Conversation {
                 }
             }
             let link = self.link.clone();
+            link.turn_begins();
             match link.unless_stopped(async { Ok(self.once(most).await) }).await? {
                 Ok(answer) => return Ok(answer),
                 Err(trouble) => {
@@ -521,7 +526,9 @@ impl Conversation {
 #[async_trait]
 impl Session for Conversation {
     async fn turn(&mut self, message: &str) -> Result<(), StopCause> {
-        self.push(json!({ "role": "user", "content": message }));
+        let mut text = self.preface.take().unwrap_or_default();
+        append(&mut text, message);
+        self.push(json!({ "role": "user", "content": text }));
         self.gauge.new_turn();
         loop {
             let mut answer = self.ask().await?;

@@ -10,7 +10,7 @@ use crate::link::Link;
 use crate::prices::{PriceList, Tokens};
 use crate::secret::Secret;
 use crate::stop::StopCause;
-use crate::tools::Cancel;
+use crate::tools::{Cancel, append};
 use crate::transcript::Line;
 use async_trait::async_trait;
 use serde_json::{Map, Value, json};
@@ -143,6 +143,7 @@ impl Provider for Anthropic {
             head.insert("output_config".into(), json!({ "effort": effort }));
         }
         head.insert("tools".into(), tools.into());
+        let preface = task.past.preface();
         let mut conversation = Conversation {
             http,
             link,
@@ -154,6 +155,7 @@ impl Provider for Anthropic {
             last_prompt: 0,
             gauge: Gauge::default(),
             unsent: Weight::default(),
+            preface,
         };
         conversation.weigh_all();
         conversation.mend();
@@ -175,6 +177,8 @@ struct Conversation {
     gauge: Gauge,
     /// What was added since the last answer.
     unsent: Weight,
+    /// Told before the first message if the old conversation cannot be continued.
+    preface: Option<String>,
 }
 
 /// A finished answer.
@@ -249,6 +253,7 @@ impl Conversation {
                 }
             }
             let link = self.link.clone();
+            link.turn_begins();
             match link.unless_stopped(async { Ok(self.once(most).await) }).await? {
                 Ok(answer) => return Ok(answer),
                 Err(trouble) => {
@@ -339,7 +344,9 @@ fn calls_in(content: &[Value]) -> impl Iterator<Item = (&str, &str, &Value)> {
 #[async_trait]
 impl Session for Conversation {
     async fn turn(&mut self, message: &str) -> Result<(), StopCause> {
-        self.push("user", json!([{ "type": "text", "text": message }]));
+        let mut text = self.preface.take().unwrap_or_default();
+        append(&mut text, message);
+        self.push("user", json!([{ "type": "text", "text": text }]));
         self.gauge.new_turn();
         loop {
             let answer = self.ask().await?;
