@@ -10,7 +10,7 @@ The table puts the carbons first in which the candidates differ most. There lies
 
 ## Test an idea of your own
 
-Do you already have a structure in mind? Write it into the field at the top as SMILES or InChI and choose **Test**. The app then says
+Do you already have a structure in mind? Write it into the field at the top as SMILES or InChI and choose **Test**. With **Draw** you draw it instead; if you tested one before, the drawing starts from it. The app then says
 
 - on which place it stands among the candidates, or
 - which entries exclude it, how many bonds each of these correlations would span in it, and where the signal is.

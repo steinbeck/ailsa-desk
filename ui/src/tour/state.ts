@@ -1,10 +1,12 @@
 /** Starting, leaving and taking up the tour again. How far it came is kept in the settings. */
 import { create } from "zustand";
+import { isLive, useRun } from "../core/ai";
 import { request, run } from "../core/client";
 import { attempt, tell } from "../core/notice";
 import { setPreferences, usePreferences } from "../core/preferences";
 import { useProject } from "../core/project";
 import { goTo } from "../core/stage";
+import type { Entity } from "../generated/Entity";
 import type { Known } from "../generated/Known";
 import { tr } from "../i18n";
 import { texts } from "../i18n/texts";
@@ -16,9 +18,20 @@ export const useTour = create<{ away: boolean }>(() => ({ away: false }));
 const { en, de } = texts["tour.projectTitle"];
 const isTour = (title: string) => title === en || title === de;
 
+/** The step at which the tour is, or null while it is not on the screen. An AI at work has the word; the tour waits for it. */
+export function useTouring(): string | null {
+  const step = usePreferences(s => s.tour.step);
+  const away = useTour(s => s.away);
+  const run = useRun();
+  const here = useProject(s => s.status === "open" && isTourProject(s.entities));
+  return step && here && !away && !(run && isLive(run)) ? step : null;
+}
+
 /** The open project is the one of the tour. */
-export function inTourProject(): boolean {
-  const project = useProject.getState().entities.get("project");
+export const inTourProject = (): boolean => isTourProject(useProject.getState().entities);
+
+function isTourProject(entities: ReadonlyMap<string, Entity>): boolean {
+  const project = entities.get("project");
   return project?.type === "project" && isTour(project.title);
 }
 

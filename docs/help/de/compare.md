@@ -10,7 +10,7 @@ Oben in der Tabelle stehen die Kohlenstoffe, in denen sich die Kandidaten am mei
 
 ## Eine eigene Vermutung prüfen
 
-Hast Du schon eine Struktur im Sinn? Schreib sie oben als SMILES oder InChI in das Feld und wähle **Prüfen**. Die App sagt dann
+Hast Du schon eine Struktur im Sinn? Schreib sie oben als SMILES oder InChI in das Feld und wähle **Prüfen**. Mit **Zeichnen** zeichnest Du sie stattdessen; hast Du vorher eine geprüft, beginnt die Zeichnung mit ihr. Die App sagt dann
 
 - auf welchem Platz sie unter den Kandidaten steht, oder
 - welche Einträge sie ausschließen, über wie viele Bindungen jede dieser Korrelationen in ihr ginge und wo das Signal liegt.

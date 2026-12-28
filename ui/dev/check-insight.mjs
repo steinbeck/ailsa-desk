@@ -75,6 +75,26 @@ check(
 check("it is not shown twice", (await page.locator(".compare-structures figure").count()) === 2);
 await shot("idea-found");
 
+// Drawn instead of written, starting from the one just tested
+const verdict = () => answer.getAttribute("data-verdict");
+const test = async wanted => {
+  await button(word("Test", "Prüfen")).click();
+  await page.waitForFunction(v => document.querySelector(".idea-answer")?.getAttribute("data-verdict") === v, wanted);
+};
+await button(word("Draw", "Zeichnen")).click();
+check("the drawing starts with it", (await page.locator('.editor [data-place^="a"]').count()) === 16);
+// The twelfth atom is the methyl group at 19.70 ppm.
+await page.locator('[data-place="a11"]').focus();
+await page.keyboard.press("Delete");
+await test("other_atoms");
+check("without a methyl group it is another formula", true, await answer.textContent());
+await shot("idea-drawn");
+await page.locator('[data-place="a0"]').focus();
+await page.keyboard.press("ControlOrMeta+z");
+await test("among");
+check("drawn back it is a candidate again", (await verdict()) === "among", await answer.textContent());
+await button(word("Write", "Schreiben")).click();
+
 const at = (list, shift) => list.find(a => a.shift !== null && Math.abs(a.shift - shift) < 0.06).id;
 const atoms = (await project(page, "atom")).list;
 const misleading = (await project(page, "link")).list.find(
@@ -250,7 +270,7 @@ await settled();
 await page.waitForFunction(() => /[1-9]\u202f\d{3}/.test(document.querySelector(".shared h3")?.textContent ?? ""));
 const count = await page.locator(".shared h3").first().textContent();
 check("more than 1000 are summed up, unasked", true, count);
-check("solid and dashed bonds", (await page.locator(".shared .bonds path[data-open]").count()) > 3);
+check("solid and dashed bonds", (await page.locator(".shared .bonds [data-open]").count()) > 3);
 const measure = page.locator(".shared .link-table tbody tr");
 check("measurements that would divide them", (await measure.count()) > 3, await measure.first().textContent());
 await page.waitForTimeout(300);

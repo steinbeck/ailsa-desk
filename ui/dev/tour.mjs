@@ -136,7 +136,7 @@ const steps = [
 ];
 
 const started = Date.now();
-await use(page.getByRole("button", { name: /Try the example|Beispiel ausprobieren/ }));
+await use(page.getByRole("button", { name: /Try the example|Beispiel ausprobieren|From the beginning|Von vorn/ }));
 await page.waitForSelector(".tour");
 await page.waitForSelector(".chip");
 let n = 0;

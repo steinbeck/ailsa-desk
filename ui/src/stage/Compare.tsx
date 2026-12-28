@@ -87,7 +87,7 @@ export function Compare() {
                       : `${t("idea.name")}: ${c.smiles}`
                   }
                   deviations
-                  marked={new Set(compared?.different[i]?.map(([a, b]) => `${a}-${b}`))}
+                  underlaid={new Set(compared?.different[i]?.map(([a, b]) => `${a}-${b}`))}
                   maxScale={1.7}
                 />
                 <figcaption>

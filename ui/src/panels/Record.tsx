@@ -5,6 +5,7 @@ import { SayLine } from "../ai/AiBar";
 import { useAi } from "../core/ai";
 import { request } from "../core/client";
 import { attempt } from "../core/notice";
+import { setPreferences, usePreferences } from "../core/preferences";
 import { useProject } from "../core/project";
 import { hover, pickMany } from "../core/selection";
 import type { Step } from "../generated/Step";
@@ -15,36 +16,70 @@ import { Icon } from "../parts/icons";
 
 type Shown = "steps" | "rounds";
 
-/** Every step, or the searches with what changed between them. */
+/** Every step, or the searches with what changed between them; folded, only what happened last. */
 export function RecordPanel() {
   const t = useT();
   const [shown, setShown] = useState<Shown>("steps");
+  const open = usePreferences(s => s.layout.record_open);
+  const fold = (
+    <Button
+      look="quiet"
+      small
+      aria-expanded={open}
+      aria-label={t(open ? "record.fold" : "record.unfold")}
+      hint={t(open ? "record.fold" : "record.unfold")}
+      onPress={() => void setPreferences({ layout: { record_open: !open } })}
+    >
+      <Icon name={open ? "down" : "up"} />
+    </Button>
+  );
+  if (!open) {
+    return (
+      <Section title={t("record.title")} grow={0} help="record" end={fold}>
+        <Latest />
+        <SayLine />
+      </Section>
+    );
+  }
   return (
     <Section
       title={t("record.title")}
       grow={2}
       help="record"
       end={
-        <RadioGroup
-          className="segments small"
-          aria-label={t("rounds.which")}
-          orientation="horizontal"
-          value={shown}
-          onChange={v => setShown(v as Shown)}
-        >
-          <Radio value="steps" className="segment segment-radio">
-            {t("rounds.steps")}
-          </Radio>
-          <Radio value="rounds" className="segment segment-radio">
-            {t("rounds.title")}
-          </Radio>
-        </RadioGroup>
+        <>
+          <RadioGroup
+            className="segments small"
+            aria-label={t("rounds.which")}
+            orientation="horizontal"
+            value={shown}
+            onChange={v => setShown(v as Shown)}
+          >
+            <Radio value="steps" className="segment segment-radio">
+              {t("rounds.steps")}
+            </Radio>
+            <Radio value="rounds" className="segment segment-radio">
+              {t("rounds.title")}
+            </Radio>
+          </RadioGroup>
+          {fold}
+        </>
       }
     >
       {shown === "steps" ? <Steps /> : <RoundList />}
       <SayLine />
     </Section>
   );
+}
+
+/** What happened last: the live view of an AI must not vanish with the list. */
+function Latest() {
+  const last = useProject(s => s.steps.at(-1));
+  return last ? (
+    <p className="record-last small" aria-live="polite">
+      {said(last.text)}
+    </p>
+  ) : null;
 }
 
 function Steps() {

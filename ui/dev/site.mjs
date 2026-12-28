@@ -1,5 +1,6 @@
-// Looks at the website as built by site/build.py: every page with axe-core (WCAG 2.2 A and AA), in light and dark; no page wider
-// than the screen, down to 320 px; nothing loaded from elsewhere. With a folder it also takes pictures of the main pages.
+// Looks at the website as built by site/build.py: every page with axe-core (WCAG 2.2 A and AA, order of headings, landmarks), light,
+// dark, in the width of a phone and with the forced colours of a contrast theme; no page wider than the screen, down to 320 px;
+// nothing loaded from elsewhere; the first press of Tab offers the way past the navigation. With a folder it also takes pictures.
 //   node dev/site.mjs <folder of the site> [folder for pictures]
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -38,8 +39,14 @@ const fault = text => {
   console.log(`FAILED ${text}`);
 };
 const browser = await chromium.launch();
-for (const colorScheme of ["light", "dark"]) {
-  const context = await browser.newContext({ colorScheme, viewport: { width: 1280, height: 800 }, bypassCSP: true });
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+for (const [name, options] of [
+  ["light", { colorScheme: "light", viewport: { width: 1280, height: 800 } }],
+  ["dark", { colorScheme: "dark", viewport: { width: 1280, height: 800 } }],
+  ["phone", { colorScheme: "light", viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true }],
+  ["contrast theme", { colorScheme: "dark", forcedColors: "active", viewport: { width: 768, height: 800 } }],
+]) {
+  const context = await browser.newContext({ ...options, bypassCSP: true });
   const page = await context.newPage();
   page.on(
     "request",
@@ -49,20 +56,20 @@ for (const colorScheme of ["light", "dark"]) {
   page.on("console", m => m.type() === "error" && fault(`${page.url()}: ${m.text()}`));
   for (const address of pages) {
     await page.goto(home + address);
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze();
+    const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     for (const v of violations)
-      fault(`/${address} ${colorScheme}: ${v.help} (${v.nodes[0]?.target}, ${v.nodes.length} times)`);
-    if (colorScheme === "dark") continue;
-    for (const width of [768, 320]) {
-      await page.setViewportSize({ width, height: 800 });
-      const wide = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      if (wide > 0) fault(`/${address} at ${width} px: ${wide} px too wide`);
-    }
-    await page.setViewportSize({ width: 1280, height: 800 });
+      fault(`/${address} ${name}: ${v.help} (${v.nodes[0]?.target}, ${v.nodes.length} times)`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (wide > 0) fault(`/${address} ${name}: ${wide} px too wide`);
+    if (name !== "light") continue;
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    const past = await page.evaluate(() => {
+      const [main, at] = [document.querySelector("#content"), document.activeElement];
+      return location.hash === "#content" && (main.contains(at) || !main.querySelector("a, [tabindex]"));
+    });
+    if (!past) fault(`/${address}: the first link does not lead past the navigation`);
   }
   await context.close();
 }
@@ -87,5 +94,5 @@ if (pictures) {
 }
 await browser.close();
 server.close();
-console.log(failed ? `${failed} faults` : `${pages.length} pages, light and dark, 320 to 1280 px: all fine`);
+console.log(failed ? `${failed} faults` : `${pages.length} pages, light, dark, phone and contrast theme: all fine`);
 process.exit(failed ? 1 : 0);

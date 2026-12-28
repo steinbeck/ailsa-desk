@@ -5,8 +5,9 @@ use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef, MetadataProvider};
 use std::sync::LazyLock;
 
-/// Family of the text in pictures. Programs without it take the next one.
-pub const FAMILY: &str = "Source Sans 3, Helvetica, Arial, sans-serif";
+/// Family of the text in pictures. Programs without it take the next one. In quotation marks, because a name with a word
+/// that starts with a figure is no valid family without them, and a browser would then drop the whole list.
+pub const FAMILY: &str = "'Source Sans 3', Helvetica, Arial, sans-serif";
 
 /// File name and content of all fonts: the sans serif of pictures and tables, the serif of running text.
 pub const FILES: [(&str, &[u8]); 6] = [

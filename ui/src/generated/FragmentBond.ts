@@ -2,6 +2,6 @@
 
 export type FragmentBond = { a: number, b: number, 
 /**
- * 1, 2, 3; 0: any.
+ * 1, 2, 3; 4: part of an aromatic ring; 0: any.
  */
 order: number, };

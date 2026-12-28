@@ -19,8 +19,8 @@ async function look(page, name) {
   const { violations } = await new AxeBuilder({ page }).withTags(RULES).analyze();
   for (const v of violations)
     for (const node of v.nodes) {
-      // The list below the search field is scrolled with the arrow keys while the focus stays in the field.
-      if (v.id === "scrollable-region-focusable" && node.html.includes("found")) continue;
+      // Lists below a search field are scrolled with the arrow keys while the focus stays in the field.
+      if (v.id === "scrollable-region-focusable" && /found|block-menu/.test(node.html)) continue;
       const what = `${v.id}: ${node.target.join(" ")}\n    ${v.help}\n    ${(node.any[0] ?? node.all[0] ?? node.none[0])?.message ?? ""}`;
       problems.set(what, [...(problems.get(what) ?? []), name]);
     }
@@ -112,7 +112,7 @@ async function through(name, options) {
   }
   await page.keyboard.press("Escape");
   await closed();
-  for (const words of ["rules and bonds", "surge", "lsd input"]) {
+  for (const words of ["rules and bonds", "fragments", "surge", "lsd input"]) {
     await action(words);
     await page.waitForTimeout(600);
     await look(page, `${name} conditions, ${words}`);

@@ -13,7 +13,7 @@
   pointer-events: none;
 }
 /* Not in every structure: dashed, like everything that is not certain. */
-.bonds path[data-open] {
+.bonds [data-open] path {
   stroke: var(--ink-soft);
   stroke-dasharray: 3 2.8;
   stroke-linecap: butt;

@@ -12,11 +12,12 @@ import { useRunByHand } from "../core/shown";
 import { goTo, openDialog } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
+import type { Conclusion } from "../generated/Conclusion";
 import { ppm, said, useT } from "../i18n";
 import { JudgeMark } from "../insight/JudgeLine";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
-import { ConclusionNow } from "./Conclude";
+import { ConclusionNow, useConclusion } from "./Conclude";
 
 export function RemainsPanel() {
   const t = useT();
@@ -35,10 +36,12 @@ export function RemainsPanel() {
       }
     >
       <div className="remains" aria-live="polite">
-        <p className={`remains-number ${tone === "plain" ? "" : tone}`}>{t(key, values)}</p>
-        {state?.is === "done" && state.outcome === "solutions" && state.assignments > state.structures ? (
-          <p className="small soft">{t("remains.assignments", { n: state.assignments })}</p>
-        ) : null}
+        <div className="remains-line">
+          <p className={`remains-number ${tone === "plain" ? "" : tone}`}>{t(key, values)}</p>
+          {state?.is === "done" && state.outcome === "solutions" && state.assignments > state.structures ? (
+            <p className="small soft">{t("remains.assignments", { n: state.assignments })}</p>
+          ) : null}
+        </div>
         {more ? <p className="small">{t(more)}</p> : null}
         {state?.is === "by_hand" ? <ByHand /> : null}
         {state?.is === "off" ? (
@@ -49,7 +52,6 @@ export function RemainsPanel() {
           </p>
         ) : null}
         {state?.is === "done" && state.message ? <p className="small soft selectable">{state.message}</p> : null}
-        <OpenConditions />
       </div>
       <ConclusionNow />
       <Objections />
@@ -64,11 +66,9 @@ function OpenConditions() {
   // Bredt’s rule is always there unless somebody switches it off.
   const n = useConditions(s => s.names.filter(c => c.id !== "bredt").length);
   return (
-    <p className="remains-conditions">
-      <Button look="quiet" small onPress={() => openDialog("conditions")}>
-        {n === 0 ? t("conditions.none") : t("conditions.open", { n })}
-      </Button>
-    </p>
+    <Button look="quiet" small onPress={() => openDialog("conditions")}>
+      {n === 0 ? t("conditions.none") : t("conditions.open", { n })}
+    </Button>
   );
 }
 
@@ -109,7 +109,6 @@ function Objections() {
   // What the headline already says is not said twice.
   const grave = list.filter(c => c.weight === "objection" && c.kind !== "incomplete" && c.kind !== "nothing_fits");
   const rest = list.filter(c => c.weight !== "note").length - grave.slice(0, 2).length;
-  if (grave.length === 0 && rest <= 0) return null;
   return (
     <div className="objections">
       {grave.slice(0, 2).map(c => (
@@ -117,11 +116,14 @@ function Objections() {
           {said(c.text)}
         </p>
       ))}
-      {rest > 0 ? (
-        <Button look="quiet" small onPress={() => goTo("doubts")}>
-          {t(grave.length > 0 ? "doubts.more" : "doubts.some", { n: rest })}
-        </Button>
-      ) : null}
+      <p className="remains-ways">
+        {rest > 0 ? (
+          <Button look="quiet" small onPress={() => goTo("doubts")}>
+            {t(grave.length > 0 ? "doubts.more" : "doubts.some", { n: rest })}
+          </Button>
+        ) : null}
+        <OpenConditions />
+      </p>
     </div>
   );
 }
@@ -130,6 +132,7 @@ function Candidates() {
   const t = useT();
   const { list, loading, failure, chosen, problem } = useCandidates();
   const present = useProject(s => s.live?.problem);
+  const conclusion = useConclusion();
   if (failure) return <p className="empty small attention">{failure}</p>;
   if (!list || list.items.length === 0) return null;
   const more = list.total - list.items.length;
@@ -146,6 +149,7 @@ function Candidates() {
             place={i + 1}
             usual={list.usual_outside ?? 0}
             chosen={chosen.includes(candidate.key)}
+            concluded={candidate.key === conclusion?.key ? conclusion : null}
           />
         ))}
       </ol>
@@ -158,11 +162,14 @@ function CandidateItem({
   candidate,
   place,
   chosen,
+  concluded,
   usual,
 }: {
   candidate: Candidate;
   place: number;
   chosen: boolean;
+  /** The conclusion, if it names this one. */
+  concluded: Conclusion | null;
   /** So many carbons outside their range are nothing special in a right structure. */
   usual: number;
 }) {
@@ -173,12 +180,17 @@ function CandidateItem({
   });
   return (
     <li className="candidate" data-chosen={chosen || undefined}>
-      <Structure candidate={candidate} label={t("candidates.name", { n: place, smiles: candidate.smiles })} />
+      {/* The figures come first: they tell whether even the best one is good enough, and must never be cut off. */}
+      <div className="candidate-head">
+        <span className="candidate-place">{place}</span>
+        {candidate.mean !== null ? <strong>{t("candidates.average", { mean: ppm(candidate.mean, 1) })}</strong> : null}
+        <ToggleButton className="button quiet small" isSelected={chosen} onChange={() => choose(candidate.key)}>
+          {t("candidates.compare")}
+        </ToggleButton>
+      </div>
       <div className="candidate-text small">
-        {candidate.mean !== null ? (
-          <p>
-            <strong>{t("candidates.mean", { mean: ppm(candidate.mean, 1) })}</strong>
-          </p>
+        {concluded ? (
+          <p className="candidate-concluded">{t(concluded.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</p>
         ) : null}
         {candidate.largest !== null && at !== null ? (
           <p>{t("candidates.largest", { largest: ppm(candidate.largest, 1), at: ppm(at) })}</p>
@@ -190,10 +202,8 @@ function CandidateItem({
         ) : null}
         <JudgeMark candidate={candidate.key} />
         {candidate.tied ? <p className="attention">{t("candidates.tied")}</p> : null}
-        <ToggleButton className="button quiet small" isSelected={chosen} onChange={() => choose(candidate.key)}>
-          {t("candidates.compare")}
-        </ToggleButton>
       </div>
+      <Structure candidate={candidate} label={t("candidates.name", { n: place, smiles: candidate.smiles })} />
     </li>
   );
 }
