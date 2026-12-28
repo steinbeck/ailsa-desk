@@ -429,7 +429,7 @@ impl<'a> Reader<'a> {
         )?;
         let factor = block.number("YFACTOR").filter(|f| *f != 0.0).unwrap_or(1.0);
         values.iter_mut().for_each(|v| *v *= factor);
-        let axis = self.axis(grid, block.first("XUNITS"), values.len(), false)?;
+        let axis = self.axis(grid, block.first("XUNITS"), stated.unwrap_or(values.len()), false)?;
         Ok(Dataset::new(vec![axis], Values::real(values), self.spectrum.experiment()))
     }
 
@@ -519,7 +519,7 @@ impl<'a> Reader<'a> {
         Ok(grid)
     }
 
-    /// Turns the abscissa into an axis of the direct dimension.
+    /// Turns the abscissa into an axis of the direct dimension. `total` is the stated number of points.
     fn axis(&mut self, grid: Grid, unit: Option<String>, total: usize, complex: bool) -> Result<Axis> {
         let quantity = unit.as_deref().and_then(axis::quantity);
         let nmr = self.spectrum.technique == Technique::Nmr;
@@ -552,7 +552,11 @@ impl<'a> Reader<'a> {
                 }
                 axis
             }
-            Quantity::Hertz if nmr => axis::shift_axis(grid, (grid.first, grid.last()), &reference, &mut self.remarks),
+            Quantity::Hertz if nmr => {
+                // The zero is where the complete spectrum has it, also in a file that ends early.
+                let edges = (grid.first, Grid { size: total, ..grid }.last());
+                axis::shift_axis(grid, edges, &reference, &mut self.remarks)
+            }
             Quantity::Hertz => Axis::new(grid.size, Domain::Frequency, Unit::Hertz, grid.first, grid.step),
             Quantity::Ppm => {
                 let mut axis = Axis::new(grid.size, Domain::Frequency, Unit::Ppm, grid.first, grid.step);

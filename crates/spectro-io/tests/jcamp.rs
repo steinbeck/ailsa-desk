@@ -98,6 +98,22 @@ fn a_spectrum_without_reference_says_so() {
 }
 
 #[test]
+fn the_observe_frequency_of_jeol_is_that_of_zero_ppm() {
+    let carbon = |origin: &str| {
+        let text = format!(
+            "##TITLE= x\n##JCAMP-DX= 6.0\n##DATA TYPE= NMR SPECTRUM\n##ORIGIN= {origin}\n##.OBSERVE FREQUENCY= 100\n##.OBSERVE NUCLEUS= ^13C\n##XUNITS= HZ\n##FIRSTX= 20100\n##LASTX= 100\n##NPOINTS= 201\n##XYDATA= (X++(Y..Y))\n20100@T01\n##END=\n"
+        );
+        let whole = read(&text).axes[0].first;
+        // A file that ends early keeps its axis.
+        assert!((read(&text.replace("@T01", "@S50")).axes[0].first - whole).abs() < 1e-9);
+        whole
+    };
+    assert!((carbon("JEOL") - 201.0).abs() < 1e-9);
+    // Elsewhere it is the transmitter, here at 100.5 ppm.
+    assert!((carbon("Bruker BioSpin GmbH") - 201.0 * 1.000_100_5).abs() < 1e-4);
+}
+
+#[test]
 fn matrix_of_phase_sensitive_raw_data() {
     let mut text = "##TITLE= x\n##JCAMP-DX= 6.0\n##DATA TYPE= nD NMR FID\n##NUM DIM= 2\n##.OBSERVE FREQUENCY= 400.002\n##.OBSERVE NUCLEUS= ^1H\n##.PULSE SEQUENCE= hsqcetgp\n##.ACQUISITION SCHEME= Echo-Antiecho\n##$SF= 400\n##$SF= 100\n##$SFO1= 400.002\n##$SFO1= 100.01\n##NTUPLES= nD NMR FID\n##SYMBOL= T1, T2, R, I\n##.NUCLEUS= 13C, 1H\n##VAR_DIM= 4, 3, 3, 3\n##UNITS= SECONDS, SECONDS, ARBITRARY UNITS, ARBITRARY UNITS\n##FACTOR= 0.001, 0.0001, 2, 3\n##FIRST= 0, 0, 1, 1\n##LAST= 0.003, 0.0002, 1, 1\n".to_owned();
     for row in 0..4 {
