@@ -123,13 +123,9 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
 | `spectrum.scans` | `spectrum` | table of contents of a mass spectrometry run: number, time, level and base peak of each spectrum |
-| `hints` | | marked peaks of mass, infrared and UV spectra with what they may mean |
-| `formula.ions` | | the ion types offered for an exact mass |
-| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`, optional, and further limits | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
 | `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
 | `spectrum.scans` | `spectrum` | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
-| `spectrum.scans` | `spectrum` | the single spectra of a run of a mass spectrometer |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
 | `formula.ions` | – | names of the usual ions, `[M+H]+` first |
 | `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`: list of `Element`, `most`, both optional | `Formulas`: molecular formulas for a measured mass |
@@ -142,8 +138,8 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | Method | Parameters | Answer |
 |---|---|---|
 | `formula.ions` | | the usual ions, `[M+H]+` and others |
-| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | molecular formulas for a measured mass, with their deviation |
-| `hints` | | what marked peaks in mass, infrared and UV spectra say; the search does not use it |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
+| `hints` | | marked peaks of mass, infrared and UV spectra with what they may mean; the search does not use them |
 
 ### AI
 
