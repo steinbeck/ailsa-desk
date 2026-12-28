@@ -57,6 +57,11 @@ export interface Shell {
   pickData(folders: boolean): Promise<string[]>;
   pickProject(): Promise<string | null>;
   saveAs(suggested: string, extensions: string[]): Promise<string | null>;
+  /**
+   * Prints a complete HTML document as PDF, without script and without network, and saves it where the user says. Null if
+   * cancelled. Missing where there is no window to print from.
+   */
+  savePdf?(html: string, suggested: string): Promise<string | null>;
   /** Path of something dropped on the window. */
   pathOf(file: File): string;
   /** Files and folders handed over from outside: double click, "Open with", dropped on the icon of the app. */

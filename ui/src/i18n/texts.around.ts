@@ -43,10 +43,6 @@ export const around = define({
   "search.notNow": { en: "not possible now", de: "jetzt nicht möglich" },
   "search.isOn": { en: "on", de: "an" },
 
-  "report.notYet": {
-    en: "This version cannot write reports yet.",
-    de: "Diese Fassung kann noch keine Berichte schreiben.",
-  },
   "remains.off": { en: "Not searched", de: "Nicht gesucht" },
   "remains.offText": {
     en: "The search after every change is switched off.",

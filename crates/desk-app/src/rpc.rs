@@ -340,12 +340,23 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             Ok(Reply::Data(head, bytes))
         }
         "report" => give(output::report::report(app)?.0),
+        "report.html" => {
+            #[derive(Deserialize)]
+            struct P {
+                language: desk_core::text::Language,
+                #[serde(default)]
+                paper: output::html::Paper,
+            }
+            let p: P = take(params)?;
+            give(json!({ "html": output::html::document(app, p.language, p.paper)? }))
+        }
         "engine.record" => {
             #[derive(Deserialize)]
             struct P {
-                run: Id,
+                #[serde(default)]
+                run: Option<Id>,
             }
-            give(output::engine::record(app, &take::<P>(params)?.run)?)
+            give(output::engine::record(app, take::<P>(params)?.run.as_ref())?)
         }
         "journal_text" => {
             #[derive(Deserialize)]

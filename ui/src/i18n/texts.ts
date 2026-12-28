@@ -8,6 +8,7 @@ import { doubtTexts } from "./texts.doubts";
 import { insightTexts } from "./texts.insight";
 import { lookup } from "./texts.lookup";
 import { outsideTexts } from "./texts.outside";
+import { reportTexts } from "./texts.report";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
 import { update } from "./texts.update";
@@ -272,6 +273,7 @@ export const texts = {
   ...aiTexts,
   ...spectraTexts,
   ...around,
+  ...reportTexts,
   ...lookup,
   ...tour,
   ...update,
