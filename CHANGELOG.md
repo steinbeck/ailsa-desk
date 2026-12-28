@@ -13,7 +13,7 @@ readable.
 - The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
 - The model is named in the bar as long as a run is on show; its instructions can be read in the app, with their version, which is
   also in the record.
-- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out.
+- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out. `B` chooses a region with the arrow keys, for every tool.
 - A second AI can be asked to refute the conclusion, beside the conclusion and under *Doubts*, with a model of your choice. Its
   objections stand beside the conclusion and in the report.
 - The AI bar shows how much of your subscription is used, as Claude Code reports it.
@@ -30,6 +30,9 @@ readable.
 
 ### Fixed
 
+- A long message, for example about a project of an older version, lay on top of the AI bar and the name of the project. Messages now have a
+  line of their own below, and in a narrow window the AI bar has one too.
+- The slider for contours and height moves visibly with the arrow keys.
 - Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.

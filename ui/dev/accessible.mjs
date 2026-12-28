@@ -94,6 +94,13 @@ async function through(name, options) {
     await page.locator(".chip", { hasText: new RegExp(`^${chip}$`) }).click();
     await look(page, `${name} ${chip}`);
   }
+  // A region being chosen with the keys, and a message below the bar.
+  await page.locator(".plot-area").first().focus();
+  for (const press of ["b", "Shift+ArrowRight", "Enter", "Shift+ArrowRight"]) await page.keyboard.press(press);
+  await page.evaluate(async () => (await import("/src/core/notice.ts")).complain("This cannot be done now."));
+  await look(page, `${name} region and message`);
+  await page.keyboard.press("Escape");
+  await page.locator(".notice-line button").click();
   // The panel beside a spectrum, opened by the names of other programs.
   for (const command of ["peak list", "integral list", ".ph"]) {
     if (command === "integral list") await page.locator(".chip", { hasText: /^1H$/ }).click();

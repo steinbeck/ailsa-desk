@@ -20,6 +20,7 @@ Analysis V3).
 | Double-click | one zoom step back | one zoom step back |
 | `F` | show everything | show everything |
 | `Z`, Shift + `Z` | zoom in, out, around the middle | the same |
+| `B` | a stretch with the keys: arrows (Shift: far, Alt: one pixel), Enter, arrows, Enter. The tool decides what becomes of it, as with a drag; twice Enter at one place is a click | a box, the same way |
 | `+` / `-` | intensity up / down | contour level lower / higher |
 | `×2`, `÷2` buttons | intensity | contour level |
 

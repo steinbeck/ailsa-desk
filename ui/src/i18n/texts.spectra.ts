@@ -5,6 +5,23 @@ export const spectraTexts = define({
   "action.tool": { en: "Tool: {what}", de: "Werkzeug: {what}" },
   "action.panel": { en: "Details: {what}", de: "Einzelheiten: {what}" },
   "action.arrange": { en: "Spectra: {what}", de: "Spektren: {what}" },
+  "action.region": { en: "Choose a region with the keys", de: "Bereich mit den Tasten wählen" },
+  "region.first": {
+    en: "Arrow keys move, with Shift far, with Alt a little. Enter sets the first corner, Esc stops.",
+    de: "Pfeile bewegen, mit Umschalt weit, mit Alt ein wenig. Enter setzt die erste Ecke, Esc bricht ab.",
+  },
+  "region.second": {
+    en: "Arrow keys go to the other corner. Enter takes the region, Esc stops.",
+    de: "Pfeile führen zur anderen Ecke. Enter nimmt den Bereich, Esc bricht ab.",
+  },
+  "region.firstEnd": {
+    en: "Arrow keys move, with Shift far, with Alt a little. Enter sets one end, Esc stops.",
+    de: "Pfeile bewegen, mit Umschalt weit, mit Alt ein wenig. Enter setzt ein Ende, Esc bricht ab.",
+  },
+  "region.secondEnd": {
+    en: "Arrow keys go to the other end. Enter takes the region, Esc stops.",
+    de: "Pfeile führen zum anderen Ende. Enter nimmt den Bereich, Esc bricht ab.",
+  },
   "action.lookAtAll": { en: "Show the whole spectrum", de: "Ganzes Spektrum zeigen" },
   "action.zoomIn": { en: "Come nearer", de: "Näher heran" },
   "action.zoomOut": { en: "Step back", de: "Weiter weg" },
