@@ -273,7 +273,7 @@ fn by_hand(formula: &str, carbons: &[(f64, u8)], others: &[&str]) -> Option<(Ses
         return None;
     }
     run(&s, serde_json::from_value(json!({ "cmd": "sample.set", "args": { "formula": formula } })).unwrap(), "");
-    let mut add = |element: &str, shift: Option<f64>, hydrogens: Vec<u8>, hybrid: Vec<Hybrid>| {
+    let add = |element: &str, shift: Option<f64>, hydrogens: Vec<u8>, hybrid: Vec<Hybrid>| {
         let element = element.to_owned();
         let atom = Command::AtomsAdd { element, shift, hydrogens, hybrid, peak: None, proton_shifts: vec![] };
         run(&s, atom, "").remove(0)
