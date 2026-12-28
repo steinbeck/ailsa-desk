@@ -21,6 +21,7 @@ use desk_net::Stop;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use ts_rs::TS;
@@ -98,6 +99,14 @@ pub enum Work {
     Preparing,
 }
 
+/// The thread that gets the database.
+struct Worker {
+    stop: Stop,
+    /// Set before the end is told: whoever hears of it may begin anew at once, although the thread is still leaving.
+    over: Arc<AtomicBool>,
+    thread: JoinHandle<()>,
+}
+
 /// The database of this computer; it belongs to the app, not to a project.
 pub struct Library {
     folder: Mutex<PathBuf>,
@@ -105,7 +114,7 @@ pub struct Library {
     /// The stage while something is going on.
     working: Mutex<Option<Stage>>,
     trouble: Mutex<Option<Text>>,
-    worker: Mutex<Option<(Stop, JoinHandle<()>)>>,
+    worker: Mutex<Option<Worker>>,
     /// Held for reading by a search and for writing by whoever replaces or removes the files.
     using: RwLock<()>,
     /// The search going on; the next one ends it.
@@ -151,9 +160,9 @@ impl Library {
     pub fn pause(&self) {
         // Held while waiting, so that nothing new begins before the old one has let go of the files.
         let mut worker = lock(&self.worker);
-        if let Some((stop, thread)) = worker.take() {
-            stop.stop();
-            let _ = thread.join();
+        if let Some(old) = worker.take() {
+            old.stop.stop();
+            let _ = old.thread.join();
         }
     }
 }
