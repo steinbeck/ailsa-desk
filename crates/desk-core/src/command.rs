@@ -4,7 +4,7 @@
 //! command line and tests use exactly these commands; there is no other way to change a project.
 
 use crate::model::{
-    AtomSet, ConclusionKind, Count, ExactMass, FragmentAtom, FragmentBond, FragmentUse, Hybrid, Id, LinkKind,
+    AtomSet, ConclusionKind, Count, DataKind, ExactMass, FragmentAtom, FragmentBond, FragmentUse, Hybrid, Id, LinkKind,
     LinkStatus, Multiplet, PeakRole, Recipe, ReviewVerdict, SpectrumKind, Statement, Verdict,
 };
 use schemars::JsonSchema;
@@ -102,8 +102,14 @@ commands! {
     } [decision],
     /// Determines pattern and coupling constants of a stretch from its peaks.
     "ranges.analyse" RangesAnalyse { range: Id } [step],
+    /// Sets the scale of the integrals of a spectrum: `range` stands for so many protons, all others follow by their area.
+    "ranges.calibrate" RangesCalibrate { range: Id, protons: f64 } [decision],
     /// Removes stretches.
     "ranges.remove" RangesRemove { ranges: Vec<Id> } [decision],
+
+    /// Says which atoms a signal of a 1D spectrum belongs to. `signal` is a peak or a stretch. A 13C peak gives the atom its
+    /// shift, a 1H signal the shift of one of its protons. Without atoms the signal is released.
+    "signals.assign" SignalsAssign { signal: Id, atoms: Vec<Id> } [decision],
 
     /// Proposes an atom list from the formula, the 13C peaks, DEPT/APT and HSQC. Each proposal is marked as computed
     /// and keeps the alternatives the spectra do not exclude. Atoms already set by a person or an AI stay.
@@ -198,9 +204,10 @@ commands! {
     /// Changes a note; an empty text removes it.
     "notes.set" NotesSet { note: Id, text: String } [step],
 
-    /// Records the agreement to send data of this project to a recipient.
-    "consent.give" ConsentGive { recipient: String, scope: String } [human_fact],
-    /// Withdraws an agreement.
+    /// Records the agreement to send data of this project to a recipient at an address. Replaces an earlier one for the
+    /// same recipient and address.
+    "consent.give" ConsentGive { recipient: String, address: String, kinds: Vec<DataKind> } [human_fact],
+    /// Withdraws an agreement. A run that rests on it ends.
     "consent.withdraw" ConsentWithdraw { consent: Id } [human_fact],
     /// Outcome of a job, written by the app itself.
     "app.record" AppRecord { what: String } [human_fact],
@@ -209,5 +216,11 @@ commands! {
 impl Command {
     pub fn is_undoable(&self) -> bool {
         self.spec().undoable
+    }
+
+    /// Says something about the compound or its data. Agreements to send data and notes of the app do not, whoever caused
+    /// them.
+    pub fn is_about_the_case(&self) -> bool {
+        !matches!(self, Self::ConsentGive { .. } | Self::ConsentWithdraw { .. } | Self::AppRecord { .. })
     }
 }

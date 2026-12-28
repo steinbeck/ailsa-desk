@@ -1,6 +1,6 @@
 //! The methods the interface can call. See `docs/dev/protocol.md`.
 
-use crate::app::{App, no_project};
+use crate::app::{App, Event, no_project};
 use crate::candidates::{self, CandidateList};
 use crate::checks;
 use crate::conclude;
@@ -210,6 +210,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         }
         "project.close" => {
             app.finish();
+            app.tell(Event::ProjectChanged);
             give(Value::Null)
         }
         "snapshot" => {
@@ -351,10 +352,16 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         }
         _ if crate::conditions_rpc::knows(method) => crate::conditions_rpc::handle(app, method, params),
         _ if crate::spectra_rpc::knows(method) => crate::spectra_rpc::handle(app, method, params),
-        _ => Err(Refusal {
-            code: "unknown_method".into(),
-            text: text!("There is no method “{}”.", "Es gibt keine Methode „{}“."; method),
-        }),
+        _ if crate::ai::methods::knows(method) => crate::ai::methods::handle(app, method, params),
+        _ if method.starts_with("lookup.") => crate::lookup::handle(app, method, params),
+        _ => Err(unknown(method)),
+    }
+}
+
+pub(crate) fn unknown(method: &str) -> Refusal {
+    Refusal {
+        code: "unknown_method".into(),
+        text: text!("There is no method “{}”.", "Es gibt keine Methode „{}“."; method),
     }
 }
 

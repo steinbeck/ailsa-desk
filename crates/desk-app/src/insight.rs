@@ -193,6 +193,15 @@ pub(crate) fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Cu
         Statement::Bredt => {
             Culprit { id: None, text: text!("no double bonds at bridgeheads", "keine Doppelbindungen am Brückenkopf") }
         }
+        Statement::Equivalent { class } => {
+            let atoms = &posed.problem.atoms;
+            let members: Vec<usize> = (0..atoms.len()).filter(|i| atoms[*i].class == Some(*class)).collect();
+            let names = members.iter().map(|i| label(*i)).collect::<Vec<_>>().join(", ");
+            Culprit {
+                id: members.first().and_then(|i| posed.atoms.get(*i).cloned()),
+                text: text!("{} are equivalent", "{} sind gleichwertig"; names),
+            }
+        }
         Statement::Extra => {
             Culprit { id: None, text: text!("LSD lines added by hand", "von Hand ergänzte LSD-Zeilen") }
         }

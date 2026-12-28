@@ -9,6 +9,7 @@ use std::io::BufReader;
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
@@ -178,12 +179,18 @@ fn killed_at_any_moment_nothing_confirmed_is_lost() {
             confirmed = texts.into_iter().map(str::to_owned).collect();
         }
         let mut child = core.child;
-        // Between 1 and 40 ms, different in each round.
-        let wait = Duration::from_micros(1000 + round * 7919 % 39_000);
+        // After one to six more confirmed steps and a moment that differs in each round, in the middle of the next one. Counted
+        // in steps, not in time, because computers differ.
+        let done = Arc::new(AtomicU64::new(0));
+        let (seen, wanted) = (Arc::clone(&done), 1 + round % 6);
+        let moment = Duration::from_micros(round * 7919 % 9_000);
         let killer = std::thread::spawn(move || {
-            let end = Instant::now() + wait;
+            while seen.load(Ordering::Acquire) < wanted {
+                std::thread::sleep(Duration::from_micros(100));
+            }
+            let end = Instant::now() + moment;
             while Instant::now() < end {
-                std::thread::sleep(Duration::from_micros(200));
+                std::hint::spin_loop();
             }
             child.kill().unwrap();
             child.wait().unwrap();
@@ -206,9 +213,12 @@ fn killed_at_any_moment_nothing_confirmed_is_lost() {
             let Some(answer) = answer else { break };
             if !answer["result"]["step"].is_null() {
                 confirmed.push(answer["result"]["text"]["en"].as_str().unwrap().to_owned());
+                done.fetch_add(1, Ordering::Release);
             }
         }
+        // Should the core have ended by itself, nobody has to wait for more steps.
+        done.store(u64::MAX, Ordering::Release);
         killer.join().unwrap();
     }
-    assert!(confirmed.len() > 100, "only {} steps in all", confirmed.len());
+    assert!(confirmed.len() > 150, "only {} steps in all", confirmed.len());
 }

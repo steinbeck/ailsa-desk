@@ -15,5 +15,8 @@ tempfile.workspace = true
 desk-ai = { path = "../desk-ai" }
 desk-core = { path = "../desk-core" }
 
+[dev-dependencies]
+desk-app = { path = "../desk-app" }
+
 [lints]
 workspace = true

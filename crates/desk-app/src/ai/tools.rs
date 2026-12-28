@@ -617,4 +617,9 @@ impl Tools for CaseTools {
             ToolOutput::error(format!("Not done ({}): {}", refusal.code, refusal.text.en))
         })
     }
+
+    /// The wish to look the compound up is recorded and answered; every other unknown name is a mistake like any other.
+    fn unknown(&self, name: &str) -> Option<ToolOutput> {
+        crate::lookup::asked_by_ai(&self.app, &self.actor, name).map(|refusal| ToolOutput::error(refusal.text.en))
+    }
 }

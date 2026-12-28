@@ -43,6 +43,7 @@ export function useFollowCandidates(): void {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `entities` stands for shifts and solvent
   useEffect(() => {
     if (!done || !problem) {
+      // A search that ends without a structure leaves none on the screen; while it runs the old ones stay for a moment.
       if (!searching) useCandidates.setState({ list: null, problem: null, loading: false });
       return;
     }
@@ -68,5 +69,5 @@ export function useFollowCandidates(): void {
     return () => {
       current = false;
     };
-  }, [done, problem, run, entities]);
+  }, [done, searching, problem, run, entities]);
 }

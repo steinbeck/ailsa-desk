@@ -109,6 +109,7 @@ export const conditionTexts = define({
   "search.part.rules": { en: "{n} rules", de: "{n} Regeln", one: { en: "1 rule", de: "1 Regel" } },
   "search.part.fragments": { en: "{n} fragments", de: "{n} Fragmente", one: { en: "1 fragment", de: "1 Fragment" } },
   "search.part.forbidden_rings": { en: "forbidden rings", de: "verbotene Ringe" },
+  "search.part.symmetry": { en: "equivalent atoms", de: "gleichwertige Atome" },
   "search.part.bredt": { en: "Bredt’s rule", de: "die Bredtsche Regel" },
   "search.part.hydrogens": { en: "hydrogens of each atom", de: "Wasserstoffe jedes Atoms" },
   "search.part.hybridisation": { en: "hybridisation", de: "Hybridisierung" },

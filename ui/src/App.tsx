@@ -18,7 +18,11 @@ import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
 import { goTo, useStage, type View } from "./core/stage";
 import { shell } from "./core/transport";
-import { said, useLanguage, useT } from "./i18n";
+import { articleFor } from "./help/articles";
+import { Help } from "./help/Help";
+import { openHelp } from "./help/state";
+import { language, said, tr, useLanguage, useT } from "./i18n";
+import { LookupWindow } from "./lookup/Lookup";
 import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
@@ -32,10 +36,11 @@ import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Spectra } from "./stage/Spectra";
+import { Tour } from "./tour/Tour";
 
 export function App() {
   const t = useT();
-  const language = useLanguage(s => s.language);
+  const chosen = useLanguage(s => s.language);
   const status = useProject(s => s.status);
   useMenuAndKeys();
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
@@ -57,8 +62,10 @@ export function App() {
     );
   }
   return (
-    <I18nProvider locale={language === "de" ? "de-DE" : "en-GB"}>
+    <I18nProvider locale={chosen === "de" ? "de-DE" : "en-GB"}>
       {status === "none" ? <Start /> : <Workplace />}
+      <Help />
+      <LookupWindow />
       <ActionSearch />
       <SettingsWindow />
       <AboutWindow />
@@ -90,7 +97,10 @@ function Workplace() {
       onDragOver={e => e.preventDefault()}
       onDrop={onDrop}
     >
-      <TopBar />
+      <div className="head" data-help="question">
+        <TopBar />
+        <Tour />
+      </div>
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
         <Safe>
           <AtomsPanel />
@@ -125,6 +135,9 @@ function Workplace() {
             <Safe>
               <Compare />
             </Safe>
+          </TabPanel>
+          <TabPanel id="report" className="view">
+            <p className="empty soft">{t("report.notYet")}</p>
           </TabPanel>
         </Tabs>
       </main>
@@ -202,6 +215,15 @@ function TopBar() {
       <span className="bar-end">
         <SideButton side="left" />
         <SideButton side="right" />
+        <Button
+          look="quiet"
+          small
+          aria-label={t("help.title")}
+          hint={helpHint()}
+          onPress={() => openHelp(helpForView())}
+        >
+          <Icon name="help" />
+        </Button>
       </span>
       {notice ? (
         <p className="notice-line" data-news={news || undefined} role={news ? "status" : "alert"}>
@@ -213,6 +235,14 @@ function TopBar() {
       ) : null}
     </div>
   );
+}
+
+/** The button is not at any place itself, so it explains what is in the middle. */
+const helpForView = () => articleFor(language(), useStage.getState().view)?.name;
+
+function helpHint(): string {
+  const key = keyHint("help");
+  return key ? `${tr("help.here")} (${key})` : tr("help.here");
 }
 
 function SideButton({ side }: { side: Side }) {

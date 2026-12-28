@@ -5,7 +5,7 @@
  */
 export type UnusedPart = { 
 /**
- * `links`, `bonds`, `rules`, `fragments`, `forbidden_rings`, `bredt`, `hydrogens`, `hybridisation`, `extra`.
+ * `links`, `bonds`, `rules`, `fragments`, `forbidden_rings`, `symmetry`, `bredt`, `hydrogens`, `hybridisation`, `extra`.
  */
 part: string, 
 /**

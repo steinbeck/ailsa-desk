@@ -13,7 +13,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use std::sync::Arc;
 
-pub use http::Patience;
+pub use http::{Patience, address_of, is_loopback};
 
 /// A connection the user has set up. It translates between one service and the [`Link`] and decides nothing.
 #[async_trait]

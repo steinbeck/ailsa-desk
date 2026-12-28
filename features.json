@@ -711,7 +711,7 @@
    "behaviour": "The reference database is an optional download with size shown first, progress, resume after interruption and checksum.",
    "check": "Performed against a test server with interruption, and once with the real file.",
    "passes": false,
-   "evidence": ""
+   "evidence": "crates/desk-net/tests/fetch.rs and crates/desk-app/tests/lookup.rs: server that breaks off, falls silent, ignores ranges, sends a wrong byte, another file or a sign-in page; restart; a disk that fills up (tmpfs in CI, HFS+ by hand). Real file on Linux with tools/lookup/real_download.py on 2026-12-28: killed at 30 %, 70 % and while unpacking, continued each time, ready and searched. Window operated in a browser on macOS against a slow server on this computer; not yet in the packaged app, and the real download not tried on macOS and Windows."
   },
   {
    "id": "lookup-02",
@@ -719,7 +719,7 @@
    "behaviour": "A 13C list (and formula) is compared with the database and gives known compounds with their match.",
    "check": "Results equal ailsa's dereplication for at least 10 queries.",
    "passes": false,
-   "evidence": ""
+   "evidence": "tools/lookup/against_ailsa.py on the full database, 2026-12-28: the command `ailsa dereplicate c13` with 16 queries (4 measured spectra) and its functions with 39 queries, same order, scores and lines; 32 queries on a small database in CI (crates/lookup/tests/ailsa.rs). Without a formula the rating differs on purpose (D-33). At most 0.3 s on an M2."
   },
   {
    "id": "lookup-03",
@@ -727,7 +727,7 @@
    "behaviour": "An elucidation run cannot use the database, whether driven by hand or by an AI.",
    "check": "The tool is absent from the AI's tool list; attempts are refused and recorded.",
    "passes": false,
-   "evidence": ""
+   "evidence": "crates/desk-app/tests/lookup.rs: no command open to an AI leads there, a search in the name of an AI is refused and recorded, only desk-app depends on the search. Open: the tool host has to report calls of tools that do not exist to lookup::asked_by_ai; until then such a call is refused but not recorded."
   },
   {
    "id": "ai-01",

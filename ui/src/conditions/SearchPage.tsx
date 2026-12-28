@@ -91,6 +91,7 @@ const PARTS = [
   "rules",
   "fragments",
   "forbidden_rings",
+  "symmetry",
   "bredt",
   "hydrogens",
   "hybridisation",

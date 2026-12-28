@@ -42,6 +42,10 @@ impl Client {
         Self { child, to, from, aside: Vec::new(), next: 0, modern, name: "Sample Client" }
     }
 
+    pub fn process(&self) -> u32 {
+        self.child.id()
+    }
+
     pub fn write(&mut self, text: &str) {
         let to = self.to.as_mut().unwrap();
         writeln!(to, "{text}").unwrap();

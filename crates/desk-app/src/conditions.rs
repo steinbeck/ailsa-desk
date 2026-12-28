@@ -61,8 +61,10 @@ pub struct Named {
     pub text: Text,
 }
 
+/// Correlations and equivalent atoms have places of their own.
 fn conditions_of(posed: &Posed) -> Vec<Statement> {
-    posed.problem.statements().into_iter().filter(|s| !matches!(s, Statement::Link { .. })).collect()
+    let elsewhere = |s: &Statement| matches!(s, Statement::Link { .. } | Statement::Equivalent { .. });
+    posed.problem.statements().into_iter().filter(|s| !elsewhere(s)).collect()
 }
 
 pub fn list(state: &State) -> Vec<Named> {
