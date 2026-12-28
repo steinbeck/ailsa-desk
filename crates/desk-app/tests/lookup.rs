@@ -270,7 +270,7 @@ fn an_interrupted_download_goes_on_after_a_restart() {
     assert!(status.trouble.unwrap().en.contains("404"));
 
     // Paused by the user this time.
-    source.server.always(Manner::Slow(Duration::from_millis(30)));
+    source.server.always(Manner::Slow(Duration::from_millis(300)));
     let second = desk(home.path(), &source.offer);
     assert_eq!(second.app.lookup.status().stage, Stage::Begun { held: 100_000 });
     second.call("lookup.download", json!({ "agreed": true })).unwrap();
