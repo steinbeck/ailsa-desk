@@ -107,7 +107,7 @@ fn an_unreadable_file_does_not_keep_the_others_out() {
     assert!(others[1].what.en.contains("Mnova") && others[1].advice.is_some());
     assert!(others[2].what.de.contains("nicht vorhanden"), "{:?}", others[2].what);
     let said = b.app.with_desk(|desk| Ok(desk.journal().entries().last().map(|e| e.text.clone()))).unwrap().unwrap();
-    assert_eq!(said.en, "Opened “two.dx”: 1 spectrum. Not opened: “brief.txt”, “result.mnova”, “gone.dx”");
+    assert_eq!(said.en, "Opened “two.dx”: 1 spectrum; 3 other files could not be opened");
 
     // Nothing of several: every reason is given, and nothing is written down.
     let steps = b.steps();

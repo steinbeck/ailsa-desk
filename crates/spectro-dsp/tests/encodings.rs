@@ -272,6 +272,10 @@ fn the_rows_of_a_series_stay_single_spectra() {
         assert!((at - 7.0).abs() < 0.05, "row {row} at {at} ppm");
         assert!((found / full - height).abs() < 0.02, "row {row}: {} instead of {height}", found / full);
     }
+    // The phase of the strongest row is that of all: nothing dips below the baseline beside the last line.
+    let last = &spectrum.block.re[4 * columns..];
+    let lowest = last.iter().copied().fold(0.0, f64::min);
+    assert!(lowest > -0.03 * full, "{} of the height below the baseline", lowest / full);
     // The same by the way that keeps the phases open.
     let again = unphased.phased(&recipe).unwrap();
     let far = again.block.re.iter().zip(&spectrum.block.re).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);

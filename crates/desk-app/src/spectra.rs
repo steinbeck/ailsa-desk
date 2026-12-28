@@ -343,20 +343,6 @@ fn no_spectra(name: &str, report: &ImportReport) -> NotOpened {
 /// So many files are named in one sentence; the rest is counted.
 const NAMED: usize = 3;
 
-/// `“a.dx”, “b.dx” and 4 more`
-fn names(failed: &[NotOpened]) -> Text {
-    let list = |open: &str, close: &str| {
-        let shown = failed.iter().take(NAMED).map(|f| format!("{open}{}{close}", f.short.path));
-        shown.collect::<Vec<_>>().join(", ")
-    };
-    let (mut en, mut de) = (list("“", "”"), list("„", "“"));
-    if let Some(more) = failed.len().checked_sub(NAMED).filter(|n| *n > 0) {
-        en.push_str(&format!(" and {more} more"));
-        de.push_str(&format!(" und {more} weitere"));
-    }
-    Text::new(en, de)
-}
-
 /// None of several could be opened: each with its reason.
 fn none_opened(failed: &[NotOpened]) -> Refusal {
     let mut text = text!(
@@ -582,10 +568,17 @@ fn put_in(app: &Arc<App>, actor: &Actor, ready: Ready, failed: &[NotOpened]) -> 
                     format!("„{name}“ geöffnet: {}, {}", what.de, spectra.de),
                 );
             }
-            if !failed.is_empty() {
-                let names = names(failed);
-                text.en.push_str(&format!(". Not opened: {}", names.en));
-                text.de.push_str(&format!(". Nicht geöffnet: {}", names.de));
+            // Their names stand in the report. Here they would stay in a copy that is passed on without names.
+            let others = match failed.len() {
+                0 => None,
+                1 => Some(text!("1 other file could not be opened", "1 weitere Datei ließ sich nicht öffnen")),
+                n => {
+                    Some(text!("{} other files could not be opened", "{} weitere Dateien ließen sich nicht öffnen"; n))
+                }
+            };
+            if let Some(others) = others {
+                text.en.push_str(&format!("; {}", others.en));
+                text.de.push_str(&format!("; {}", others.de));
             }
             Ok(Done::with(text, created))
         })
