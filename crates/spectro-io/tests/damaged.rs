@@ -38,6 +38,12 @@ fn exercise(files: Files) {
     let limits = Limits { points: 1 << 20, ..Limits::default() };
     let source = MemorySource::new("sample", files).with_limits(limits);
     for find in spectro_io::scan(&source).finds {
+        if find.format == spectro_io::Format::NmreData
+            && let Ok(record) = spectro_io::formats::nmredata::open(&source, &find)
+        {
+            let _ = (record.heavy_atoms(), record.correlations(), record.to_sdf());
+            record.spectra.iter().for_each(|s| drop(s.find_spectrum(&source, &find.path)));
+        }
         if let Ok(data) = spectro_io::read(&source, &find) {
             assert!(data.is_consistent(), "{} {}", find.path, find.part);
             assert!(data.block.re.len() <= limits.points, "{} {}", find.path, find.part);
@@ -136,7 +142,8 @@ fn intact_samples_are_readable() {
         let source = MemorySource::new("sample", files.clone());
         let finds = spectro_io::scan(&source).finds;
         assert!(!finds.is_empty(), "nothing found in {}", path.display());
-        for find in finds.iter().filter(|f| f.status == spectro_io::FindStatus::Readable) {
+        // A find without dimensions is a record of assignments and has no spectrum.
+        for find in finds.iter().filter(|f| f.status == spectro_io::FindStatus::Readable && f.dimensions > 0) {
             spectro_io::read(&source, find).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         }
     }

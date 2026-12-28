@@ -78,7 +78,7 @@
   },
   {
     "name": "peaks.move",
-    "text": "Moves a peak.",
+    "text": "Moves a peak to another position in ppm.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -197,7 +197,7 @@
   },
   {
     "name": "links.remove",
-    "text": "Removes links.",
+    "text": "Removes links for good; `links.set` with the status `rejected` keeps them visible.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -225,7 +225,7 @@
   },
   {
     "name": "rules.remove",
-    "text": "Removes rules.",
+    "text": "Removes rules about neighbours.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -262,8 +262,8 @@
     "name": "search.set_manual_lsd",
     "text": "Replaces the generated LSD input by a text of your own, or returns to the generated one with an empty text.",
     "undoable": true,
-    "ai": true,
-    "why": true
+    "ai": false,
+    "why": false
   },
   {
     "name": "search.start",

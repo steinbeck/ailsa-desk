@@ -33,6 +33,8 @@ export interface Shell {
   openExternal(url: string): void;
   /** Lets title bar and native menus follow the appearance chosen in the app. */
   setAppearance?(mode: "system" | "light" | "dark"): void;
+  /** Starts the core again after it has ended. */
+  restart?(): void;
   /** For the diagnostic report: names and versions of system and shell, nothing about the person. */
   info?(): Promise<Record<string, string>>;
 }
@@ -70,6 +72,7 @@ function browserShell(): Shell {
     setMenu: model => {
       Object.assign(window, { menuModel: model });
     },
+    restart: () => location.reload(),
     openExternal: url => window.open(url, "_blank", "noreferrer"),
   };
 }
