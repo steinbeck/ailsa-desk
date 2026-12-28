@@ -1,6 +1,7 @@
 //! Searches, candidates and what was concluded.
 
 use super::{Actor, Id, Origin, SearchSettings};
+use crate::text::Text;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -181,6 +182,11 @@ pub struct Conclusion {
     pub ranking: Option<Id>,
     pub support: Vec<Statement>,
     pub open: Vec<Statement>,
+    /// The sentences among them that the app offered, in both languages. A statement itself is kept in the language in which it
+    /// was made.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Text>>", optional)]
+    pub both: Vec<Text>,
     pub withdrawn: bool,
     pub origin: Origin,
 }

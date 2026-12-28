@@ -90,9 +90,24 @@ fn the_report_holds_no_names() {
         handle(&app, "run", json!({ "command": { "cmd": "data.import", "args": { "paths": ["/x/Brucine/1"] } } }))
             .is_err()
     );
+    // Folders that are gone: the message begins with the name itself, without quotation marks.
+    for name in ["Brucine", "raw brucine from erika", "Brucine 7"] {
+        let path = folder.path().join(name);
+        let import = json!({ "command": { "cmd": "data.import", "args": { "paths": [path] } } });
+        assert!(handle(&app, "run", import).is_err());
+    }
+    // What the window reports knows nothing of quotation marks either; the title is known from the project.
+    ask(&app, "diagnostics.note", json!({ "text": "Brucine is broken" }));
+    ask(&app, "diagnostics.note", json!({ "text": format!("refused: sk-ant-{}", "AbCdEf012345".repeat(3)) }));
     let report = ask(&app, "diagnostics.report", json!({ "window": { "Shell": "Electron 41" } }));
     let report = report.as_str().unwrap();
-    assert!(report.contains("Electron 41") && report.contains("Latest problems (2 of 2)"), "{report}");
+    assert!(report.contains("Electron 41") && report.contains("Latest problems (7 of 7)"), "{report}");
+    assert!(
+        report.contains("cannot be opened") && report.contains("is broken") && report.contains("[key]"),
+        "{report}"
+    );
+    let small = report.to_lowercase();
+    assert!(!small.contains("brucine") && !small.contains("erika") && !small.contains("abcdef"), "{report}");
     let place = folder.path().file_name().unwrap().to_str().unwrap();
     assert!(!report.contains("Brucine") && !report.contains("Erika") && !report.contains(place), "{report}");
 }

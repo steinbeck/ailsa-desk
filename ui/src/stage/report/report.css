@@ -308,3 +308,9 @@
 .journal-notes h3 {
   font-weight: 600;
 }
+.report-chosen {
+  display: block;
+}
+.report-decided {
+  margin-block: 12px 6px;
+}

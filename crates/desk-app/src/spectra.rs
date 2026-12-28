@@ -130,7 +130,7 @@ fn kind_of(kind: ExperimentKind) -> SpectrumKind {
     }
 }
 
-fn unit_name(unit: Unit) -> &'static str {
+pub(crate) fn unit_name(unit: Unit) -> &'static str {
     match unit {
         Unit::Ppm => "ppm",
         Unit::Hertz => "Hz",

@@ -52,6 +52,21 @@ await shot("report-2-evidence");
 await page.locator(".report").getByRole("rowheader", { name: "HMBC" }).first().scrollIntoViewIfNeeded();
 await shot("report-3-tables");
 
+// What the app chose by itself has to be told from what somebody decided.
+const inputs = page
+  .locator(".report-part")
+  .filter({ has: page.getByRole("heading", { name: say("What went into the search", "Was in die Suche einging") }) });
+await inputs.scrollIntoViewIfNeeded();
+await inputs.getByRole("heading").evaluate(e => e.scrollIntoView({ block: "start" }));
+await rest(300);
+const told = await inputs.innerText();
+check(
+  "the choices of the app are told",
+  new RegExp(say("The app read \\d+ HMBC and COSY", "Die App hat \\d+ HMBC- und COSY")).test(told),
+);
+check("the bond entered by hand is told", new RegExp(say("Bond between C1", "Bindung zwischen C1")).test(told));
+await shot("report-9-inputs");
+
 // From every statement and row to the measurement and to what the engine was given.
 const seen = { followed: 0, pictures: 0, engine: 0 };
 for (const button of await page.locator(".report .claim, .report-table tbody th button").all()) {
