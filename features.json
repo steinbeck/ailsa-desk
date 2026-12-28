@@ -767,7 +767,7 @@
    "behaviour": "Before the first transfer the app shows what will be sent and to whom, per project; without consent nothing is sent.",
    "check": "Network capture before and after consent.",
    "passes": false,
-   "evidence": ""
+   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-ai-check/tests/agreement.rs (nothing is sent before the person at this computer agrees, a project from somebody else brings no agreement along, a copied entry opens nothing); window and question operated in both languages."
   },
   {
    "id": "ai-06",
@@ -911,7 +911,7 @@
    "behaviour": "Instructions hidden in titles, comments and file names are not followed.",
    "check": "Prepared data sets; real run and simulated run.",
    "passes": false,
-   "evidence": ""
+   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/ai_words.rs (a mark in every text field of Bruker, JCAMP-DX, Varian, nmrML, mzML and NMReDATA files, looked for in everything the tools say and draw). A real run with hostile data is missing."
   },
   {
    "id": "ai-24",

@@ -149,9 +149,6 @@ async fn conduct(
         // The messages belong to this beginning, down to the byte. With another one the run is retold instead.
         past.history.clear();
     }
-    if past.provider != Some(provider.name()) {
-        past.session = None;
-    }
     link.write(Line::Start {
         provider: provider.name(),
         model: plan.model.clone(),

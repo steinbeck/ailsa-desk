@@ -582,7 +582,10 @@ function Details({
               empty={t("editor.noSignal")}
               clearable
               value={atom.is ? [atom.is] : []}
-              only={a => atom.element === MARK_ANY || a.element === atom.element}
+              only={a =>
+                (atom.element === MARK_ANY || a.element === atom.element) &&
+                !value.atoms.some((other, i) => i !== at.atom && other.is === a.id)
+              }
               onChange={([is]) => change({ is: is ?? null })}
             />
           </div>

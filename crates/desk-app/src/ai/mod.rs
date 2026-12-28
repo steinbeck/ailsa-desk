@@ -5,6 +5,7 @@
 //! are text from outside.
 
 pub mod access;
+mod agreements;
 mod blind;
 pub mod consent;
 pub mod describe;
@@ -15,13 +16,14 @@ pub mod strategy;
 pub mod tools;
 pub mod visitors;
 mod wish;
+pub(crate) mod words;
 
 use crate::app::{Places, lock};
 use desk_ai::mcp::Front;
 use desk_ai::{Engine, KeyStore, SystemKeys};
 use desk_core::exec::Refusal;
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 /// What the AI part takes from the computer. Tests put stand-ins here.
@@ -47,16 +49,18 @@ pub struct Ai {
     engine: Mutex<Option<Arc<Engine>>>,
     front: Mutex<Option<Arc<Front>>>,
     runs: runs::Runs,
+    pub(crate) agreements: agreements::Agreements,
     pub(crate) visitors: visitors::Visitors,
 }
 
 impl Ai {
-    pub fn new(equipment: Equipment) -> Self {
+    pub fn new(equipment: Equipment, data: &Path) -> Self {
         Self {
             equipment,
             engine: Mutex::default(),
             front: Mutex::default(),
             runs: runs::Runs::default(),
+            agreements: agreements::Agreements::new(data),
             visitors: visitors::Visitors::default(),
         }
     }

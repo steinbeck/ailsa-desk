@@ -17,6 +17,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use ts_rs::TS;
 
+/// Stands for the address where the data go through the program of the user.
+pub(crate) const CLAUDE_CODE: &str = "Claude Code";
+
 /// US dollars per million tokens, as entered by a person.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
@@ -228,7 +231,7 @@ impl Service {
     pub fn destination(&self, model: &str) -> Destination {
         let Some(base) = self.base() else {
             // Which address Claude Code uses is up to the account and the settings there.
-            return Destination { recipient: "Anthropic".into(), address: "Claude Code".into(), reach: Reach::Away };
+            return Destination { recipient: "Anthropic".into(), address: CLAUDE_CODE.into(), reach: Reach::Away };
         };
         let (recipient, runs_models) = match &self.way {
             Way::ClaudeApi { address: None } => ("Anthropic".into(), false),
