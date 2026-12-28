@@ -90,13 +90,13 @@ fn a_run_uses_our_tools_and_reports_what_it_costs() {
     assert_eq!(play.stage.shown(), "First I look.|It is camphor.");
     let events = play.stage.events.lock().unwrap().clone();
     let last = events.iter().rev().find_map(|e| match e {
-        RunEvent::Usage { usage, basis } => Some((usage.clone(), *basis)),
+        RunEvent::Usage { usage } => Some(usage.clone()),
         _ => None,
     });
-    let (usage, basis) = last.unwrap();
+    let usage = last.unwrap();
     assert_eq!((usage.requests, usage.output_tokens, usage.cache_write_tokens), (4, 200, 2000));
     assert!((usage.cost_usd.unwrap() - 0.02).abs() < 1e-9, "the program's own figure counts: {usage:?}");
-    assert_eq!(basis, CostBasis::ListPrice, "covered by the plan");
+    assert_eq!(usage.basis, CostBasis::ListPrice, "covered by the plan");
     let plan =
         events.iter().find_map(|e| if let RunEvent::Plan { plan } = e { Some(plan.clone()) } else { None }).unwrap();
     assert_eq!(
@@ -152,7 +152,12 @@ fn a_key_helper_is_not_shut_out_and_money_is_called_money() {
     let start = play.log()[0]["arguments"].to_string();
     assert!(start.contains("\"--setting-sources\",\"user\""), "{start}");
     assert!(
-        play.stage.events.lock().unwrap().iter().any(|e| matches!(e, RunEvent::Usage { basis: CostBasis::Billed, .. }))
+        play.stage
+            .events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e, RunEvent::Usage { usage } if usage.basis == CostBasis::Billed))
     );
 }
 
@@ -163,7 +168,7 @@ fn ending(error: &Value) -> Value {
 
 #[test]
 fn every_failure_has_its_own_ending() {
-    let failed = |c: &StopCause| AiState::Failed { message: c.explain().en };
+    let not_ready = |c: &StopCause| AiState::NotReady { text: c.explain() };
     let error = |status: Option<u16>, kind: &str, text: &str| {
         json!({ "is_error": true, "stop_reason": "stop_sequence", "terminal_reason": "api_error", "api_error_status": status,
                 "api_error": kind, "result": text })
@@ -212,8 +217,8 @@ fn every_failure_has_its_own_ending() {
             StopCause::Offline { host: "api.anthropic.com".into() },
             AiState::Offline,
         ),
-        ("overloaded", ending(&error(Some(529), "", "Overloaded")), busy.clone(), failed(&busy)),
-        ("no such model", ending(&error(Some(404), "", "model")), unknown.clone(), failed(&unknown)),
+        ("overloaded", ending(&error(Some(529), "", "Overloaded")), busy.clone(), AiState::Unavailable),
+        ("no such model", ending(&error(Some(404), "", "model")), unknown.clone(), not_ready(&unknown)),
         (
             "budget",
             ending(

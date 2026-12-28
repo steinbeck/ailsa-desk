@@ -4,7 +4,7 @@
 //! command line and tests use exactly these commands; there is no other way to change a project.
 
 use crate::model::{
-    AtomSet, ConclusionKind, Count, ExactMass, FragmentAtom, FragmentBond, FragmentUse, Hybrid, Id, LinkKind,
+    AtomSet, ConclusionKind, Count, DataKind, ExactMass, FragmentAtom, FragmentBond, FragmentUse, Hybrid, Id, LinkKind,
     LinkStatus, Multiplet, PeakRole, Recipe, ReviewVerdict, SpectrumKind, Statement, Verdict,
 };
 use schemars::JsonSchema;
@@ -198,9 +198,10 @@ commands! {
     /// Changes a note; an empty text removes it.
     "notes.set" NotesSet { note: Id, text: String } [step],
 
-    /// Records the agreement to send data of this project to a recipient.
-    "consent.give" ConsentGive { recipient: String, scope: String } [human_fact],
-    /// Withdraws an agreement.
+    /// Records the agreement to send data of this project to a recipient at an address. Replaces an earlier one for the
+    /// same recipient and address.
+    "consent.give" ConsentGive { recipient: String, address: String, kinds: Vec<DataKind> } [human_fact],
+    /// Withdraws an agreement. A run that rests on it ends.
     "consent.withdraw" ConsentWithdraw { consent: Id } [human_fact],
     /// Outcome of a job, written by the app itself.
     "app.record" AppRecord { what: String } [human_fact],

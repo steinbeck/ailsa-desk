@@ -268,7 +268,7 @@ impl Guest {
             return own.ok().flatten().unwrap_or_else(|| ToolOutput::error(format!("There is no tool “{tool}”.")));
         };
         let input = if input.is_null() { serde_json::json!({}) } else { input };
-        let call = Call { id: id.to_owned(), cancel, on_progress };
+        let call = Call { id: id.to_owned(), cancel, on_progress, on_wish: Arc::new(|_| None) };
         let tools = tools.clone();
         tokio::task::spawn_blocking(move || tools.call(&name, input, &call))
             .await

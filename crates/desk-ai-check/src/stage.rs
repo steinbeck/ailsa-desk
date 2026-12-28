@@ -5,8 +5,11 @@ use desk_ai::provider::Patience;
 use desk_ai::provider::{anthropic, openai};
 use desk_ai::{
     Call, Engine, Host, Nature, Plan, Png, Provider, Run, RunEvent, Secret, StopCause, ToolOutput, ToolSpec, Tools,
+    Verdict,
 };
-use desk_core::model::AiState;
+use desk_core::command::Command;
+use desk_core::model::{AiState, Wish};
+use desk_core::text::Text;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -33,6 +36,11 @@ impl Bench {
 /// A valid picture without content that matters: left half red, right half blue.
 pub fn picture() -> Png {
     Png(include_bytes!("../data/halves.png").to_vec())
+}
+
+/// What the stage tool wants to have agreed to if the link is called `human`.
+pub fn human_wish() -> Wish {
+    Wish { command: Command::BondsRemove { bonds: vec!["b1".into()] }, text: Text::same("The user decided this.") }
 }
 
 impl Tools for Bench {
@@ -67,6 +75,14 @@ impl Tools for Bench {
                 ..ToolOutput::text("{\"formula\":\"C10H16O\"}")
             },
             "links.set" => match input["id"].as_str() {
+                // Something a person decided.
+                Some("human") => match call.wish(human_wish()) {
+                    Some(Verdict::Agreed) => ToolOutput::text("Changed as agreed."),
+                    Some(Verdict::Declined(remark)) => {
+                        ToolOutput::error(format!("Not wanted: {}", remark.unwrap_or_default()))
+                    }
+                    None => ToolOutput::error("Nobody to ask."),
+                },
                 Some(id) => ToolOutput::text(format!("Link {id} is held back.")),
                 None => ToolOutput::error("`id` is missing."),
             },

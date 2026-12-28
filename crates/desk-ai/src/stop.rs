@@ -190,8 +190,7 @@ impl StopCause {
         }
     }
 
-    /// The state of the run in the project. Endings without a state of their own there become `Failed` with the
-    /// explanation as text.
+    /// The state of the run in the project.
     pub fn state(&self) -> AiState {
         match self {
             Self::Finished => AiState::Finished,
@@ -209,7 +208,15 @@ impl StopCause {
             Self::NotSignedIn { .. } => AiState::NotSignedIn,
             Self::Offline { .. } => AiState::Offline,
             Self::OtherModel { asked, got } => AiState::OtherModel { asked: asked.clone(), got: got.clone() },
-            other => AiState::Failed { message: other.explain().en },
+            Self::Unavailable { .. } => AiState::Unavailable,
+            Self::NotPermitted { .. }
+            | Self::NoSuchModel { .. }
+            | Self::NotInstalled
+            | Self::TooOld { .. }
+            | Self::NotIsolated { .. }
+            | Self::PriceUnknown { .. }
+            | Self::ContextTooSmall { .. } => AiState::NotReady { text: self.explain() },
+            Self::TooLong | Self::ToolsMisused | Self::Unexpected(_) => AiState::Failed { text: self.explain() },
         }
     }
 }

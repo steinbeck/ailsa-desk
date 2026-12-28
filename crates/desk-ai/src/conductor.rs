@@ -5,9 +5,10 @@ use crate::link::Link;
 use crate::provider::{Provider, Readiness, Task};
 use crate::secret::Scrubber;
 use crate::stop::StopCause;
-use crate::tools::Tools;
+use crate::tools::{Tools, Verdict};
 use crate::transcript::{Line, Past, Speaker};
 use desk_core::model::{AiState, Usage};
+use sha2::{Digest as _, Sha256};
 use std::io;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
@@ -28,8 +29,8 @@ pub struct Plan {
     pub may_ask: bool,
 }
 
-/// How a run reaches the app. The callbacks are called from several threads, one after another for each run, and should
-/// return quickly.
+/// How a run reaches the app. The callbacks are called from several threads and should return quickly. States arrive one
+/// after another; a callback must not pause the run or give it back itself.
 #[derive(Clone)]
 pub struct Host {
     pub tools: Arc<dyn Tools>,
@@ -114,7 +115,7 @@ impl Engine {
         let done = Arc::new(Done::default());
         let scrubber = Scrubber::new(provider.secrets());
         let link = match Link::new(host.clone(), &plan, past.usage.clone(), scrubber) {
-            Ok(link) => Arc::new(link),
+            Ok(link) => link,
             Err(cause) => {
                 // Without a usable list of tools there is no link; the app still hears of exactly one end.
                 (host.events)(RunEvent::State { state: cause.state() });
@@ -141,7 +142,16 @@ async fn conduct(
     by: Speaker,
     link: &Arc<Link>,
 ) -> StopCause {
+    let mut past = past;
     let resumed = !past.lines.is_empty();
+    let prefix = fingerprint(&[&provider.name(), &plan.model, &plan.system, &link.catalogue().text()]);
+    if past.prefix.as_ref() != Some(&prefix) {
+        // The messages belong to this beginning, down to the byte. With another one the run is retold instead.
+        past.history.clear();
+    }
+    if past.provider != Some(provider.name()) {
+        past.session = None;
+    }
     link.write(Line::Start {
         provider: provider.name(),
         model: plan.model.clone(),
@@ -149,6 +159,7 @@ async fn conduct(
         strategy: plan.strategy.clone(),
         system: plan.system.clone(),
         tools: link.catalogue().names(),
+        prefix,
         resumed,
     });
     link.publish();
@@ -172,6 +183,15 @@ async fn conduct(
     };
     session.close().await;
     cause
+}
+
+fn fingerprint(parts: &[&str]) -> String {
+    let mut hash = Sha256::new();
+    for part in parts {
+        hash.update(part.len().to_le_bytes());
+        hash.update(part);
+    }
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[derive(Default)]
@@ -218,6 +238,10 @@ impl Run {
     /// A message of the user, or the answer if the AI asked something.
     pub fn say(&self, text: impl Into<String>) {
         self.with(|link| link.say(text.into()));
+    }
+    /// The user agrees to what the AI wants to change, or not. False if it does not wait for that.
+    pub fn decide(&self, verdict: Verdict) -> bool {
+        self.link.as_ref().is_some_and(|link| link.decide(verdict))
     }
     pub fn stop(&self) {
         self.with(|link| link.stop_with(StopCause::Stopped));
