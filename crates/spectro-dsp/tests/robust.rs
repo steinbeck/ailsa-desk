@@ -25,6 +25,7 @@ fn axis(size: usize, domain: Domain, encoding: Option<Encoding2D>, delay: Option
         centre_ppm: known.then_some(5.0),
         group_delay: delay,
         encoding,
+        sampling: None,
     }
 }
 

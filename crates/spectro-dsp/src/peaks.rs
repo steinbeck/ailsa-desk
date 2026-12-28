@@ -355,6 +355,7 @@ pub(crate) mod tests {
             centre_ppm: None,
             group_delay: None,
             encoding: None,
+            sampling: None,
         };
         let mut re = gauss(size, noise, 5);
         for (i, v) in re.iter_mut().enumerate() {

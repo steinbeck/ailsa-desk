@@ -100,6 +100,7 @@ fn frequency_axis(axis: &Axis, size: usize) -> Axis {
         centre_ppm: axis.centre_ppm,
         group_delay: None,
         encoding: None,
+        sampling: None,
     }
 }
 

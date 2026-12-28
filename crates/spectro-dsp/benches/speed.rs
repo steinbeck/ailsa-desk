@@ -23,6 +23,7 @@ fn axis(size: usize, width: f64, mhz: f64, encoding: Option<Encoding2D>) -> Axis
         centre_ppm: Some(5.0),
         group_delay: None,
         encoding,
+        sampling: None,
     }
 }
 

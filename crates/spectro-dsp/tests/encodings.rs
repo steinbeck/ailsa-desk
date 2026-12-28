@@ -25,6 +25,7 @@ fn time_axis(size: usize, width: f64, mhz: f64, centre: f64, nucleus: &str) -> A
         centre_ppm: Some(centre),
         group_delay: None,
         encoding: None,
+        sampling: None,
     }
 }
 
