@@ -401,7 +401,7 @@ fn sum(source: &dyn Source, path: &str) -> Result<Dataset> {
         remarks.push("The file contains no survey spectra, so fragments of different ions were added up.".to_owned());
     }
     if damaged > 0 {
-        remarks.push(format!("{damaged} spectra cannot be read and are missing in the sum."));
+        remarks.push(format!("Missing in the sum because they cannot be read: {damaged} of the spectra."));
     }
     if outside {
         remarks.push("Points outside of m/z 1 to 100000 were left out.".to_owned());
@@ -441,7 +441,7 @@ fn chromatogram(source: &dyn Source, path: &str) -> Result<Dataset> {
     }
     let without = of_level().count() - points.len();
     if without > 0 {
-        remarks.push(format!("{without} spectra carry no time and are missing."));
+        remarks.push(format!("Left out because they carry no time: {without} of the spectra."));
     }
     let experiment = Experiment {
         basis: format!("{CHROMATOGRAM}, mzML file"),

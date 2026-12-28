@@ -39,8 +39,8 @@ impl Mended {
     pub fn text(&self) -> Text {
         let list = |steps: &[u64]| steps.iter().map(u64::to_string).collect::<Vec<_>>().join(", ");
         let mut parts = vec![text!(
-            "This project was put together from a damaged file; {} steps could be read.",
-            "Dieses Projekt wurde aus einer beschädigten Datei zusammengesetzt; {} Schritte ließen sich lesen.";
+            "This project was put together from a damaged file; {} ⟨step|steps⟩ could be read.",
+            "Dieses Projekt wurde aus einer beschädigten Datei zusammengesetzt; {} ⟨Schritt ließ|Schritte ließen⟩ sich lesen.";
             self.steps
         )];
         if !self.lost.is_empty() {
@@ -59,15 +59,15 @@ impl Mended {
         }
         if !self.files.is_empty() {
             parts.push(text!(
-                "{} of the imported files are lost; import them again to see their spectra.",
-                "{} der eingelesenen Dateien sind verloren; lies sie neu ein, um ihre Spektren zu sehen.";
+                "{} ⟨imported file is lost; import it|imported files are lost; import them⟩ again to see the spectra.",
+                "{} ⟨eingelesene Datei ist|eingelesene Dateien sind⟩ verloren; lies sie neu ein, um die Spektren zu sehen.";
                 self.files.len()
             ));
         }
         if !self.removed.is_empty() {
             parts.push(text!(
-                "{} entries stood on something lost and were taken out.",
-                "{} Einträge beruhten auf Verlorenem und wurden herausgenommen.";
+                "{} ⟨entry stood on something lost and was|entries stood on something lost and were⟩ taken out.",
+                "{} ⟨Eintrag beruhte auf Verlorenem und wurde|Einträge beruhten auf Verlorenem und wurden⟩ herausgenommen.";
                 self.removed.len()
             ));
         }

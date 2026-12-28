@@ -41,7 +41,7 @@ import { Threshold } from "./Threshold";
 import { drawTrace, largest } from "./trace";
 import { usePointer } from "./usePointer";
 import { useSize } from "./useSize";
-import { look, lookBack, moveCursor, setLevel, useViews } from "./views";
+import { look, lookBack, moveCursor, setLevel, useViews, useZoomBy } from "./views";
 
 /** Free height above the lines in every slot of a stack, for the name. */
 const SLOT_ROOM = 16;
@@ -164,9 +164,11 @@ export function Plot1D({
   const analyse = async (range: string) => {
     if (await attempt(run("ranges.analyse", { range }))) pick(range);
   };
+  useZoomBy(viewKey, factor => set(zoomed(x, (x[0] + x[1]) / 2, factor, frame), true));
   const pointer = usePointer(
     area,
     {
+      flat: true,
       zoom: (px, _py, factor) =>
         set(zoomed(x, fromPixel(x, width, Math.min(Math.max(px, 0), width)), factor, frame), false),
       pan: dx => {
@@ -216,6 +218,7 @@ export function Plot1D({
       },
     },
     setBox,
+    `${x} ${width}`,
   );
   const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {

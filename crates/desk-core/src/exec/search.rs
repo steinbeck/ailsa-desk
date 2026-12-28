@@ -52,7 +52,7 @@ pub fn set(tx: &mut Transaction<'_>, command: &Command) -> Result {
             )));
         }
         settings.max_solutions = limit;
-        said.push(text!("at most {} solutions", "höchstens {} Lösungen"; limit));
+        said.push(text!("at most {} ⟨solution|solutions⟩", "höchstens {} ⟨Lösung|Lösungen⟩"; limit));
     }
     if let Some(n) = *long_range {
         if n > 9 {
@@ -105,7 +105,7 @@ pub fn set(tx: &mut Transaction<'_>, command: &Command) -> Result {
             )));
         }
         settings.max_combinations = n;
-        said.push(text!("at most {} combinations", "höchstens {} Kombinationen"; n));
+        said.push(text!("at most {} ⟨combination|combinations⟩", "höchstens {} ⟨Kombination|Kombinationen⟩"; n));
     }
     if let Some(lines) = extra_lsd {
         settings.extra_lsd.clone_from(lines);

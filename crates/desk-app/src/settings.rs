@@ -100,6 +100,8 @@ impl Default for Layout {
 pub struct Tour {
     /// Name of the step at which it was left; none if it is not going on.
     pub step: Option<String>,
+    /// Somebody left it on purpose: it stays away until it is asked for.
+    pub left: bool,
     pub finished: bool,
 }
 

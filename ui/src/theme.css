@@ -300,6 +300,13 @@ ol {
   gap: 4px;
   margin-inline-start: auto;
 }
+/* Several small signs in a narrow column stand close together, or the last one falls out of the window. */
+.section > header .end:has(> .segments) {
+  gap: 0;
+}
+.section > header .end > .button:has(> .icon:only-child) {
+  padding-inline: 4px;
+}
 .scroll {
   flex: 1;
   min-height: 0;

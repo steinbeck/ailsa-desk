@@ -31,7 +31,9 @@ function nameOf(p: Known): string {
 
 function details(p: Known): string {
   const formula = p.formula ? prettyFormula(p.formula) : "";
-  return [p.exists ? "" : tr("recent.missing"), formula === nameOf(p) ? "" : formula, day(p.opened_at)]
+  // Several files may bear one title. The name of a working copy, though, is none that anybody gave.
+  const file = /\.ailsadesk$/i.test(p.name) && p.title && !p.name.startsWith(`${p.title}.`) ? p.name : "";
+  return [p.exists ? "" : tr("recent.missing"), file, formula === nameOf(p) ? "" : formula, day(p.opened_at)]
     .filter(Boolean)
     .join(", ");
 }

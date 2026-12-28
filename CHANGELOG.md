@@ -13,6 +13,7 @@ readable.
 - The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
 - The model is named in the bar as long as a run is on show; its instructions can be read in the app, with their version, which is
   also in the record.
+- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out.
 - A second AI can be asked to refute the conclusion, beside the conclusion and under *Doubts*, with a model of your choice. Its
   objections stand beside the conclusion and in the report.
 - The AI bar shows how much of your subscription is used, as Claude Code reports it.
@@ -38,6 +39,12 @@ readable.
 - After a refusal of the model the window says what that means and what you can do, not only the category.
 - The limit in tokens and the number shown count the same.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
+  smaller than usual, and with finely stepped wheels.
+- Help opens while a window is open, and what was entered there stays.
+- The tour stays away once it was left, and the line at the top says what to do when only the result is left to look at.
+- The report about problems no longer repeats names of folders that could not be opened, or keys.
+- The list of licences names the fonts and the ported code.
 - Agreeing to an AI counts only in the app and on the computer where you agreed. A project from somebody else brought its agreement along.
 - A solvent, a folder name or an error text from a data file could reach an AI unchecked. Only known solvents are taken over from files
   now; anything else is shown to you and to nobody else.

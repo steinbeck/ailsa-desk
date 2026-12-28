@@ -52,6 +52,8 @@ for (const [key, entry] of Object.entries(texts)) {
     if (/["”]/.test(de) || /["„]/.test(en)) problems.push(`${what}: wrong kind of quotation mark`);
     if (/\bIhnen\b|\p{Ll}[,;]? (Sie|Ihre?[mnrs]?)\b/u.test(de)) problems.push(`${what}: German says "Du", not "Sie"`);
     if (/\.\.\./.test(en + de)) problems.push(`${what}: use … instead of three dots`);
+    if (/[⟨⟩]/.test((en + de).replace(/\{\w+\} ⟨[^⟨|⟩]+\|[^⟨|⟩]+⟩/g, "")))
+      problems.push(`${what}: words for one and for more stand right behind the number: {n} ⟨one|more⟩`);
   }
 }
 const owner = new Map();

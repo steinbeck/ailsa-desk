@@ -385,7 +385,6 @@ const help: Action[] = [
     name: () => tr("help.here"),
     keys: "F1 ?",
     also: ["manual", "Handbuch", "documentation", "Anleitung"],
-    can: () => useStage.getState().dialog === null || useStage.getState().dialog === "search",
     act: () => openHelp(),
   },
   {

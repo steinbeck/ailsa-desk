@@ -161,11 +161,11 @@ pub fn atoms(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Recei
             put_hidden(tx, hidden, left, &mut created);
             put_others(tx, &formula, all_decided.then_some(left), &mut created);
             let n = created.len();
-            let mut text = text!("Proposed {} atoms", "{} Atome vorgeschlagen"; n);
+            let mut text = text!("Proposed {} ⟨atom|atoms⟩", "{} ⟨Atom|Atome⟩ vorgeschlagen"; n);
             if hidden > 0 {
                 let more = text!(
-                    "; {} carbon(s) without a signal of their own: equivalent, hidden or too weak",
-                    "; {} Kohlenstoff(e) ohne eigenes Signal: gleichwertig, verdeckt oder zu schwach"; hidden
+                    "; {} ⟨carbon without a signal of its own|carbons without a signal of their own⟩: equivalent, hidden or too weak",
+                    "; {} ⟨Kohlenstoff|Kohlenstoffe⟩ ohne eigenes Signal: gleichwertig, verdeckt oder zu schwach"; hidden
                 );
                 text = Text::new(text.en + &more.en, text.de + &more.de);
             }
