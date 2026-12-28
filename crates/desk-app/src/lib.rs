@@ -16,6 +16,7 @@ pub mod lookup;
 pub mod marks;
 pub mod masses;
 pub mod measure;
+pub mod output;
 pub mod picture;
 pub mod place;
 pub mod preview;
