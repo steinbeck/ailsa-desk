@@ -43,10 +43,19 @@ pub struct Unread {
     pub what: String,
 }
 
-/// A source that remembers which files were read.
+/// A source that remembers which files the readers needed. Looking for formats touches every file and does not count.
 struct Remembering<'a> {
     inner: &'a dyn Source,
+    looking: std::sync::atomic::AtomicBool,
     read: Mutex<BTreeSet<String>>,
+}
+
+impl Remembering<'_> {
+    fn note(&self, path: &str) {
+        if !self.looking.load(std::sync::atomic::Ordering::Relaxed) {
+            lock(&self.read).insert(path.to_owned());
+        }
+    }
 }
 
 impl Source for Remembering<'_> {
@@ -57,10 +66,11 @@ impl Source for Remembering<'_> {
         self.inner.entries()
     }
     fn read(&self, path: &str) -> spectro_io::Result<Vec<u8>> {
-        lock(&self.read).insert(path.to_owned());
+        self.note(path);
         self.inner.read(path)
     }
     fn head(&self, path: &str, max: usize) -> spectro_io::Result<Vec<u8>> {
+        self.note(path);
         self.inner.head(path, max)
     }
     fn limits(&self) -> spectro_io::Limits {
@@ -236,9 +246,11 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
         code: "not_readable".into(),
         text: text!("{} cannot be opened: {}.", "{} lässt sich nicht öffnen: {}."; e.path, e.message),
     })?;
-    let source = Remembering { inner: source.as_ref(), read: Mutex::default() };
+    let source = Remembering { inner: source.as_ref(), looking: true.into(), read: Mutex::default() };
     let scan = spectro_io::scan(&source);
-    let mut report = ImportReport { ignored: u32::try_from(scan.ignored.len()).unwrap_or(u32::MAX), ..Default::default() };
+    source.looking.store(false, std::sync::atomic::Ordering::Relaxed);
+    let mut report =
+        ImportReport { ignored: u32::try_from(scan.ignored.len()).unwrap_or(u32::MAX), ..Default::default() };
     let mut groups: Vec<(String, Vec<Find>)> = Vec::new();
     for find in scan.finds {
         match &find.status {
@@ -365,7 +377,9 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
         }
     }
     let Some((_, first)) = read.first() else {
-        return Err(problem.unwrap_or_else(|| Unread { path: String::new(), what: "the data do not fit their axes".into() }));
+        return Err(
+            problem.unwrap_or_else(|| Unread { path: String::new(), what: "the data do not fit their axes".into() })
+        );
     };
     remarks.extend(first.remarks.iter().cloned());
     let mut own = None;
