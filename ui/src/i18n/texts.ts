@@ -4,6 +4,7 @@ import { around } from "./texts.around";
 import { doubtTexts } from "./texts.doubts";
 import { lookup } from "./texts.lookup";
 import { spectraTexts } from "./texts.spectra";
+import { tour } from "./texts.tour";
 
 const main = define({
   "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
@@ -254,4 +255,4 @@ const main = define({
   apply: { en: "Apply", de: "Übernehmen" },
 });
 
-export const texts = { ...main, ...doubtTexts, ...spectraTexts, ...around, ...lookup };
+export const texts = { ...main, ...doubtTexts, ...spectraTexts, ...around, ...lookup, ...tour };

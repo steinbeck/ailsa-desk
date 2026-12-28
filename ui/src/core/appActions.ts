@@ -2,7 +2,10 @@
 
 import { columnsNow, toggleSide } from "../around/layout";
 import type { LinkStatus } from "../generated/LinkStatus";
+import { openHelp } from "../help/state";
 import { said, tr } from "../i18n";
+import { joinName, joinPicked, pickedPair } from "../panels/Bonds";
+import { beginTour, resumeTour } from "../tour/state";
 import { type Action, provideActions } from "./actionList";
 import { openExample, openProject, openSpectra, save, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
@@ -128,8 +131,9 @@ const view = (id: View, digit: number, also: string[] = []): Action => ({
 const views: Action[] = [
   view("spectra", 1),
   view("links", 2, ["cross table", "Kreuztabelle", "HMBC", "COSY", "correlation table"]),
-  view("compare", 3, ["candidates", "Kandidaten", "deviation"]),
-  view("report", 4, ["supporting information", "export", "PDF"]),
+  view("doubts", 3, ["objections", "what if", "Einwände", "contradiction", "Widerspruch"]),
+  view("compare", 4, ["candidates", "Kandidaten", "deviation"]),
+  view("report", 5, ["supporting information", "export", "PDF"]),
   {
     id: "column.left",
     group: "view",
@@ -218,6 +222,14 @@ const work: Action[] = [
     can: () => isOpen() && atoms().length === 0,
     act: () => attempt(run("atoms.propose", {})),
   },
+  {
+    id: "bond.join",
+    group: "case",
+    name: joinName,
+    also: ["bond", "Bindung", "connect", "BOND", "verbinden"],
+    can: () => pickedPair() !== null,
+    act: joinPicked,
+  },
   setLink("used", "U", ["accept", "benutzen"]),
   setLink("held", "H", ["doubt", "Zweifel", "ignore", "zurückstellen"]),
   setLink("rejected", "X", ["artefact", "Artefakt", "delete", "löschen"]),
@@ -240,6 +252,37 @@ const work: Action[] = [
 ];
 
 const help: Action[] = [
+  {
+    id: "help",
+    group: "help",
+    name: () => tr("help.here"),
+    keys: "F1 ?",
+    also: ["manual", "Handbuch", "documentation", "Anleitung"],
+    can: () => useStage.getState().dialog === null || useStage.getState().dialog === "search",
+    act: () => openHelp(),
+  },
+  {
+    id: "help.glossary",
+    group: "help",
+    name: () => tr("help.glossary"),
+    also: ["terms", "Begriffe", "definition"],
+    act: () => openHelp("glossary"),
+  },
+  {
+    id: "tour.start",
+    group: "help",
+    name: () => tr("tour.start"),
+    also: ["tutorial", "introduction", "Einführung", "learn", "first steps", "erste Schritte"],
+    act: beginTour,
+  },
+  {
+    id: "tour.resume",
+    group: "help",
+    name: () => tr("tour.resume"),
+    also: ["tutorial"],
+    can: () => usePreferences.getState().tour.step !== null,
+    act: resumeTour,
+  },
   {
     id: "actions.search",
     group: "help",

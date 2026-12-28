@@ -29,6 +29,9 @@ export const around = define({
   "action.liveSearch": { en: "Search after every change", de: "Nach jeder Änderung suchen" },
   "action.searchNow": { en: "Search now", de: "Jetzt suchen" },
 
+  "bond.add": { en: "Bond the two atoms", de: "Beide Atome verbinden" },
+  "bond.remove": { en: "Remove this bond", de: "Diese Bindung entfernen" },
+
   "search.title": { en: "Search actions", de: "Handlungen suchen" },
   "search.field": { en: "What do you want to do?", de: "Was möchtest Du tun?" },
   "search.none": {
@@ -172,6 +175,14 @@ export const around = define({
     de: "Dieser Teil des Fensters ist ausgefallen. Deine Arbeit ist gesichert.",
   },
   "fault.again": { en: "Try again", de: "Noch einmal versuchen" },
+
+  "help.title": { en: "Help", de: "Hilfe" },
+  "help.here": { en: "Help for this place", de: "Hilfe zu dieser Stelle" },
+  "help.search": { en: "Search help and terms", de: "Hilfe und Begriffe durchsuchen" },
+  "help.close": { en: "Close help", de: "Hilfe schließen" },
+  "help.all": { en: "All articles", de: "Alle Artikel" },
+  "help.nothing": { en: "Nothing found for this.", de: "Dazu gibt es nichts." },
+  "help.glossary": { en: "Glossary", de: "Glossar" },
 
   "recent.title": { en: "Recent projects", de: "Zuletzt geöffnet" },
   "recent.unnamed": { en: "Without formula", de: "Ohne Summenformel" },

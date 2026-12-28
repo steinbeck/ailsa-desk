@@ -38,7 +38,8 @@
 .search-input::placeholder {
   color: var(--ink-soft);
 }
-.search-input::-webkit-search-cancel-button {
+/* Esc empties the field; the browser's own cross cannot be reached with the keyboard. */
+input::-webkit-search-cancel-button {
   display: none;
 }
 .found {
