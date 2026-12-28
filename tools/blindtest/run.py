@@ -213,8 +213,9 @@ def main():
     parser.add_argument("--forbid", type=pathlib.Path, action="append", default=[])
     parser.add_argument("--minutes", type=float, default=60)
     given = parser.parse_args()
+    given.core, given.cases, given.out = (p.resolve() for p in (given.core, given.cases, given.out))
     before = forbidding(given.forbid)
-    command = [*before, str(given.core.resolve()), "serve"]
+    command = [*before, str(given.core), "serve"]
     wanted = set(filter(None, given.only.split(",")))
     cases = [c for c in sorted(given.cases.iterdir()) if (c / "info.json").exists() and (not wanted or c.name in wanted)]
     if wanted - {c.name for c in cases}:
