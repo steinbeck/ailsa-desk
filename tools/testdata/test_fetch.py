@@ -10,7 +10,9 @@ import hashlib
 import io
 import json
 import re
+import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -59,20 +61,33 @@ def entry(path: str, data: bytes, **where) -> dict:
 
 FID = bytes(range(256)) * 64
 SPEC = b"##TITLE= x\n##END=\n"
+PIPE = b"\0" * 2048 + FID
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+GITHUB = f"https://raw.githubusercontent.com/someone/files/{COMMIT}/"
+MIT = f"MIT License\n\nCopyright (c) 2020 Someone\n\n{fetch.MIT_TEXT}\n".encode()
 
 
-class FetchTest(unittest.TestCase):
+class Fixture(unittest.TestCase):
     def setUp(self):
         packed = io.BytesIO()
         with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("top/1/fid", FID)
             archive.writestr("top/big.bin", b"\0\1\2\3" * 10)
+        tarred = io.BytesIO()
+        with tarfile.open(fileobj=tarred, mode="w:gz") as archive:
+            for name, data in (("top/hsqc.pip", PIPE), ("top/other", b"x")):
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
         self.web = Web(
             {
                 "https://nmrxiv.org/api/v1/P1": self.nmrxiv("CC0-1.0"),
                 "https://zenodo.org/api/records/7": self.zenodo("cc-by-4.0"),
                 "https://example.org/a.zip": packed.getvalue(),
-                "https://example.org/s.dx": SPEC,
+                "https://zenodo.org/api/records/7/files/s.dx/content": SPEC,
+                "https://zenodo.org/api/records/7/files/h.tgz/content": tarred.getvalue(),
+                GITHUB + "LICENSE": MIT,
+                GITHUB + "examples/a.nmrML": SPEC,
             }
         )
         self.datasets = [
@@ -80,6 +95,7 @@ class FetchTest(unittest.TestCase):
                 "id": "one",
                 "format": "bruker",
                 "license": "CC0-1.0",
+                "redistributable": True,
                 "lab": "x",
                 "subsets": ["ci-small", "full"],
                 "source": {"kind": "nmrxiv", "project": "P1", "sample": "S1"},
@@ -89,12 +105,29 @@ class FetchTest(unittest.TestCase):
                 "id": "two",
                 "format": "jcamp-dx",
                 "license": "CC-BY-4.0",
+                "redistributable": True,
                 "lab": "y",
                 "subsets": ["full"],
                 "source": {"kind": "zenodo", "record": 7},
-                "files": [entry("s.dx", SPEC, url="https://example.org/s.dx")],
+                "files": [entry("s.dx", SPEC, url="https://zenodo.org/api/records/7/files/s.dx/content")],
             },
         ]
+        self.mit = {
+            "id": "three",
+            "format": "nmrml",
+            "license": "MIT",
+            "redistributable": False,
+            "lab": "z",
+            "subsets": ["full"],
+            "source": {
+                "kind": "github",
+                "repository": "someone/files",
+                "commit": COMMIT,
+                "license_file": "LICENSE",
+                "license_sha256": hashlib.sha256(MIT).hexdigest(),
+            },
+            "files": [entry("a.nmrML", SPEC, url=GITHUB + "examples/a.nmrML")],
+        }
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.dest = Path(folder.name) / "data"
@@ -105,7 +138,8 @@ class FetchTest(unittest.TestCase):
 
     @staticmethod
     def nmrxiv(spdx) -> bytes:
-        return json.dumps({"data": {"license": spdx and {"spdx_id": spdx}}}).encode()
+        studies = [{"download_url": "https://example.org/a.zip"}, {"download_url": None}]
+        return json.dumps({"data": {"license": spdx and {"spdx_id": spdx}, "studies": studies}}).encode()
 
     @staticmethod
     def zenodo(name) -> bytes:
@@ -121,6 +155,8 @@ class FetchTest(unittest.TestCase):
     def stored(self) -> list[str]:
         return sorted(str(p.relative_to(self.dest)) for p in self.dest.rglob("*") if p.is_file())
 
+
+class FetchTest(Fixture):
     def test_downloads_and_verifies(self):
         self.assertEqual(self.run_script("--subset", "full")[0], 0)
         self.assertEqual((self.dest / "one/1/fid").read_bytes(), FID)
@@ -163,14 +199,76 @@ class FetchTest(unittest.TestCase):
                 self.assertEqual(self.stored(), [])
 
     def test_manifest_cannot_widen_the_gate(self):
-        self.datasets[0]["license"] = "CC-BY-NC-4.0"
+        self.datasets[0].update(license="CC-BY-NC-4.0", redistributable=False)
         self.web.pages["https://nmrxiv.org/api/v1/P1"] = self.nmrxiv("CC-BY-NC-4.0")
         code, text = self.run_script()
         self.assertEqual(code, 2)
         self.assertIn("the manifest names 'CC-BY-NC-4.0'", text)
-        self.datasets[0].update(license="CC0-1.0", source={"kind": "website"})
+        self.datasets[0].update(license="CC0-1.0", redistributable=True, source={"kind": "website"})
         self.assertEqual(self.run_script()[0], 2)
         self.assertEqual(self.stored(), [])
+
+    def test_files_must_belong_to_the_source_whose_license_was_read(self):
+        for number, key in ((0, "archive"), (1, "url")):
+            with self.subTest(self.datasets[number]["id"]):
+                before = self.datasets[number]["files"][0][key]
+                self.datasets[number]["files"][0][key] = "https://elsewhere.org/files/s.dx"
+                code, text = self.run_script("--subset", "full", "--id", self.datasets[number]["id"])
+                self.assertEqual(code, 2)
+                self.assertIn("does not belong to the source", text)
+                self.datasets[number]["files"][0][key] = before
+        self.assertEqual(self.stored(), [])
+
+    def test_reads_members_of_a_tar_archive(self):
+        url = "https://zenodo.org/api/records/7/files/h.tgz/content"
+        self.datasets[1]["files"] = [entry("hsqc.pip", PIPE, archive=url, member="top/hsqc.pip")]
+        self.assertEqual(self.run_script("--id", "two")[0], 0)
+        self.assertEqual((self.dest / "two/hsqc.pip").read_bytes(), PIPE)
+        self.datasets[1]["files"].append(entry("no", b"x", archive=url, member="top/missing"))
+        self.assertEqual(self.run_script("--id", "two")[0], 1)
+
+    def test_mit_files_from_a_pinned_commit(self):
+        self.datasets.append(self.mit)
+        self.assertEqual(self.run_script("--id", "three")[0], 0)
+        self.assertEqual(self.stored(), ["three/a.nmrML"])
+
+    def test_mit_needs_the_exact_text_and_the_pinned_file(self):
+        self.datasets.append(self.mit)
+        extra = MIT + b"\nThe files in examples/ are for non-commercial use only.\n"
+        note = b"Data: see terms of use\n" + MIT
+        changed = MIT.replace(b"Someone", b"Someone Else")
+        for name, body, pinned in (
+            ("addition", extra, extra),
+            ("note above", note, note),
+            ("weaker text", MIT.replace(b"sublicense, and/or sell", b"and sublicense"), None),
+            ("another file than the pinned one", changed, MIT),
+        ):
+            with self.subTest(name):
+                self.web.pages[GITHUB + "LICENSE"] = body
+                self.mit["source"]["license_sha256"] = hashlib.sha256(pinned or body).hexdigest()
+                code, text = self.run_script("--id", "three")
+                self.assertEqual(code, 2, text)
+                self.assertIn("which is not accepted for github", text)
+        self.assertEqual(self.stored(), [])
+
+    def test_mit_is_accepted_from_github_only_and_never_as_redistributable(self):
+        self.web.pages["https://nmrxiv.org/api/v1/P1"] = self.nmrxiv("MIT")
+        self.datasets[0].update(license="MIT", redistributable=False)
+        self.assertEqual(self.run_script()[0], 2)
+        self.mit["redistributable"] = True
+        self.datasets = [self.mit]
+        code, text = self.run_script("--id", "three")
+        self.assertEqual(code, 2)
+        self.assertIn("`redistributable` does not fit", text)
+
+    def test_github_needs_a_full_commit(self):
+        for commit in ("main", COMMIT[:12], COMMIT + "/../../x"):
+            with self.subTest(commit):
+                self.mit["source"]["commit"] = commit
+                self.datasets = [self.mit]
+                code, text = self.run_script("--id", "three")
+                self.assertEqual(code, 2)
+                self.assertIn("full commit hash", text)
 
     def test_wrong_checksum_is_reported_and_not_kept(self):
         self.datasets[0]["files"][0]["sha256"] = "0" * 64
@@ -207,6 +305,50 @@ class FetchTest(unittest.TestCase):
                 self.assertRaises(fetch.FetchError, fetch.target_of, self.dest, {"id": "x"}, {"path": path})
 
 
+class AuditTest(Fixture):
+    """Download-only files must neither be in the repository nor be shipped."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = self.manifest.parent / "repository"
+        self.root.mkdir()
+
+    def problems(self) -> list[str]:
+        return fetch.audit([*self.datasets, self.mit], self.root)
+
+    def test_clean_repository(self):
+        (self.root / "free.dx").write_bytes(FID)
+        self.assertEqual(self.problems(), [])
+
+    def test_finds_a_copy_under_any_name(self):
+        (self.root / "docs").mkdir()
+        (self.root / "docs/sample.xml").write_bytes(SPEC)
+        self.datasets = self.datasets[:1]
+        self.assertEqual(len(self.problems()), 1)
+        self.assertIn("docs/sample.xml: copy of three/a.nmrML", self.problems()[0])
+
+    def test_finds_copies_git_tracks_but_not_ignored_ones(self):
+        self.datasets = self.datasets[:1]
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        (self.root / ".gitignore").write_text("/cache/\n")
+        (self.root / "cache").mkdir()
+        (self.root / "cache/a.nmrML").write_bytes(SPEC)
+        self.assertEqual(self.problems(), [])
+        (self.root / "new.nmrML").write_bytes(SPEC)
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_shipping_is_refused(self):
+        self.mit["subsets"].append(fetch.SHIPPED_SUBSET)
+        self.assertIn("must not be shipped", self.problems()[0])
+
+    def test_flag_must_match_the_license(self):
+        self.mit["redistributable"] = True
+        self.assertIn("must be false for MIT", self.problems()[0])
+        self.mit["redistributable"] = False
+        del self.datasets[0]["redistributable"]
+        self.assertIn("one: `redistributable` must be true", self.problems()[0])
+
+
 class ManifestTest(unittest.TestCase):
     """The committed manifest itself."""
 
@@ -215,17 +357,21 @@ class ManifestTest(unittest.TestCase):
         cls.datasets = json.loads(fetch.MANIFEST.read_text(encoding="utf-8"))["datasets"]
 
     def test_entries_are_complete(self):
-        needed = {"id", "format", "experiments", "source", "doi", "url", "license", "lab", "attribution", "subsets", "files"}
+        needed = {"id", "format", "experiments", "source", "url", "license", "redistributable", "lab", "attribution"}
+        needed |= {"subsets", "files", "raw", "processed"}
         for dataset in self.datasets:
             with self.subTest(dataset.get("id")):
                 self.assertLessEqual(needed, dataset.keys())
-                self.assertIn(dataset["license"], fetch.ACCEPTED_LICENSES)
+                self.assertIn(dataset["license"], fetch.ACCEPTED_LICENSES[dataset["source"]["kind"]])
                 self.assertTrue(dataset["files"])
                 self.assertIn("full", dataset["subsets"])
                 for item in dataset["files"]:
                     fetch.target_of(Path("/x"), dataset, item)
                     self.assertRegex(item["sha256"], r"^[0-9a-f]{64}$")
                     self.assertTrue(("member" in item and "archive" in item) or "url" in item)
+
+    def test_nothing_download_only_is_in_this_repository_or_shipped(self):
+        self.assertEqual(fetch.audit(self.datasets, fetch.REPOSITORY), [])
 
     def test_ids_and_paths_are_unique(self):
         ids = [dataset["id"] for dataset in self.datasets]

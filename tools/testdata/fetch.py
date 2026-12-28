@@ -10,19 +10,23 @@ Python 3.9 or newer, standard library only.
     python tools/testdata/fetch.py --id varian-hygrophorone --id jcamp-ethylbenzene
     python tools/testdata/fetch.py --list
     python tools/testdata/fetch.py --verify            # offline check of what is there
+    python tools/testdata/fetch.py --audit             # offline check that nothing download-only is in the repository
 
 What it guarantees:
 
-* Licence. Before the first byte of a dataset is stored, the licence is read again from the repository that
-  hosts it (nmrXiv, Zenodo) and compared with the manifest. The run stops if the repository names another
-  licence than the manifest, or one that is not on the list of accepted licences below. If the licence cannot be read,
-  nothing is downloaded.
+* Licence. Before the first byte of a dataset is stored, the licence is read again from the place that hosts it
+  and compared with the manifest. For nmrXiv and Zenodo that is the licence field of the record, for GitHub the licence
+  file at the pinned commit, word for word. The run stops if the answer is another licence than the one in the
+  manifest, or one that is not accepted for this kind of source. If the licence cannot be read, nothing is downloaded.
+* Redistribution. Data under CC0 or CC BY may be copied into this repository or shipped with the application. Files
+  under MIT may only be downloaded by this script (`"redistributable": false`). --audit fails if such a file is
+  found in the repository or belongs to the subset that is shipped with the application.
 * Integrity. Every file is compared with the size and SHA-256 recorded in the manifest. A file that does not match
   is deleted and reported.
 * Resuming. Finished files are kept, an interrupted plain download continues where it stopped. Members of a remote ZIP
   archive are read with HTTP range requests, so that a 200 MB archive is not downloaded for one small file.
 
-Exit status: 0 all good, 1 a file is missing or does not match, 2 licence refused or not readable, 3 wrong usage.
+Exit status: 0 all good, 1 a file is missing or does not match or the audit failed, 2 licence refused or not readable, 3 wrong usage.
 """
 
 from __future__ import annotations
@@ -32,7 +36,11 @@ import hashlib
 import io
 import json
 import os
+import re
+import subprocess
 import sys
+import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -42,10 +50,19 @@ from pathlib import Path, PurePosixPath
 
 USER_AGENT = "testdata-fetch/1"  # neutral on purpose: no project, no person
 ENV_VAR = "AILSA_DESK_TESTDATA"
-MANIFEST = Path(__file__).resolve().parents[2] / "testdata" / "manifest.json"
+REPOSITORY = Path(__file__).resolve().parents[2]
+MANIFEST = REPOSITORY / "testdata" / "manifest.json"
 
 # The gate. It is code and not part of the manifest on purpose: an edited manifest must not be able to widen it.
-ACCEPTED_LICENSES = {"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"}
+REDISTRIBUTABLE = {"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"}
+ACCEPTED_LICENSES = {
+    "nmrxiv": REDISTRIBUTABLE,
+    "zenodo": REDISTRIBUTABLE,
+    "github": {"MIT"},  # download only, see `redistributable`
+}
+
+# Datasets in this subset are packed into the application. None yet; the name is reserved so that the audit can guard it.
+SHIPPED_SUBSET = "app"
 
 # How the repositories spell these licences.
 LICENSE_ALIASES = {
@@ -53,8 +70,23 @@ LICENSE_ALIASES = {
     "cc-zero": "CC0-1.0",
     "cc-by-3.0": "CC-BY-3.0",
     "cc-by-4.0": "CC-BY-4.0",
+    "mit": "MIT",
     "cc-by": "CC-BY-4.0",  # Zenodo's old identifier for "Creative Commons Attribution 4.0 International"
 }
+
+# The MIT licence after its title and copyright lines, with all white space reduced to single blanks.
+MIT_TEXT = (
+    "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated "
+    'documentation files (the "Software"), to deal in the Software without restriction, including without limitation '
+    "the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to "
+    "permit persons to whom the Software is furnished to do so, subject to the following conditions: The above "
+    "copyright notice and this permission notice shall be included in all copies or substantial portions of the "
+    'Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT '
+    "LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT "
+    "SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION "
+    "OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER "
+    "DEALINGS IN THE SOFTWARE."
+)
 
 BLOCK = 1 << 18
 RETRIES = 8
@@ -166,36 +198,120 @@ class RemoteFile(io.RawIOBase):
 # Licence
 
 
+def github_base(source: dict) -> str:
+    """The address below which every file of a GitHub source has to live: one repository at one full commit."""
+    repository, commit = source["repository"], source["commit"]
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise LicenseRefused(f"not a repository with a full commit hash: {repository!r} at {commit!r}")
+    return f"https://raw.githubusercontent.com/{repository}/{commit}/"
+
+
+def is_mit(text: str) -> bool:
+    """True for the unchanged MIT text, preceded only by its title and by copyright lines."""
+    head, found, rest = text.partition("Permission is hereby granted")
+    lines = [line.strip() for line in head.splitlines() if line.strip()]
+    titles = {"mit license", "the mit license", "the mit license (mit)"}
+    return (
+        bool(found)
+        and all(line.lower() in titles or line.lower().startswith("copyright") for line in lines)
+        and " ".join((found + rest).split()) == MIT_TEXT
+    )
+
+
 def published_license(source: dict, cache: dict) -> str:
-    """Ask the hosting repository for the licence. Returns the repository's own identifier."""
+    """Ask the place that hosts the data for the licence. Returns its own identifier for it."""
     kind = source["kind"]
-    key = (kind, source.get("project") or source.get("record"))
+    key = (kind, source.get("project") or source.get("record") or (source.get("repository"), source.get("commit")))
     if key not in cache:
         if kind == "nmrxiv":
             data = get_json(f"https://nmrxiv.org/api/v1/{source['project']}")["data"]
             cache[key] = ((data.get("license") or {}).get("spdx_id")) or ""
+            cache[("archives", source["project"])] = {
+                urllib.parse.unquote(study.get("download_url") or "") for study in data.get("studies") or []
+            }
         elif kind == "zenodo":
             data = get_json(f"https://zenodo.org/api/records/{source['record']}")
             cache[key] = ((data["metadata"].get("license") or {}).get("id")) or ""
+        elif kind == "github":
+            with open_url(github_base(source) + source["license_file"]) as response:
+                body = response.read()
+            cache[key] = "MIT" if is_mit(body.decode("utf-8", "replace")) else "a text that is not the MIT licence"
+            if hashlib.sha256(body).hexdigest() != source["license_sha256"]:
+                cache[key] = "a licence file that differs from the pinned one"
         else:
             raise LicenseRefused(f"no licence check for source kind {kind!r}")
     return cache[key]
 
 
+def check_addresses(dataset: dict, cache: dict) -> None:
+    """The licence was read for one project, record or commit, so the files have to come from there and nowhere else."""
+    source = dataset["source"]
+    if source["kind"] == "zenodo":
+        base = f"https://zenodo.org/api/records/{source['record']}/files/"
+    elif source["kind"] == "github":
+        base = github_base(source)
+    else:
+        base = "https://"
+    listed = cache.get(("archives", source.get("project")), set())
+    for entry in dataset["files"]:
+        address = entry.get("url") or entry["archive"]
+        foreign = source["kind"] == "nmrxiv" and urllib.parse.unquote(address) not in listed
+        if foreign or not address.startswith(base) or "/../" in address:
+            raise LicenseRefused(f"{dataset['id']}: {address} does not belong to the source the licence was read for")
+
+
 def check_license(dataset: dict, cache: dict) -> str:
-    recorded = dataset["license"]
-    if recorded not in ACCEPTED_LICENSES:
-        raise LicenseRefused(f"{dataset['id']}: the manifest names {recorded!r}, which is not accepted")
+    recorded, kind = dataset["license"], dataset["source"]["kind"]
+    accepted = ACCEPTED_LICENSES.get(kind, set())
+    if recorded not in accepted:
+        raise LicenseRefused(f"{dataset['id']}: the manifest names {recorded!r}, which is not accepted for {kind}")
+    if dataset["redistributable"] is not (recorded in REDISTRIBUTABLE):
+        raise LicenseRefused(f"{dataset['id']}: `redistributable` does not fit the licence {recorded}")
     try:
         raw = published_license(dataset["source"], cache)
     except (FetchError, KeyError, TypeError, ValueError) as error:
         raise LicenseRefused(f"{dataset['id']}: the licence could not be read ({error})") from error
     published = LICENSE_ALIASES.get(raw.lower())
-    if published not in ACCEPTED_LICENSES:
-        raise LicenseRefused(f"{dataset['id']}: the repository names {raw or 'no licence'!r}, which is not accepted")
+    if published not in accepted:
+        raise LicenseRefused(f"{dataset['id']}: the source names {raw or 'no licence'!r}, which is not accepted for {kind}")
     if published != recorded:
-        raise LicenseRefused(f"{dataset['id']}: the repository names {published}, the manifest {recorded}")
+        raise LicenseRefused(f"{dataset['id']}: the source names {published}, the manifest {recorded}")
+    check_addresses(dataset, cache)
     return published
+
+
+def repository_files(root: Path) -> list[Path]:
+    """All files git tracks or would add. Without git: everything outside hidden folders and the download cache."""
+    try:
+        command = ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+        names = subprocess.run(command, capture_output=True, check=True).stdout.decode("utf-8", "surrogateescape")
+        return [root / name for name in names.split("\0") if name]
+    except (OSError, subprocess.CalledProcessError):
+        skip = root / "testdata" / "cache"
+        found = (path for path in root.rglob("*") if skip not in path.parents)
+        return [path for path in found if not any(part.startswith(".") for part in path.relative_to(root).parts)]
+
+
+def audit(datasets: list[dict], root: Path) -> list[str]:
+    """Problems with data that may be downloaded but not passed on. Offline."""
+    problems = []
+    download_only: dict[tuple, str] = {}
+    for dataset in datasets:
+        free = dataset["license"] in REDISTRIBUTABLE
+        if dataset.get("redistributable") is not free:
+            problems.append(f"{dataset['id']}: `redistributable` must be {str(free).lower()} for {dataset['license']}")
+        if not free or dataset.get("redistributable") is not True:
+            if SHIPPED_SUBSET in dataset["subsets"]:
+                problems.append(f"{dataset['id']}: {dataset['license']} data must not be shipped with the application")
+            for entry in dataset["files"]:
+                download_only[(entry["size"], entry["sha256"])] = f"{dataset['id']}/{entry['path']}"
+    sizes = {size for size, _ in download_only}
+    for path in repository_files(root):
+        if path.is_file() and not path.is_symlink() and path.stat().st_size in sizes:
+            name = download_only.get((path.stat().st_size, sha256_of(path)))
+            if name:
+                problems.append(f"{path.relative_to(root)}: copy of {name}, which must not be in the repository")
+    return problems
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -251,13 +367,40 @@ def fetch_plain(url: str, target: Path, entry: dict) -> None:
     finish(part, target, entry)
 
 
-def fetch_member(archive: zipfile.ZipFile, target: Path, entry: dict) -> None:
+class TarMembers:
+    """Members of a .tar.gz archive. It has no index, so it is downloaded once into a temporary file."""
+
+    def __init__(self, url: str):
+        self.file = tempfile.TemporaryFile()
+        try:
+            with open_url(url) as response:
+                for chunk in iter(lambda: response.read(1 << 18), b""):
+                    self.file.write(chunk)
+            self.file.seek(0)
+            self.archive = tarfile.open(fileobj=self.file, mode="r:gz")
+        except (tarfile.TarError, EOFError, TimeoutError, ConnectionError, OSError) as error:
+            raise FetchError(f"{url}: {error}") from error
+
+    def open(self, name: str):
+        member = self.archive.getmember(name)
+        if not member.isfile():
+            raise KeyError(f"{name} is not a regular file")
+        return self.archive.extractfile(member)
+
+
+def open_archive(url: str):
+    if url.removesuffix("/content").endswith((".tgz", ".tar.gz")):
+        return TarMembers(url)
+    return zipfile.ZipFile(io.BufferedReader(RemoteFile(url), 1 << 16))
+
+
+def fetch_member(archive, target: Path, entry: dict) -> None:
     part = target.with_name(target.name + ".part")
     try:
         with archive.open(entry["member"]) as source, open(part, "wb") as out:
             for chunk in iter(lambda: source.read(1 << 18), b""):
                 out.write(chunk)
-    except (KeyError, zipfile.BadZipFile) as error:
+    except (KeyError, zipfile.BadZipFile, tarfile.TarError, EOFError) as error:
         raise FetchError(f"{entry['member']}: {error}") from error
     finish(part, target, entry)
 
@@ -269,7 +412,7 @@ def fetch_dataset(dataset: dict, root: Path, licenses: dict, say) -> list[str]:
         return []
     check_license(dataset, licenses)
     problems: list[str] = []
-    archives: dict[str, zipfile.ZipFile] = {}
+    archives: dict = {}
     for entry in todo:
         target = target_of(root, dataset, entry)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -277,7 +420,7 @@ def fetch_dataset(dataset: dict, root: Path, licenses: dict, say) -> list[str]:
             if "member" in entry:
                 url = entry["archive"]
                 if url not in archives:
-                    archives[url] = zipfile.ZipFile(io.BufferedReader(RemoteFile(url), 1 << 16))
+                    archives[url] = open_archive(url)
                 fetch_member(archives[url], target, entry)
             else:
                 fetch_plain(entry["url"], target, entry)
@@ -308,23 +451,31 @@ def select(manifest: dict, args: argparse.Namespace) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Download and check the Ailsa-Desk test data.")
-    parser.add_argument("--subset", choices=["ci-small", "full"], help="default: ci-small")
+    parser.add_argument("--subset", choices=["ci-small", "full", SHIPPED_SUBSET], help="default: ci-small")
     parser.add_argument("--format", action="append", help="only this format (repeatable)")
     parser.add_argument("--id", action="append", help="only this dataset (repeatable)")
     parser.add_argument("--dest", type=Path, help=f"target folder, default ${ENV_VAR}")
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     parser.add_argument("--list", action="store_true", help="show the selection and stop")
     parser.add_argument("--verify", action="store_true", help="check the files on disk without using the network")
+    parser.add_argument("--audit", action="store_true", help="check that no download-only file is in the repository")
     args = parser.parse_args(argv)
 
     with open(args.manifest, encoding="utf-8") as handle:
         manifest = json.load(handle)
+    if args.audit:
+        problems = audit(manifest["datasets"], REPOSITORY)
+        for problem in problems:
+            print(f"PROBLEM: {problem}", file=sys.stderr)
+        print("audit: " + (f"{len(problems)} problems" if problems else "nothing download-only in the repository"))
+        return 1 if problems else 0
     datasets = select(manifest, args)
 
     if args.list:
         for dataset in datasets:
             size = sum(entry["size"] for entry in dataset["files"]) / 1e6
-            print(f"{dataset['id']:38} {dataset['format']:14} {size:8.1f} MB  {dataset['license']:10} {dataset['lab']}")
+            note = "" if dataset["redistributable"] else "  [download only]"
+            print(f"{dataset['id']:38} {dataset['format']:14} {size:8.1f} MB  {dataset['license']:10} {dataset['lab']}{note}")
         print(f"{len(datasets)} datasets, {sum(e['size'] for d in datasets for e in d['files']) / 1e6:.1f} MB")
         return 0
 

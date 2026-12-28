@@ -5,10 +5,11 @@ Real measurements from public repositories, used to test the file readers. The f
 
 ```sh
 export AILSA_DESK_TESTDATA=/some/folder      # outside the checkout, or testdata/cache (ignored by git)
-python tools/testdata/fetch.py               # ci-small: 31 datasets, 48 MB
-python tools/testdata/fetch.py --subset full # everything: 48 datasets, 358 MB
+python tools/testdata/fetch.py               # ci-small: 42 datasets, 58 MB
+python tools/testdata/fetch.py --subset full # everything: 59 datasets, 368 MB
 python tools/testdata/fetch.py --list --subset full
 python tools/testdata/fetch.py --verify      # offline check of what is on disk
+python tools/testdata/fetch.py --audit       # offline check that nothing download-only is in this repository
 ```
 
 The script needs Python 3.9 or newer and nothing else. Its tests run without a network:
@@ -16,9 +17,20 @@ The script needs Python 3.9 or newer and nothing else. Its tests run without a n
 
 ## Rules
 
-- Only data under **CC0 1.0** or **CC BY** (3.0 or 4.0). The script asks nmrXiv or Zenodo for the licence before it stores
-  anything and stops if the answer is a different one, or none. The list of accepted licences is in the script, so that a
-  change to the manifest cannot widen it.
+- **What may be passed on.** 52 datasets are under **CC0 1.0** or **CC BY** (3.0 or 4.0). They are marked
+  `"redistributable": true` and may be copied into this repository or shipped with the application.
+- **What may only be downloaded.** 7 datasets come from two GitHub repositories under the **MIT licence**. They fill gaps for
+  which no CC0 or CC BY data exist: nmrML and rare forms of JCAMP-DX. They are marked `"redistributable": false`, **are not
+  redistributed by this project**, and never belong here as a copy. `fetch.py --audit` and the tests fail if one of these files
+  turns up in the repository under any name, or if its dataset is put into the subset `app`, which is reserved for data
+  shipped with the application.
+- **The licence is checked before every download.** For nmrXiv and Zenodo the script reads the licence field of the record and accepts
+  CC0 and CC BY only. For GitHub it reads the licence file at the pinned commit and accepts the unchanged MIT text only.
+  Files must come from the project, record or commit whose licence was read. The accepted licences are in the script, so a
+  change to the manifest cannot widen them.
+- **A stricter notice wins.** Files in the MIT repositories that point to an origin with other or unknown terms were left out: HMDB,
+  MetaboLights and BMRB examples in the nmrML repository, spectra from the NIST/Coblentz collection and from companies in the
+  JCAMP-DX repository.
 - Every file is pinned by size and SHA-256.
 - The files are unmodified. For most datasets only some files of the deposit are used; paths are relative to the folder of the
   sample. File and folder names are the original ones, including spaces, brackets and braces. Readers have to cope with them.
@@ -32,38 +44,47 @@ Each dataset goes to `$AILSA_DESK_TESTDATA/<id>/`. In the manifest:
 |---|---|
 | `id`, `format`, `experiments` | what it is |
 | `raw`, `processed` | free induction decays present; spectrum processed by the vendor's or another program present |
-| `source`, `url`, `doi`, `license`, `title`, `attribution` | where it comes from, and what CC BY asks us to name |
+| `source`, `url`, `doi`, `license`, `title`, `attribution` | where it comes from, and what the licence asks us to name |
+| `redistributable` | whether the files may be passed on; `false` means download only |
 | `lab` | where it was measured, as far as the deposit says |
-| `subsets` | `ci-small` for every CI run, `full` for the complete set |
+| `subsets` | `ci-small` for every CI run, `full` for the complete set, `app` reserved for data shipped with the application (none yet) |
 | `notes` | what is special about the files |
-| `files` | `path` below the dataset folder, `size`, `sha256`, and either `url` or `archive` plus `member` (a file inside a ZIP archive) |
+| `files` | `path` below the dataset folder, `size`, `sha256`, and either `url` or `archive` plus `member` (a file inside a ZIP or tar.gz archive) |
 
 ## Coverage and gaps
 
-| Format | Datasets | Laboratories |
+| Format | Datasets | Named laboratories |
 |---|---:|---:|
 | Bruker TopSpin and XWIN-NMR | 8 | 8 |
 | Bruker, non-uniformly sampled | 3 | 2 |
-| Varian / Agilent VnmrJ | 4 | 4 |
+| Varian / Agilent VnmrJ | 5 | 4 |
 | JEOL .jdf | 7 | 6 |
-| JCAMP-DX, NMR | 8 | 8 |
-| NMRPipe | 3 | 3 |
+| JCAMP-DX, NMR | 13 | 11 |
+| NMRPipe | 6 | 4 |
+| nmrML | 2 | 2 |
 | NMReDATA | 3 | 3 |
 | mzML | 3 | 3 |
 | JCAMP-DX, IR and Raman | 3 | 3 |
 | JCAMP-DX, neither NMR nor IR | 1 | 1 |
-| Proprietary formats the app only recognises | 5 | 4 |
+| Proprietary formats the app only recognises | 5 | 3 |
 
-Not covered, because no file under an accepted licence was found:
+nmrML comes from two laboratories only. Not covered at all, because no file with acceptable terms was found:
 
-- **nmrML.** The real examples known to us are in the format's own repository (MIT licence).
 - **UV/Vis as JCAMP-DX.**
-- **JCAMP-DX in PAC form.** The NMR files use DIF, SQZ and DUP, or plain AFFN numbers.
-- **NMRPipe time-domain files and one-dimensional `.ft1`.**
+- **JCAMP-DX in PAC form.**
 - **ACD/Labs `.spectrus`.**
 - **Varian data with the spectrum processed by VnmrJ** (`phasefile`, `data`). For one Varian dataset the same spectra exist as
-  processed JCAMP-DX (`varian-hygrophorone` and `jcamp-hygrophorone`).
-- **Big-endian JEOL files.**
+  processed JCAMP-DX (`varian-hygrophorone` and `jcamp-hygrophorone`), for another as NMRPipe files
+  (`varian-ubiquitin-hsqc` and `nmrpipe-ubiquitin-hsqc`).
+- **JEOL files that are big-endian, or two-dimensional and already processed.** Processed one-dimensional `.jdf` files are there
+  (`jeol-malonate`, `jeol-siloxane-29si`).
+
+## A file we made ourselves
+
+`generated/citronellol-acetylation-1h.nmrML` is in this repository. It was written by `tools/testdata/make_nmrml.py` from the free induction
+decay of `bruker-nus-citronellol-raw`, experiment 17 (nmrXiv P93, sample S837, CC0 1.0). It validates against the schema of
+nmrML 1.0.rc1, and nmrglue reads the same numbers from it as from the original. It is **not** a measurement file from another laboratory and does
+not count as one in the table above.
 
 ## Sources
 
@@ -90,6 +111,7 @@ Not covered, because no file under an accepted licence was found:
 - **`varian-abienol`** (1H, 13C; ci-small). Sean Johnson: "Sean Johnson (NMRShiftDB datasets)", nmrXiv P75, sample S610, [doi:10.57992/nmrxiv.p75.s610](https://doi.org/10.57992/nmrxiv.p75.s610), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). S. Johnson, Michigan State University. Folders are numbered and lack the .fid suffix; an NMReDATA file with the assignment is included.
 - **`varian-ephedrine-400`** (1H; ci-small). Yu Tang: "Open Digital Reference Materials Unchain Controlled Substance Analysis", nmrXiv P120, sample S1242, [doi:10.57992/nmrxiv.p120.s1242](https://doi.org/10.57992/nmrxiv.p120.s1242), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Zhejiang University, Hangzhou. 400 MHz; folder names contain spaces.
 - **`varian-coprisamide-2d`** (1H, 13C, gCOSY, gHSQCAD, gHMBCAD, NOESY). Wenli Li, Zirong Deng, Yangang Wang, Fang Wang, Jiacheng Tian, Siyu Liu: "Expanding the chemical space of cinnamoyl-containing nonribosomal peptides via combinatorial biosynthesis", nmrXiv P218, sample S2788, [doi:10.57992/nmrxiv.p218.s2788](https://doi.org/10.57992/nmrxiv.p218.s2788), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Not stated (nmrXiv project P218, J. Nat. Prod. 2026). Full 2D set in VnmrJ format. The hypercomplex 2D experiments are arrays over phase.
+- **`varian-ubiquitin-hsqc`** (1H-15N HSQC; ci-small). Driscoll, Paul; Thompson, gary; Harris, Richard: "The Ubiquitin NMR Resource - Archive 1 [Backbone Experiments]", Zenodo 14791182, [doi:10.5281/zenodo.14791182](https://doi.org/10.5281/zenodo.14791182), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). University College London. INOVA data with 32-bit integers, unlike the other Varian datasets. The same measurement in NMRPipe form: nmrpipe-ubiquitin-hsqc.
 
 ### JEOL .jdf
 
@@ -97,8 +119,8 @@ Not covered, because no file under an accepted licence was found:
 - **`jeol-quercetin-cosy`** (COSY). Jonathan Bisson, Seon Beom Kim, David C Lankin, Prabhakar S Achanta, Shao-Nong Chen, Charlotte Simmler et al.: "CENAPTNMR", nmrXiv P33, sample S203, [doi:10.57992/nmrxiv.p33.s203](https://doi.org/10.57992/nmrxiv.p33.s203), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). University of Illinois Chicago, Center for Natural Product Technologies (CENAPT). Two-dimensional .jdf in single precision (data type 1); all other JEOL files here are double precision.
 - **`jeol-synthesis-soongsil`** (1H, 13C, COSY, NOESY). Jinju Kim, Seunghyeon Hwang, Ji Soo Kang, Taegwan Kim, Jonghoon Kim: "KJJ NPI Synth", nmrXiv P161, sample S1641, [doi:10.57992/nmrxiv.p161.s1641](https://doi.org/10.57992/nmrxiv.p161.s1641), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Soongsil University, Seoul, Department of Chemistry. 1D and 2D .jdf.
 - **`jeol-ephedrine-500`** (1H; ci-small). Yu Tang: "Open Digital Reference Materials Unchain Controlled Substance Analysis", nmrXiv P120, sample S1243, [doi:10.57992/nmrxiv.p120.s1243](https://doi.org/10.57992/nmrxiv.p120.s1243), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Zhejiang University, Hangzhou. 500 MHz .jdf plus processed spectra as JCAMP-DX.
-- **`jeol-siloxane-29si`** (29Si). Jay Baltisberger, Diana Omecinsky, Anes Kovacevic: "ADIABATIC INVERSION HAHN ECHO", nmrXiv P102, sample S908, [doi:10.57992/nmrxiv.p102.s908](https://doi.org/10.57992/nmrxiv.p102.s908), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Wacker Chemical Corporation, Ann Arbor, and Berea College. 29Si with home-made pulse sequences.
-- **`jeol-malonate`** (1H; ci-small). Rzepa, Henry: "Ethyl (2-phenylpropan-2-yl) malonate", Zenodo 3722793, [doi:10.14469/hpc/6468](https://doi.org/10.14469/hpc/6468), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Imperial College London, Department of Chemistry. The same 1H spectrum as .jdf, as JCAMP-DX and as MestReNova document.
+- **`jeol-siloxane-29si`** (29Si). Jay Baltisberger, Diana Omecinsky, Anes Kovacevic: "ADIABATIC INVERSION HAHN ECHO", nmrXiv P102, sample S908, [doi:10.57992/nmrxiv.p102.s908](https://doi.org/10.57992/nmrxiv.p102.s908), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Wacker Chemical Corporation, Ann Arbor, and Berea College. 29Si with home-made pulse sequences. Processed spectra: complex data on a ppm axis, not free induction decays.
+- **`jeol-malonate`** (1H; ci-small). Rzepa, Henry: "Ethyl (2-phenylpropan-2-yl) malonate", Zenodo 3722793, [doi:10.14469/hpc/6468](https://doi.org/10.14469/hpc/6468), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Imperial College London, Department of Chemistry. A processed 1H spectrum: .jdf with a ppm axis and complex data (26214 of 32768 points are valid), as JCAMP-DX and as MestReNova document.
 - **`jeol-dept-samara`** (1H, DEPT-135; ci-small). Leonova Marina; Baimuratov Marat; Klimochkin Yuri: "Primary NMR data", Zenodo 5223412, [doi:10.5281/zenodo.5223412](https://doi.org/10.5281/zenodo.5223412), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Samara State Technical University. 1H and DEPT-135 of one compound.
 
 ### JCAMP-DX, NMR
@@ -111,12 +133,25 @@ Not covered, because no file under an accepted licence was found:
 - **`jcamp-hsqc-imperial`** (HSQC; ci-small). Rzepa, Henry S.: "NMR data for Bis(ethanol) bis(4-benzoyl-1-(4-methoxybenzyl)-1H-pyrazol-5-olate)magnesium (17). 1H, 13C, HSQC", Zenodo 10800686, [doi:10.5281/zenodo.10800686](https://doi.org/10.5281/zenodo.10800686), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Imperial College London, Department of Chemistry. Small 2D NTUPLES file.
 - **`jcamp-menthol-nmrprocess`** (1H; ci-small). Jeannerat, Damien: "Chemistry data identification report", Zenodo 5374178, [doi:10.5281/zenodo.5374178](https://doi.org/10.5281/zenodo.5374178), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). NMRprocess.ch (D. Jeannerat).
 - **`jcamp-furfural-ilmenau`** (1H, 13C, 2H, COSY, HETCOR). Jonas Jaster; Elias Dressler; Robert Geitner; Gregor Alexander Groß: "Synthesis and Spectroscopic Characterization of Furan-2-Carbaldehyde-d", Zenodo 7849381, [doi:10.5281/zenodo.7849381](https://doi.org/10.5281/zenodo.7849381), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Technische Universität Ilmenau. Includes deuterium and a 13C-detected HETCOR, where the direct dimension is 13C.
+- **`jcamp-sqz-qmagnetics`** (1H; ci-small). cheminfo (copyright line of the licence): "jcamp-data-test: JCAMP-DX files for testing", [cheminfo/jcamp-data-test](https://github.com/cheminfo/jcamp-data-test) at commit [`eb40113f8952`](https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1), [MIT](https://github.com/cheminfo/jcamp-data-test/blob/eb40113f89523507839f10dd0ecda4585f2607a1/LICENSE), **download only, not redistributed**. Q Magnetics. FID of ibuprofen written entirely in SQZ form without DIF, the only such file we know.
+- **`jcamp-nanalysis`** (1H, T1 (pseudo-2D); ci-small). cheminfo (copyright line of the licence): "jcamp-data-test: JCAMP-DX files for testing", [cheminfo/jcamp-data-test](https://github.com/cheminfo/jcamp-data-test) at commit [`eb40113f8952`](https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1), [MIT](https://github.com/cheminfo/jcamp-data-test/blob/eb40113f89523507839f10dd0ecda4585f2607a1/LICENSE), **download only, not redistributed**. Nanalysis Corp.. Benchtop spectrometer: FIDs in AFFN, one of them a pseudo-2D NTUPLES file.
+- **`jcamp-oxford-instruments`** (1H; ci-small). cheminfo (copyright line of the licence): "jcamp-data-test: JCAMP-DX files for testing", [cheminfo/jcamp-data-test](https://github.com/cheminfo/jcamp-data-test) at commit [`eb40113f8952`](https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1), [MIT](https://github.com/cheminfo/jcamp-data-test/blob/eb40113f89523507839f10dd0ecda4585f2607a1/LICENSE), **download only, not redistributed**. Oxford Instruments. Benchtop spectrometer: FID of ethyl crotonate in AFFN, one point per line.
+- **`jcamp-jeol-export`** (1H; ci-small). cheminfo (copyright line of the licence): "jcamp-data-test: JCAMP-DX files for testing", [cheminfo/jcamp-data-test](https://github.com/cheminfo/jcamp-data-test) at commit [`eb40113f8952`](https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1), [MIT](https://github.com/cheminfo/jcamp-data-test/blob/eb40113f89523507839f10dd0ecda4585f2607a1/LICENSE), **download only, not redistributed**. Not stated (JEOL spectrometer). JCAMP-DX 5.00 written by the JEOL software itself, not by MestReNova; DIF with DUP.
+- **`jcamp-topspin-small`** (13C; ci-small). cheminfo (copyright line of the licence): "jcamp-data-test: JCAMP-DX files for testing", [cheminfo/jcamp-data-test](https://github.com/cheminfo/jcamp-data-test) at commit [`eb40113f8952`](https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1), [MIT](https://github.com/cheminfo/jcamp-data-test/blob/eb40113f89523507839f10dd0ecda4585f2607a1/LICENSE), **download only, not redistributed**. Not stated (Bruker spectrometer). TopSpin 3.7, one of the smallest complete spectra available (9 kB).
 
 ### NMRPipe
 
 - **`nmrpipe-ph-domain`** (1H-15N HSQC; ci-small). Chu, Nam; Viennet, Thibault; Cole, Philip; Arthanari, Haribabu; Salguero, Antonieta; Bae, Hwan et al.: "The structural determinants of PH domain-mediated regulation of Akt revealed by segmental labeling", Zenodo 4002744, [doi:10.5061/dryad.0p2ngf1xg](https://doi.org/10.5061/dryad.0p2ngf1xg), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Brigham and Women's Hospital, Boston.
 - **`nmrpipe-methyl-ucl`** (1H-13C HMQC (methyl TROSY); ci-small). Hansen, Dennis Flemming: "Solution-State Methyl NMR Spectroscopy of Large Non-Deuterated Proteins Enabled by Deep Neural Networks", Zenodo 10022405, [doi:10.5281/zenodo.10022405](https://doi.org/10.5281/zenodo.10022405), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). University College London. 13C in the indirect dimension.
 - **`nmrpipe-synuclein-osu`** (1H-15N HSQC). Li, Da-Wei; Hansen, Alexandar L.; Bruschweiler-Li, Lei; Yuan, Chunhua; Bruschweiler, Rafael: "2D NMR HSQC spectra of proteins and mouse urine with peaks picked by DEEP Picker", Zenodo 5155575, [doi:10.5281/zenodo.5155575](https://doi.org/10.5281/zenodo.5155575), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Ohio State University.
+- **`nmrpipe-ubiquitin-hsqc`** (1H-15N HSQC; ci-small). Driscoll, Paul; Thompson, gary; Harris, Richard: "The Ubiquitin NMR Resource - Archive 1 [Backbone Experiments]", Zenodo 14791182, [doi:10.5281/zenodo.14791182](https://doi.org/10.5281/zenodo.14791182), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). University College London. hsqc.pip is the 2D time-domain file, hsqc.dat the processed spectrum, hsqc.com the script between them. The original Varian data: varian-ubiquitin-hsqc.
+- **`nmrpipe-1d-groningen`** (13C CP (solid state), 1H (solid state); ci-small). Lasorsa, Alessia: "Probing photochemically-induced dynamic transitions by magic-angle-spinning NMR combined with in-situ irradiation. DATA", Zenodo 16746422, [doi:10.5281/zenodo.16746422](https://doi.org/10.5281/zenodo.16746422), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). University of Groningen. One-dimensional .ft1 files, the smaller one only 10 kB.
+- **`nmrpipe-1d-19f-ucl`** (19F; ci-small). Chan, Sammy; Streit, Julian Olivier; Włodarski, Tomasz; Mitropoulou, Alkistis; Cassaignau, Anaïs; Vujkovic Bukvin, Ivana et al.: "NMR dataset - Chan et al, 2026, Structures of protein folding intermediates on the ribosome", Zenodo 19210765, [doi:10.5281/zenodo.19210765](https://doi.org/10.5281/zenodo.19210765), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). University College London. One-dimensional time-domain file.
+
+### nmrML
+
+- **`nmrml-hop-ipb`** (1H; ci-small). COSMOS and David Wishart (copyright line of the licence): "nmrML: example files", [nmrML/nmrML](https://github.com/nmrML/nmrML) at commit [`99b854e7dc61`](https://github.com/nmrML/nmrML/tree/99b854e7dc61ca85fcae16a068691dde160fa012), [MIT](https://github.com/nmrML/nmrML/blob/99b854e7dc61ca85fcae16a068691dde160fa012/LICENSE), **download only, not redistributed**. Leibniz Institute of Plant Biochemistry, Halle. Hop extract. The same FID three times: Varian original, nmrML 1.0.rc1, and an older nmrML from before version 1.0 with other element names (cvTerm instead of cvParam). The Varian folder is the judge for both.
+- **`nmrml-gaba-bordeaux`** (1H, 13C; ci-small). COSMOS and David Wishart (copyright line of the licence): "nmrML: example files", [nmrML/nmrML](https://github.com/nmrML/nmrML) at commit [`99b854e7dc61`](https://github.com/nmrML/nmrML/tree/99b854e7dc61ca85fcae16a068691dde160fa012), [MIT](https://github.com/nmrML/nmrML/blob/99b854e7dc61ca85fcae16a068691dde160fa012/LICENSE), **download only, not redistributed**. INRA Bordeaux, metabolomics platform (MetaboHUB). Gamma-aminobutyric acid, nmrML 1.0.rc1 next to the Bruker data it was made from.
 
 ### NMReDATA
 

@@ -18,6 +18,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P52",
@@ -204,6 +205,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P22",
@@ -831,6 +833,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P9",
@@ -1385,6 +1388,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P26",
@@ -1738,6 +1742,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P224",
@@ -2200,6 +2205,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P170",
@@ -2395,6 +2401,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P95",
@@ -2520,6 +2527,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P144",
@@ -2655,6 +2663,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P93",
@@ -3033,6 +3042,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P96",
@@ -3364,6 +3374,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P55",
@@ -3911,6 +3922,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P57",
@@ -4023,6 +4035,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P75",
@@ -4113,6 +4126,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P120",
@@ -4200,6 +4214,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P218",
@@ -4382,6 +4397,61 @@
    ]
   },
   {
+   "id": "varian-ubiquitin-hsqc",
+   "format": "varian",
+   "experiments": [
+    "1H-15N HSQC"
+   ],
+   "lab": "University College London",
+   "raw": true,
+   "processed": false,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "CC-BY-4.0",
+   "redistributable": true,
+   "source": {
+    "kind": "zenodo",
+    "record": 14791182
+   },
+   "title": "The Ubiquitin NMR Resource - Archive 1 [Backbone Experiments]",
+   "url": "https://zenodo.org/records/14791182",
+   "doi": "10.5281/zenodo.14791182",
+   "attribution": "Driscoll, Paul; Thompson, gary; Harris, Richard",
+   "notes": "INOVA data with 32-bit integers, unlike the other Varian datasets. The same measurement in NMRPipe form: nmrpipe-ubiquitin-hsqc.",
+   "files": [
+    {
+     "path": "hn_Nhsqc.fid/fid",
+     "archive": "https://zenodo.org/api/records/14791182/files/hn_Nhsqc.tgz/content",
+     "member": "hn_Nhsqc.fid/fid",
+     "size": 1055776,
+     "sha256": "e2b9aa7b5252ff4cfe463244a4c1d28041cb851514e203f8ca46bb00c897aa69"
+    },
+    {
+     "path": "hn_Nhsqc.fid/log",
+     "archive": "https://zenodo.org/api/records/14791182/files/hn_Nhsqc.tgz/content",
+     "member": "hn_Nhsqc.fid/log",
+     "size": 92,
+     "sha256": "ffd40a2a2e1c74c1ab086606baee62aa7f7baafffdfa92bb0f73da55ec6848dd"
+    },
+    {
+     "path": "hn_Nhsqc.fid/procpar",
+     "archive": "https://zenodo.org/api/records/14791182/files/hn_Nhsqc.tgz/content",
+     "member": "hn_Nhsqc.fid/procpar",
+     "size": 19295,
+     "sha256": "64a00d5214577152581047398c9ea77f65e89e20b8011d854a8f6ab8ed81f56b"
+    },
+    {
+     "path": "hn_Nhsqc.fid/text",
+     "archive": "https://zenodo.org/api/records/14791182/files/hn_Nhsqc.tgz/content",
+     "member": "hn_Nhsqc.fid/text",
+     "size": 27,
+     "sha256": "82f551723db9668009fae7037ff75c2758c237224bfc8138f3e63b3d6cf08d3b"
+    }
+   ]
+  },
+  {
    "id": "jeol-limonene",
    "format": "jeol-jdf",
    "experiments": [
@@ -4398,6 +4468,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P33",
@@ -4494,6 +4565,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P33",
@@ -4537,6 +4609,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P161",
@@ -4592,6 +4665,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P120",
@@ -4647,12 +4721,13 @@
     "29Si"
    ],
    "lab": "Wacker Chemical Corporation, Ann Arbor, and Berea College",
-   "raw": true,
-   "processed": false,
+   "raw": false,
+   "processed": true,
    "subsets": [
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P102",
@@ -4662,7 +4737,7 @@
    "url": "https://nmrxiv.org/sample/S908",
    "doi": "10.57992/nmrxiv.p102.s908",
    "attribution": "Jay Baltisberger, Diana Omecinsky, Anes Kovacevic",
-   "notes": "29Si with home-made pulse sequences.",
+   "notes": "29Si with home-made pulse sequences. Processed spectra: complex data on a ppm axis, not free induction decays.",
    "files": [
     {
      "path": "29Si AIHE -100ppm.jdf",
@@ -4701,13 +4776,14 @@
     "1H"
    ],
    "lab": "Imperial College London, Department of Chemistry",
-   "raw": true,
+   "raw": false,
    "processed": true,
    "subsets": [
     "ci-small",
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 3722793
@@ -4716,7 +4792,7 @@
    "url": "https://zenodo.org/records/3722793",
    "doi": "10.14469/hpc/6468",
    "attribution": "Rzepa, Henry",
-   "notes": "The same 1H spectrum as .jdf, as JCAMP-DX and as MestReNova document.",
+   "notes": "A processed 1H spectrum: .jdf with a ppm axis and complex data (26214 of 32768 points are valid), as JCAMP-DX and as MestReNova document.",
    "files": [
     {
      "path": "Cumyl_ethyl_malonate.jdf",
@@ -4753,6 +4829,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 5223412
@@ -4793,6 +4870,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P4",
@@ -4851,6 +4929,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P10",
@@ -4949,6 +5028,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P57",
@@ -4983,6 +5063,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P120",
@@ -5016,6 +5097,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P138",
@@ -5127,6 +5209,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 10800686
@@ -5159,6 +5242,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 5374178
@@ -5193,6 +5277,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 7849381
@@ -5236,6 +5321,188 @@
    ]
   },
   {
+   "id": "jcamp-sqz-qmagnetics",
+   "format": "jcamp-dx",
+   "experiments": [
+    "1H"
+   ],
+   "lab": "Q Magnetics",
+   "raw": true,
+   "processed": false,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "MIT",
+   "redistributable": false,
+   "source": {
+    "kind": "github",
+    "repository": "cheminfo/jcamp-data-test",
+    "commit": "eb40113f89523507839f10dd0ecda4585f2607a1",
+    "license_file": "LICENSE",
+    "license_sha256": "9508e4032c3614a8e0436d715414fdce730ecedc8cf0b0809801806c13c93483"
+   },
+   "title": "jcamp-data-test: JCAMP-DX files for testing",
+   "url": "https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1",
+   "attribution": "cheminfo (copyright line of the licence)",
+   "notes": "FID of ibuprofen written entirely in SQZ form without DIF, the only such file we know.",
+   "files": [
+    {
+     "path": "ibuprofen_j_ave_qmagnetics.jdx",
+     "url": "https://raw.githubusercontent.com/cheminfo/jcamp-data-test/eb40113f89523507839f10dd0ecda4585f2607a1/data/nmr/qmagnetics/ibuprofen_j_ave_qmagnetics.jdx",
+     "size": 162338,
+     "sha256": "933e68cf5086924dfb18adc8e811239e4268406fc2c110cae04d267056bf4889"
+    }
+   ]
+  },
+  {
+   "id": "jcamp-nanalysis",
+   "format": "jcamp-dx",
+   "experiments": [
+    "1H",
+    "T1 (pseudo-2D)"
+   ],
+   "lab": "Nanalysis Corp.",
+   "raw": true,
+   "processed": false,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "MIT",
+   "redistributable": false,
+   "source": {
+    "kind": "github",
+    "repository": "cheminfo/jcamp-data-test",
+    "commit": "eb40113f89523507839f10dd0ecda4585f2607a1",
+    "license_file": "LICENSE",
+    "license_sha256": "9508e4032c3614a8e0436d715414fdce730ecedc8cf0b0809801806c13c93483"
+   },
+   "title": "jcamp-data-test: JCAMP-DX files for testing",
+   "url": "https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1",
+   "attribution": "cheminfo (copyright line of the licence)",
+   "notes": "Benchtop spectrometer: FIDs in AFFN, one of them a pseudo-2D NTUPLES file.",
+   "files": [
+    {
+     "path": "1h.jdx",
+     "url": "https://raw.githubusercontent.com/cheminfo/jcamp-data-test/eb40113f89523507839f10dd0ecda4585f2607a1/data/nmr/nanalysis/1h.jdx",
+     "size": 85387,
+     "sha256": "f51e7c11dda83f2788838df11fe21830d67d36040fab2b8cfaf86234a22b2892"
+    },
+    {
+     "path": "pseudoT1.jdx",
+     "url": "https://raw.githubusercontent.com/cheminfo/jcamp-data-test/eb40113f89523507839f10dd0ecda4585f2607a1/data/nmr/nanalysis/pseudoT1.jdx",
+     "size": 656117,
+     "sha256": "492ce6a3693e97cbd415ccda3a06f1c879aff1bc402a2a76feaa26e098d22016"
+    }
+   ]
+  },
+  {
+   "id": "jcamp-oxford-instruments",
+   "format": "jcamp-dx",
+   "experiments": [
+    "1H"
+   ],
+   "lab": "Oxford Instruments",
+   "raw": true,
+   "processed": false,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "MIT",
+   "redistributable": false,
+   "source": {
+    "kind": "github",
+    "repository": "cheminfo/jcamp-data-test",
+    "commit": "eb40113f89523507839f10dd0ecda4585f2607a1",
+    "license_file": "LICENSE",
+    "license_sha256": "9508e4032c3614a8e0436d715414fdce730ecedc8cf0b0809801806c13c93483"
+   },
+   "title": "jcamp-data-test: JCAMP-DX files for testing",
+   "url": "https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1",
+   "attribution": "cheminfo (copyright line of the licence)",
+   "notes": "Benchtop spectrometer: FID of ethyl crotonate in AFFN, one point per line.",
+   "files": [
+    {
+     "path": "1h.jdx",
+     "url": "https://raw.githubusercontent.com/cheminfo/jcamp-data-test/eb40113f89523507839f10dd0ecda4585f2607a1/data/nmr/oxfordInstruments/1h.jdx",
+     "size": 1082343,
+     "sha256": "052757318c009113f91f8318a5c391158b3e67ab873826041060beaa1786801c"
+    }
+   ]
+  },
+  {
+   "id": "jcamp-jeol-export",
+   "format": "jcamp-dx",
+   "experiments": [
+    "1H"
+   ],
+   "lab": "not stated (JEOL spectrometer)",
+   "raw": false,
+   "processed": true,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "MIT",
+   "redistributable": false,
+   "source": {
+    "kind": "github",
+    "repository": "cheminfo/jcamp-data-test",
+    "commit": "eb40113f89523507839f10dd0ecda4585f2607a1",
+    "license_file": "LICENSE",
+    "license_sha256": "9508e4032c3614a8e0436d715414fdce730ecedc8cf0b0809801806c13c93483"
+   },
+   "title": "jcamp-data-test: JCAMP-DX files for testing",
+   "url": "https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1",
+   "attribution": "cheminfo (copyright line of the licence)",
+   "notes": "JCAMP-DX 5.00 written by the JEOL software itself, not by MestReNova; DIF with DUP.",
+   "files": [
+    {
+     "path": "1h.dx",
+     "url": "https://raw.githubusercontent.com/cheminfo/jcamp-data-test/eb40113f89523507839f10dd0ecda4585f2607a1/data/nmr/jeol/1h.dx",
+     "size": 71040,
+     "sha256": "b157282005b1eaf3393752cbd4324eec52b837acc70c4352481ff850c531d23b"
+    }
+   ]
+  },
+  {
+   "id": "jcamp-topspin-small",
+   "format": "jcamp-dx",
+   "experiments": [
+    "13C"
+   ],
+   "lab": "not stated (Bruker spectrometer)",
+   "raw": false,
+   "processed": true,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "MIT",
+   "redistributable": false,
+   "source": {
+    "kind": "github",
+    "repository": "cheminfo/jcamp-data-test",
+    "commit": "eb40113f89523507839f10dd0ecda4585f2607a1",
+    "license_file": "LICENSE",
+    "license_sha256": "9508e4032c3614a8e0436d715414fdce730ecedc8cf0b0809801806c13c93483"
+   },
+   "title": "jcamp-data-test: JCAMP-DX files for testing",
+   "url": "https://github.com/cheminfo/jcamp-data-test/tree/eb40113f89523507839f10dd0ecda4585f2607a1",
+   "attribution": "cheminfo (copyright line of the licence)",
+   "notes": "TopSpin 3.7, one of the smallest complete spectra available (9 kB).",
+   "files": [
+    {
+     "path": "low-resolution-carbon.jdx",
+     "url": "https://raw.githubusercontent.com/cheminfo/jcamp-data-test/eb40113f89523507839f10dd0ecda4585f2607a1/data/nmr/bruker/low-resolution-carbon.jdx",
+     "size": 8682,
+     "sha256": "db0ff39a9f7be3dc12a9d76eaee0209b84f77321b44e291f0a2f88fa031bde4f"
+    }
+   ]
+  },
+  {
    "id": "nmrpipe-ph-domain",
    "format": "nmrpipe",
    "experiments": [
@@ -5249,6 +5516,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 4002744
@@ -5286,6 +5554,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 10022405
@@ -5323,6 +5592,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 5155575
@@ -5337,6 +5607,316 @@
      "url": "https://zenodo.org/api/records/5155575/files/asyn.ft2/content",
      "size": 16386048,
      "sha256": "1271d1a8a176f51137baa0c6e5364cdaba331cc47964fc424c4d98a617575716"
+    }
+   ]
+  },
+  {
+   "id": "nmrpipe-ubiquitin-hsqc",
+   "format": "nmrpipe",
+   "experiments": [
+    "1H-15N HSQC"
+   ],
+   "lab": "University College London",
+   "raw": true,
+   "processed": true,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "CC-BY-4.0",
+   "redistributable": true,
+   "source": {
+    "kind": "zenodo",
+    "record": 14791182
+   },
+   "title": "The Ubiquitin NMR Resource - Archive 1 [Backbone Experiments]",
+   "url": "https://zenodo.org/records/14791182",
+   "doi": "10.5281/zenodo.14791182",
+   "attribution": "Driscoll, Paul; Thompson, gary; Harris, Richard",
+   "notes": "hsqc.pip is the 2D time-domain file, hsqc.dat the processed spectrum, hsqc.com the script between them. The original Varian data: varian-ubiquitin-hsqc.",
+   "files": [
+    {
+     "path": "hsqc.com",
+     "archive": "https://zenodo.org/api/records/14791182/files/hn_Nhsqc.tgz/content",
+     "member": "hn_Nhsqc.fid/hsqc.com",
+     "size": 1863,
+     "sha256": "35384599f40c4b297461c80f95f644e278635c3256c0cefe7e144a24b91b3ad5"
+    },
+    {
+     "path": "hsqc.dat",
+     "archive": "https://zenodo.org/api/records/14791182/files/hn_Nhsqc.tgz/content",
+     "member": "hn_Nhsqc.fid/hsqc.dat",
+     "size": 2625536,
+     "sha256": "ba749f7cfe7eab46498f0ed6dc1ca561ff4eadf8719befff72dd5306a43a134a"
+    },
+    {
+     "path": "hsqc.pip",
+     "archive": "https://zenodo.org/api/records/14791182/files/hn_Nhsqc.tgz/content",
+     "member": "hn_Nhsqc.fid/hsqc.pip",
+     "size": 1050624,
+     "sha256": "6676ca82aed0d47d05b852020b544ab4740257ba7cc134e52e41e5a4244bd241"
+    }
+   ]
+  },
+  {
+   "id": "nmrpipe-1d-groningen",
+   "format": "nmrpipe",
+   "experiments": [
+    "13C CP (solid state)",
+    "1H (solid state)"
+   ],
+   "lab": "University of Groningen",
+   "raw": false,
+   "processed": true,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "CC-BY-4.0",
+   "redistributable": true,
+   "source": {
+    "kind": "zenodo",
+    "record": 16746422
+   },
+   "title": "Probing photochemically-induced dynamic transitions by magic-angle-spinning NMR combined with in-situ irradiation. DATA",
+   "url": "https://zenodo.org/records/16746422",
+   "doi": "10.5281/zenodo.16746422",
+   "attribution": "Lasorsa, Alessia",
+   "notes": "One-dimensional .ft1 files, the smaller one only 10 kB.",
+   "files": [
+    {
+     "path": "1H_R119_rp7_pw.ft1",
+     "archive": "https://zenodo.org/api/records/16746422/files/SSNMR_data_v2.zip/content",
+     "member": "SSNMR_data/Figure6B-E_UV-induced_photo-crosslinking/1H_R119_rp7_pw.ft1",
+     "size": 264192,
+     "sha256": "802340e0c405db46583965e95531d2886769f491d9df0e850b60442095348c2e"
+    },
+    {
+     "path": "cp_R080_rp7_pw.ft1",
+     "archive": "https://zenodo.org/api/records/16746422/files/SSNMR_data_v2.zip/content",
+     "member": "SSNMR_data/Figure6B-E_UV-induced_photo-crosslinking/cp_R080_rp7_pw.ft1",
+     "size": 10240,
+     "sha256": "e25eadb3d5578112e087dc502078fecb31d347efc57d34eaf2b21dd5e4807d49"
+    }
+   ]
+  },
+  {
+   "id": "nmrpipe-1d-19f-ucl",
+   "format": "nmrpipe",
+   "experiments": [
+    "19F"
+   ],
+   "lab": "University College London",
+   "raw": true,
+   "processed": false,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "CC-BY-4.0",
+   "redistributable": true,
+   "source": {
+    "kind": "zenodo",
+    "record": 19210765
+   },
+   "title": "NMR dataset - Chan et al, 2026, Structures of protein folding intermediates on the ribosome",
+   "url": "https://zenodo.org/records/19210765",
+   "doi": "10.5281/zenodo.19210765",
+   "attribution": "Chan, Sammy; Streit, Julian Olivier; Włodarski, Tomasz; Mitropoulou, Alkistis; Cassaignau, Anaïs; Vujkovic Bukvin, Ivana et al.",
+   "notes": "One-dimensional time-domain file.",
+   "files": [
+    {
+     "path": "FLN5_732tfmF.fid",
+     "archive": "https://zenodo.org/api/records/19210765/files/NMRdata_StructuresOfIntermediates.zip/content",
+     "member": "NMRdata_StructuresOfIntermediates/FLN5_732tfmF.fid",
+     "size": 268288,
+     "sha256": "abfe224394e8a090ebc16b6914fd6fd0e894fc7094685922345969c1307d498d"
+    },
+    {
+     "path": "nmrproc.com",
+     "archive": "https://zenodo.org/api/records/19210765/files/NMRdata_StructuresOfIntermediates.zip/content",
+     "member": "NMRdata_StructuresOfIntermediates/nmrproc.com",
+     "size": 430,
+     "sha256": "2707d4dbd6ccdb8bda9d86134425fc89b9fa7010815042e0c9ca2d11de88e79d"
+    }
+   ]
+  },
+  {
+   "id": "nmrml-hop-ipb",
+   "format": "nmrml",
+   "experiments": [
+    "1H"
+   ],
+   "lab": "Leibniz Institute of Plant Biochemistry, Halle",
+   "raw": true,
+   "processed": false,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "MIT",
+   "redistributable": false,
+   "source": {
+    "kind": "github",
+    "repository": "nmrML/nmrML",
+    "commit": "99b854e7dc61ca85fcae16a068691dde160fa012",
+    "license_file": "LICENSE",
+    "license_sha256": "50e8e66415fe66e8874de96e0430630ea4ba3f1f407e3e524bb9bb550782d8d5"
+   },
+   "title": "nmrML: example files",
+   "url": "https://github.com/nmrML/nmrML/tree/99b854e7dc61ca85fcae16a068691dde160fa012",
+   "attribution": "COSMOS and David Wishart (copyright line of the licence)",
+   "notes": "Hop extract. The same FID three times: Varian original, nmrML 1.0.rc1, and an older nmrML from before version 1.0 with other element names (cvTerm instead of cvParam). The Varian folder is the judge for both.",
+   "files": [
+    {
+     "path": "FAM013_AHTM.PROTON_04.fid.nmrML",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/IPB_HopExample/nmrMLs.v2/FAM013_AHTM.PROTON_04.fid.nmrML",
+     "size": 386319,
+     "sha256": "80f593f5187fd2e2f0eb1aae904679fdf5f197961bda3f0392260c6eabd18c83"
+    },
+    {
+     "path": "FAM013_AHTM.PROTON_04.fid/fid",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/IPB_HopExample/FIDs/FAM013_AHTM.PROTON_04.fid/fid",
+     "size": 262204,
+     "sha256": "ffdb15ed7ec30d3e01d86a8a743958ea6e165c618f791a728956bee43a06ce81"
+    },
+    {
+     "path": "FAM013_AHTM.PROTON_04.fid/log",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/IPB_HopExample/FIDs/FAM013_AHTM.PROTON_04.fid/log",
+     "size": 545,
+     "sha256": "2099d1c544641c37794f9515135d8e81f8a2f60fc17737c76f8d8bb97fd0e74c"
+    },
+    {
+     "path": "FAM013_AHTM.PROTON_04.fid/procpar",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/IPB_HopExample/FIDs/FAM013_AHTM.PROTON_04.fid/procpar",
+     "size": 27443,
+     "sha256": "458e0230178a7642effa116ff32f005edda092f698899998300a4620096ca370"
+    },
+    {
+     "path": "FAM013_AHTM.PROTON_04.fid/text",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/IPB_HopExample/FIDs/FAM013_AHTM.PROTON_04.fid/text",
+     "size": 57,
+     "sha256": "7e6d44698b81c192e7318c55af239ae951d14ae4f02474f1eb6942e0601fd653"
+    },
+    {
+     "path": "old/FAM013_AHTM.PROTON_04.nmrML",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/IPB_HopExample/nmrMLs/FAM013_AHTM.PROTON_04.nmrML",
+     "size": 329153,
+     "sha256": "30b2763d28c4799bc2d2f07bfed3745348a42a1d1649a13a210ba41ff4abe0a2"
+    }
+   ]
+  },
+  {
+   "id": "nmrml-gaba-bordeaux",
+   "format": "nmrml",
+   "experiments": [
+    "1H",
+    "13C"
+   ],
+   "lab": "INRA Bordeaux, metabolomics platform (MetaboHUB)",
+   "raw": true,
+   "processed": true,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "MIT",
+   "redistributable": false,
+   "source": {
+    "kind": "github",
+    "repository": "nmrML/nmrML",
+    "commit": "99b854e7dc61ca85fcae16a068691dde160fa012",
+    "license_file": "LICENSE",
+    "license_sha256": "50e8e66415fe66e8874de96e0430630ea4ba3f1f407e3e524bb9bb550782d8d5"
+   },
+   "title": "nmrML: example files",
+   "url": "https://github.com/nmrML/nmrML/tree/99b854e7dc61ca85fcae16a068691dde160fa012",
+   "attribution": "COSMOS and David Wishart (copyright line of the licence)",
+   "notes": "Gamma-aminobutyric acid, nmrML 1.0.rc1 next to the Bruker data it was made from.",
+   "files": [
+    {
+     "path": "VZBBI_13R03_GABA/13C/acqus",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/13C/acqus",
+     "size": 10631,
+     "sha256": "60f39bbe608b3624ac2dfc0f66c38b271d4ae7086fc61b56dc4551bf83871529"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/13C/fid",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/13C/fid",
+     "size": 131072,
+     "sha256": "902bab85aa67db660e1c3b62e2371c2954ebd3854a0b906532fdc4ed865e5da3"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/13C/pdata/1/1i",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/13C/pdata/1/1i",
+     "size": 131072,
+     "sha256": "6544a690d0279c4679c50183387323b4f1b81ed3d287e7f379ef0c9db76a625d"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/13C/pdata/1/1r",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/13C/pdata/1/1r",
+     "size": 131072,
+     "sha256": "be6fe208b2adb1ca3b7f759681f7b3ca8a6638641950e67ebecc957f3a1dbe0e"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/13C/pdata/1/procs",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/13C/pdata/1/procs",
+     "size": 2056,
+     "sha256": "b1f3d7a5456d8a2bd8088fc46f260b33119b23b787b8ddddefc9b56624ad2915"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/13C/pulseprogram",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/13C/pulseprogram",
+     "size": 3508,
+     "sha256": "9fe69f3cd7651d5c98ab90cc68435c20baf6853fe40a6e001095e6cf495b2f7c"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/1H/acqus",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/1H/acqus",
+     "size": 10609,
+     "sha256": "b47b5a5c8caeb2e986a8458c5698b38983d7523876b20c8052a33f61e9c6575e"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/1H/fid",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/1H/fid",
+     "size": 131072,
+     "sha256": "dee83994c7b3c01036384266d6238ace4d6153b452db532e10b84d6f191c0758"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/1H/pdata/1/1i",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/1H/pdata/1/1i",
+     "size": 131072,
+     "sha256": "88c1a5132faf34d8be8ddc875b5b3f85af19929c10d0af4358ff34b135ed7b79"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/1H/pdata/1/1r",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/1H/pdata/1/1r",
+     "size": 131072,
+     "sha256": "06a6803f3d7ed8f8d365957e4d078f1f7042c30a7e45e386a486dd2307838df6"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/1H/pdata/1/procs",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/1H/pdata/1/procs",
+     "size": 2078,
+     "sha256": "5b6e2ea218b6d5b12e88df27241be1f88257cbf3e17a86037d3c15e08057931d"
+    },
+    {
+     "path": "VZBBI_13R03_GABA/1H/pulseprogram",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA/1H/pulseprogram",
+     "size": 1671,
+     "sha256": "2c90cebcbfec0c0da2930b31166a76fa42ebf30e91e2a24f269c1869540826fc"
+    },
+    {
+     "path": "VZBBI_13R03_GABA_13C.nmrML",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA_13C.nmrML",
+     "size": 353206,
+     "sha256": "0b2a3f9d64c6207595244d9cde29141af9e31f7be86ea057591eacd58f5c869f"
+    },
+    {
+     "path": "VZBBI_13R03_GABA_1H.nmrML",
+     "url": "https://raw.githubusercontent.com/nmrML/nmrML/99b854e7dc61ca85fcae16a068691dde160fa012/examples/reference_spectra_examples/metabohub/VZBBI_13R03_GABA_1H.nmrML",
+     "size": 278855,
+     "sha256": "2300c9a4ae21c338ab551acd8f470cbb445c99de2f0fa791fcae4f163f2650b5"
     }
    ]
   },
@@ -5356,6 +5936,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P22",
@@ -5595,6 +6176,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P62",
@@ -5631,6 +6213,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 1146869
@@ -5663,6 +6246,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 13950130
@@ -5694,6 +6278,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 10130758
@@ -5725,6 +6310,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 3828063
@@ -5758,6 +6344,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 7849381
@@ -5802,6 +6389,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 18009054
@@ -5845,6 +6433,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 7500539
@@ -5882,6 +6471,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 7500539
@@ -5914,6 +6504,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P120",
@@ -5955,6 +6546,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P120",
@@ -6012,6 +6604,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "nmrxiv",
     "project": "P142",
@@ -6060,6 +6653,7 @@
     "full"
    ],
    "license": "CC-BY-4.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 20355878
@@ -6092,6 +6686,7 @@
     "full"
    ],
    "license": "CC0-1.0",
+   "redistributable": true,
    "source": {
     "kind": "zenodo",
     "record": 10215318
