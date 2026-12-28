@@ -111,8 +111,64 @@ impl std::ops::AddAssign for Weight {
     }
 }
 
-/// Local servers cut a conversation that is too long without a word. It shows in the number of tokens they count: no
-/// tokenizer packs more than about six bytes of text and numbers into one on average.
-pub(crate) fn is_cut(tokens_seen: u64, sent: &Weight) -> bool {
-    tokens_seen > 0 && tokens_seen * 8 < sent.text
+/// Notices when a server drops part of the conversation. Local servers do that without a word when it becomes too long,
+/// usually at the beginning, where the instructions are. It shows in the number of tokens they count.
+#[derive(Debug, Default)]
+pub(crate) struct Gauge {
+    sent: Weight,
+    last: Option<u64>,
+    doubts: u32,
+}
+
+impl Gauge {
+    /// A new message of the user begins; servers may drop old thinking now, so the count may fall.
+    pub fn new_turn(&mut self) {
+        self.last = None;
+    }
+
+    /// Takes what was added since the last request and the count of the server; true if something was cut.
+    pub fn is_cut(&mut self, added: Weight, seen: u64) -> bool {
+        self.sent += added;
+        if seen == 0 {
+            // Not every server counts.
+            return false;
+        }
+        // No tokenizer packs more than about six bytes of text and numbers into a token on average.
+        if seen * 8 < self.sent.text {
+            return true;
+        }
+        // Or the count stands still although there is more to read. Once may be a quirk, twice is not.
+        let stands_still = self.last.is_some_and(|last| added.text >= 400 && seen < last + added.text / 16);
+        self.doubts = if stands_still { self.doubts + 1 } else { 0 };
+        self.last = Some(seen);
+        self.doubts >= 2
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(bytes: u64) -> Weight {
+        Weight { text: bytes, images: 0 }
+    }
+
+    #[test]
+    fn a_cut_conversation_is_noticed_and_a_whole_one_is_not() {
+        // Far too few tokens for what was sent.
+        assert!(Gauge::default().is_cut(text(40_000), 4_096));
+        // The count stands still at the limit of the server.
+        let mut g = Gauge::default();
+        let seen = [3_000, 4_090, 4_010, 4_096].map(|n| g.is_cut(text(4_000), n));
+        assert_eq!(seen, [false, false, false, true]);
+        // A normal conversation of numbers and words, with old thinking dropped at the second message of the user.
+        let mut g = Gauge::default();
+        assert!(!g.is_cut(text(30_000), 9_000));
+        assert!(!g.is_cut(text(2_000), 9_600));
+        g.new_turn();
+        assert!(!g.is_cut(text(500), 8_000));
+        assert!(!g.is_cut(text(500), 8_100));
+        // A server that does not count.
+        assert!(!Gauge::default().is_cut(text(1_000_000), 0));
+    }
 }

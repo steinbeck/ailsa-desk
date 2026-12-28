@@ -13,7 +13,8 @@ pub enum RunEvent {
     State {
         state: AiState,
     },
-    /// The next piece of a text of the model. Pieces with the same `part` belong together.
+    /// The next piece of a text of the model. Pieces with the same `part` belong together; the numbers begin anew when a
+    /// run is resumed.
     Text {
         #[ts(type = "number")]
         part: u64,

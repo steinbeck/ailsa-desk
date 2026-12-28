@@ -29,6 +29,7 @@ impl Reception for Nobody {
 
 const SYSTEM: &str = "You operate a small test program through its tools. Do exactly what is asked, step by step, using the \
                       tools. Answer briefly.";
+const FILLER: &str = "Correlation 12.34/163.11, two bonds, intensity 0.42, used. ";
 const TASK: &str = "First read the state of the project. Then look at the picture. Then set the link with the id l7. At the \
                     end answer in one line: the molecular formula, the colour of the left half of the picture, the colour \
                     of the right half.";
@@ -73,7 +74,11 @@ fn main() {
     let plan = Plan {
         model: model.clone(),
         effort: kind.starts_with("claude").then(|| "low".into()),
-        system: SYSTEM.into(),
+        // With LIVE_LONG the instructions do not fit into a small context.
+        system: format!(
+            "{}{SYSTEM}",
+            if std::env::var_os("LIVE_LONG").is_some() { FILLER.repeat(600) } else { String::new() }
+        ),
         strategy: "live".into(),
         limit_usd: Some(0.20),
         limit_tokens: None,
@@ -100,10 +105,10 @@ fn main() {
     // Then once more from the transcript, as after a restart.
     let past = Past::read(stage.lines.lock().unwrap().iter().map(String::as_str));
     let question = "Which link did you set before? Answer with its id only, without using a tool.";
-    let before = stage.shown().len();
+    stage.events.lock().unwrap().clear();
     let run = stage.engine.resume(provider, plan, stage.host(), past, Some(question.into()));
     let cause = run.wait(Duration::from_secs(300)).expect("five minutes were not enough");
-    let answer = stage.shown()[before..].to_owned();
+    let answer = stage.shown();
     println!("resumed: {cause:?}: {answer}, {:?}", run.usage());
     let remembered = cause == StopCause::Finished && answer.contains("l7");
     drop(front);

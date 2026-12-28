@@ -302,8 +302,9 @@ fn pausing_and_stopping_work_across_the_programs() {
     std::thread::sleep(Duration::from_millis(900));
     assert_eq!(play.stage.bench.names(), ["engine.run"]);
     run.go_on();
+    // Not only called, but at work: the third step of the script.
     play.stage.wait_until("the second engine", |e| {
-        e.iter().filter(|e| matches!(e, RunEvent::Call { tool, .. } if tool == "engine_run")).count() == 2
+        e.iter().any(|e| matches!(e, RunEvent::CallProgress { call, .. } if call == "toolu_2"))
     });
     run.stop();
     assert_eq!(run.wait(Duration::from_secs(15)), Some(StopCause::Stopped));

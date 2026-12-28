@@ -4,7 +4,7 @@
 //! generously. What differs is in the [`Profile`].
 
 use super::http::{Again, Complaint, Http, Patience, Trouble, busy, is_loopback, usually_passes};
-use super::{Provider, Readiness, Session, Task, Weight, is_cut};
+use super::{Gauge, Provider, Readiness, Session, Task, Weight};
 use crate::event::CostBasis;
 use crate::link::Link;
 use crate::prices::{Price, Tokens};
@@ -268,7 +268,7 @@ impl Provider for OpenAi {
             head,
             history: task.past.history,
             last_prompt: 0,
-            sent: Weight::default(),
+            gauge: Gauge::default(),
             unsent: Weight::default(),
             mistakes: 0,
         };
@@ -295,7 +295,7 @@ struct Conversation {
     head: Map<String, Value>,
     history: Vec<String>,
     last_prompt: u64,
-    sent: Weight,
+    gauge: Gauge,
     unsent: Weight,
     mistakes: u32,
 }
@@ -464,8 +464,8 @@ impl Conversation {
         }
         self.link.thought_done(&thought);
         self.link.text_done(&answer.text);
-        self.sent += std::mem::take(&mut self.unsent);
-        if is_cut(tokens.prompt(), &self.sent) {
+        let added = std::mem::take(&mut self.unsent);
+        if self.gauge.is_cut(added, tokens.prompt()) {
             return Err(StopCause::ContextTooSmall { seen: tokens.prompt() }.into());
         }
         self.last_prompt = tokens.prompt() + tokens.output;
@@ -522,6 +522,7 @@ impl Conversation {
 impl Session for Conversation {
     async fn turn(&mut self, message: &str) -> Result<(), StopCause> {
         self.push(json!({ "role": "user", "content": message }));
+        self.gauge.new_turn();
         loop {
             let mut answer = self.ask().await?;
             if !answer.refusal.is_empty() || answer.finish == "content_filter" {

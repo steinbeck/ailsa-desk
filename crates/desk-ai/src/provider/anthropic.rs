@@ -4,7 +4,7 @@
 //! model's thinking to every byte before it, and the cache works on the same condition.
 
 use super::http::{Complaint, Http, Patience, Trouble, busy, is_loopback, usually_passes};
-use super::{Provider, Readiness, Session, Task, Weight, is_cut};
+use super::{Gauge, Provider, Readiness, Session, Task, Weight};
 use crate::event::CostBasis;
 use crate::link::Link;
 use crate::prices::{PriceList, Tokens};
@@ -152,7 +152,7 @@ impl Provider for Anthropic {
             claude,
             free,
             last_prompt: 0,
-            sent: Weight::default(),
+            gauge: Gauge::default(),
             unsent: Weight::default(),
         };
         conversation.weigh_all();
@@ -172,8 +172,7 @@ struct Conversation {
     free: bool,
     /// Tokens of the last request and answer: what the cache holds.
     last_prompt: u64,
-    /// Everything sent so far, instructions and tools included.
-    sent: Weight,
+    gauge: Gauge,
     /// What was added since the last answer.
     unsent: Weight,
 }
@@ -289,9 +288,9 @@ impl Conversation {
         }
         match result {
             Ok(()) => {
-                self.sent += std::mem::take(&mut self.unsent);
+                let added = std::mem::take(&mut self.unsent);
                 let seen = reading.tokens.prompt();
-                if !self.claude && is_cut(seen, &self.sent) {
+                if !self.claude && self.gauge.is_cut(added, seen) {
                     return Err(StopCause::ContextTooSmall { seen }.into());
                 }
                 self.last_prompt = seen + reading.tokens.output;
@@ -341,6 +340,7 @@ fn calls_in(content: &[Value]) -> impl Iterator<Item = (&str, &str, &Value)> {
 impl Session for Conversation {
     async fn turn(&mut self, message: &str) -> Result<(), StopCause> {
         self.push("user", json!([{ "type": "text", "text": message }]));
+        self.gauge.new_turn();
         loop {
             let answer = self.ask().await?;
             match answer.stop_reason.as_str() {
