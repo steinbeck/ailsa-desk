@@ -177,14 +177,13 @@ function* questions(c: Case): Generator<Question> {
         {
           label: tr("guide.carbonylDo", { label: oxygen.label }),
           primary: true,
-          act: () =>
-            attempt(
-              run(
-                "bonds.add",
-                { a: atom.id, b: oxygen.id },
-                tr("guide.carbonylReason", { shift: ppm(atom.shift ?? 0) }),
-              ),
-            ),
+          act: async () => {
+            const why = tr("guide.carbonylReason", { shift: ppm(atom.shift ?? 0) });
+            if (oxygen.hybrid.allowed.length > 1) {
+              await attempt(run("atoms.set", { atom: oxygen.id, hybrid: ["sp2"] }, why));
+            }
+            await attempt(run("bonds.add", { a: atom.id, b: oxygen.id }, why));
+          },
         },
       ],
     };
