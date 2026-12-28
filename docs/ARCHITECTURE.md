@@ -66,7 +66,8 @@ Command ──► Transaction ──► journal entry on disk ──► state �
 - `guard.rs` protects people's decisions: an AI's command is refused with the news if it touches something that changed since it
   looked, and changes what a person has set only after that person agreed.
 
-Longer work (searches, predictions, downloads) runs beside this as **jobs**. Only start and outcome enter the journal.
+Longer work (searches, predictions, downloads, AI runs) runs beside this. Only start and outcome enter the journal; what an AI does to
+the case are commands like any other.
 
 ## From signals to structures
 
