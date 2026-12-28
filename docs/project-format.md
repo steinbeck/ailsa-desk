@@ -29,7 +29,8 @@ CREATE TABLE journal   (step INTEGER PRIMARY KEY, at TEXT NOT NULL, command TEXT
 CREATE TABLE files     (sha256 TEXT PRIMARY KEY, bytes INTEGER NOT NULL, zstd BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE artefacts (owner TEXT NOT NULL, name TEXT NOT NULL, media TEXT NOT NULL, zstd BLOB NOT NULL,
                         PRIMARY KEY (owner, name)) WITHOUT ROWID;
-CREATE TABLE transcript (run TEXT NOT NULL, line INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (run, line)) WITHOUT ROWID;
+CREATE TABLE transcript (run TEXT NOT NULL, line INTEGER NOT NULL, json TEXT NOT NULL,
+                         PRIMARY KEY (run, line)) WITHOUT ROWID;
 ```
 
 | Table | Content |
@@ -38,7 +39,7 @@ CREATE TABLE transcript (run TEXT NOT NULL, line INTEGER NOT NULL, json TEXT NOT
 | `journal` | one row per committed step, numbered from 1 without gaps; `entry` is JSON, `sha256` the SHA-256 of its UTF-8 bytes |
 | `files` | the imported files, unchanged, compressed with Zstandard, under their SHA-256; equal content is kept once |
 | `artefacts` | what belongs to an entity but not into the journal, compressed with Zstandard |
-| `transcript` | what was said in AI runs, one JSON object per line, see [ai.md](dev/ai.md) |
+| `transcript` | what was said in AI runs, one JSON object per line, never with keys, see [ai.md](dev/ai.md) |
 
 ### Artefacts
 

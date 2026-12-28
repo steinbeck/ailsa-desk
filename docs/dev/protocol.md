@@ -51,7 +51,7 @@ All numbers are little endian.
 - Methods that change something (`run`, `undo`, `redo`, `withdraw`, `project.…`, `settings.set`, `live.switch`, `example.open`) are
   carried out one after another in the order of their arrival. All others run at the same time, so answers may overtake each
   other.
-- The interface acts as the person in front of it. AI runs do not use these methods; they get tools
+- The interface acts as the person in front of it. An AI does not use these methods; it gets tools
   ([ai.md](ai.md)).
 - Answers with raw data come as frames of kind 1. The JSON then carries the `id` beside its other fields and has no `result`.
 
@@ -109,11 +109,34 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `spectrum.data` | `spectrum` | raw data: axes in the JSON, points as 32-bit floating-point numbers |
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
+| `spectrum.scans` | `spectrum` | table of contents of a mass spectrometry run: number, time, level and base peak of each spectrum |
+| `hints` | | marked peaks of mass, infrared and UV spectra with what they may mean |
+| `formula.ions` | | the ion types offered for an exact mass |
+| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`, optional, and further limits | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
 | `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
 | `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
+
+### AI
+
+How a run works is in [ai.md](ai.md). One run at a time; its state is an entity of the project (`ai1`).
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `ai.needs` | `service` | what would be sent and to whom, in words, and whether the person has agreed for this project |
+| `ai.start` | `service`; `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
+| `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason |
+| `ai.going` | | runs that are going on, with state and use, for a window that was just opened |
+| `ai.transcript` | `run`, `after`: number of a line | what was said since |
+| `ai.pause`, `ai.go_on` | | holds the next step, lets it happen |
+| `ai.take_over` | | the person goes on by hand |
+| `ai.hand_back` | `note`, optional | the AI goes on and is told what changed |
+| `ai.say` | `text` | answer to a question, or a message in between |
+| `ai.decide` | `agree`, `remark`, optional | whether the AI may change what a person decided |
+| `ai.limits` | `usd`, `tokens`, both optional | new limits for the run |
+| `ai.stop` | | |
 
 ### Known compounds
 
@@ -152,6 +175,7 @@ An event is a message without `id`. The interface keeps its copy of the project 
 | `saved` | whether the user's file contains everything done so far |
 | `live` | news of the search that follows every change |
 | `job` | progress and end of longer work; `running`, `finished`, `cancelled` or `failed` |
+| `ai` | what happens in an AI run: words, steps, use, questions |
 | `chem_ready` | the chemistry service has started or ended |
 | `lookup` | news of the database of known compounds |
 
@@ -159,4 +183,4 @@ An event is a message without `id`. The interface keeps its copy of the project 
 
 `ui/dev/bridge.mjs` puts a WebSocket in front of the core for a browser during development ([interface.md](interface.md)). The
 frames are the same without the leading length. `crates/desk-app/src/wire.rs` holds the reading and writing of frames,
-`crates/desk-app/src/rpc.rs` the methods. `tools/docs.py` checks in CI that this page names all of them.
+`crates/desk-app/src/rpc.rs` the methods. `tools/docs.py` checks in CI that this page names all methods and events.

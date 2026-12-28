@@ -19,7 +19,8 @@ and can be watched, stopped and corrected.
 - [ ] Fragments, editing the LSD input, Surge as second engine
 - [ ] Report, supporting information, export of structures and tables, NMReDATA
 - [ ] Mass, IR and UV spectra as hints
-- [ ] Tour, help, updates
+- [x] Tour through the example and help, English and German
+- [ ] Updates
 - [ ] Blind test of the AI on ten compounds, with the protocol in [docs/BLIND-TEST.md](docs/BLIND-TEST.md); all runs are reported
 - [ ] Review by somebody who knows only the assignment and the app
 
