@@ -19,7 +19,7 @@ pub enum AiState {
     Asking {
         question: String,
         /// Set if it wants to change what a person decided: exactly this is agreed to or not.
-        #[serde(default)]
+        #[serde(default, deserialize_with = "wish_if_understood")]
         wants: Option<Box<Wish>>,
     },
     /// The user works by hand; the AI continues after hand-back.
@@ -60,6 +60,11 @@ pub enum AiState {
 pub struct Wish {
     pub command: Command,
     pub text: Text,
+}
+
+/// A wish is over with its run. One for a command that no longer exists must not keep the project from opening.
+fn wish_if_understood<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Box<Wish>>, D::Error> {
+    Ok(serde_json::from_value(serde_json::Value::deserialize(from)?).unwrap_or_default())
 }
 
 impl AiState {
@@ -113,6 +118,9 @@ pub struct Usage {
 pub struct AiRun {
     pub id: Id,
     pub role: AiRole,
+    /// The conclusion a reviewer looks at.
+    #[serde(default)]
+    pub about: Option<Id>,
     /// Name of the connection as set up by the user: `Claude Code`, `Claude API`, `Ollama on this computer`.
     pub provider: String,
     /// Which connection of the settings this is.

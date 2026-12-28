@@ -14,8 +14,8 @@ engines or Python.
 | `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React. `bench.ts`: settings being tried out, `marking.ts`: threshold and moving, `spectrumActions.ts`: tools and their keys |
 | `src/workbench/` | the panel beside the plots: signals, integrals, processing, run, about |
 | `src/molecule/` | drawing of structures |
-| `src/insight/` | what a result rests on: a structure of one's own, rounds, stability, what separates candidates |
 | `src/conditions/` | window with everything demanded beside the correlations: rules, bonds, engine, limits, LSD input |
+| `src/insight/` | what a result rests on: a structure of one's own, rounds, stability, what separates candidates |
 | `src/parts/` | small controls on top of React Aria, icons |
 | `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |
 | `src/around/` | what surrounds the work: search for actions, settings, help, tour |

@@ -279,7 +279,7 @@ fn drawing(
     let observed = candidates::observed(&posed.atoms, state, true);
     let alone = case_engine::search::Candidate { identity: String::new(), assignments: ways.to_vec() };
     let stored =
-        StoredCandidates { atoms: posed.atoms.clone(), candidates: vec![alone], by_hand: false, unused: vec![] };
+        StoredCandidates { atoms: posed.atoms.clone(), candidates: vec![alone], ..StoredCandidates::default() };
     if !ways.is_empty() && !observed.is_empty() {
         let list = candidates::ranked(app, &stored, &observed, state.sample().solvent.as_deref(), 1)?;
         if let Some(mut first) = list.items.into_iter().next() {

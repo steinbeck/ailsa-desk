@@ -36,6 +36,10 @@ marks: boolean, names: Names, atoms: AtomLines,
  */
 chosen: Array<Id>, 
 /**
+ * Name, section and settings above the spectrum, and the meaning of the kinds of line below it.
+ */
+title: boolean, legend: boolean, 
+/**
  * Size in units of the drawing; text is 12 units high.
  */
 width: number, height: number, 

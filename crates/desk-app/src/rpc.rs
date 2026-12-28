@@ -5,6 +5,7 @@ use crate::candidates::{self, CandidateList};
 use crate::checks;
 use crate::conclude;
 use crate::insight;
+use crate::output;
 use crate::picture::{self, PictureWish};
 use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
 use crate::{diagnostics, settings};
@@ -38,8 +39,8 @@ pub struct Snapshot {
     pub step: u64,
     pub undo: Option<Text>,
     pub redo: Option<Text>,
-    /// Set if the file is damaged and can only be read.
-    pub damage: Option<String>,
+    /// Set if the project was put together from a damaged file and has no name of its own yet: what could be saved.
+    pub damage: Option<Text>,
     pub live: Option<Live>,
 }
 
@@ -189,6 +190,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             app.save_copy(&take::<PathParam>(params)?.path)?;
             give(Value::Null)
         }
+        "project.save_clean" => give(output::clean::save(app, &take::<PathParam>(params)?.path)?),
         // Nothing if the app was started without its package, as during development.
         "about.licences" => {
             let bytes = app.licences.get().and_then(|file| std::fs::read(file).ok());
@@ -224,7 +226,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
                     step: desk.journal().last_step(),
                     undo: desk.journal().next_undo().map(|e| e.text.clone()),
                     redo: desk.journal().next_redo().map(|e| e.text.clone()),
-                    damage: desk.damage().map(str::to_owned),
+                    damage: app.mended(),
                     live,
                 })
             })?;
@@ -343,6 +345,35 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
                 json!({ "width": picture.drawing.width, "height": picture.drawing.height, "text": picture.text });
             let bytes = if p.format == "svg" { picture.drawing.svg.into_bytes() } else { picture.png(u32::MAX)? };
             Ok(Reply::Data(head, bytes))
+        }
+        "report" => give(output::report::report(app)?.0),
+        "engine.record" => {
+            #[derive(Deserialize)]
+            struct P {
+                run: Id,
+            }
+            give(output::engine::record(app, &take::<P>(params)?.run)?)
+        }
+        "journal_text" => {
+            #[derive(Deserialize)]
+            struct P {
+                style: output::journal::Style,
+                #[serde(default)]
+                positions: bool,
+            }
+            let p: P = take(params)?;
+            let case = output::signals::gather(app, None, output::signals::FOR_REPORT)?;
+            give(output::journal::journal_text(&case, p.style, p.positions))
+        }
+        "export" => {
+            #[derive(Deserialize)]
+            struct P {
+                path: PathBuf,
+                export: output::Export,
+            }
+            let p: P = take(params)?;
+            output::save(app, &p.export, &p.path)?;
+            give(Value::Null)
         }
         "import.report" => {
             #[derive(Deserialize)]

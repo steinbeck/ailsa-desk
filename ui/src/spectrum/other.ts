@@ -5,15 +5,50 @@ import { type Axis, fromPixel, indexAt, type Span, toPixel, valueAt } from "./sc
 
 export const isNmr = (data: SpectrumData): boolean => data.axes.every(a => a.unit === "ppm" || a.unit === "Hz");
 
+const extents = new WeakMap<Float32Array, readonly [number, number]>();
+
 /** Lowest and highest value; the numbers of the core start at 0, which a transmission spectrum may be far from. */
 export function extent(data: SpectrumData): readonly [number, number] {
+  const known = extents.get(data.values);
+  if (known) return known;
   let [low, high] = [Infinity, -Infinity];
   for (const v of data.values) {
     if (v < low) low = v;
     if (v > high) high = v;
   }
   if (data.sticks) low = 0;
-  return low < high ? [low, high] : [0, 1];
+  const found = low < high ? ([low, high] as const) : ([0, 1] as const);
+  extents.set(data.values, found);
+  return found;
+}
+
+/** Signals in both directions, as in DEPT: the zero line then lies in the middle. */
+const isTwoSided = (data: SpectrumData): boolean => isNmr(data) && data.low < -0.12 * data.high;
+
+/** Part of the height below the zero line. */
+export const shareBelow = (data: SpectrumData): number => (!isNmr(data) ? 0.03 : isTwoSided(data) ? 0.5 : 0.05);
+
+/**
+ * Where zero lies and how many pixels a unit of the data takes, so that the largest signal fills the height. The same for
+ * every spectrum in a picture, or heights could not be compared.
+ */
+export function fitted(
+  data: SpectrumData,
+  height: number,
+  above: number,
+  below: number,
+  gain: number,
+  /** Signals may point down any moment, because settings are being tried out. */
+  eitherWay = isTwoSided(data),
+): { base: number; scale: number } {
+  const room = Math.max(10, height - above - below) * gain;
+  if (isNmr(data)) {
+    return { base: height - below, scale: room / Math.max(data.high, eitherWay ? -data.low : 0, 1e-30) };
+  }
+  const [low, high] = extent(data);
+  const scale = room / (high - low);
+  // Bands of a transmission spectrum hang from the top, everything else stands on the lowest value.
+  return { base: data.down ? above + high * scale : height - below + low * scale, scale };
 }
 
 /** Index of the point nearest to a position. */

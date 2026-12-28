@@ -20,3 +20,5 @@ node ui/dev/site.mjs dist/site <folder>      # axe on every page, light and dark
 - No scripts, no cookies, nothing from other servers. The policy in `frame.html` enforces it.
 - Colours are those of the app (`ui/src/theme.css`). Headings are set in Source Serif 4, which the reports of the app use as well.
 - The chart on the start page is a real HMBC, drawn by the app: `ui/dev/pictures.mjs` writes it to `docs/images/chart.svg`.
+- The preview other sites show for a link is `docs/images/social.png`, drawn by `ui/dev/social.mjs`. For the repository itself it has to be
+  uploaded by hand under Settings → General → Social preview.

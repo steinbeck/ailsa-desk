@@ -2,6 +2,6 @@
 
 export type Updates = { 
 /**
- * Look for a new version when the app starts. Nothing is installed without a question.
+ * Look for a new version once a day. None: not asked yet, so the app keeps off the network and asks.
  */
-check: boolean, };
+check: boolean | null, };

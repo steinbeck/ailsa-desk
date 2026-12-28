@@ -3,6 +3,7 @@ import { Menu, MenuItem, MenuTrigger, Popover, Radio, RadioGroup } from "react-a
 import { setPreferences, usePreferences } from "../core/preferences";
 import type { Service } from "../generated/Service";
 import { said, useT } from "../i18n";
+import { Outside } from "../outside/Outside";
 import { Button } from "../parts";
 import { NumberLine, OnOff } from "../parts/fields";
 import { add, type Profile, toggle, useAccess } from "./access";
@@ -45,6 +46,7 @@ export function AiAccess() {
         ))}
       </RadioGroup>
       <Limits />
+      <Outside />
     </>
   );
 }

@@ -28,6 +28,17 @@ const shell: Shell = {
   setMenu: (menu: MenuModel) => ipcRenderer.send("set-menu", menu),
   openExternal: url => ipcRenderer.send("open-external", url),
   setAppearance: mode => ipcRenderer.send("appearance", mode),
+  updates: {
+    onState: listener => {
+      listen("update", listener);
+      ipcRenderer.send("update-state");
+    },
+    look: () => ipcRenderer.send("update-look"),
+    load: () => ipcRenderer.send("update-load"),
+    stop: () => ipcRenderer.send("update-stop"),
+    install: () => ipcRenderer.send("update-install"),
+  },
+  savePdf: (html, suggested) => ipcRenderer.invoke("save-pdf", html, suggested),
   info: () => ipcRenderer.invoke("info"),
 };
 
