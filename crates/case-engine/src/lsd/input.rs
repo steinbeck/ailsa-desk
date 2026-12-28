@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 const MOST_ATOMS: usize = 99;
 const MOST_LINKS: usize = 100;
 const MOST_LISTS: usize = 19;
+/// Carbons whose shifts differ by more than this, in ppm, are not equivalent.
+const SAME_SHIFT: f64 = 0.2;
 /// More than any way through a molecule LSD can take.
 const MAX_LENGTH: u8 = 100;
 pub(super) const MOST_IN_SET: usize = 4;
@@ -134,6 +136,29 @@ pub(super) fn beyond(link: &LinkSpec) -> Option<u8> {
     link.reach.map(|(_, to)| to).filter(|to| *to > plain)
 }
 
+/// Whether a link that says "a proton on one of these" says it of each of them: they are all the atoms of one class, and what
+/// takes one of them to the place of another leaves the atoms on the other side among themselves. In propane-1,3-diol the
+/// symmetry that exchanges the oxygens exchanges their carbons, too: a proton on O1 or O2 two bonds from C1 is not one on each.
+///
+/// The other atoms of that kind may be equivalent without anybody having said so. Only a shift of its own tells that an atom is not.
+pub(super) fn holds_for_each(problem: &Problem, hydrogens: &[u8], hybrid: &[u8], link: &LinkSpec) -> bool {
+    let atoms = &problem.atoms;
+    let class = link.b.first().and_then(|i| atoms.get(*i)).and_then(|a| a.class);
+    let whole = class.is_some() && atoms.iter().enumerate().all(|(i, a)| (a.class == class) == link.b.contains(&i));
+    let same_kind = |i: usize, j: usize| {
+        let (a, b) = (&atoms[i], &atoms[j]);
+        (&a.element, a.valence, a.charge, hydrogens.get(i), hybrid.get(i))
+            == (&b.element, b.valence, b.charge, hydrogens.get(j), hybrid.get(j))
+    };
+    let apart = |i: usize, j: usize| {
+        let far = |(a, b): (f64, f64)| (a - b).abs() > SAME_SHIFT;
+        (atoms[i].class.is_none() || atoms[i].class != atoms[j].class)
+            && atoms[i].shift.zip(atoms[j].shift).is_some_and(far)
+    };
+    let outside = || (0..atoms.len()).filter(|j| !link.a.contains(j));
+    whole && link.a.iter().filter(|i| **i < atoms.len()).all(|i| outside().all(|j| !same_kind(*i, j) || apart(*i, j)))
+}
+
 /// Comments must not contain characters LSD or outlsd react to.
 fn clean(text: &str) -> String {
     text.chars().map(|c| if c.is_ascii_graphic() && !matches!(c, '#' | ';' | '"') { c } else { '_' }).collect()
@@ -151,11 +176,6 @@ impl Writer<'_> {
 
     fn carries(&self, atom: usize) -> bool {
         self.hydrogens.get(atom).is_some_and(|h| *h > 0)
-    }
-
-    fn whole_class(&self, side: &[usize]) -> bool {
-        let class = side.first().and_then(|i| self.problem.atoms.get(*i)).and_then(|a| a.class);
-        class.is_some() && self.problem.atoms.iter().enumerate().all(|(i, a)| (a.class == class) == side.contains(&i))
     }
 
     /// The reach LSD is told for a COSY link under the general tolerance. ELIM does not cover COSY: LSD turns such a link
@@ -208,9 +228,7 @@ impl Writer<'_> {
         if link.kind == LinkKind::Cosy && a.len() == 1 && fits(&b) {
             return Some(vec![format!("{command} {} {}{reach}", set(&b), a[0] + 1)]);
         }
-        // Protons equivalent by symmetry: what holds for one holds for each, with a partner of its own. The check makes
-        // sure that they are.
-        if self.whole_class(&link.b) && fits(&a) && (link.a.len() == 1 || self.whole_class(&link.a)) {
+        if fits(&a) && holds_for_each(self.problem, self.hydrogens, self.hybrid, link) {
             let lines = b.iter().map(|b| {
                 let others: Vec<usize> = a.iter().copied().filter(|a| a != b).collect();
                 (!others.is_empty()).then(|| format!("{command} {} {}{reach}", set(&others), b + 1))

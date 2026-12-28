@@ -11,7 +11,7 @@ import { type Key, ppm, said, tr, useT } from "../../i18n";
 import { Button } from "../../parts";
 import { Icon } from "../../parts/icons";
 import { describeLink } from "../LinksTable";
-import { correlationName, reasonOf } from "./words";
+import { chosenBy, correlationName } from "./words";
 
 /** Cards at once: each has a picture of its own, and nobody compares forty of them. */
 const MOST = 8;
@@ -82,7 +82,7 @@ function Card({ id, report, engine }: { id: string; report: Report; engine: Engi
   if (entity.type === "link" && correlation) {
     name = `${t(`kind.${entity.kind}` as Key)} ${correlationName(correlation)}`;
     const strength = correlation.snr === null ? "" : `, ${t("peak.snr", { n: Math.round(correlation.snr) })}`;
-    lines.push(`${describeLink(entity)}${strength}`, reasonOf(correlation));
+    lines.push(`${describeLink(entity)}${strength}`, chosenBy(correlation), said(correlation.basis));
     if (correlation.bonds !== null) {
       const key = correlation.violated ? "evidence.tooFar" : "evidence.bonds";
       lines.push(<span className={correlation.violated ? "attention" : ""}>{t(key, { n: correlation.bonds })}</span>);

@@ -5,11 +5,11 @@
 //! and loading, so that even an error here could do nothing.
 
 use super::drawn;
-use super::report::{Claim, Correlation, Headline, Report, Side};
+use super::report::{Assumption, Claim, Correlation, Headline, Report, Side, kind_name};
 use super::rich;
 use super::signals::{Case, Position, kind_of};
 use crate::app::App;
-use crate::checks::Weight;
+use crate::checks::{CheckKind, Weight};
 use crate::picture::{self, AtomLines, Names, PictureWish};
 use base64::Engine;
 use desk_core::exec::Refusal;
@@ -19,7 +19,7 @@ use desk_core::model::{
 };
 use desk_core::state::State;
 use desk_core::text;
-use desk_core::text::{Language, Text};
+use desk_core::text::{Language, Text, fixed, ppm};
 use desk_render::scale::nucleus_name;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
@@ -54,7 +54,7 @@ fn esc(text: &str) -> String {
 }
 
 fn signed(v: f64) -> String {
-    format!("{}{:.1}", if v < 0.0 { "−" } else { "+" }, v.abs())
+    format!("{}{}", if v < 0.0 { "−" } else { "+" }, fixed(v.abs(), 1))
 }
 
 /// `C14H18O2` with lowered numbers.
@@ -68,6 +68,15 @@ fn formula(text: &str) -> String {
         }
     }
     out.replace("</sub><sub>", "")
+}
+
+/// `C5H14NO+` with its charge raised.
+fn ion(text: &str, charge: i8) -> String {
+    let size = if charge.unsigned_abs() > 1 { charge.unsigned_abs().to_string() } else { String::new() };
+    match charge {
+        0 => formula(text),
+        c => format!("{}<sup>{size}{}</sup>", formula(text), if c < 0 { '−' } else { '+' }),
+    }
 }
 
 /// A place in the document other parts can point to.
@@ -97,6 +106,14 @@ impl Page<'_> {
         let _ = writeln!(self.out, "<h2>{words}</h2>");
     }
 
+    /// The one who acts, at the head of a sentence.
+    fn doer(&self, origin: &Origin) -> String {
+        match origin {
+            Origin::Human => self.say("A person", "Ein Mensch"),
+            other => self.who(other),
+        }
+    }
+
     fn who(&self, origin: &Origin) -> String {
         match origin {
             Origin::Human => self.say("a person", "einem Menschen"),
@@ -116,9 +133,9 @@ impl Page<'_> {
                 let name = if let Some(c) = self.report.correlations.iter().find(|c| c.id == *id) {
                     format!("{} {}", kind_name(c.kind), shifts_of(c))
                 } else if let Some(atom) = state.get::<Atom>(id) {
-                    atom.shift.map_or_else(|| atom.label.clone(), |s| format!("{} {s:.2}", atom.label))
+                    atom.shift.map_or_else(|| atom.label.clone(), |s| format!("{} {}", atom.label, ppm(s)))
                 } else if let Some(peak) = state.get::<Peak>(id) {
-                    peak.at.iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" / ")
+                    peak.at.iter().map(|v| ppm(*v)).collect::<Vec<_>>().join(" / ")
                 } else {
                     let place = self.report.searches.iter().position(|s| s.id == *id)?;
                     format!("{} {}", if self.language == Language::De { "Suche" } else { "search" }, place + 1)
@@ -151,16 +168,8 @@ impl Page<'_> {
     }
 }
 
-fn kind_name(kind: LinkKind) -> &'static str {
-    match kind {
-        LinkKind::OneBond => "HSQC",
-        LinkKind::Hmbc => "HMBC",
-        LinkKind::Cosy => "COSY",
-    }
-}
-
 fn side(sides: &[Side]) -> String {
-    let mut all: Vec<String> = sides.iter().map(|s| s.shift.map_or(s.name.clone(), |v| format!("{v:.2}"))).collect();
+    let mut all: Vec<String> = sides.iter().map(|s| s.shift.map_or(s.name.clone(), ppm)).collect();
     all.dedup();
     all.join(", ")
 }
@@ -305,12 +314,8 @@ impl Page<'_> {
         };
         let _ = writeln!(self.out, "<h1>{head}</h1>");
         if let Some(by) = &r.concluded_by {
-            let _ = writeln!(
-                self.out,
-                "<p class=\"soft\">{} {}</p>",
-                self.say("Concluded by", "Geschlossen von"),
-                self.who(by)
-            );
+            let (who, words) = (self.doer(by), self.say("drew this conclusion.", "hat diesen Schluss gezogen."));
+            let _ = writeln!(self.out, "<p class=\"soft\">{who} {words}</p>");
         }
         if r.headline == Headline::NotConcluded {
             let words = match r.place {
@@ -325,6 +330,15 @@ impl Page<'_> {
                 None => self.say("There is no structure to report yet.", "Noch gibt es keine Struktur zu berichten."),
             };
             let _ = writeln!(self.out, "<p>{words}</p>");
+        }
+        if r.changed_since.is_some() {
+            let words = self.say(
+                "Entries were changed after this conclusion was drawn. The report shows them as they were then; the conclusion \
+                 says nothing about the changes.",
+                "Nach diesem Schluss wurden Einträge geändert. Der Bericht zeigt sie so, wie sie damals waren; über die \
+                 Änderungen sagt der Schluss nichts.",
+            );
+            let _ = writeln!(self.out, "<p><strong>{words}</strong></p>");
         }
         if r.outdated {
             let words = self.say(
@@ -351,7 +365,7 @@ impl Page<'_> {
             let n = r
                 .unsaturation
                 .map(|n| self.text(&text!(", {} rings and double bonds", ", {} Ringe und Doppelbindungen"; n)));
-            facts.push((self.say("Formula", "Summenformel"), formula(&r.formula) + &n.unwrap_or_default()));
+            facts.push((self.say("Formula", "Summenformel"), ion(&r.formula, r.charge) + &n.unwrap_or_default()));
         }
         if let Some(m) = &r.mass {
             let words = match (m.calculated, m.ppm) {
@@ -396,8 +410,8 @@ impl Page<'_> {
             }
             let words = if r.complete == Some(true) {
                 self.say(
-                    "complete: these are all structures that fit",
-                    "vollständig: das sind alle passenden Strukturen",
+                    "complete: these are all structures that fit the entries",
+                    "vollständig: das sind alle Strukturen, die zu den Einträgen passen",
                 )
             } else {
                 format!(
@@ -438,7 +452,9 @@ impl Page<'_> {
                 } else {
                     String::new()
                 };
-                let next = check.next.as_ref().map(|n| format!(" <span class=\"soft\">{}</span>", self.text(n)));
+                // What to do next is advice for whoever works on the case. Only what would settle an open choice tells a reader more.
+                let next = check.next.as_ref().filter(|_| check.kind == CheckKind::NotSeparated);
+                let next = next.map(|n| format!(" <span class=\"soft\">{}</span>", self.text(n)));
                 // These sentences name the atoms and correlations themselves.
                 let words = self.text(&check.text);
                 let _ = writeln!(self.out, "<li>{before}{words}{}</li>", next.unwrap_or_default());
@@ -500,9 +516,9 @@ impl Page<'_> {
         }
         if let Some(s) = &rival.shift {
             let words = self.text(&text!(
-                "{:.2} ppm: the prediction is off by {} ppm in the structure and by {} ppm in the rival",
-                "{:.2} ppm: Die Vorhersage liegt in der Struktur um {} ppm daneben, im Rivalen um {} ppm";
-                s.observed, signed(s.here), signed(s.there)
+                "{} ppm: the prediction is off by {} ppm in the structure and by {} ppm in the rival",
+                "{} ppm: Die Vorhersage liegt in der Struktur um {} ppm daneben, im Rivalen um {} ppm";
+                ppm(s.observed), signed(s.here), signed(s.there)
             ));
             let _ = writeln!(self.out, "<li>{words}</li>");
         }
@@ -548,6 +564,7 @@ impl Page<'_> {
             (self.say("Position", "Position"), false),
             ("<sup>13</sup>C".into(), true),
             (self.say("Type", "Art"), false),
+            (self.say("Hybrid.", "Hybrid."), false),
             (
                 rich::to_html(&rich::read(if self.language == Language::De {
                     "^{1}H, Multiplizität (*J* in Hz)"
@@ -568,7 +585,7 @@ impl Page<'_> {
                 .protons
                 .iter()
                 .map(|h| {
-                    let mut words = format!("{:.2}", h.shift);
+                    let mut words = ppm(h.listed);
                     if h.overlapped {
                         let _ = write!(words, ", {overlapped}");
                     } else if let Some(pattern) = &h.pattern {
@@ -588,16 +605,17 @@ impl Page<'_> {
                 }
                 esc(&all)
             };
-            let number = |v: Option<f64>| v.map(|v| format!("{v:.2}")).unwrap_or_default();
+            let number = |v: Option<f64>| v.map(ppm).unwrap_or_default();
             let off = p.deviation.map(signed).unwrap_or_default();
             let marks = p.atoms.iter().map(|a| format!("<span id=\"{}\"></span>", anchor(a))).collect::<String>();
             let _ = writeln!(
                 self.out,
                 "<tr><th scope=\"row\">{marks}{}</th><td class=\"num\">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
-                 <td class=\"num\">{}</td><td class=\"num\">{}</td></tr>",
+                 <td>{}</td><td class=\"num\">{}</td><td class=\"num\">{}</td></tr>",
                 esc(&p.name),
                 number(p.shift),
                 esc(&kind_of(p)),
+                esc(&p.hybrid),
                 protons.join("<br>"),
                 partners(&p.cosy, &p.cosy_unsure),
                 partners(&p.hmbc, &p.hmbc_unsure),
@@ -665,10 +683,12 @@ impl Page<'_> {
         }
         self.heading("Correlations", "Korrelationen");
         let words = self.say(
-            "Bonds are counted between the nuclei in the structure of this report. An asterisk marks correlations that are \
-             longer there than usual.",
-            "Bindungen sind zwischen den Kernen in der Struktur dieses Berichts gezählt. Ein Stern kennzeichnet \
-             Korrelationen, die dort länger sind als üblich.",
+            "Bonds are counted between the nuclei in the structure of this report, on the shortest way where several atoms are \
+             possible. An asterisk marks correlations that are longer there than usual (HMBC 3, COSY 3). The app chose the \
+             status unless somebody else is named.",
+            "Bindungen sind zwischen den Kernen in der Struktur dieses Berichts gezählt, auf dem kürzesten Weg, wo mehrere Atome \
+             möglich sind. Ein Stern kennzeichnet Korrelationen, die dort länger sind als üblich (HMBC 3, COSY 3). Den Status \
+             hat die App gewählt, wo niemand anders genannt ist.",
         );
         let _ = writeln!(self.out, "<p>{words}</p>");
         let columns = [
@@ -691,42 +711,77 @@ impl Page<'_> {
             let _ = writeln!(
                 self.out,
                 "<tr id=\"{}\"><th scope=\"row\">{}</th><td>{}</td><td>{}</td><td class=\"num\">{}</td>\
-                 <td><span class=\"{class}\">{}</span></td><td class=\"num\">{}</td><td>{}</td></tr>",
+                 <td><span class=\"{class}\">{}</span>{}</td><td class=\"num\">{}</td><td>{}</td></tr>",
                 anchor(&c.id),
                 kind_name(c.kind),
                 esc(&side(&c.b)),
                 esc(&side(&c.a)),
                 c.snr.map(|n| format!("{n:.0}")).unwrap_or_default(),
                 self.text(&status(c.status)),
-                if c.violated { format!("<strong>{bonds}*</strong>") } else { bonds },
-                esc(without_noise(c.basis.get(self.language))),
+                self.chosen_by(c),
+                if c.long { format!("<strong>{bonds}*</strong>") } else { bonds },
+                self.text(&c.basis),
             );
         }
         self.out.push_str("</tbody>\n</table>\n");
     }
 
+    /// Who set the status if it was not the app, and what the app had chosen.
+    fn chosen_by(&self, c: &Correlation) -> String {
+        if !c.origin.is_decision() {
+            return String::new();
+        }
+        let who = match &c.origin {
+            Origin::Human => self.say("a person", "ein Mensch"),
+            other => self.who(other),
+        };
+        let more = match c.proposed {
+            Some(was) if was == c.status => self.say(", as the app", ", wie die App"),
+            Some(was) => {
+                let was = status(was);
+                self.text(&Text::new(format!("; the app: {}", was.en), format!("; die App: {}", was.de)))
+            }
+            None => String::new(),
+        };
+        format!("<br><small>{who}{more}</small>")
+    }
+
+    fn assumption(&mut self, a: &Assumption) {
+        let basis = self.text(&a.basis);
+        let basis = if basis.is_empty() { self.say("no reason given", "ohne Begründung") } else { basis };
+        let (words, by) = (self.text(&a.text), self.who(&a.by));
+        let decided = self.say("decided by", "entschieden von");
+        let _ = writeln!(self.out, "<li>{words}. <span class=\"soft\">{decided} {by}: {basis}</span></li>");
+    }
+
     fn method(&mut self) {
         let r = self.report;
-        self.heading("Entered assumptions", "Eingetragene Annahmen");
+        self.heading("What went into the search", "Was in die Suche einging");
+        self.out.push_str("<ul>\n");
+        for claim in &r.given {
+            let words = self.text(&claim.text);
+            let _ = writeln!(self.out, "<li>{words}</li>");
+        }
+        self.out.push_str("</ul>\n");
         if r.assumptions.is_empty() {
             let words = self.say(
-                "Nothing but the spectra and the formula went into the search.",
-                "In die Suche gingen nur Spektren und Summenformel ein.",
+                "No person and no AI entered, changed or confirmed anything else.",
+                "Kein Mensch und keine KI hat sonst etwas eingetragen, geändert oder bestätigt.",
             );
             let _ = writeln!(self.out, "<p>{words}</p>");
         } else {
-            self.out.push_str("<ul>\n");
+            let words = self.say(
+                "Entered, changed or confirmed by a person or an AI:",
+                "Von einem Menschen oder einer KI eingetragen, geändert oder bestätigt:",
+            );
+            let _ = writeln!(self.out, "<p>{words}</p>\n<ul>");
             for a in &r.assumptions {
-                let basis = self.text(&a.basis);
-                let basis = if basis.is_empty() { basis } else { format!(": {basis}") };
-                let (words, by) = (self.text(&a.text), self.who(&a.by));
-                let entered = self.say("entered by", "eingetragen von");
-                let _ = writeln!(self.out, "<li>{words}{basis} <span class=\"soft\">({entered} {by})</span></li>");
+                self.assumption(a);
             }
             self.out.push_str("</ul>\n");
         }
         self.heading("How it was found", "Wie es gefunden wurde");
-        if r.along {
+        if r.along && r.structure.is_some() {
             let words = self.say(
                 "The candidates come from the search that follows every change, with a short time limit. It is not kept in \
                  the record.",
@@ -784,8 +839,13 @@ impl Page<'_> {
                 Actor::Ai { model, .. } => esc(model),
                 _ => self.say("a person", "einem Menschen"),
             };
-            let steps = self.text(&text!("{} steps by", "{} Schritte von"; share.steps));
-            let _ = writeln!(self.out, "<li>{steps} {who}</li>");
+            let steps = self.text(&if share.steps == 1 {
+                text!("1 step of the record by", "1 Schritt im Verlauf von")
+            } else {
+                text!("{} steps of the record by", "{} Schritte im Verlauf von"; share.steps)
+            });
+            let more = self.say(", requests for proposals included", ", angeforderte Vorschläge eingeschlossen");
+            let _ = writeln!(self.out, "<li>{steps} {who}{more}</li>");
         }
         for ai in &r.ai {
             let role = if ai.reviewer { self.say("AI as reviewer", "KI als Prüfer") } else { self.say("AI", "KI") };
@@ -799,7 +859,8 @@ impl Page<'_> {
                 self.text(&ai_state(&ai.state))
             );
         }
-        if r.ai.is_empty() {
+        let steps_of_ai = r.shares.iter().any(|s| matches!(s.who, Actor::Ai { .. }));
+        if r.ai.is_empty() && !steps_of_ai {
             let words = self.say("No AI took part.", "Keine KI war beteiligt.");
             let _ = writeln!(self.out, "<li>{words}</li>");
         }
@@ -852,17 +913,6 @@ impl Page<'_> {
     }
 }
 
-/// The reason without the strength it begins with; that has a column of its own.
-fn without_noise(basis: &str) -> &str {
-    let after = ["× noise", "× Rauschen"].iter().find_map(|n| basis.split_once(n));
-    match after {
-        Some((number, rest)) if number.trim().chars().all(|c| c.is_ascii_digit()) => {
-            rest.trim_start_matches([',', ' '])
-        }
-        _ => basis,
-    }
-}
-
 fn shifts(state: &State, nucleus: &str) -> Option<Vec<f64>> {
     let atoms = state.all::<Atom>();
     match nucleus {
@@ -910,9 +960,8 @@ mod tests {
         assert_eq!(esc("a\u{202e}b\u{0}c"), "abc");
         assert_eq!(formula("C14H18O2"), "C<sub>14</sub>H<sub>18</sub>O<sub>2</sub>");
         assert_eq!(formula("<b>1"), "&lt;b&gt;<sub>1</sub>");
-        assert_eq!(without_noise("57 × noise"), "");
-        assert_eq!(without_noise("11 × Rauschen, darf weiter reichen"), "darf weiter reichen");
-        assert_eq!(without_noise("within a streak of noise"), "within a streak of noise");
+        assert_eq!(ion("CH6N", 1), "CH<sub>6</sub>N<sup>+</sup>");
+        assert_eq!(ion("C4H4O4", -2), "C<sub>4</sub>H<sub>4</sub>O<sub>4</sub><sup>2−</sup>");
         assert_eq!(anchor(&"l\"><x>7".into()), "e-lx7");
     }
 

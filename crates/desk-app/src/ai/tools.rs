@@ -102,12 +102,12 @@ const QUESTIONS: &[Question] = &[
     },
     Question {
         name: "peaks.look",
-        text: "Peaks of a spectrum with position, height relative to the noise and role; for 1H also integrals and multiplets.",
+        text: "Peaks of a spectrum with position, height relative to the noise and role; for 1H also integrals and multiplets, for mass and infrared spectra what a position fits, such as an ion of the formula or C=O.",
         input: || {
             json!({ "type": "object", "required": ["spectrum"], "properties": {
             "spectrum": { "type": "string", "description": "Id of a spectrum, such as s2." },
             "region": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-                "description": "Stretch in each dimension, slowest first, in ppm: 1D [[200, 160]], HMBC [[13C from, to], [1H from, to]]." },
+                "description": "Stretch in each dimension, slowest first, in the unit of the axis (ppm; cm⁻¹, nm or m/z outside NMR): 1D [[200, 160]], HMBC [[13C from, to], [1H from, to]]." },
             "min_snr": { "type": "number", "description": "Only peaks at least so many times above the noise." } } })
         },
         answer: |t, input, _| {
@@ -498,7 +498,7 @@ impl CaseTools {
 
     /// The candidates in order. Without the chemistry service there is no order, but still a result.
     fn ranked(&self, name: &str, stored: &StoredCandidates, state: &State) -> Arc<CandidateList> {
-        candidates::list(&self.app, name, stored, state, 50).unwrap_or_else(|refusal| {
+        candidates::list(&self.app, name, stored, state, checks::LOOKED_AT).unwrap_or_else(|refusal| {
             Arc::new(CandidateList {
                 total: u32::try_from(stored.candidates.len()).unwrap_or(u32::MAX),
                 predictor: None,
@@ -515,7 +515,7 @@ impl CaseTools {
         let list = checks::list(
             &self.app,
             &found.state,
-            &checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked },
+            &checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked, about: None },
         );
         format!("{}\n{}", describe::result(&found.state, found.outcome, &found.ranked, most), describe::checks(&list))
     }

@@ -1,7 +1,7 @@
 //! How many bonds an atom has, for the elements where more than one number is common.
 
 use super::{Context, Refusal, Result};
-use crate::model::{Atom, Choice, Hybrid};
+use crate::model::{Atom, Choice, Hybrid, Origin};
 use crate::text;
 use crate::text::Text;
 use case_engine::formula::{hybrid_with, other_valences, valence};
@@ -72,13 +72,13 @@ pub fn set(atom: &mut Atom, cx: &Context<'_>, list: &[u8], hybrid_stated: bool) 
             Some(v) => Choice {
                 allowed: hybrids(hybrid_with(&atom.element, v)),
                 basis: text!("follows from {} bonds", "folgt aus {} Bindungen"; v),
-                origin: cx.origin(),
+                origin: Origin::computed("bonds", ""),
             },
             // What was said about a sulfone does not hold for a thioether.
             None => Choice {
                 allowed: vec![Hybrid::Sp2, Hybrid::Sp3],
                 basis: text!("not known", "nicht bekannt"),
-                origin: cx.origin(),
+                origin: Origin::computed("bonds", ""),
             },
         };
     }

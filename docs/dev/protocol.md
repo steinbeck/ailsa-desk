@@ -97,7 +97,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | Method | Parameters | Answer |
 |---|---|---|
 | `candidates` | `run`, `most` (24, at most 200) | `CandidateList`: structures with predicted shifts and deviations |
-| `checks` | `run`, `most` | list of `Check`: what the result rests on and what speaks against it |
+| `checks` | `run` | list of `Check`: what the result rests on and what speaks against it |
 | `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
