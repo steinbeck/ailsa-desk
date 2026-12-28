@@ -124,6 +124,7 @@ fn what_the_conclusion_admits_is_not_said_again() {
     }
     s.work_through();
     let run = s.solve();
+    let found = run.structures;
     s.run(Command::CandidatesRank { run: run.id }).unwrap();
     let state = s.app.state().unwrap();
     let key = state.all::<Ranking>().last().unwrap().best[0].key.clone();
@@ -136,7 +137,8 @@ fn what_the_conclusion_admits_is_not_said_again() {
     }
     let Reply::Json(draft) = handle(&s.app, "conclusion.draft", json!({ "key": key })).unwrap() else { panic!() };
     let words = draft.to_string();
-    assert!(words.contains("The search was complete: 6 structures") && !words.contains("incomplete"), "{words}");
+    let complete = format!("The search was complete: {found} structures");
+    assert!(words.contains(&complete) && !words.contains("incomplete"), "{words}");
     let page = |language| desk_app::output::html::document(&s.app, language, Paper::A4).unwrap();
     for (language, heading) in
         [(Language::En, "What has to be known about it"), (Language::De, "Was man dazu wissen muss")]

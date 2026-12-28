@@ -4,7 +4,7 @@ use super::{Context, Done, Refusal, Result, find, labels, remove_with_dependants
 use crate::model::{Atom, Choice, Hybrid, Id, Kind, Link, Peak};
 use crate::state::Transaction;
 use crate::text;
-use crate::text::Text;
+use crate::text::{Text, ppm};
 use case_engine::formula;
 
 /// LSD takes atom numbers up to 99 (the manual says 100).
@@ -122,7 +122,7 @@ pub fn add(
 pub fn describe(atom: &Atom) -> Text {
     let mut parts = Vec::new();
     if let Some(shift) = atom.shift {
-        parts.push(format!("{shift:.2} ppm"));
+        parts.push(format!("{} ppm", ppm(shift)));
     }
     parts.push(hydrogens_name(&atom.element, &atom.hydrogens.allowed));
     parts.push(atom.hybrid.allowed.iter().map(|h| hybrid_name(*h)).collect::<Vec<_>>().join("/"));
@@ -174,7 +174,7 @@ pub fn set(
         if let Some(shift) = shift {
             check_shift(shift)?;
             atom.shift = Some(shift);
-            said.push(format!("{shift:.2} ppm"));
+            said.push(format!("{} ppm", ppm(shift)));
         }
         if let Some(list) = hydrogens {
             check_hydrogens(&atom.element, list)?;
@@ -227,7 +227,7 @@ pub fn set(
                 check_shift(*s)?;
             }
             atom.proton_shifts.clone_from(list);
-            said.push(format!("H {}", list.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(", ")));
+            said.push(format!("H {}", list.iter().map(|s| ppm(*s)).collect::<Vec<_>>().join(", ")));
         }
         atom.origin = cx.origin();
         tx.put(atom);

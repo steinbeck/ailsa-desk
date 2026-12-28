@@ -7,12 +7,13 @@ use crate::search::{CANDIDATES, LiveState, StoredCandidates};
 use case_engine::formula::Formula;
 use case_engine::mass::Ion;
 use desk_core::exec::Refusal;
+use desk_core::journal::Entry;
 use desk_core::model::{
-    Atom, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Peak, Range, RunState, SearchOutcome, Spectrum,
-    SpectrumKind,
+    Atom, Conclusion, EngineRun, Entity, Id, Kind, Link, LinkKind, LinkStatus, Peak, Range, RunState, SearchOutcome,
+    Spectrum, SpectrumKind,
 };
 use desk_core::problem_of::pose;
-use desk_core::state::State;
+use desk_core::state::{Change, State};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -39,16 +40,68 @@ pub struct Case {
     pub chosen: Option<Candidate>,
 }
 
+/// What a conclusion was drawn from. Whoever changes any of it later changes the case, not what was concluded.
+const SETTLED: [Kind; 8] =
+    [Kind::Atom, Kind::Link, Kind::Bond, Kind::Rule, Kind::Fragment, Kind::Search, Kind::Peak, Kind::Range];
+
+/// The case as a report has to show it: with the entries the standing conclusion was drawn from. If they were changed since, the
+/// step of the conclusion is returned as well. Searches, reviews and judgements that came later belong to it.
+pub fn as_concluded(app: &App) -> Result<(Case, Option<u64>), Refusal> {
+    let now = app.state()?;
+    let Some(conclusion) = now.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned() else {
+        return Ok((gather(app, None, FOR_REPORT)?, None));
+    };
+    let drawn = app.with_desk(|desk| {
+        let made = |e: &&Entry| e.changes.iter().any(|c| c.id == conclusion.id && c.before.is_none());
+        let step = desk.journal().entries().iter().rfind(made).map(|e| e.step);
+        Ok(step.map(|s| (s, desk.journal().state_at(s))))
+    })?;
+    let Some((step, then)) = drawn else { return Ok((gather(app, None, FOR_REPORT)?, None)) };
+    let settled = |e: &Entity| {
+        // Another formula is another case; an exact mass added later only supports it.
+        let other_formula = || {
+            let (a, b) = (then.sample(), now.sample());
+            (a.formula, a.charge) != (b.formula, b.charge)
+        };
+        SETTLED.contains(&e.kind()) || (e.kind() == Kind::Sample && other_formula())
+    };
+    let back: Vec<Change> = then
+        .entities()
+        .chain(now.entities().filter(|e| then.get_entity(e.id()).is_none()))
+        .filter(|e| settled(e))
+        .map(|e| Change {
+            id: e.id().clone(),
+            before: now.get_entity(e.id()).cloned(),
+            after: then.get_entity(e.id()).cloned(),
+        })
+        .filter(|c| c.before != c.after)
+        .collect();
+    if back.is_empty() {
+        return Ok((gather(app, None, FOR_REPORT)?, None));
+    }
+    let state = now.imagined(&back).map_or(now, Arc::new);
+    Ok((gather_from(app, state, None, FOR_REPORT)?, Some(step)))
+}
+
 /// Gathers everything. `key` asks for a certain candidate, `most` is the number of candidates listed.
 pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal> {
-    let state = app.state()?;
+    gather_from(app, app.state()?, key, most)
+}
+
+fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> Result<Case, Refusal> {
     let conclusion = state.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned();
     let ranked = |c: &Conclusion| {
         let ranking = state.get::<desk_core::model::Ranking>(c.ranking.as_ref()?)?;
         state.get::<EngineRun>(&ranking.run).cloned()
     };
     let last = || state.all::<EngineRun>().filter(|r| r.state == RunState::Done && r.structures > 0).last().cloned();
-    let run = conclusion.as_ref().and_then(ranked).or_else(last);
+    // A search whose atoms are gone says nothing about this project any more; only a conclusion keeps it.
+    let still_here = |r: &EngineRun| {
+        let bytes = app.with_desk(|desk| Ok(desk.store().artefact(r.id.as_str(), CANDIDATES)?)).ok().flatten();
+        let stored = bytes.and_then(|b| serde_json::from_slice::<StoredCandidates>(&b).ok());
+        stored.is_none_or(|s| s.atoms.iter().all(|id| state.get::<Atom>(id).is_some()))
+    };
+    let run = conclusion.as_ref().and_then(ranked).or_else(|| last().filter(still_here));
     let fingerprint = pose(&state).fingerprint();
     let outdated = run.as_ref().is_some_and(|r| r.problem != fingerprint);
     let live = app.live.now();
@@ -155,19 +208,27 @@ impl Paths {
     }
 }
 
-/// Usual reach of a correlation, or the one stated for it.
-pub fn reach(link: &Link) -> [u8; 2] {
-    link.reach.unwrap_or(match link.kind {
+/// Bonds between the coupled nuclei that count as usual.
+pub fn usual_reach(kind: LinkKind) -> [u8; 2] {
+    match kind {
         LinkKind::OneBond => [1, 1],
         LinkKind::Hmbc => [2, 3],
         LinkKind::Cosy => [3, 3],
-    })
+    }
+}
+
+/// Usual reach of a correlation, or the one stated for it.
+pub fn reach(link: &Link) -> [u8; 2] {
+    link.reach.unwrap_or(usual_reach(link.kind))
 }
 
 /// A proton signal of an atom.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ProtonSignal {
+    /// From the 1H spectrum where the signal was analysed; journals want this one.
     pub shift: f64,
+    /// As it stands in the list of atoms. Pictures, correlations and doubts name the proton by it.
+    pub listed: f64,
     /// `d`, `dd`, `m`; none if the signal was not analysed or lies below another one.
     pub pattern: Option<String>,
     pub couplings: Vec<f64>,
@@ -187,6 +248,8 @@ pub struct Position {
     pub peak: Option<Id>,
     /// Hydrogens; more than one value while this is open.
     pub hydrogens: Vec<u8>,
+    /// `sp2`, or `sp2/sp3` while this is open.
+    pub hybrid: String,
     pub protons: Vec<ProtonSignal>,
     /// Positions of the carbons that the protons here correlate with in the HMBC. Those that could also belong to other
     /// protons stand in the second list.
@@ -207,7 +270,7 @@ pub fn position_name(atom: &Atom) -> String {
 }
 
 /// Order of positions: carbons by number, then the others.
-fn order(name: &str) -> (bool, String, u32, String) {
+pub(super) fn order(name: &str) -> (bool, String, u32, String) {
     let letters: String = name.chars().take_while(|c| c.is_alphabetic()).collect();
     let digits: String = name.chars().skip(letters.chars().count()).take_while(char::is_ascii_digit).collect();
     (!letters.is_empty(), letters, digits.parse().unwrap_or(u32::MAX), name.to_owned())
@@ -270,6 +333,7 @@ pub fn positions(case: &Case) -> Vec<Position> {
                 });
                 let multiplet = range.filter(|_| shared == 1).and_then(|r| r.multiplet.as_ref());
                 ProtonSignal {
+                    listed: *shift,
                     shift: multiplet.map_or(*shift, |m| m.shift),
                     pattern: multiplet.map(|m| m.pattern.clone()),
                     couplings: multiplet.map(|m| m.couplings.clone()).unwrap_or_default(),
@@ -286,6 +350,13 @@ pub fn positions(case: &Case) -> Vec<Position> {
                 shift: atom.shift,
                 peak: atom.peak.clone(),
                 hydrogens: atom.hydrogens.allowed.clone(),
+                hybrid: atom
+                    .hybrid
+                    .allowed
+                    .iter()
+                    .map(|h| format!("{h:?}").to_lowercase())
+                    .collect::<Vec<_>>()
+                    .join("/"),
                 protons: protons.collect(),
                 hmbc,
                 hmbc_unsure,

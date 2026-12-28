@@ -6,8 +6,21 @@ readable.
 
 ## [Unreleased]
 
+### Added
+
+- The report says what went into the search and who decided it: what the app proposed and chose by itself, and what a person or an
+  AI entered, changed or confirmed, each with its reason. Lines added to the LSD input, Bredt's rule and longer reaches are named, in
+  the doubts as well.
+- A report shows the entries its conclusion was drawn from, and says so if they were changed later.
+
 ### Fixed
 
+- Report, doubts and NMReDATA sometimes named the wrong proton of a CH2 for a COSY correlation.
+- "All correlations count as couplings over two or three bonds" was said even if one was allowed to span four.
+- SDF and NMReDATA no longer suggest cis or trans where nobody determined it.
+- The sentences of a conclusion appear in the language of the report, in whichever language it was drawn.
+- Using or holding back a correlation without a reason no longer deletes what was measured for it.
+- A shift such as 1.085 is rounded the same way everywhere.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 
 ## [0.1.0] - not yet released

@@ -56,7 +56,10 @@ export function said(text: Text): string {
   return text[language()];
 }
 
-/** A shift as people write it: two digits, decimal point in both languages, as in the literature. */
+/**
+ * A shift as people write it: two digits, decimal point in both languages, as in the literature. A five goes up, whatever its
+ * binary form, as in the core: 1.085 is 1.09.
+ */
 export function ppm(value: number, digits = 2): string {
-  return value.toFixed(digits);
+  return (value + (value < 0 ? -1e-7 : 1e-7)).toFixed(digits);
 }

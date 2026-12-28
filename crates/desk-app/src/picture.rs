@@ -6,7 +6,7 @@ use desk_core::exec::Refusal;
 use desk_core::model::{Atom, Id, Link, LinkStatus, Peak, PeakRole, Range, Spectrum, SpectrumKind};
 use desk_core::state::State;
 use desk_core::text;
-use desk_core::text::{Language, Text};
+use desk_core::text::{Language, Text, ppm};
 use desk_render::scale::nucleus_name;
 use desk_render::spectrum::{CONTOUR_FACTOR, Frame, Guide, Map, Mark, Row, Side, Stack, Stretch, map, stack};
 use desk_render::{Drawing, Line, Palette, Remark, png};
@@ -268,8 +268,8 @@ fn guides(state: &State, wish: &PictureWish, lit: &BTreeSet<Id>, side: Side, nuc
         for shift in shifts {
             let label = match wish.names {
                 Names::None => String::new(),
-                Names::Shifts => format!("{shift:.2}"),
-                Names::Ids => format!("{} {shift:.2}", atom.id),
+                Names::Shifts => ppm(shift),
+                Names::Ids => format!("{} {}", atom.id, ppm(shift)),
             };
             // Equivalent atoms share their line.
             if out.iter().any(|g: &Guide| (g.at - shift).abs() < 1e-9 && wish.names != Names::Ids) {
@@ -420,8 +420,8 @@ fn notes_of(state: &State, wish: &PictureWish, id: &Id, lit: &BTreeSet<Id>) -> (
             line: line_of(peak, None),
             label: match wish.names {
                 Names::None => None,
-                Names::Shifts => Some(format!("{shift:.2}")),
-                Names::Ids => Some(format!("{} {shift:.2}", peak.id)),
+                Names::Shifts => Some(ppm(shift)),
+                Names::Ids => Some(format!("{} {}", peak.id, ppm(shift))),
             },
             chosen: lit.contains(&peak.id),
         }
@@ -445,12 +445,13 @@ fn one_dimension(app: &App, state: &State, wish: &PictureWish) -> Result<Drawer,
         let nucleus = axis.nucleus.as_deref();
         let (data, name) = match (theirs.data.axes.as_slice(), more.at) {
             ([_], _) => (theirs.data.clone(), title_of(&other)),
-            ([_, x], Some(at)) if x.nucleus.as_deref() == nucleus => {
-                (slices::row(&theirs.data, at).map_err(|e| cannot_draw(&e))?, format!("{} · {at:.2} ppm", other.label))
-            }
+            ([_, x], Some(at)) if x.nucleus.as_deref() == nucleus => (
+                slices::row(&theirs.data, at).map_err(|e| cannot_draw(&e))?,
+                format!("{} · {} ppm", other.label, ppm(at)),
+            ),
             ([_, _], Some(at)) => (
                 slices::column(&theirs.data, at).map_err(|e| cannot_draw(&e))?,
-                format!("{} · {at:.2} ppm", other.label),
+                format!("{} · {} ppm", other.label, ppm(at)),
             ),
             _ => {
                 return Err(Refusal::invalid(text!(

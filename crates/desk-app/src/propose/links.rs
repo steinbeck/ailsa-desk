@@ -16,7 +16,7 @@ use desk_core::model::{
 };
 use desk_core::state::State;
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use spectro_dsp::cross_peaks::{CrossHint, CrossOptions, CrossPeak, Guide, Known, PairProposal, Side};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -423,8 +423,8 @@ fn unsplit(p: &Proton, is_singlet: &dyn Fn(f64) -> Option<bool>) -> Option<Text>
     let would_show = p.hydrogens == Some(3) || (p.hydrogens == Some(1) && p.hybrid == Some(Hybrid::Sp2));
     (would_show && is_singlet(p.ppm) == Some(true)).then(|| {
         text!(
-            "the signal at {:.2} is not split by a neighbouring proton: coupling over more bonds",
-            "das Signal bei {:.2} ist nicht durch ein Nachbarproton aufgespalten: Kopplung über mehr Bindungen"; p.ppm
+            "the signal at {} is not split by a neighbouring proton: coupling over more bonds",
+            "das Signal bei {} ist nicht durch ein Nachbarproton aufgespalten: Kopplung über mehr Bindungen"; ppm(p.ppm)
         )
     })
 }
@@ -555,8 +555,8 @@ fn cosy(
             let rivals = stronger().filter_map(|r| other(r, group)).filter(|o| !only_saturated || sp3(o)).count();
             if rivals >= room(q, &protons[partner[0]]) {
                 return Some(text!(
-                    "the carbon with the proton at {:.2} already has as many stronger partners as it has room for",
-                    "der Kohlenstoff mit dem Proton bei {:.2} hat schon so viele stärkere Partner, wie Platz haben"; q.ppm
+                    "the carbon with the proton at {} already has as many stronger partners as it has room for",
+                    "der Kohlenstoff mit dem Proton bei {} hat schon so viele stärkere Partner, wie Platz haben"; ppm(q.ppm)
                 ));
             }
         }
@@ -623,7 +623,8 @@ fn cosy(
                 let g = groups(list);
                 sorted(protons.iter().filter(|q| g.contains(&q.group)).map(|q| q.atom.clone()).collect())
             };
-            let snr = p.snr;
+            // Of the peak that is kept. The other side of the diagonal may be higher where it lies in a streak of noise.
+            let snr = p.peak.snr;
             let (status, basis) = match reason(k, p) {
                 Some(why) => (
                     LinkStatus::Held,

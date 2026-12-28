@@ -512,7 +512,7 @@ impl CaseTools {
         let list = checks::list(
             &self.app,
             &found.state,
-            &checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked },
+            &checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked, about: None },
         );
         format!("{}\n{}", describe::result(&found.state, found.outcome, &found.ranked, most), describe::checks(&list))
     }
