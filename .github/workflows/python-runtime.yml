@@ -72,7 +72,9 @@ jobs:
       - run: uv run --no-sync ruff check $PLACES && uv run --no-sync ruff format --check $PLACES
         working-directory: python
         env:
-          PLACES: . ../tools/python-runtime ../tools/chem-evaluation
+          PLACES: . ../tools/python-runtime ../tools/chem-evaluation ../tools/evaluate
+      - name: Test the evaluator of results
+        run: uv run --project python --no-sync python -m unittest discover -s tools/evaluate
       - name: Test the source tree (PyTorch must be there, or its comparison would be skipped)
         run: uv run --no-sync python -c "import torch" && uv run --no-sync python -m pytest
         working-directory: python
