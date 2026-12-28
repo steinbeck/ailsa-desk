@@ -84,7 +84,8 @@ fn pictures_go_where_each_interface_allows_them() {
 
     let (_, _, service) = play(Dialect::OpenAi, Options::default(), a_whole_run());
     let last = service.asked().pop().unwrap();
-    let roles: Vec<&str> = last.body["messages"].as_array().unwrap().iter().filter_map(|m| m["role"].as_str()).collect();
+    let roles: Vec<&str> =
+        last.body["messages"].as_array().unwrap().iter().filter_map(|m| m["role"].as_str()).collect();
     assert_eq!(roles, ["system", "user", "assistant", "tool", "assistant", "tool", "tool", "user"]);
     let picture = &last.body["messages"][7]["content"];
     assert!(picture[1]["image_url"]["url"].as_str().unwrap().starts_with("data:image/png;base64,iVBOR"));
@@ -122,17 +123,28 @@ fn every_failure_has_its_own_ending() {
             ("no money", vec![error(402, say("billing_error", "pay"))], quota.clone(), used_up.clone()),
             ("forbidden", vec![error(403, say("permission_error", "no"))], forbidden.clone(), failed(&forbidden)),
             ("no such model", vec![error(404, say("not_found_error", "model"))], unknown.clone(), failed(&unknown)),
-            ("too large", vec![error(413, say("request_too_large", "x"))], StopCause::TooLong, failed(&StopCause::TooLong)),
+            (
+                "too large",
+                vec![error(413, say("request_too_large", "x"))],
+                StopCause::TooLong,
+                failed(&StopCause::TooLong),
+            ),
             ("overloaded", again(error(529, say("overloaded_error", "x"))), busy.clone(), failed(&busy)),
         ];
         let empty = if dialect == Dialect::Claude {
             vec![
                 error(400, say("invalid_request_error", "Your credit balance is too low to access the Anthropic API.")),
-                error(429, json!({ "type": "error", "error": { "type": "rate_limit_error", "message": "limit",
-                                   "details": { "error_code": "enforced_spend_limit_reached" } } })),
+                error(
+                    429,
+                    json!({ "type": "error", "error": { "type": "rate_limit_error", "message": "limit",
+                                   "details": { "error_code": "enforced_spend_limit_reached" } } }),
+                ),
             ]
         } else {
-            vec![error(429, json!({ "error": { "type": "insufficient_quota", "code": "credit_balance_exhausted", "message": "x" } }))]
+            vec![error(
+                429,
+                json!({ "error": { "type": "insufficient_quota", "code": "credit_balance_exhausted", "message": "x" } }),
+            )]
         };
         all.extend(empty.into_iter().map(|r| ("account empty", vec![r], quota.clone(), used_up.clone())));
         all
@@ -171,7 +183,8 @@ fn passing_trouble_is_overcome_and_half_answers_do_not_count() {
             assert_eq!(stage.shown(), "Whole.", "{dialect:?} {name}");
             assert!(!stage.transcript().contains("Half a"), "{dialect:?} {name}");
             assert_eq!(stage.bench.names(), ["project.state"], "{dialect:?} {name}");
-            let retried = stage.events.lock().unwrap().iter().filter(|e| matches!(e, RunEvent::Retrying { .. })).count();
+            let retried =
+                stage.events.lock().unwrap().iter().filter(|e| matches!(e, RunEvent::Retrying { .. })).count();
             assert_eq!(retried, 1, "{dialect:?} {name}");
             let asked = service.asked();
             assert_eq!(asked[1].body["messages"], asked[2].body["messages"], "{dialect:?} {name}: same request again");
@@ -215,10 +228,8 @@ fn an_unknown_ending_is_not_taken_for_success() {
 #[test]
 fn stopping_closes_the_connection_at_once() {
     for dialect in BOTH {
-        let service = Service::start(
-            Options::default(),
-            [Reply::Slow { pieces: 200, pause: Duration::from_millis(50) }],
-        );
+        let service =
+            Service::start(Options::default(), [Reply::Slow { pieces: 200, pause: Duration::from_millis(50) }]);
         let stage = Stage::default();
         let run = stage.start(provider(dialect, &service.address), plan(MODEL));
         stage.wait_until("text", |e| e.iter().any(|e| matches!(e, RunEvent::Text { .. })));
@@ -233,8 +244,11 @@ fn stopping_closes_the_connection_at_once() {
 #[test]
 fn broken_input_goes_back_to_the_model_and_ends_the_run_if_it_stays_broken() {
     let broken = || Reply::Calls(vec![("links_set", r#"{"id": "#.into())]);
-    let (cause, stage, service) =
-        play(Dialect::OpenAi, Options::default(), vec![broken(), Reply::Calls(vec![("links_set", r#"{"id":"l1"}"#.into())])]);
+    let (cause, stage, service) = play(
+        Dialect::OpenAi,
+        Options::default(),
+        vec![broken(), Reply::Calls(vec![("links_set", r#"{"id":"l1"}"#.into())])],
+    );
     assert_eq!(cause, StopCause::Finished);
     assert_eq!(stage.bench.names(), ["links.set"], "only the valid call is carried out");
     let after = &service.asked()[1].body["messages"];
@@ -250,7 +264,8 @@ fn broken_input_goes_back_to_the_model_and_ends_the_run_if_it_stays_broken() {
 #[test]
 fn a_call_written_as_text_is_not_carried_out() {
     let as_text = Reply::Text("<tool_call>{\"name\": \"links_set\", \"arguments\": {\"id\": \"l1\"}}</tool_call>");
-    let (cause, stage, service) = play(Dialect::OpenAi, Options::default(), vec![as_text.clone(), Reply::Text("Sorry.")]);
+    let (cause, stage, service) =
+        play(Dialect::OpenAi, Options::default(), vec![as_text.clone(), Reply::Text("Sorry.")]);
     assert_eq!(cause, StopCause::Finished);
     assert!(stage.bench.names().is_empty());
     assert!(service.asked()[1].raw.contains("written as text"));
@@ -387,12 +402,8 @@ fn the_key_turns_up_nowhere() {
         let provider = provider(dialect, &service.address);
         let cause = stage.play(provider, plan(MODEL));
         assert!(matches!(&cause, StopCause::NotSignedIn { detail } if detail.contains("[key]")), "{cause:?}");
-        let everything = format!(
-            "{cause:?} {} {:?} {:?}",
-            stage.transcript(),
-            stage.events.lock().unwrap(),
-            cause.explain()
-        );
+        let everything =
+            format!("{cause:?} {} {:?} {:?}", stage.transcript(), stage.events.lock().unwrap(), cause.explain());
         assert!(!everything.contains(MARKER) && !everything.contains("8c1f2a77"), "{dialect:?}");
         assert!(everything.contains("[key]"), "the test itself works: the service did quote the key");
     }

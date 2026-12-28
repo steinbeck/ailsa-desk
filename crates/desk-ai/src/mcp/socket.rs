@@ -110,7 +110,9 @@ impl Listener {
     /// the computer could read from it.
     pub fn open(data: &Path) -> io::Result<Self> {
         use interprocess::local_socket::{GenericFilePath, ListenerOptions, ToFsName as _};
-        use interprocess::os::windows::{local_socket::ListenerOptionsExt as _, security_descriptor::SecurityDescriptor};
+        use interprocess::os::windows::{
+            local_socket::ListenerOptionsExt as _, security_descriptor::SecurityDescriptor,
+        };
         std::fs::create_dir_all(data)?;
         if !own(data) {
             return Err(refused("the data folder belongs to somebody else"));
@@ -133,6 +135,6 @@ impl Listener {
 
 #[cfg(windows)]
 pub(crate) async fn connect(address: &str) -> io::Result<Box<dyn Duplex>> {
-    use interprocess::local_socket::{GenericFilePath, ToFsName as _, tokio::prelude::*, tokio::Stream};
+    use interprocess::local_socket::{GenericFilePath, ToFsName as _, tokio::Stream, tokio::prelude::*};
     Ok(Box::new(Stream::connect(address.to_fs_name::<GenericFilePath>()?).await?))
 }

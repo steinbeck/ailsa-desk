@@ -141,13 +141,19 @@ impl Past {
         let mut told = Vec::new();
         for line in &self.lines {
             let short = |s: &str, n: usize| {
-                if s.chars().count() > n { format!("{}…", s.chars().take(n).collect::<String>()) } else { s.to_owned() }
+                if s.chars().count() > n {
+                    format!("{}…", s.chars().take(n).collect::<String>())
+                } else {
+                    s.to_owned()
+                }
             };
             match line {
                 Line::Said { by: Speaker::User, text } => told.push(format!("User: {text}")),
                 Line::Said { by: Speaker::App, text } => told.push(format!("App: {}", short(text, 2000))),
                 Line::Text { text } => told.push(format!("You: {text}")),
-                Line::Call { tool, input, .. } => told.push(format!("You called {tool} {}", short(&input.to_string(), 400))),
+                Line::Call { tool, input, .. } => {
+                    told.push(format!("You called {tool} {}", short(&input.to_string(), 400)))
+                }
                 Line::Result { text, .. } => told.push(format!("Result: {}", short(text, 400))),
                 Line::Question { text } => told.push(format!("You asked: {text}")),
                 Line::Answer { text } => told.push(format!("The user answered: {text}")),

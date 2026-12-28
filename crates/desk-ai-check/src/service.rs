@@ -14,19 +14,30 @@ pub enum Reply {
     /// Tool calls, all in one answer: name, input as JSON text (which may be broken on purpose).
     Calls(Vec<(&'static str, String)>),
     /// The model declines, after some text or right away.
-    Refusal { said_before: &'static str },
+    Refusal {
+        said_before: &'static str,
+    },
     /// The answer reached its longest length, in the middle of a tool call.
     TooLong,
     /// An error before anything was generated.
-    Error { status: u16, headers: Vec<(&'static str, String)>, body: Value },
+    Error {
+        status: u16,
+        headers: Vec<(&'static str, String)>,
+        body: Value,
+    },
     /// Some text, then an error in the middle of the stream, with the status 200 long sent.
-    ErrorInStream { kind: &'static str },
+    ErrorInStream {
+        kind: &'static str,
+    },
     /// Some text, then the connection is closed.
     BreaksOff,
     /// Some text, then nothing for this long.
     Silence(Duration),
     /// Text in many pieces with pauses.
-    Slow { pieces: usize, pause: Duration },
+    Slow {
+        pieces: usize,
+        pause: Duration,
+    },
     /// The same answer with a stop reason nobody knows.
     OddStop,
 }
@@ -91,7 +102,10 @@ impl Service {
 
     /// The requests for an answer of the model.
     pub fn asked(&self) -> Vec<Seen> {
-        self.seen().into_iter().filter(|s| s.path.contains("messages") && !s.path.contains("count") || s.path.contains("completions")).collect()
+        self.seen()
+            .into_iter()
+            .filter(|s| s.path.contains("messages") && !s.path.contains("count") || s.path.contains("completions"))
+            .collect()
     }
 
     /// Checks what must hold for every conversation: it is only extended, byte for byte; nothing before it changes; every
@@ -194,7 +208,11 @@ fn serve(
     }
     let prompt = (body.to_string().len() as u64 / 4).min(options.context.unwrap_or(u64::MAX));
     out.begin_stream()?;
-    if openai { chat(&mut out, reply, options, &model, prompt) } else { claude(&mut out, reply, options, &model, prompt) }
+    if openai {
+        chat(&mut out, reply, options, &model, prompt)
+    } else {
+        claude(&mut out, reply, options, &model, prompt)
+    }
 }
 
 struct Out {
@@ -205,7 +223,11 @@ struct Out {
 impl Out {
     fn json(&mut self, status: u16, headers: &[(&str, String)], body: &Value) -> std::io::Result<()> {
         let body = body.to_string();
-        write!(self.stream, "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\n", body.len())?;
+        write!(
+            self.stream,
+            "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\n",
+            body.len()
+        )?;
         for (name, value) in headers {
             write!(self.stream, "{name}: {value}\r\n")?;
         }
@@ -213,7 +235,10 @@ impl Out {
     }
 
     fn begin_stream(&mut self) -> std::io::Result<()> {
-        write!(self.stream, "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream; charset=utf-8\r\nconnection: close\r\n\r\n")
+        write!(
+            self.stream,
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream; charset=utf-8\r\nconnection: close\r\n\r\n"
+        )
     }
 
     fn send(&mut self, text: &str) -> std::io::Result<()> {
@@ -253,11 +278,23 @@ fn claude(out: &mut Out, reply: Reply, options: &Options, model: &str, prompt: u
     if options.odd {
         out.send(": a comment\n\n")?;
         out.event("ping", json!({}))?;
-        out.event("content_block_start", json!({ "index": 0, "content_block": { "type": "thinking", "thinking": "", "signature": "" } }))?;
-        out.event("content_block_delta", json!({ "index": 0, "delta": { "type": "thinking_delta", "thinking": "Hm, 199 ppm …" } }))?;
-        out.event("content_block_delta", json!({ "index": 0, "delta": { "type": "signature_delta", "signature": "c2ln" } }))?;
+        out.event(
+            "content_block_start",
+            json!({ "index": 0, "content_block": { "type": "thinking", "thinking": "", "signature": "" } }),
+        )?;
+        out.event(
+            "content_block_delta",
+            json!({ "index": 0, "delta": { "type": "thinking_delta", "thinking": "Hm, 199 ppm …" } }),
+        )?;
+        out.event(
+            "content_block_delta",
+            json!({ "index": 0, "delta": { "type": "signature_delta", "signature": "c2ln" } }),
+        )?;
         out.event("content_block_stop", json!({ "index": 0 }))?;
-        out.event("content_block_start", json!({ "index": 1, "content_block": { "type": "invented_later", "x": [1.50, null], "a": "ä" } }))?;
+        out.event(
+            "content_block_start",
+            json!({ "index": 1, "content_block": { "type": "invented_later", "x": [1.50, null], "a": "ä" } }),
+        )?;
         out.event("content_block_stop", json!({ "index": 1 }))?;
         out.event("event_invented_later", json!({ "y": 1 }))?;
         at = 2;
@@ -287,7 +324,10 @@ fn claude(out: &mut Out, reply: Reply, options: &Options, model: &str, prompt: u
                 out.event("content_block_start", json!({ "index": index, "content_block": { "type": "tool_use", "id": id, "name": name, "input": {} } }))?;
                 let middle = (0..=input.len() / 2).rev().find(|m| input.is_char_boundary(*m)).unwrap_or(0);
                 for piece in [&input[..middle], &input[middle..]] {
-                    out.event("content_block_delta", json!({ "index": index, "delta": { "type": "input_json_delta", "partial_json": piece } }))?;
+                    out.event(
+                        "content_block_delta",
+                        json!({ "index": index, "delta": { "type": "input_json_delta", "partial_json": piece } }),
+                    )?;
                 }
                 out.event("content_block_stop", json!({ "index": index }))?;
             }
@@ -298,11 +338,17 @@ fn claude(out: &mut Out, reply: Reply, options: &Options, model: &str, prompt: u
                 text(out, at, &words(said_before), Duration::ZERO)?;
                 out.event("content_block_stop", json!({ "index": at }))?;
             }
-            stop = ("refusal", json!({ "type": "refusal", "category": "bio", "explanation": "This request was flagged." }));
+            stop = (
+                "refusal",
+                json!({ "type": "refusal", "category": "bio", "explanation": "This request was flagged." }),
+            );
         }
         Reply::TooLong => {
             out.event("content_block_start", json!({ "index": at, "content_block": { "type": "tool_use", "id": "toolu_cut", "name": "links_set", "input": {} } }))?;
-            out.event("content_block_delta", json!({ "index": at, "delta": { "type": "input_json_delta", "partial_json": "{\"id\":" } }))?;
+            out.event(
+                "content_block_delta",
+                json!({ "index": at, "delta": { "type": "input_json_delta", "partial_json": "{\"id\":" } }),
+            )?;
             stop.0 = "max_tokens";
         }
         Reply::ErrorInStream { kind } => {
@@ -351,7 +397,10 @@ fn chat(out: &mut Out, reply: Reply, options: &Options, model: &str, prompt: u64
                 let middle = (0..=input.len() / 2).rev().find(|m| input.is_char_boundary(*m)).unwrap_or(0);
                 out.chunk(&chunk(json!({ "tool_calls": [{ "index": i, "id": id, "type": "function", "function": { "name": name, "arguments": "" } }] }), Value::Null))?;
                 for piece in [&input[..middle], &input[middle..]] {
-                    out.chunk(&chunk(json!({ "tool_calls": [{ "index": i, "function": { "arguments": piece } }] }), Value::Null))?;
+                    out.chunk(&chunk(
+                        json!({ "tool_calls": [{ "index": i, "function": { "arguments": piece } }] }),
+                        Value::Null,
+                    ))?;
                 }
             }
             // Several servers say `stop` although there are calls.

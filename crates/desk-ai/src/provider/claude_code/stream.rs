@@ -20,11 +20,19 @@ pub(super) enum Step {
     /// The report at the beginning of each turn.
     Init(Value),
     /// The answer to a control request.
-    Control { id: String, answer: Result<Value, String> },
+    Control {
+        id: String,
+        answer: Result<Value, String>,
+    },
     /// The program asks us something; nobody here can answer.
-    Asked { id: String },
+    Asked {
+        id: String,
+    },
     /// A turn is over. The ids name our messages it dealt with.
-    Ended { how: Result<(), StopCause>, messages: Vec<String> },
+    Ended {
+        how: Result<(), StopCause>,
+        messages: Vec<String>,
+    },
 }
 
 pub(super) struct Reading {

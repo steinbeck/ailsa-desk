@@ -229,8 +229,7 @@ impl Conversation {
 
     /// What the next request costs at least: reading what the cache holds and writing what is new.
     fn expected(&self) -> Option<f64> {
-        let tokens =
-            Tokens { cache_read: self.last_prompt, cache_write_5m: self.unsent.tokens(), ..Tokens::default() };
+        let tokens = Tokens { cache_read: self.last_prompt, cache_write_5m: self.unsent.tokens(), ..Tokens::default() };
         if self.free { Some(0.0) } else { PriceList::shipped().model(&self.model).map(|m| m.cost(&tokens)) }
     }
 
@@ -365,7 +364,10 @@ impl Session for Conversation {
                 }
                 "max_tokens" | "model_context_window_exceeded" => return Err(StopCause::TooLong),
                 other => {
-                    return Err(StopCause::Unexpected(format!("the model stopped with “{}”", self.link.foreign(other))));
+                    return Err(StopCause::Unexpected(format!(
+                        "the model stopped with “{}”",
+                        self.link.foreign(other)
+                    )));
                 }
             }
         }

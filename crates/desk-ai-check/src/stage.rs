@@ -46,9 +46,7 @@ impl Tools for Bench {
         };
         let read = Nature { read_only: true, destructive: false, idempotent: true };
         let nothing = json!({ "type": "object", "properties": {}, "additionalProperties": false });
-        let one = |field: &str, kind: &str| {
-            json!({ "type": "object", "properties": { field: { "type": kind } }, "required": [field] })
-        };
+        let one = |field: &str, kind: &str| json!({ "type": "object", "properties": { field: { "type": kind } }, "required": [field] });
         vec![
             ToolSpec {
                 output: Some(json!({ "type": "object", "properties": { "formula": { "type": "string" } } })),
@@ -82,6 +80,8 @@ impl Tools for Bench {
                     }
                     #[allow(clippy::cast_precision_loss)]
                     call.progress(begun.elapsed().as_millis() as f64, Some(all as f64), "searching");
+                    // Engines report the same number twice or start again with another combination.
+                    call.progress(0.0, None, "next combination");
                     std::thread::sleep(Duration::from_millis(10));
                 }
                 ToolOutput::text("4 structures")
@@ -147,7 +147,10 @@ impl Stage {
 
     pub fn states(&self) -> Vec<AiState> {
         let events = self.events.lock().unwrap();
-        events.iter().filter_map(|e| if let RunEvent::State { state } = e { Some(state.clone()) } else { None }).collect()
+        events
+            .iter()
+            .filter_map(|e| if let RunEvent::State { state } = e { Some(state.clone()) } else { None })
+            .collect()
     }
 
     pub fn wait_until(&self, what: &str, mut ready: impl FnMut(&[RunEvent]) -> bool) {

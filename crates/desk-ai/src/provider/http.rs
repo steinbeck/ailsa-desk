@@ -99,7 +99,12 @@ pub(crate) fn host_of(base: &str) -> String {
 
 impl Http {
     /// `headers` may contain keys; they are marked so that nothing prints them.
-    pub fn new(base: &str, headers: &[(&str, &str)], key: Option<(&str, Secret)>, patience: Patience) -> Result<Self, StopCause> {
+    pub fn new(
+        base: &str,
+        headers: &[(&str, &str)],
+        key: Option<(&str, Secret)>,
+        patience: Patience,
+    ) -> Result<Self, StopCause> {
         let bad = |what: &str| StopCause::Unexpected(format!("the settings of the connection contain {what}"));
         let base = base.trim().trim_end_matches('/').to_owned();
         if !base.starts_with("https://") && !base.starts_with("http://") {
@@ -111,7 +116,8 @@ impl Http {
             map.insert(name, HeaderValue::try_from(*value).map_err(|_| bad("an unusable header"))?);
         }
         if let Some((name, key)) = key {
-            let text = if name == "authorization" { format!("Bearer {}", key.expose()) } else { key.expose().to_owned() };
+            let text =
+                if name == "authorization" { format!("Bearer {}", key.expose()) } else { key.expose().to_owned() };
             let mut value = HeaderValue::try_from(text)
                 .map_err(|_| StopCause::NotSignedIn { detail: "the key contains characters no key has".into() })?;
             value.set_sensitive(true);

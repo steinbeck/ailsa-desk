@@ -96,8 +96,12 @@ fn a_run_uses_our_tools_and_reports_what_it_costs() {
     assert_eq!((usage.requests, usage.output_tokens, usage.cache_write_tokens), (4, 200, 2000));
     assert!((usage.cost_usd.unwrap() - 0.02).abs() < 1e-9, "the program's own figure counts: {usage:?}");
     assert_eq!(basis, CostBasis::ListPrice, "covered by the plan");
-    let plan = events.iter().find_map(|e| if let RunEvent::Plan { plan } = e { Some(plan.clone()) } else { None }).unwrap();
-    assert_eq!((plan.window.as_str(), plan.used, plan.resets_at.as_deref()), ("seven_day", Some(0.68), Some("2026-12-29T03:00:00Z")));
+    let plan =
+        events.iter().find_map(|e| if let RunEvent::Plan { plan } = e { Some(plan.clone()) } else { None }).unwrap();
+    assert_eq!(
+        (plan.window.as_str(), plan.used, plan.resets_at.as_deref()),
+        ("seven_day", Some(0.68), Some("2026-12-29T03:00:00Z"))
+    );
     // The picture arrives at the client as a picture.
     let results: Vec<Value> = play.log().into_iter().filter(|l| l.get("result").is_some()).collect();
     assert_eq!(results[0]["result"]["content"][1]["type"], "image");
@@ -146,7 +150,9 @@ fn a_key_helper_is_not_shut_out_and_money_is_called_money() {
     assert_eq!(play.run(), StopCause::Finished);
     let start = play.log()[0]["arguments"].to_string();
     assert!(start.contains("\"--setting-sources\",\"user\""), "{start}");
-    assert!(play.stage.events.lock().unwrap().iter().any(|e| matches!(e, RunEvent::Usage { basis: CostBasis::Billed, .. })));
+    assert!(
+        play.stage.events.lock().unwrap().iter().any(|e| matches!(e, RunEvent::Usage { basis: CostBasis::Billed, .. }))
+    );
 }
 
 /// An ending as Claude Code reports it.
@@ -181,7 +187,12 @@ fn every_failure_has_its_own_ending() {
             StopCause::Refused { category: Some("bio".into()), explanation: Some("This request was flagged.".into()) },
             AiState::Refused { explanation: "This request was flagged.".into() },
         ),
-        ("plan used up", quota, StopCause::QuotaUsedUp { resets_at: at.clone() }, AiState::QuotaUsedUp { resets_at: at }),
+        (
+            "plan used up",
+            quota,
+            StopCause::QuotaUsedUp { resets_at: at.clone() },
+            AiState::QuotaUsedUp { resets_at: at },
+        ),
         (
             "no credit",
             ending(&error(Some(400), "", "Credit balance is too low")),
@@ -204,7 +215,9 @@ fn every_failure_has_its_own_ending() {
         ("no such model", ending(&error(Some(404), "", "model")), unknown.clone(), failed(&unknown)),
         (
             "budget",
-            ending(&json!({ "subtype": "error_max_budget_usd", "is_error": true, "terminal_reason": "budget_exhausted" })),
+            ending(
+                &json!({ "subtype": "error_max_budget_usd", "is_error": true, "terminal_reason": "budget_exhausted" }),
+            ),
             StopCause::Limit(Limit::Cost),
             AiState::LimitReached { what: "cost".into() },
         ),
@@ -233,10 +246,7 @@ fn another_model_ends_the_run() {
 
 #[test]
 fn nothing_is_sent_unless_exactly_our_tools_are_there() {
-    for script in [
-        json!({ "server_status": "failed" }),
-        json!({ "extra_tool": "Bash" }),
-    ] {
+    for script in [json!({ "server_status": "failed" }), json!({ "extra_tool": "Bash" })] {
         let play = Play::new(&script);
         assert!(matches!(play.run(), StopCause::NotIsolated { .. }), "{script}");
         assert!(play.told().is_empty(), "{script}: {:?}", play.told());
@@ -318,10 +328,12 @@ fn a_run_continues_its_conversation_or_tells_it_again() {
 
     // Claude Code has deleted the conversation meanwhile.
     let third = Play::new(&json!({ "forgotten": id }));
-    let run = third.stage.engine.resume(third.provider.clone(), plan(MODEL), third.stage.host(), past, Some("Go on.".into()));
+    let run =
+        third.stage.engine.resume(third.provider.clone(), plan(MODEL), third.stage.host(), past, Some("Go on.".into()));
     assert_eq!(run.wait(LONG), Some(StopCause::Finished));
     let told = &third.told()[0];
-    for part in ["continues in a new conversation", "You called links_set {\"id\":\"l7\"}", "You: Held back.", "Go on."] {
+    for part in ["continues in a new conversation", "You called links_set {\"id\":\"l7\"}", "You: Held back.", "Go on."]
+    {
         assert!(told.contains(part), "{part} is missing in: {told}");
     }
     let session = Past::read(third.stage.lines.lock().unwrap().iter().map(String::as_str)).session;

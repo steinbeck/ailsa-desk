@@ -536,6 +536,7 @@ name = "desk-app"
 version = "0.1.0"
 dependencies = [
  "case-engine",
+ "desk-ai",
  "desk-core",
  "jiff",
  "schemars",

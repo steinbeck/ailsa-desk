@@ -14,34 +14,61 @@ pub enum StopCause {
     /// A limit set by the user.
     Limit(Limit),
     /// The model or its safety filter declined. `category` and `explanation` are the words of the service.
-    Refused { category: Option<String>, explanation: Option<String> },
+    Refused {
+        category: Option<String>,
+        explanation: Option<String>,
+    },
     /// The plan, the credit or the monthly limit of the account is used up.
-    QuotaUsedUp { resets_at: Option<String> },
+    QuotaUsedUp {
+        resets_at: Option<String>,
+    },
     /// No valid sign-in or key.
-    NotSignedIn { detail: String },
+    NotSignedIn {
+        detail: String,
+    },
     /// Signed in, but not allowed to use this.
-    NotPermitted { detail: String },
+    NotPermitted {
+        detail: String,
+    },
     /// The service does not know the model or does not offer it to this account.
-    NoSuchModel { model: String },
+    NoSuchModel {
+        model: String,
+    },
     /// Another model answered.
-    OtherModel { asked: String, got: String },
+    OtherModel {
+        asked: String,
+        got: String,
+    },
     /// No connection to `host`.
-    Offline { host: String },
+    Offline {
+        host: String,
+    },
     /// The service answers, but cannot work at the moment, even after several tries.
-    Unavailable { status: Option<u16> },
+    Unavailable {
+        status: Option<u16>,
+    },
     /// The answer or the conversation became longer than the model can handle.
     TooLong,
     /// The service cuts the beginning of the conversation without saying so, so the instructions are lost.
-    ContextTooSmall { seen: u64 },
+    ContextTooSmall {
+        seen: u64,
+    },
     /// The model does not manage to call the tools in the agreed form.
     ToolsMisused,
     /// Claude Code is not installed, or not where it was expected.
     NotInstalled,
-    TooOld { found: String, needed: String },
+    TooOld {
+        found: String,
+        needed: String,
+    },
     /// Claude Code would have had other tools or settings than ours; nothing was sent.
-    NotIsolated { what: String },
+    NotIsolated {
+        what: String,
+    },
     /// A cost limit was set, but the price of the model is not known.
-    PriceUnknown { model: String },
+    PriceUnknown {
+        model: String,
+    },
     /// Something nobody expected. The text is for a bug report.
     Unexpected(String),
 }
@@ -136,7 +163,10 @@ impl StopCause {
                 "Das Modell kommt mit den Werkzeugen nicht zurecht. Ein anderes kann es vielleicht."
             ),
             Self::NotInstalled => {
-                text!("Claude Code was not found on this computer.", "Claude Code wurde auf diesem Rechner nicht gefunden.")
+                text!(
+                    "Claude Code was not found on this computer.",
+                    "Claude Code wurde auf diesem Rechner nicht gefunden."
+                )
             }
             Self::TooOld { found, needed } => text!(
                 "Claude Code {} is too old; version {} or later is needed.",
@@ -173,9 +203,9 @@ impl StopCause {
                 },
             },
             Self::QuotaUsedUp { resets_at } => AiState::QuotaUsedUp { resets_at: resets_at.clone() },
-            Self::Refused { category, explanation } => AiState::Refused {
-                explanation: explanation.clone().or_else(|| category.clone()).unwrap_or_default(),
-            },
+            Self::Refused { category, explanation } => {
+                AiState::Refused { explanation: explanation.clone().or_else(|| category.clone()).unwrap_or_default() }
+            }
             Self::NotSignedIn { .. } => AiState::NotSignedIn,
             Self::Offline { .. } => AiState::Offline,
             Self::OtherModel { asked, got } => AiState::OtherModel { asked: asked.clone(), got: got.clone() },

@@ -16,11 +16,10 @@ fn state() -> Reply {
 
 #[test]
 fn a_pause_holds_the_next_tool_and_nothing_is_lost() {
-    let service = Service::start(Options::default(), [
-        Reply::Calls(vec![("engine_run", r#"{"ms":300}"#.into())]),
-        state(),
-        Reply::Text("Done."),
-    ]);
+    let service = Service::start(
+        Options::default(),
+        [Reply::Calls(vec![("engine_run", r#"{"ms":300}"#.into())]), state(), Reply::Text("Done.")],
+    );
     let stage = Stage::default();
     let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
     stage.wait_until("the engine", |e| e.iter().any(|e| matches!(e, RunEvent::CallProgress { .. })));
@@ -57,10 +56,10 @@ fn a_question_waits_for_the_answer() {
 
 #[test]
 fn a_message_and_the_news_reach_the_model_with_the_next_result() {
-    let service = Service::start(Options::default(), [
-        Reply::Calls(vec![("engine_run", r#"{"ms":300}"#.into())]),
-        Reply::Text("I see."),
-    ]);
+    let service = Service::start(
+        Options::default(),
+        [Reply::Calls(vec![("engine_run", r#"{"ms":300}"#.into())]), Reply::Text("I see.")],
+    );
     let stage = Stage::default();
     let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
     stage.wait_until("the engine", |e| e.iter().any(|e| matches!(e, RunEvent::CallProgress { .. })));
@@ -76,11 +75,10 @@ fn a_message_and_the_news_reach_the_model_with_the_next_result() {
 
 #[test]
 fn taking_over_and_handing_back_starts_another_turn_if_the_model_had_finished() {
-    let service = Service::start(Options::default(), [
-        Reply::Slow { pieces: 10, pause: Duration::from_millis(30) },
-        state(),
-        Reply::Text("Now I agree."),
-    ]);
+    let service = Service::start(
+        Options::default(),
+        [Reply::Slow { pieces: 10, pause: Duration::from_millis(30) }, state(), Reply::Text("Now I agree.")],
+    );
     let stage = Stage::default();
     let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
     stage.wait_until("text", |e| e.iter().any(|e| matches!(e, RunEvent::Text { .. })));

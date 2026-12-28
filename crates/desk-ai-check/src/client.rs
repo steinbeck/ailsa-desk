@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 pub struct Client {
@@ -67,10 +67,7 @@ impl Client {
     }
 
     pub fn next(&mut self, most: Duration) -> Option<Value> {
-        match self.from.recv_timeout(most) {
-            Ok(message) => Some(message),
-            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => None,
-        }
+        self.from.recv_timeout(most).ok()
     }
 
     /// The answer to a request; everything else is put aside.

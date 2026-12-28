@@ -31,10 +31,23 @@ impl Client {
 #[serde(tag = "say", rename_all = "snake_case")]
 pub(crate) enum ToApp {
     /// First line of a connection.
-    Hello { version: u32, client: Client, pass: Option<String> },
-    List { id: u64 },
-    Call { id: u64, tool: String, input: Value, name: Option<String> },
-    Cancel { id: u64 },
+    Hello {
+        version: u32,
+        client: Client,
+        pass: Option<String>,
+    },
+    List {
+        id: u64,
+    },
+    Call {
+        id: u64,
+        tool: String,
+        input: Value,
+        name: Option<String>,
+    },
+    Cancel {
+        id: u64,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]

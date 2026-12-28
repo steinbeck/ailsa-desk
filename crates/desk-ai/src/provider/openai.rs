@@ -161,7 +161,8 @@ impl OpenAi {
             "name": "report_word", "description": "Reports a word.",
             "parameters": { "type": "object", "properties": { "word": { "type": "string" } }, "required": ["word"] }
         }}]);
-        let first = ask("Call the tool report_word with the word “ready”. Do not write anything else.".into(), Some(tool));
+        let first =
+            ask("Call the tool report_word with the word “ready”. Do not write anything else.".into(), Some(tool));
         let tools = match first.await {
             Ok(Ok(answer)) => {
                 let call = &answer["choices"][0]["message"]["tool_calls"][0]["function"];
@@ -641,7 +642,9 @@ fn judge(c: &Complaint, model: &str, clean: &dyn Fn(&str) -> String) -> Trouble 
         403 => StopCause::NotPermitted { detail: said }.into(),
         404 => StopCause::NoSuchModel { model: model.to_owned() }.into(),
         413 => StopCause::TooLong.into(),
-        400 if error["code"] == "context_length_exceeded" || said.contains("context length") => StopCause::TooLong.into(),
+        400 if error["code"] == "context_length_exceeded" || said.contains("context length") => {
+            StopCause::TooLong.into()
+        }
         400 if said.contains("does not support tools") || said.contains("tool-call-parser") => {
             StopCause::ToolsMisused.into()
         }
@@ -684,10 +687,8 @@ mod tests {
         ];
         assert_eq!(put_together(&openai), [call("a", "f", "{\"x\":1}"), call("b", "g", "{}")]);
         // Whole calls without index or id; the same call twice is two calls.
-        let whole = [
-            json!({"function":{"name":"f","arguments":"{}"}}),
-            json!({"function":{"name":"f","arguments":{"y":2}}}),
-        ];
+        let whole =
+            [json!({"function":{"name":"f","arguments":"{}"}}), json!({"function":{"name":"f","arguments":{"y":2}}})];
         assert_eq!(put_together(&whole), [call("call_7_0", "f", "{}"), call("call_7_1", "f", "{\"y\":2}")]);
         // The same id for two calls.
         let twice = [
@@ -707,7 +708,8 @@ mod tests {
     fn an_empty_account_is_not_tried_again() {
         let c = |status: u16, body: Value| Complaint { status, should_retry: None, retry_after: None, body };
         let clean = |s: &str| s.to_owned();
-        let empty = c(429, json!({"error":{"type":"insufficient_quota","code":"credit_balance_exhausted","message":"x"}}));
+        let empty =
+            c(429, json!({"error":{"type":"insufficient_quota","code":"credit_balance_exhausted","message":"x"}}));
         assert_eq!(judge(&empty, "m", &clean), Trouble::Stop(StopCause::QuotaUsedUp { resets_at: None }));
         let busy = c(429, json!({"error":{"type":"rate_limit_error","code":"slow_down","message":"x"}}));
         assert!(matches!(judge(&busy, "m", &clean), Trouble::Again(_)));

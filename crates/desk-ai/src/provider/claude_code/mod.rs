@@ -74,8 +74,7 @@ impl ClaudeCode {
     }
 
     fn launch(&self) -> Result<Launch, StopCause> {
-        let program =
-            Surroundings::here().find(self.settings.program.as_deref()).ok_or(StopCause::NotInstalled)?;
+        let program = Surroundings::here().find(self.settings.program.as_deref()).ok_or(StopCause::NotInstalled)?;
         Ok(Launch { program, extra: self.settings.extra.clone() })
     }
 
@@ -289,7 +288,8 @@ impl Conversation {
             let Some(line) = self.lines.recv().await else { return Err(self.died().await) };
             match self.reading.take(&line) {
                 Step::Control { id, answer } if id == ours => {
-                    return answer.map_err(|e| StopCause::Unexpected(format!("Claude Code: {}", self.link.foreign(&e))));
+                    return answer
+                        .map_err(|e| StopCause::Unexpected(format!("Claude Code: {}", self.link.foreign(&e))));
                 }
                 Step::Ended { how: Err(cause), .. } => return Err(cause),
                 Step::Asked { id } => self.refuse(&id).await?,
@@ -318,8 +318,12 @@ impl Conversation {
                 }
                 match servers.first().map(|s| s["status"].as_str().unwrap_or_default()) {
                     Some("connected") => {
-                        let mut have: Vec<&str> =
-                            servers[0]["tools"].as_array().into_iter().flatten().filter_map(|t| t["name"].as_str()).collect();
+                        let mut have: Vec<&str> = servers[0]["tools"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|t| t["name"].as_str())
+                            .collect();
                         have.sort_unstable();
                         let want = self.link.catalogue().names();
                         if have != want {

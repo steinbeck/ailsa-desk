@@ -76,9 +76,7 @@ impl Surroundings {
         let text = path.to_string_lossy();
         if self.windows && text.to_ascii_lowercase().ends_with(".cmd") {
             let folder = text.rfind(['\\', '/']).map_or("", |i| &text[..i]);
-            return Some(PathBuf::from(format!(
-                r"{folder}\node_modules\@anthropic-ai\claude-code\bin\claude.exe"
-            )));
+            return Some(PathBuf::from(format!(r"{folder}\node_modules\@anthropic-ai\claude-code\bin\claude.exe")));
         }
         Some(path.to_owned())
     }
@@ -266,10 +264,7 @@ mod tests {
             ]
         );
         let chosen = s.candidates(Some(Path::new(r"D:\tools\claude.CMD")));
-        assert_eq!(
-            chosen[0].to_string_lossy(),
-            r"D:\tools\node_modules\@anthropic-ai\claude-code\bin\claude.exe"
-        );
+        assert_eq!(chosen[0].to_string_lossy(), r"D:\tools\node_modules\@anthropic-ai\claude-code\bin\claude.exe");
     }
 
     #[test]

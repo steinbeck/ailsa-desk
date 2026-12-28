@@ -77,15 +77,21 @@ fn both_generations_of_clients_get_the_same_tools_and_results() {
         }
         let list = c.get("tools/list", json!({})).unwrap();
         let state = list["tools"].as_array().unwrap().iter().find(|t| t["name"] == "project_state").unwrap();
-        assert_eq!(state["annotations"], json!({
-            "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false
-        }));
+        assert_eq!(
+            state["annotations"],
+            json!({
+                "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false
+            })
+        );
         assert_eq!(state["outputSchema"]["type"], "object");
         let result = c.call("project_state", &json!({}));
         assert_eq!(result["structuredContent"], json!({ "formula": "C10H16O" }));
         assert_eq!(result["content"][0]["text"], "{\"formula\":\"C10H16O\"}", "the same in words");
         let result = c.call("view_picture", &json!({}));
-        assert_eq!(result["content"][1], json!({ "type": "image", "mimeType": "image/png", "data": picture().base64() }));
+        assert_eq!(
+            result["content"][1],
+            json!({ "type": "image", "mimeType": "image/png", "data": picture().base64() })
+        );
         let result = c.call("links_set", &json!({}));
         assert_eq!((&result["isError"], &result["content"][0]["text"]), (&json!(true), &json!("`id` is missing.")));
         assert_eq!(c.call("app_mistake", &json!({}))["isError"], true);
@@ -107,7 +113,10 @@ fn wrong_requests_are_answered_as_the_protocol_wants() {
     };
     assert_eq!(code(&mut c, "{nonsense")["code"], -32700);
     assert_eq!(code(&mut c, r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#)["code"], -32602);
-    let old = code(&mut c, r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"1900-01-01"}}}"#);
+    let old = code(
+        &mut c,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"1900-01-01"}}}"#,
+    );
     assert_eq!(old["code"], -32022);
     assert_eq!((&old["data"]["requested"], &old["data"]["supported"][0]), (&json!("1900-01-01"), &json!("2026-07-28")));
     let no_capabilities = r#"{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}"#;
@@ -200,7 +209,10 @@ fn the_app_may_come_and_go_while_a_client_stays() {
         let mut c = client(data.path(), modern);
         c.hello();
         if modern {
-            c.ask("subscriptions/listen", json!({ "notifications": { "toolsListChanged": true, "promptsListChanged": true } }));
+            c.ask(
+                "subscriptions/listen",
+                json!({ "notifications": { "toolsListChanged": true, "promptsListChanged": true } }),
+            );
             let agreed = c.next(Duration::from_secs(5)).unwrap();
             assert_eq!(agreed["params"]["notifications"], json!({ "toolsListChanged": true }));
         }
@@ -274,7 +286,8 @@ fn a_record_for_the_comparison_with_the_official_schema() {
     let mut record: Vec<Value> = Vec::new();
     for modern in [true, false] {
         let mut c = client(data.path(), modern);
-        let mut note = |kind: &str, message: Value| record.push(json!({ "modern": modern, "kind": kind, "message": message }));
+        let mut note =
+            |kind: &str, message: Value| record.push(json!({ "modern": modern, "kind": kind, "message": message }));
         note(if modern { "DiscoverResult" } else { "InitializeResult" }, c.hello());
         note("ListToolsResult", c.get("tools/list", json!({})).unwrap());
         for (tool, input) in [("project_state", json!({})), ("view_picture", json!({})), ("links_set", json!({}))] {

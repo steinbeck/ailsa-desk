@@ -85,7 +85,9 @@ impl Weight {
                 if o.contains_key("image_url") || o.get("type").is_some_and(|t| t == "image") {
                     return Self { text: 0, images: 1 };
                 }
-                o.iter().map(|(k, v)| Self { text: k.len() as u64, images: 0 } + Self::of(v)).fold(Self::default(), |a, b| a + b)
+                o.iter()
+                    .map(|(k, v)| Self { text: k.len() as u64, images: 0 } + Self::of(v))
+                    .fold(Self::default(), |a, b| a + b)
             }
             _ => Self { text: 1, images: 0 },
         }

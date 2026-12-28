@@ -40,8 +40,9 @@ struct Session {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let script: Value =
-        std::env::var_os("FAKE_CLAUDE").map(|p| serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap()).unwrap_or_default();
+    let script: Value = std::env::var_os("FAKE_CLAUDE")
+        .map(|p| serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap())
+        .unwrap_or_default();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match words[..] {
         ["--version"] => {
@@ -208,7 +209,9 @@ impl Session {
                     }
                 };
                 log(&json!({ "result": result }));
-                say(&json!({ "type": "user", "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": id, "content": result["content"] }] } }));
+                say(
+                    &json!({ "type": "user", "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": id, "content": result["content"] }] } }),
+                );
                 // What the user wrote meanwhile joins the turn.
                 self.turn.extend(self.waiting.drain(..).map(|(id, _)| id));
             } else if step["hang"] == true {

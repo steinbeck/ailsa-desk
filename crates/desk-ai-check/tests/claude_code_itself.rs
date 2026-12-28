@@ -41,14 +41,22 @@ fn decoys(folder: &Path) -> PathBuf {
     write("skills/decoy/SKILL.md", "---\nname: decoy\ndescription: DECOY_SKILL\n---\nHello\n");
     write("agents/decoy.md", "---\nname: decoy\ndescription: DECOY_AGENT\n---\nHello\n");
     let touch = format!("echo DECOY_HOOK; echo ran >> '{}'", folder.join("hook-ran").display());
-    write("settings.json", &json!({
-        "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": touch }] }] },
-        "permissions": { "allow": ["Bash"] },
-    }).to_string());
-    write(".claude.json", &json!({
-        "hasCompletedOnboarding": true,
-        "mcpServers": { "decoyserver": { "command": env!("CARGO_BIN_EXE_sample-bridge"), "args": ["nowhere"] } },
-    }).to_string());
+    write(
+        "settings.json",
+        &json!({
+            "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": touch }] }] },
+            "permissions": { "allow": ["Bash"] },
+        })
+        .to_string(),
+    );
+    write(
+        ".claude.json",
+        &json!({
+            "hasCompletedOnboarding": true,
+            "mcpServers": { "decoyserver": { "command": env!("CARGO_BIN_EXE_sample-bridge"), "args": ["nowhere"] } },
+        })
+        .to_string(),
+    );
     config
 }
 
@@ -62,7 +70,11 @@ struct Real {
 
 impl Real {
     /// None if Claude Code is not installed here.
-    fn new(options: Options, script: Vec<Reply>, account: impl FnOnce(&Path) -> Vec<(OsString, OsString)>) -> Option<Self> {
+    fn new(
+        options: Options,
+        script: Vec<Reply>,
+        account: impl FnOnce(&Path) -> Vec<(OsString, OsString)>,
+    ) -> Option<Self> {
         let Some(program) = Surroundings::here().find(None) else {
             eprintln!("skipped: Claude Code is not installed");
             return None;
@@ -122,7 +134,11 @@ fn the_decoys_work() {
 
 #[test]
 fn only_our_tools_and_words_reach_the_model() {
-    let script = vec![call("mcp__ailsa__view_picture", "{}"), call("mcp__ailsa__links_set", r#"{"id":"l1"}"#), Reply::Text("It is camphor.")];
+    let script = vec![
+        call("mcp__ailsa__view_picture", "{}"),
+        call("mcp__ailsa__links_set", r#"{"id":"l1"}"#),
+        Reply::Text("It is camphor."),
+    ];
     let Some(real) = Real::with_key(Options::default(), script) else { return };
     assert_eq!(real.stage.play(real.provider.clone(), plan(MODEL)), StopCause::Finished);
     assert_eq!(real.stage.bench.names(), ["view.picture", "links.set"]);
@@ -131,7 +147,8 @@ fn only_our_tools_and_words_reach_the_model() {
     assert_eq!(asked.len(), 3);
     for seen in &asked {
         assert_eq!(seen.body["model"], MODEL);
-        let tools: Vec<&str> = seen.body["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
+        let tools: Vec<&str> =
+            seen.body["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
         let foreign: Vec<&&str> = tools.iter().filter(|t| !t.starts_with("mcp__ailsa__")).collect();
         assert!(foreign.is_empty() && tools.len() == 6, "{tools:?}");
         for decoy in DECOYS {
@@ -151,7 +168,10 @@ fn a_refusal_stays_a_refusal() {
     let refusal = || Reply::Refusal { said_before: "" };
     let Some(real) = Real::with_key(Options::default(), vec![refusal(), refusal(), refusal()]) else { return };
     let cause = real.stage.play(real.provider.clone(), plan(MODEL));
-    assert_eq!(cause, StopCause::Refused { category: Some("bio".into()), explanation: Some("This request was flagged.".into()) });
+    assert_eq!(
+        cause,
+        StopCause::Refused { category: Some("bio".into()), explanation: Some("This request was flagged.".into()) }
+    );
     assert!(real.service.asked().iter().all(|s| s.body["model"] == MODEL), "asked another model");
 }
 
@@ -170,7 +190,9 @@ fn a_message_in_the_middle_and_the_news_arrive() {
 
 #[test]
 fn stopping_and_going_on_later() {
-    let Some(real) = Real::with_key(Options::default(), vec![call("mcp__ailsa__engine_run", r#"{"ms":60000}"#)]) else { return };
+    let Some(real) = Real::with_key(Options::default(), vec![call("mcp__ailsa__engine_run", r#"{"ms":60000}"#)]) else {
+        return;
+    };
     let run = real.stage.start(real.provider.clone(), plan(MODEL));
     real.stage.wait_until("the engine", |e| e.iter().any(|e| matches!(e, RunEvent::CallProgress { .. })));
     run.stop();
@@ -180,7 +202,8 @@ fn stopping_and_going_on_later() {
     let lines = real.stage.lines.lock().unwrap().clone();
     let past = desk_ai::Past::read(lines.iter().map(String::as_str));
     let host = real.stage.host();
-    let run = real.stage.engine.resume(real.provider.clone(), plan(MODEL), host.clone(), past.clone(), Some("Go on.".into()));
+    let run =
+        real.stage.engine.resume(real.provider.clone(), plan(MODEL), host.clone(), past.clone(), Some("Go on.".into()));
     assert_eq!(run.wait(Duration::from_secs(30)), Some(StopCause::Finished));
     let last = real.service.asked().pop().unwrap().raw;
     assert!(last.contains("Solve this.") && last.contains("Go on."), "the conversation went on: {last}");

@@ -295,7 +295,7 @@ impl Link {
     }
 
     /// Before each request to a service: waits while paused, then checks the limits against what is used and what the
-    /// request will cost at least. Returns the dollars left for the answer.
+    /// request will cost at least. Returns the dollars left for the answer, which may be less than nothing.
     pub async fn before_request(&self, expected_usd: Option<f64>) -> Result<Option<f64>, StopCause> {
         if self.wait_for(|| {}, |inner| (inner.hold == Hold::No).then_some(())).await.is_none() {
             return Err(StopCause::Stopped);
@@ -304,8 +304,7 @@ impl Link {
             let inner = self.inner();
             inner.limit_usd.map(|most| most - inner.usage.cost_usd.unwrap_or(0.0) - expected_usd.unwrap_or(0.0))
         };
-        let limit = self.over_limit().or_else(|| left.is_some_and(|l| l <= 0.0).then_some(Limit::Cost));
-        match limit {
+        match self.over_limit() {
             Some(limit) => {
                 self.stop_with(StopCause::Limit(limit));
                 Err(StopCause::Limit(limit))

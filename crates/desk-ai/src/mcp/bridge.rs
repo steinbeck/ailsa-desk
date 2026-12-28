@@ -159,12 +159,8 @@ impl App {
             _ => return Err(ABSENT.into()),
         }
         let (send, mut outgoing) = mpsc::channel::<ToApp>(64);
-        let living = Arc::new(Line {
-            send,
-            waiting: Mutex::default(),
-            next: AtomicU64::new(1),
-            dead: CancellationToken::new(),
-        });
+        let living =
+            Arc::new(Line { send, waiting: Mutex::default(), next: AtomicU64::new(1), dead: CancellationToken::new() });
         let dead = living.dead.clone();
         tokio::spawn(async move {
             while let Some(message) = outgoing.recv().await {
