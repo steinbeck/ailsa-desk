@@ -65,7 +65,8 @@ pub struct Maximum {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CrossPeak {
-    /// Position in axis units, slowest dimension first: `[13C, 1H]`. For several merged lines the centre weighted by height.
+    /// Position in axis units, slowest dimension first: `[13C, 1H]`. For several merged lines the centre weighted by height, without lines
+    /// lower than a quarter of the highest.
     pub at: [f64; 2],
     /// Height of the highest line, with sign.
     pub height: f64,
@@ -291,7 +292,10 @@ impl Matrix<'_> {
     fn merged(&self, members: &[Spot]) -> CrossPeak {
         let offset = self.noise.overall.offset;
         let (mut sum, mut weight) = ([0.0; 2], 0.0);
-        for s in members {
+        // The outer lines of a quartet have a third of the height of the inner ones. What is lower is noise beside a strong line, and
+        // many such maxima would drag the centre away.
+        let least = 0.25 * members.first().map_or(0.0, |s| (s.height - offset).abs());
+        for s in members.iter().filter(|s| (s.height - offset).abs() >= least) {
             let w = (s.height - offset).abs();
             sum[0] += w * s.index[0];
             sum[1] += w * s.index[1];
@@ -856,6 +860,17 @@ mod tests {
             }
         }
         Dataset::new(vec![axis.clone(), axis], Block::real(re), Experiment::unknown())
+    }
+
+    #[test]
+    fn weak_maxima_beside_a_line_do_not_move_it() {
+        // a row of ripples on one side, each within reach of the one before
+        let mut peaks = vec![(5.0, 5.0, 1000.0)];
+        peaks.extend((1..9).map(|k| (5.0, 5.0 - 0.09 * f64::from(k), 160.0 - 10.0 * f64::from(k))));
+        let found = pick(&matrix(&peaks, &[]), &CrossOptions { merge_hz: 30.0, ..CrossOptions::default() }).unwrap();
+        let top = &found.peaks[0];
+        assert!(top.lines.len() > 4, "the ripples belong to the group: {top:?}");
+        assert!((top.at[1] - 5.0).abs() < 0.01, "{:?}", top.at);
     }
 
     #[test]
