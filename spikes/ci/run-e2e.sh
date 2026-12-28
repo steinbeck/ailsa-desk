@@ -13,7 +13,8 @@ if [ "$RUNNER_OS" = macOS ]; then
   # What a user sees after downloading an app that is not notarised.
   Q="$HOME/Downloads/$APP.app"; mkdir -p "$HOME/Downloads"; ditto "/Applications/$APP.app" "$Q"
   xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$Q"
-  spctl -a -vv "$Q" 2>&1 | tee out/gatekeeper.txt; open "$Q" 2>&1 | tee -a out/gatekeeper.txt; sleep 6; screencapture -x out/40-gatekeeper.png
+  spctl -a -vv "$Q" 2>&1 | tee out/gatekeeper.txt; (open "$Q" >> out/gatekeeper.txt 2>&1 &) # "open" itself waits as long as the warning is on the screen
+  sleep 8; screencapture -x out/40-gatekeeper.png; pkill -x open
 fi
 python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
 import json

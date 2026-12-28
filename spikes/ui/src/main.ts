@@ -155,6 +155,13 @@ async function start() {
   $("version").textContent = `${shell.name} ${i.version}`;
   result.startMs = Date.now() - i.startedAt; shell.ready(result.startMs);
   status(`Ready after ${result.startMs} ms`);
-  if (i.autoOpen) void open(i.autoOpen);
+  if (i.autoOpen) await open(i.autoOpen);
+  if (i.bench) { // measure without any driver, for machines where none can be attached
+    await new Promise((r) => setTimeout(r, 1000));
+    const r = await bench(5); c.draw();
+    const g = c.gl, px = new Uint8Array(4 * g.drawingBufferWidth * g.drawingBufferHeight); g.readPixels(0, 0, g.drawingBufferWidth, g.drawingBufferHeight, g.RGBA, g.UNSIGNED_BYTE, px);
+    let ink = 0; for (let k = 3; k < px.length; k += 4) if (px[k] > 128) ink++;
+    shell.log(`BENCH ${JSON.stringify({ ...r, ink, open: result.open })}`);
+  }
 }
 start().catch((e) => status(`Start failed: ${e instanceof Error ? e.message : e}`));

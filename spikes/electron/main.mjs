@@ -1,5 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session } from "electron";
-import { appendFileSync, existsSync } from "node:fs";
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, safeStorage, session } from "electron";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -25,12 +25,23 @@ async function builtinUpdate() {
   await autoUpdater.checkForUpdates();
 }
 const say = (text) => { log(`UPDATE ${text}`); send({ type: "update", text }); };
-const relaunch = (execPath) => { app.relaunch(execPath ? { execPath, args: process.argv.slice(1) } : undefined); app.quit(); };
+const relaunch = () => { app.relaunch(); app.quit(); };
 async function checkForUpdates() {
   try {
     if (env.SPIKE_UPDATE === "own") await update({ base: env.SPIKE_UPDATE_URL ?? "http://127.0.0.1:8099/own", keyFile: join(here, "update-key.pem"), current: app.getVersion(), say, quit: () => app.quit(), relaunch });
     else await builtinUpdate();
   } catch (e) { say(`Update failed: ${e.message.split("\n")[0]}`); }
+}
+
+/**
+ * Does a secret survive an update? macOS ties keychain entries to the signature of the app that made them. If the signature
+ * changes with every build, the system asks for the login password after each update, and this call blocks until then.
+ */
+function keychainCheck() {
+  const f = join(homedir(), "spike-keychain.bin");
+  if (!existsSync(f)) { writeFileSync(f, safeStorage.encryptString("secret")); log(`KEYCHAIN written by ${app.getVersion()}`); return; }
+  log(`KEYCHAIN asking as ${app.getVersion()}`); const t = Date.now();
+  try { log(`KEYCHAIN ${safeStorage.decryptString(readFileSync(f)) === "secret" ? "read" : "wrong"} by ${app.getVersion()} after ${Date.now() - t} ms`); } catch (e) { log(`KEYCHAIN failed: ${e.message}`); }
 }
 
 function menu() {
@@ -70,9 +81,9 @@ app.whenReady().then(() => {
   ipcMain.handle("core", async (e, method, params) => { mine(e); return (await core.call(method, params)).result; });
   ipcMain.handle("open2d", async (e, path) => { mine(e); const { result, blob } = await core.call("bruker.open2d", { path }); return { meta: result, data: blob.buffer.slice(blob.byteOffset, blob.byteOffset + blob.length) }; });
   ipcMain.handle("pick", async (e) => { mine(e); const r = await dialog.showOpenDialog(win, { title: "Open spectrum", properties: ["openDirectory"] }); return r.canceled ? null : r.filePaths[0]; });
-  ipcMain.handle("info", () => ({ version: app.getVersion(), startedAt: process.getCreationTime(), autoOpen: env.SPIKE_OPEN ?? null }));
-  ipcMain.on("note", (_e, t) => log(String(t).slice(0, 500)));
-  ipcMain.on("ready", (_e, ms) => { log(`READY ${ms} version ${app.getVersion()}`); if (env.SPIKE_UPDATE_NOW) checkForUpdates(); });
+  ipcMain.handle("info", () => ({ version: app.getVersion(), startedAt: process.getCreationTime(), autoOpen: env.SPIKE_OPEN ?? null, bench: !!env.SPIKE_BENCH }));
+  ipcMain.on("note", (_e, t) => log(String(t).slice(0, 4000)));
+  ipcMain.on("ready", (_e, ms) => { log(`READY ${ms} version ${app.getVersion()}`); if (process.platform === "darwin" && existsSync(fallbackLog)) keychainCheck(); if (env.SPIKE_UPDATE_NOW) checkForUpdates(); });
   menu();
   win = new BrowserWindow({ width: 1280, height: 860, minWidth: 720, minHeight: 480, show: false, backgroundColor: "#14191b", webPreferences: { preload: join(here, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false } });
   win.once("ready-to-show", () => win.show());

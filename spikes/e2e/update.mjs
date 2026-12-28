@@ -33,11 +33,12 @@ const t0 = Date.now(), result = { name, ok: false };
 try {
   await until("0.0.1 ready", () => /READY .*version 0\.0\.1/.test(text()), 60000);
   await until("an outcome", () => /READY .*version 0\.0\.2|UPDATE Update failed/.test(text()), 120000);
-  await sleep(2500);
+  await sleep(mac ? 7000 : 2500);
   const updated = /READY .*version 0\.0\.2/.test(text());
   result.outcome = updated ? "0.0.2 is running" : text().split("\n").find((l) => l.includes("Update failed"))?.replace(/^\d+ /, "");
   result.ok = o.expect === "refuse" ? !updated : updated;
 } catch (e) { result.outcome = String(e.message); result.ok = o.expect === "refuse" && !/version 0\.0\.2/.test(text()); }
+if (mac && o.shell === "electron") result.keychain = text().split("\n").filter((l) => l.includes("KEYCHAIN")).map((l) => l.replace(/^\d+ /, ""));
 result.ms = Date.now() - t0; result.requests = hits;
 if (mac) { const app = o.exe.split(".app/")[0] + ".app"; const v = await run("/usr/bin/defaults", ["read", join(app, "Contents/Info"), "CFBundleShortVersionString"]).catch((e) => ({ stdout: e.message })); result.installed = v.stdout.trim(); result.codesign = await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]).then(() => "valid", (e) => e.stderr.trim()); }
 await run(process.env.SPIKE_PYTHON ?? (win ? "python" : "python3"), [join(import.meta.dirname, "desk.py"), "shot", join(o.out, `${name}.png`)]).catch(() => {});
@@ -48,4 +49,6 @@ if (win) for (const n of ["Spike Electron.exe", "spike-tauri.exe", "spike-core.e
 else for (const n of ["Spike Electron", "spike-electron", "spike-tauri", "spike-core", "Spike Tauri"]) await run("pkill", ["-x", n]).catch(() => {});
 await sleep(1000); try { child.kill(); } catch {}
 if (existsSync(log)) rmSync(log);
+rmSync(join(homedir(), "spike-keychain.bin"), { force: true });
+if (mac) await run("security", ["delete-generic-password", "-s", "Spike Electron Safe Storage"]).catch(() => {});
 process.exit(0);

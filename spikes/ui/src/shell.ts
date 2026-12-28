@@ -7,7 +7,7 @@ export interface Shell {
   call(method: string, params?: object): Promise<any>;
   open2d(path: string): Promise<{ meta: Meta; data: ArrayBuffer }>;
   pickFolder(): Promise<string | null>;
-  info(): Promise<{ version: string; startedAt: number; autoOpen: string | null }>;
+  info(): Promise<{ version: string; startedAt: number; autoOpen: string | null; bench: boolean }>;
   ready(ms: number): void;
   log(text: string): void;
   onEvent(cb: (e: ShellEvent) => void): void;

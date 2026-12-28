@@ -51,7 +51,7 @@ fn pick_folder(app: AppHandle) -> Option<String> {
 
 #[tauri::command]
 fn info(app: AppHandle, started: State<'_, Started>) -> Value {
-    json!({"version": app.package_info().version.to_string(), "startedAt": started.0, "autoOpen": std::env::var("SPIKE_OPEN").ok()})
+    json!({"version": app.package_info().version.to_string(), "startedAt": started.0, "autoOpen": std::env::var("SPIKE_OPEN").ok(), "bench": std::env::var_os("SPIKE_BENCH").is_some()})
 }
 
 #[tauri::command]
@@ -64,7 +64,7 @@ fn ready(app: AppHandle, ms: f64) {
 
 #[tauri::command]
 fn note(text: String) {
-    log(&text.chars().take(500).collect::<String>());
+    log(&text.chars().take(4000).collect::<String>());
 }
 
 fn check_for_updates(app: AppHandle) {
@@ -130,8 +130,9 @@ fn main() {
     b.setup(|app| {
         #[cfg(feature = "webdriver")]
         app.add_capability(r#"{"identifier": "webdriver", "windows": ["main"], "permissions": ["wdio-webdriver:default"]}"#)?;
+        // Not tauri::process::current_binary: inside an AppImage that is the image file, not the program in it.
         let exe = std::env::var_os("SPIKE_CORE").map(Into::into).unwrap_or_else(|| {
-            tauri::process::current_binary(&app.env()).unwrap_or_default().with_file_name(if cfg!(windows) { "spike-core.exe" } else { "spike-core" })
+            std::env::current_exe().unwrap_or_default().with_file_name(if cfg!(windows) { "spike-core.exe" } else { "spike-core" })
         });
         // Engines and the Python runtime travel inside the package.
         let bundle = app.path().resource_dir()?.join("bundle");

@@ -54,6 +54,9 @@ export async function update({ base, keyFile, current, say, quit, relaunch }) {
     if (!target) throw new Error("only the AppImage updates itself; deb and rpm belong to the package manager");
     const tmp = `${target}.new`;
     await writeFile(tmp, pkg); await chmod(tmp, 0o755); await rename(tmp, target);
-    relaunch(target);
+    // Not app.relaunch: its helper lives in the mounted old image, which disappears when this process ends.
+    const { APPIMAGE, APPDIR, ...rest } = process.env;
+    spawn(target, process.argv.slice(1), { detached: true, stdio: "ignore", env: rest }).unref();
+    quit();
   }
 }

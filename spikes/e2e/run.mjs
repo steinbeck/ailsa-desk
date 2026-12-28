@@ -27,7 +27,7 @@ async function step(name, f) {
 
 const env = { ...(o["app-python"] ? { SPIKE_PYTHON: o["app-python"] } : {}), ...(o.lsd ? { SPIKE_LSD: o.lsd } : {}) };
 const usnic = join(o.data, "usnic-hmbc"), dense = join(o.data, "dense-hmbc");
-const args = o.args ? o.args.split(" ") : [];
+const args = o.args ? o.args.split(/[ ,]/) : [];
 let a = await start({ shell: o.shell, exe: o.exe, args, env, log: out("app.log") }), d = a.d;
 Object.assign(results.data, { via: d.via, trustedInput: d.trusted, version: a.version, readyMs: [a.readyMs] });
 const state = () => d.eval(() => window.spike.state());
@@ -109,7 +109,8 @@ if (o.desk === "no") process.exit(0);
 
 // From here on nothing but the desktop: real pointer, real keys, real screen, and the untouched release package.
 const exe = o["release-exe"] ?? o.exe;
-for (let i = 0; i < 4; i++) await step(`restart-${i}`, async () => { const b = await start({ shell: o.shell, exe, args, env, log: out("restart.log"), attach: false }); results.data.readyMs.push(b.readyMs); if (i === 3) { await sleep(1500); results.data.memoryStart = JSON.parse(await desk("memory", o.app.replace("Spike ", "spike-").toLowerCase()).catch(() => "null")); results.data.memoryStart2 = JSON.parse(await desk("memory", o.app).catch(() => "null")); } await b.stop(); });
+await desk("clear");
+for (let i = 0; i < 4; i++) await step(`restart-${i}`, async () => { const b = await start({ shell: o.shell, exe, args, env, log: out("restart.log"), attach: false }); results.data.readyMs.push(b.readyMs); if (i === 3) { await sleep(1500); results.data.memoryStart = JSON.parse(await desk("memory", o.app.replace("Spike ", "spike-").toLowerCase()).catch(() => "null"));  } await b.stop(); });
 a = await start({ shell: o.shell, exe, args, env: { ...env, SPIKE_OPEN: dense }, log: out("desk.log"), attach: false });
 await sleep(2500);
 await step("desk-photo", async () => { await desk("shot", out("20-desktop.png")); results.data.screen = JSON.parse(await desk("size")); });

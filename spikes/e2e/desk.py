@@ -95,6 +95,12 @@ def drag(x1, y1, x2, y2):
     time.sleep(0.3); g.mouseUp()
 
 
+def clear():
+    """Put everything else away. On the Windows runner the agent's own console lies on top of new windows."""
+    if WIN:
+        subprocess.run(["powershell", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"], check=True); time.sleep(1)
+
+
 def dark(on):
     on = on == "1"
     if MAC:
@@ -134,4 +140,4 @@ if __name__ == "__main__":
     elif c == "click": g.click(float(a[0]), float(a[1]))
     elif c == "scroll": g.moveTo(float(a[0]), float(a[1])); [(g.scroll(int(a[2]), _pause=False), time.sleep(0.016)) for _ in range(int(a[3]))]
     elif c == "size": print(json.dumps(list(g.size())))
-    else: {"shot": shot, "keys": keys, "write": write, "menu": menu, "dialog": dialog, "source": source, "drag": drag, "dark": dark, "memory": memory}[c](*a)
+    else: {"shot": shot, "keys": keys, "write": write, "menu": menu, "dialog": dialog, "source": source, "drag": drag, "clear": clear, "dark": dark, "memory": memory}[c](*a)

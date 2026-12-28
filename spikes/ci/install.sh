@@ -14,5 +14,5 @@ Windows)
   du -sh "$LOCALAPPDATA"/Programs/spike-electron "$LOCALAPPDATA"/"Spike Tauri" 2>/dev/null || true ;;
 Linux)
   sudo apt-get install -y ./pkg/$s/*.deb
-  dpkg -L "$(dpkg-deb -f pkg/$s/*.deb Package)" | grep -v locale | head -40; dpkg-query -W -f '${Package} ${Installed-Size} KiB\n' "$(dpkg-deb -f pkg/$s/*.deb Package)" ;;
+  dpkg -L "$(dpkg-deb -f pkg/$s/*.deb Package)" > /tmp/files.txt; grep -v "locale\|bundle/python" /tmp/files.txt | sed -n 1,60p; dpkg-query -W -f '${Package} ${Installed-Size} KiB\n' "$(dpkg-deb -f pkg/$s/*.deb Package)" ;;
 esac
