@@ -1,0 +1,47 @@
+[project]
+name = "ailsa-desk-chem"
+version = "0.1.0"
+description = "Chemistry service of Ailsa-Desk: RDKit and 13C shift prediction behind JSON-RPC on stdin/stdout"
+license = "MIT"
+requires-python = "==3.14.*"
+dependencies = [
+    "numpy==2.5.5",
+    "rdkit==2026.9.3",
+    # Exact pin: a new release may change the predictions and the scoring that orders rankings.
+    "shiftpred==1.2.0",
+]
+
+[dependency-groups]
+# What the test suite needs. SciPy is the reference for our port of the scoring code; it is not shipped.
+dev = ["pytest>=8", "scipy>=1.16", "ruff>=0.14"]
+# PyTorch is the reference for our NumPy forward pass; it is not shipped.
+reference = ["torch>=2.9"]
+# Reads the dependencies of compiled files while the runtime is built.
+build = ["lief>=0.17"]
+measure = ["psutil>=7"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin'", "sys_platform == 'win32'", "sys_platform == 'linux'"]
+# RDKit declares Pillow for its image helpers (rdkit.Chem.Draw), which the service does not use.
+override-dependencies = ["pillow ; sys_platform == 'never'"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP"]
+ignore = ["E501"]  # the formatter keeps lines short where that is possible
