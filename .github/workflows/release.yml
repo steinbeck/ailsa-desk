@@ -85,7 +85,7 @@ jobs:
           if-no-files-found: error
 
   collect:
-    name: ${{ github.event_name == 'push' && 'Collect and sign' || 'Collect, sign and look at it' }}
+    name: Collect, sign and look at it
     needs: [ready, packages, parts]
     runs-on: ubuntu-24.04
     # Only here can the key for updates be read, and only from main or a version tag.

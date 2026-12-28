@@ -479,6 +479,9 @@ impl CaseTools {
             if posed.atoms.is_empty() {
                 return Err(nothing());
             }
+            if let Some(text) = posed.unlike() {
+                return Err(Refusal { code: "first".into(), text });
+            }
             if let Some((live, stored)) = self.app.live.now()
                 && live.problem == posed.fingerprint()
                 && let LiveState::Done { outcome, .. } = live.state
@@ -527,6 +530,9 @@ impl CaseTools {
             let wanted = pose(&*self.app.state().ok()?);
             if wanted.atoms.is_empty() || wanted.by_hand.is_some() {
                 return None;
+            }
+            if let Some(text) = wanted.unlike() {
+                return Some(format!("Nothing is searched at the moment. {}", text.en));
             }
             if let Some((live, _)) = self.app.live.now()
                 && live.problem == wanted.fingerprint()

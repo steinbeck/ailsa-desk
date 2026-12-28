@@ -69,6 +69,7 @@ function RemainNow() {
           ) : null}
         </div>
         {more ? <p className="small">{t(more)}</p> : null}
+        {state?.is === "unlike" ? <p className="small">{said(state.text)}</p> : null}
         {state?.is === "by_hand" ? <ByHand /> : null}
         {state?.is === "off" ? (
           <p>

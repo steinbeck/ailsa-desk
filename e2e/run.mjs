@@ -34,6 +34,12 @@ const desk = async (...words) => {
 };
 
 const results = [];
+/** Written after every flow, also after one that was left out: the file is the evidence, and a gap in it has to be seen. */
+const keep = result => {
+  results.push(result);
+  const all = { platform: `${process.platform}-${process.arch}`, results };
+  writeFileSync(join(out, "results.json"), `${JSON.stringify(all, null, 1)}\n`);
+};
 const names = readdirSync(join(here, "flows")).filter(
   f => f.endsWith(".mjs") && (!given.only || f.includes(given.only)),
 );
@@ -103,7 +109,7 @@ for (const name of names.sort()) {
   const why = flow.skip?.(tools);
   if (why) {
     console.log(`${id}: left out, ${why}`);
-    results.push({ id, title: flow.title, ok: true, skipped: why, steps });
+    keep({ id, title: flow.title, ok: true, skipped: why, steps });
     continue;
   }
   console.log(`${id}: ${flow.title}`);
@@ -121,13 +127,20 @@ for (const name of names.sort()) {
     writeFileSync(join(folder, "desktop.log"), app.log());
     app.kill();
   }
-  results.push({ id, title: flow.title, ok, steps });
-  writeFileSync(
-    join(out, "results.json"),
-    `${JSON.stringify({ platform: `${process.platform}-${process.arch}`, results }, null, 1)}\n`,
-  );
+  // What a person agreed to is named by the flow.
+  const hosts = running.flatMap(app => app.asked()).filter(host => !flow.agreed?.includes(host));
+  const quiet = hosts.length === 0;
+  const what = "nothing is asked of the network without consent";
+  steps.push({ what, ok: quiet, ms: 0, ...(quiet ? {} : { note: hosts.join(", ") }) });
+  console.log(quiet ? `  ok    ${what}` : `  FAIL  ${what}: ${hosts.join(", ")}`);
+  ok &&= quiet;
+  keep({ id, title: flow.title, ok, steps });
 }
 const bad = results.filter(r => !r.ok);
-console.log(bad.length ? `${bad.length} of ${results.length} flows failed` : `all ${results.length} flows passed`);
+const played = results.filter(r => !r.skipped);
+const more = played.length < results.length ? `, ${results.length - played.length} left out` : "";
+console.log(
+  (bad.length ? `${bad.length} of ${played.length} flows failed` : `all ${played.length} flows passed`) + more,
+);
 // The debugging connection of a killed app may still be open.
 process.exit(bad.length ? 1 : 0);

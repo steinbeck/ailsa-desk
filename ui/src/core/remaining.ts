@@ -13,6 +13,8 @@ export interface Remaining {
 
 export function remaining(state: LiveState | null): Remaining {
   if (!state || state.is === "idle") return { key: "remains.idle", tone: "plain" };
+  // What is missing stands below, in the words of the core.
+  if (state.is === "unlike") return { key: "remains.idle", tone: "attention" };
   if (state.is === "off") return { key: "remains.off", tone: "plain", more: "remains.offText" };
   if (state.is === "by_hand") return { key: "remains.byHand", tone: "attention", more: "remains.byHandText" };
   if (state.is === "searching") return { key: "remains.searching", tone: "plain" };
