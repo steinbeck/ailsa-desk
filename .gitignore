@@ -12,6 +12,8 @@ target/
 node_modules
 dist/
 dist-*/
+/desktop/out/
+/e2e-results/
 .venv/
 __pycache__/
 *.pyc
