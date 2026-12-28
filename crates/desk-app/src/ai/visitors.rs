@@ -51,7 +51,7 @@ pub struct Visitors {
 
 /// How to make the tools known to other programs.
 #[derive(Debug, Clone, Serialize, TS)]
-pub struct Outside {
+pub struct Invitation {
     /// A line for the terminal.
     pub claude_code: String,
     /// For the file with the settings of Claude Desktop.
@@ -285,12 +285,12 @@ impl App {
         self.ai.visitors.change(self, name, |guest| guest.visitor.declined = true);
     }
 
-    pub fn ai_outside(&self) -> Outside {
+    pub fn ai_outside(&self) -> Invitation {
         let (program, arguments) = &self.ai.equipment.bridge;
         let program = program.to_string_lossy().into_owned();
         let words: Vec<String> = std::iter::once(&program).chain(arguments).map(|w| quoted(w)).collect();
         let server = json!({ "mcpServers": { "ailsa-desk": { "command": program, "args": arguments } } });
-        Outside {
+        Invitation {
             claude_code: format!("claude mcp add --transport stdio --scope user ailsa-desk -- {}", words.join(" ")),
             claude_desktop: serde_json::to_string_pretty(&server).unwrap_or_default(),
         }

@@ -2,8 +2,10 @@ import { expect, test } from "vitest";
 import { latest } from "../src/core/latest";
 import type { DimRecipe } from "../src/generated/DimRecipe";
 import type { Spectrum } from "../src/generated/Spectrum";
+import type { SpectrumData } from "../src/spectrum/data";
 import { readCouplings } from "../src/spectrum/integral";
 import { common, grouped } from "../src/spectrum/layers";
+import { fitted } from "../src/spectrum/other";
 import { pivoted, turned } from "../src/spectrum/phase";
 import { nearestTop, nearestTop2D } from "../src/spectrum/place";
 import { type Axis, whole } from "../src/spectrum/scale";
@@ -125,4 +127,24 @@ test("the common axis covers all, and falls as they do", () => {
   // whole points only: up to one more than needed
   expect(right).toBeLessThanOrEqual(-0.05 + 1e-9);
   expect(right).toBeGreaterThan(-0.15);
+});
+
+test("every spectrum in a picture is fitted by the same rule", () => {
+  const data = (values: number[], unit: string, down = false) => {
+    const numbers = Float32Array.from(values);
+    const axes = [{ ...axis(values.length, 0, 1), unit }];
+    const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
+    return { axes, values: numbers, low, high, down, sticks: false, x: null } as unknown as SpectrumData;
+  };
+  const row = (d: SpectrumData, v: number) => {
+    const { base, scale } = fitted(d, 200, 20, 30, 1);
+    return base - v * scale;
+  };
+  // NMR stands on zero, its highest line reaches the free height
+  const nmr = data([0, 5, 10], "ppm");
+  expect([row(nmr, 0), row(nmr, 10)]).toEqual([170, 20]);
+  // a transmission spectrum between 60 and 98 % fills the same height, hanging from its level
+  const infrared = data([98, 60, 97], "1/cm", true);
+  expect(row(infrared, 98)).toBeCloseTo(20, 4);
+  expect(row(infrared, 60)).toBeCloseTo(170, 4);
 });

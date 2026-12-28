@@ -34,6 +34,8 @@ export default {
     grantFileProtocolExtraPrivileges: false,
     resetAdHocDarwinSignature: true,
   },
+  // This runtime starts on systems without FUSE 2, which current distributions no longer install.
+  toolsets: { appimage: "1.0.3" },
   publish: null,
   npmRebuild: false,
   mac: {

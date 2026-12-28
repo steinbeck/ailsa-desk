@@ -180,7 +180,8 @@ impl Desk {
         let folder = std::fs::read_dir(self.folder().join("download"));
         let parts =
             folder.into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "part"));
-        parts.filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum()
+        // Asked of the file itself: under Windows the folder learns the length of an open file late.
+        parts.filter_map(|e| std::fs::metadata(e.path()).ok()).map(|m| m.len()).sum()
     }
 
     fn lookups(&self) -> Vec<Lookup> {

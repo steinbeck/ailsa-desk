@@ -7,6 +7,7 @@ import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
+import { UpdateNews, UpdateWindow } from "./around/Update";
 import { ConditionsWindow } from "./conditions/ConditionsWindow";
 import { useFollowConditions } from "./conditions/data";
 import { act, keyHint } from "./core/actionList";
@@ -82,6 +83,7 @@ export function App() {
       <SettingsWindow />
       <AboutWindow />
       <DiagnosticsWindow />
+      <UpdateWindow />
       <ConcludeWindow />
       <JournalWindow />
       <ConditionsWindow />
@@ -234,6 +236,7 @@ function TopBar() {
       <AiButton />
       <SaveState />
       <span className="bar-end">
+        <UpdateNews />
         <SideButton side="left" />
         <SideButton side="right" />
         <Button

@@ -38,6 +38,10 @@ pub struct Places {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
+    /// Not told to anybody: whoever passes events on answers here when everything before it is on its way.
+    #[serde(skip)]
+    #[ts(skip)]
+    Mark(Sender<()>),
     /// A step was committed. The changes are exactly those of the journal entry.
     Committed {
         entry: Box<desk_core::journal::Entry>,
@@ -176,6 +180,14 @@ impl App {
             bench: crate::preview::Bench::default(),
             ai: crate::ai::Ai::new(equipment),
         })
+    }
+
+    /// Waits until everything told so far has been passed on. Only for a program that answers [`Event::Mark`].
+    pub fn settle(&self) {
+        let (done, passed) = std::sync::mpsc::channel();
+        self.tell(Event::Mark(done));
+        // If nobody passes events on any more there is nothing to wait for.
+        let _ = passed.recv_timeout(std::time::Duration::from_secs(5));
     }
 
     pub fn tell(&self, event: Event) {

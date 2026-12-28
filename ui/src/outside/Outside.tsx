@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { request } from "../core/client";
 import { setPreferences, usePreferences } from "../core/preferences";
-import type { Outside as How } from "../generated/Outside";
+import type { Invitation } from "../generated/Invitation";
 import { useT } from "../i18n";
 import { Button } from "../parts";
 import { OnOff } from "../parts/fields";
@@ -10,9 +10,9 @@ import { OnOff } from "../parts/fields";
 export function Outside() {
   const t = useT();
   const on = usePreferences(s => s.ai.visitors);
-  const [how, setHow] = useState<How | null>(null);
+  const [how, setHow] = useState<Invitation | null>(null);
   useEffect(() => {
-    if (on) void request<How>("ai.outside").then(setHow);
+    if (on) void request<Invitation>("ai.outside").then(setHow);
   }, [on]);
   return (
     <>

@@ -3,7 +3,7 @@
 /**
  * How to make the tools known to other programs.
  */
-export type Outside = { 
+export type Invitation = { 
 /**
  * A line for the terminal.
  */

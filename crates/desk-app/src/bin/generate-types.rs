@@ -55,7 +55,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     desk_app::ai::access::Kept::export_all(&config)?;
     desk_app::ai::consent::Needs::export_all(&config)?;
     desk_app::ai::runs::Now::export_all(&config)?;
-    desk_app::ai::visitors::Outside::export_all(&config)?;
+    desk_app::ai::visitors::Invitation::export_all(&config)?;
     desk_app::ai::runs::Said::export_all(&config)?;
     desk_app::resolution::Resolved::export_all(&config)?;
     desk_app::masses::Scans::export_all(&config)?;

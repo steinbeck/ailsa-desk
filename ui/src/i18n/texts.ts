@@ -11,6 +11,7 @@ import { outsideTexts } from "./texts.outside";
 import { reportTexts } from "./texts.report";
 import { spectraTexts } from "./texts.spectra";
 import { tour } from "./texts.tour";
+import { update } from "./texts.update";
 
 const main = define({
   "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
@@ -275,5 +276,6 @@ export const texts = {
   ...reportTexts,
   ...lookup,
   ...tour,
+  ...update,
   ...conditionTexts,
 };
