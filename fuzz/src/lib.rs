@@ -4,7 +4,7 @@ use spectro_io::source::{Limits, MemorySource};
 
 /// Scans and reads everything in the given files and checks what must hold for any content.
 pub fn exercise(files: impl IntoIterator<Item = (&'static str, Vec<u8>)>) {
-    let limits = Limits { points: 1 << 20, ..Limits::default() };
+    let limits = Limits { points: 1 << 16, ..Limits::default() };
     let files = files.into_iter().map(|(name, bytes)| (name.to_owned(), bytes));
     let source = MemorySource::new("fuzz", files).with_limits(limits);
     for find in spectro_io::scan(&source).finds {

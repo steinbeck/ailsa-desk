@@ -108,8 +108,11 @@ fn one_dimensional(clues: &Clues, key: &str, shown: &str) -> Verdict {
     if starts(key, &["apt", "gapt", "attapt", "jmod", "pendant", "attached_proton"]) {
         return verdict(Apt, "");
     }
-    // Water suppression by a NOESY sequence gives an ordinary proton spectrum.
-    if nucleus == "1H" && has(key, &["noesy"]) && has(key, &["pr1d", "tnnoesy", "metnoesy", "wetnoesy"]) {
+    // Water suppression by a NOESY sequence gives an ordinary proton spectrum: `noesygppr1d`, `noesyigld1d`, `tnnoesy`.
+    // Agilent's `NOESY1D` in contrast is selective.
+    let suppression = starts(key, &["tnnoesy", "metnoesy", "wetnoesy"])
+        || (key.starts_with("noesy") && key.contains("1d") && !key.starts_with("noesy1d"));
+    if nucleus == "1H" && suppression {
         return verdict(Proton, "proton spectrum with water suppression");
     }
     if has(key, &["seldigp", "selml", "selditp", "tocsy", "mlev", "dipsi"]) {
@@ -128,7 +131,7 @@ fn one_dimensional(clues: &Clues, key: &str, shown: &str) -> Verdict {
     if has(key, &["zghd", "homodec", "homo_dec"]) {
         return other("homonuclear decoupling, multiplets are altered");
     }
-    if has(key, &["psyche", "pureshift", "pure_shift", "_ps1d", "zspure"]) {
+    if has(key, &["psyche", "pureshift", "pure_shift", "push", "_ps1d", "zspure"]) {
         return other("pure-shift spectrum, multiplets are collapsed");
     }
     if has(key, &["inept"]) {
@@ -137,14 +140,22 @@ fn one_dimensional(clues: &Clues, key: &str, shown: &str) -> Verdict {
     if has(key, &["hsqc", "hmqc", "hmbc", "inad"]) {
         return other("one-dimensional version of a correlation experiment");
     }
-    if has(key, &["t1ir", "invrec", "cpmg", "satrec", "inversion"]) {
+    if has(key, &["t1ir", "t1rho", "invrec", "cpmg", "satrec", "inversion"]) {
         return other("relaxation measurement or filter, intensities are altered");
     }
     if has(key, &["ledbp", "stebp", "dosy", "diff", "bppste", "gcste", "oneshot", "pgste"]) {
         return other("diffusion measurement, intensities are altered");
     }
-    if starts(key, &["cp", "hpdec", "mas"]) && nucleus != "1H" {
+    if has(key, &["pulsecal", "popt"]) {
+        return other("calibration of the pulse length");
+    }
+    if nucleus != "1H" && (starts(key, &["cp", "mas"]) || key.ends_with("_cp") || has(key, &["hpdec"])) {
         return other("solid-state measurement");
+    }
+    // `zg` alone does not decouple, `zggd` only between the scans.
+    let bruker = key.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    if nucleus == "13C" && matches!(bruker, "zg" | "zggd") {
+        return other("carbon spectrum without proton decoupling, the lines are split");
     }
     if starts(key, &["sel", "gse", "gradshape"]) {
         return other("selective excitation, not a complete spectrum");
@@ -290,6 +301,9 @@ fn correlation(key: &str) -> Option<(ExperimentKind, &'static str)> {
     if is(&["cosy"]) {
         return Some((Cosy, ""));
     }
+    if is(&["push", "psyche", "pureshift"]) {
+        return Some((Other2d, "pure-shift spectrum recorded in pieces"));
+    }
     if is(&["t1ir", "invrec", "cpmg", "satrec", "t1rho", "kinetic", "zg2d"]) {
         return Some((Other2d, SERIES));
     }
@@ -322,6 +336,7 @@ fn described(description: &str) -> (ExperimentKind, &'static str) {
 fn edited(key: &str, description: &str) -> Option<bool> {
     let letters = key.trim_end_matches(|c: char| !c.is_ascii_alphabetic());
     if letters.contains("edit")
+        || letters.contains("hsqc_dept")
         || description.contains("multiplicity edit")
         || description.contains("multiplicity-edit")
     {
@@ -428,7 +443,16 @@ mod tests {
             ("zg30", "1H", Proton),
             ("zg", "19F", Other1d),
             ("noesygppr1d", "1H", Proton),
+            ("noesyigld1d", "1H", Proton),
+            ("NOESY1D", "1H", Other1d),
+            ("push1dzs", "1H", Other1d),
+            ("pulsecal.2", "1H", Other1d),
             ("zgpg30", "13C", Carbon),
+            ("zg0pg", "13C", Carbon),
+            ("zg30", "13C", Other1d),
+            ("zggd", "13C", Other1d),
+            ("NEA_CP", "13C", Other1d),
+            ("C90.hpdec", "13C", Other1d),
             ("zgdc30", "13C", Carbon),
             ("udeft", "13C", Carbon),
             ("dept135", "13C", Dept135),
@@ -495,6 +519,10 @@ mod tests {
             ("hsqcedetgpsisp2.3", hc, Hsqc, Some(true)),
             ("hsqcedgpph", hc, Hsqc, Some(true)),
             ("gHSQCAD", hc, Hsqc, None),
+            ("hsqcetf3gp", hc, Hsqc, Some(false)),
+            ("asap_hsqc_dept_600", hc, Hsqc, Some(true)),
+            ("impact-hmbc.ms", hc, Hmbc, None),
+            ("clipcosy", hh, Cosy, None),
             ("inviedgpphsm", hc, Hsqc, Some(true)),
             ("invieagssi", hc, Hsqc, Some(false)),
             ("hmqcgpqf", hc, Hmqc, None),
