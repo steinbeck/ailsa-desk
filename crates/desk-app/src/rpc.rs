@@ -356,10 +356,15 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             give(Value::Null)
         }
         _ if crate::spectra_rpc::knows(method) => crate::spectra_rpc::handle(app, method, params),
-        _ => Err(Refusal {
-            code: "unknown_method".into(),
-            text: text!("There is no method “{}”.", "Es gibt keine Methode „{}“."; method),
-        }),
+        _ if crate::ai::methods::knows(method) => crate::ai::methods::handle(app, method, params),
+        _ => Err(unknown(method)),
+    }
+}
+
+pub(crate) fn unknown(method: &str) -> Refusal {
+    Refusal {
+        code: "unknown_method".into(),
+        text: text!("There is no method “{}”.", "Es gibt keine Methode „{}“."; method),
     }
 }
 

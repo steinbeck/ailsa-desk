@@ -702,6 +702,7 @@ name = "desk-ai-check"
 version = "0.1.0"
 dependencies = [
  "desk-ai",
+ "desk-app",
  "desk-core",
  "serde_json",
  "tempfile",

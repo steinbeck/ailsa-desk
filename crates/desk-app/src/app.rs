@@ -59,6 +59,11 @@ pub enum Event {
     ChemReady {
         ready: bool,
     },
+    /// What happens in an AI run. Its state is also an entity of the project.
+    Ai {
+        run: Id,
+        news: desk_ai::RunEvent,
+    },
     /// Whether the user's file holds everything done so far.
     Saved {
         saved: crate::workspace::Saved,
@@ -96,6 +101,7 @@ pub struct App {
     pub(crate) spectra: crate::spectra::SpectrumCache,
     pub(crate) workspace: crate::workspace::Workspace,
     pub(crate) bench: crate::preview::Bench,
+    pub(crate) ai: crate::ai::Ai,
 }
 
 pub(crate) fn clock() -> desk_core::desk::Clock {
@@ -127,6 +133,12 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
 
 impl App {
     pub fn new(places: Places, events: Sender<Event>) -> Arc<Self> {
+        let usual = crate::ai::Equipment::usual(&places);
+        Self::with(places, events, usual)
+    }
+
+    /// With another key store and another way to Claude Code than usual.
+    pub fn with(places: Places, events: Sender<Event>, equipment: crate::ai::Equipment) -> Arc<Self> {
         let chem = Arc::new(Chem::new(places.chem.clone()));
         let settings = settings::Keeper::new(&places.data);
         let problems = Problems::new(&places.data);
@@ -146,6 +158,7 @@ impl App {
             spectra: crate::spectra::SpectrumCache::default(),
             workspace: crate::workspace::Workspace::default(),
             bench: crate::preview::Bench::default(),
+            ai: crate::ai::Ai::new(equipment),
         })
     }
 
@@ -188,9 +201,11 @@ impl App {
     /// Runs that were going on when the app ended are marked as such.
     fn settle_interrupted(self: &Arc<Self>) {
         search::settle_interrupted(self);
+        self.ai_settle();
     }
 
     pub fn close(&self) {
+        self.ai_leave();
         for (_, (_, cancel)) in lock(&self.jobs).drain() {
             cancel.cancel();
         }
@@ -282,6 +297,7 @@ impl App {
         if receipt.step.is_some() {
             self.touched();
             self.live.follow(self);
+            self.ai_follow();
         }
         Ok(receipt)
     }

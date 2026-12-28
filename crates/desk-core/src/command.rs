@@ -211,4 +211,9 @@ impl Command {
     pub fn is_undoable(&self) -> bool {
         self.spec().undoable
     }
+
+    /// An agreement to send data, or its end.
+    pub fn is_about_sending(&self) -> bool {
+        matches!(self, Self::ConsentGive { .. } | Self::ConsentWithdraw { .. })
+    }
 }

@@ -423,6 +423,8 @@ impl App {
 
     /// Ends work on the open project: the user's file gets the last steps, the working copy is no longer needed.
     pub fn finish(&self) {
+        // Their last lines belong into the file.
+        self.ai_leave();
         let behind = lock(&self.workspace.open)
             .as_ref()
             .is_some_and(|o| o.card.file.is_some() && o.card.saved_step < o.card.step);

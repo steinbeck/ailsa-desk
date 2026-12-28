@@ -330,14 +330,14 @@
   },
   {
     "name": "consent.give",
-    "text": "Records the agreement to send data of this project to a recipient.",
+    "text": "Records the agreement to send data of this project to a recipient at an address. Replaces an earlier one for the same recipient and address.",
     "undoable": false,
     "ai": false,
     "why": false
   },
   {
     "name": "consent.withdraw",
-    "text": "Withdraws an agreement.",
+    "text": "Withdraws an agreement. A run that rests on it ends.",
     "undoable": false,
     "ai": false,
     "why": false
