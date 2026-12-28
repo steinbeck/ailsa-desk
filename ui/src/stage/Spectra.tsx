@@ -222,7 +222,8 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
             className="slider"
             minValue={two ? Math.log(3) : Math.log(0.2)}
             maxValue={two ? Math.log(3000) : Math.log(300)}
-            step={0.01}
+            // A tenth more or less with each press of an arrow key: a hundredth would not be seen.
+            step={0.1}
             value={Math.log(now)}
             onChange={v => setLevel(spectrum.id, Math.exp(v))}
           >

@@ -36,10 +36,12 @@ import { PeakLabels } from "./PeakLabels";
 import { Pivot } from "./Pivot";
 import type { Place } from "./place";
 import { ReferenceHere } from "./ReferenceHere";
+import { RegionMark, RegionWords } from "./RegionHere";
+import { useRegion } from "./region";
 import { type Axis, fromPixel, limited, type Span, toPixel, whole, zoomed } from "./scale";
 import { Threshold } from "./Threshold";
 import { drawTrace, largest } from "./trace";
-import { usePointer } from "./usePointer";
+import { type Handlers, usePointer } from "./usePointer";
 import { useSize } from "./useSize";
 import { look, lookBack, moveCursor, setLevel, useViews, useZoomBy } from "./views";
 
@@ -165,63 +167,72 @@ export function Plot1D({
     if (await attempt(run("ranges.analyse", { range }))) pick(range);
   };
   useZoomBy(viewKey, factor => set(zoomed(x, (x[0] + x[1]) / 2, factor, frame), true));
-  const pointer = usePointer(
-    area,
-    {
-      flat: true,
-      zoom: (px, _py, factor) =>
-        set(zoomed(x, fromPixel(x, width, Math.min(Math.max(px, 0), width)), factor, frame), false),
-      pan: dx => {
-        const m = (-dx / width) * (x[1] - x[0]);
-        set([x[0] + m, x[1] + m], false);
-      },
-      intensity: factor => setLevel(id, gain * factor),
-      box: (a, b, zoom) => {
-        const next: Span = [fromPixel(x, width, Math.min(a[0], b[0])), fromPixel(x, width, Math.max(a[0], b[0]))];
-        if (zoom) set(next, true);
-        else if (tool === "peak") {
-          // The lower edge of the box is the threshold, as in other programs.
-          const value = (place.base - (data.down ? Math.min(a[1], b[1]) : Math.max(a[1], b[1]))) / scale - data.offset;
-          const snr = Math.max(3, Math.abs(value) / (data.noise || 1));
-          void attempt(run("peaks.pick", { spectrum: id, min_snr: snr, region: [[next[0], next[1]]] }));
-        } else if (tool === "integral" || tool === "multiplet") {
-          void attempt(run("ranges.add", { spectrum: id, from: next[0], to: next[1] })).then(done => {
-            const made = done?.created[0];
-            if (!made) return;
-            if (tool === "multiplet") void analyse(made);
-            else pick(made);
-          });
-        } else set(next, true);
-      },
-      click: (px, py, event) => {
-        setStretch(null);
-        if (tool === "reference") {
-          const at = top(px, 12);
-          askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
-        }
-        if (tool === "peak")
-          // Outside NMR signals may lie much closer than the core would look: what is seen here decides.
-          void attempt(
-            run(
-              "peaks.add",
-              nmr || event.shiftKey
-                ? { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }
-                : { spectrum: id, at: [top(px, 8)], snap: false },
-            ),
-          );
-      },
-      measure: (a, b) => setStretch([a, b]),
-      move: px => moveCursor(axis.nucleus ? { [axis.nucleus]: fromPixel(x, width, px) } : {}),
-      leave: () => moveCursor({}),
-      back: () => {
-        if (tool === "zoom") lookBack(viewKey);
-      },
+  const handlers: Handlers = {
+    flat: true,
+    zoom: (px, _py, factor) =>
+      set(zoomed(x, fromPixel(x, width, Math.min(Math.max(px, 0), width)), factor, frame), false),
+    pan: dx => {
+      const m = (-dx / width) * (x[1] - x[0]);
+      set([x[0] + m, x[1] + m], false);
     },
-    setBox,
-    `${x} ${width}`,
-  );
+    intensity: factor => setLevel(id, gain * factor),
+    box: (a, b, zoom) => {
+      const next: Span = [fromPixel(x, width, Math.min(a[0], b[0])), fromPixel(x, width, Math.max(a[0], b[0]))];
+      if (zoom) set(next, true);
+      else if (tool === "peak") {
+        // The lower edge of the box is the threshold, as in other programs.
+        const value = (place.base - (data.down ? Math.min(a[1], b[1]) : Math.max(a[1], b[1]))) / scale - data.offset;
+        const snr = Math.max(3, Math.abs(value) / (data.noise || 1));
+        void attempt(run("peaks.pick", { spectrum: id, min_snr: snr, region: [[next[0], next[1]]] }));
+      } else if (tool === "integral" || tool === "multiplet") {
+        void attempt(run("ranges.add", { spectrum: id, from: next[0], to: next[1] })).then(done => {
+          const made = done?.created[0];
+          if (!made) return;
+          if (tool === "multiplet") void analyse(made);
+          else pick(made);
+        });
+      } else set(next, true);
+    },
+    click: (px, py, event) => {
+      setStretch(null);
+      if (tool === "reference") {
+        const at = top(px, 12);
+        askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
+      }
+      if (tool === "peak")
+        // Outside NMR signals may lie much closer than the core would look: what is seen here decides.
+        void attempt(
+          run(
+            "peaks.add",
+            nmr || event.shiftKey
+              ? { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }
+              : { spectrum: id, at: [top(px, 8)], snap: false },
+          ),
+        );
+    },
+    measure: (a, b) => setStretch([a, b]),
+    move: px => moveCursor(axis.nucleus ? { [axis.nucleus]: fromPixel(x, width, px) } : {}),
+    leave: () => moveCursor({}),
+    back: () => {
+      if (tool === "zoom") lookBack(viewKey);
+    },
+  };
+  // Only signals are looked for above a height; the box for them hangs from the edge the lines point to.
+  const asked = useMarking(s => s.threshold[id]);
+  const level = (asked ?? usualThreshold(data, USUAL_THRESHOLD)) * data.noise;
+  const region = useRegion({
+    view: viewKey,
+    area,
+    handlers,
+    size: [width, height],
+    extent: tool === "peak" ? { is: "level", edge: data.down ? height : 0 } : { is: "stretch" },
+    low: tool === "peak" ? place.base - (data.offset + (data.down ? -level : level)) * scale : height / 2,
+    drawBox: setBox,
+  });
+  const pointer = usePointer(area, handlers, setBox, `${x} ${width}`);
   const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {
+    if (region.onKey(e)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const step = (x[1] - x[0]) * (e.shiftKey ? 0.4 : 0.12);
     // In the signal tool the arrows push the chosen signal; everywhere else they move the view.
@@ -279,6 +290,7 @@ export function Plot1D({
         role="application"
         aria-label={`${spectrum.label}, ${ppm(x[0], 1)} – ${ppm(x[1], 1)} ${axisName(null, axis.unit)}`}
         onKeyDown={onKeyDown}
+        onBlur={region.stop}
         {...pointer}
       >
         <canvas ref={canvas} aria-hidden="true" />
@@ -329,6 +341,7 @@ export function Plot1D({
           <Pivot spectrum={id} dimension={0} axis={axis} span={x} length={width} height={height} />
           <Crosshair x={{ nucleus: axis.nucleus, span: x, length: width }} y={null} />
           <GazeFrame id={id} x={x} y={null} width={width} height={full} />
+          <RegionMark choosing={region.choosing} width={width} height={full} plane={tool === "peak"} />
           {stretch ? (
             <Measure
               stretch={stretch}
@@ -346,6 +359,7 @@ export function Plot1D({
             />
           ) : null}
         </svg>
+        <RegionWords choosing={region.choosing} x={{ axis, span: x, length: width }} y={null} />
         <ReferenceHere spectrum={spectrum} />
         <AssignHere spectrum={spectrum} />
       </div>
