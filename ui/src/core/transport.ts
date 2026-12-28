@@ -74,8 +74,6 @@ export interface Shell {
   /** Starts the core again after it has ended. */
   restart?(): void;
   updates?: Updates;
-  /** Makes a PDF of a complete document, asks where to put it, and returns the path; null if cancelled. */
-  savePdf?(html: string, suggested: string): Promise<string | null>;
   /** For the diagnostic report: names and versions of system and shell, nothing about the person. */
   info?(): Promise<Record<string, string>>;
 }
