@@ -52,8 +52,13 @@ for (const [name, colorScheme, locale] of [
   await page.locator(".lookup-lines tbody tr").nth(2).hover();
   await page.waitForTimeout(200);
   await shot("6-line");
+  const measured = page.locator(".lookup-compound", { hasText: /measured|gemessen/ }).first();
+  if (await measured.isVisible()) {
+    await measured.click();
+    await shot("7-measured");
+  }
   await page.getByRole("button", { name: /About the data|Über die Daten/ }).click();
-  await shot("7-about");
+  await shot("8-about");
   await page.getByRole("button", { name: /Delete the database|Datenbank löschen|Stop using|nicht mehr/ }).click();
   const sure = page.getByRole("button", { name: /Delete it now|Jetzt löschen/ });
   if (await sure.isVisible()) await sure.click();
