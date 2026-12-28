@@ -129,7 +129,10 @@ commands! {
     /// Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring).
     /// Copies are created or removed accordingly, with the links they share.
     "atoms.set_equivalents" AtomsSetEquivalents { atom: Id, count: u8 } [decision],
-    /// Numbers the atoms anew: carbons by falling shift, then the other elements.
+    /// Gives an atom another name, such as its position number in the literature (`C-4a`). Changes nothing else.
+    "atoms.name" AtomsName { atom: Id, label: String } [step],
+    /// Numbers the atoms anew: carbons by falling shift, then the other elements. Names given by
+    /// somebody stay.
     "atoms.renumber" AtomsRenumber {} [step],
     /// Removes atoms and everything that refers to them.
     "atoms.remove" AtomsRemove { atoms: Vec<Id> } [decision],
@@ -182,6 +185,10 @@ commands! {
     "search.start" SearchStart { #[serde(default)] long_range: Option<u8> } [fact],
     /// Stops a running search. What was found so far is kept and marked as incomplete.
     "search.cancel" SearchCancel { run: Id } [fact],
+
+    /// Goes back to the entries an earlier search was made with: atoms, correlations, bonds, rules, fragments and settings
+    /// become what they were then. Peaks, formula, notes and conclusions stay. One step, which undo takes back.
+    "rounds.restore" RoundsRestore { run: Id } [decision],
 
     /// Ranks the structures of a run by their predicted 13C shifts, atom by atom.
     "candidates.rank" CandidatesRank { run: Id } [fact],

@@ -4,6 +4,8 @@ import { hover } from "../core/selection";
 import type { Against } from "../generated/Against";
 import type { Idea } from "../generated/Idea";
 import { ppm, said, useT } from "../i18n";
+import { Editor } from "../molecule/Editor";
+import { asStructure, fromCandidate, NOTHING } from "../molecule/edits";
 import { Button } from "../parts";
 import { forgetIdea, testIdea, useIdea } from "./idea";
 import { hasSignal, showSignal } from "./signal";
@@ -12,35 +14,53 @@ import "./insight.css";
 export function IdeaPanel() {
   const t = useT();
   const id = useId();
-  const { text, idea, busy, failure } = useIdea();
+  const { text, drawing, idea, busy, failure } = useIdea();
+  const drawn = drawing !== null && drawing.atoms.length > 0;
   return (
     <section className="idea" aria-label={t("idea.title")}>
       <form
         className="idea-form"
         onSubmit={e => {
           e.preventDefault();
-          void testIdea({ text });
+          void testIdea(drawing ? { mol: asStructure(drawing) } : { text });
         }}
       >
         <label htmlFor={id}>{t("idea.title")}</label>
         <input
           id={id}
           className="field idea-field"
-          value={text}
-          placeholder={t("idea.placeholder")}
+          value={drawing ? "" : text}
+          placeholder={t(drawing ? "idea.drawnBelow" : "idea.placeholder")}
+          disabled={drawing !== null}
           autoComplete="off"
           spellCheck={false}
           onChange={e => useIdea.setState({ text: e.target.value })}
         />
-        <Button type="submit" isDisabled={!text.trim() || busy}>
+        <Button
+          isDisabled={busy}
+          aria-expanded={drawing !== null}
+          // What was tested last is the best start for the next idea.
+          onPress={() => useIdea.setState({ drawing: drawing ? null : idea ? fromCandidate(idea.structure) : NOTHING })}
+        >
+          {t(drawing ? "idea.write" : "idea.draw")}
+        </Button>
+        <Button type="submit" isDisabled={!(drawing ? drawn : text.trim()) || busy}>
           {t(busy ? "idea.testing" : "idea.test")}
         </Button>
-        {idea || failure ? (
+        {idea || failure || drawn ? (
           <Button look="quiet" onPress={forgetIdea}>
             {t("idea.away")}
           </Button>
         ) : null}
       </form>
+      {drawing ? (
+        <Editor
+          kind="structure"
+          label={t("idea.title")}
+          value={drawing}
+          onChange={next => useIdea.setState({ drawing: next })}
+        />
+      ) : null}
       <div aria-live="polite" aria-busy={busy}>
         {failure ? <p className="attention">{failure}</p> : null}
         {idea ? <Answer idea={idea} /> : null}

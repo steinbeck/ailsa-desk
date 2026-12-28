@@ -12,6 +12,7 @@ export const tour = define({
   "tour.finish": { en: "Finish", de: "Fertig" },
   "tour.start": { en: "Tour: solve an example in ten minutes", de: "Tour: ein Beispiel in zehn Minuten lösen" },
   "tour.resume": { en: "Continue the tour", de: "Tour fortsetzen" },
+  "tour.again": { en: "From the beginning", de: "Von vorn" },
   "tour.left": {
     en: "You can continue the tour at any time: Help menu, or the search for actions.",
     de: "Du kannst die Tour jederzeit fortsetzen: im Menü Hilfe oder über die Suche nach Handlungen.",
@@ -37,8 +38,8 @@ export const tour = define({
     de: "Jeder Kohlenstoff mit eigener Umgebung gibt im ¹³C-Spektrum eine Linie. Vierzehn sind zu erwarten. Die hohen Linien bei 77 ppm sind das Lösungsmittel.",
   },
   "tour.pick.do": {
-    en: "Above, the app asks which lines are signals. Press “Pick above 8 × noise”.",
-    de: "Oben fragt die App, welche Linien Signale sind. Drücke „Ab 8 × Rauschen auswählen“.",
+    en: "Press “Pick above 8 × noise”: everything clearly higher than the noise.",
+    de: "Drücke „Ab 8 × Rauschen auswählen“: alles, was deutlich höher ist als das Rauschen.",
   },
   "tour.pick.done": {
     en: "The solvent lines are struck through. They stay visible and do not count.",
@@ -207,7 +208,7 @@ export const tour = define({
     de: "Zwei unabhängige Gründe führen zur selben Konstitution: die Kopplung über vier Bindungen und die vorhergesagten Verschiebungen. Offen bleiben die Konfiguration, die diese Spektren nicht zeigen, und Deine eigene Aussage über den Sauerstoff. Nimm sie versuchsweise zurück und sieh, was dann noch passt.",
   },
   "tour.end.do": {
-    en: "“Conclude…” on the right puts into writing what you claim and what it rests on. Look around as long as you like; the example cannot be broken. Your own data go in with “Open spectra…”.",
-    de: "„Schluss ziehen…“ rechts hält fest, was Du behauptest und worauf es beruht. Sieh Dich um, solange Du magst; das Beispiel kann nicht kaputtgehen. Deine eigenen Daten öffnest Du mit „Spektren öffnen…“.",
+    en: "From now on the line at the top suggests the next step. “Conclude…” on the right puts into writing what you claim and what it rests on. Look around as long as you like; the example cannot be broken. Your own data go in with “Open spectra…”.",
+    de: "Ab jetzt schlägt die Zeile ganz oben den nächsten Schritt vor. „Schluss ziehen…“ rechts hält fest, was Du behauptest und worauf es beruht. Sieh Dich um, solange Du magst; das Beispiel kann nicht kaputtgehen. Deine eigenen Daten öffnest Du mit „Spektren öffnen…“.",
   },
 });
