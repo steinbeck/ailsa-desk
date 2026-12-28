@@ -19,6 +19,11 @@ An engine gets a `Problem` and lists structures.
    structures. Different places of double bonds in the same skeleton may be listed once or several times; the app takes
    them as one candidate.
 
+Equivalent atoms (`AtomSpec::class`) are the statement neither built-in engine can use: LSD lists every numbering and the app
+sorts them out afterwards, so very symmetric molecules such as adamantane run into the solution limit (see
+[lsd-behaviour.md](lsd-behaviour.md#symmetric-molecules-a-known-gap)). An engine that uses the classes while it generates would
+close that gap.
+
 Rule 2 is easy to break without noticing. LSD turns a COSY correlation into a bond while reading, before its tolerance for
 long couplings applies. Passing the tolerance on as it stood was therefore a stronger statement for COSY, and structures were
 lost until a comparison with `Naive` showed it. Do that comparison (see "Tests").

@@ -103,7 +103,7 @@ fn models(way: &Way, offered: &[String]) -> Vec<ModelChoice> {
 }
 
 fn works(service: &Service, found: &Readiness) -> Text {
-    let to = service.destination();
+    let to = service.destination(&service.model);
     let name = &service.name;
     match &service.way {
         Way::ClaudeCode { .. } => {
@@ -136,10 +136,10 @@ fn works(service: &Service, found: &Readiness) -> Text {
                 1 => text!("one model", "ein Modell"),
                 n => text!("{} models", "{} Modelle"; n),
             };
-            let place = if to.here {
+            let place = if service.is_near() {
                 text!("on this computer", "auf diesem Rechner")
             } else {
-                text!("at {}", "unter {}"; to.address)
+                text!("at {}", "unter {}"; service.key_address())
             };
             Text::new(
                 format!("{name} answers {} and offers {}.", place.en, number.en),
@@ -150,7 +150,6 @@ fn works(service: &Service, found: &Readiness) -> Text {
 }
 
 fn fails(service: &Service, cause: &StopCause) -> Text {
-    let to = service.destination();
     match (&service.way, cause) {
         (Way::ClaudeCode { .. }, StopCause::NotSignedIn { .. }) => text!(
             "Claude Code is installed, but not signed in. Open a terminal, type claude and sign in there. This app does \
@@ -163,8 +162,8 @@ fn fails(service: &Service, cause: &StopCause) -> Text {
             "Claude Code wurde auf diesem Rechner nicht gefunden. Installiere es von claude.com/claude-code, oder trage \
              unten ein, wo es liegt."
         ),
-        (Way::OpenAi { .. }, StopCause::Offline { .. }) if to.here => text!(
-            "Nothing answers at {}. Is {} running?", "Unter {} antwortet nichts. Läuft {}?"; to.address, service.name
+        (Way::OpenAi { .. }, StopCause::Offline { .. }) if service.is_near() => text!(
+            "Nothing answers at {}. Is {} running?", "Unter {} antwortet nichts. Läuft {}?"; service.key_address(), service.name
         ),
         _ => cause.explain(),
     }
@@ -304,7 +303,7 @@ impl App {
         self.ai.equipment.keys.set(id, &Secret::new(key)).map_err(|e| services::key_trouble(&e))?;
         self.settings.update(|settings| {
             if let Some(service) = settings.ai.services.get_mut(id) {
-                service.key_for = Some(service.destination().address);
+                service.key_for = Some(service.key_address());
             }
             Ok(())
         })

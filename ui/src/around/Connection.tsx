@@ -12,6 +12,7 @@ import {
 } from "react-aria-components";
 import { usePreferences } from "../core/preferences";
 import { shell } from "../core/transport";
+import type { AiOffer } from "../generated/AiOffer";
 import type { ModelChoice } from "../generated/ModelChoice";
 import type { OwnPrice } from "../generated/OwnPrice";
 import type { Service } from "../generated/Service";
@@ -44,20 +45,9 @@ const EFFORTS: Record<string, Key> = {
   max: "access.max",
 };
 
-/** Where the data go and who says what happens to them there. */
-function whereTo({ way }: Service): Key {
-  if (way.by === "claude_code") return "access.toClaudeCode";
-  if (way.by === "claude_api") return way.address === null ? "access.toClaudeApi" : "access.toOther";
-  const own = way.address === null ? ["ollama", "lm_studio", "vllm"].includes(way.profile) : isHere(way.address);
-  return own ? "access.toHere" : "access.toOther";
-}
-
-function isHere(address: string): boolean {
-  return /^https?:\/\/(localhost|127\.[\d.]+|\[::1\])([:/]|$)/.test(address);
-}
-
-export function Connection({ id, service }: { id: string; service: Service }) {
+export function Connection({ offer, service }: { offer: AiOffer; service: Service }) {
   const t = useT();
+  const { id } = offer;
   const { way } = service;
   const checked = useAccess(s => s.checked[id]);
   const busy = useAccess(s => s.busy[id]) ?? false;
@@ -67,10 +57,10 @@ export function Connection({ id, service }: { id: string; service: Service }) {
   const change = (part: Partial<Service>) => void keep(id, service, { ...service, ...part });
   const profile = way.by === "open_ai" ? way.profile : way.by;
   const page = KEY_PAGES[profile];
-  const remote = way.by === "open_ai" && whereTo(service) !== "access.toHere";
+  const remote = way.by === "open_ai" && !offer.here;
   return (
     <div className="access-details">
-      <p className="small">{t(whereTo(service))}</p>
+      <p className="small">{said(offer.goes)}</p>
       {trouble ? (
         <p role="alert" className="alarm">
           {trouble}

@@ -4,8 +4,47 @@
 
 use desk_core::command::Command;
 use serde_json::json;
-use std::path::Path;
-use ts_rs::{Config, TS};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use ts_rs::{Config, TS, TypeVisitor};
+
+/// Which type each file is for. Of two types with the same name only the first would be written, without a word.
+#[derive(Default)]
+struct Names {
+    known: BTreeMap<PathBuf, &'static str>,
+    clashes: Vec<String>,
+}
+
+impl TypeVisitor for Names {
+    fn visit<T: TS + 'static + ?Sized>(&mut self) {
+        let Some(file) = T::output_path() else { return };
+        let this = std::any::type_name::<T::WithoutGenerics>();
+        match self.known.get(&file) {
+            Some(known) if *known == this => {}
+            Some(known) => self.clashes.push(format!("{known} and {this} are both called {}", file.display())),
+            None => {
+                self.known.insert(file, this);
+                T::visit_dependencies(self);
+                T::visit_generics(self);
+            }
+        }
+    }
+}
+
+struct Types {
+    config: Config,
+    names: Names,
+}
+
+impl Types {
+    fn add<T: TS + 'static>(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        self.names.visit::<T>();
+        if let Some(clash) = self.names.clashes.first() {
+            return Err(clash.clone().into());
+        }
+        Ok(T::export_all(&self.config)?)
+    }
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let folder = std::env::args().nth(1).ok_or("usage: generate-types <folder>")?;
@@ -15,58 +54,62 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     std::fs::create_dir_all(folder)?;
     let config = Config::new().with_out_dir(folder).with_large_int("number");
-    Command::export_all(&config)?;
-    desk_core::model::Entity::export_all(&config)?;
-    desk_core::journal::Entry::export_all(&config)?;
-    desk_core::exec::Refusal::export_all(&config)?;
-    desk_core::text::Language::export_all(&config)?;
-    desk_app::app::Event::export_all(&config)?;
-    desk_app::rpc::Snapshot::export_all(&config)?;
-    desk_app::rpc::Step::export_all(&config)?;
-    desk_app::workspace::Known::export_all(&config)?;
-    desk_app::candidates::CandidateList::export_all(&config)?;
-    desk_app::lookup::LookupStatus::export_all(&config)?;
-    desk_app::lookup::Asked::export_all(&config)?;
-    desk_app::lookup::Answer::export_all(&config)?;
-    desk_app::lookup::Suggestion::export_all(&config)?;
-    desk_app::lookup::Drawing::export_all(&config)?;
-    lookup::Reading::export_all(&config)?;
-    desk_app::checks::Check::export_all(&config)?;
-    desk_app::conclude::Draft::export_all(&config)?;
-    desk_app::insight::WhatIf::export_all(&config)?;
-    desk_app::propose::Outside::export_all(&config)?;
-    desk_app::insight::Blame::export_all(&config)?;
-    desk_app::conditions::Conditions::export_all(&config)?;
-    desk_app::conditions::Named::export_all(&config)?;
-    desk_app::conditions::EngineInput::export_all(&config)?;
-    desk_app::engines::EngineInfo::export_all(&config)?;
-    desk_app::engines::Isomers::export_all(&config)?;
-    desk_app::rounds::Round::export_all(&config)?;
-    desk_app::stability::Stability::export_all(&config)?;
-    desk_app::fragments::Sketch::export_all(&config)?;
-    desk_app::fragments::Block::export_all(&config)?;
-    desk_app::idea::Idea::export_all(&config)?;
-    desk_app::picture::PictureWish::export_all(&config)?;
-    desk_app::output::Export::export_all(&config)?;
-    desk_app::output::report::Report::export_all(&config)?;
-    desk_app::output::clean::Cleaned::export_all(&config)?;
-    desk_app::output::engine::EngineRecord::export_all(&config)?;
-    desk_app::output::journal::JournalText::export_all(&config)?;
-    desk_app::settings::Settings::export_all(&config)?;
-    desk_app::preview::Suggestion::export_all(&config)?;
-    desk_app::solvents::KnownSignal::export_all(&config)?;
-    desk_app::ai::access::Checked::export_all(&config)?;
-    desk_app::ai::access::Tried::export_all(&config)?;
-    desk_app::ai::access::Kept::export_all(&config)?;
-    desk_app::ai::consent::Needs::export_all(&config)?;
-    desk_app::ai::runs::Now::export_all(&config)?;
-    desk_app::ai::visitors::Invitation::export_all(&config)?;
-    desk_app::ai::runs::Said::export_all(&config)?;
-    desk_app::resolution::Resolved::export_all(&config)?;
-    desk_app::masses::Scans::export_all(&config)?;
-    desk_app::masses::Formulas::export_all(&config)?;
-    desk_app::hints::Hint::export_all(&config)?;
-    desk_app::spectra::ImportReport::export_all(&config)?;
+    let mut types = Types { config, names: Names::default() };
+    types.add::<Command>()?;
+    types.add::<desk_core::model::Entity>()?;
+    types.add::<desk_core::journal::Entry>()?;
+    types.add::<desk_core::exec::Refusal>()?;
+    types.add::<desk_core::text::Language>()?;
+    types.add::<desk_app::app::Event>()?;
+    types.add::<desk_app::rpc::Snapshot>()?;
+    types.add::<desk_app::rpc::Step>()?;
+    types.add::<desk_app::workspace::Known>()?;
+    types.add::<desk_app::candidates::CandidateList>()?;
+    types.add::<desk_app::lookup::LookupStatus>()?;
+    types.add::<desk_app::lookup::Asked>()?;
+    types.add::<desk_app::lookup::Answer>()?;
+    types.add::<desk_app::lookup::Suggestion>()?;
+    types.add::<desk_app::lookup::Drawing>()?;
+    types.add::<lookup::Reading>()?;
+    types.add::<desk_app::checks::Check>()?;
+    types.add::<desk_app::conclude::Draft>()?;
+    types.add::<desk_app::insight::WhatIf>()?;
+    types.add::<desk_app::insight::Blame>()?;
+    types.add::<desk_app::conditions::Conditions>()?;
+    types.add::<desk_app::conditions::Named>()?;
+    types.add::<desk_app::conditions::EngineInput>()?;
+    types.add::<desk_app::engines::EngineInfo>()?;
+    types.add::<desk_app::engines::Isomers>()?;
+    types.add::<desk_app::rounds::Round>()?;
+    types.add::<desk_app::stability::Stability>()?;
+    types.add::<desk_app::fragments::Sketch>()?;
+    types.add::<desk_app::fragments::Block>()?;
+    types.add::<desk_app::propose::Outside>()?;
+    types.add::<desk_app::compare::Compared>()?;
+    types.add::<desk_app::compare::Shared>()?;
+    types.add::<desk_app::idea::Idea>()?;
+    types.add::<desk_app::picture::PictureWish>()?;
+    types.add::<desk_app::output::Export>()?;
+    types.add::<desk_app::output::report::Report>()?;
+    types.add::<desk_app::output::clean::Cleaned>()?;
+    types.add::<desk_app::output::engine::EngineRecord>()?;
+    types.add::<desk_app::output::journal::JournalText>()?;
+    types.add::<desk_app::settings::Settings>()?;
+    types.add::<desk_app::preview::Suggestion>()?;
+    types.add::<desk_app::solvents::KnownSignal>()?;
+    types.add::<desk_app::ai::access::Checked>()?;
+    types.add::<desk_app::ai::access::Tried>()?;
+    types.add::<desk_app::ai::access::Kept>()?;
+    types.add::<desk_app::ai::consent::Needs>()?;
+    types.add::<desk_app::ai::services::AiOffer>()?;
+    types.add::<desk_app::ai::runs::Now>()?;
+    types.add::<desk_app::ai::visitors::Invitation>()?;
+    types.add::<desk_app::ai::runs::Said>()?;
+    types.add::<desk_app::resolution::Resolved>()?;
+    types.add::<desk_app::masses::Scans>()?;
+    types.add::<desk_app::masses::Formulas>()?;
+    types.add::<desk_app::hints::Hint>()?;
+    types.add::<desk_app::spectra::ImportReport>()?;
     let commands: Vec<_> = Command::ALL
         .iter()
         .map(|(name, text, spec)| {

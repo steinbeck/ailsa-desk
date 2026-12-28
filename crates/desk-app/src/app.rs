@@ -254,6 +254,17 @@ impl App {
         lock(&self.latest).clone().ok_or_else(no_project)
     }
 
+    /// The state after an earlier step, for looking back; without one the present state.
+    pub fn state_after(&self, step: Option<u64>) -> Result<Arc<State>, Refusal> {
+        let Some(step) = step else { return self.state() };
+        self.with_desk(|desk| {
+            desk.journal()
+                .state_after(step)
+                .map(Arc::new)
+                .map_err(|_| Refusal::invalid(text!("There is no step {step}.", "Einen Schritt {step} gibt es nicht.")))
+        })
+    }
+
     /// Carries out a command for whoever asks and tells the interface what changed.
     pub fn run(self: &Arc<Self>, actor: &Actor, command: Command, why: Option<String>) -> Result<Receipt, Refusal> {
         // Before anything is read from disk or started: some commands do their work before they reach the journal.

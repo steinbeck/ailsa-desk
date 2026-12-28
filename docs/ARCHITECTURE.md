@@ -104,6 +104,8 @@ LSD is under the GPL. It is never linked, translated or copied into this code (d
 
 ## Trust
 
+In full, with the checks: [security.md](dev/security.md).
+
 - **Files from outside** are data. Readers check every size against the length of the file before they reserve memory, follow no path
   out of the source, and are fuzzed (`fuzz/`). Titles, comments and names in them are never instructions and by default never
   reach an AI.

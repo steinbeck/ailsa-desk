@@ -42,6 +42,12 @@ untouched. *Why:* steps after a damaged one are usually whole, and they contain 
 `crates/desk-core/tests/damaged_files.rs`: random faults never bring a step that says something else than before. *Rejected:* SQLite's own
 `.recover`, which is part of its command line, not of the library, and knows nothing of steps and their checksums.
 
+**D-62 Looking back replaces the state shown, not the project.** The core works out the entities after step n from the journal; the window
+shows them in the same views, refuses every change in one place, and keeps the present aside while it goes on. What only the present
+result can tell (number of structures, candidates, doubts) is left out and said to be. *Why:* the same views show the past as it looked,
+and nothing has to be drawn twice. *Rejected:* a search for each step while playing (minutes for a long case); undoing step by step (it
+would write into the record).
+
 **D-06 Some statements LSD cannot express are checked afterwards.** LSD has no way to say "this proton belongs to C-9 or
 C-10", and its tolerance for long couplings (`ELIM`) applies to all correlations together. LSD receives the weaker
 statement; the app removes candidates that violate the exact one and reports the number. *Evidence:* evaluation by hand:
@@ -173,8 +179,10 @@ every client, 60 seconds until the first answer).
 functions.
 
 **D-40 Agreement to send is part of the project** and names recipient, address and each kind of data. Another service, another
-address or a kind of data added in a later version is asked for again, also for a service on the same computer. *Why:* the data
-belong to the case, not to the app, and one general “yes” says nothing.
+address or a kind of data added in a later version is asked for again. *Why:* the data belong to the case, not to the app, and one
+general “yes” says nothing. Nobody is asked for a model that runs on this computer, because nothing leaves it. That holds only for
+Ollama, LM Studio and vLLM at a local address: Ollama passes models with “cloud” in their tag on to its maker
+(<https://docs.ollama.com/cloud>), and any other local program may be a gateway.
 
 **D-41 An AI is told, then it knows, then it may act.** The core refuses a command that rests on an outdated picture; news count
 as known only when the model begins its next answer. *Why:* models call several tools at once, and the second call was decided

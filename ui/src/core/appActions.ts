@@ -10,6 +10,7 @@ import { type Action, provideActions } from "./actionList";
 import { openExample, openProject, openSpectra, save, saveAs, saveCopy } from "./actions";
 import { request, run } from "./client";
 import { attempt } from "./notice";
+import { lookBack, toPresent } from "./past";
 import { setPreferences, usePreferences } from "./preferences";
 import { allOf, useProject } from "./project";
 import { pickNothing, useSelection } from "./selection";
@@ -17,6 +18,7 @@ import { goTo, openDialog, useStage, type View } from "./stage";
 import { shell } from "./transport";
 import { openUpdate } from "./updates";
 
+const inPresent = () => useProject.getState().past === null;
 const isOpen = () => useProject.getState().status === "open";
 const atoms = () => allOf(useProject.getState().entities, "atom");
 
@@ -27,6 +29,7 @@ const file: Action[] = [
     name: () => tr("start.openFolder"),
     keys: "Mod+O",
     also: ["import", "importieren", "load data", "Daten laden", "Ordner", "folder", "zip", "re", ".open"],
+    can: inPresent,
     act: openSpectra,
   },
   {
@@ -136,6 +139,19 @@ const views: Action[] = [
   view("doubts", 3, ["objections", "what if", "Einwände", "contradiction", "Widerspruch"]),
   view("compare", 4, ["candidates", "Kandidaten", "deviation"]),
   view("report", 5, ["supporting information", "export", "PDF"]),
+  {
+    id: "record.look_back",
+    group: "view",
+    name: () => tr("past.open"),
+    also: ["history", "replay", "playback", "abspielen", "Verlauf", "Vergangenheit", "earlier state"],
+    can: () => useProject.getState().steps.length > 0,
+    on: () => useProject.getState().past !== null,
+    act: () => {
+      const { past, steps } = useProject.getState();
+      if (past === null) lookBack(steps.length);
+      else toPresent();
+    },
+  },
   {
     id: "column.left",
     group: "view",
@@ -433,4 +449,7 @@ const help: Action[] = [
   },
 ];
 
-provideActions([...file, ...edit, ...views, ...work, ...help]);
+/** What works on the case works on the present one. */
+const now = (action: Action): Action => ({ ...action, can: () => inPresent() && (action.can?.() ?? true) });
+
+provideActions([...file, ...edit, ...views, ...work.map(now), ...help]);

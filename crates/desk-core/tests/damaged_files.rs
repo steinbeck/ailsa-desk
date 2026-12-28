@@ -163,6 +163,29 @@ fn a_changed_value_is_noticed() {
     assert!(desk.state().all::<Atom>().all(|a| a.shift != Some(17.0)));
 }
 
+/// Found by fuzzing: the project put together again did not open.
+#[test]
+fn a_step_that_says_two_things_about_an_entity_is_lost() {
+    let whole = sample(1);
+    // Other names of the same length, in a format without checksums. The second one gives an entity two changes in one step.
+    for (step, from, to, id) in
+        [(15u32, "\"id\":\"ai1\",\"before\"", "\"id\":\"ai0\",\"before\"", "ai0"), (3, "\"p2\"", "\"p1\"", "p1")]
+    {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a.ailsadesk");
+        std::fs::write(&path, &whole).unwrap();
+        let db = rusqlite::Connection::open(&path).unwrap();
+        let changed = db.execute("UPDATE journal SET entry = replace(entry, ?1, ?2) WHERE step = ?3", (from, to, step));
+        assert_eq!(changed.unwrap(), 1);
+        drop(db);
+        Store::upgrade(&path).unwrap();
+        let desk = Desk::new(Store::open(&path).unwrap(), clock()).unwrap();
+        assert!(desk.damage().is_some_and(|d| d.contains(&format!("two things about {id}"))), "{:?}", desk.damage());
+        let (_, mended) = saved(&std::fs::read(&path).unwrap()).unwrap();
+        assert!(mended.lost.contains(&u64::from(step)), "{mended:?}");
+    }
+}
+
 #[test]
 fn a_file_cut_off_keeps_what_was_before_the_cut() {
     let folder = tempfile::tempdir().unwrap();

@@ -15,7 +15,7 @@ use desk_core::model::{AiState, Usage, Wish};
 use desk_core::text;
 use desk_core::text::Text;
 use serde_json::{Value, json};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -25,6 +25,8 @@ use tokio_util::sync::CancellationToken;
 pub const ASK: &str = "ask_user";
 /// While a call is held, the waiting side hears from us this often, so that it does not give up.
 const SIGN_OF_LIFE: Duration = Duration::from_secs(20);
+/// How long a call waits for the answer it belongs to, if the two come on different ways.
+const OVERTAKEN: Duration = Duration::from_secs(5);
 /// How long a tool may take to notice that it was stopped.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -63,6 +65,8 @@ struct Inner {
     parts: u64,
     /// Tool calls under way.
     running: u32,
+    /// Calls that were part of an answer read so far. None: this service does not name them.
+    announced: Option<HashSet<String>>,
 }
 
 /// A result as every provider passes it on.
@@ -184,6 +188,7 @@ impl Link {
                 published: None,
                 parts: 0,
                 running: 0,
+                announced: Some(HashSet::new()),
             }),
             telling: Mutex::new(()),
             me: me.clone(),
@@ -401,6 +406,25 @@ impl Link {
                 Err(StopCause::Limit(limit))
             }
             None => Ok(left),
+        }
+    }
+
+    /// A call was read in an answer.
+    pub fn announce(&self, call: &str) {
+        if let Some(all) = &mut self.inner().announced {
+            all.insert(call.to_owned());
+        }
+        self.bell.send_replace(());
+    }
+
+    /// Waits until the answer that contains a call was read, for providers where the call may be faster. Before that it is
+    /// not known which model speaks and what it has read.
+    pub(crate) async fn until_announced(&self, call: &str) {
+        let known =
+            self.wait_for(|| {}, |inner| inner.announced.as_ref().is_none_or(|all| all.contains(call)).then_some(()));
+        if tokio::time::timeout(OVERTAKEN, known).await.is_err() {
+            // The program names its calls in another way than before. Better without order than without tools.
+            self.inner().announced = None;
         }
     }
 

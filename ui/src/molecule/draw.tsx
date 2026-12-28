@@ -142,15 +142,30 @@ export function viewBox(box: Drawing["box"]): string {
   return box.map(v => v.toFixed(1)).join(" ");
 }
 
-export function Bonds({ drawing }: { drawing: Drawing }) {
+/** Bonds of `open`, named `a-b` by their atoms, are drawn as uncertain. */
+export function Bonds({ drawing, open }: { drawing: Drawing; open?: ReadonlySet<string> | undefined }) {
   return (
     <g className="bonds">
       {drawing.lines.map(line => (
-        <g key={`${line.a}-${line.b}`}>
+        <g key={`${line.a}-${line.b}`} data-open={open?.has(`${line.a}-${line.b}`) || undefined}>
           <path d={line.paths.join("")} />
           {line.dotted.length > 0 ? <path className="open-bond" d={line.dotted.join("")} /> : null}
         </g>
       ))}
+    </g>
+  );
+}
+
+/** A broad line below the bonds named, `a-b` by their atoms. */
+export function Underlaid({ drawing, bonds }: { drawing: Drawing; bonds: ReadonlySet<string> }) {
+  return (
+    <g className="bonds-marked">
+      {drawing.lines
+        .filter(line => bonds.has(`${line.a}-${line.b}`))
+        .map(({ a, b }) => {
+          const [p, q] = [drawing.points[a] as Point, drawing.points[b] as Point];
+          return <path key={`${a}-${b}`} d={`M${p.x} ${p.y}L${q.x} ${q.y}`} />;
+        })}
     </g>
   );
 }

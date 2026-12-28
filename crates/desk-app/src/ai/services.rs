@@ -4,12 +4,13 @@ use crate::app::App;
 use desk_ai::prices::Price;
 use desk_ai::provider::anthropic::{self, Anthropic};
 use desk_ai::provider::claude_code::{self, ClaudeCode};
-use desk_ai::provider::openai::{self, OpenAi, Profile};
+use desk_ai::provider::openai::{self, OpenAi, Profile, is_passed_on};
 use desk_ai::provider::{address_of, is_loopback};
 use desk_ai::secret::KeyStoreError;
 use desk_ai::{Provider, Secret};
 use desk_core::exec::Refusal;
 use desk_core::text;
+use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -164,22 +165,45 @@ impl AiSettings {
     }
 }
 
+/// What is known of the way of the data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// The model runs on this computer; nothing leaves it.
+    Here,
+    /// A program on this computer takes the data. Whether it passes them on is not known here.
+    Unknown,
+    Away,
+    /// Away, and others on the way can read what is sent.
+    Open,
+}
+
 /// Whom data go to and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Destination {
     pub recipient: String,
     pub address: String,
-    /// The service runs on this computer.
-    pub here: bool,
-    /// Others on the way can read what is sent.
-    pub open: bool,
+    pub reach: Reach,
 }
 
 const ANTHROPIC: &str = "https://api.anthropic.com";
 
 impl Service {
+    /// Address as entered, or the usual one; none for Claude Code, which decides that itself.
+    fn base(&self) -> Option<&str> {
+        match &self.way {
+            Way::ClaudeCode { .. } => None,
+            Way::ClaudeApi { address } => Some(address.as_deref().unwrap_or(ANTHROPIC)),
+            Way::OpenAi { profile, address, .. } => address.as_deref().or_else(|| profile.address()),
+        }
+    }
+
+    /// The address a key is entered for.
+    pub(super) fn key_address(&self) -> String {
+        self.base().map(address_of).unwrap_or_default()
+    }
+
     pub fn has_key(&self) -> bool {
-        self.key_for.as_ref() == Some(&self.destination().address)
+        self.key_for.is_some() && self.key_for == Some(self.key_address())
     }
 
     /// Without one the service does not answer.
@@ -191,29 +215,166 @@ impl Service {
         }
     }
 
-    pub fn destination(&self) -> Destination {
-        let open = |base: &str| base.starts_with("http://") && !is_loopback(base);
-        match &self.way {
+    /// The program that answers is on this computer.
+    pub fn is_near(&self) -> bool {
+        self.base().is_some_and(is_loopback)
+    }
+
+    /// Whom a run with this model sends data to.
+    pub fn destination(&self, model: &str) -> Destination {
+        let Some(base) = self.base() else {
             // Which address Claude Code uses is up to the account and the settings there.
-            Way::ClaudeCode { .. } => {
-                Destination { recipient: "Anthropic".into(), address: "Claude Code".into(), here: false, open: false }
+            return Destination { recipient: "Anthropic".into(), address: "Claude Code".into(), reach: Reach::Away };
+        };
+        let (recipient, runs_models) = match &self.way {
+            Way::ClaudeApi { address: None } => ("Anthropic".into(), false),
+            Way::OpenAi { profile: Profile::OpenAi, address: None, .. } => ("OpenAI".into(), false),
+            Way::OpenAi { profile: Profile::OpenRouter, address: None, .. } => ("OpenRouter".into(), false),
+            Way::OpenAi { profile: Profile::Ollama, .. } if is_passed_on(model) => {
+                let address = "ollama.com".into();
+                return Destination { recipient: "Ollama".into(), address, reach: Reach::Away };
             }
-            Way::ClaudeApi { address } => {
-                let base = address.as_deref().unwrap_or(ANTHROPIC);
-                let recipient = if address.is_none() { "Anthropic".into() } else { self.name.clone() };
-                Destination { recipient, address: address_of(base), here: is_loopback(base), open: open(base) }
+            Way::OpenAi { profile: Profile::Ollama | Profile::LmStudio | Profile::Vllm, .. } => {
+                (self.name.clone(), true)
             }
-            Way::OpenAi { profile, address, .. } => {
-                let base = address.as_deref().or_else(|| profile.address()).unwrap_or_default();
-                let recipient = match (profile, address) {
-                    (Profile::OpenAi, None) => "OpenAI".into(),
-                    (Profile::OpenRouter, None) => "OpenRouter".into(),
-                    _ => self.name.clone(),
-                };
-                Destination { recipient, address: address_of(base), here: is_loopback(base), open: open(base) }
+            _ => (self.name.clone(), false),
+        };
+        let reach = match (is_loopback(base), runs_models) {
+            (true, true) => Reach::Here,
+            (true, false) => Reach::Unknown,
+            (false, _) if base.starts_with("http://") => Reach::Open,
+            (false, _) => Reach::Away,
+        };
+        Destination { recipient, address: address_of(base), reach }
+    }
+
+    /// What it takes and what it costs, in one sentence each.
+    fn says(&self) -> Text {
+        match &self.way {
+            Way::ClaudeCode { .. } => text!(
+                "Uses the Claude Code installed on this computer with the account you are signed in with there. With a \
+                 subscription a run costs nothing extra, but uses up some of its quota.",
+                "Benutzt das Claude Code auf diesem Rechner mit dem Konto, mit dem Du dort angemeldet bist. Mit einem \
+                 Abo kostet ein Lauf nichts zusätzlich, verbraucht aber etwas vom Kontingent."
+            ),
+            Way::ClaudeApi { .. } => text!(
+                "Needs a key from Anthropic. Each run is billed by what it uses.",
+                "Braucht einen Schlüssel von Anthropic. Jeder Lauf wird nach Verbrauch berechnet."
+            ),
+            Way::OpenAi { profile: Profile::Ollama | Profile::LmStudio | Profile::Vllm, .. } if self.is_near() => {
+                text!(
+                    "Needs {} running on this computer and a model that can use tools. Costs nothing; how fast and how good \
+                     it is depends on the computer and the model.",
+                    "Braucht {}, das auf diesem Rechner läuft, und ein Modell, das Werkzeuge bedient. Kostet nichts; wie \
+                     schnell und wie gut es ist, hängt von Rechner und Modell ab.";
+                    self.name
+                )
             }
+            Way::OpenAi { profile: Profile::OpenAi | Profile::OpenRouter, .. } => text!(
+                "Needs a key from {}. Each run is billed by what it uses.",
+                "Braucht einen Schlüssel von {}. Jeder Lauf wird nach Verbrauch berechnet.";
+                self.name
+            ),
+            Way::OpenAi { .. } => text!(
+                "Needs a service with the interface of OpenAI at the address entered. What a run costs is up to that \
+                 service.",
+                "Braucht einen Dienst mit der Schnittstelle von OpenAI an der eingetragenen Adresse. Was ein Lauf \
+                 kostet, bestimmt dieser Dienst."
+            ),
         }
     }
+
+    /// Where the data of a run go, and who decides what happens to them there.
+    fn goes(&self) -> Text {
+        let to = self.destination(&self.model);
+        match (&self.way, to.reach) {
+            (Way::ClaudeCode { .. }, _) => text!(
+                "The app starts the Claude Code you have installed and gives it its own tools only: no files, no \
+                 terminal, no web. Data go to Anthropic with the account you use there, and the terms of that account \
+                 apply. The app does not see your sign-in.",
+                "Die App startet das Claude Code, das Du installiert hast, und gibt ihm nur ihre eigenen Werkzeuge: \
+                 keine Dateien, kein Terminal, kein Web. Die Daten gehen mit dem Konto, das Du dort benutzt, an \
+                 Anthropic; es gelten dessen Bedingungen. Die App bekommt Deine Anmeldung nicht zu sehen."
+            ),
+            (Way::ClaudeApi { address: None }, _) => text!(
+                "Data go to Anthropic. What is used is billed to the account the key belongs to, and the terms of that \
+                 account apply.",
+                "Die Daten gehen an Anthropic. Der Verbrauch wird dem Konto berechnet, zu dem der Schlüssel gehört; es \
+                 gelten dessen Bedingungen."
+            ),
+            (_, Reach::Here) => text!(
+                "The model runs on this computer. Data do not leave it.",
+                "Das Modell läuft auf diesem Rechner. Die Daten verlassen ihn nicht."
+            ),
+            (_, Reach::Unknown) => text!(
+                "Data go to a program on this computer. Whether it passes them on is not known here.",
+                "Die Daten gehen an ein Programm auf diesem Rechner. Ob es sie weitergibt, ist hier nicht bekannt."
+            ),
+            (Way::OpenAi { profile: Profile::Ollama, .. }, _) if is_passed_on(&self.model) => text!(
+                "This model does not run on this computer: Ollama passes the data on to its own servers ({}).",
+                "Dieses Modell läuft nicht auf diesem Rechner: Ollama gibt die Daten an seine eigenen Server weiter ({}).";
+                to.address
+            ),
+            (_, Reach::Open) => text!(
+                "Data go to {} without encryption; others on the way could read them. What happens to them there is up \
+                 to whoever runs the service.",
+                "Die Daten gehen unverschlüsselt an {}; andere auf dem Weg könnten sie lesen. Was dort mit ihnen \
+                 geschieht, bestimmt der Betreiber des Dienstes.";
+                to.address
+            ),
+            (_, Reach::Away) => text!(
+                "Data go to {}. What happens to them there is up to whoever runs the service.",
+                "Die Daten gehen an {}. Was dort mit ihnen geschieht, bestimmt der Betreiber des Dienstes.";
+                to.address
+            ),
+        }
+    }
+
+    /// The order in which we recommend them.
+    fn rank(&self) -> u8 {
+        match &self.way {
+            Way::ClaudeCode { .. } => 0,
+            Way::ClaudeApi { .. } => 1,
+            Way::OpenAi { profile, .. } => match profile {
+                Profile::Ollama => 2,
+                Profile::LmStudio => 3,
+                Profile::Vllm => 4,
+                Profile::OpenAi => 5,
+                Profile::OpenRouter => 6,
+                Profile::Other => 7,
+            },
+        }
+    }
+}
+
+/// A connection as it is offered to a person.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct AiOffer {
+    pub id: String,
+    pub name: String,
+    pub model: String,
+    /// The model runs on this computer.
+    pub here: bool,
+    /// What it takes and what it costs.
+    pub says: Text,
+    /// Where the data go.
+    pub goes: Text,
+}
+
+/// All connections, the ones we recommend first.
+pub fn offered(app: &App) -> Vec<AiOffer> {
+    let mut all: Vec<(String, Service)> = app.settings.now().ai.services.into_iter().collect();
+    all.sort_by(|(_, a), (_, b)| (a.rank(), &a.name).cmp(&(b.rank(), &b.name)));
+    all.into_iter()
+        .map(|(id, s)| AiOffer {
+            here: s.destination(&s.model).reach == Reach::Here,
+            says: s.says(),
+            goes: s.goes(),
+            name: s.name,
+            model: s.model,
+            id,
+        })
+        .collect()
 }
 
 pub(crate) fn cannot(what: &dyn std::fmt::Display) -> Refusal {

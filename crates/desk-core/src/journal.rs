@@ -1,10 +1,11 @@
 //! The record of everything that happened, and undo, redo and withdrawal derived from it.
 
 use crate::command::Recorded;
-use crate::model::{Actor, Id};
+use crate::model::{Actor, Entity, Id};
 use crate::state::{Change, Mismatch, State};
 use crate::text::Text;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use ts_rs::TS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -119,6 +120,31 @@ impl Journal {
             journal.push(entry);
         }
         (journal, state, None)
+    }
+
+    /// The project as it was after a step; 0 is the empty one before the first.
+    pub fn state_after(&self, step: u64) -> Result<State, HistoryError> {
+        let count = usize::try_from(step).ok().filter(|n| *n <= self.entries.len());
+        let mut state = State::default();
+        for entry in &self.entries[..count.ok_or(HistoryError::NoSuchStep(step))?] {
+            state.apply(&entry.changes).map_err(|_| HistoryError::NoSuchStep(entry.step))?;
+        }
+        Ok(state)
+    }
+
+    /// Steps that changed one of these entities, or something that points to one: for an atom also its correlations.
+    pub fn about(&self, ids: &[Id]) -> Vec<u64> {
+        let meant = |entity: Option<&Arc<Entity>>| {
+            entity.is_some_and(|e| crate::refs::references(e).into_iter().any(|id| ids.contains(id)))
+        };
+        let concerns = |c: &Change| ids.contains(&c.id) || meant(c.before.as_ref()) || meant(c.after.as_ref());
+        self.entries.iter().filter(|e| e.changes.iter().any(concerns)).map(|e| e.step).collect()
+    }
+
+    /// An entity as it was last, even if it has been removed since.
+    pub fn last_known(&self, id: &Id) -> Option<&Arc<Entity>> {
+        let changes = self.entries.iter().rev().flat_map(|e| e.changes.iter().rev());
+        changes.filter(|c| &c.id == id).find_map(|c| c.after.as_ref().or(c.before.as_ref()))
     }
 
     pub fn push(&mut self, entry: Entry) {

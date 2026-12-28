@@ -2,6 +2,7 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { ToggleButton } from "react-aria-components";
 import { decide, follow, goOn, handBack, isLive, pause, resume, say, stop, takeOver, useAi, useRun } from "../core/ai";
+import { useProject } from "../core/project";
 import type { AiRun } from "../generated/AiRun";
 import { type Key, said, tr, useT } from "../i18n";
 import { texts } from "../i18n/texts";
@@ -198,6 +199,9 @@ function Question({ run }: { run: AiRun }) {
 export function GuideOrAi({ guide }: { guide: ReactNode }): ReactNode {
   const run = useRun();
   const [aside, setAside] = useState<string | null>(null);
+  // Who looks back is asked nothing, but a run that goes on in the meantime can be stopped.
+  const past = useProject(s => s.past !== null);
+  if (past && !(run && isLive(run))) return <span className="guide" />;
   if (!run || (run.id === aside && !isLive(run))) return guide;
   return <AiBar run={run} putAside={() => setAside(run.id)} />;
 }

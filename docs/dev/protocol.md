@@ -84,7 +84,9 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `run` | `command`: `Command`, `why`: text, optional | `step`, `text`, `created` (ids) |
 | `undo`, `redo` | | `step`, `text` |
 | `withdraw` | `step` | takes back one earlier step; refused with the reason if later steps built on it |
-| `journal` | `after`, `limit`, both optional | list of `Step` |
+| `journal` | `after`, `limit` (5000), both optional | list of `Step` |
+| `journal.about` | `ids` | numbers of the steps that changed these entities or something that points to them |
+| `journal.state` | `after`: number of a step, 0 for the beginning | all entities as they were after this step |
 | `job.cancel` | `job` | |
 
 ### Results
@@ -101,6 +103,8 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `rounds` | | `Round[]`, oldest first: each search with what changed since the one before, how many structures dropped out or are new, and whether its entries are those of now |
 | `stability` | | `Stability`: the result with none, one and two long-range couplings, and whether the first candidate stays first |
 | `stability.start` | | makes the searches that are missing for it, as a job of the kind `stability` |
+| `compare` | `shown`: two or more `Candidate`s as drawn | `Compared`: correlations with a different number of bonds in them, those that separate them first, and the bonds not all of them have |
+| `shared` | | `Shared` or null: what all candidates of the present entries have in common, and the correlations that would divide them |
 | `idea` | `text`: SMILES or InChI, or `mol`: atoms and bonds | `Idea`: whether this structure satisfies the entries, its place among the candidates, what excludes it, its deviation from the shifts |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |
@@ -134,17 +138,13 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 
 | Method | Parameters | Answer |
 |---|---|---|
-| `spectrum.data` | `spectrum` | raw data: axes in the JSON, points as 32-bit floating-point numbers |
+| `spectrum.data` | `spectrum`, `after`: a step, optional | raw data: axes in the JSON, points as 32-bit floating-point numbers |
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
-| `spectrum.scans` | `spectrum` | table of contents of a mass spectrometry run: number, time, level and base peak of each spectrum |
-| `spectrum.resolution` | `spectrum` | `Resolved`: resolution as measured, not as stored |
-| `spectrum.scans` | `spectrum` | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
+| `spectrum.scans` | `spectrum`, `after`, optional | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
+| `spectrum.resolution` | `spectrum`, `after`, optional | `Resolved`: resolution as measured, not as stored |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
-| `formula.ions` | – | names of the usual ions, `[M+H]+` first |
-| `formula.suggest` | `mz`, `ion`, `tolerance_ppm`, `elements`: list of `Element`, `most`, both optional | `Formulas`: molecular formulas for a measured mass |
-| `hints` | – | list of `Hint`: marked peaks of mass, infrared and UV spectra and what they fit |
 | `picture` | `wish`: `PictureWish`, `format`: `png` or `svg` | raw data: the picture; size and a description in the JSON |
 | `report` | none | `Report`: claims with what they rest on, checks, rival, assignment, correlations, searches, programs |
 | `report.html` | `language`, `paper`: `a4` or `letter` | `html`: the report as one document without script and addresses, to be printed or saved |
@@ -160,7 +160,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 |---|---|---|
 | `formula.ions` | | the usual ions, `[M+H]+` and others |
 | `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
-| `hints` | | marked peaks of mass, infrared and UV spectra with what they may mean; the search does not use them |
+| `hints` | `after`, optional | marked peaks of mass, infrared and UV spectra with what they may mean; the search does not use them |
 
 ### AI
 
@@ -168,18 +168,13 @@ How a run works is in [ai.md](ai.md). One run at a time; its state is an entity 
 
 | Method | Parameters | Answer |
 |---|---|---|
-| `ai.check` | `service` | whether the service could start: installed, signed in, reachable, in words; nothing of the project is sent |
-| `ai.try` | `service`, `model` | a tiny request to see whether the model answers, calls tools and sees pictures |
-| `ai.service.set` | `id`, optional, `service`: `Service` | adds or changes a connection |
-| `ai.service.remove` | `service` | removes a connection and its key |
-| `ai.key.set` | `service`, `key` | puts a key into the key store of the operating system; no method gives it back |
-| `ai.key.remove` | `service` | |
-| `ai.needs` | `service` | what would be sent and to whom, in words, and whether the person has agreed for this project |
+| `ai.services` | | list of `AiOffer`: the connections in the order we recommend, with what each takes and costs |
+| `ai.needs` | `service`; `model`, optional | what would be sent and to whom, in words, and whether the person has agreed for this project; `here` if the model runs on this computer and nobody has to agree |
 | `ai.start` | `service`, `model`, `effort`, `message`, `limits`, `language`, all optional | `run` |
 | `ai.review` | `conclusion`, `service`, `model`, `effort`, `limits`, `language`, all optional | `run`; a second AI tries to refute the conclusion that stands |
 | `ai.resume` | `run`; `message`, `service`, `model`, `effort`, `limits`, optional | `run`; goes on with one that stopped for whatever reason |
 | `ai.going` | | runs that are going on, with state and use, for a window that was just opened |
-| `ai.transcript` | `run`, `after`: number of a line | what was said since |
+| `ai.transcript` | `run`, `after`: number of a line | what was said since; `after_step` is the last step of the record at that moment |
 | `ai.pause`, `ai.go_on` | | holds the next step, lets it happen |
 | `ai.take_over` | | the person goes on by hand |
 | `ai.hand_back` | `note`, optional | the AI goes on and is told what changed |

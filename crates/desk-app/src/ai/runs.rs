@@ -5,7 +5,7 @@
 
 use super::consent;
 use super::describe;
-use super::services::{self, Limits, Service};
+use super::services::{self, Destination, Limits, Service};
 use super::strategy::{self, Strategy};
 use super::tools::{Access, Answer, AskPerson, CaseTools};
 use crate::app::{App, Event, lock};
@@ -98,6 +98,9 @@ pub struct Now {
 pub struct Said {
     #[ts(type = "number")]
     pub n: u64,
+    /// The last step of the record when this was written.
+    #[ts(type = "number")]
+    pub after_step: u64,
     #[serde(flatten)]
     pub record: Record,
 }
@@ -124,8 +127,7 @@ struct Going {
     id: Id,
     role: AiRole,
     actor: Actor,
-    recipient: String,
-    address: String,
+    to: Destination,
     run: Mutex<Option<Run>>,
     /// The run has come to its end and is let go: it holds the tools, and these hold the app.
     ended: AtomicBool,
@@ -177,7 +179,10 @@ impl Going {
             if self.gone.load(Ordering::SeqCst) {
                 return Ok(());
             }
-            desk.store().add_line(self.id.as_str(), line).map(|_| ()).map_err(Refusal::from)
+            // The words of the AI and the steps of the record are shown in one order.
+            let step = desk.journal().last_step();
+            let line = line.strip_prefix('{').map(|rest| format!("{{\"after_step\":{step},{rest}"));
+            desk.store().add_line(self.id.as_str(), &line.unwrap_or_default()).map(|_| ()).map_err(Refusal::from)
         });
         if let Err(refusal) = written {
             // Without a record the run cannot be continued later; it goes on nevertheless.
@@ -422,6 +427,7 @@ impl Runs {
 struct Ready {
     service_id: String,
     service: Service,
+    to: Destination,
     provider: Arc<dyn desk_ai::Provider>,
     model: String,
     effort: Option<String>,
@@ -430,15 +436,16 @@ struct Ready {
 impl Ready {
     fn new(app: &Arc<App>, id: &str, model: Option<String>, effort: Option<String>) -> Result<Self, Refusal> {
         let service = services::find(app, id)?;
-        // Said before the key is taken out of its store, which may ask the person for permission.
-        consent::require(&*app.state()?, &service.destination())?;
         let model = model.unwrap_or_else(|| service.model.clone()).trim().to_owned();
         if model.is_empty() {
             return Err(Refusal::invalid(text!("Please choose a model.", "Bitte ein Modell wählen.")));
         }
+        let to = service.destination(&model);
+        // Said before the key is taken out of its store, which may ask the person for permission.
+        consent::require(&*app.state()?, &to)?;
         let effort = effort.or_else(|| service.effort.clone()).filter(|e| !e.trim().is_empty());
         let provider = services::provider(app, id, &service)?;
-        Ok(Self { service_id: id.to_owned(), service, provider, model, effort })
+        Ok(Self { service_id: id.to_owned(), service, to, provider, model, effort })
     }
 }
 
@@ -524,7 +531,7 @@ impl App {
             ..usual
         });
         limits.check()?;
-        let to = ready.service.destination();
+        let to = ready.to.clone();
         let mut going = None;
         self.change(|desk| {
             consent::require(desk.state(), &to)?;
@@ -534,8 +541,7 @@ impl App {
                 id: id.clone(),
                 role,
                 actor: Actor::Ai { run: id.to_string(), model: ready.model.clone() },
-                recipient: to.recipient.clone(),
-                address: to.address.clone(),
+                to: to.clone(),
                 run: Mutex::default(),
                 ended: AtomicBool::new(false),
                 handed: AtomicU64::new(now),
@@ -612,7 +618,7 @@ impl App {
             tokens: before.limit_tokens,
         });
         limits.check()?;
-        let to = ready.service.destination();
+        let to = ready.to.clone();
         let mut found = None;
         self.change(|desk| {
             consent::require(desk.state(), &to)?;
@@ -621,8 +627,7 @@ impl App {
                 id: id.clone(),
                 role: run.role,
                 actor: Actor::Ai { run: id.to_string(), model: ready.model.clone() },
-                recipient: to.recipient.clone(),
-                address: to.address.clone(),
+                to: to.clone(),
                 run: Mutex::default(),
                 ended: AtomicBool::new(false),
                 handed: AtomicU64::new(run.told),
@@ -766,9 +771,15 @@ impl App {
     /// What was said in a run, after a line. The messages as sent to the service are left out: they repeat the rest.
     pub fn ai_transcript(&self, run: &Id, after: u64) -> Result<Vec<Said>, Refusal> {
         let lines = self.with_desk(|desk| Ok(desk.store().lines(run.as_str(), after)?))?;
+        #[derive(Deserialize)]
+        struct Place {
+            #[serde(default)]
+            after_step: u64,
+        }
         let read = |(n, line): (u64, String)| {
             let record: Record = serde_json::from_str(&line).ok()?;
-            (!matches!(record.line, Line::Message { .. })).then_some(Said { n, record })
+            let Place { after_step } = serde_json::from_str(&line).ok()?;
+            (!matches!(record.line, Line::Message { .. })).then_some(Said { n, after_step, record })
         };
         Ok(lines.into_iter().filter_map(read).collect())
     }
@@ -781,7 +792,7 @@ impl App {
         }
         let Ok(state) = self.state() else { return };
         for g in going {
-            if !consent::is_agreed(&state, &g.recipient, &g.address)
+            if !consent::may_send(&state, &g.to)
                 && let Some(run) = g.run()
             {
                 run.stop();

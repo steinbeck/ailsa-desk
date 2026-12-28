@@ -72,9 +72,13 @@ impl Listener {
             return Err(refused("the folder for the connection belongs to somebody else"));
         }
         remove_dead(&folder);
-        let path = folder.join(file);
-        let inner = tokio::net::UnixListener::bind(&path)?;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        // Between its creation and the first `listen` a socket looks like a dead one to another window that starts at the
+        // same moment. It gets the name others look for when it is ready.
+        let path = folder.join(&file);
+        let unborn = folder.join(format!("{}.new", file.trim_end_matches(".sock")));
+        let inner = tokio::net::UnixListener::bind(&unborn)?;
+        std::fs::set_permissions(&unborn, std::fs::Permissions::from_mode(0o600))?;
+        std::fs::rename(&unborn, &path)?;
         let address = path.to_string_lossy().into_owned();
         let notice = publish(data, &address)?;
         Ok(Self { inner, address, notice })
@@ -137,4 +141,34 @@ impl Listener {
 pub(crate) async fn connect(address: &str) -> io::Result<Box<dyn Duplex>> {
     use interprocess::local_socket::{GenericFilePath, ToFsName as _, tokio::Stream, tokio::prelude::*};
     Ok(Box::new(Stream::connect(address.to_fs_name::<GenericFilePath>()?).await?))
+}
+
+#[cfg(all(test, unix))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// Many windows that start at the same moment in the same data folder: nobody takes the socket of another for dead.
+    #[test]
+    fn windows_that_start_together_leave_each_other_alone() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let _inside = runtime.enter();
+        for _ in 0..150 {
+            let data = tempfile::tempdir().unwrap();
+            let together = std::sync::Barrier::new(24);
+            let open: Vec<Listener> = std::thread::scope(|s| {
+                let one = || {
+                    let _inside = runtime.enter();
+                    together.wait();
+                    Listener::open(data.path()).unwrap()
+                };
+                let all: Vec<_> = (0..24).map(|_| s.spawn(one)).collect();
+                all.into_iter().map(|t| t.join().unwrap()).collect()
+            });
+            for listener in &open {
+                assert!(Path::new(&listener.address).exists(), "{} is gone", listener.address);
+                std::os::unix::net::UnixStream::connect(&listener.address).unwrap();
+            }
+        }
+    }
 }

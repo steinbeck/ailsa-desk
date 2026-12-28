@@ -3,7 +3,7 @@
 use super::access::Keep;
 use super::consent;
 use super::runs::{Look, Resume, Start};
-use super::services::Limits;
+use super::services::{self, Limits};
 use crate::app::App;
 use crate::rpc::{Reply, give, take};
 use desk_core::exec::Refusal;
@@ -47,6 +47,12 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
         after: u64,
     }
     #[derive(Deserialize)]
+    struct Asked {
+        service: String,
+        #[serde(default)]
+        model: Option<String>,
+    }
+    #[derive(Deserialize)]
     struct Model {
         service: String,
         model: String,
@@ -65,7 +71,11 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             return give(app.ai_key_set(part("service"), part("key"))?);
         }
         "ai.key.remove" => return give(app.ai_key_remove(&take::<Which>(params)?.service)?),
-        "ai.needs" => return give(consent::needs(app, &take::<Which>(params)?.service)?),
+        "ai.services" => return give(services::offered(app)),
+        "ai.needs" => {
+            let p: Asked = take(params)?;
+            return give(consent::needs(app, &p.service, p.model.as_deref())?);
+        }
         "ai.start" => return give(json!({ "run": app.ai_start(take::<Start>(params)?)? })),
         "ai.resume" => return give(json!({ "run": app.ai_resume(take::<Resume>(params)?)? })),
         "ai.review" => return give(json!({ "run": app.ai_review(take::<Look>(params)?)? })),

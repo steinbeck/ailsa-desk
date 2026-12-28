@@ -35,6 +35,7 @@ import { AtomsPanel } from "./panels/Atoms";
 import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
 import { Hints } from "./panels/Hints";
+import { Playback } from "./panels/Playback";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
@@ -100,6 +101,7 @@ function Workplace() {
   const t = useT();
   const view = useStage(s => s.view);
   const damage = useProject(s => s.damage);
+  const past = useProject(s => s.past);
   const spectra = usePreferences(s => s.spectra_appearance);
   const { open, width } = useColumns();
   const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
@@ -111,6 +113,7 @@ function Workplace() {
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
       className="frame"
+      data-past={past === null ? undefined : true}
       style={{ gridTemplateColumns: columns }}
       onKeyDown={e => {
         if (e.key === "Escape") pickNothing();
@@ -121,7 +124,7 @@ function Workplace() {
       <div className="head" data-help="question">
         <TopBar />
         <VisitorQuestion />
-        <Tour />
+        {past === null ? <Tour /> : <Playback />}
       </div>
       <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
         <Safe>
@@ -150,19 +153,13 @@ function Workplace() {
             </Safe>
           </TabPanel>
           <TabPanel id="doubts" className="view">
-            <Safe>
-              <Doubts />
-            </Safe>
+            <Safe>{past === null ? <Doubts /> : <NotThen />}</Safe>
           </TabPanel>
           <TabPanel id="compare" className="view">
-            <Safe>
-              <Compare />
-            </Safe>
+            <Safe>{past === null ? <Compare /> : <NotThen />}</Safe>
           </TabPanel>
           <TabPanel id="report" className="view">
-            <Safe>
-              <Report />
-            </Safe>
+            <Safe>{past === null ? <Report /> : <NotThen />}</Safe>
           </TabPanel>
         </Tabs>
       </main>
@@ -183,6 +180,11 @@ function Workplace() {
       ) : null}
     </div>
   );
+}
+
+/** Instead of what only the present result can tell. */
+function NotThen() {
+  return <p className="empty soft">{useT()("past.notHere")}</p>;
 }
 
 /** Name of the project and whether it is saved; the only thing to do by hand is to give it a name. */
@@ -271,7 +273,7 @@ function TopBar() {
 function AiButton() {
   const t = useT();
   const run = useRun();
-  const ready = useProject(s => s.entities.size > 0);
+  const ready = useProject(s => s.entities.size > 0 && s.past === null);
   if (!ready || (run && isLive(run))) return null;
   return (
     <Button look="quiet" small hint={t("ai.open")} onPress={() => openDialog("ai")}>

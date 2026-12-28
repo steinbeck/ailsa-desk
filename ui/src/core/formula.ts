@@ -64,3 +64,16 @@ export function pretty(sentence: string): string {
     .replace(/\b(CH|NH|OH)([2-4])\b/g, (_, group, n) => `${group}${subscript(Number(n))}`)
     .replace(/\bsp([23])\b/g, (_, n) => (n === "2" ? "sp²" : "sp³"));
 }
+
+/** Hydrogens on these atoms show in no carbon spectrum, so they are the first to be missed. */
+export const ON_HETERO: Readonly<Record<string, readonly number[]>> = { O: [0, 1], S: [0, 1], N: [0, 1, 2] };
+
+/**
+ * Atoms entered without hydrogen that could carry the missing ones. None if they cannot make up for all of them: then
+ * something else is wrong as well. Leaving open whether they carry any excludes nothing.
+ */
+export function mayCarry(atoms: readonly Atom[], missing: number): Atom[] {
+  const closed = atoms.filter(a => a.element in ON_HETERO && Math.max(...a.hydrogens.allowed) === 0);
+  const room = closed.reduce((n, a) => n + Math.max(...(ON_HETERO[a.element] ?? [0])), 0);
+  return missing > 0 && missing <= room ? closed : [];
+}

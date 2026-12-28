@@ -5,14 +5,14 @@ use crate::app::App;
 use crate::engines;
 use crate::insight::{culprit, with_lab};
 use case_engine::engine::Line;
-use case_engine::insight::assumptions;
+use case_engine::insight::{Carried, assumptions};
 use case_engine::lsd::Reach;
 use case_engine::problem::Statement;
 use case_engine::search::{SearchResult, search_with};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
-use desk_core::model::{Actor, Atom, Id, SearchOutcome};
-use desk_core::problem_of::{Posed, pose};
+use desk_core::model::{Actor, Atom, Bond, Entity, Hybrid, Id, Origin, SearchOutcome};
+use desk_core::problem_of::{Posed, number, pose};
 use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
@@ -35,6 +35,16 @@ pub struct Effect {
 pub struct Condition {
     /// Id of a bond, a rule or a fragment; `ring:3`, `bredt` or `extra` for settings.
     pub id: String,
+    pub text: Text,
+    pub without: Effect,
+    /// For a bond to an atom that was settled along with it: what would be left if that were open again as well.
+    pub together: Option<Together>,
+}
+
+/// The oxygen of a C=O is sp2 only because somebody said so together with the bond. Taking back the bond alone would leave
+/// half of the assumption in place.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Together {
     pub text: Text,
     pub without: Effect,
 }
@@ -73,22 +83,74 @@ pub fn list(state: &State) -> Vec<Named> {
     conditions_of(&posed).iter().map(name).collect()
 }
 
+/// Atoms at the ends of a bond whose hybridisation a person or an AI settled, with the possibilities they had before.
+fn settled_with(app: &App, state: &State, bond: &Id) -> Vec<(Atom, Vec<Hybrid>)> {
+    let Some(bond) = state.get::<Bond>(bond) else { return Vec::new() };
+    let ends = [&bond.a, &bond.b].into_iter().filter_map(|id| state.get::<Atom>(id));
+    // A shift says something about a carbon. Nothing measured says it about these.
+    let decided = |a: &&Atom| matches!(a.hybrid.origin, Origin::Human | Origin::Ai { .. }) && !a.hybrid.is_open();
+    let said = ends.filter(|a| a.shift.is_none()).filter(decided);
+    let before = |atom: &Atom| {
+        let open = app.with_desk(|desk| {
+            let changes = desk.journal().entries().iter().rev().flat_map(|e| e.changes.iter().rev());
+            Ok(changes.filter(|c| c.id == atom.id).find_map(|c| match c.before.as_deref() {
+                Some(Entity::Atom(a)) if a.hybrid.is_open() => Some(a.hybrid.allowed.clone()),
+                _ => None,
+            }))
+        });
+        open.ok().flatten()
+    };
+    said.filter_map(|a| Some((a.clone(), before(a)?))).collect()
+}
+
+/// What would be left without a bond and without what was settled along with it.
+fn without_both(app: &App, state: &State, posed: &Posed, bond: &Id) -> Result<Option<Together>, Refusal> {
+    let settled = settled_with(app, state, bond);
+    if settled.is_empty() {
+        return Ok(None);
+    }
+    let mut problem = posed.problem.clone();
+    problem.bonds.retain(|b| b.id != bond.as_str());
+    let mut names = Vec::new();
+    for (atom, before) in &settled {
+        let place = posed.atoms.iter().position(|id| *id == atom.id);
+        if let Some(spec) = place.and_then(|i| problem.atoms.get_mut(i)) {
+            spec.hybrid = before.iter().map(|h| number(*h)).collect();
+        }
+        let hybrid = match atom.hybrid.decided() {
+            Some(Hybrid::Sp) => "sp",
+            Some(Hybrid::Sp2) => "sp2",
+            _ => "sp3",
+        };
+        names.push(format!("{} {hybrid}", atom.label));
+    }
+    let found =
+        with_lab(app, |lab| Ok(search_with(lab.engine, &problem, lab.folder, lab.limits, lab.cancel, &|_| {})))?;
+    let text = Text::same(names.join(", "));
+    Ok(Some(Together { text, without: effect(found.outcome, found.candidates.len()) }))
+}
+
 /// Searches once more without each condition. The answers come from LSD whatever engine is chosen, because only an engine
 /// that knows which atom is which can answer; an input written by hand has no part in them.
 pub fn carried(app: &App, state: &State) -> Result<Conditions, Refusal> {
     let posed = pose(state);
     let statements = conditions_of(&posed);
     let (now, items) = with_lab(app, |lab| assumptions(lab, &posed.problem, &statements, &|_| {}))?;
+    let item = |c: Carried| {
+        let id = c.statement.to_string();
+        Ok(Condition {
+            text: culprit(state, &posed, &c.statement).text,
+            without: effect(c.without.outcome, c.without.structures),
+            together: match &c.statement {
+                Statement::Bond { id } => without_both(app, state, &posed, &Id::from(id.as_str()))?,
+                _ => None,
+            },
+            id,
+        })
+    };
     Ok(Conditions {
         now: effect(now.outcome, now.structures),
-        items: items
-            .into_iter()
-            .map(|c| Condition {
-                id: c.statement.to_string(),
-                text: culprit(state, &posed, &c.statement).text,
-                without: effect(c.without.outcome, c.without.structures),
-            })
-            .collect(),
+        items: items.into_iter().map(item).collect::<Result<_, Refusal>>()?,
     })
 }
 
