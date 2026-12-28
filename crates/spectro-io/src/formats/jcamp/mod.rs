@@ -5,9 +5,9 @@
 //!
 //! What the reader takes care of:
 //!
-//! - All ordinate forms, with verification of the check values that differences carry ([`table`]).
+//! - All ordinate forms, with verification of the check values that differences carry (`table.rs`).
 //! - The abscissa from `FIRSTX` and `LASTX`, compared with the abscissae at the beginning of each table line.
-//! - The different zero points of frequency axes ([`axis`]).
+//! - The different zero points of frequency axes (`axis.rs`).
 //! - The private parameters of Bruker files (`$OFFSET`, `$SF`, `$GRPDLY`, ...), which come once per dimension, the direct
 //!   one first.
 //! - Files with a decimal comma.
@@ -19,7 +19,7 @@ mod axis;
 mod record;
 mod table;
 
-use crate::bytes::{check_points, file_name, text};
+use crate::bytes::{check_points, file_name, join, parent, text};
 use crate::classify::{Clues, classify, nucleus, nucleus_at, proton_mhz};
 use crate::data::{Axis, Block as Values, Dataset, Domain, Encoding2D, Unit};
 use crate::error::{Error, ErrorKind, Result};
@@ -49,17 +49,24 @@ pub fn scan(source: &dyn Source) -> Vec<Find> {
 
 pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
     let content = text(&source.read(&find.path)?);
-    let spectra = spectra(&content);
     let number = find.part.strip_prefix("block ").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
-    let spectrum =
-        number.checked_sub(1).and_then(|n| spectra.get(n)).ok_or_else(|| no_spectrum(&find.path, &content))?;
-    Reader { source, path: &find.path, spectrum, remarks: Vec::new() }.read()
+    let spectrum = &number
+        .checked_sub(1)
+        .and_then(|n| spectra(&content).nth(n))
+        .ok_or_else(|| no_spectrum(&find.path, &content))?;
+    let decimal_comma = spectrum.block.has_decimal_comma();
+    Reader { source, path: &find.path, spectrum, decimal_comma, remarks: Vec::new() }.read()
 }
 
 /// Decides by the beginning of the file. Parameter files and audit trails of Bruker have the same syntax but no spectrum.
 fn is_jcamp(source: &dyn Source, path: &str) -> bool {
     let name = file_name(path).to_ascii_lowercase();
     let has_extension = name.rsplit_once('.').is_some_and(|(_, e)| EXTENSIONS.contains(&e));
+    // Files of a Bruker measurement are known, and there may be many of them.
+    let beside = |name: &str| source.exists(&join(parent(path), name));
+    if !has_extension && (beside("acqus") || beside("procs")) {
+        return false;
+    }
     let Ok(head) = source.head(path, 2048) else { return has_extension };
     if head.contains(&0) || !head.windows(2).any(|w| w == b"##") {
         return false;
@@ -104,8 +111,8 @@ enum Technique {
     Other,
 }
 
-fn spectra(content: &str) -> Vec<Spectrum<'_>> {
-    record::blocks(content).into_iter().filter_map(Spectrum::new).collect()
+fn spectra(content: &str) -> impl Iterator<Item = Spectrum<'_>> {
+    record::blocks(content).into_iter().filter_map(Spectrum::new)
 }
 
 impl<'a> Spectrum<'a> {
@@ -234,7 +241,7 @@ impl<'a> Spectrum<'a> {
 }
 
 fn describe_all(path: &str, content: &str) -> Vec<Find> {
-    let spectra = spectra(content);
+    let spectra: Vec<_> = spectra(content).collect();
     if spectra.is_empty() {
         // A file of its own kind that holds only structures or assignments is no spectrum and no error.
         let other =
@@ -307,6 +314,7 @@ struct Reader<'a> {
     source: &'a dyn Source,
     path: &'a str,
     spectrum: &'a Spectrum<'a>,
+    decimal_comma: bool,
     remarks: Vec<String>,
 }
 
@@ -357,8 +365,7 @@ impl<'a> Reader<'a> {
     }
 
     fn decode(&mut self, record: &str) -> Result<Table> {
-        let table = table::ordinates(record, self.limit(), self.block().has_decimal_comma())
-            .map_err(|TooMany| self.too_large())?;
+        let table = table::ordinates(record, self.limit(), self.decimal_comma).map_err(|TooMany| self.too_large())?;
         if table.values.is_empty() {
             return Err(Error::new(ErrorKind::Truncated, self.path, "the data table is empty"));
         }
@@ -422,7 +429,7 @@ impl<'a> Reader<'a> {
         )?;
         let factor = block.number("YFACTOR").filter(|f| *f != 0.0).unwrap_or(1.0);
         values.iter_mut().for_each(|v| *v *= factor);
-        let axis = self.axis(grid, block.first("XUNITS"), values.len(), false)?;
+        let axis = self.axis(grid, block.first("XUNITS"), stated.unwrap_or(values.len()), false)?;
         Ok(Dataset::new(vec![axis], Values::real(values), self.spectrum.experiment()))
     }
 
@@ -476,23 +483,25 @@ impl<'a> Reader<'a> {
         }
         candidates.retain(|g| g.first.is_finite() && g.step.is_finite() && g.step != 0.0 && g.last().is_finite());
 
+        // Delta counts the lines from the right edge of the spectrum while the header gives frequencies.
+        let from_edge = |grid: &Grid| {
+            let low = grid.first.min(grid.first + intervals * grid.step);
+            let relative = ends.is_some_and(|(a, b)| {
+                [a, b].iter().all(|l| (l.x * factor + low - grid.at(l.index as f64)).abs() <= 2.0 * grid.step.abs())
+            });
+            if relative { low } else { 0.0 }
+        };
+        let distance =
+            |grid: &Grid, line: &Line| (line.x * factor + from_edge(grid) - grid.at(line.index as f64)).abs();
         let off = |grid: &Grid| {
-            let is_off = |line: &&Line| {
-                let tolerance = 1.5 * grid.step.abs() + 0.6 * (line.resolution * factor).abs();
-                (line.x * factor - grid.at(line.index as f64)).abs() > tolerance
-            };
-            lines.iter().filter(is_off).count()
+            let tolerance = |line: &Line| 1.5 * grid.step.abs() + 0.6 * (line.resolution * factor).abs();
+            lines.iter().filter(|line| distance(grid, line) > tolerance(line)).count()
         };
-        let agrees = |grid: &&Grid| {
-            ends.is_none_or(|(a, b)| {
-                off(&Grid { ..**grid }) * 2 <= lines.len() || {
-                    let ok =
-                        |line: &Line| (line.x * factor - grid.at(line.index as f64)).abs() <= 2.0 * grid.step.abs();
-                    ok(a) && ok(b)
-                }
-            })
+        let agrees = |grid: &Grid| {
+            let ends_fit = |(a, b)| distance(grid, a).max(distance(grid, b)) <= 2.0 * grid.step.abs();
+            off(grid) * 2 < lines.len() || ends.is_none_or(ends_fit)
         };
-        let chosen = candidates.iter().position(|g| agrees(&g)).unwrap_or(0);
+        let chosen = candidates.iter().position(agrees).unwrap_or(0);
         let Some(grid) = candidates.get(chosen).copied() else {
             return Err(self.missing("the horizontal axis (FIRSTX, LASTX)"));
         };
@@ -512,7 +521,7 @@ impl<'a> Reader<'a> {
         Ok(grid)
     }
 
-    /// Turns the abscissa into an axis of the direct dimension.
+    /// Turns the abscissa into an axis of the direct dimension. `total` is the stated number of points.
     fn axis(&mut self, grid: Grid, unit: Option<String>, total: usize, complex: bool) -> Result<Axis> {
         let quantity = unit.as_deref().and_then(axis::quantity);
         let nmr = self.spectrum.technique == Technique::Nmr;
@@ -542,10 +551,29 @@ impl<'a> Reader<'a> {
                     axis.width_hz = Some(width);
                     (axis.reference_mhz, axis.centre_ppm) = axis::centre_of_fid(total, width, &reference);
                     axis.group_delay = self.group_delay();
+                } else if nmr {
+                    // Without imaginary part the file has to say that two detectors were read in turn; it is not guessed.
+                    let mode = normalised(&self.block().first(".ACQUISITIONMODE").unwrap_or_default());
+                    let sequential = mode.starts_with("SEQUENTIAL");
+                    axis.encoding = Some(if sequential { Encoding2D::Qsec } else { Encoding2D::Qf });
+                    // Points of both channels at once are one over the width apart, single ones half of that.
+                    let width = if mode.starts_with("SIMULTANEOUS") { 1.0 } else { 0.5 } / grid.step;
+                    axis.width_hz = Some(width);
+                    (axis.reference_mhz, axis.centre_ppm) = axis::centre_of_fid(total, width, &reference);
+                    if !sequential {
+                        self.remarks.push(
+                            "the file holds only the real part of the signal; the two sides of the centre cannot be told apart, and an own transform is not possible"
+                                .to_owned(),
+                        );
+                    }
                 }
                 axis
             }
-            Quantity::Hertz if nmr => axis::shift_axis(grid, (grid.first, grid.last()), &reference, &mut self.remarks),
+            Quantity::Hertz if nmr => {
+                // The zero is where the complete spectrum has it, also in a file that ends early.
+                let edges = (grid.first, Grid { size: total, ..grid }.last());
+                axis::shift_axis(grid, edges, &reference, &mut self.remarks)
+            }
             Quantity::Hertz => Axis::new(grid.size, Domain::Frequency, Unit::Hertz, grid.first, grid.step),
             Quantity::Ppm => {
                 let mut axis = Axis::new(grid.size, Domain::Frequency, Unit::Ppm, grid.first, grid.step);
@@ -578,9 +606,8 @@ impl<'a> Reader<'a> {
     #[allow(clippy::cast_precision_loss)]
     fn points_of(&mut self, label: &str) -> Result<Dataset> {
         let block = self.block();
-        let (points, incomplete) =
-            table::points(block.raw(label).unwrap_or(""), self.limit(), block.has_decimal_comma())
-                .map_err(|TooMany| self.too_large())?;
+        let (points, incomplete) = table::points(block.raw(label).unwrap_or(""), self.limit(), self.decimal_comma)
+            .map_err(|TooMany| self.too_large())?;
         if points.is_empty() {
             return Err(Error::new(ErrorKind::Truncated, self.path, "the data table is empty"));
         }
@@ -845,7 +872,9 @@ impl<'a> Reader<'a> {
     ) -> Result<Axis> {
         let block = self.block();
         let encoding = self.encoding();
-        let width = block.nth_number("$SWH", 1).filter(|w| *w > 0.0);
+        // The width in Hz is not reliable, see the reader for Bruker folders.
+        let by_ppm = block.nth_number("$SW", 1).zip(carrier).map(|(ppm, mhz)| ppm * mhz);
+        let width = by_ppm.or_else(|| block.nth_number("$SWH", 1)).filter(|w| *w > 0.0);
         let single = matches!(encoding, None | Some(Encoding2D::Qf));
         let step = width.map_or(grid.step, |w| if single { 1.0 / w } else { 0.5 / w });
         if !step.is_finite() || step <= 0.0 {

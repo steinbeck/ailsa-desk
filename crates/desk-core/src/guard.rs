@@ -14,15 +14,27 @@ use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Default)]
 pub struct Guard {
-    /// For each AI run the last step it was told about.
+    /// For each AI at work the last step it was told about. Who is not in here may not do anything.
     seen: HashMap<String, u64>,
     /// A change of a human decision that the person has agreed to; good for one use.
     agreed: Option<(Actor, Command)>,
 }
 
-/// Fields that follow from others or only describe them.
-const DESCRIBING: &[&str] =
-    &["id", "label", "origin", "basis", "kind_origin", "kind_basis", "formula_origin", "reference_basis"];
+/// Fields that follow from others or from the data, or only describe them.
+const DESCRIBING: &[&str] = &[
+    "id",
+    "label",
+    "origin",
+    "basis",
+    "kind_origin",
+    "kind_basis",
+    "formula_origin",
+    "reference_basis",
+    "height",
+    "snr",
+    "width_hz",
+    "area",
+];
 
 fn strip(value: &mut Value) {
     match value {
@@ -192,10 +204,15 @@ fn decided_by_person<'a>(journal: &'a Journal, void: &HashSet<u64>, change: &Cha
 }
 
 impl Guard {
-    /// The AI has been told everything up to this step.
+    /// The AI has been told everything up to this step. The first time, this admits it to the project.
     pub fn saw(&mut self, run: &str, step: u64) {
         let seen = self.seen.entry(run.to_owned()).or_default();
         *seen = (*seen).max(step);
+    }
+
+    /// The AI has ended. A tool that is still at work for it changes nothing any more.
+    pub fn leave(&mut self, run: &str) {
+        self.seen.remove(run);
     }
 
     pub fn seen(&self, run: &str) -> u64 {
@@ -216,10 +233,19 @@ impl Guard {
         fits
     }
 
-    /// Refuses a command of an AI that has not heard of all changes others made.
+    /// Refuses a command of an AI that is not at work here or has not heard of all changes others made.
     pub(crate) fn up_to_date(&self, journal: &Journal, actor: &Actor) -> Result<(), Refusal> {
         let Actor::Ai { run, .. } = actor else { return Ok(()) };
-        let Some(news) = journal.since(self.seen(run), actor).last() else { return Ok(()) };
+        let Some(seen) = self.seen.get(run) else {
+            return Err(Refusal {
+                code: "not_running".into(),
+                text: Text::new(
+                    "This AI does not work on this project (any more). Nothing was done.",
+                    "Diese KI arbeitet nicht (mehr) an diesem Projekt. Es wurde nichts getan.",
+                ),
+            });
+        };
+        let Some(news) = journal.since(*seen, actor).last() else { return Ok(()) };
         Err(Refusal {
             code: "outdated".into(),
             text: Text::new(

@@ -2,7 +2,6 @@
 
 pub mod engine;
 pub mod journal;
-pub mod mass;
 pub mod report;
 pub mod rich;
 pub mod signals;

@@ -3,10 +3,9 @@
 //! The patterns were taken from author guidelines and published articles, see `docs/dev/output.md`. Everything the app
 //! calculated or guessed stays out of the text; what is missing or does not add up is said beside it.
 
-use super::mass;
 use super::report::Claim;
 use super::rich::{Document, Line, Table, plain, read};
-use super::signals::{Case, Multiplet, Position, multiplets, positions};
+use super::signals::{Case, Multiplet, Position, calculated_ion, multiplets, positions};
 use case_engine::formula::Formula;
 use desk_core::model::{Peak, Spectrum, SpectrumKind};
 use desk_core::state::State;
@@ -202,8 +201,8 @@ fn carbon_line(style: Style, carbons: &[(String, String, usize)], conditions: &s
 fn mass_line(style: Style, state: &State) -> Option<String> {
     let sample = state.sample();
     let measured = sample.exact_mass?;
-    let calculated = fixed(mass::ion_mz(&sample.formula, &measured.ion)?, 4);
-    let of = mass::ion_formula(&sample.formula, &measured.ion).unwrap_or(sample.formula);
+    let (calculated, of) = calculated_ion(state)?;
+    let calculated = fixed(calculated, 4);
     let (found, ion, of) = (fixed(measured.mz, 4), ion(&measured.ion), formula(&of));
     let charge = ion.split_once("]").map_or("", |(_, c)| c);
     Some(match style {
@@ -365,7 +364,7 @@ fn notes(state: &State, signals: &[Multiplet], left_out: &[Multiplet], positions
     }
     match &state.sample().exact_mass {
         None => {}
-        Some(m) if mass::ion_mz(&state.sample().formula, &m.ion).is_none() => out
+        Some(m) if calculated_ion(state).is_none() => out
             .push(Claim::new(text!("The ion {} is not understood.", "Das Ion {} ist unverständlich."; m.ion), vec![])),
         Some(_) => out.push(Claim::new(
             text!(

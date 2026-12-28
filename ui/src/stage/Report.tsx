@@ -8,6 +8,7 @@ import { Refused, request } from "../core/client";
 import { hydrogensName, prettyFormula } from "../core/formula";
 import { useProject } from "../core/project";
 import { hover, pickMany, useHoverLit, useLit } from "../core/selection";
+import type { Check } from "../generated/Check";
 import type { Claim } from "../generated/Claim";
 import type { Correlation } from "../generated/Correlation";
 import type { Position } from "../generated/Position";
@@ -54,7 +55,7 @@ function useReport(): { report: ReportData | null; failure: string | null; loadi
   return { ...state, loading };
 }
 
-export function Report({ goTo }: { goTo: (view: string) => void }) {
+export function Report() {
   const t = useT();
   const { report, failure, loading } = useReport();
   const [shown, setShown] = useState<Shown | null>(null);
@@ -71,7 +72,7 @@ export function Report({ goTo }: { goTo: (view: string) => void }) {
           <Head report={report} />
           <Claims title={t("report.support")} claims={report.support} show={show} />
           <Claims title={t("report.open")} claims={report.open} show={show} />
-          <Claims title={t("report.checks")} claims={report.checks} show={show} />
+          <Checks checks={report.checks} show={show} />
           <Reviews report={report} show={show} />
           <RivalPart report={report} show={show} />
           <Assignment report={report} show={show} />
@@ -81,7 +82,7 @@ export function Report({ goTo }: { goTo: (view: string) => void }) {
         </article>
       </div>
       {shown ? (
-        <Evidence shown={shown} report={report} goTo={goTo} close={() => setShown(null)} />
+        <Evidence shown={shown} report={report} close={() => setShown(null)} />
       ) : (
         <p className="evidence-hint small soft">{t("evidence.none")}</p>
       )}
@@ -121,6 +122,12 @@ function Head({ report }: { report: ReportData }) {
       t("report.deviation"),
       <>
         {t("report.deviationText", { mean: ppm(structure.mean, 1), largest: ppm(structure.largest, 1) })}
+        {report.usual_mean === null ? null : (
+          <span className={structure.mean > report.usual_mean ? "attention" : "soft"}>
+            <br />
+            {t("report.usual", { usual: ppm(report.usual_mean, 1) })}
+          </span>
+        )}
         {structure.outside > 0 ? (
           <span className="attention">
             <br />
@@ -136,15 +143,17 @@ function Head({ report }: { report: ReportData }) {
       t("report.place"),
       n === 1 ? t("report.placeOnly") : rank > 0 ? t("report.placeText", { rank, n }) : n,
     ]);
-    const search = report.complete === null ? "report.live" : report.complete ? "report.complete" : "report.incomplete";
+    const search = report.complete ? "report.complete" : "report.incomplete";
     facts.push([
       t("report.search"),
       <span key="search" className={report.complete === false ? "attention" : ""}>
         {t(search)}
+        {report.along ? ` (${t("report.along")})` : ""}
       </span>,
     ]);
   }
   const by = report.concluded_by ? whoIs(report.concluded_by) : "";
+  const outdated = report.outdated ? <p className="attention">{t("report.outdated")}</p> : null;
   return (
     <header className="report-head">
       {report.title ? <p className="soft">{report.title}</p> : null}
@@ -153,6 +162,7 @@ function Head({ report }: { report: ReportData }) {
       {report.headline === "not_concluded" ? (
         <p>{structure ? t("report.notConcludedText", { n: place?.[1] ?? 1 }) : t("report.nothing")}</p>
       ) : null}
+      {outdated}
       <div className="report-result">
         {structure ? (
           <figure>
@@ -168,7 +178,7 @@ function Head({ report }: { report: ReportData }) {
           ))}
           {structure ? (
             <div>
-              <dt>SMILES</dt>
+              <dt>{t("report.smiles")}</dt>
               <dd className="selectable report-key">
                 {structure.smiles}
                 <br />
@@ -203,6 +213,37 @@ function Claims({ title, claims, show }: { title: string; claims: readonly Claim
           <ClaimLine key={i} claim={claim} show={show} />
         ))}
       </ul>
+    </Part>
+  );
+}
+
+/** What the app itself has to say about the result, with the next step that would help. */
+function Checks({ checks, show }: { checks: readonly Check[]; show: Show }) {
+  const t = useT();
+  if (checks.length === 0) return null;
+  return (
+    <Part title={t("report.checks")}>
+      <ul className="claims">
+        {checks.map((check, i) => {
+          // The formula is no measurement that could be shown.
+          const refs = check.refs.filter(id => id !== "sample");
+          const text = said(check.text);
+          return (
+            <li key={i}>
+              {check.weight === "objection" ? <strong>{t("doubts.objection")}: </strong> : null}
+              {refs.length > 0 ? (
+                <button type="button" className="claim" onClick={() => show(text, refs)}>
+                  {text}
+                </button>
+              ) : (
+                text
+              )}
+              {check.next ? <span className="soft"> {said(check.next)}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="small soft report-note">{t("doubts.notAConfirmation")}</p>
     </Part>
   );
 }

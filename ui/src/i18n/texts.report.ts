@@ -1,5 +1,7 @@
 /** Texts of the report and of everything that leaves the app. */
-export const reportTexts = {
+import { define } from "./define";
+
+export const reportTexts = define({
   "report.loading": { en: "Putting the report together…", de: "Bericht wird zusammengestellt…" },
   "report.proposal": { en: "Proposed structure", de: "Vorgeschlagene Struktur" },
   "report.undecided": { en: "Undecided: several structures fit", de: "Unentschieden: mehrere Strukturen passen" },
@@ -49,12 +51,24 @@ export const reportTexts = {
     en: "incomplete: other structures may fit as well",
     de: "unvollständig: auch andere Strukturen können passen",
   },
-  "report.live": { en: "running along, with a short time limit", de: "nebenher, mit kurzer Zeitgrenze" },
+  "report.along": {
+    en: "searched along with the work, with a short time limit",
+    de: "nebenher gesucht, mit kurzer Zeitgrenze",
+  },
+  "report.usual": {
+    en: "right structures of this size usually stay below {usual} ppm",
+    de: "richtige Strukturen dieser Größe bleiben meist unter {usual} ppm",
+  },
+  "report.outdated": {
+    en: "Entries were changed after the search this result comes from.",
+    de: "Nach der Suche, aus der dieses Ergebnis stammt, wurden Einträge geändert.",
+  },
   "report.mass": { en: "Exact mass", de: "Exakte Masse" },
   "report.massText": {
     en: "{ion} {measured}, calculated {calculated} ({ppm} ppm)",
     de: "{ion} {measured}, berechnet {calculated} ({ppm} ppm)",
   },
+  "report.smiles": { en: "SMILES and InChIKey", de: "SMILES und InChIKey" },
   "report.support": { en: "What it rests on", de: "Worauf es sich stützt" },
   "report.open": { en: "What is open", de: "Was offen ist" },
   "report.checks": { en: "What has to be known about it", de: "Was man dazu wissen muss" },
@@ -159,7 +173,6 @@ export const reportTexts = {
   },
   "evidence.engine": { en: "In the input of the engine", de: "In der Eingabe der Engine" },
   "evidence.notInEngine": { en: "Not given to the engine", de: "Der Engine nicht mitgeteilt" },
-  "evidence.input": { en: "Input", de: "Eingabe" },
   "evidence.answer": {
     en: "{n} solutions in {s} s",
     de: "{n} Lösungen in {s} s",
@@ -194,4 +207,4 @@ export const reportTexts = {
     en: "There are no signals to list yet.",
     de: "Es gibt noch keine Signale aufzulisten.",
   },
-} as const;
+});

@@ -4,7 +4,7 @@ use crate::problem::{Assignment, FragmentSpec, Problem};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Node {
     pub element: String,
     pub hydrogens: u8,
@@ -12,7 +12,7 @@ pub struct Node {
 }
 
 /// A molecule without hydrogen atoms. If it came from an engine that knows the atoms of the problem, node `i` is atom `i`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Structure {
     pub nodes: Vec<Node>,
     /// Pairs of nodes, smaller first, with the bond order 1, 2 or 3; sorted.
@@ -97,7 +97,25 @@ impl Structure {
     /// Bond orders are left out on purpose. With the hydrogens of every atom fixed, different placements of the double
     /// bonds are resonance forms (or, as in cyclobutadiene, bond-shift isomers that NMR does not hold apart).
     pub fn identity(&self) -> String {
-        canonical(self)
+        canonical(self, None)
+    }
+
+    /// Can the structure be renumbered into itself so that each of these atoms takes the place of each other one?
+    /// Bond orders are left out, as for [`Self::identity`]: positions 2 and 6 of toluene are equivalent.
+    pub fn equivalent(&self, atoms: &[usize]) -> bool {
+        let Some((first, others)) = atoms.split_first() else { return true };
+        if atoms.iter().any(|i| *i >= self.nodes.len()) {
+            return false;
+        }
+        let near = self.neighbours();
+        let mut colours = first_colours(self, None);
+        refine(&near, &mut colours);
+        // Different surroundings settle most cases; equal ones have to be looked at closely.
+        others.iter().all(|i| colours[*i] == colours[*first])
+            && (others.is_empty() || {
+                let one = canonical(self, Some(*first));
+                others.iter().all(|i| canonical(self, Some(*i)) == one)
+            })
     }
 
     pub fn contains(&self, fragment: &FragmentSpec) -> bool {
@@ -169,19 +187,19 @@ fn distinct(colours: &[u32]) -> usize {
     sorted.len()
 }
 
-fn canonical(s: &Structure) -> String {
-    let near = s.neighbours();
-    let mut kinds: Vec<(&str, u8, i8)> = s.nodes.iter().map(|n| (n.element.as_str(), n.hydrogens, n.charge)).collect();
+/// A number for each kind of node: element, hydrogens, charge, and whether it is the marked one.
+fn first_colours(s: &Structure, marked: Option<usize>) -> Vec<u32> {
+    let kind = |i: usize| (s.nodes[i].element.as_str(), s.nodes[i].hydrogens, s.nodes[i].charge, marked == Some(i));
+    let mut kinds: Vec<_> = (0..s.nodes.len()).map(kind).collect();
     kinds.sort_unstable();
     kinds.dedup();
-    let mut colours: Vec<u32> = s
-        .nodes
-        .iter()
-        .map(|n| {
-            let kind = (n.element.as_str(), n.hydrogens, n.charge);
-            u32::try_from(kinds.binary_search(&kind).unwrap_or(0)).unwrap_or(0)
-        })
-        .collect();
+    let number = |i: usize| u32::try_from(kinds.binary_search(&kind(i)).unwrap_or(0)).unwrap_or(0);
+    (0..s.nodes.len()).map(number).collect()
+}
+
+fn canonical(s: &Structure, marked: Option<usize>) -> String {
+    let near = s.neighbours();
+    let mut colours = first_colours(s, marked);
     refine(&near, &mut colours);
     let mut best: Option<Vec<(u32, u32)>> = None;
     let mut order: Vec<u32> = Vec::new();
@@ -199,6 +217,9 @@ fn canonical(s: &Structure) -> String {
         }
         if n.charge != 0 {
             text.push_str(&format!("{:+}", n.charge));
+        }
+        if marked == Some(*i) {
+            text.push('!');
         }
         text.push('.');
     }
@@ -414,6 +435,24 @@ mod tests {
         }
         let triangles = Structure::new(vec![carbon(2); 6], bonds, false);
         assert_ne!(hexagon.identity(), triangles.identity());
+    }
+
+    #[test]
+    fn equivalent_atoms_are_recognised() {
+        // Toluene: ring 0-5, methyl 6 at 0, with fixed double bonds.
+        let mut toluene = ring(6, 1, &[1, 2]);
+        toluene.nodes[0].hydrogens = 0;
+        toluene.nodes.push(carbon(3));
+        toluene.bonds.push((0, 6, 1));
+        assert!(toluene.equivalent(&[1, 5]) && toluene.equivalent(&[2, 4]) && toluene.equivalent(&[3]));
+        assert!(!toluene.equivalent(&[1, 2]) && !toluene.equivalent(&[1, 3, 5]) && !toluene.equivalent(&[9]));
+        // A hexagon beside two triangles: every atom has the same surroundings, but they are not equivalent.
+        let mut bonds: Vec<(usize, usize, u8)> = (0..6).map(|i| (i, (i + 1) % 6, 1)).collect();
+        for t in [6, 9] {
+            bonds.extend([(t, t + 1, 1), (t + 1, t + 2, 1), (t, t + 2, 1)]);
+        }
+        let mixed = Structure::new(vec![carbon(2); 12], bonds, false);
+        assert!(mixed.equivalent(&[0, 3]) && mixed.equivalent(&[6, 10]) && !mixed.equivalent(&[0, 6]));
     }
 
     #[test]

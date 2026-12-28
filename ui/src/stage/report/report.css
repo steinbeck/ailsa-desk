@@ -75,6 +75,9 @@
   color: var(--ink-soft);
   text-indent: 0;
 }
+.report-note {
+  margin-top: 8px;
+}
 /* A statement that leads to its measurement is underlined like a link, in the colour of what was measured. */
 .claim {
   display: inline;

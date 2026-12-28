@@ -1,15 +1,15 @@
+/** Every visible text. Larger areas have a file of their own; a key belongs to exactly one of them. */
+import { define } from "./define";
+import { aiTexts } from "./texts.ai";
+import { around } from "./texts.around";
+import { doubtTexts } from "./texts.doubts";
+import { lookup } from "./texts.lookup";
 import { reportTexts } from "./texts.report";
+import { spectraTexts } from "./texts.spectra";
+import { tour } from "./texts.tour";
 
-interface Entry {
-  en: string;
-  de: string;
-  one?: { en: string; de: string };
-}
-
-const define = <K extends string>(entries: Record<K, Entry>): Record<K, Entry> => entries;
-
-export const texts = define({
-  ...reportTexts,
+const main = define({
+  "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
   "save.as": { en: "Save as…", de: "Sichern als…" },
   "save.unnamed": {
     en: "Not named yet. Every step is kept, even if the app ends.",
@@ -27,8 +27,8 @@ export const texts = define({
   "start.openProject": { en: "Open project…", de: "Projekt öffnen…" },
   "start.example": { en: "Try the example", de: "Beispiel ausprobieren" },
   "start.exampleText": {
-    en: "A real natural product, C14H18O2. The tour leads to its structure in about ten minutes.",
-    de: "Ein echter Naturstoff, C14H18O2. Die Tour führt in etwa zehn Minuten zur Struktur.",
+    en: "A real natural product, C₁₄H₁₈O₂. The tour leads to its structure in about ten minutes.",
+    de: "Ein echter Naturstoff, C₁₄H₁₈O₂. Die Tour führt in etwa zehn Minuten zur Struktur.",
   },
   "start.empty": { en: "Start without spectra", de: "Ohne Spektren beginnen" },
 
@@ -37,6 +37,7 @@ export const texts = define({
     en: "Everything up to the last step is saved. Restart the app to continue.",
     de: "Alles bis zum letzten Schritt ist gespeichert. Starte die App neu, um weiterzuarbeiten.",
   },
+  "lost.restart": { en: "Restart", de: "Neu starten" },
   "damaged.text": {
     en: "This project file is damaged. What could be read is shown; to continue working, save a copy.",
     de: "Diese Projektdatei ist beschädigt. Zu sehen ist, was lesbar war; zum Weiterarbeiten bitte eine Kopie sichern.",
@@ -44,7 +45,6 @@ export const texts = define({
 
   "sample.formula": { en: "Molecular formula", de: "Summenformel" },
   "sample.formulaHint": { en: "e.g. C14H18O2", de: "z. B. C14H18O2" },
-  "sample.solvent": { en: "Solvent", de: "Lösungsmittel" },
 
   "atoms.title": { en: "Atoms", de: "Atome" },
   "atoms.add": { en: "Add atom", de: "Atom hinzufügen" },
@@ -53,19 +53,18 @@ export const texts = define({
     de: "Gib die Summenformel ein und wähle die ¹³C-Signale aus; dann schlägt die App eine Atomliste vor.",
   },
   "atoms.shift": { en: "Shift in ppm", de: "Verschiebung in ppm" },
-  "atoms.kind": { en: "Hydrogens and hybridisation", de: "Wasserstoffe und Hybridisierung" },
   "atoms.partners": { en: "Partners", de: "Partner" },
   "atoms.partnersText": {
     en: "{n} HMBC partners",
     de: "{n} HMBC-Partner",
     one: { en: "1 HMBC partner", de: "1 HMBC-Partner" },
   },
-  "atoms.open": { en: "open", de: "offen" },
-  "atoms.balance": { en: "Balance", de: "Bilanz" },
   "atoms.balanceFine": {
     en: "Atoms and hydrogens match the formula.",
     de: "Atome und Wasserstoffe passen zur Formel.",
   },
+  "atoms.tooMany": { en: "more than a methyl group can have", de: "mehr, als eine Methylgruppe haben kann" },
+  "atoms.isOpen": { en: "left open", de: "offen gelassen" },
   "atoms.missing": { en: "{what} missing", de: "{what} fehlen" },
   "atoms.surplus": { en: "{what} too many", de: "{what} zu viel" },
   "atoms.dbe": { en: "{n} double bond equivalents", de: "{n} Doppelbindungsäquivalente" },
@@ -157,8 +156,8 @@ export const texts = define({
     en: "Every step appears here and can be taken back.",
     de: "Hier erscheint jeder Schritt und lässt sich zurücknehmen.",
   },
+  "record.ai": { en: "AI", de: "KI" },
   "record.withdraw": { en: "Take back this step", de: "Diesen Schritt zurücknehmen" },
-  "record.you": { en: "You", de: "Du" },
 
   "stage.spectra": { en: "Spectra", de: "Spektren" },
   "stage.links": { en: "Correlations", de: "Korrelationen" },
@@ -257,6 +256,16 @@ export const texts = define({
   undoWhat: { en: "Undo: {what}", de: "Rückgängig: {what}" },
   redoWhat: { en: "Redo: {what}", de: "Wiederholen: {what}" },
   close: { en: "Close", de: "Schließen" },
-  cancel: { en: "Cancel", de: "Abbrechen" },
   apply: { en: "Apply", de: "Übernehmen" },
 });
+
+export const texts = {
+  ...main,
+  ...doubtTexts,
+  ...aiTexts,
+  ...spectraTexts,
+  ...around,
+  ...reportTexts,
+  ...lookup,
+  ...tour,
+};

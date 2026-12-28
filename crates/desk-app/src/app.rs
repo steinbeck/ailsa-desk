@@ -1,12 +1,13 @@
 //! One running app: the open project, its jobs, and what the interface hears about them.
 
 use crate::chem::{Chem, ChemProgram};
+use crate::diagnostics::Problems;
 use crate::search::{self, LiveSearch};
-use crate::{measure, propose};
+use crate::{measure, propose, settings};
 use desk_core::command::Command;
 use desk_core::desk::{Desk, Receipt};
-use desk_core::exec::Refusal;
-use desk_core::model::{Actor, Id};
+use desk_core::exec::{Done, Refusal};
+use desk_core::model::{Actor, Id, SearchSettings};
 use desk_core::state::State;
 use desk_core::store::StoreError;
 use desk_core::text;
@@ -16,7 +17,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use ts_rs::TS;
 
 /// Where the parts of the installed app are. Everything the app writes goes below `data`.
@@ -58,6 +59,15 @@ pub enum Event {
     ChemReady {
         ready: bool,
     },
+    /// What happens in an AI run. Its state is also an entity of the project.
+    Ai {
+        run: Id,
+        news: desk_ai::RunEvent,
+    },
+    /// News of the database of known compounds.
+    Lookup {
+        status: Box<crate::lookup::LookupStatus>,
+    },
     /// Whether the user's file holds everything done so far.
     Saved {
         saved: crate::workspace::Saved,
@@ -87,9 +97,17 @@ pub struct App {
     jobs: Mutex<HashMap<u64, (Option<Id>, case_engine::search::Cancel)>>,
     next_job: AtomicU64,
     pub live: LiveSearch,
+    pub settings: settings::Keeper,
+    pub problems: Problems,
+    /// List of all components with their licences, written by `tools/licences.py` when the app is packed.
+    pub licences: OnceLock<PathBuf>,
     pub(crate) candidates: crate::candidates::Cache,
     pub(crate) spectra: crate::spectra::SpectrumCache,
+    /// The database of known compounds. It is there or not, whatever project is open.
+    pub lookup: crate::lookup::Library,
     pub(crate) workspace: crate::workspace::Workspace,
+    pub(crate) bench: crate::preview::Bench,
+    pub(crate) ai: crate::ai::Ai,
 }
 
 pub(crate) fn clock() -> desk_core::desk::Clock {
@@ -121,7 +139,16 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
 
 impl App {
     pub fn new(places: Places, events: Sender<Event>) -> Arc<Self> {
+        let usual = crate::ai::Equipment::usual(&places);
+        Self::with(places, events, usual)
+    }
+
+    /// With another key store and another way to Claude Code than usual.
+    pub fn with(places: Places, events: Sender<Event>, equipment: crate::ai::Equipment) -> Arc<Self> {
         let chem = Arc::new(Chem::new(places.chem.clone()));
+        let lookup = crate::lookup::Library::new(&places.data);
+        let settings = settings::Keeper::new(&places.data);
+        let problems = Problems::new(&places.data);
         Arc::new(Self {
             places,
             chem,
@@ -130,10 +157,16 @@ impl App {
             events: Mutex::new(events),
             jobs: Mutex::default(),
             next_job: AtomicU64::new(1),
-            live: LiveSearch::default(),
+            live: LiveSearch::new(settings.now().live),
+            settings,
+            problems,
+            licences: OnceLock::new(),
             candidates: crate::candidates::Cache::default(),
             spectra: crate::spectra::SpectrumCache::default(),
+            lookup,
             workspace: crate::workspace::Workspace::default(),
+            bench: crate::preview::Bench::default(),
+            ai: crate::ai::Ai::new(equipment),
         })
     }
 
@@ -151,17 +184,42 @@ impl App {
         self.live.follow(self);
     }
 
+    /// Limits of the search other than the usual ones are recorded in the new project, where everybody can see them.
+    pub(crate) fn limit(&self, desk: &mut Desk) -> Result<(), Refusal> {
+        let (limits, usual) = (self.settings.now().search, settings::SearchLimits::default());
+        if limits == usual {
+            return Ok(());
+        }
+        desk.record(&Actor::App, Command::AppRecord { what: "limits".into() }, None, |tx| {
+            tx.put(SearchSettings {
+                time_limit_s: limits.seconds,
+                max_solutions: limits.solutions,
+                max_combinations: limits.combinations,
+                ..SearchSettings::default()
+            });
+            Ok(Done::new(text!(
+                "Limits of the search as set for new projects: {} s, {} solutions, {} combinations",
+                "Grenzen der Suche wie für neue Projekte eingestellt: {} s, {} Lösungen, {} Kombinationen";
+                limits.seconds, limits.solutions, limits.combinations
+            )))
+        })
+        .map(|_| ())
+    }
+
     /// Runs that were going on when the app ended are marked as such.
     fn settle_interrupted(self: &Arc<Self>) {
         search::settle_interrupted(self);
+        self.ai_settle();
     }
 
     pub fn close(&self) {
+        self.ai_leave();
         for (_, (_, cancel)) in lock(&self.jobs).drain() {
             cancel.cancel();
         }
         self.live.stop();
         self.spectra.clear();
+        self.bench.clear();
         *lock(&self.desk) = None;
         *lock(&self.latest) = None;
     }
@@ -179,8 +237,9 @@ impl App {
         // Before anything is read from disk or started: some commands do their work before they reach the journal.
         self.with_desk(|desk| desk.admit(actor, &command, why.as_deref()))?;
         match &command {
-            Command::SearchStart {} => return search::start(self, actor, why),
-            Command::SearchCancel { run } => return search::cancel(self, run),
+            Command::SearchStart { long_range } => return search::start(self, actor, why, *long_range),
+            Command::CandidatesRank { run } => return crate::candidates::record(self, actor, why, run),
+            Command::SearchCancel { run } => return search::cancel(self, actor, run),
             Command::DataImport { paths } => return crate::spectra::import(self, actor, paths),
             Command::PeaksPick { spectrum, min_snr, region } => {
                 return measure::pick(self, actor, why, spectrum, *min_snr, region.as_ref());
@@ -246,6 +305,7 @@ impl App {
         if receipt.step.is_some() {
             self.touched();
             self.live.follow(self);
+            self.ai_follow();
         }
         Ok(receipt)
     }
@@ -273,6 +333,11 @@ impl App {
         if let Some((_, cancel)) = lock(&self.jobs).get(&job) {
             cancel.cancel();
         }
+    }
+
+    /// Whether a job that works on an entity is still going on.
+    pub fn is_busy_with(&self, id: &Id) -> bool {
+        lock(&self.jobs).values().any(|(about, _)| about.as_ref() == Some(id))
     }
 
     /// Stops all jobs that work on an entity.

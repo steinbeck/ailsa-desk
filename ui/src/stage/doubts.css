@@ -1,0 +1,103 @@
+.doubts {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 14px 16px 24px;
+}
+.doubts section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 78ch;
+}
+.doubts h2 {
+  font-size: var(--figure);
+}
+.doubt-list,
+.culprits {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.doubt {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+/* The kind of line tells how serious it is, colour only repeats it. */
+.doubt-weight {
+  padding-inline-start: 8px;
+  border-inline-start: 3px dotted var(--rule-strong);
+  color: var(--ink-soft);
+}
+.doubt[data-weight="caution"] .doubt-weight {
+  border-inline-start: 3px dashed var(--sand);
+  color: var(--sand);
+}
+.doubt[data-weight="objection"] .doubt-weight {
+  border-inline-start: 5px solid var(--alarm);
+  color: var(--alarm);
+  font-weight: 600;
+}
+.doubt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.doubt-actions {
+  display: flex;
+  gap: 4px;
+}
+.culprits li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+.plain-link {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sea);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+.plain-link:hover,
+.plain-link:focus-visible {
+  text-decoration-color: currentcolor;
+}
+.whatif {
+  border-collapse: collapse;
+}
+.whatif th,
+.whatif td {
+  padding: 2px 12px 2px 0;
+  border-top: 1px solid var(--rule);
+  text-align: start;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.whatif thead th {
+  border-top: 0;
+  color: var(--ink-soft);
+  font-size: var(--small);
+}
+.whatif .number {
+  text-align: end;
+}
+.whatif td .button {
+  min-width: 36px;
+  margin-inline-start: -9px;
+}
+.whatif tr[data-lit] {
+  background: var(--mark-soft);
+}

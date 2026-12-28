@@ -2,6 +2,7 @@
 import type { AiPart } from "./AiPart";
 import type { Assumption } from "./Assumption";
 import type { Candidate } from "./Candidate";
+import type { Check } from "./Check";
 import type { Claim } from "./Claim";
 import type { Correlation } from "./Correlation";
 import type { Headline } from "./Headline";
@@ -39,13 +40,21 @@ place: [number, number] | null,
  */
 complete: boolean | null, 
 /**
+ * The structure comes from the search that follows every change, not from one kept in the record.
+ */
+along: boolean, 
+/**
  * Entries were changed after the search the structure comes from.
  */
 outdated: boolean, support: Array<Claim>, open: Array<Claim>, 
 /**
- * Facts about the result that the app itself states.
+ * Facts about the result that the app itself states, objections first.
  */
-checks: Array<Claim>, rival: Rival | null, reviews: Array<ReviewPart>, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, assumptions: Array<Assumption>, spectra: Array<SpectrumPart>, searches: Array<SearchPart>, 
+checks: Array<Check>, 
+/**
+ * Mean deviation that right structures of this size usually stay below.
+ */
+usual_mean: number | null, rival: Rival | null, reviews: Array<ReviewPart>, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, assumptions: Array<Assumption>, spectra: Array<SpectrumPart>, searches: Array<SearchPart>, 
 /**
  * Steps of the record by who took them.
  */

@@ -41,6 +41,20 @@ pub struct Unread {
     pub path: String,
     /// Program or reason.
     pub what: String,
+    /// How to get the data out of that program.
+    #[serde(default)]
+    pub advice: Option<Text>,
+}
+
+impl Unread {
+    fn damaged(path: String, what: String) -> Self {
+        Self { path, what, advice: None }
+    }
+
+    fn written_by(path: String, product: &str) -> Self {
+        let advice = spectro_io::formats::vendor::advice(product).map(|a| Text::new(a.english, a.german));
+        Self { path, what: product.to_owned(), advice }
+    }
 }
 
 /// A source that remembers which files the readers needed. Looking for formats touches every file and does not count.
@@ -72,6 +86,18 @@ impl Source for Remembering<'_> {
     fn head(&self, path: &str, max: usize) -> spectro_io::Result<Vec<u8>> {
         self.note(path);
         self.inner.head(path, max)
+    }
+    fn stream(
+        &self,
+        path: &str,
+        work: &mut dyn FnMut(&mut dyn std::io::Read) -> spectro_io::Result<()>,
+    ) -> spectro_io::Result<()> {
+        self.note(path);
+        self.inner.stream(path, work)
+    }
+    fn range(&self, path: &str, start: u64, len: usize) -> spectro_io::Result<Vec<u8>> {
+        self.note(path);
+        self.inner.range(path, start, len)
     }
     fn limits(&self) -> spectro_io::Limits {
         self.inner.limits()
@@ -119,12 +145,13 @@ fn unit_name(unit: Unit) -> &'static str {
 pub fn axes_of(data: &Dataset) -> Vec<AxisInfo> {
     data.axes
         .iter()
-        .map(|a| AxisInfo {
+        .enumerate()
+        .map(|(d, a)| AxisInfo {
             nucleus: a.nucleus.clone(),
             unit: unit_name(a.unit).to_owned(),
             size: a.size,
-            first: a.value(0.0),
-            last: a.value(a.size.saturating_sub(1) as f64),
+            first: crate::place::value(data, d, 0.0),
+            last: crate::place::value(data, d, a.size.saturating_sub(1) as f64),
             mhz: a.reference_mhz,
         })
         .collect()
@@ -190,7 +217,7 @@ pub fn from_dsp(recipe: &spectro_dsp::Recipe) -> Recipe {
 }
 
 /// Usual settings for raw data, phased automatically where the spectrum is phase-sensitive.
-fn usual_recipe(raw: &Dataset) -> Result<spectro_dsp::Recipe, spectro_dsp::Error> {
+pub(crate) fn usual_recipe(raw: &Dataset) -> Result<spectro_dsp::Recipe, spectro_dsp::Error> {
     let mut recipe = spectro_dsp::Recipe::suggest(raw)?;
     if recipe.dims.iter().any(|d| !d.magnitude) {
         let unphased = spectro_dsp::Unphased::new(raw, &recipe)?;
@@ -211,11 +238,16 @@ struct Incoming {
 
 fn no_spectra(name: &str, report: &ImportReport) -> Refusal {
     let text = if let Some(first) = report.recognised.first() {
-        text!(
-            "“{}” was written by {}. This format is not public, so it cannot be read. Open it there and export it, best as raw data or JCAMP-DX.",
-            "„{}“ stammt aus {}. Dieses Format ist nicht offengelegt und lässt sich deshalb nicht lesen. Bitte dort öffnen und exportieren, am besten als Rohdaten oder JCAMP-DX.";
+        let mut text = text!(
+            "“{}” was written by {}, whose format is not public, so it cannot be read here.",
+            "„{}“ stammt aus {}, dessen Format nicht offengelegt ist; es lässt sich hier nicht lesen.";
             first.path, first.what
-        )
+        );
+        if let Some(advice) = &first.advice {
+            text.en.push_str(&format!(" {}", advice.en));
+            text.de.push_str(&format!(" {}", advice.de));
+        }
+        text
     } else if let Some(first) = report.damaged.first() {
         text!(
             "The spectra in “{}” cannot be read. {}: {}.",
@@ -255,10 +287,10 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
     for find in scan.finds {
         match &find.status {
             FindStatus::Recognised { product } => {
-                report.recognised.push(Unread { path: find.path.clone(), what: product.clone() });
+                report.recognised.push(Unread::written_by(find.path.clone(), product));
             }
             FindStatus::Damaged { error } => {
-                report.damaged.push(Unread { path: error.path.clone(), what: error.message.clone() });
+                report.damaged.push(Unread::damaged(error.path.clone(), error.message.clone()));
             }
             FindStatus::Readable => match groups.iter_mut().find(|(g, _)| *g == find.group) {
                 Some((_, list)) => list.push(find),
@@ -266,12 +298,18 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
             },
         }
     }
+    join_raw_and_processed(&mut groups);
     let mut incoming = Vec::new();
     for (_, finds) in groups {
         match take_in(&source, finds) {
             Ok(one) => incoming.push(one),
             Err(problem) => report.damaged.push(problem),
         }
+    }
+    // A file may be looked at in several ways; one line about it is enough.
+    for list in [&mut report.recognised, &mut report.damaged] {
+        let mut seen = BTreeSet::new();
+        list.retain(|u| seen.insert((u.path.clone(), u.what.clone())));
     }
     let name = source.name().to_owned();
     if incoming.is_empty() {
@@ -312,7 +350,9 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 let experiment = first.experiment.clone();
                 let id = tx.new_id(Kind::Spectrum);
                 let kind = kind_of(experiment.kind);
-                let label = free_label(tx, kind_name(kind), &id);
+                // The course of a run over time is no experiment of its own, but should be recognised.
+                let over_time = kind == SpectrumKind::Unknown && one.axes.first().is_some_and(|a| a.unit == "s");
+                let label = free_label(tx, if over_time { "Chromatogram" } else { kind_name(kind) }, &id);
                 let mut versions: Vec<Version> = one
                     .finds
                     .iter()
@@ -355,9 +395,61 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                     tx.put(sample);
                 }
             }
-            Ok(Done::with(text!("Opened “{}”: {} spectra", "„{}“ geöffnet: {} Spektren"; name, count), created))
+            let text = if count == 1 {
+                text!("Opened “{}”: 1 spectrum", "„{}“ geöffnet: 1 Spektrum"; name)
+            } else {
+                text!("Opened “{}”: {} spectra", "„{}“ geöffnet: {} Spektren"; name, count)
+            };
+            Ok(Done::with(text, created))
         })
     })
+}
+
+/// `HMBC.dx` and `HMBC_fid.dx` are one measurement exported twice: once processed, once as raw data.
+fn join_raw_and_processed(groups: &mut Vec<(String, Vec<Find>)>) {
+    let stem = |find: &Find| -> Option<String> {
+        let path = find.path.to_lowercase();
+        let (stem, _) = path.rsplit_once('.')?;
+        let end = ["_fid", "-fid", " fid", ".fid", "_raw", "-raw"].iter().find_map(|e| stem.strip_suffix(e));
+        Some(end.unwrap_or(stem).to_owned())
+    };
+    let single = |finds: &[Find], domain: Domain| {
+        matches!(finds, [one] if one.domain == domain).then(|| finds.first().and_then(stem)).flatten()
+    };
+    let mut at = 0;
+    while at < groups.len() {
+        let partner = single(&groups[at].1, Domain::Time).and_then(|name| {
+            let raw = groups[at].1.first()?;
+            groups.iter().position(|(_, other)| {
+                single(other, Domain::Frequency).as_ref() == Some(&name)
+                    && other.first().is_some_and(|o| {
+                        o.format == raw.format
+                            && o.dimensions == raw.dimensions
+                            && o.experiment.kind == raw.experiment.kind
+                    })
+            })
+        });
+        if let Some(partner) = partner {
+            let (_, raw) = groups.remove(at);
+            let partner = if partner > at { partner - 1 } else { partner };
+            groups[partner].1.extend(raw);
+        } else {
+            at += 1;
+        }
+    }
+}
+
+/// Beside the spectra, spectrometers keep displays of their own: a single row taken during a 2D measurement, profiles of
+/// the shim. They have fewer dimensions than the measurement or a scale no nucleus has.
+fn is_a_display(data: &Dataset, dimensions: usize) -> bool {
+    data.axes.len() < dimensions
+        || data.axes.iter().any(|a| {
+            #[allow(clippy::cast_precision_loss)]
+            let last = a.value(a.size.saturating_sub(1) as f64);
+            a.unit == spectro_io::data::Unit::Ppm
+                && matches!(a.nucleus.as_deref(), Some("1H" | "13C" | "15N" | "19F" | "31P"))
+                && (a.first.abs() > 1000.0 || last.abs() > 1000.0)
+        })
 }
 
 /// Reads all versions of a measurement and decides which one is shown first: the one the spectroscopist saw.
@@ -372,14 +464,18 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
             Ok(_) => remarks.push(format!("{}: the data do not fit their axes", find.part)),
             Err(e) => {
                 remarks.push(format!("{}: {}", find.part, e.message));
-                problem = Some(Unread { path: e.path, what: e.message });
+                problem = Some(Unread::damaged(e.path, e.message));
             }
         }
     }
+    let dimensions = read.iter().map(|(_, d)| d.axes.len()).max().unwrap_or(0);
+    let before = read.len();
+    read.retain(|(_, data)| !is_a_display(data, dimensions));
+    if read.is_empty() && before > 0 {
+        return Err(Unread::damaged(String::new(), "a display of the spectrometer, not a spectrum".into()));
+    }
     let Some((_, first)) = read.first() else {
-        return Err(
-            problem.unwrap_or_else(|| Unread { path: String::new(), what: "the data do not fit their axes".into() })
-        );
+        return Err(problem.unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes".into())));
     };
     remarks.extend(first.remarks.iter().cloned());
     let mut own = None;
@@ -396,7 +492,7 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     }
     let shown_data = processed.as_ref().unwrap_or(first);
     let axes = axes_of(shown_data);
-    let noise = spectro_dsp::noise::overall(shown_data).ok().map(|n| n.sigma);
+    let noise = Some(crate::marks::noise(shown_data).sigma).filter(|s| *s > 0.0);
     let finds: Vec<Find> = read.into_iter().map(|(find, _)| find).collect();
     let shown = if own.is_some() { finds.len() } else { 0 };
     Ok(Incoming { finds, shown, own, axes, noise, remarks })
@@ -408,6 +504,55 @@ pub struct Loaded {
     pub noise: spectro_dsp::noise::Noise,
     /// Reduced copies for drawing from far away; empty in 1D.
     pub layers: Vec<spectro_dsp::view::Layer>,
+}
+
+impl Loaded {
+    pub fn new(data: Dataset) -> Self {
+        let noise = crate::marks::noise(&data);
+        let layers = match data.shape().as_slice() {
+            [rows, columns] => spectro_dsp::view::pyramid(&data.block.re, *rows, *columns, 1),
+            _ => Vec::new(),
+        };
+        Self { data, noise, layers }
+    }
+
+    /// Axes and noise as JSON; numbers as f32, little endian, in 2D followed by the reduced copies.
+    pub fn describe(&self, id: &Id) -> (Value, Vec<u8>) {
+        let data = &self.data;
+        let axes: Vec<Value> = data
+            .axes
+            .iter()
+            .map(|a| {
+                json!({
+                    "size": a.size, "first": a.first, "step": a.step, "nucleus": a.nucleus, "unit": unit_name(a.unit),
+                    "mhz": a.reference_mhz, "time": a.domain == Domain::Time,
+                })
+            })
+            .collect();
+        let extra: usize = self.layers.iter().map(|l| l.values.len()).sum();
+        let mut bytes = Vec::with_capacity((data.block.re.len() + extra) * 4);
+        #[allow(clippy::cast_possible_truncation)] // drawing needs no more than single precision
+        bytes.extend(data.block.re.iter().flat_map(|v| (*v as f32).to_le_bytes()));
+        let mut levels = Vec::new();
+        if let [rows, columns] = data.shape().as_slice() {
+            levels.push([*columns, *rows]);
+            for layer in &self.layers {
+                levels.push([layer.columns, layer.rows]);
+                bytes.extend(layer.values.iter().flat_map(|v| v.to_le_bytes()));
+            }
+        }
+        let (mut low, mut high) = (0.0f64, 0.0f64);
+        for v in data.block.re.iter().filter(|v| v.is_finite()) {
+            low = low.min(*v);
+            high = high.max(*v);
+        }
+        let head = json!({
+            "spectrum": id, "axes": axes, "levels": levels, "noise": self.noise.sigma, "offset": self.noise.offset,
+            "low": low, "high": high, "x": data.x, "sticks": crate::marks::is_sticks(data),
+            "down": !crate::marks::is_nmr(data) && crate::marks::points_down(data),
+        });
+        (head, bytes)
+    }
 }
 
 type Kept = (String, Arc<Loaded>);
@@ -426,7 +571,12 @@ impl SpectrumCache {
     }
 }
 
-fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Refusal {
+/// `spectrum 17`: a single spectrum of a mass spectrometry run.
+pub(crate) fn is_of_run(part: &str) -> bool {
+    part.strip_prefix("spectrum ").is_some_and(|n| n.parse::<u32>().is_ok_and(|n| n > 0))
+}
+
+pub(crate) fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Refusal {
     Refusal {
         code: "not_readable".into(),
         text: text!("{} cannot be read: {}.", "{} lässt sich nicht lesen: {}."; spectrum.label, why),
@@ -435,7 +585,7 @@ fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Refusal {
 
 impl App {
     /// The files of a source as they were taken in.
-    fn stored_source(&self, source: &Id) -> Result<(MemorySource, Vec<Find>), Refusal> {
+    pub(crate) fn stored_source(&self, source: &Id) -> Result<(MemorySource, Vec<Find>), Refusal> {
         let state = self.state()?;
         let files = state.get::<SourceFiles>(source).cloned().ok_or_else(|| Refusal::not_found(source))?;
         self.with_desk(|desk| {
@@ -451,11 +601,14 @@ impl App {
     /// A version of a spectrum exactly as the file holds it.
     pub fn read_version(&self, spectrum: &Spectrum, part: &str) -> Result<Dataset, Refusal> {
         let (source, finds) = self.stored_source(&spectrum.source)?;
-        let find = finds
-            .iter()
-            .find(|f| f.path == spectrum.path && f.part == part)
-            .ok_or_else(|| unreadable(spectrum, &"this version is missing"))?;
-        spectro_io::read(&source, find).map_err(|e| unreadable(spectrum, &e.message))
+        let known = finds.iter().find(|f| f.path == spectrum.path && f.part == part).cloned();
+        // The single spectra of a run are not listed; the reader finds them by their number.
+        let of_run = || {
+            let run = finds.iter().find(|f| f.path == spectrum.path && f.format == spectro_io::Format::MzMl)?;
+            is_of_run(part).then(|| Find { part: part.to_owned(), ..run.clone() })
+        };
+        let find = known.or_else(of_run).ok_or_else(|| unreadable(spectrum, &"this version is missing"))?;
+        spectro_io::read(&source, &find).map_err(|e| unreadable(spectrum, &e.message))
     }
 
     pub fn raw_version(&self, spectrum: &Spectrum) -> Result<Dataset, Refusal> {
@@ -492,12 +645,7 @@ impl App {
         for (axis, offset) in data.axes.iter_mut().zip(&spectrum.reference) {
             axis.first += offset;
         }
-        let noise = spectro_dsp::noise::overall(&data).unwrap_or_default();
-        let layers = match data.shape().as_slice() {
-            [rows, columns] => spectro_dsp::view::pyramid(&data.block.re, *rows, *columns, 1),
-            _ => Vec::new(),
-        };
-        let loaded = Arc::new(Loaded { data, noise, layers });
+        let loaded = Arc::new(Loaded::new(data));
         let mut kept = lock(&self.spectra.kept);
         kept.push((name, Arc::clone(&loaded)));
         if kept.len() > KEPT {
@@ -506,42 +654,10 @@ impl App {
         Ok((spectrum, loaded))
     }
 
-    /// Axes, noise and numbers (f32, little endian; in 2D followed by the reduced copies) of the version shown.
+    /// Axes, noise and numbers of the version shown, see [`Loaded::describe`].
     pub fn spectrum_data(&self, id: &Id) -> Result<(Value, Vec<u8>), Refusal> {
         let (spectrum, loaded) = self.loaded(id)?;
-        let data = &loaded.data;
-        let axes: Vec<Value> = data
-            .axes
-            .iter()
-            .map(|a| {
-                json!({
-                    "size": a.size, "first": a.first, "step": a.step, "nucleus": a.nucleus, "unit": unit_name(a.unit),
-                    "mhz": a.reference_mhz, "time": a.domain == Domain::Time,
-                })
-            })
-            .collect();
-        let extra: usize = loaded.layers.iter().map(|l| l.values.len()).sum();
-        let mut bytes = Vec::with_capacity((data.block.re.len() + extra) * 4);
-        #[allow(clippy::cast_possible_truncation)] // drawing needs no more than single precision
-        bytes.extend(data.block.re.iter().flat_map(|v| (*v as f32).to_le_bytes()));
-        let mut levels = Vec::new();
-        if let [rows, columns] = data.shape().as_slice() {
-            levels.push([*columns, *rows]);
-            for layer in &loaded.layers {
-                levels.push([layer.columns, layer.rows]);
-                bytes.extend(layer.values.iter().flat_map(|v| v.to_le_bytes()));
-            }
-        }
-        let (mut low, mut high) = (0.0f64, 0.0f64);
-        for v in data.block.re.iter().filter(|v| v.is_finite()) {
-            low = low.min(*v);
-            high = high.max(*v);
-        }
-        let head = json!({
-            "spectrum": spectrum.id, "axes": axes, "levels": levels, "noise": loaded.noise.sigma,
-            "offset": loaded.noise.offset, "low": low, "high": high, "x": data.x,
-        });
-        Ok((head, bytes))
+        Ok(loaded.describe(&spectrum.id))
     }
 
     pub fn import_report(&self, source: &Id) -> Result<ImportReport, Refusal> {
@@ -553,4 +669,56 @@ impl App {
 /// For messages in both languages.
 pub fn name_of(spectrum: &Spectrum) -> Text {
     Text::new(spectrum.label.clone(), spectrum.label.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use spectro_io::data::{Axis, Block, Unit};
+    use spectro_io::experiment::{Experiment, ExperimentKind};
+
+    fn find(path: &str, domain: Domain, kind: ExperimentKind) -> Find {
+        Find {
+            format: spectro_io::Format::JcampDx,
+            path: path.into(),
+            part: String::new(),
+            group: path.into(),
+            domain,
+            dimensions: 2,
+            experiment: Experiment { kind, ..Experiment::unknown() },
+            status: FindStatus::Readable,
+        }
+    }
+
+    #[test]
+    fn raw_and_processed_exports_of_a_measurement_are_one_spectrum() {
+        let list = [
+            find("HMBC.dx", Domain::Frequency, ExperimentKind::Hmbc),
+            find("HMBC_fid.dx", Domain::Time, ExperimentKind::Hmbc),
+            find("COSY_fid.dx", Domain::Time, ExperimentKind::Cosy),
+            find("HSQC.dx", Domain::Frequency, ExperimentKind::Hsqc),
+            find("other/HSQC_fid.dx", Domain::Time, ExperimentKind::Hsqc),
+        ];
+        let mut groups: Vec<(String, Vec<Find>)> = list.into_iter().map(|f| (f.group.clone(), vec![f])).collect();
+        join_raw_and_processed(&mut groups);
+        let sizes: Vec<(String, usize)> = groups.iter().map(|(g, f)| (g.clone(), f.len())).collect();
+        assert_eq!(
+            sizes,
+            [("HMBC.dx".into(), 2), ("COSY_fid.dx".into(), 1), ("HSQC.dx".into(), 1), ("other/HSQC_fid.dx".into(), 1)]
+        );
+    }
+
+    #[test]
+    fn displays_of_the_spectrometer_are_no_spectra() {
+        let axis = |first: f64, step: f64| {
+            let mut axis = Axis::new(4, Domain::Frequency, Unit::Ppm, first, step);
+            axis.nucleus = Some("1H".into());
+            axis
+        };
+        let data = |axes: Vec<Axis>| Dataset::new(axes, Block::real(vec![0.0; 4]), Experiment::unknown());
+        assert!(!is_a_display(&data(vec![axis(12.0, -4.0)]), 1));
+        // One row taken while the 2D measurement was running, and a profile of the shim.
+        assert!(is_a_display(&data(vec![axis(12.0, -4.0)]), 2));
+        assert!(is_a_display(&data(vec![axis(12_498.9, -8_300.0)]), 1));
+    }
 }

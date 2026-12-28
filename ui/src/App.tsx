@@ -1,107 +1,163 @@
-import { useEffect, useState } from "react";
-import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { I18nProvider, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { GuideOrAi } from "./ai/AiBar";
+import { AiStartWindow } from "./ai/StartWindow";
+import { AboutWindow } from "./around/About";
+import { ActionSearch } from "./around/ActionSearch";
+import { DiagnosticsWindow } from "./around/Diagnostics";
+import { type Side, toggleSide, useColumns } from "./around/layout";
+import { SettingsWindow } from "./around/Settings";
+import { Splitter } from "./around/Splitter";
+import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
+import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
-import { request } from "./core/client";
-import { attempt, dismiss, useNotice } from "./core/notice";
+import { useFollowChecks } from "./core/checks";
+import { useMenuAndKeys } from "./core/menu";
+import { dismiss, useNotice } from "./core/notice";
+import { usePreferences } from "./core/preferences";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
+import { goTo, openDialog, useStage, type View } from "./core/stage";
 import { shell } from "./core/transport";
-import { said, useLanguage, useT } from "./i18n";
+import { articleFor } from "./help/articles";
+import { Help } from "./help/Help";
+import { openHelp } from "./help/state";
+import { language, said, tr, useLanguage, useT } from "./i18n";
+import { LookupWindow } from "./lookup/Lookup";
 import { AtomsPanel } from "./panels/Atoms";
+import { ConcludeWindow } from "./panels/Conclude";
 import { Guide } from "./panels/Guide";
+import { Hints } from "./panels/Hints";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
 import { Button } from "./parts";
 import { Icon } from "./parts/icons";
+import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
+import { Doubts } from "./stage/Doubts";
 import { LinksTable } from "./stage/LinksTable";
 import { Report } from "./stage/Report";
 import { Spectra } from "./stage/Spectra";
 
-const undo = () => void attempt(request("undo"));
-const redo = () => void attempt(request("redo"));
+import { Tour } from "./tour/Tour";
 
-function useMenu(): void {
-  const { undo: canUndo, redo: canRedo, status } = useProject();
-  const language = useLanguage(s => s.language);
-  useEffect(() => {
-    shell.setMenu({
-      undo: canUndo ? said(canUndo) : null,
-      redo: canRedo ? said(canRedo) : null,
-      project: status === "open",
-      language,
-    });
-  }, [canUndo, canRedo, status, language]);
-}
-
-shell.onMenu(action => {
-  if (action === "undo") undo();
-  if (action === "redo") redo();
-  if (action === "saveAs") void saveAs();
-});
+import { FormulaDialog } from "./workbench/FormulaDialog";
 
 export function App() {
   const t = useT();
+  const chosen = useLanguage(s => s.language);
   const status = useProject(s => s.status);
-  useMenu();
+  useMenuAndKeys();
   if (status === "connecting") return <div className="frame" aria-busy="true" />;
   if (status === "lost") {
     return (
       <main className="start">
-        <h1>{t("lost.title")}</h1>
-        <p>{t("lost.text")}</p>
+        <div className="start-text">
+          <h1>{t("lost.title")}</h1>
+          <p>{t("lost.text")}</p>
+          {shell.restart ? (
+            <div className="start-actions">
+              <Button look="primary" onPress={() => shell.restart?.()}>
+                {t("lost.restart")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </main>
     );
   }
-  return status === "none" ? <Start /> : <Workplace />;
+  return (
+    <I18nProvider locale={chosen === "de" ? "de-DE" : "en-GB"}>
+      {status === "none" ? <Start /> : <Workplace />}
+      <Help />
+      <LookupWindow />
+      <ActionSearch />
+      <FormulaDialog />
+      <SettingsWindow />
+      <AboutWindow />
+      <DiagnosticsWindow />
+      <ConcludeWindow />
+      <AiStartWindow />
+    </I18nProvider>
+  );
 }
 
 function Workplace() {
   const t = useT();
-  const [view, setView] = useState("spectra");
+  const view = useStage(s => s.view);
   const damage = useProject(s => s.damage);
+  const spectra = usePreferences(s => s.spectra_appearance);
+  const { open, width } = useColumns();
+  const columns = `${open.left ? width.left : 0}px minmax(0, 1fr) ${open.right ? width.right : 0}px`;
   useFollowCandidates();
+  useFollowChecks();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
       className="frame"
+      style={{ gridTemplateColumns: columns }}
       onKeyDown={e => {
         if (e.key === "Escape") pickNothing();
       }}
       onDragOver={e => e.preventDefault()}
       onDrop={onDrop}
     >
-      <TopBar goTo={setView} />
-      <aside className="side">
-        <AtomsPanel />
+      <div className="head" data-help="question">
+        <TopBar />
+        <Tour />
+      </div>
+      <aside className="side" id="side-left" data-help="atoms" hidden={!open.left} aria-label={t("atoms.title")}>
+        <Safe>
+          <AtomsPanel />
+          <Hints />
+        </Safe>
+        <Splitter side="left" />
       </aside>
-      <main className="stage">
-        <Tabs className="views" selectedKey={view} onSelectionChange={key => setView(String(key))}>
+      <main className="stage" data-help={view}>
+        <Tabs className="views" selectedKey={view} onSelectionChange={key => goTo(key as View)}>
           <TabList aria-label={t("stage.views")} className="view-list">
             <Tab id="spectra">{t("stage.spectra")}</Tab>
             <Tab id="links">{t("stage.links")}</Tab>
+            <Tab id="doubts">{t("stage.doubts")}</Tab>
             <Tab id="compare">{t("stage.compare")}</Tab>
             <Tab id="report">{t("stage.report")}</Tab>
           </TabList>
-          <TabPanel id="spectra" className="view">
-            <Spectra />
+          <TabPanel id="spectra" className="view" data-appearance={spectra === "same" ? undefined : spectra}>
+            <Safe>
+              <Spectra />
+            </Safe>
           </TabPanel>
           <TabPanel id="links" className="view">
-            <LinksTable />
+            <Safe>
+              <LinksTable />
+            </Safe>
+          </TabPanel>
+          <TabPanel id="doubts" className="view">
+            <Safe>
+              <Doubts />
+            </Safe>
           </TabPanel>
           <TabPanel id="compare" className="view">
-            <Compare />
+            <Safe>
+              <Compare />
+            </Safe>
           </TabPanel>
           <TabPanel id="report" className="view">
-            <Report goTo={setView} />
+            <Safe>
+              <Report />
+            </Safe>
           </TabPanel>
         </Tabs>
       </main>
-      <aside className="side">
-        <RemainsPanel />
-        <RecordPanel />
+      <aside className="side" id="side-right" data-help="remains" hidden={!open.right} aria-label={t("remains.title")}>
+        <Splitter side="right" />
+        <Safe>
+          <RemainsPanel />
+        </Safe>
+        <Safe>
+          <RecordPanel />
+        </Safe>
       </aside>
       {damage ? (
         <p className="notice alarm" role="alert">
@@ -136,9 +192,9 @@ function SaveState() {
   );
 }
 
-function TopBar({ goTo }: { goTo: (view: string) => void }) {
+function TopBar() {
   const t = useT();
-  const notice = useNotice(s => s.text);
+  const { text: notice, news } = useNotice();
   const canUndo = useProject(s => s.undo);
   const canRedo = useProject(s => s.redo);
   return (
@@ -149,7 +205,7 @@ function TopBar({ goTo }: { goTo: (view: string) => void }) {
         aria-label={t("undo")}
         isDisabled={!canUndo}
         hint={canUndo ? t("undoWhat", { what: said(canUndo) }) : undefined}
-        onPress={undo}
+        onPress={() => act("undo")}
       >
         <Icon name="undo" />
       </Button>
@@ -159,14 +215,28 @@ function TopBar({ goTo }: { goTo: (view: string) => void }) {
         aria-label={t("redo")}
         isDisabled={!canRedo}
         hint={canRedo ? t("redoWhat", { what: said(canRedo) }) : undefined}
-        onPress={redo}
+        onPress={() => act("redo")}
       >
         <Icon name="redo" />
       </Button>
-      <Guide goTo={goTo} />
+      <GuideOrAi guide={<Guide goTo={goTo} />} />
+      <AiButton />
       <SaveState />
+      <span className="bar-end">
+        <SideButton side="left" />
+        <SideButton side="right" />
+        <Button
+          look="quiet"
+          small
+          aria-label={t("help.title")}
+          hint={helpHint()}
+          onPress={() => openHelp(helpForView())}
+        >
+          <Icon name="help" />
+        </Button>
+      </span>
       {notice ? (
-        <p className="notice-line" role="alert">
+        <p className="notice-line" data-news={news || undefined} role={news ? "status" : "alert"}>
           {notice}
           <Button look="quiet" small aria-label={t("close")} onPress={dismiss}>
             <Icon name="close" />
@@ -174,5 +244,46 @@ function TopBar({ goTo }: { goTo: (view: string) => void }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Offers a run while none is going on. */
+function AiButton() {
+  const t = useT();
+  const run = useRun();
+  const ready = useProject(s => s.entities.size > 0);
+  if (!ready || (run && isLive(run))) return null;
+  return (
+    <Button look="quiet" small hint={t("ai.open")} onPress={() => openDialog("ai")}>
+      {t("ai.short")}
+    </Button>
+  );
+}
+
+/** The button is not at any place itself, so it explains what is in the middle. */
+const helpForView = () => articleFor(language(), useStage.getState().view)?.name;
+
+function helpHint(): string {
+  const key = keyHint("help");
+  return key ? `${tr("help.here")} (${key})` : tr("help.here");
+}
+
+function SideButton({ side }: { side: Side }) {
+  const t = useT();
+  const { open } = useColumns();
+  const name = t(side === "left" ? "columns.left" : "columns.right");
+  const key = keyHint(`column.${side}`);
+  return (
+    <Button
+      look="quiet"
+      small
+      aria-label={name}
+      aria-expanded={open[side]}
+      aria-controls={`side-${side}`}
+      hint={key ? `${name} (${key})` : name}
+      onPress={() => toggleSide(side)}
+    >
+      <Icon name={side === "left" ? "columnLeft" : "columnRight"} />
+    </Button>
   );
 }

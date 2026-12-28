@@ -14,13 +14,20 @@ engines or Python.
 | `src/spectrum/` | drawing and handling of spectra; `contours.ts` does not depend on React |
 | `src/molecule/` | drawing of structures |
 | `src/parts/` | small controls on top of React Aria, icons |
-| `src/i18n/texts.ts` | every visible text in English and German |
+| `src/lookup/` | the window for known compounds, see [lookup.md](lookup.md) |
+| `src/around/` | what surrounds the work: search for actions, settings, help, tour |
+| `src/i18n/texts*.ts` | every visible text in English and German; a file for each larger area, joined in `texts.ts` |
 | `dev/` | for development and tests only |
 
 ## Rules
 
 - **Everything that changes a project is a command** (`run("atoms.set", …)`), wrapped in `attempt()` so that a refusal is shown.
   The interface never keeps a second truth: state that belongs to the case comes from the core's events.
+- **One list of actions.** What can be done is an entry in `src/core/actionList.ts` (`provideActions`): name, keys, when it is
+  possible, other words to find it by. The search for actions (Cmd/Ctrl+K), the native menu, the keys and their tooltips
+  (`keyHint`) come from it. Components ask `actionForKey(event, scope)` instead of comparing keys themselves.
+- **Settings of the app** are in `usePreferences()`, changed with `setPreferences({ … })` and kept by the core in one file
+  (`crates/desk-app/src/settings.rs`). A new one is added there. Never a secret.
 - **One selection.** Whatever shows an atom, a peak or a correlation uses `useLit()` and `useHoverLit()` and reports clicks
   with `pick()`, pointers with `hover()`.
 - **The kind of line tells certainty** (solid, dashed, dotted, struck through, hollow). Colour only repeats it.
@@ -33,6 +40,21 @@ engines or Python.
   typable, live regions for results. Controls come from `react-aria-components`.
 - **1280 × 800** has to be enough.
 - Numbers use a decimal point in both languages, as in the literature; shifts of 1H and 13C with two digits.
+
+## Texts
+
+`npm run check` runs `dev/check-texts.mjs`: both languages, the same values in both, "Du", the right quotation marks, no key
+twice or unused, no text written into a component. Names and units that are the same everywhere are listed there.
+
+## Help and tour
+
+Articles are Markdown files in `docs/help/<language>/`, the same names in both languages; the web page uses them too. The head
+says title, order, `places` (values of `data-help` in the window) and other words to find it by. Links go to other articles
+(`doubts.md`), to an action of the app (`action:tour.start`) or to the web. `dev/check-help.mjs` follows all of them.
+
+The tour is a list of steps in `src/tour/steps.ts`. A step is done when the state of the case says so. `node dev/tour.mjs <folder>`
+goes through it as a person would and takes a picture of each step; with `--keyboard` it uses no mouse. If something it touches is
+renamed, this is where it shows.
 
 ## Trying it out
 

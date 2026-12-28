@@ -6,7 +6,7 @@ import type { Spectrum } from "../generated/Spectrum";
 import type { Matrix } from "./contours";
 import type { Axis } from "./scale";
 
-interface Head {
+export interface SpectrumHead {
   spectrum: string;
   axes: (Axis & { time: boolean; mhz: number | null })[];
   levels: [number, number][];
@@ -14,18 +14,51 @@ interface Head {
   offset: number;
   low: number;
   high: number;
+  /** Positions of the points where they do not lie at equal distances. */
   x: number[] | null;
+  sticks: boolean;
+  down: boolean;
 }
 
 export interface SpectrumData {
   id: string;
   /** Slowest dimension first. */
-  axes: Head["axes"];
+  axes: SpectrumHead["axes"];
   values: Float32Array;
   matrix: Matrix | null;
+  /** Standard deviation of the noise and its middle. */
   noise: number;
+  offset: number;
   low: number;
   high: number;
+  /** Positions of the points where they do not lie at equal distances, as in mass spectra. */
+  x: Float64Array | null;
+  /** Each point is a peak of its own, not part of a curve. */
+  sticks: boolean;
+  /** Signals point down, as in a transmission spectrum. */
+  down: boolean;
+}
+
+export function unpack({ head, bytes }: Data<SpectrumHead>): SpectrumData {
+  const values = new Float32Array(bytes);
+  const [width, height] = head.levels[0] ?? [0, 0];
+  const x = head.x && head.x.length > 1 ? Float64Array.from(head.x) : null;
+  // For everything that only needs the ends of the axis the points may lie evenly.
+  const even = (axis: SpectrumHead["axes"][number]) =>
+    x ? { ...axis, first: x[0] ?? 0, step: ((x.at(-1) ?? 0) - (x[0] ?? 0)) / (x.length - 1) } : axis;
+  return {
+    id: head.spectrum,
+    axes: head.axes.map(even),
+    x,
+    sticks: head.sticks,
+    down: head.down,
+    values: head.levels.length ? values.subarray(0, width * height) : values,
+    matrix: head.levels.length ? { width, height, levels: head.levels, values } : null,
+    noise: head.noise,
+    offset: head.offset,
+    low: head.low,
+    high: head.high,
+  };
 }
 
 const kept = new Map<string, Promise<SpectrumData>>();
@@ -39,19 +72,7 @@ export function fetchSpectrum(spectrum: Spectrum): Promise<SpectrumData> {
   const name = `${useProject.getState().opened} ${versionOf(spectrum)}`;
   let data = kept.get(name);
   if (!data) {
-    data = request<Data<Head>>("spectrum.data", { spectrum: spectrum.id }).then(({ head, bytes }) => {
-      const values = new Float32Array(bytes);
-      const [width, height] = head.levels[0] ?? [0, 0];
-      return {
-        id: head.spectrum,
-        axes: head.axes,
-        values: head.levels.length ? values.subarray(0, width * height) : values,
-        matrix: head.levels.length ? { width, height, levels: head.levels, values } : null,
-        noise: head.noise,
-        low: head.low,
-        high: head.high,
-      };
-    });
+    data = request<Data<SpectrumHead>>("spectrum.data", { spectrum: spectrum.id }).then(unpack);
     data.catch(() => kept.delete(name));
     kept.set(name, data);
     if (kept.size > 16) kept.delete(kept.keys().next().value as string);

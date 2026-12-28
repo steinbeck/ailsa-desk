@@ -1,0 +1,278 @@
+/** What speaks against the result, and what would be left if a doubtful correlation were read differently. */
+import { useEffect, useMemo, useState } from "react";
+import { askWhatIf, useChecks } from "../core/checks";
+import { request, run } from "../core/client";
+import { attempt } from "../core/notice";
+import { useAll, useProject } from "../core/project";
+import { hover, pick, pickMany, useLit } from "../core/selection";
+import type { Blame } from "../generated/Blame";
+import type { Check } from "../generated/Check";
+import type { Culprit } from "../generated/Culprit";
+import type { Left } from "../generated/Left";
+import type { Link } from "../generated/Link";
+import type { WhatIf } from "../generated/WhatIf";
+import { ppm, said, useT } from "../i18n";
+import { Button } from "../parts";
+import "./doubts.css";
+
+export function Doubts() {
+  const t = useT();
+  const checks = useChecks(s => s.list);
+  const nothing = useProject(s => s.live?.state.is === "done" && s.live.state.outcome === "no_solution");
+  const links = useAll("link");
+  return (
+    <div className="scroll doubts">
+      {checks.length === 0 ? <p className="soft">{t("doubts.nothing")}</p> : null}
+      {nothing ? <WhyNothing /> : null}
+      {checks.length > 0 ? (
+        <section aria-labelledby="doubts-about">
+          <h2 id="doubts-about">{t("doubts.about")}</h2>
+          <ul className="doubt-list">
+            {checks.map(check => (
+              <CheckItem key={`${check.kind} ${check.refs[0] ?? ""}`} check={check} />
+            ))}
+          </ul>
+          <p className="small soft">{t("doubts.notAConfirmation")}</p>
+        </section>
+      ) : null}
+      {links.length > 0 ? <WhatIfTable links={links} /> : null}
+    </div>
+  );
+}
+
+function CheckItem({ check }: { check: Check }) {
+  const t = useT();
+  const searching = useProject(s => [...s.jobs.values()].some(j => j.kind === "search"));
+  return (
+    <li className="doubt" data-weight={check.weight}>
+      <span className="doubt-weight small">{t(`doubts.${check.weight}`)}</span>
+      <div className="doubt-text">
+        <p>{said(check.text)}</p>
+        {check.next ? <p className="small soft">{said(check.next)}</p> : null}
+      </div>
+      <span className="doubt-actions">
+        {check.kind === "long_range_not_tried" ? (
+          <Button small isDisabled={searching} onPress={() => void attempt(run("search.start", { long_range: 1 }))}>
+            {t(searching ? "doubts.searching" : "doubts.tryLong")}
+          </Button>
+        ) : null}
+        {check.refs.length > 0 && check.refs[0] !== "sample" ? (
+          <Button look="quiet" small onPress={() => pickMany(check.refs)}>
+            {t("doubts.show")}
+          </Button>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
+/** Looked for at once when nothing fits, because that is then the only question. */
+function WhyNothing() {
+  const t = useT();
+  const problem = useProject(s => s.live?.problem);
+  const [blame, setBlame] = useState<Blame | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again for each problem
+  useEffect(() => {
+    let current = true;
+    setBlame(null);
+    void attempt(request<Blame>("blame")).then(b => {
+      if (current) setBlame(b);
+    });
+    return () => {
+      current = false;
+    };
+  }, [problem]);
+  return (
+    <section aria-labelledby="doubts-blame" aria-busy={!blame}>
+      <h2 id="doubts-blame">{t("doubts.blame")}</h2>
+      {!blame ? <p className="soft">{t("doubts.blaming")}</p> : null}
+      {blame && blame.alone.length > 0 ? (
+        <>
+          <p>{t("doubts.blameAlone")}</p>
+          <Culprits list={blame.alone} />
+        </>
+      ) : null}
+      {blame && blame.alone.length === 0 && blame.together.length > 0 ? (
+        <>
+          <p>{t("doubts.blameTogether")}</p>
+          {blame.together.map(group => (
+            <Culprits key={group.map(c => c.id).join()} list={group} />
+          ))}
+        </>
+      ) : null}
+      {blame && blame.alone.length === 0 && blame.together.length === 0 && blame.core.length > 0 ? (
+        <>
+          <p>{t("doubts.blameCore")}</p>
+          <Culprits list={blame.core} />
+        </>
+      ) : null}
+      {blame && blame.alone.length + blame.together.length + blame.core.length === 0 ? (
+        <p>{t("doubts.blameUnknown")}</p>
+      ) : null}
+    </section>
+  );
+}
+
+function Culprits({ list }: { list: readonly Culprit[] }) {
+  const t = useT();
+  const entities = useProject(s => s.entities);
+  const links = list.map(c => c.id).filter((id): id is string => id !== null && entities.get(id)?.type === "link");
+  return (
+    <ul className="culprits">
+      {list.map(c => (
+        <li key={c.id ?? c.text.en}>
+          {c.id ? (
+            <button type="button" className="plain-link" onClick={() => c.id && pick(c.id)}>
+              {said(c.text)}
+            </button>
+          ) : (
+            said(c.text)
+          )}
+          {c.id && links.includes(c.id) ? (
+            <Button small onPress={() => void attempt(run("links.set", { links: [c.id as string], status: "held" }))}>
+              {t("doubts.hold")}
+            </Button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const usualMost = (link: Link) => (link.kind === "cosy" ? 3 : 3);
+const isUsual = (link: Link) => link.reach === null || link.reach[1] <= usualMost(link);
+
+/** The column that describes how a correlation is read at present. */
+function present(link: Link, left: readonly Left[]): Left | undefined {
+  if (link.status !== "used") return left.find(l => l.bonds === null);
+  return isUsual(link) ? left.find(l => l.bonds === 3) : left.find(l => l.bonds !== null && l.bonds > 3);
+}
+
+function WhatIfTable({ links }: { links: readonly Link[] }) {
+  const t = useT();
+  const problem = useProject(s => s.live?.problem);
+  const entities = useProject(s => s.entities);
+  const lit = useLit();
+  const doubtful = useMemo(
+    () => links.filter(l => l.kind !== "one_bond" && (l.status === "held" || (l.status === "used" && !isUsual(l)))),
+    [links],
+  );
+  // A correlation picked anywhere else joins the table: any of them may be doubted.
+  const asked = links.filter(l => l.kind !== "one_bond" && lit.has(l.id) && l.status === "used" && isUsual(l));
+  const shown = [...asked.slice(0, 3), ...doubtful];
+  const ids = shown.map(l => l.id).join();
+  const [answers, setAnswers] = useState<ReadonlyMap<string, WhatIf>>(new Map());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `ids` names the correlations, `problem` everything they are counted in
+  useEffect(() => {
+    let current = true;
+    if (!ids) return;
+    void attempt(askWhatIf(ids.split(","))).then(list => {
+      if (current && list) setAnswers(new Map(list.map(a => [a.link, a])));
+    });
+    return () => {
+      current = false;
+    };
+  }, [ids, problem]);
+  const strength = (link: Link) => {
+    const peak = link.peak ? entities.get(link.peak) : undefined;
+    return peak?.type === "peak" ? peak : null;
+  };
+  const rows = [...shown].sort((a, b) => (strength(b)?.snr ?? 0) - (strength(a)?.snr ?? 0));
+  return (
+    <section aria-labelledby="doubts-whatif">
+      <h2 id="doubts-whatif">{t("doubts.whatIf")}</h2>
+      <p className="small soft">{rows.length > 0 ? t("doubts.whatIfText") : t("doubts.noneHeld")}</p>
+      {rows.length > 0 ? (
+        <table className="whatif">
+          <thead>
+            <tr>
+              <th scope="col">{t("doubts.correlation")}</th>
+              <th scope="col" className="number">
+                {t("doubts.strength")}
+              </th>
+              <th scope="col">{t("doubts.usual")}</th>
+              <th scope="col">{t("doubts.upTo", { n: 4 })}</th>
+              <th scope="col">{t("doubts.notUsed")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(link => {
+              const peak = strength(link);
+              const name = `${link.kind.toUpperCase()} ${peak ? `${ppm(peak.at[1] ?? 0)} / ${ppm(peak.at[0] ?? 0)}` : link.id}`;
+              const left = answers.get(link.id)?.left ?? [];
+              const now = present(link, left);
+              return (
+                <tr
+                  key={link.id}
+                  data-lit={lit.has(link.id) || undefined}
+                  onPointerEnter={() => hover(link.id)}
+                  onPointerLeave={() => hover(null)}
+                >
+                  <th scope="row">
+                    <button type="button" className="plain-link" onClick={() => pick(link.id)}>
+                      {name}
+                    </button>
+                  </th>
+                  <td className="number">{peak?.snr ? Math.round(peak.snr) : "–"}</td>
+                  {[3, 4, null].map(bonds => (
+                    <Reading
+                      key={String(bonds)}
+                      link={link}
+                      name={name}
+                      bonds={bonds}
+                      left={left.find(l => l.bonds === bonds)}
+                      now={now !== undefined && now.bonds === bonds}
+                    />
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : null}
+    </section>
+  );
+}
+
+function Reading({
+  link,
+  name,
+  bonds,
+  left,
+  now,
+}: {
+  link: Link;
+  name: string;
+  bonds: number | null;
+  left: Left | undefined;
+  now: boolean;
+}) {
+  const t = useT();
+  if (!left) return <td className="soft">…</td>;
+  const number = left.complete ? left.structures.toLocaleString() : t("doubts.atLeast", { n: left.structures });
+  const reading = bonds === null ? t("doubts.notUsed") : bonds > 3 ? t("doubts.upTo", { n: bonds }) : t("doubts.usual");
+  if (now) {
+    return (
+      <td data-now>
+        <strong>{number}</strong> <span className="small soft">{t("doubts.now")}</span>
+      </td>
+    );
+  }
+  const least = link.kind === "cosy" ? 3 : 2;
+  const change =
+    bonds === null
+      ? { links: [link.id], status: "held" as const }
+      : { links: [link.id], status: "used" as const, reach: [least, bonds] as [number, number] };
+  return (
+    <td>
+      <Button
+        look="quiet"
+        small
+        aria-label={t("doubts.choose", { link: name, reading, n: number })}
+        onPress={() => void attempt(run("links.set", change))}
+      >
+        {number}
+      </Button>
+    </td>
+  );
+}

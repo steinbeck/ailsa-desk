@@ -1,0 +1,39 @@
+# Developer documentation
+
+Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md). Why things are as they are is in
+[DECISIONS.md](../DECISIONS.md).
+
+## Interfaces
+
+| Page | Content |
+|---|---|
+| [commands.md](commands.md) | every command that can change a project, with arguments; generated from the code |
+| [protocol.md](protocol.md) | how the interface talks to the core: frames, methods, events |
+| [project-format.md](../project-format.md) | the project file |
+| [PROTOCOL.md of the chemistry service](../../python/PROTOCOL.md) | RDKit and shift prediction over JSON-RPC |
+
+## Parts
+
+| Page | Content |
+|---|---|
+| [adding-an-engine.md](adding-an-engine.md) | connecting another structure generator |
+| [ai.md](ai.md) | AI runs, services, the MCP bridge, connecting another service |
+| [interface.md](interface.md) | working on the window: folders, rules, texts |
+| [interaction.md](interaction.md) | what wheel, drag and keys do, and why |
+| [lookup.md](lookup.md) | search for known compounds, and why it stands apart |
+| [output.md](output.md) | pictures, report, text for journals, tables, structures |
+
+## What was measured
+
+| Page | Content |
+|---|---|
+| [lsd-behaviour.md](lsd-behaviour.md) | how LSD 3.5.3 really behaves: exit codes, limits, traps |
+| [processing.md](processing.md) | methods for processing and measuring, compared with vendors' spectra, with gaps |
+| [tolerances.md](tolerances.md) | limits for all comparisons, fixed before the code was written |
+| [BLIND-TEST.md](../BLIND-TEST.md) | protocol of the blind test of the AI |
+
+## The crates as libraries
+
+`spectro-io` (readers) and `spectro-dsp` (processing) know nothing about the app and can be used on their own from this repository. Their
+documentation is made with `cargo doc -p spectro-io -p spectro-dsp --no-deps --open`. They are not on crates.io yet, and their
+interfaces may change.

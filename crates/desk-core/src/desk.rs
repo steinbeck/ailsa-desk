@@ -154,6 +154,13 @@ impl Desk {
                     "“{}” is reserved for people.", "„{}“ ist Menschen vorbehalten."; command.name()
                 )));
             }
+            // LSD can read other files; lines in its language come from people only.
+            if matches!(command, Command::SearchSet { extra_lsd: Some(_), .. }) {
+                return Err(Refusal::not_allowed(text!(
+                    "Lines for LSD can only be written by people.",
+                    "Zeilen für LSD können nur Menschen schreiben."
+                )));
+            }
             if spec.why && why.is_none() {
                 return Err(Refusal::invalid(text!(
                     "Say in one sentence why (`why`).",

@@ -118,7 +118,8 @@ impl Plan {
             let (is, wanted) = (recipe.dims.len(), dimensions);
             return Err(Error::Setting(format!("settings for {is} dimensions, data with {wanted}")));
         }
-        if data.experiment.non_uniform && dimensions == 2 {
+        let gaps = data.axes[0].sampling.as_ref().is_some_and(|s| s.positions.iter().copied().ne(0..s.grid));
+        if dimensions == 2 && (data.experiment.non_uniform || gaps) {
             return Err(Error::NonUniform);
         }
         recipe.dims.iter().try_for_each(DimRecipe::check)?;
@@ -133,6 +134,8 @@ impl Plan {
         let (direct_axis, direct_recipe) = (&data.axes[dimensions - 1], &recipe.dims[dimensions - 1]);
         let sampling = match (&data.block.im, direct_axis.encoding) {
             (Some(_), _) => Sampling::Complex,
+            // the positions would be a guess
+            (None, Some(Encoding2D::Qf)) => return Err(Error::SingleDetector),
             (None, Some(Encoding2D::Tppi)) => Sampling::Real,
             (None, _) => Sampling::RealUnsigned,
         };
@@ -307,7 +310,7 @@ impl Indirect {
 }
 
 /// One number from the four parts of a point.
-fn combine(r: C64, q: C64, magnitude1: bool, magnitude2: bool, single: bool) -> f64 {
+pub(crate) fn combine(r: C64, q: C64, magnitude1: bool, magnitude2: bool, single: bool) -> f64 {
     if single {
         return if magnitude1 || magnitude2 { r.norm() } else { r.re };
     }

@@ -6,7 +6,12 @@ const [out, locale = "en-GB", colorScheme = "light", address = "http://127.0.0.1
 const german = locale.startsWith("de");
 const say = (en, de) => (german ? de : en);
 const browser = await chromium.launch({ args: ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme, locale, deviceScaleFactor: 2 });
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 800 },
+  colorScheme,
+  locale,
+  deviceScaleFactor: 2,
+});
 page.on("console", m => m.type() === "error" && console.log(m.text()));
 page.on("pageerror", e => console.log(String(e)));
 const shot = name => page.screenshot({ path: `${out}/${name}-${german ? "de" : "en"}-${colorScheme}.png` });
@@ -49,9 +54,7 @@ await page.waitForTimeout(300);
 await shot("report-2-evidence");
 await page.locator(".report").getByRole("rowheader", { name: "HMBC" }).first().scrollIntoViewIfNeeded();
 await shot("report-3-tables");
-await page
-  .getByRole("button", { name: say("Text for a journal…", "Text für eine Zeitschrift…") })
-  .click();
+await page.getByRole("button", { name: say("Text for a journal…", "Text für eine Zeitschrift…") }).click();
 await page.waitForTimeout(500);
 await shot("report-4-journal");
 await page.getByRole("tab", { name: "J. Nat. Prod." }).click();

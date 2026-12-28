@@ -4,7 +4,7 @@
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -32,6 +32,12 @@ pub enum ChemError {
 struct RuntimeFile {
     executable: String,
     arguments: Vec<String>,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    python: String,
+    #[serde(default)]
+    libraries: BTreeMap<String, String>,
 }
 
 /// What to start: the folder of the packed runtime, or any program for development.
@@ -40,15 +46,24 @@ pub struct ChemProgram {
     pub executable: PathBuf,
     pub arguments: Vec<String>,
     pub folder: Option<PathBuf>,
+    /// Names and versions of what is inside, as far as the runtime says so.
+    pub contents: Vec<(String, String)>,
 }
 
 impl ChemProgram {
+    /// `, runtime 0.1.0, python 3.14.11, rdkit 2026.9.3`, for the diagnostic report.
+    pub fn versions(&self) -> String {
+        self.contents.iter().map(|(name, version)| format!(", {name} {version}")).collect()
+    }
+
     /// Reads `runtime.json` in the folder of a packed runtime.
     pub fn in_folder(folder: &Path) -> Result<Self, ChemError> {
         let missing = |e: String| ChemError::Missing(e);
         let text = std::fs::read_to_string(folder.join("runtime.json")).map_err(|e| missing(e.to_string()))?;
         let file: RuntimeFile = serde_json::from_str(&text).map_err(|e| missing(e.to_string()))?;
-        Ok(Self { executable: folder.join(file.executable), arguments: file.arguments, folder: None })
+        let own = [("runtime".to_owned(), file.version), ("python".to_owned(), file.python)];
+        let contents = own.into_iter().chain(file.libraries).filter(|(_, version)| !version.is_empty()).collect();
+        Ok(Self { executable: folder.join(file.executable), arguments: file.arguments, folder: None, contents })
     }
 }
 

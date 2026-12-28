@@ -1,0 +1,128 @@
+import { expect, test } from "vitest";
+import { latest } from "../src/core/latest";
+import type { DimRecipe } from "../src/generated/DimRecipe";
+import type { Spectrum } from "../src/generated/Spectrum";
+import { readCouplings } from "../src/spectrum/integral";
+import { common, grouped } from "../src/spectrum/layers";
+import { pivoted, turned } from "../src/spectrum/phase";
+import { nearestTop, nearestTop2D } from "../src/spectrum/place";
+import { type Axis, whole } from "../src/spectrum/scale";
+import { spread } from "../src/spectrum/spread";
+import { readElements } from "../src/workbench/elements";
+
+const axis = (size: number, first: number, step: number): Axis => ({ size, first, step, nucleus: "1H", unit: "ppm" });
+
+test("another pivot leaves the phase of every point as it was", () => {
+  const d: DimRecipe = { window: { shape: "none" }, size: 8, phase0: 20, phase1: 170, pivot: 0.2, magnitude: false };
+  const e = pivoted(d, 0.9);
+  for (const x of [0, 0.3, 1]) {
+    const [a, b] = [d, e].map(r => r.phase0 + r.phase1 * (x - r.pivot)) as [number, number];
+    expect(turned(a - b + 0)).toBeCloseTo(0, 9);
+  }
+  expect([-540, -180, 180, 190, 725].map(turned)).toEqual([180, 180, 180, -170, 5]);
+});
+
+test("the nearest top lies between the points", () => {
+  // a parabola with its top at index 40.3, a higher line farther away
+  const values = Array.from(
+    { length: 100 },
+    (_, i) => Math.max(0, 5 - (i - 40.3) ** 2) + Math.max(0, 50 - (i - 70) ** 2),
+  );
+  const a = axis(100, 10, -0.1);
+  expect(nearestTop(values, a, 10 - 3.9, 0.4)).toBeCloseTo(10 - 4.03, 6);
+  expect(nearestTop(values, a, 10 - 5.5, 0.2)).toBe(10 - 5.5);
+});
+
+test("the nearest top of a matrix is found in both directions, also if it points down", () => {
+  const [f1, f2] = [axis(30, 100, -2), axis(40, 8, -0.1)];
+  const values = Array.from({ length: 1200 }, (_, i) => {
+    const [r, c] = [Math.floor(i / 40), i % 40];
+    return -Math.max(0, 9 - (r - 12.2) ** 2 - (c - 20.4) ** 2);
+  });
+  const [y, x] = nearestTop2D(values, [f1, f2], [78, 6.2], [5, 0.3]);
+  expect(y).toBeCloseTo(100 - 2 * 12.2, 6);
+  expect(x).toBeCloseTo(8 - 0.1 * 20.4, 6);
+});
+
+test("only the newest question is asked next, and dropped answers are ignored", async () => {
+  const asked: number[] = [];
+  const taken: number[] = [];
+  const answers: (() => void)[] = [];
+  const ask = latest(
+    (n: number) => {
+      asked.push(n);
+      return new Promise<number>(done => answers.push(() => done(n)));
+    },
+    n => taken.push(n),
+  );
+  const settle = () => new Promise(done => setTimeout(done, 0));
+  for (const n of [1, 2, 3, 4]) ask(n);
+  expect(asked).toEqual([1]);
+  answers[0]?.();
+  await settle();
+  expect(asked).toEqual([1, 4]);
+  ask.drop();
+  answers[1]?.();
+  await settle();
+  expect(taken).toEqual([1]);
+});
+
+test("numbers above the lines never touch and stay inside", () => {
+  for (const at of [
+    [5, 6, 7, 300],
+    [100, 101, 395, 396, 397, 398],
+    [390, 391],
+    Array.from({ length: 29 }, () => 380),
+  ]) {
+    const places = spread(at, 13, 400);
+    places.forEach((p, i) => {
+      expect(p).toBeGreaterThanOrEqual(6 - 1e-9);
+      expect(p).toBeLessThanOrEqual(394 + 1e-9);
+      if (i > 0) expect(p - (places[i - 1] as number)).toBeGreaterThanOrEqual(13 - 1e-9);
+    });
+  }
+  // with room enough each stays where it belongs
+  expect(spread([50, 200], 13, 400)).toEqual([50, 200]);
+});
+
+test("coupling constants are read with points and with commas", () => {
+  expect(readCouplings("8.1, 2")).toEqual([8.1, 2]);
+  expect(readCouplings("2,0 8,1")).toEqual([8.1, 2]);
+  expect(readCouplings("8,1, 2,0")).toEqual([8.1, 2]);
+  expect(readCouplings("7,2")).toEqual([7.2]);
+  expect(readCouplings("12; 4.5")).toEqual([12, 4.5]);
+  expect(readCouplings("")).toEqual([]);
+  expect(readCouplings("dd")).toBeNull();
+});
+
+test("elements and their limits are read as written", () => {
+  expect(readElements("C1- H N O S2 Cl0-3")).toEqual([
+    { element: "C", min: 1, max: null },
+    { element: "H", min: 0, max: null },
+    { element: "N", min: 0, max: null },
+    { element: "O", min: 0, max: null },
+    { element: "S", min: 0, max: 2 },
+    { element: "Cl", min: 0, max: 3 },
+  ]);
+  expect(readElements("c h")).toBeNull();
+  expect(readElements("")).toBeNull();
+});
+
+test("spectra with the same axes share a picture", () => {
+  const spectrum = (id: string, ...nuclei: string[]) =>
+    ({ id, axes: nuclei.map(nucleus => ({ nucleus, unit: "ppm" })) }) as unknown as Spectrum;
+  const list = [spectrum("a", "13C"), spectrum("b", "13C", "1H"), spectrum("c", "13C"), spectrum("d", "13C", "1H")];
+  const ids = (how: "beside" | "over" | "stacked") => grouped(list, how).map(g => g.map(s => s.id).join(""));
+  expect(ids("beside")).toEqual(["a", "b", "c", "d"]);
+  expect(ids("over")).toEqual(["ac", "bd"]);
+  expect(ids("stacked")).toEqual(["ac", "b", "d"]);
+});
+
+test("the common axis covers all, and falls as they do", () => {
+  const [a, b] = [axis(101, 10, -0.1), axis(51, 12, -0.2)];
+  const [left, right] = whole(common([a, b]));
+  expect(left).toBeCloseTo(12.1, 6);
+  // whole points only: up to one more than needed
+  expect(right).toBeLessThanOrEqual(-0.05 + 1e-9);
+  expect(right).toBeGreaterThan(-0.15);
+});

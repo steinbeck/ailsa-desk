@@ -86,16 +86,17 @@ fn a_run_uses_our_tools_and_reports_what_it_costs() {
     ]]));
     assert_eq!(play.run(), StopCause::Finished);
     assert_eq!(play.stage.bench.names(), ["view.picture", "links.set"]);
+    assert_eq!(*play.stage.order.lock().unwrap(), ["turn"; 4], "one for each answer");
     assert_eq!(play.stage.shown(), "First I look.|It is camphor.");
     let events = play.stage.events.lock().unwrap().clone();
     let last = events.iter().rev().find_map(|e| match e {
-        RunEvent::Usage { usage, basis } => Some((usage.clone(), *basis)),
+        RunEvent::Usage { usage } => Some(usage.clone()),
         _ => None,
     });
-    let (usage, basis) = last.unwrap();
+    let usage = last.unwrap();
     assert_eq!((usage.requests, usage.output_tokens, usage.cache_write_tokens), (4, 200, 2000));
     assert!((usage.cost_usd.unwrap() - 0.02).abs() < 1e-9, "the program's own figure counts: {usage:?}");
-    assert_eq!(basis, CostBasis::ListPrice, "covered by the plan");
+    assert_eq!(usage.basis, CostBasis::ListPrice, "covered by the plan");
     let plan =
         events.iter().find_map(|e| if let RunEvent::Plan { plan } = e { Some(plan.clone()) } else { None }).unwrap();
     assert_eq!(
@@ -151,7 +152,12 @@ fn a_key_helper_is_not_shut_out_and_money_is_called_money() {
     let start = play.log()[0]["arguments"].to_string();
     assert!(start.contains("\"--setting-sources\",\"user\""), "{start}");
     assert!(
-        play.stage.events.lock().unwrap().iter().any(|e| matches!(e, RunEvent::Usage { basis: CostBasis::Billed, .. }))
+        play.stage
+            .events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e, RunEvent::Usage { usage } if usage.basis == CostBasis::Billed))
     );
 }
 
@@ -162,7 +168,7 @@ fn ending(error: &Value) -> Value {
 
 #[test]
 fn every_failure_has_its_own_ending() {
-    let failed = |c: &StopCause| AiState::Failed { message: c.explain().en };
+    let not_ready = |c: &StopCause| AiState::NotReady { text: c.explain() };
     let error = |status: Option<u16>, kind: &str, text: &str| {
         json!({ "is_error": true, "stop_reason": "stop_sequence", "terminal_reason": "api_error", "api_error_status": status,
                 "api_error": kind, "result": text })
@@ -211,8 +217,8 @@ fn every_failure_has_its_own_ending() {
             StopCause::Offline { host: "api.anthropic.com".into() },
             AiState::Offline,
         ),
-        ("overloaded", ending(&error(Some(529), "", "Overloaded")), busy.clone(), failed(&busy)),
-        ("no such model", ending(&error(Some(404), "", "model")), unknown.clone(), failed(&unknown)),
+        ("overloaded", ending(&error(Some(529), "", "Overloaded")), busy.clone(), AiState::Unavailable),
+        ("no such model", ending(&error(Some(404), "", "model")), unknown.clone(), not_ready(&unknown)),
         (
             "budget",
             ending(
@@ -310,6 +316,8 @@ fn pausing_and_stopping_work_across_the_programs() {
     assert_eq!(run.wait(Duration::from_secs(15)), Some(StopCause::Stopped));
     assert_eq!(play.stage.states().last(), Some(&AiState::Stopped));
     assert!(play.stage.transcript().contains("\"text\":\"Stopped.\""), "the engine was told");
+    let last = play.stage.lines.lock().unwrap().last().cloned().unwrap();
+    assert!(last.contains("\"line\":\"state\""), "nothing comes after the end: {last}");
 }
 
 #[test]
@@ -339,4 +347,35 @@ fn a_run_continues_its_conversation_or_tells_it_again() {
     }
     let session = Past::read(third.stage.lines.lock().unwrap().iter().map(String::as_str)).session;
     assert!(session.is_some_and(|s| s != id));
+}
+
+fn is_alive(process: u64) -> bool {
+    let (program, arguments) = if cfg!(windows) {
+        ("tasklist", vec!["/NH".to_owned(), "/FI".to_owned(), format!("PID eq {process}")])
+    } else {
+        ("ps", vec!["-o".to_owned(), "pid=,stat=".to_owned(), "-p".to_owned(), process.to_string()])
+    };
+    let output = std::process::Command::new(program).args(arguments).output().unwrap();
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    // A process that is dead but not yet collected by its parent is dead enough.
+    text.contains(&process.to_string()) && !text.contains('Z')
+}
+
+#[test]
+fn a_program_that_does_not_listen_is_ended_with_everything_it_started() {
+    let play = Play::turns(&json!([[{ "text": "Let me think." }, { "deaf": true }]]));
+    let run = play.stage.start(play.provider.clone(), plan(MODEL));
+    play.stage.wait_until("text", |e| e.iter().any(|e| matches!(e, RunEvent::Text { .. })));
+    let log = play.log();
+    let processes: Vec<u64> = log
+        .iter()
+        .find_map(|l| l["processes"].as_array())
+        .map(|p| p.iter().filter_map(Value::as_u64).collect())
+        .unwrap();
+    assert!(processes.iter().all(|p| is_alive(*p)), "the test can see them: {processes:?}");
+    run.stop();
+    assert_eq!(run.wait(LONG), Some(StopCause::Stopped));
+    std::thread::sleep(Duration::from_millis(500));
+    let left: Vec<&u64> = processes.iter().filter(|p| is_alive(**p)).collect();
+    assert!(left.is_empty(), "still there: {left:?} of {processes:?}");
 }

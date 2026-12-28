@@ -3,12 +3,11 @@
 
 use desk_app::app::{App, Event, Places};
 use desk_core::command::Command;
-use desk_core::exec::{Done, Refusal};
+use desk_core::exec::Refusal;
 use desk_core::model::{
-    Actor, Atom, ConclusionKind, EngineRun, Id, Kind, Link, LinkKind, Origin, Peak, PeakRole, Ranked, Ranking,
-    RunState, Spectrum, SpectrumKind, Statement,
+    Actor, Atom, ConclusionKind, EngineRun, Id, Link, LinkKind, Peak, PeakRole, Ranking, RunState, Spectrum,
+    SpectrumKind, Statement,
 };
-use desk_core::text;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -119,7 +118,7 @@ impl Session {
                 Some("199.95 ppm is typical of C=O".into()),
             )
             .unwrap();
-        let run = self.run(Command::SearchStart {}).unwrap().remove(0);
+        let run = self.run(Command::SearchStart { long_range: None }).unwrap().remove(0);
         let end = Instant::now() + Duration::from_secs(60);
         loop {
             let entity = self.app.state().unwrap().get::<EngineRun>(&run).cloned().unwrap();
@@ -133,43 +132,9 @@ impl Session {
 
     /// Ranks the candidates of a run and proposes the first, as a person would with the evidence at hand.
     pub fn conclude(&self, run: &EngineRun) {
-        let bytes = self
-            .app
-            .with_desk(|desk| Ok(desk.store().artefact(run.id.as_str(), desk_app::search::CANDIDATES)?))
-            .unwrap()
-            .unwrap();
-        let stored = serde_json::from_slice(&bytes).unwrap();
+        self.run(Command::CandidatesRank { run: run.id.clone() }).unwrap();
         let state = self.app.state().unwrap();
-        let list = desk_app::candidates::list(&self.app, run.id.as_str(), &stored, &state, 24).unwrap();
-        let best = list.items.iter().map(|c| Ranked {
-            rank: c.rank,
-            key: c.key.clone(),
-            smiles: c.smiles.clone(),
-            mean_deviation: c.mean.unwrap(),
-            largest_deviation: c.largest.unwrap(),
-            largest_at: c.largest_at.clone(),
-            support: c.support.unwrap(),
-            tied: c.tied,
-        });
-        let best: Vec<Ranked> = best.collect();
-        let key = best[0].key.clone();
-        self.app
-            .change(|desk| {
-                desk.record(&Actor::App, Command::AppRecord { what: "ranking".into() }, None, |tx| {
-                    let id = tx.new_id(Kind::Ranking);
-                    tx.put(Ranking {
-                        id: id.clone(),
-                        run: run.id.clone(),
-                        predictor: list.predictor.clone().unwrap_or_default(),
-                        solvent: list.solvent.clone(),
-                        best,
-                        total: list.total,
-                        origin: Origin::computed("shiftpred", ""),
-                    });
-                    Ok(Done::with(text!("Ranked the candidates", "Kandidaten geordnet"), vec![id]))
-                })
-            })
-            .unwrap();
+        let key = state.all::<Ranking>().last().unwrap().best[0].key.clone();
         let link = |c: f64, h: f64| {
             let (c, h) = (self.atom(c).id, self.atom(h).id);
             let state = self.app.state().unwrap();

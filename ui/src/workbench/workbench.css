@@ -1,0 +1,726 @@
+.spectra-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.spectra-body .plots {
+  min-width: 0;
+}
+.workbench {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 252px;
+  width: 252px;
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: 1px solid var(--rule);
+  background: var(--panel);
+}
+.workbench-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px 4px 12px;
+}
+.workbench-head h3 {
+  font-weight: 600;
+}
+.workbench-head .button {
+  margin-inline-start: auto;
+}
+.workbench-body {
+  padding: 0 12px 12px;
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block: 8px;
+}
+.block + .block {
+  border-top: 1px solid var(--rule);
+}
+.block h4 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row-end {
+  margin-inline: auto -8px;
+}
+.workbench-end {
+  position: sticky;
+  bottom: -12px;
+  background: var(--panel);
+  border-top: 1px solid var(--rule);
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-block: 8px;
+}
+
+/* A number that can be turned by its name */
+.dial {
+  display: grid;
+  grid-template-columns: 1fr 74px 26px;
+  align-items: center;
+  gap: 6px;
+}
+.dial-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding-inline: 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.dial-name:hover,
+.dial[data-turning] .dial-name {
+  background: var(--shallow);
+}
+.dial[data-turning] .dial-name {
+  border-color: var(--sea);
+}
+.dial-grip {
+  width: 7px;
+  height: 11px;
+  border-inline: 1px solid var(--ink-soft);
+}
+.dial-grip::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 100%;
+  margin-inline: auto;
+  background: var(--ink-soft);
+}
+.dial .field {
+  width: 100%;
+  min-height: 26px;
+  padding-inline: 6px;
+  text-align: end;
+}
+
+.choose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.choose-button {
+  justify-content: space-between;
+  min-width: 96px;
+  min-height: 26px;
+}
+.choose-arrow {
+  width: 7px;
+  height: 7px;
+  margin-block-start: -4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.radios {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.radio,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+}
+.radio-dot,
+.check-box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--rule-strong);
+  background: var(--panel-raised);
+}
+.radio-dot {
+  border-radius: 50%;
+}
+.check-box {
+  border-radius: 3px;
+}
+.radio[data-selected] .radio-dot {
+  border: 4px solid var(--sea);
+}
+.check[data-selected] .check-box {
+  border-color: var(--sea);
+  background: var(--sea);
+  box-shadow: inset 0 0 0 3px var(--panel-raised);
+}
+.radio[data-focus-visible] .radio-dot,
+.check[data-focus-visible] .check-box {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.signal-picture {
+  display: block;
+  width: 100%;
+  height: 74px;
+  border: 1px solid var(--rule);
+  background: var(--chart);
+}
+.reference-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+}
+.reference-axis {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* What is only tried out has a broken edge, like everything that is not certain. */
+.plot-frame[data-preview] .plot-area {
+  border: 1px dashed var(--mark);
+}
+.preview-note {
+  color: var(--mark);
+}
+.ask-anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+}
+
+.pivot {
+  cursor: ew-resize;
+}
+.pivot-reach {
+  stroke: transparent;
+  stroke-width: 11px;
+}
+.pivot-line {
+  stroke: var(--mark);
+  stroke-width: 1.2;
+}
+.pivot-grip {
+  fill: var(--mark);
+}
+.bench-lines path {
+  stroke: var(--mark);
+  stroke-dasharray: 6 4;
+  opacity: 0.8;
+}
+.phase-lines {
+  display: flex;
+  flex-direction: column;
+  flex: 0.8;
+  min-height: 0;
+  margin-inline: 52px 42px;
+}
+.phase-area {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--rule-strong);
+}
+.phase-line {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.phase-line canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.phase-name {
+  position: absolute;
+  z-index: 1;
+  inset: 2px auto auto 6px;
+  display: flex;
+  align-items: center;
+}
+.phase-area .overlay {
+  pointer-events: none;
+}
+.phase-area .pivot {
+  pointer-events: auto;
+}
+
+.spectra-bar .button[data-selected] {
+  border-color: var(--sea);
+  background: var(--shallow);
+  color: var(--ink);
+}
+
+/* Tabs of the panel */
+.workbench-tabs,
+.workbench-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  outline-offset: -2px;
+}
+.workbench-list {
+  display: flex;
+  padding-inline: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.workbench-tab {
+  padding: 7px 5px 6px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-soft);
+  outline-offset: -3px;
+}
+.workbench-tab[data-hovered] {
+  color: var(--ink);
+}
+.workbench-tab[data-selected] {
+  border-color: var(--sea);
+  color: var(--ink);
+}
+.workbench-top {
+  padding-inline: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+p.workbench-body {
+  padding-block-start: 10px;
+}
+.workbench-top .row.block {
+  flex-direction: row;
+}
+.workbench-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--rule);
+}
+.workbench-actions .choices {
+  gap: 4px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 0;
+  padding: 0 0 8px;
+  border: 0;
+}
+.filter {
+  min-height: 24px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-soft);
+  font-family: inherit;
+}
+.filter:hover {
+  background: var(--shallow);
+}
+.filter[aria-pressed="true"] {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+.signal-row {
+  display: grid;
+  grid-template-columns: minmax(62px, auto) 1fr auto;
+  align-items: baseline;
+  gap: 0 8px;
+  width: 100%;
+  padding: 4px 12px 4px 9px;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  content-visibility: auto;
+  contain-intrinsic-height: auto 27px;
+}
+.signal-list[data-two] .signal-row {
+  grid-template-columns: 104px 1fr auto;
+}
+.signal-row:focus-visible {
+  outline-offset: -2px;
+}
+.signal-row[data-near] {
+  background: color-mix(in oklab, var(--shallow) 55%, transparent);
+}
+.signal-row[data-lit] {
+  border-color: var(--mark);
+  background: var(--mark-soft);
+}
+.signal-at {
+  font-weight: 600;
+}
+.signal-row[data-role="solvent"] .signal-at,
+.signal-row[data-role="impurity"] .signal-at,
+.signal-row[data-role="artefact"] .signal-at {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+.signal-row[data-role="unsure"] .signal-role {
+  color: var(--sand);
+}
+.signal-hint {
+  grid-column: 1 / -1;
+  color: var(--sand);
+}
+.signal-hint.soft {
+  color: var(--ink-soft);
+}
+.range-form .field {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 26px;
+  padding-inline: 6px;
+}
+.range-form .field.pattern {
+  flex: 0 0 48px;
+}
+.field[aria-invalid="true"] {
+  border-color: var(--alarm);
+}
+.menu-line {
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--rule);
+}
+
+/* Threshold: a line somebody has set */
+.threshold-line {
+  stroke: var(--mark);
+  stroke-dasharray: 6 4;
+}
+.threshold-reach {
+  stroke: transparent;
+  stroke-width: 12px;
+}
+.threshold-handle {
+  cursor: ns-resize;
+}
+.threshold text {
+  fill: var(--mark);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.threshold circle {
+  fill: var(--chart);
+  stroke: var(--mark);
+  stroke-width: 1.3;
+}
+.threshold circle[data-role="unsure"],
+.threshold circle[data-role="solvent"] {
+  stroke-dasharray: 2 2;
+}
+.peak-label-reach {
+  fill: transparent;
+}
+.peak-labels[data-movable] .peak-label {
+  cursor: ew-resize;
+}
+.peak-marks[data-movable] .peak-mark {
+  cursor: move;
+}
+.peak-label[data-moving] path {
+  stroke-dasharray: 3 2.4;
+}
+
+.integral-curve {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.2;
+}
+.integral-limits,
+.integral-grips {
+  fill: none;
+  stroke: var(--ink-soft);
+}
+.integral-reach,
+.integral-edge {
+  fill: transparent;
+}
+.integral-edge {
+  cursor: ew-resize;
+}
+.integral-grips {
+  stroke-width: 2;
+  pointer-events: none;
+}
+.integral text {
+  pointer-events: none;
+  fill: var(--ink);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.integral .integral-multiplet {
+  fill: var(--ink-soft);
+}
+.integral[data-near] .integral-reach {
+  fill: color-mix(in oklab, var(--mark) 10%, transparent);
+}
+.integral[data-lit] path {
+  stroke: var(--mark);
+}
+.integral[data-lit] text {
+  fill: var(--mark);
+}
+
+.assign {
+  max-width: 330px;
+  padding: 10px 12px;
+}
+.assign h3 {
+  font-weight: 600;
+}
+.assign-list {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: 6px;
+}
+.assign-atom {
+  display: grid;
+  grid-template-columns: 16px 52px 40px 30px 1fr;
+  align-items: baseline;
+  justify-content: start;
+  width: 100%;
+  min-height: 26px;
+  padding-inline: 4px;
+  text-align: start;
+}
+.assign-atom[aria-pressed="true"] {
+  background: var(--mark-soft);
+}
+.assign-distance {
+  color: var(--ink-soft);
+  text-align: end;
+}
+.assign-sides {
+  display: grid;
+  gap: 8px;
+}
+.assign-sides h4 {
+  margin: 6px 0 0;
+}
+
+/* The ring belongs to what has the focus, not to the tabs around it. */
+.views[data-focus-visible],
+.workbench-tabs[data-focus-visible] {
+  outline: none;
+}
+
+/* Several spectra in one picture */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.legend-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+}
+.legend-entry:hover {
+  background: var(--shallow);
+}
+.legend-entry[aria-pressed="true"] {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+  font-weight: 600;
+}
+.legend-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.legend-area {
+  fill: color-mix(in oklab, var(--mark) 45%, transparent);
+}
+.slot-name path {
+  stroke: var(--rule);
+}
+.slot-name text {
+  fill: var(--ink-soft);
+  font-size: 11.5px;
+}
+.crosshair [data-other] path {
+  stroke-dasharray: 3 3;
+}
+.measure path {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 1.2;
+}
+.measure text {
+  fill: var(--mark);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.resolution > g:first-child rect:not(.resolution-reach) {
+  fill: color-mix(in oklab, var(--sand) 35%, transparent);
+  stroke: var(--sand);
+}
+.resolution-reach {
+  fill: transparent;
+}
+.resolution text {
+  fill: var(--sand);
+  font-size: 11.5px;
+  paint-order: stroke;
+  stroke: var(--chart);
+  stroke-width: 3px;
+}
+.too-close path {
+  fill: none;
+  stroke: var(--sand);
+  stroke-width: 1.4;
+}
+.too-close[data-lit] path {
+  stroke-width: 2.6;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+}
+.facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.remarks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Formula from a mass */
+.formula-dialog {
+  width: 560px;
+  max-width: 92vw;
+  outline: none;
+}
+.formula-title {
+  font-weight: 600;
+}
+.formula-fields {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+}
+.formula-fields label,
+.formula-elements {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.formula-dialog .form {
+  width: auto;
+}
+.formula-list {
+  flex: none;
+  height: 262px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--rule);
+  background: var(--chart);
+}
+.formula-head,
+.formula-row {
+  display: grid;
+  grid-template-columns: 150px 90px 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-inline-start: 3px solid transparent;
+}
+.formula-head {
+  position: sticky;
+  top: 0;
+  background: var(--chart);
+}
+.formula-row .attention {
+  grid-column: 1 / -1;
+}
+.formula-row .attention:empty {
+  display: none;
+}
+.formula-row:hover {
+  background: var(--shallow);
+}
+.formula-row[data-lit] {
+  border-color: var(--mark);
+  background: var(--mark-soft);
+}
+.formula-row:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.hints ul {
+  max-height: 168px;
+  padding-block-end: 6px;
+}
+
+/* What could not be read */
+.not-read {
+  color: var(--sand);
+}
+.not-read-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 440px;
+  max-height: 420px;
+  padding: 12px 14px;
+  overflow: auto;
+}
+.not-read-list section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.not-read-list h3 {
+  font-weight: 600;
+}
+.file-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.plot-head .choose-button {
+  min-height: 24px;
+  padding-block: 1px;
+}

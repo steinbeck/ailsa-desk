@@ -33,7 +33,8 @@ column the same in the indirect dimension; then baselines (columns before rows).
 | States-TPPI | 5 | `±r1` | `±r2` | as States; sign changes with each pair |
 | Echo/antiecho | 6 | `i (r1 + r2)` | `r2 - r1` | as States |
 
-The sequential points of old instruments (`AQ_mod qseq`) in the direct dimension are treated like QSEQ.
+The sequential points of old instruments (`AQ_mod qseq`) in the direct dimension are treated like QSEQ. Data of a single detector
+(`AQ_mod qf`) are refused: they do not say on which side of the carrier a line lies.
 
 ## Checks
 
@@ -65,6 +66,17 @@ is the largest deviation of the ten (2D) or twenty (1D) strongest lines, in *mea
 | | HMQC | TPPI, sequential | 0.35 | 0.32 0.09 |
 | | HMBC | QF, sequential | 0.78 | 0.66 0.10 |
 | Kiel, 400 MHz | COSY (baselines subtracted by the vendor) | QF | 0.28 | 0.00 0.02 |
+
+**Data of other vendors** (usual settings and automatic phases; positions within one measured point in each dimension):
+
+| Data | Encoding | Compared with | Result |
+|---|---|---|---|
+| Varian INOVA, 1H-15N HSQC of ubiquitin | echo/antiecho | NMRPipe spectrum of the laboratory | 12 of 12 strongest cross-peaks; correlation of the matrices 0.996 |
+| JEOL 400 MHz, COSY of limonene; COSY of quercetin | QF | MestReNova | 12 of 12; 12 of 12 |
+| Varian, NOESY of a peptide | States | its own diagonal | 15 of 15 strongest peaks on it, none at the mirrored place |
+| JEOL, NOESY | States | its own diagonal | 11 of 15 on it, none at the mirrored place |
+
+For the ubiquitin spectrum the carriers differ by 0.03 ppm (1H), because the laboratory entered its own; the comparison allows for that.
 
 Where the vendor's software did nothing but transform, residuals are zero within the rounding of its integers. Larger ones have a named
 cause: baselines (`abs`, `abs1`), symmetrisation, another prediction, another table value for the delay (DRX). For the AMX data the window
@@ -102,6 +114,12 @@ Both satellites that coincide with other methyl signals (0.87/19.7 and 1.07/14.6
 reading. The splittings come out as 128 and 119 to 131 Hz, and as 201 to 209 Hz for the furan CH beside oxygen.
 The rules were developed on this example; how they do elsewhere is not measured yet.
 
+**COSY evaluated by hand.** The list for the same example has 13 pairs of protons, from the strong neighbours to couplings over five bonds.
+`guided_pairs` proposes all of them, each on both sides of the diagonal. In the own spectrum there are 25 further pairs: 20 one-sided or
+with a warning, 4 with other readings (1.83 and 1.76 ppm overlap), one without any reservation (1.21/0.86). Three pairs of protons lie too
+close to the diagonal to say anything and are named. The matrix of the vendor was symmetrised, which is recognised and reported: there
+both sides are always present and prove nothing.
+
 **Multiplets.** Sixteen synthetic patterns from `s` to `ddt`, with and without roof effect, give the right pattern and couplings within 0.3 Hz.
 On 1H spectra of three laboratories separate signals are read correctly (ibuprofen: q 7.16, d 7.18, sept 6.75, d 7.17, d 6.61 Hz) and
 AA'BB' systems stay `m` with the reason. No independent list of couplings was available for a count.
@@ -111,11 +129,14 @@ AA'BB' systems stay `m` with the reason. No independent list of couplings was av
 - **Phase:** for each line the sum of the absolute real part around it is smallest in pure absorption, whatever its sign. This needs no
   positive spectrum, so DEPT and edited HSQC need no special case. Every line has the same vote; a solvent line does not decide. The mean
   of both ends is taken as local zero, otherwise a raised baseline shifts the answer by up to 10°. In the indirect dimension the
-  phase is known up to small deviations (0/0, 90/-180, ...). The sign is decided last and says on what grounds (`SignBasis`).
+  phase is known up to small deviations (0/0, 90/-180, ...); some echo/antiecho sequences add a quarter turn, which is tried as well.
+  `AutoPhase::is_doubtful` says when the lines gave too little to go by. The sign is decided last and says on what grounds (`SignBasis`).
 - **Noise:** median deviation in the quietest pieces. In 2D also per row and column; a peak that does not stand out from its own column is
   marked as a streak of t1 noise.
 - **Guided cross-peaks:** a maximum belongs to the nearest crossing within 0.6 of a measured point (F1) or about a line width (F2) plus the
   extent of the multiplet. Other crossings within reach are listed, not decided.
+- **Pairs in homonuclear spectra:** both sides of the diagonal are read together, so each proton is read in the direct dimension. A side is
+  *seen*, *missing* although it should be visible, or *buried* in the noise of its own row or column, which speaks neither for nor against.
 - **Satellites:** two lines of similar height, symmetrical around a proton at its own carbon, with a splitting usual for the shift of the
   carbon. Every line of a multiplet needs its own partner on the other side; a line without one is taken for something real. Without the pairs from the HSQC many real correlations get the warning as well; pass them.
 - **Multiplets:** candidates from the distances between lines, then a fit of the curve. Named only if less than 10 % of the curve is left over,
@@ -136,10 +157,10 @@ Criterion, `cargo bench -p spectro-dsp`, Apple M2 (loaded machine):
 
 ## Not covered
 
-- Non-uniform sampling: refused, not reconstructed.
-- States and QSEQ in the indirect dimension are checked with synthetic data (States) or not at all (QSEQ); no public data set with a
-  processed spectrum was found.
+- Non-uniform sampling: refused with a message of its own (`Error::NonUniform`), not reconstructed.
+- QSEQ in the indirect dimension is not checked at all; no public data were found. States is checked with synthetic data and on the diagonal of
+  two NOESY spectra, but not against a spectrum of the vendor.
 - One-bond satellites of cyclopropanes (160 Hz below 55 ppm) are not recognised.
 - Second-order multiplets are recognised as such only by not fitting.
 - Shoulders without a maximum of their own are not found in 1D spectra.
-- Data of other vendors: the transform relies on the conventions of `spectro-io`; no own spectrum has been compared yet.
+- Varian and JEOL: positions are compared, intensities and phases only for one spectrum.

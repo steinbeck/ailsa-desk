@@ -1,0 +1,167 @@
+//! Reads the real samples in `tests/data` and compares with values taken from the unshortened files by nmrglue.
+
+#![allow(clippy::unwrap_used, clippy::panic, clippy::float_cmp, clippy::indexing_slicing)]
+#![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
+
+use spectro_io::{Dataset, Domain, Encoding2D, ExperimentKind, Find, Unit};
+use std::path::Path;
+
+fn open(sample: &str) -> Vec<(Find, Dataset)> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(sample);
+    let source = spectro_io::source::open(&path).unwrap();
+    let finds = spectro_io::scan(source.as_ref()).finds;
+    finds.into_iter().map(|f| (f.clone(), spectro_io::read(source.as_ref(), &f).unwrap())).collect()
+}
+
+fn only(sample: &str) -> (Find, Dataset) {
+    let mut all = open(sample);
+    assert_eq!(all.len(), 1, "{sample}");
+    all.remove(0)
+}
+
+fn close(a: f64, b: f64, tolerance: f64) -> bool {
+    (a - b).abs() <= tolerance
+}
+
+fn largest(values: &[f64]) -> usize {
+    (0..values.len()).max_by(|&a, &b| values[a].total_cmp(&values[b])).unwrap()
+}
+
+#[test]
+fn bruker_fid_of_an_old_console() {
+    let (find, data) = only("bruker/xwinnmr-fid");
+    assert_eq!((find.path.as_str(), find.part.as_str(), find.domain), ("1", "fid", Domain::Time));
+    assert_eq!(data.experiment.kind, ExperimentKind::Proton);
+    assert_eq!(data.experiment.title.as_deref(), Some("1H BBI"));
+    assert_eq!(data.experiment.date.as_deref(), Some("2005-11-21T13:38:34Z"));
+    assert_eq!(data.shape(), [1024]);
+    assert_eq!((data.block.re[1000], data.block.im.unwrap()[1000]), (-62_880.0 / 4.0, -137_443.0 / 4.0));
+    let axis = &data.axes[0];
+    assert_eq!(axis.group_delay, Some(61.020_833_333_333_336));
+    assert!(close(axis.centre_ppm.unwrap(), 7.5, 1e-3));
+    assert!(close(axis.step, 1.0 / 4_789.272, 1e-9));
+    assert_eq!(axis.nucleus.as_deref(), Some("1H"));
+}
+
+#[test]
+fn bruker_with_non_uniform_sampling() {
+    let (_, data) = only("bruker/nus-hsqc");
+    assert_eq!((data.experiment.kind, data.experiment.edited), (ExperimentKind::Hsqc, Some(true)));
+    assert!(data.experiment.non_uniform);
+    assert_eq!(data.shape(), [32, 125]);
+    let indirect = &data.axes[0];
+    assert_eq!(indirect.encoding, Some(Encoding2D::EchoAntiecho));
+    assert_eq!(indirect.nucleus.as_deref(), Some("13C"));
+    assert!(close(indirect.centre_ppm.unwrap(), 75.0, 1e-3));
+    let sampling = indirect.sampling.as_ref().unwrap();
+    assert_eq!((sampling.grid, sampling.positions.len()), (64, 16));
+    assert_eq!(sampling.positions[..4], [0, 22, 58, 56]);
+    let last = data.block.re.len() - 1;
+    assert_eq!((data.block.re[last], data.block.im.unwrap()[last]), (4331.0 / 64.0, -1409.0 / 64.0));
+}
+
+#[test]
+fn bruker_processed_in_two_dimensions() {
+    let (find, data) = only("bruker/hsqc-cut");
+    assert_eq!((find.part.as_str(), find.dimensions), ("pdata/1", 2));
+    assert_eq!(data.shape(), [64, 64]);
+    let top = largest(&data.block.re);
+    assert_eq!((top / 64, top % 64), (20, 40));
+    assert_eq!(data.block.re[top], 289_627_587.0 / 64.0);
+    assert!(close(data.axes[0].value(20.0), 33.681_34, 1e-4));
+    assert!(close(data.axes[1].value(40.0), 3.865_29, 1e-5));
+    assert_eq!(data.axes.iter().map(|a| a.unit).collect::<Vec<_>>(), [Unit::Ppm, Unit::Ppm]);
+}
+
+#[test]
+fn bruker_processing_parameters_of_the_vendor() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/bruker/noesy-states-tppi");
+    let source = spectro_io::source::open(&path).unwrap();
+    let find = spectro_io::scan(source.as_ref()).finds.remove(0);
+    let [indirect, direct] = &spectro_io::formats::bruker::processing(source.as_ref(), &find)[..] else { panic!() };
+    assert_eq!((indirect.si, direct.si), (Some(256), Some(1024)));
+    assert_eq!((indirect.mc2, indirect.wdw, direct.wdw), (Some(4), Some(4), Some(1)));
+    // No parameters, no guess.
+    let find = Find { path: "nowhere".to_owned(), ..find };
+    assert!(spectro_io::formats::bruker::processing(source.as_ref(), &find).is_empty());
+}
+
+#[test]
+fn bruker_series_in_floating_point_numbers() {
+    let (_, data) = only("bruker/t1-doubles");
+    assert_eq!(data.experiment.kind, ExperimentKind::Other2d);
+    assert_eq!(data.shape(), [10, 50]);
+    // A series of delays has no second frequency.
+    assert_eq!((data.axes[0].unit, data.axes[0].encoding), (Unit::Points, None));
+    let im = data.block.im.unwrap();
+    assert_eq!((data.block.re[0], im[0]), (0.4375, 2.21875));
+    assert_eq!((data.block.re[499], im[499]), (-6_240.671_875, -21_706.648_437_5));
+}
+
+#[test]
+fn jcamp_from_topspin() {
+    let (_, data) = only("jcamp/bruker-1d");
+    assert_eq!(data.shape(), [1483]);
+    let im = data.block.im.as_ref().unwrap();
+    assert_eq!((data.block.re[0], data.block.re[1482]), (-2627.0, -6157.0));
+    assert_eq!((im[0], im[1482]), (-421_180.0, -72_250.0));
+    assert_eq!(largest(&data.block.re), 392);
+    assert!(close(data.axes[0].first, -3.637_002_6, 1e-6));
+    assert_eq!(data.remarks, Vec::<String>::new());
+}
+
+#[test]
+fn jcamp_matrix_cut_down_to_some_rows() {
+    let (find, data) = only("jcamp/bruker-2d-cut");
+    assert_eq!((find.dimensions, data.experiment.kind), (2, ExperimentKind::Cosy));
+    assert_eq!(data.shape(), [6, 1024]);
+    let row = &data.block.re[3 * 1024..4 * 1024];
+    assert_eq!((largest(row), row[940]), (940, 424_898_800.0));
+    assert_eq!((row[0], row[1023]), (331.0, -555.0));
+    // The strongest signal of a COSY lies on the diagonal.
+    assert!(close(data.axes[0].value(3.0), data.axes[1].value(940.0), 0.5 * data.axes[1].step.abs()));
+    assert!(data.remarks.iter().any(|r| r.contains("6 of 1024 rows")), "{:?}", data.remarks);
+}
+
+#[test]
+fn jcamp_with_spectrum_and_list_of_peaks() {
+    let all = open("jcamp/mestrelab-link");
+    let [(first, spectrum), (second, peaks)] = &all[..] else { panic!("{} finds", all.len()) };
+    assert_eq!((first.part.as_str(), second.part.as_str()), ("block 1", "block 2"));
+    assert_eq!(first.group, second.group);
+    assert_eq!(spectrum.shape(), [3184]);
+    assert_eq!(largest(&spectrum.block.re), 886);
+    assert!(close(spectrum.block.re[886], 21_384.0 * 0.046_309_568, 1e-3));
+    let positions = peaks.x.as_ref().unwrap();
+    assert_eq!(positions.len(), 13);
+    assert!(close(positions[0], 22.661_666, 1e-6));
+    assert!(peaks.experiment.basis.contains("list of peaks"));
+    // Each isolated peak of the list is a maximum of the spectrum.
+    for peak in [0, 1, 12] {
+        let expected = spectrum.axes[0].index(positions[peak]);
+        let start = expected.round() as usize - 10;
+        let found = start + largest(&spectrum.block.re[start..start + 21]);
+        assert!((found as f64 - expected).abs() <= 1.0, "{found} {expected}");
+    }
+}
+
+#[test]
+fn jcamp_from_a_benchtop_console() {
+    let (_, data) = only("jcamp/magritek-fid");
+    assert_eq!(data.shape(), [96]);
+    assert_eq!(data.experiment.solvent.as_deref(), Some("Methanol"));
+    assert_eq!((data.block.re[0], data.block.im.unwrap()[0]), (744.425_668, -38.019_876));
+    let axis = &data.axes[0];
+    assert!(close(axis.step, 2e-4, 1e-12) && close(axis.width_hz.unwrap(), 5000.0, 1e-6));
+    assert!(close(axis.centre_ppm.unwrap(), 4.74, 1e-3));
+}
+
+#[test]
+fn jcamp_infrared() {
+    let (_, data) = only("jcamp/infrared");
+    assert_eq!(data.experiment.kind, ExperimentKind::Infrared);
+    assert_eq!((data.shape(), data.axes[0].unit), (vec![416], Unit::PerCentimetre));
+    assert!(close(data.axes[0].first, 649.8934, 1e-9));
+    assert!(close(data.block.re[0], 0.9478, 1e-12));
+    assert_eq!(data.remarks, ["vertical axis: transmittance"]);
+}

@@ -4,6 +4,7 @@
 use super::signals::{self, Case, Paths, Position, kind_of, position_name, positions, reach};
 use crate::app::App;
 use crate::candidates::Candidate;
+use crate::checks::{self, Check};
 use desk_core::exec::Refusal;
 use desk_core::journal::EntryKind;
 use desk_core::model::{
@@ -74,12 +75,16 @@ pub struct Report {
     pub place: Option<[u32; 2]>,
     /// The search behind it listed everything that fits.
     pub complete: Option<bool>,
+    /// The structure comes from the search that follows every change, not from one kept in the record.
+    pub along: bool,
     /// Entries were changed after the search the structure comes from.
     pub outdated: bool,
     pub support: Vec<Claim>,
     pub open: Vec<Claim>,
-    /// Facts about the result that the app itself states.
-    pub checks: Vec<Claim>,
+    /// Facts about the result that the app itself states, objections first.
+    pub checks: Vec<Check>,
+    /// Mean deviation that right structures of this size usually stay below.
+    pub usual_mean: Option<f64>,
     pub rival: Option<Rival>,
     pub reviews: Vec<ReviewPart>,
     pub judgements: Vec<JudgementPart>,
@@ -455,38 +460,13 @@ fn searches(case: &Case) -> Vec<SearchPart> {
 fn mass_line(state: &State) -> Option<MassLine> {
     let sample = state.sample();
     let measured = sample.exact_mass?;
-    let calculated = super::mass::ion_mz(&sample.formula, &measured.ion);
+    let calculated = signals::calculated_ion(state).map(|c| c.0);
     Some(MassLine {
         ppm: calculated.map(|c| (measured.mz - c) / c * 1e6),
         ion: measured.ion,
         measured: measured.mz,
         calculated,
     })
-}
-
-/// Facts the app states without being asked. Whoever reads the result has to know them.
-fn checks(case: &Case) -> Vec<Claim> {
-    let mut out = Vec::new();
-    if case.outdated {
-        let refs = case.run.iter().map(|r| r.id.clone()).collect();
-        out.push(Claim::new(
-            text!(
-                "Entries were changed after the search this result comes from.",
-                "Nach der Suche, aus der dieses Ergebnis stammt, wurden Einträge geändert."
-            ),
-            refs,
-        ));
-    }
-    if case.chosen.is_some() {
-        out.push(Claim::new(
-            text!(
-                "Constitution only: the stereochemistry was not determined.",
-                "Nur die Konstitution: Die Stereochemie wurde nicht bestimmt."
-            ),
-            Vec::new(),
-        ));
-    }
-    out
 }
 
 /// Puts the report together from the project as it is now.
@@ -509,6 +489,12 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
     })?;
     let conclusion: Option<&Conclusion> = case.conclusion.as_ref();
     let claims = |list: Option<&Vec<Statement>>| list.map(|l| l.iter().map(Claim::from).collect()).unwrap_or_default();
+    let checks = match (&case.found, &case.list) {
+        (Some((stored, outcome)), Some(ranked)) => {
+            checks::list(app, state, &checks::Result { outcome: *outcome, stored, ranked })
+        }
+        _ => Vec::new(),
+    };
     let correlations = correlations(&case);
     let place = case.chosen.as_ref().zip(case.list.as_ref()).map(|(c, l)| [c.rank, l.total]);
     let steps_of = |id: &Id| {
@@ -559,11 +545,13 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         concluded_by: conclusion.map(|c| c.origin.clone()),
         structure: case.chosen.clone(),
         place,
-        complete: case.run.as_ref().map(|r| r.outcome.is_complete()),
+        complete: case.found.as_ref().map(|(_, outcome)| outcome.is_complete()),
+        along: case.run.is_none(),
         outdated: case.outdated,
         support: claims(conclusion.map(|c| &c.support)),
         open: claims(conclusion.map(|c| &c.open)),
-        checks: checks(&case),
+        checks,
+        usual_mean: case.list.as_ref().and_then(|l| l.usual_mean),
         rival: rival(&case, &correlations),
         reviews: state
             .all::<Review>()

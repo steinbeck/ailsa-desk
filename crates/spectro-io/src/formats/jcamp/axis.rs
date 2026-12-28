@@ -10,7 +10,9 @@
 //!
 //! Many files state only the frequency of the transmitter (`.OBSERVE FREQUENCY`), not that of 0 ppm. For 13C the two differ
 //! by 100 ppm; dividing by the wrong one shifts a carbonyl by 0.02 ppm. The transmitter stands in the middle of the
-//! spectrum, so the frequency of 0 ppm can be calculated.
+//! spectrum, so the frequency of 0 ppm can be calculated. JEOL is the exception: there the frequency stated is already that
+//! of 0 ppm (those of 1H and 13C have exactly the ratio of the unified scale), also in files that MestReNova made from JEOL
+//! data.
 
 use super::record::{Block, normalised};
 use crate::data::{Axis, Domain, Unit};
@@ -69,9 +71,10 @@ impl Reference {
     pub fn new(block: &Block, n: usize, carrier: Option<f64>) -> Self {
         let plausible = |sf: &f64| *sf > 0.0 && carrier.is_none_or(|c| (c / sf - 1.0).abs() < 2e-3);
         let candidates = [block.nth_number("$SF", n), block.nth_number("$BF1", n)];
+        let is_jeol = block.first("ORIGIN").is_some_and(|o| o.to_ascii_uppercase().contains("JEOL"));
         let point = if n == 0 { block.first(".SHIFTREFERENCE").and_then(|line| shift_reference(&line)) } else { None };
         Self {
-            sf: candidates.into_iter().flatten().find(plausible),
+            sf: candidates.into_iter().flatten().find(plausible).or(carrier.filter(|_| is_jeol)),
             carrier,
             offset: block.nth_number("$OFFSET", n).filter(|o| o.abs() < 1e5),
             point,
@@ -138,12 +141,11 @@ pub fn shift_axis(grid: Grid, edges: (f64, f64), reference: &Reference, remarks:
     let known = |approximate: f64| {
         let fits =
             |o: &f64| may_count_from_edge || (high / approximate - o).abs() < 0.02 + 2.0 * tolerance / approximate;
-        match (reference.offset.filter(fits), reference.point, reference.zero) {
-            (Some(offset), ..) => Some((high, offset)),
-            (None, Some((point, shift)), _) if may_count_from_edge => {
-                Some((edges.0 + (point - 1.0) * grid.step, shift))
-            }
-            (None, None, Some(zero)) if may_count_from_edge => Some((zero, 0.0)),
+        // The standard record first: some versions of TopSpin write the shift of the last point into `$OFFSET`.
+        match (reference.point, reference.offset.filter(fits), reference.zero) {
+            (Some((point, shift)), ..) if may_count_from_edge => Some((edges.0 + (point - 1.0) * grid.step, shift)),
+            (_, Some(offset), _) => Some((high, offset)),
+            (_, _, Some(zero)) if may_count_from_edge => Some((zero, 0.0)),
             _ if counts_from_edge => None,
             _ => Some((0.0, 0.0)),
         }

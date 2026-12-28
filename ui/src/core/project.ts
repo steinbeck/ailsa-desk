@@ -1,8 +1,10 @@
 /** The open project as the interface sees it: a copy of the core's state, kept up to date by its events. */
 import { create } from "zustand";
+import type { AiRun } from "../generated/AiRun";
 import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
 import type { Change } from "../generated/Change";
+import type { Conclusion } from "../generated/Conclusion";
 import type { EngineRun } from "../generated/EngineRun";
 import type { Entity } from "../generated/Entity";
 import type { Event as CoreEvent } from "../generated/Event";
@@ -20,6 +22,7 @@ import type { Spectrum } from "../generated/Spectrum";
 import type { Step } from "../generated/Step";
 import type { Text } from "../generated/Text";
 import { onClosed, onEvent, request } from "./client";
+import { loadPreferences } from "./preferences";
 
 type Kind = Entity["type"];
 
@@ -129,7 +132,7 @@ onEvent(event => {
 onClosed(() => useProject.setState({ status: "lost" }));
 
 export async function connect(): Promise<void> {
-  const hello = await request<{ chem: boolean }>("hello");
+  const [hello] = await Promise.all([request<{ chem: boolean }>("hello"), loadPreferences()]);
   useProject.setState({ chemReady: hello.chem });
   await load();
 }
@@ -137,6 +140,8 @@ export async function connect(): Promise<void> {
 interface ByKind {
   atom: Atom;
   link: Link;
+  outcome: Conclusion;
+  ai_run: AiRun;
   bond: Bond;
   rule: NeighbourRule;
   fragment: Fragment;

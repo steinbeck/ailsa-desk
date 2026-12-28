@@ -3,10 +3,13 @@
 
 use crate::app::App;
 use crate::candidates::{self, Candidate, CandidateList};
-use crate::search::{CANDIDATES, StoredCandidates};
+use crate::search::{CANDIDATES, LiveState, StoredCandidates};
+use case_engine::formula::Formula;
+use case_engine::mass::Ion;
 use desk_core::exec::Refusal;
 use desk_core::model::{
-    Atom, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Peak, Range, RunState, Spectrum, SpectrumKind,
+    Atom, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Peak, Range, RunState, SearchOutcome, Spectrum,
+    SpectrumKind,
 };
 use desk_core::problem_of::pose;
 use desk_core::state::State;
@@ -28,6 +31,8 @@ pub struct Case {
     /// Something was changed after this search.
     pub outdated: bool,
     pub list: Option<Arc<CandidateList>>,
+    /// The structures as the engine gave them, and how the search ended.
+    pub found: Option<(Arc<StoredCandidates>, SearchOutcome)>,
     /// Why there are no candidates or no ranking.
     pub trouble: Option<desk_core::text::Text>,
     /// The structure spoken of: the proposed one, otherwise the first of the list.
@@ -47,17 +52,30 @@ pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal
     let fingerprint = pose(&state).fingerprint();
     let outdated = run.as_ref().is_some_and(|r| r.problem != fingerprint);
     let live = app.live.now();
+    let mut found = None;
+    let mut take = |name: &str, stored: Arc<StoredCandidates>, outcome: SearchOutcome| {
+        let list = candidates::list(app, name, &stored, &state, most);
+        found = Some((stored, outcome));
+        Some(list)
+    };
+    let live = live.map(|(live, stored)| {
+        let outcome = match live.state {
+            LiveState::Done { outcome, .. } => outcome,
+            _ => SearchOutcome::NotRun,
+        };
+        (live.problem, stored, outcome)
+    });
     let (list, run) = match (&run, live) {
         // Nothing concluded and the entries have changed: what follows every change is nearer to the truth.
-        (Some(_), Some((live, stored))) if outdated && conclusion.is_none() => {
-            (Some(candidates::list(app, &live.problem, &stored, &state, most)), None)
+        (Some(_), Some((name, stored, outcome))) if outdated && conclusion.is_none() => {
+            (take(&name, stored, outcome), None)
         }
         (Some(r), _) => {
             let bytes = app.with_desk(|desk| Ok(desk.store().artefact(r.id.as_str(), CANDIDATES)?))?;
             let stored = bytes.and_then(|b| serde_json::from_slice::<StoredCandidates>(&b).ok());
-            (stored.map(|s| candidates::list(app, r.id.as_str(), &s, &state, most)), run)
+            (stored.and_then(|s| take(r.id.as_str(), Arc::new(s), r.outcome)), run)
         }
-        (None, Some((live, stored))) => (Some(candidates::list(app, &live.problem, &stored, &state, most)), None),
+        (None, Some((name, stored, outcome))) => (take(&name, stored, outcome), None),
         (None, None) => (None, None),
     };
     let (list, trouble) = match list {
@@ -74,7 +92,7 @@ pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal
         None => l.items.first(),
     });
     let outdated = outdated && run.is_some();
-    Ok(Case { conclusion, outdated, chosen: chosen.cloned(), list, trouble, run, state })
+    Ok(Case { conclusion, outdated, chosen: chosen.cloned(), list, found, trouble, run, state })
 }
 
 /// Number of bonds between the atoms of a structure.
@@ -385,4 +403,12 @@ pub fn multiplets(state: &State, positions: &[Position]) -> Vec<Multiplet> {
 /// Height of a peak over the noise.
 pub fn snr(state: &State, link: &Link) -> Option<f64> {
     state.get::<Peak>(link.peak.as_ref()?)?.snr
+}
+
+/// Mass-to-charge ratio and formula of the measured ion as they follow from the molecular formula.
+pub fn calculated_ion(state: &State) -> Option<(f64, String)> {
+    let sample = state.sample();
+    let ion = Ion::parse(&sample.exact_mass?.ion).ok()?;
+    let formula = Formula::parse(&sample.formula).ok()?;
+    Some((ion.mz(formula.mass()), ion.formula(&formula)?))
 }

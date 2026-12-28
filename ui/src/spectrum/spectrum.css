@@ -6,8 +6,9 @@
 }
 .spectra-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 10px;
   padding: 7px 10px;
   border-bottom: 1px solid var(--rule);
 }
@@ -65,8 +66,13 @@
 .plot-head h3 {
   font-weight: 600;
 }
+.plot-head > *,
+.plot-level > * {
+  white-space: nowrap;
+}
 .plot-level {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 4px;
   margin-inline-start: auto;
@@ -77,25 +83,51 @@
   min-height: 0;
 }
 .plot-2d {
-  grid-template: 64px minmax(0, 1fr) 30px / 52px minmax(0, 1fr) 42px;
+  grid-template: 64px 0 minmax(0, 1fr) 30px / 52px 0 minmax(0, 1fr) 42px;
 }
 .plot-1d {
   grid-template: minmax(0, 1fr) 30px / minmax(0, 1fr);
 }
+/* Second row and column: slices through the matrix, right beside the 1D spectra they are compared with. */
+.plot-2d[data-slices] {
+  grid-template: 64px 58px minmax(0, 1fr) 30px / 52px 50px minmax(0, 1fr) 42px;
+}
 .plot-2d .edge-top {
-  grid-area: 1 / 2;
+  grid-area: 1 / 3;
 }
 .plot-2d .edge-left {
-  grid-area: 2 / 1;
+  grid-area: 3 / 1;
 }
-.plot-2d .plot-area {
-  grid-area: 2 / 2;
-}
-.plot-2d .plot-right {
+.plot-2d .slice-top {
   grid-area: 2 / 3;
 }
-.plot-2d .plot-bottom {
+.plot-2d .slice-left {
   grid-area: 3 / 2;
+}
+.plot-2d .plot-area {
+  grid-area: 3 / 3;
+}
+.plot-2d .plot-right {
+  grid-area: 3 / 4;
+}
+.plot-2d .plot-bottom {
+  grid-area: 4 / 3;
+}
+.slice {
+  position: relative;
+}
+.slice canvas {
+  display: block;
+}
+.slice-name {
+  position: absolute;
+  inset: 0 auto auto 4px;
+  display: flex;
+  align-items: center;
+  color: var(--mark);
+}
+.slice-left .slice-name {
+  inset: -22px auto auto 0;
 }
 .plot-area {
   position: relative;
@@ -103,6 +135,8 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--rule-strong);
+  /* The frame lies outside the area, or the trace would run one pixel beside the numbers on the axes. */
+  margin: -1px;
   touch-action: none;
   cursor: crosshair;
 }
@@ -211,7 +245,8 @@
   stroke: var(--mark);
 }
 .slider {
-  width: 130px;
+  flex: 0 1 130px;
+  min-width: 50px;
 }
 .slider-track {
   height: 24px;

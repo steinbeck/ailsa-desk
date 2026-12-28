@@ -1,15 +1,20 @@
 //! The methods the interface can call. See `docs/dev/protocol.md`.
 
-use crate::app::{App, no_project};
-use crate::candidates;
+use crate::app::{App, Event, no_project};
+use crate::candidates::{self, CandidateList};
+use crate::checks;
+use crate::conclude;
+use crate::insight;
 use crate::output;
 use crate::picture::{self, PictureWish};
-use crate::search::{CANDIDATES, Live, StoredCandidates};
+use crate::search::{CANDIDATES, Live, LiveState, StoredCandidates};
+use crate::{diagnostics, settings};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
-use desk_core::model::{Actor, Entity, Id};
+use desk_core::model::{Actor, EngineRun, Entity, Id, SearchOutcome};
 use desk_core::problem_of::pose;
+use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
 use serde::de::DeserializeOwned;
@@ -70,14 +75,47 @@ impl From<&Entry> for Step {
     }
 }
 
-fn take<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {
+/// Which result is meant.
+#[derive(Deserialize)]
+struct Which {
+    /// Id of a run; without it the search that follows every change.
+    #[serde(default)]
+    run: Option<Id>,
+    #[serde(default)]
+    most: Option<usize>,
+}
+
+struct Found {
+    state: Arc<State>,
+    outcome: SearchOutcome,
+    stored: Arc<StoredCandidates>,
+    ranked: Arc<CandidateList>,
+}
+
+fn result_of(app: &App, which: Which) -> Result<Found, Refusal> {
+    let state = app.state()?;
+    let most = which.most.unwrap_or(24).min(200);
+    let Some(id) = which.run else {
+        let (live, stored) = app.live.now().ok_or_else(no_result)?;
+        let LiveState::Done { outcome, .. } = live.state else { return Err(no_result()) };
+        let ranked = candidates::list(app, &live.problem, &stored, &state, most)?;
+        return Ok(Found { state, outcome, stored, ranked });
+    };
+    let outcome = state.get::<EngineRun>(&id).ok_or_else(|| Refusal::not_found(&id))?.outcome;
+    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(id.as_str(), CANDIDATES)?))?;
+    let stored: StoredCandidates = serde_json::from_slice(&bytes.ok_or_else(no_result)?).map_err(|_| no_result())?;
+    let ranked = candidates::list(app, id.as_str(), &stored, &state, most)?;
+    Ok(Found { state, outcome, stored: Arc::new(stored), ranked })
+}
+
+pub(crate) fn take<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {
     serde_json::from_value(params).map_err(|e| Refusal {
         code: "bad_request".into(),
         text: text!("The request does not make sense: {}.", "Die Anfrage ergibt keinen Sinn: {}."; e),
     })
 }
 
-fn give(value: impl Serialize) -> Result<Reply, Refusal> {
+pub(crate) fn give(value: impl Serialize) -> Result<Reply, Refusal> {
     serde_json::to_value(value)
         .map(Reply::Json)
         .map_err(|e| Refusal { code: "internal".into(), text: text!("Internal error: {}.", "Interner Fehler: {}."; e) })
@@ -85,10 +123,21 @@ fn give(value: impl Serialize) -> Result<Reply, Refusal> {
 
 /// Methods that change the project; they are carried out one after another in the order of their arrival.
 pub fn is_change(method: &str) -> bool {
-    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open") || method.starts_with("project.")
+    matches!(method, "run" | "undo" | "redo" | "withdraw" | "example.open" | "settings.set" | "live.switch")
+        || method.starts_with("project.")
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
+    let reply = carry_out(app, method, params);
+    if let Err(refusal) = &reply
+        && !diagnostics::is_ordinary(refusal)
+    {
+        app.problems.note(method, &refusal.code, &refusal.text.en);
+    }
+    reply
+}
+
+fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
     #[derive(Deserialize)]
     struct PathParam {
         path: PathBuf,
@@ -115,6 +164,10 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.open_project(&take::<PathParam>(params)?.path)?;
             give(Value::Null)
         }
+        "project.save" => {
+            app.write_through();
+            give(app.saved())
+        }
         "project.save_as" => {
             app.save_as(&take::<PathParam>(params)?.path)?;
             give(app.saved())
@@ -127,17 +180,43 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.forget_unsaved(&take::<PathParam>(params)?.path);
             give(Value::Null)
         }
+        "project.forget_recent" => {
+            app.forget_recent(&take::<PathParam>(params)?.path);
+            give(Value::Null)
+        }
         "projects" => give(json!({ "recent": app.recent(), "unsaved": app.unsaved() })),
         "project.save_copy" => {
             app.save_copy(&take::<PathParam>(params)?.path)?;
             give(Value::Null)
         }
+        // Nothing if the app was started without its package, as during development.
+        "about.licences" => {
+            let bytes = app.licences.get().and_then(|file| std::fs::read(file).ok());
+            give(bytes.and_then(|b| serde_json::from_slice::<Value>(&b).ok()))
+        }
+        "diagnostics.report" => {
+            #[derive(Deserialize)]
+            struct P {
+                #[serde(default)]
+                window: std::collections::BTreeMap<String, String>,
+            }
+            give(diagnostics::report(app, &take::<P>(params)?.window))
+        }
+        "diagnostics.note" => {
+            #[derive(Deserialize)]
+            struct P {
+                text: String,
+            }
+            app.problems.note("interface", "error", &take::<P>(params)?.text);
+            give(Value::Null)
+        }
         "project.close" => {
             app.finish();
+            app.tell(Event::ProjectChanged);
             give(Value::Null)
         }
         "snapshot" => {
-            let live = app.live.now().map(|(live, _)| live);
+            let live = app.live.state();
             let snapshot = app.with_desk(|desk| {
                 Ok(Snapshot {
                     saved: app.saved(),
@@ -193,35 +272,40 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             struct P {
                 on: bool,
             }
-            app.live.switch(app, take::<P>(params)?.on);
+            let on = take::<P>(params)?.on;
+            give(settings::set(app, &json!({ "live": { "on": on } }))?)
+        }
+        "live.once" => {
+            app.live.once(app);
             give(Value::Null)
         }
-        "candidates" => {
+        "settings.get" => give(app.settings.now()),
+        "settings.set" => give(settings::set(app, &params)?),
+        "candidates" => give(&*result_of(app, take(params)?)?.ranked),
+        "checks" => {
+            let found = result_of(app, take(params)?)?;
+            let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
+            give(checks::list(app, &found.state, &result))
+        }
+        "conclusion.draft" => {
             #[derive(Deserialize)]
             struct P {
-                /// Id of a run; without it the search that follows every change.
                 #[serde(default)]
-                run: Option<Id>,
-                #[serde(default)]
-                most: Option<usize>,
+                key: Option<String>,
             }
             let p: P = take(params)?;
-            let state = app.state()?;
-            let most = p.most.unwrap_or(24).min(200);
-            let list = match p.run {
-                None => {
-                    let (live, stored) = app.live.now().ok_or_else(no_result)?;
-                    candidates::list(app, &live.problem, &stored, &state, most)?
-                }
-                Some(run) => {
-                    let bytes = app.with_desk(|desk| Ok(desk.store().artefact(run.as_str(), CANDIDATES)?))?;
-                    let stored: StoredCandidates =
-                        serde_json::from_slice(&bytes.ok_or_else(no_result)?).map_err(|_| no_result())?;
-                    candidates::list(app, run.as_str(), &stored, &state, most)?
-                }
-            };
-            give(&*list)
+            let found = result_of(app, Which { run: None, most: Some(50) })?;
+            let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
+            give(conclude::draft(app, &found.state, &result, p.key.as_deref()))
         }
+        "what_if" => {
+            #[derive(Deserialize)]
+            struct P {
+                links: Vec<Id>,
+            }
+            give(insight::what_if(app, &*app.state()?, &take::<P>(params)?.links)?)
+        }
+        "blame" => give(insight::blame(app, &*app.state()?)?),
         "example.open" => {
             let example = app.places.example.clone().ok_or_else(|| Refusal {
                 code: "missing".into(),
@@ -314,10 +398,17 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             app.cancel_job(take::<P>(params)?.job);
             give(Value::Null)
         }
-        _ => Err(Refusal {
-            code: "unknown_method".into(),
-            text: text!("There is no method “{}”.", "Es gibt keine Methode „{}“."; method),
-        }),
+        _ if crate::spectra_rpc::knows(method) => crate::spectra_rpc::handle(app, method, params),
+        _ if crate::ai::methods::knows(method) => crate::ai::methods::handle(app, method, params),
+        _ if method.starts_with("lookup.") => crate::lookup::handle(app, method, params),
+        _ => Err(unknown(method)),
+    }
+}
+
+pub(crate) fn unknown(method: &str) -> Refusal {
+    Refusal {
+        code: "unknown_method".into(),
+        text: text!("There is no method “{}”.", "Es gibt keine Methode „{}“."; method),
     }
 }
 

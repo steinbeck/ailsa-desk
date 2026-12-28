@@ -4,6 +4,7 @@ import { request } from "../../core/client";
 import { entityOf, peakOf, showPeak, useCrop } from "../../core/evidence";
 import { useProject } from "../../core/project";
 import { pick } from "../../core/selection";
+import { goTo } from "../../core/stage";
 import type { EngineRecord } from "../../generated/EngineRecord";
 import type { Report } from "../../generated/Report";
 import { type Key, ppm, said, tr, useT } from "../../i18n";
@@ -35,17 +36,7 @@ function useEngine(run: string | null): EngineRecord | null {
   return record;
 }
 
-export function Evidence({
-  shown,
-  report,
-  goTo,
-  close,
-}: {
-  shown: Shown;
-  report: Report;
-  goTo: (view: string) => void;
-  close: () => void;
-}) {
+export function Evidence({ shown, report, close }: { shown: Shown; report: Report; close: () => void }) {
   const t = useT();
   const engine = useEngine(report.searches.find(s => s.basis)?.id ?? null);
   return (
@@ -59,7 +50,7 @@ export function Evidence({
       <ul>
         {shown.refs.map(id => (
           <li key={id}>
-            <Card id={id} report={report} engine={engine} goTo={goTo} />
+            <Card id={id} report={report} engine={engine} />
           </li>
         ))}
       </ul>
@@ -67,17 +58,7 @@ export function Evidence({
   );
 }
 
-function Card({
-  id,
-  report,
-  engine,
-  goTo,
-}: {
-  id: string;
-  report: Report;
-  engine: EngineRecord | null;
-  goTo: (view: string) => void;
-}) {
+function Card({ id, report, engine }: { id: string; report: Report; engine: EngineRecord | null }) {
   const t = useT();
   const entities = useProject(s => s.entities);
   const entity = entities.get(id);

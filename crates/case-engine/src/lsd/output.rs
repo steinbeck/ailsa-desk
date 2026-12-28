@@ -16,10 +16,10 @@ pub struct Report {
     pub solutions: Option<u32>,
 }
 
-/// Errors by which LSD says that there is no solution, as observed with version 3.5.3: an atom needs more neighbours than
-/// it has room for (283), odd number of sp2 atoms (390), odd sum of valences (391), too few bonds to connect all atoms
+/// Errors by which LSD says that there is no solution, as observed with version 3.5.3: two correlations of the same atoms
+/// ask for different lengths (258), an atom needs more neighbours than it has room for (283), odd number of sp2 atoms (390), odd sum of valences (391), too few bonds to connect all atoms
 /// (392), a bond that closes a part of the molecule off (420).
-const CONTRADICTIONS: [u32; 5] = [283, 390, 391, 392, 420];
+const CONTRADICTIONS: [u32; 6] = [258, 283, 390, 391, 392, 420];
 
 /// Reads the messages on stdout and stderr.
 pub fn read_report(messages: &str) -> Report {
