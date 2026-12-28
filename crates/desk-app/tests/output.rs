@@ -7,7 +7,7 @@ use common::{keep, session};
 use desk_app::output::journal::Style;
 use desk_app::output::{Export, content, report, save};
 use desk_app::picture::PictureWish;
-use desk_core::model::SpectrumKind;
+use desk_core::model::{LinkKind, LinkStatus, SpectrumKind};
 
 #[test]
 fn the_solved_example_leaves_the_app() {
@@ -35,7 +35,16 @@ fn the_solved_example_leaves_the_app() {
     // The strong correlation over four bonds is held back, and the report says that the structure violates it.
     let far = report.correlations.iter().find(|c| c.snr.is_some_and(|n| (n - 269.0).abs() < 2.0)).unwrap();
     assert!(far.violated && far.bonds == Some(4), "{far:?}");
-    assert!((report.mass.unwrap().ppm.unwrap()).abs() < 5.0);
+    assert!(report.mass.as_ref().unwrap().ppm.unwrap().abs() < 5.0);
+
+    // The input of the engine leads back to the correlation, the bond and the atom each line was written for.
+    let record = desk_app::output::engine::record(&s.app, &run.id).unwrap();
+    assert_eq!(record.parts.iter().map(|p| p.solutions).sum::<u32>(), run.solutions);
+    let hmbc = |c: &&report::Correlation| c.kind == LinkKind::Hmbc && c.status == LinkStatus::Used && c.b.len() == 1;
+    let used = report.correlations.iter().find(hmbc).unwrap();
+    let written = |id: &desk_core::model::Id| record.parts[0].lines.iter().find(|l| l.about.as_ref() == Some(id));
+    assert!(written(&used.id).is_some() && written(&far.id).is_none());
+    assert!(written(&report.assumptions[0].id).unwrap().text.starts_with("BOND 1 "));
 
     for (style, name) in [(Style::Acs, "acs"), (Style::Rsc, "rsc"), (Style::Wiley, "wiley"), (Style::JNatProd, "jnp")] {
         for ending in ["txt", "html", "docx"] {

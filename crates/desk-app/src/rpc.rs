@@ -254,6 +254,13 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
             Ok(Reply::Data(head, bytes))
         }
         "report" => give(output::report::report(app)?.0),
+        "engine.record" => {
+            #[derive(Deserialize)]
+            struct P {
+                run: Id,
+            }
+            give(output::engine::record(app, &take::<P>(params)?.run)?)
+        }
         "journal_text" => {
             #[derive(Deserialize)]
             struct P {
