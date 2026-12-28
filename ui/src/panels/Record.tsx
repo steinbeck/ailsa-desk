@@ -1,5 +1,7 @@
-/** The common record of people and AI. */
-import { useEffect, useRef } from "react";
+/** The common record of people and AI: every step, and what was said in between. */
+import { Fragment, useEffect, useRef } from "react";
+import { SayLine } from "../ai/AiBar";
+import { useAi } from "../core/ai";
 import { request } from "../core/client";
 import { attempt } from "../core/notice";
 import { useProject } from "../core/project";
@@ -12,23 +14,36 @@ import { Icon } from "../parts/icons";
 export function RecordPanel() {
   const t = useT();
   const steps = useProject(s => s.steps);
+  const words = useAi(s => s.said);
   const end = useRef<HTMLLIElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: follow the newest step
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follow what is new
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
-  }, [steps.length]);
+  }, [steps.length, words.length]);
+  const shown = steps.slice(-300);
+  const first = shown[0]?.step ?? 0;
+  const between = (after: number) => words.filter(w => w.after === after || (after === first && w.after < first));
   return (
     <Section title={t("record.title")} grow={2}>
       {steps.length === 0 ? (
         <p className="empty soft">{t("record.none")}</p>
       ) : (
         <ol className="scroll record">
-          {steps.slice(-300).map(step => (
-            <StepRow key={step.step} step={step} />
+          {shown.map(step => (
+            <Fragment key={step.step}>
+              <StepRow step={step} />
+              {between(step.step).map(w => (
+                <li key={w.key} className="spoken" data-by={w.by}>
+                  {w.by === "user" ? <strong>{t("ai.you")}: </strong> : null}
+                  {w.text}
+                </li>
+              ))}
+            </Fragment>
           ))}
           <li ref={end} aria-hidden="true" />
         </ol>
       )}
+      <SayLine />
     </Section>
   );
 }

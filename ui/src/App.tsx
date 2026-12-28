@@ -1,4 +1,6 @@
 import { I18nProvider, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { GuideOrAi } from "./ai/AiBar";
+import { AiStartWindow } from "./ai/StartWindow";
 import { AboutWindow } from "./around/About";
 import { ActionSearch } from "./around/ActionSearch";
 import { DiagnosticsWindow } from "./around/Diagnostics";
@@ -7,6 +9,7 @@ import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
 import { act, keyHint } from "./core/actionList";
 import { onDrop, saveAs } from "./core/actions";
+import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
 import { useMenuAndKeys } from "./core/menu";
@@ -14,7 +17,7 @@ import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
-import { goTo, useStage, type View } from "./core/stage";
+import { goTo, openDialog, useStage, type View } from "./core/stage";
 import { shell } from "./core/transport";
 import { said, useLanguage, useT } from "./i18n";
 import { AtomsPanel } from "./panels/Atoms";
@@ -62,6 +65,7 @@ export function App() {
       <AboutWindow />
       <DiagnosticsWindow />
       <ConcludeWindow />
+      <AiStartWindow />
     </I18nProvider>
   );
 }
@@ -193,7 +197,8 @@ function TopBar() {
       >
         <Icon name="redo" />
       </Button>
-      <Guide goTo={goTo} />
+      <GuideOrAi guide={<Guide goTo={goTo} />} />
+      <AiButton />
       <SaveState />
       <span className="bar-end">
         <SideButton side="left" />
@@ -208,6 +213,19 @@ function TopBar() {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Offers a run while none is going on. */
+function AiButton() {
+  const t = useT();
+  const run = useRun();
+  const ready = useProject(s => s.entities.size > 0);
+  if (!ready || (run && isLive(run))) return null;
+  return (
+    <Button look="quiet" small hint={t("ai.open")} onPress={() => openDialog("ai")}>
+      {t("ai.short")}
+    </Button>
   );
 }
 
