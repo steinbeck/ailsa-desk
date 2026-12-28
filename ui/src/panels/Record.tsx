@@ -1,0 +1,68 @@
+/** The common record of people and AI. */
+import { useEffect, useRef } from "react";
+import { request } from "../core/client";
+import { attempt } from "../core/notice";
+import { useProject } from "../core/project";
+import { hover, pickMany } from "../core/selection";
+import type { Step } from "../generated/Step";
+import { said, useT } from "../i18n";
+import { Button, Section } from "../parts";
+
+export function RecordPanel() {
+  const t = useT();
+  const steps = useProject(s => s.steps);
+  const end = useRef<HTMLLIElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follow the newest step
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [steps.length]);
+  return (
+    <Section title={t("record.title")} grow={2}>
+      {steps.length === 0 ? (
+        <p className="empty soft">{t("record.none")}</p>
+      ) : (
+        <ol className="scroll record">
+          {steps.slice(-300).map(step => (
+            <StepRow key={step.step} step={step} />
+          ))}
+          <li ref={end} aria-hidden="true" />
+        </ol>
+      )}
+    </Section>
+  );
+}
+
+function StepRow({ step }: { step: Step }) {
+  const t = useT();
+  const undone = useProject(s =>
+    s.steps.some(x => (x.kind.kind === "undo" || x.kind.kind === "withdraw") && x.kind.of === step.step),
+  );
+  const who = step.actor.who === "human" ? null : step.actor.who === "ai" ? "AI" : "";
+  return (
+    <li className="step" data-who={step.actor.who} data-undone={undone || undefined}>
+      <button
+        type="button"
+        className="step-main"
+        onClick={() => pickMany(step.about)}
+        onPointerEnter={() => hover(step.about[0] ?? null)}
+        onPointerLeave={() => hover(null)}
+      >
+        {who ? <span className="step-who">{who}</span> : null}
+        <span>{said(step.text)}</span>
+        {step.why ? <span className="step-why soft">{step.why}</span> : null}
+      </button>
+      {step.kind.kind === "do" && !undone && step.actor.who !== "app" ? (
+        <Button
+          look="quiet"
+          small
+          className="step-back"
+          aria-label={t("record.withdraw")}
+          hint={t("record.withdraw")}
+          onPress={() => void attempt(request("withdraw", { step: step.step }))}
+        >
+          ↶
+        </Button>
+      ) : null}
+    </li>
+  );
+}

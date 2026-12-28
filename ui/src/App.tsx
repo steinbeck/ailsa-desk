@@ -1,0 +1,132 @@
+import { useEffect, useState } from "react";
+import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { request } from "./core/client";
+import { attempt, dismiss, useNotice } from "./core/notice";
+import { useProject } from "./core/project";
+import { pickNothing } from "./core/selection";
+import { shell } from "./core/transport";
+import { said, useLanguage, useT } from "./i18n";
+import { AtomsPanel } from "./panels/Atoms";
+import { RecordPanel } from "./panels/Record";
+import { RemainsPanel } from "./panels/Remains";
+import { Start } from "./panels/Start";
+import { Button } from "./parts";
+import { LinksTable } from "./stage/LinksTable";
+
+const undo = () => void attempt(request("undo"));
+const redo = () => void attempt(request("redo"));
+
+function useMenu(): void {
+  const { undo: canUndo, redo: canRedo, status } = useProject();
+  const language = useLanguage(s => s.language);
+  useEffect(() => {
+    shell.setMenu({
+      undo: canUndo ? said(canUndo) : null,
+      redo: canRedo ? said(canRedo) : null,
+      project: status === "open",
+      language,
+    });
+  }, [canUndo, canRedo, status, language]);
+}
+
+shell.onMenu(action => {
+  if (action === "undo") undo();
+  if (action === "redo") redo();
+});
+
+export function App() {
+  const t = useT();
+  const status = useProject(s => s.status);
+  useMenu();
+  if (status === "connecting") return <div className="frame" aria-busy="true" />;
+  if (status === "lost") {
+    return (
+      <main className="start">
+        <h1>{t("lost.title")}</h1>
+        <p>{t("lost.text")}</p>
+      </main>
+    );
+  }
+  return status === "none" ? <Start /> : <Workplace />;
+}
+
+function Workplace() {
+  const t = useT();
+  const [view, setView] = useState("links");
+  const damage = useProject(s => s.damage);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
+    <div
+      className="frame"
+      onKeyDown={e => {
+        if (e.key === "Escape") pickNothing();
+      }}
+    >
+      <TopBar />
+      <aside className="side">
+        <AtomsPanel />
+      </aside>
+      <main className="stage">
+        <Tabs className="views" selectedKey={view} onSelectionChange={key => setView(String(key))}>
+          <TabList aria-label={t("stage.views")} className="view-list">
+            <Tab id="spectra">{t("stage.spectra")}</Tab>
+            <Tab id="links">{t("stage.links")}</Tab>
+            <Tab id="compare">{t("stage.compare")}</Tab>
+            <Tab id="report">{t("stage.report")}</Tab>
+          </TabList>
+          <TabPanel id="links" className="view">
+            <LinksTable />
+          </TabPanel>
+        </Tabs>
+      </main>
+      <aside className="side">
+        <RemainsPanel />
+        <RecordPanel />
+      </aside>
+      {damage ? (
+        <p className="notice alarm" role="alert">
+          {t("damaged.text")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function TopBar() {
+  const t = useT();
+  const notice = useNotice(s => s.text);
+  const canUndo = useProject(s => s.undo);
+  const canRedo = useProject(s => s.redo);
+  return (
+    <div className="bar">
+      <Button
+        look="quiet"
+        small
+        aria-label={t("undo")}
+        isDisabled={!canUndo}
+        hint={canUndo ? t("undoWhat", { what: said(canUndo) }) : undefined}
+        onPress={undo}
+      >
+        ↶
+      </Button>
+      <Button
+        look="quiet"
+        small
+        aria-label={t("redo")}
+        isDisabled={!canRedo}
+        hint={canRedo ? t("redoWhat", { what: said(canRedo) }) : undefined}
+        onPress={redo}
+      >
+        ↷
+      </Button>
+      {notice ? (
+        <p className="notice-line" role="alert">
+          {notice}
+          <Button look="quiet" small aria-label={t("close")} onPress={dismiss}>
+            ✕
+          </Button>
+        </p>
+      ) : null}
+    </div>
+  );
+}

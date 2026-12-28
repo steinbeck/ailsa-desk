@@ -1,0 +1,59 @@
+/** Counting, as chemists do in their heads. The core checks everything again. */
+import type { Atom } from "../generated/Atom";
+
+export type Counts = Map<string, number>;
+
+export function parseFormula(text: string): Counts | null {
+  const counts: Counts = new Map();
+  const clean = text.replace(/\s+/g, "");
+  if (!/^([A-Z][a-z]?\d*)+$/.test(clean)) return null;
+  for (const [, element, number] of clean.matchAll(/([A-Z][a-z]?)(\d*)/g)) {
+    if (element) counts.set(element, (counts.get(element) ?? 0) + (number ? Number(number) : 1));
+  }
+  return counts;
+}
+
+const VALENCE: Record<string, number> = { H: 1, B: 3, C: 4, N: 3, O: 2, F: 1, Si: 4, P: 3, S: 2, Cl: 1, Br: 1, I: 1 };
+
+export function doubleBondEquivalents(counts: Counts, charge = 0): number {
+  let sum = 2 + charge;
+  for (const [element, n] of counts) sum += ((VALENCE[element] ?? 2) - 2) * n;
+  return sum / 2;
+}
+
+export interface Balance {
+  /** Positive: missing in the atom list; negative: too many. Hydrogens as a range if questions are open. */
+  elements: [string, number][];
+  hydrogens: [number, number];
+}
+
+export function balance(counts: Counts, atoms: readonly Atom[]): Balance {
+  const have: Counts = new Map();
+  let least = 0;
+  let most = 0;
+  for (const atom of atoms) {
+    have.set(atom.element, (have.get(atom.element) ?? 0) + 1);
+    least += Math.min(...atom.hydrogens.allowed);
+    most += Math.max(...atom.hydrogens.allowed);
+  }
+  const elements: [string, number][] = [];
+  for (const element of new Set([...counts.keys(), ...have.keys()])) {
+    if (element === "H") continue;
+    const difference = (counts.get(element) ?? 0) - (have.get(element) ?? 0);
+    if (difference !== 0) elements.push([element, difference]);
+  }
+  const wanted = counts.get("H") ?? 0;
+  return { elements, hydrogens: [wanted - most, wanted - least] };
+}
+
+export function hydrogensName(element: string, hydrogens: readonly number[]): string {
+  return hydrogens.map(h => (h === 0 ? element : h === 1 ? `${element}H` : `${element}H${subscript(h)}`)).join(" / ");
+}
+
+export function subscript(n: number): string {
+  return String(n).replace(/\d/g, d => "₀₁₂₃₄₅₆₇₈₉"[Number(d)] ?? d);
+}
+
+export function prettyFormula(text: string): string {
+  return text.replace(/\d+/g, d => subscript(Number(d)));
+}

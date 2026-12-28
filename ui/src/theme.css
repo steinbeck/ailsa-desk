@@ -1,0 +1,290 @@
+/*
+ * The look of a nautical chart. A 2D spectrum is a map of contour lines; what people or the AI enter lies on top of it in
+ * the magenta that charts use for everything added by hand. The kind of line tells how certain something is: solid = used,
+ * dashed = held back, dotted = may reach further, struck through = rejected, hollow = open.
+ */
+:root {
+  color-scheme: light dark;
+
+  --chart: light-dark(#fdfefd, #0d1a21);
+  --panel: light-dark(#eef3f4, #13232b);
+  --panel-raised: light-dark(#ffffff, #1a2d36);
+  --rule: light-dark(#cbd7db, #2b414c);
+  --rule-strong: light-dark(#7d9099, #6b8593);
+
+  --ink: light-dark(#14242c, #dbe6ea);
+  --ink-soft: light-dark(#47606c, #a3b8c1);
+
+  /* Water: measured data, positive contours, ordinary controls. */
+  --sea: light-dark(#0d5876, #6fb9d8);
+  --shallow: light-dark(#d3e8ef, #1f4352);
+  /* Land: negative contours, things that need attention. */
+  --sand: light-dark(#85560a, #dcb560);
+  --beach: light-dark(#f6e8c4, #43371c);
+  /* Overprint: selection and everything entered. */
+  --mark: light-dark(#9c1f68, #ee8cc4);
+  --mark-soft: light-dark(#f5dcea, #4a2239);
+  --alarm: light-dark(#a3271c, #f1958a);
+
+  --on-sea: light-dark(#ffffff, #0d1a21);
+  --focus: light-dark(#9c1f68, #ee8cc4);
+
+  --text: 13px;
+  --small: 12px;
+  --figure: 15px;
+  --line: 1.4;
+  --row: 26px;
+  --gap: 8px;
+  --radius: 4px;
+
+  font:
+    var(--text) / var(--line) system-ui,
+    "Segoe UI",
+    Cantarell,
+    "Noto Sans",
+    sans-serif;
+  color: var(--ink);
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+:root[data-appearance="light"] {
+  color-scheme: light;
+}
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+:focus-visible,
+[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.selectable {
+  user-select: text;
+  cursor: text;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Controls */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+}
+.button[data-hovered] {
+  background: var(--shallow);
+}
+.button[data-pressed] {
+  border-color: var(--sea);
+  background: var(--shallow);
+}
+.button[data-disabled] {
+  color: var(--ink-soft);
+  border-color: var(--rule);
+  background: transparent;
+}
+.button.primary {
+  border-color: var(--sea);
+  background: var(--sea);
+  color: var(--on-sea);
+}
+.button.primary[data-hovered] {
+  background: color-mix(in oklab, var(--sea) 88%, var(--ink));
+}
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+}
+.button.quiet[data-hovered] {
+  background: var(--shallow);
+}
+.button.small {
+  min-height: 24px;
+  padding: 1px 8px;
+}
+
+.field {
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  color: var(--ink);
+  font: inherit;
+  user-select: text;
+}
+
+.popover {
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--panel-raised);
+  box-shadow: 0 6px 24px rgb(5 20 28 / 0.22);
+  outline: none;
+}
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  outline: none;
+}
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  outline: none;
+}
+.menu-item[data-focused] {
+  background: var(--shallow);
+}
+.menu-item[data-selected]::after {
+  content: "✓";
+}
+
+/* Frame */
+.frame {
+  display: grid;
+  grid-template-columns: minmax(236px, 17.5%) minmax(360px, 1fr) minmax(268px, 21%);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+.frame[data-left="closed"] {
+  grid-template-columns: 0 minmax(360px, 1fr) minmax(268px, 21%);
+}
+.frame[data-right="closed"] {
+  grid-template-columns: minmax(236px, 17.5%) minmax(360px, 1fr) 0;
+}
+.frame[data-left="closed"][data-right="closed"] {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+.bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline: 1px solid var(--rule);
+  background: var(--chart);
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.section + .section {
+  border-top: 1px solid var(--rule);
+}
+.section > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px 4px 12px;
+}
+.section > header h2 {
+  font-weight: 600;
+}
+.section > header .end {
+  margin-inline-start: auto;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.soft {
+  color: var(--ink-soft);
+}
+.small {
+  font-size: var(--small);
+}
+.attention {
+  color: var(--sand);
+}
+.alarm {
+  color: var(--alarm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .atom-row {
+    transition: background-color 90ms linear;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --rule: var(--rule-strong);
+    --ink-soft: var(--ink);
+  }
+}
