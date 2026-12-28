@@ -1,0 +1,20 @@
+# Local working notes, never published
+/SPECS.md
+/STAND.md
+/BRIEFING.md
+/CLAUDE.local.md
+/notes/
+/.claude/
+/.cargo/config.toml
+
+# Build output (kept outside the checkout by the maintainers, ignored in case it is not)
+target/
+node_modules
+dist/
+dist-*/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+/testdata/cache/
