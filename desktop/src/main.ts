@@ -21,7 +21,7 @@ import { Core } from "./core.ts";
 import { type Kept, placeOn, readKept, SMALLEST } from "./keepWindow.ts";
 import { HOME, isPage, mayOpen } from "./links.ts";
 import { firstMenu, template } from "./menu.ts";
-import { announcePage, confine, servePage } from "./page.ts";
+import { announcePage, confine, keepQuiet, servePage } from "./page.ts";
 import { pdfOf, writeWhole } from "./pdf.ts";
 import { coreEnvironment, places, referenceFolder } from "./places.ts";
 import { afterStart, atStart, wayFor } from "./update/install.ts";
@@ -328,6 +328,8 @@ app.on("before-quit", event => {
     app.quit();
   });
 });
+
+app.on("session-created", keepQuiet);
 
 void app.whenReady().then(async () => {
   openLog();
