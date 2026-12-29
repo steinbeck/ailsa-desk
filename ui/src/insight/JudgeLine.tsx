@@ -1,9 +1,9 @@
 /** Favouring or rejecting a candidate, with the reason that will stand in the report. */
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Verdict } from "../generated/Verdict";
 import { useT } from "../i18n";
 import { Button } from "../parts";
-import { judge, useJudgement } from "./compare";
+import { judge, useAsking, useJudgement } from "./compare";
 import "./insight.css";
 
 export function JudgeLine({ candidate }: { candidate: string }) {
@@ -13,6 +13,12 @@ export function JudgeLine({ candidate }: { candidate: string }) {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const asking = useAsking();
+  useEffect(() => {
+    if (asking.candidate !== candidate) return;
+    setVerdict(asking.verdict);
+    useAsking.setState({ candidate: null });
+  }, [asking, candidate]);
   const close = () => {
     setVerdict(null);
     setReason("");

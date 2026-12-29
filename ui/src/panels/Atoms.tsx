@@ -254,7 +254,7 @@ function AddAtom() {
     <Disclose
       label={t("atoms.add")}
       button={
-        <Button look="quiet" small aria-label={t("atoms.add")} hint={t("atoms.add")}>
+        <Button look="quiet" small className="atom-add" aria-label={t("atoms.add")} hint={t("atoms.add")}>
           <Icon name="add" />
         </Button>
       }

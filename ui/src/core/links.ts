@@ -28,6 +28,20 @@ export async function judge(links: readonly Link[], status: LinkStatus | null, w
   return done !== null;
 }
 
+export function usualReach(link: Link): boolean {
+  return link.reach === null || link.reach[1] <= 3;
+}
+
+/**
+ * The reach a press on the button gives: one bond more than usual, or back to the usual one. HMBC spans two or three bonds,
+ * COSY three. Null where there is no such choice: nothing chosen, several kinds, or a direct bond.
+ */
+export function allowReach(links: readonly Link[]): [number, number] | null {
+  const [first] = links;
+  if (!first || first.kind === "one_bond" || links.some(l => l.kind !== first.kind)) return null;
+  return [first.kind === "cosy" ? 3 : 2, links.every(usualReach) ? 4 : 3];
+}
+
 /** What somebody gave as a reason, and what was measured. A reason is the same in both languages, sentences of the app are not. */
 export function grounds({ basis, measured }: Link): { reason: string; measured: string } {
   const written = basis.en !== "" && basis.en === basis.de;

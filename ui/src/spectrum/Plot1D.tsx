@@ -28,7 +28,6 @@ import {
   moveSignal,
   openMenu,
   pickSignals,
-  removeChosen,
   stayWhereItWas,
   USUAL_THRESHOLD,
   useMarking,
@@ -277,8 +276,6 @@ export function Plot1D({
       "+": () => setLevel(id, gain * 1.25),
       "=": () => setLevel(id, gain * 1.25),
       "-": () => setLevel(id, gain / 1.25),
-      Delete: () => void removeChosen(id),
-      Backspace: () => void removeChosen(id),
       Enter: () => {
         if (tool === "peak")
           void pickSignals(id, useMarking.getState().threshold[id] ?? usualThreshold(data, USUAL_THRESHOLD));
