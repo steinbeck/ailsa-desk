@@ -8,7 +8,7 @@ readable.
 
 ### Changed
 
-- After a failed search for a new version the app tries again within the hour instead of the next day. Whoever has just agreed to the
+- After a failed search for a new version the app tries again after an hour instead of the next day. Whoever has just agreed to the
   search is told that it failed. The reason stands in `desktop.log`.
 
 ### Fixed

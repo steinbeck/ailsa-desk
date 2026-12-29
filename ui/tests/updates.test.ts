@@ -42,7 +42,7 @@ beforeEach(() => {
   looked = 0;
 });
 
-test("after a failure it looks again within the hour, otherwise once a day", async () => {
+test("after a failure it looks again after an hour, otherwise once a day", async () => {
   await started(true);
   expect(looked).toBe(1);
   tell(failed);
