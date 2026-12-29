@@ -97,8 +97,14 @@ commands! {
     /// Picks peaks above a multiple of the noise, in the whole spectrum or a region. Peaks set or judged by a person
     /// or an AI stay. The threshold is relative to the noise, not to the strongest peak.
     "peaks.pick" PeaksPick { spectrum: Id, min_snr: f64, region: Option<Region> } [decision],
-    /// Adds a peak. With `snap` it moves to the nearest maximum.
-    "peaks.add" PeaksAdd { spectrum: Id, at: Vec<f64>, snap: bool } [decision],
+    /// Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: a distance for each dimension,
+    /// slowest first, in the unit of its axis; left out, some points of the spectrum. Where nothing stands out from the noise
+    /// this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.
+    "peaks.add" PeaksAdd {
+        spectrum: Id, at: Vec<f64>, snap: bool,
+        #[serde(default)]
+        reach: Option<Vec<f64>>
+    } [decision],
     /// Moves a peak to another position, in the unit of its axis: ppm, outside NMR cm⁻¹, nm or m/z.
     "peaks.move" PeaksMove { peak: Id, at: Vec<f64> } [decision],
     /// Says what peaks are taken for: signal, solvent, impurity, artefact, unsure.
@@ -106,16 +112,19 @@ commands! {
     /// Removes peaks and the links taken from them.
     "peaks.remove" PeaksRemove { peaks: Vec<Id> } [decision],
 
-    /// Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for.
+    /// Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for. A signal is integrated once: a
+    /// stretch that is covered already is refused, one that overlaps a little ends where the other one begins.
     "ranges.add" RangesAdd { spectrum: Id, from: f64, to: f64, protons: Option<f64> } [decision],
     /// Finds stretches with signals in a 1H spectrum and integrates them.
     "ranges.detect" RangesDetect { spectrum: Id, min_snr: f64 } [step],
-    /// Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are.
+    /// Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are; with new limits the number
+    /// of protons follows the area.
     "ranges.set" RangesSet {
         range: Id, from: Option<f64>, to: Option<f64>, protons: Option<f64>, multiplet: Option<Multiplet>,
         atoms: Option<Vec<Id>>
     } [decision],
-    /// Determines pattern and coupling constants of a stretch from its peaks.
+    /// Determines pattern and coupling constants of a stretch. A pattern that is not certain is called `m`, with the reason and, if
+    /// the lines are evenly spaced, their distance.
     "ranges.analyse" RangesAnalyse { range: Id } [step],
     /// Sets the scale of the integrals of a spectrum: `range` stands for so many protons, all others follow by their area.
     "ranges.calibrate" RangesCalibrate { range: Id, protons: f64 } [decision],

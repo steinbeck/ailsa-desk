@@ -12,6 +12,11 @@ export type Range = { id: Id, spectrum: Id, from: number, to: number,
  */
 area: number, 
 /**
+ * Heights at `from` and `to` of a straight line that was taken off below the signal, because the spectrum is not at zero
+ * there: the foot of the solvent, a rolling baseline. The number of protons is then less certain.
+ */
+line: [number, number] | null, 
+/**
  * Number of protons this stands for, as decided.
  */
 protons: number | null, multiplet: Multiplet | null, 

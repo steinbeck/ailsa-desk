@@ -22,11 +22,17 @@ A triangle at a name means that the spectrum is not what it looks like: the file
 
 ## Signals
 
-With the tool **Peaks** (`K`) a click sets the nearest maximum, with Shift exactly where you click; dragging picks everything in the box. Lines of the solvent are recognised and struck through. They stay visible and do not count.
+With the tool **Peaks** (`K`) a click finds the top of the nearest signal, with Shift the signal is set exactly where you click; dragging picks everything in the box. Where nothing stands out from the noise the app says so and sets nothing. Lines of the solvent are recognised and struck through. They stay visible and do not count.
 
 The number beside a peak says how many times the noise it is high. Below about 10 it deserves distrust, but a high number does not make a correlation right either.
 
 In 2D spectra solid circles are used correlations, dashed ones are held back, dotted ones may reach further. See [Correlations](correlations.md).
+
+## Integrals and multiplets
+
+With **Integral** (`I`) you drag over a signal, with **Multiplet** (`J`) the app also reads pattern and coupling constants. It names a pattern only if it is sure. Otherwise it writes `m`, says why, and gives the distance of the lines if it is the same everywhere. If the limits cut a line in two, move them.
+
+`≈` before a number of protons means: the signal stands on a sloping baseline, often the foot of the solvent. The app took off the broken line drawn below it, so the number is less certain.
 
 ## Processing
 

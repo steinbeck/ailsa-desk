@@ -1,39 +1,16 @@
 //! Comparison with the spectra the spectrometer software left beside the raw data, and with an evaluation by hand.
 //!
-//! Needs the test data (see `testdata/README.md`) below `$AILSA_DESK_TESTDATA`; what is missing is skipped with a note. The
-//! limits are those of `docs/dev/tolerances.md`.
+//! Needs the test data, see `tests/real/mod.rs`. The limits are those of `docs/dev/tolerances.md`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod real;
+
+use real::{both as load, read, usual};
 use serde::Deserialize;
 use spectro_dsp::cross_peaks::{CrossHint, CrossOptions, Guide, Known, Side, guided, guided_pairs};
 use spectro_dsp::peaks::{Hint, PeakOptions, pick};
 use spectro_dsp::{Baseline, DimRecipe, Recipe, Unphased, Window, autophase, process, resolution};
 use spectro_io::{Dataset, Domain};
-use std::path::PathBuf;
-
-fn folder(id: &str) -> Option<PathBuf> {
-    let root = PathBuf::from(std::env::var_os("AILSA_DESK_TESTDATA")?);
-    [root.join(id), root.join("full").join(id)].into_iter().find(|p| p.is_dir())
-}
-
-/// Raw data and the vendor's spectrum of one experiment.
-fn load(id: &str, experiment: &str) -> Option<(Dataset, Dataset)> {
-    let Some(folder) = folder(id) else {
-        eprintln!("skipped: no test data {id}");
-        return None;
-    };
-    let source = spectro_io::source::open(&folder.join(experiment)).unwrap();
-    let scan = spectro_io::scan(source.as_ref());
-    let read = |domain: Domain| {
-        let find = scan.finds.iter().find(|f| f.domain == domain)?;
-        Some(spectro_io::read(source.as_ref(), find).unwrap_or_else(|e| panic!("{id}/{experiment}: {e}")))
-    };
-    let both = read(Domain::Time).zip(read(Domain::Frequency));
-    if both.is_none() {
-        eprintln!("skipped: {id}/{experiment} is not complete, or there is no reader yet");
-    }
-    both
-}
 
 fn em(hz: f64, size: usize) -> DimRecipe {
     DimRecipe { window: Window::Exponential { hz }, size, ..DimRecipe::default() }
@@ -216,7 +193,8 @@ fn by_hand() -> ByHand {
 
 #[test]
 fn an_hmbc_evaluated_by_hand() {
-    let Some((raw, vendor)) = load("porella-07", "6") else { return };
+    let raw = read("porella-07", "6", Domain::Time).unwrap();
+    let vendor = read("porella-07", "6", Domain::Frequency);
     let reference = by_hand();
     let plain = [bell(false, 0.0, 1024, true), bell(false, 0.0, 2048, true)];
     let continued = [predicted(256, plain[0].clone()), plain[1].clone()];
@@ -229,7 +207,8 @@ fn an_hmbc_evaluated_by_hand() {
     };
     let resolution = Some([measured[0].ppm.unwrap(), measured[1].ppm.unwrap()]);
     let options = CrossOptions { resolution, ..CrossOptions::default() };
-    for (name, matrix) in [("plain", &own(&plain)), ("predicted", &own(&continued)), ("vendor", &vendor)] {
+    let matrices = [("plain", Some(own(&plain))), ("predicted", Some(own(&continued))), ("vendor", vendor)];
+    for (name, matrix) in matrices.iter().filter_map(|(name, m)| Some((name, m.as_ref()?))) {
         let found = guided(matrix, &guide, &options).unwrap();
         let crossing = |f1: usize, f2: usize| (guide.f1[f1].ppm, guide.f2[f2].ppm);
         let mut unused = found.proposals.len();
@@ -271,7 +250,7 @@ fn an_hmbc_evaluated_by_hand() {
 
 #[test]
 fn carbon_lines_counted_by_hand() {
-    let Some((_, vendor)) = load("porella-07", "2") else { return };
+    let vendor = read("porella-07", "2", Domain::Frequency).unwrap();
     let found = pick(&vendor, &PeakOptions::default()).unwrap();
     for wanted in by_hand().peaks_13c {
         let near = found.iter().find(|p| (p.position - wanted).abs() < 0.02);
@@ -285,7 +264,8 @@ fn carbon_lines_counted_by_hand() {
 
 #[test]
 fn a_cosy_evaluated_by_hand() {
-    let Some((raw, vendor)) = load("porella-07", "4") else { return };
+    let raw = read("porella-07", "4", Domain::Time).unwrap();
+    let vendor = read("porella-07", "4", Domain::Frequency);
     let reference = by_hand();
     let bells = [predicted(256, bell(false, 0.0, 1024, true)), bell(false, 0.0, 1024, true)];
     let own = process(&raw, &Recipe { dims: bells.to_vec(), ..Recipe::default() }).unwrap();
@@ -294,7 +274,8 @@ fn a_cosy_evaluated_by_hand() {
     let resolution = Some([measured[0].ppm.unwrap(), measured[1].ppm.unwrap()]);
     let options = CrossOptions { resolution, ..CrossOptions::default() };
     // the vendor's matrix was symmetrised, where the presence of both sides means nothing
-    for (name, matrix, symmetrised) in [("own", &own, false), ("vendor", &vendor, true)] {
+    let matrices = [("own", Some(own), false), ("vendor", vendor, true)];
+    for (name, matrix, symmetrised) in matrices.iter().filter_map(|(name, m, s)| Some((name, m.as_ref()?, *s))) {
         let found = guided_pairs(matrix, &protons, &options).unwrap();
         assert_eq!(found.symmetrised, symmetrised, "{name}");
         let is = |p: (usize, usize), (a, b): (f64, f64)| {
@@ -325,27 +306,6 @@ fn a_cosy_evaluated_by_hand() {
     }
 }
 
-/// First raw or processed data set in a file or folder of the test data.
-fn read(id: &str, path: &str, domain: Domain) -> Option<Dataset> {
-    let Some(folder) = folder(id) else {
-        eprintln!("skipped: no test data {id}");
-        return None;
-    };
-    let source = spectro_io::source::open(&folder.join(path)).unwrap();
-    let scan = spectro_io::scan(source.as_ref());
-    let find = scan.finds.iter().find(|f| f.domain == domain).unwrap_or_else(|| panic!("{id}/{path}: nothing found"));
-    Some(spectro_io::read(source.as_ref(), find).unwrap())
-}
-
-/// Own spectrum with the usual settings and automatic phases.
-fn usual(raw: &Dataset) -> (Dataset, autophase::AutoPhase) {
-    let mut recipe = Recipe::suggest(raw).unwrap();
-    let spectrum = Unphased::new(raw, &recipe).unwrap();
-    let phases = autophase::find(&spectrum, &recipe).unwrap();
-    phases.apply(&mut recipe);
-    (spectrum.phased(&recipe).unwrap(), phases)
-}
-
 #[test]
 fn spectra_of_varian_and_jeol_against_other_programs() {
     let limonene = "Limonene_7020ug200uL_CDCl3";
@@ -356,7 +316,7 @@ fn spectra_of_varian_and_jeol_against_other_programs() {
             "varian-ubiquitin-hsqc",
             "hn_Nhsqc.fid".to_owned(),
             "nmrpipe-ubiquitin-hsqc",
-            String::new(),
+            "hsqc.dat".to_owned(),
             vec![-0.014, 0.033],
         ),
         (
@@ -371,7 +331,7 @@ fn spectra_of_varian_and_jeol_against_other_programs() {
     for (id, path, other_id, other_path, carriers) in cases {
         let Some(raw) = read(id, &path, Domain::Time) else { continue };
         let Some(other) = read(other_id, &other_path, Domain::Frequency) else { continue };
-        let (mut own, phases) = usual(&raw);
+        let (mut own, phases) = usual(&raw).unwrap();
         for (axis, ppm) in carriers.iter().enumerate() {
             spectro_dsp::reference::shift(&mut own, axis, *ppm).unwrap();
         }
@@ -392,7 +352,7 @@ fn spectra_of_varian_and_jeol_against_other_programs() {
 fn states_put_the_diagonal_on_the_diagonal() {
     for (id, path) in [("varian-coprisamide-2d", "NOESY_01.fid"), ("jeol-synthesis-soongsil", "NOESY.jdf")] {
         let Some(raw) = read(id, path, Domain::Time) else { continue };
-        let (own, phases) = usual(&raw);
+        let (own, phases) = usual(&raw).unwrap();
         let measured: Vec<f64> = resolution::measured(&raw).unwrap().iter().map(|r| r.ppm.unwrap()).collect();
         let lines = strongest(&own, 20.0, 15);
         let centre = own.axes[0].centre_ppm.unwrap();
@@ -413,11 +373,7 @@ fn states_put_the_diagonal_on_the_diagonal() {
 
 #[test]
 fn data_with_gaps_are_refused() {
-    let Some(folder) = folder("bruker-nus-citronellol-raw") else { return };
-    let source = spectro_io::source::open(&folder.join("21")).unwrap();
-    let scan = spectro_io::scan(source.as_ref());
-    let find = scan.finds.iter().find(|f| f.domain == Domain::Time).unwrap();
-    let raw = spectro_io::read(source.as_ref(), find).unwrap();
+    let Some(raw) = read("bruker-nus-citronellol-raw", "21", Domain::Time) else { return };
     let recipe = Recipe::suggest(&raw).unwrap();
     assert_eq!(process(&raw, &recipe), Err(spectro_dsp::Error::NonUniform));
     assert!(spectro_dsp::Error::NonUniform.to_string().contains("gaps"));

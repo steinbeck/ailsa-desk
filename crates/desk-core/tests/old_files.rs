@@ -153,13 +153,15 @@ fn fill(desk: &mut Desk) {
             });
         }
         let id = tx.new_id(Kind::Range);
-        let multiplet = Some(Multiplet { shift: 2.85, pattern: "sept".into(), couplings: vec![6.9] });
+        let multiplet =
+            Some(Multiplet { shift: 2.85, pattern: "sept".into(), couplings: vec![6.9], spacing: None, note: None });
         tx.put(Range {
             id,
             spectrum: carbon,
             from: 3.0,
             to: 2.7,
             area: 1.02,
+            line: None,
             protons: Some(1.0),
             multiplet,
             atoms: Vec::new(),

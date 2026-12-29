@@ -130,5 +130,8 @@ export function drawPoints(
   context.stroke();
 }
 
+/** How far from a signal a click still means it, in pixels. */
+export const AIM = 12;
+
 export const reachOf = (span: Span, width: number, pixels: number): number =>
   Math.abs(fromPixel(span, width, pixels) - span[0]);

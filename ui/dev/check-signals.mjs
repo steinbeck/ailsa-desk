@@ -12,6 +12,20 @@ const ranges = async () => (await project(page, "range")).list;
 const plot = page.locator(".plot-area");
 const rest = () => page.waitForTimeout(350);
 
+const notice = async () =>
+  (await page.locator(".notice-line").count()) && (await page.locator(".notice-line").first().innerText());
+const clear = async (kind, command, name) => {
+  await page.evaluate(
+    async ({ kind, command, name }) => {
+      const { run } = await import("/src/core/client.ts");
+      const { useProject, allOf } = await import("/src/core/project.ts");
+      await run(command, { [name]: allOf(useProject.getState().entities, kind).map(e => e.id) });
+    },
+    { kind, command, name },
+  );
+  await rest();
+};
+
 // Threshold in the 13C spectrum
 const carbon = spectra["13C"].id;
 await choose(page, "13C");
@@ -19,6 +33,61 @@ await page.getByRole("button", { name: "Details" }).click();
 await plot.focus();
 await page.keyboard.press("k");
 await page.waitForSelector(".threshold circle", { state: "attached" });
+
+// A click on the pixel a line is drawn on, in the whole spectrum: sixty points lie under it
+const wanted = [199.95, 163.11, 142.8, 117.32, 107.2, 57.93, 47.54, 38.13, 30.73, 29.43, 28.54, 19.7, 17.83, 14.57];
+const missed = [];
+for (const at of wanted) {
+  const known = (await peaks()).length;
+  const [x, y] = await pixelOf(page, carbon, at);
+  await page.mouse.click(Math.round(x), Math.round(y));
+  await rest();
+  const all = await peaks();
+  if (all.length !== known + 1 || !near(all.at(-1).at[0], at, 0.06)) missed.push(`${at} → ${all.at(-1)?.at[0]}`);
+}
+check("a click on each of the 14 lines finds its top", missed.length === 0, missed.join());
+await clear("peak", "peaks.remove", "peaks");
+await page.mouse.click(...(await pixelOf(page, carbon, 185)));
+await rest();
+check("a click into the noise sets nothing and says so", (await peaks()).length === 0 && /noise/.test(await notice()));
+await page.screenshot({ path: `${out}/click-noise.png` });
+await page.keyboard.down("Shift");
+await page.mouse.click(...(await pixelOf(page, carbon, 185)));
+await page.keyboard.up("Shift");
+await rest();
+const quiet = await peaks();
+check("with Shift it is set, with a note", quiet.length === 1 && /noise/.test(quiet[0].hint?.en), quiet[0]?.hint?.en);
+await page.screenshot({ path: `${out}/click-shift.png` });
+await clear("peak", "peaks.remove", "peaks");
+
+// Double-click: one zoom step back in every tool, and no signal
+const visible = () =>
+  page.evaluate(async id => (await import("/src/spectrum/views.ts")).useViews.getState().seen[id]?.x ?? null, carbon);
+await lookAt(page, carbon, [120, 100]);
+await rest();
+for (const [key, tool] of [
+  ["k", "Peaks"],
+  ["r", "Reference"],
+  ["Escape", "Zoom"],
+]) {
+  await lookAt(page, carbon, [110, 105]);
+  await plot.focus();
+  await page.keyboard.press(key);
+  await rest();
+  await page.mouse.dblclick(...(await pixelOf(page, carbon, 107.2)));
+  await page.waitForTimeout(500);
+  const [seen, set, asked] = [await visible(), (await peaks()).length, await page.locator(".popover input").count()];
+  check(`${tool}: a double-click goes one zoom step back`, seen?.[0] === 120 && set === 0 && asked === 0, `${seen}`);
+}
+await plot.focus();
+await page.keyboard.press("k");
+await page.mouse.click(...(await pixelOf(page, carbon, 107.2)));
+await page.waitForTimeout(600);
+check("a single click in the zoomed view still sets its signal", (await peaks()).length === 1);
+await clear("peak", "peaks.remove", "peaks");
+await page.keyboard.press("f");
+await rest();
+
 const count = async () =>
   Number((await page.locator(".threshold-handle text").textContent()).match(/(\d+) signals/)?.[1]);
 const low = await count();
@@ -148,6 +217,38 @@ check(
 );
 await page.screenshot({ path: `${out}/integrals.png` });
 
+// A multiplet over an integral is that integral
+await plot.focus();
+await page.keyboard.press("j");
+await over(0.892, 0.815);
+all = await ranges();
+check(
+  "a multiplet over an integral makes no second one",
+  all.length === 3 && all[2].multiplet?.pattern === "d" && near(all[2].protons, 3, 0.2),
+  `${all.length}, ${JSON.stringify(all[2].multiplet)}, ${all[2].protons}`,
+);
+await plot.focus();
+await page.keyboard.press("i");
+await over(1.13, 1.03);
+check("an integral over an integral is refused", (await ranges()).length === 3 && /already/.test(await notice()));
+// The right limit in the middle of the second line
+await plot.focus();
+await page.keyboard.press("j");
+await over(0.892, all[2].multiplet.shift - all[2].multiplet.couplings[0] / 600.26);
+const cut = (await ranges())[2];
+check(
+  "limits that cut a line are named instead of a pattern",
+  cut.multiplet.pattern === "m" && /middle of a line/.test(cut.multiplet.note?.en),
+  cut.multiplet.note?.en,
+);
+await page.locator(".integral-row").nth(2).click();
+await rest();
+await page.screenshot({ path: `${out}/multiplet-cut.png` });
+await over(0.89, 0.8);
+await plot.focus();
+await page.keyboard.press("i");
+await rest();
+
 // Limits by dragging the edge
 const edge = await page.locator(".integral-edge").first().boundingBox();
 const before = all[0].from;
@@ -163,18 +264,20 @@ await over(7.345, 7.285);
 all = await ranges();
 const furan = all.at(-1);
 check(
-  "the doublet at 7.31 has 2.0 Hz",
-  furan.multiplet?.pattern === "d" && near(furan.multiplet.couplings[0], 2, 0.3),
+  "the signal at 7.31 has 2.0 and 0.8 Hz",
+  furan.multiplet?.pattern === "dd" &&
+    near(furan.multiplet.couplings[0], 2, 0.3) &&
+    near(furan.multiplet.couplings[1], 0.8, 0.3),
   JSON.stringify(furan.multiplet),
 );
-await page.getByLabel("Pattern", { exact: true }).fill("dd");
-await page.getByLabel("Coupling constants in Hz").fill("2,0 0,8");
+await page.getByLabel("Pattern", { exact: true }).fill("ddd");
+await page.getByLabel("Coupling constants in Hz").fill("2,0 0,8 0,5");
 await page.keyboard.press("Enter");
 await rest();
 const edited = (await ranges()).at(-1).multiplet;
 check(
   "pattern and couplings can be typed",
-  edited.pattern === "dd" && edited.couplings.join() === "2,0.8",
+  edited.pattern === "ddd" && edited.couplings.join() === "2,0.8,0.5",
   JSON.stringify(edited),
 );
 await page.screenshot({ path: `${out}/multiplet.png` });
