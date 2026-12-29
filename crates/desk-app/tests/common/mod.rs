@@ -65,6 +65,11 @@ impl Session {
 
     /// Formula, 13C peaks, atoms, integrals and the correlations of COSY and HMBC as the app proposes them.
     pub fn work_through(&self) {
+        self.work_through_without(&[]);
+    }
+
+    /// The same with some 13C signals taken for impurities, as happens to a weak quaternary carbon.
+    pub fn work_through_without(&self, unseen: &[f64]) {
         self.import();
         self.run(Command::SampleSet {
             formula: Some("C14H18O2".into()),
@@ -79,7 +84,7 @@ impl Session {
         let foreign: Vec<Id> = state
             .all::<Peak>()
             .filter(|p| p.spectrum == carbon && p.role == PeakRole::Signal)
-            .filter(|p| SHIFTS.iter().all(|s| (s - p.at[0]).abs() > 0.06))
+            .filter(|p| SHIFTS.iter().all(|s| (s - p.at[0]).abs() > 0.06 || unseen.contains(s)))
             .map(|p| p.id.clone())
             .collect();
         if !foreign.is_empty() {

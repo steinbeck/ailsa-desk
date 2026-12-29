@@ -135,7 +135,10 @@ impl Page<'_> {
                 } else if let Some(atom) = state.get::<Atom>(id) {
                     atom.shift.map_or_else(|| atom.label.clone(), |s| format!("{} {}", atom.label, ppm(s)))
                 } else if let Some(peak) = state.get::<Peak>(id) {
-                    peak.at.iter().map(|v| ppm(*v)).collect::<Vec<_>>().join(" / ")
+                    // The proton first, as in the names of correlations.
+                    let at = peak.at.iter().rev().map(|v| ppm(*v)).collect::<Vec<_>>().join(" / ");
+                    let kind = state.get::<Spectrum>(&peak.spectrum).map_or("", |s| desk_core::exec::kind_name(s.kind));
+                    format!("{kind} {at}")
                 } else {
                     let place = self.report.searches.iter().position(|s| s.id == *id)?;
                     format!("{} {}", if self.language == Language::De { "Suche" } else { "search" }, place + 1)

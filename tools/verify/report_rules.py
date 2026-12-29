@@ -594,6 +594,50 @@ def _(c, names):
     return c.compare_list(names, [f"{c.project.long(l)}: {bonds(l['reach'])}" for l in narrow])
 
 
+def loose_peaks(c):
+    """Strong cross-peaks without a correlation, each with whether the list has a carbon and a proton there."""
+    spectra = {s["id"]: s["kind"] for s in c.project.all("spectrum")}
+    linked = {l["peak"] for l in c.project.all("link")}
+    begun = {c.project.state[p]["spectrum"] for p in linked if p in c.project.state}
+    carbons = [a["shift"] for a in all_carbons(c) if a["shift"] is not None]
+    protons = [s for a in c.project.atoms for s in a["proton_shifts"]]
+    near = lambda x, of, limit: any(abs(x - y) < limit for y in of)
+    for p in c.project.all("peak"):
+        strong = p["role"] == "signal" and (p["snr"] or 0) >= 15 and not p["hint"]
+        if strong and p["id"] not in linked and p["spectrum"] in begun and spectra[p["spectrum"]] in ("hmbc", "hsqc", "hmqc"):
+            yield p["at"], near(p["at"][0], carbons, 0.5) and near(p["at"][1], protons, 0.03)
+
+
+def named_by_carbon(c, said, known):
+    """`4 at 117.3 ppm (protons at 7.31, 6.64, 2.86 and 2.66 ppm)`, for each carbon shift."""
+    there = [at for at, has_atoms in loose_peaks(c) if has_atoms == known]
+    rows = re.findall(r"(\d+) (?:at|bei) ([\d.]+) ppm \((?:protons?|Proton(?:en)?) (?:at|bei) (.*?) ppm\)", said)
+    if not re.search(r"(?:more|weitere)$", said) and sum(int(n) for n, _, _ in rows) != len(there):
+        return f"should be {len(there)}"
+    for n, carbon, protons in rows:
+        row = [at for at in there if abs(at[0] - float(carbon)) < 0.55]
+        answer = first_wrong(equal(n, len(row)), c.compare_list(protons, [fixed(at[1]) for at in row]))
+        if answer is not True:
+            return answer
+    return bool(rows) or "names none"
+
+
+@rule(
+    r"Strong cross-peaks belong to no atom of the list: (.*)\. A carbon may be missing, often a quaternary one\.",
+    r"Starke Kreuzsignale gehören zu keinem Atom der Liste: (.*)\. Womöglich fehlt ein Kohlenstoff, oft ein quartärer\.",
+)
+def _(c, said):
+    return named_by_carbon(c, said, known=False)
+
+
+@rule(
+    r"Strong cross-peaks fit atoms of the list, but no correlation was entered for them: (.*)\.",
+    r"Starke Kreuzsignale passen zu Atomen der Liste, aber keine Korrelation ist dafür eingetragen: (.*)\.",
+)
+def _(c, said):
+    return named_by_carbon(c, said, known=True)
+
+
 @rule(
     r"The search is incomplete: .*\. (?:It found nothing until then, which says nothing|There may be more than the (\d+) structures? found)\.",
     r"Die Suche ist unvollständig: .*\. (?:Bis dahin fand sie nichts, und das besagt nichts|Vielleicht pass(?:t|en) mehr als die (\d+) gefundenen? Struktur(?:en)?)\.",

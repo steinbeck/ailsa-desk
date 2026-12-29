@@ -29,6 +29,10 @@ If another one comes first, you see which correlation would have to be the long 
 
 **2–3 bonds** makes a correlation an ordinary one again, and an ordinary one can turn out to be long here. A correlation you gave another reach, such as **Up to 4**, keeps it in every search and is listed below the table.
 
+## A carbon nobody saw
+
+A quaternary carbon can be so weak that it is overlooked or taken for an impurity. Its cross-peaks in the HMBC are often strong all the same. If several protons show one at the same carbon shift and no atom lies there, the list says so: *4 at 117.4 ppm*. Look at that place in the ¹³C spectrum. If there is a line, make it a signal and have the atoms and the correlations proposed again. If the peaks are nothing, mark them as artefacts, and the doubt is gone.
+
 ## What is assumed
 
 Some things no correlation says: that 199.95 ppm is a C=O, that there is no ring of three atoms, that no double bond sits at a bridgehead. The last one holds from the start. **Count without each** shows how many structures would be left if one of them did not hold. If the number grows a lot, the result rests on it; then make sure of it.

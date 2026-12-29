@@ -172,6 +172,8 @@ commands! {
     /// Turns the cross-peaks of a 2D spectrum into links by comparing them with the shifts of the atoms, within the
     /// given tolerances in ppm. Cross-peaks that fit several atoms keep all of them. New links are held, not used,
     /// if they could be something else (one-bond leak, more than three bonds).
+    /// Strong cross-peaks of an HMBC at a known proton but no known carbon become signals without a link: a carbon may
+    /// be missing there.
     "links.propose" LinksPropose { spectrum: Id, tolerance_indirect: f64, tolerance_proton: f64 } [step],
     /// Adds a link. For HMBC and one-bond links `a` is the observed atom, `b` the atom carrying the proton; several
     /// atoms on a side mean "one of these".

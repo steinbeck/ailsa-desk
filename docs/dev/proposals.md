@@ -61,6 +61,11 @@ Held back at first:
 - where several protons are possible, the strongest correlation of all of them is the measure;
 - a peak on the foot of a more than five times stronger one of the same carbon, in streaks of noise, on feet and bulges in the indirect dimension.
 
+Cross-peaks of a known proton where no carbon is known are kept as signals without a correlation if they would be used at once with one there: at
+least 15 × noise and the share above, no streak, side lobe or foot. Without the share, 13 of 15 development cases had
+some, mostly remains beside very strong methyl signals; with it 7 have, 5 of them at a 13C line that belongs to no atom. The
+doubts put those first. Whether a carbon is missing there was not checked against the structures.
+
 If carbons have no signal of their own, a correlation to a line that is higher than usual may belong to one hidden under it; then both are
 named as alternatives.
 

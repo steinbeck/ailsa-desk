@@ -5,10 +5,12 @@ import { act } from "../core/actionList";
 import { openBonds, others, settleBonds } from "../core/bondWords";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
+import { showPeaks } from "../core/evidence";
 import { parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
 import { useAll, useProject, useSample } from "../core/project";
 import { hover, pick, pickMany, useLit } from "../core/selection";
+import { goTo } from "../core/stage";
 import type { Blame } from "../generated/Blame";
 import type { Check } from "../generated/Check";
 import type { Culprit } from "../generated/Culprit";
@@ -88,7 +90,16 @@ function CheckItem({ check }: { check: Check }) {
           </Button>
         ) : null}
         {check.refs.length > 0 && check.refs[0] !== "sample" ? (
-          <Button look="quiet" small onPress={() => pickMany(check.refs)}>
+          <Button
+            look="quiet"
+            small
+            // Peaks without an atom are marked nowhere else than in their spectrum.
+            onPress={() => {
+              if (check.kind !== "cross_peaks_unexplained") return pickMany(check.refs);
+              showPeaks(check.refs);
+              goTo("spectra");
+            }}
+          >
             {t("doubts.show")}
           </Button>
         ) : null}

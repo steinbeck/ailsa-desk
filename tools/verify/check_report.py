@@ -203,6 +203,9 @@ class Case:
                 names[i] = self.project.short(e)
             elif e and e["type"] == "atom":
                 names[i] = e["label"] if e["shift"] is None else f"{e['label']} {fixed(e['shift'])}"
+            elif e and e["type"] == "peak":
+                kind = {"carbon": "13C", "proton": "1H"}.get(k := self.project.state[e["spectrum"]]["kind"], k.upper())
+                names[i] = f"{kind} {' / '.join(fixed(x) for x in reversed(e['at']))}"
             elif e and e["type"] == "run":
                 place = [r["id"] for r in self.project.all("run")].index(i) + 1
                 names[i] = f"{'search' if self.language == 'en' else 'Suche'} {place}"
