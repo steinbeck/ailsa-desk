@@ -253,6 +253,7 @@ jobs:
           node dev/check-doubts.mjs "$pictures" light en-GB
           node dev/check-insight.mjs "$pictures" dark de-DE
           node dev/check-candidates.mjs "$pictures" light de-DE
+          node dev/check-damaged.mjs "$pictures" dark en-GB
         env:
           AILSA_DESK_PAGE: http://127.0.0.1:5200/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

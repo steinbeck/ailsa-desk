@@ -280,15 +280,6 @@
   background: var(--beach);
   color: light-dark(#4a2f02, #f6e8c4);
 }
-.notice {
-  position: fixed;
-  inset: auto 0 0;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 8px 16px;
-  background: var(--beach);
-}
 
 /* Candidates */
 .candidates-order {

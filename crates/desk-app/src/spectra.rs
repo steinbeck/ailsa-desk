@@ -10,6 +10,7 @@ use desk_core::model::{
     StoredFile, Version, Window,
 };
 use desk_core::state::State;
+use desk_core::store::StoreError;
 use desk_core::text;
 use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
@@ -762,16 +763,41 @@ pub(crate) fn unreadable(spectrum: &Spectrum, why: &str) -> Refusal {
     }
 }
 
+/// Files that did not survive a damaged project. The store knows files by their content, so taking in the original once more
+/// brings them back for this spectrum as well.
+fn lost() -> Refusal {
+    Refusal {
+        code: "lost".into(),
+        text: text!(
+            "Measured data of this spectrum are lost because the project file was damaged. Open the original again.",
+            "Messdaten dieses Spektrums sind verloren, weil die Projektdatei beschädigt war. Öffne das Original noch einmal."
+        ),
+    }
+}
+
+/// Whether a file of a source lies where the spectrum was found: it is that file, or in that folder.
+fn belongs_to(file: &str, spectrum: &Spectrum) -> bool {
+    let rest = file.strip_prefix(spectrum.path.as_str());
+    spectrum.path.is_empty() || rest.is_some_and(|r| r.is_empty() || r.starts_with('/'))
+}
+
 impl App {
-    /// The files of a source as they were taken in.
-    pub(crate) fn stored_source(&self, source: &Id) -> Result<(MemorySource, Vec<Find>), Refusal> {
+    /// The files a spectrum was taken in with. Those of other spectra may be lost; of its own none, because a reader that
+    /// misses one could take another value in its place.
+    pub(crate) fn stored_source(&self, spectrum: &Spectrum) -> Result<(MemorySource, Vec<Find>), Refusal> {
+        let source = &spectrum.source;
         self.with_desk(|desk| {
             // Whoever looks back sees spectra whose import has been taken back since; their files are still there.
             let known = desk.journal().last_known(source).and_then(|e| SourceFiles::of(e));
             let files = known.ok_or_else(|| Refusal::not_found(source))?;
             let mut contents = Vec::new();
             for file in &files.files {
-                contents.push((file.path.clone(), desk.store().file(&file.sha256)?));
+                match desk.store().file(&file.sha256) {
+                    Ok(content) => contents.push((file.path.clone(), content)),
+                    Err(StoreError::Damaged(_)) if belongs_to(&file.path, spectrum) => return Err(lost()),
+                    Err(StoreError::Damaged(_)) => {}
+                    Err(e) => return Err(e.into()),
+                }
             }
             let finds = desk.store().artefact(source.as_str(), FINDS)?.unwrap_or_default();
             Ok((MemorySource::new(files.name.clone(), contents), serde_json::from_slice(&finds).unwrap_or_default()))
@@ -780,14 +806,14 @@ impl App {
 
     /// What the vendor's software made of the measurement of a spectrum; nothing if that cannot be told.
     pub(crate) fn vendor_of(&self, spectrum: &Spectrum) -> Vendor {
-        let Ok((source, finds)) = self.stored_source(&spectrum.source) else { return Vendor::default() };
+        let Ok((source, finds)) = self.stored_source(spectrum) else { return Vendor::default() };
         let raw = finds.iter().find(|f| f.path == spectrum.path && f.domain == Domain::Time);
         raw.map_or_else(Vendor::default, |raw| Vendor::of(&source, &finds, raw))
     }
 
     /// A version of a spectrum exactly as the file holds it.
     pub fn read_version(&self, spectrum: &Spectrum, part: &str) -> Result<Dataset, Refusal> {
-        let (source, finds) = self.stored_source(&spectrum.source)?;
+        let (source, finds) = self.stored_source(spectrum)?;
         let known = finds.iter().find(|f| f.path == spectrum.path && f.part == part).cloned();
         // The single spectra of a run are not listed; the reader finds them by their number.
         let of_run = || {

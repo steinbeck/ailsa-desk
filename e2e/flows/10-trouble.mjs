@@ -343,7 +343,7 @@ export default async function flow({ start, step, shot, program, python, example
     const print = path => createHash("sha256").update(readFileSync(path)).digest("hex");
     const as = print(broken);
     await open(broken);
-    const news = page.locator(".notice.alarm");
+    const news = page.locator(".notice-line").filter({ hasText: /damaged file|beschädigten Datei/ });
     await news.waitFor({ timeout: 60_000 });
     const says = lines(await news.innerText())[0];
     await shot(page, "damaged-project");

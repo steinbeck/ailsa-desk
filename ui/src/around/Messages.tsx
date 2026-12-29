@@ -48,15 +48,50 @@ export function SaveWord() {
   );
 }
 
+/** What was saved of a damaged file and what was not, as long as the project has no name of its own; then it is in the record. */
+function useDamage(): string | null {
+  useT();
+  const damage = useProject(s => s.damage);
+  return damage ? said(damage) : null;
+}
+
+/** Brings the sentence about the damage back after it was put aside. */
+export function DamageSign() {
+  const t = useT();
+  const damage = useDamage();
+  const read = useAside(s => s.read);
+  if (!damage || !read.has(damage)) return null;
+  return (
+    <Button
+      look="quiet"
+      small
+      className="attention"
+      aria-label={t("save.damaged")}
+      hint={damage}
+      onPress={() => putAside(damage, false)}
+    >
+      <Icon name="warning" />
+    </Button>
+  );
+}
+
 export function Messages() {
   const t = useT();
   const failed = useProject(s => s.saved?.up_to_date === false);
   const isProtected = useProject(s => s.saved?.protected ?? false);
   const { text, news } = useNotice();
   const problem = useFileProblem();
+  const damage = useDamage();
   const read = useAside(s => s.read);
   return (
     <>
+      {damage && !read.has(damage) ? (
+        <Line text={damage} role="alert" close={() => putAside(damage, true)}>
+          <Button small onPress={() => void saveAs()}>
+            {t("save.as")}
+          </Button>
+        </Line>
+      ) : null}
       {problem && !read.has(problem) ? (
         <Line text={problem} role="alert" close={() => putAside(problem, true)}>
           {failed ? (
