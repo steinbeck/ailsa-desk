@@ -103,6 +103,16 @@ export function Plot1D({
   const numbers = integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0;
   const depth = Math.max(slot * (preview && nmr ? 0.3 : shareBelow(data)), numbers);
   const { base, scale } = fitted(data, height, room, depth, gain, preview || undefined);
+  // How much of the height above zero the highest signal of each spectrum fills; the rest is room for names and numbers. A
+  // saved picture has less such room and needs it to cut off the same lines.
+  const fills = [
+    (height - room - depth) / (height - depth),
+    ...others.map(o => {
+      if (!stacked) return (height - room - depth) / (height - depth);
+      const below = Math.max(slot * shareBelow(o.data), numbers);
+      return (slot - SLOT_ROOM - below) / (slot - below);
+    }),
+  ];
   const [left, right] = x;
   const place: Place = useMemo(
     () => ({ x: [left, right], width, height, base, scale }),
@@ -274,6 +284,7 @@ export function Plot1D({
         ref={area}
         className="plot-area"
         data-tool={tool}
+        data-fills={fills.map(f => Math.min(1, Math.max(0.05, f)).toFixed(3)).join(" ")}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a spectrum is operated with the keyboard
         tabIndex={0}
         role="application"

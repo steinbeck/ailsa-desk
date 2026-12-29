@@ -67,8 +67,9 @@ async function saveClean(): Promise<void> {
   if (cleaned) tell([tr("export.saved", { name: fileName(path) }), ...cleaned.remaining.map(said)].join(" "));
 }
 
-const isOpen = () => useProject.getState().status === "open";
-const hasStructure = () => (useCandidates.getState().list?.items.length ?? 0) > 0;
+/** While the window shows an earlier step nothing is saved: the file would hold the present. */
+const isOpen = () => useProject.getState().status === "open" && useProject.getState().past === null;
+const hasStructure = () => isOpen() && (useCandidates.getState().list?.items.length ?? 0) > 0;
 
 const actions: Action[] = [
   {

@@ -21,7 +21,7 @@ Click a statement or a row. At the foot you see the peak in its spectrum, the co
 
 Choose the style of the journal, read what is listed under “Before you submit”, then copy or save as a Word document. The app adds up the protons and compares them with the formula, but it does not know everything: ionisation and analyser of the exact mass are yours to add, and so are the position numbers your field uses. Nothing predicted gets into this text.
 
-Multiplicities and couplings come from the integrated stretches of the ¹H spectrum. Without them the list holds shifts only.
+Multiplicities and couplings come from the integrated stretches of the ¹H spectrum. Without them the list holds shifts only. If several signals lie in one stretch, the text gives its limits and names them all; integrate each by itself to list them one by one.
 
 ## Files
 
@@ -31,7 +31,7 @@ Multiplicities and couplings come from the integrated stretches of the ¹H spect
 | CSV | shifts, assignment and deviations in a spreadsheet |
 | SDF, SMILES | structures with assignment in other programs |
 | NMReDATA | databases; holds the correlations in use, not those held back |
-| SVG, PNG | drawing with shifts |
+| SVG, PNG | drawing with shifts; pictures of the spectra as you last saw them |
 
 ## Passing a project on
 

@@ -98,7 +98,7 @@ def _(c):
 
 
 # Facts beside the structure: the name of the fact stands before the text.
-@rule(r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) rings and double bonds", r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) Ringe und Doppelbindungen", "fact")
+@rule(r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) (?:rings and double bonds|ring or double bond)", r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) (?:Ringe und Doppelbindungen|Ring oder Doppelbindung)", "fact")
 def _(c, formula, n):
     formula = formula.replace(" ", "")
     count = {e: int(k or 1) for e, k in re.findall(r"([A-Z][a-z]?)(\d*)", formula)}
@@ -488,12 +488,16 @@ def _(c):
 
 
 @rule(
-    r"In brackets: also fits other protons that lie in the same place\. \* Outside the range in which nine of ten measured shifts lie\.",
-    r"In Klammern: passt auch zu anderen Protonen an derselben Stelle\. \* Außerhalb des Bereichs, in dem neun von zehn gemessenen Verschiebungen liegen\.",
+    r"In brackets: also fits other protons that lie in the same place\. \* Outside the range in which nine of ten measured shifts lie\. Proton shifts are those of the atom list, by which correlations are named here; the text for journals takes them from the 1H spectrum where a signal was analysed, a few hundredths beside\.",
+    r"In Klammern: passt auch zu anderen Protonen an derselben Stelle\. \* Außerhalb des Bereichs, in dem neun von zehn gemessenen Verschiebungen liegen\. Die Protonenverschiebungen sind die der Atomliste, nach denen hier auch die Korrelationen heißen; der Text für Zeitschriften nimmt sie aus dem 1H-Spektrum, wo ein Signal ausgewertet ist, wenige Hundertstel daneben\.",
     "assignment",
 )
 def _(c):
-    return True
+    # That these are the shifts of the list is compared row by row; this is about how far the others may lie.
+    for r in c.project.all("range"):
+        inside = [s for a in c.project.atoms for s in a["proton_shifts"] if r["to"] <= s <= r["from"]]
+        if r["multiplet"] and len(inside) == 1 and abs(r["multiplet"]["shift"] - inside[0]) > 0.05:
+            return f"{r['multiplet']['shift']} and {inside[0]} are more than a few hundredths apart"
 
 
 @rule(
@@ -577,6 +581,8 @@ def same(now, was):
 
 @rule(r"Correlations that went into the search: (\d+) HMBC and (\d+) COSY\.", r"In die Suche eingegangene Korrelationen: (\d+) HMBC und (\d+) COSY\.", "inputs")
 def _(c, hmbc, cosy):
+    if not c.project.run:
+        return "there was no search"
     return (int(hmbc), int(cosy)) == (len(c.used("hmbc")), len(c.used("cosy"))) or f"should be {len(c.used('hmbc'))} and {len(c.used('cosy'))}"
 
 
@@ -612,7 +618,7 @@ def _(c, said):
 )
 def _(c):
     c.seen[("decision", "bredt on")] += 1
-    return c.project.settings()["bredt"]
+    return c.project.settings()["bredt"] and c.project.run is not None or "there was no search, or the rule was switched off"
 
 
 @rule(

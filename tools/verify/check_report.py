@@ -64,6 +64,7 @@ HEADINGS = {
     "Spectra": "spectra", "Spektren": "spectra",
     "Correlations": "correlations", "Korrelationen": "correlations",
     "What went into the search": "inputs", "Was in die Suche einging": "inputs",
+    "What is entered so far": "inputs", "Was bisher eingetragen ist": "inputs",
     "How it was found": "method", "Wie es gefunden wurde": "method",
 }  # fmt: skip
 
@@ -333,7 +334,10 @@ class Case:
         s = p.settings()
         for key in ("extra_lsd", "forbidden_rings", "manual_lsd", "long_range"):
             expected[key] = int(bool(s[key]))
-        expected["bredt off"], expected["bredt on"] = int(not s["bredt"]), int(s["bredt"])
+        searched = bool(p.run or self.ranked or "InChIKey" in text)
+        expected["bredt off"], expected["bredt on"] = int(not s["bredt"]), int(s["bredt"] and searched)
+        if searched == any(h in text for h in ("What is entered so far", "Was bisher eingetragen ist")):
+            self.fail("the heading says the wrong thing about whether there was a search")
         for key, n in expected.items():
             if self.seen[("decision", key)] != n:
                 self.fail(f"decisions of the kind “{key}”: {self.seen[('decision', key)]} in the report, {n} in the project")
@@ -360,6 +364,48 @@ class Case:
                     self.fail(f"begins with a comma: {text}")
 
 
+def journal_text(folder, name):
+    """List and table of the text for journals have to name every proton with one shift, and what overlaps as overlapped."""
+    # A text for journals is written from the entries as they are now.
+    project = Project(folder / f"{name}.ailsadesk", as_concluded=False)
+    listed, failed = (folder / f"{name}-acs.txt").read_text(), []
+    rows, position = [], None
+    for line in (folder / f"{name}-jnp.txt").read_text().splitlines():
+        cells = line.split("\t")
+        if len(cells) > 3 and cells[0] != "position":
+            position = cells[0] or position
+            if m := re.match(r"(\d+\.\d\d)(?:, (\w+))?", cells[2]):
+                rows.append((position, m[1], m[2] == "ovl"))
+    protons = [(project.position(a["id"]), s) for a in project.atoms for s in a["proton_shifts"]]
+    if Counter(p for p, _ in protons) != Counter(r[0] for r in rows):
+        failed.append(f"the table has the protons {Counter(r[0] for r in rows)}, the atom list {Counter(p for p, _ in protons)}")
+    entries = []
+    for text in re.findall(r"(\d+\.\d\d(?:–\d+\.\d\d)?) \(([^)]*)\)", (listed.split("1H NMR") + [""])[1].split("\n")[0]):
+        high, _, low = text[0].partition("–")
+        entries.append((float(high), float(low or high), bool(low), re.findall(r"H-([\w′']+)", text[1]), text))
+    for position, shift, overlapped in rows:
+        there = [e for e in entries if position in e[3] and (e[1] - 0.02 <= float(shift) <= e[0] + 0.02 if e[2] else text_of(e) == shift)]
+        if len(there) != 1:
+            failed.append(f"H-{position} at {shift} of the table stands {len(there)} times in the list")
+        elif overlapped != (len(there[0][3]) > 1 and there[0][2]) and overlapped:
+            failed.append(f"H-{position} at {shift} is overlapped in the table and alone in the list")
+    for e in entries:
+        inside = [r for r in rows if r[0] in e[3] and e[1] - 0.02 <= float(r[1]) <= e[0] + 0.02]
+        if not e[3] and protons:
+            failed.append(f"no proton belongs to {e[4]}")
+        if len(inside) > 1 and any(not r[2] for r in inside) and e[2]:
+            failed.append(f"{e[4]} holds several signals, and the table does not say so")
+    formula = re.search(r"H(\d+)", project.state["sample"]["formula"])
+    total = sum(int(n) for e in entries for n in re.findall(r"\b(\d+)H\b", e[4][1]))
+    if entries and total != int(formula[1]):
+        failed.append(f"the list adds up to {total} H")
+    return failed, len(rows) + len(entries)
+
+
+def text_of(entry):
+    return entry[4][0]
+
+
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     names = sorted(p.stem for p in folder.glob("truth-*.ailsadesk"))
@@ -367,6 +413,12 @@ if __name__ == "__main__":
         sys.exit(f"no projects in {folder}")
     bad = 0
     for name in names:
+        if (folder / f"{name}-acs.txt").exists():
+            failed, count = journal_text(folder, name)
+            bad += len(failed)
+            print(f"{'FAILED ' if failed else 'ok     '} {name}, text for journals: {count} signals")
+            for words in failed:
+                print(f"      - {words}")
         for language in ("en", "de"):
             case = Case(folder, name, language)
             failed = case.run()

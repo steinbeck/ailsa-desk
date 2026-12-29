@@ -12,6 +12,8 @@ readable.
   AI entered, changed or confirmed, each with its reason. Lines added to the LSD input, Bredt's rule and longer reaches are named, in
   the doubts as well.
 - A report shows the entries its conclusion was drawn from, and says so if they were changed later.
+- Spectra can be saved as pictures (SVG, PNG) as they stand on the stage: from the head of each spectrum, the search for actions and
+  *Save…* in the report.
 - Each step in the record opens: its settings, what is new, changed or gone, and for an AI the exchange with the app word by word. What an
   AI only looked at, and changes that were refused, stand as quiet lines between the steps.
 - The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
@@ -39,6 +41,8 @@ readable.
 - SDF and NMReDATA no longer suggest cis or trans where nobody determined it.
 - The sentences of a conclusion appear in the language of the report, in whichever language it was drawn.
 - Using or holding back a correlation without a reason no longer deletes what was measured for it.
+- The text for journals gave different shifts for the same proton in its list and its table, took the middle of an integral for a shift, and
+  could hide a methyl singlet in it. Signals that share an integral are now written with its limits and named.
 - A shift such as 1.085 is rounded the same way everywhere.
 - Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,

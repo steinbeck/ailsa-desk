@@ -18,6 +18,10 @@ Wähle ein Spektrum mit den Knöpfen darüber. Mit gehaltener Strg-, Cmd- oder U
 
 Wenn Du CcpNmr gewohnt bist, kann das Mausrad auch zoomen: [Maus und Tasten](action:keys).
 
+## Ein Bild sichern
+
+**Bild…** am Kopf eines Spektrums sichert es so, wie es dort steht: derselbe Ausschnitt, dieselben Höhenlinien oder dieselbe Vergrößerung, mit Achsen und Markierungen. SVG bleibt in jeder Größe scharf und lässt sich bearbeiten; PNG ist 3000 Pixel breit. Spektren, die übereinander liegen, werden untereinander gezeichnet. Alle Spektren stehen auch unter **Sichern…** im [Bericht](report.md).
+
 ## Signale
 
 Mit dem Werkzeug **Signale** (`K`) setzt ein Klick das nächste Maximum, mit Umschalt genau die angeklickte Stelle; Ziehen wählt alles im Kasten aus. Linien des Lösungsmittels werden erkannt und durchgestrichen. Sie bleiben sichtbar und zählen nicht mit.

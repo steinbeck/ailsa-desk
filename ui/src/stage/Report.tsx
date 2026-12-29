@@ -407,6 +407,7 @@ function Assignment({ report, show }: { report: ReportData; show: Show }) {
           })}
         </tbody>
       </table>
+      <p className="small soft report-note">{t("report.shiftsFrom")}</p>
     </Part>
   );
 }
@@ -487,7 +488,7 @@ function CorrelationTable({ rows, show }: { rows: readonly Correlation[]; show: 
 function Inputs({ report, show }: { report: ReportData; show: Show }) {
   const t = useT();
   return (
-    <Part title={t("report.inputs")}>
+    <Part title={t(report.searched ? "report.inputs" : "report.inputsSoFar")}>
       <ul className="claims">
         {report.given.map((claim, i) => (
           <ClaimLine key={i} claim={claim} show={show} />

@@ -203,22 +203,12 @@ fn status(s: LinkStatus) -> (&'static str, &'static str) {
     }
 }
 
-/// `1 correlation`, `3 correlations`.
-fn many(n: usize, one: (&str, &str), more: (&str, &str)) -> (String, String) {
-    let words = if n == 1 { one } else { more };
-    (format!("{n} {}", words.0), format!("{n} {}", words.1))
-}
-
-fn correlations_counted(n: usize) -> (String, String) {
-    many(n, ("correlation", "Korrelation"), ("correlations", "Korrelationen"))
-}
-
 /// The settings the structures of the report were searched with.
 fn settings(case: &Case) -> SearchSettings {
     case.run.as_ref().map_or_else(|| case.state.search(), |r| r.settings.clone())
 }
 
-/// What the app chose or a file brought along.
+/// What the app chose or a file brought along. What only a search does is told once there was one.
 pub fn given(case: &Case, history: &History) -> Vec<Claim> {
     let state = &case.state;
     let settings = settings(case);
@@ -255,7 +245,7 @@ pub fn given(case: &Case, history: &History) -> Vec<Claim> {
     }
     out.extend(about_correlations(case, history, &settings));
     out.extend(left_out(state));
-    if settings.bredt && settings.manual_lsd.is_none() {
+    if case.found.is_some() && settings.bredt && settings.manual_lsd.is_none() {
         out.push(Claim::new(
             text!(
                 "Structures with a double bond at a bridgehead were left out (Bredt's rule), as the app does unless told otherwise.",
@@ -331,9 +321,11 @@ fn about_correlations(case: &Case, history: &History, settings: &SearchSettings)
     let mut out = Vec::new();
     let imported = all.iter().filter(|l| matches!(l.origin, Origin::Imported { .. })).count();
     if imported > 0 {
-        let (en, de) = correlations_counted(imported);
         out.push(Claim::new(
-            text!("{en} come from the imported record.", "{de} stammen aus dem eingelesenen Datensatz."),
+            text!(
+                "{imported} ⟨correlation comes|correlations come⟩ from the imported record.",
+                "{imported} ⟨Korrelation stammt|Korrelationen stammen⟩ aus dem eingelesenen Datensatz."
+            ),
             Vec::new(),
         ));
     }
@@ -372,16 +364,15 @@ fn about_correlations(case: &Case, history: &History, settings: &SearchSettings)
     }
     let gone = history.removed.iter().filter(|id| state.get::<Link>(id).is_none()).count();
     if gone > 0 {
-        let (en, de) = correlations_counted(gone);
         out.push(Claim::new(
             text!(
-                "{en} proposed by the app: removed for good.",
-                "{de}, von der App vorgeschlagen: endgültig entfernt."
+                "{gone} ⟨correlation|correlations⟩ proposed by the app: removed for good.",
+                "{gone} ⟨Korrelation|Korrelationen⟩, von der App vorgeschlagen: endgültig entfernt."
             ),
             Vec::new(),
         ));
     }
-    if settings.manual_lsd.is_none() && !all.is_empty() {
+    if case.found.is_some() && settings.manual_lsd.is_none() && !all.is_empty() {
         let used = |kind: LinkKind| all.iter().filter(|l| l.kind == kind && l.status == LinkStatus::Used).count();
         let (hmbc, cosy) = (used(LinkKind::Hmbc), used(LinkKind::Cosy));
         out.push(Claim::new(

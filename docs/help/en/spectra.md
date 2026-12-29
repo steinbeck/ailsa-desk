@@ -18,6 +18,10 @@ Choose a spectrum with the buttons above. With Ctrl, Cmd or Shift held, a second
 
 If you are used to CcpNmr, let the wheel zoom instead: [Mouse and keys](action:keys).
 
+## Saving a picture
+
+**Picture…** at the head of a spectrum saves it as it stands there: the same section, the same contours or magnification, with axes and marks. SVG stays sharp at any size and can be edited; PNG is 3000 pixels wide. Spectra on top of each other are drawn one below the other. All spectra are also under **Save…** in the [report](report.md).
+
 ## Signals
 
 With the tool **Peaks** (`K`) a click sets the nearest maximum, with Shift exactly where you click; dragging picks everything in the box. Lines of the solvent are recognised and struck through. They stay visible and do not count.

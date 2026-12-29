@@ -64,6 +64,10 @@ usual_mean: number | null,
  */
 usual_outside: number | null, rival: Rival | null, reviews: Array<ReviewPart>, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, 
 /**
+ * There was a search, kept or following every change.
+ */
+searched: boolean, 
+/**
  * What the app chose or a file brought along, in whole sentences.
  */
 given: Array<Claim>, 

@@ -31,7 +31,7 @@ def signed(value):
 
 
 class Project:
-    def __init__(self, path):
+    def __init__(self, path, as_concluded=True):
         with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
             self.journal = [json.loads(e) for (e,) in db.execute("SELECT entry FROM journal ORDER BY step")]
         self.fold(len(self.journal))
@@ -39,7 +39,7 @@ class Project:
         standing = [c for c in self.all("outcome") if not c["withdrawn"]]
         self.conclusion = standing[-1] if standing else None
         self.changed_since = False
-        if self.conclusion:
+        if self.conclusion and as_concluded:
             # A report shows the entries a conclusion was drawn from, whatever became of them.
             name = self.conclusion["id"]
             made = [k for k, e in enumerate(self.journal) for c in e["changes"] if c["id"] == name and c["before"] is None]

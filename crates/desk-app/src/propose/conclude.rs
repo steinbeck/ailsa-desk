@@ -428,9 +428,9 @@ fn reasons(e: &Evidence, w: &Weighed, i: usize, count: u8, hydrogens: &[u8]) -> 
                 parts.push(text!("outside the range of {}", "außerhalb des Bereichs von {}"; name));
             }
             None if !s.shared.is_empty() => parts.push(text!(
-                "the cross-peak at {:.2} in {} may be of this or of the neighbouring carbon",
-                "das Kreuzsignal bei {:.2} im {} kann zu diesem oder zum benachbarten Kohlenstoff gehören";
-                s.shared[0].at[1], name
+                "the cross-peak at {} in {} may be of this or of the neighbouring carbon",
+                "das Kreuzsignal bei {} im {} kann zu diesem oder zum benachbarten Kohlenstoff gehören";
+                ppm(s.shared[0].at[1]), name
             )),
             None => parts.push(text!("no cross-peak in {}", "kein Kreuzsignal im {}"; name)),
             Some(c) => {

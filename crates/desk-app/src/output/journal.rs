@@ -129,10 +129,7 @@ fn couplings(style: Style, values: &[f64]) -> Option<String> {
 
 /// Shift, or the limits of a multiplet that nobody can resolve.
 fn place(m: &Multiplet) -> String {
-    match m.pattern.as_deref() {
-        Some("m") if m.from - m.to > 0.015 => format!("{}–{}", fixed(m.from, 2), fixed(m.to, 2)),
-        _ => fixed(m.shift, 2),
-    }
+    if m.is_wide() { format!("{}–{}", fixed(m.from, 2), fixed(m.to, 2)) } else { fixed(m.shift, 2) }
 }
 
 fn whole(protons: f64) -> u32 {
@@ -280,9 +277,9 @@ fn table(state: &State, positions: &[Position], conditions: &str) -> Table {
 /// What does not add up, and what adds up.
 fn notes(state: &State, signals: &[Multiplet], left_out: &[Multiplet], positions: &[Position]) -> Vec<Claim> {
     let mut out = Vec::new();
-    let refs = |m: &Multiplet| m.range.iter().cloned().collect::<Vec<_>>();
+    let refs = |m: &Multiplet| m.ranges.clone();
     let formula = Formula::parse(&state.sample().formula).ok();
-    let integrated = signals.iter().any(|m| m.range.is_some());
+    let integrated = signals.iter().any(|m| !m.ranges.is_empty());
     let sum: u32 = signals.iter().filter_map(|m| m.protons.map(whole)).sum();
     match &formula {
         None => out.push(Claim::new(
@@ -314,11 +311,45 @@ fn notes(state: &State, signals: &[Multiplet], left_out: &[Multiplet], positions
             vec![],
         ));
     }
-    for m in signals.iter().filter(|m| m.range.is_some()) {
+    if integrated {
+        let missing: Vec<&Multiplet> = signals.iter().filter(|m| m.ranges.is_empty()).collect();
+        if !missing.is_empty() {
+            let list = missing.iter().map(|m| place(m)).collect::<Vec<_>>().join(", ");
+            out.push(Claim::new(
+                text!(
+                    "Not integrated: {} ppm. Shift and number of protons come from the atom list.",
+                    "Nicht integriert: {} ppm. Verschiebung und Protonenzahl stammen aus der Atomliste."; list
+                ),
+                vec![],
+            ));
+        }
+    }
+    for m in signals.iter().filter(|m| !m.ranges.is_empty()) {
+        if !m.overlapped.is_empty() {
+            let mut inside = m.overlapped.clone();
+            inside.sort_by(|a, b| b.total_cmp(a));
+            let list = inside.iter().map(|s| fixed(*s, 2)).collect::<Vec<_>>().join(", ");
+            out.push(Claim::new(
+                text!(
+                    "{} ppm holds several signals ({}). If they can be told apart in the spectrum, integrate each by itself.",
+                    "{} ppm enthält mehrere Signale ({}). Sind sie im Spektrum zu trennen, integriere jedes für sich.";
+                    place(m), list
+                ),
+                refs(m),
+            ));
+        } else if m.positions.is_empty() && !positions.is_empty() {
+            out.push(Claim::new(
+                text!(
+                    "{} ppm: no proton of the atom list lies here.",
+                    "{} ppm: Hier liegt kein Proton der Atomliste."; place(m)
+                ),
+                refs(m),
+            ));
+        }
         let n = m.protons.unwrap_or(0.0);
         if m.protons.is_none() {
             out.push(Claim::new(
-                text!("{} ppm has no number of protons.", "{} ppm hat keine Protonenzahl."; fixed(m.shift, 2)),
+                text!("{} ppm has no number of protons.", "{} ppm hat keine Protonenzahl."; place(m)),
                 refs(m),
             ));
         } else if (n - n.round()).abs() > 0.2 {
@@ -326,20 +357,20 @@ fn notes(state: &State, signals: &[Multiplet], left_out: &[Multiplet], positions
                 text!(
                     "{} ppm stands for {:.2} H, which is written as {}H. Part of the signal may lie in a neighbouring stretch.",
                     "{} ppm steht für {:.2} H, geschrieben wird {}H. Ein Teil des Signals kann im Nachbarbereich liegen.";
-                    fixed(m.shift, 2), n, whole(n)
+                    place(m), n, whole(n)
                 ),
                 refs(m),
             ));
         }
         if m.pattern.is_none() {
             out.push(Claim::new(
-                text!("{} ppm has no multiplicity yet.", "{} ppm hat noch keine Multiplizität."; fixed(m.shift, 2)),
+                text!("{} ppm has no multiplicity yet.", "{} ppm hat noch keine Multiplizität."; place(m)),
                 refs(m),
             ));
         }
     }
     if !left_out.is_empty() {
-        let list = left_out.iter().map(|m| fixed(m.shift, 2)).collect::<Vec<_>>().join(", ");
+        let list = left_out.iter().map(place).collect::<Vec<_>>().join(", ");
         out.push(Claim::new(
             text!(
                 "Left out because they stand for less than half a proton: {} ppm.",
@@ -380,8 +411,9 @@ fn notes(state: &State, signals: &[Multiplet], left_out: &[Multiplet], positions
 pub fn journal_text(case: &Case, style: Style, with_positions: bool) -> JournalText {
     let state = &case.state;
     let positions = positions(case);
-    let (signals, left_out): (Vec<Multiplet>, Vec<Multiplet>) =
-        multiplets(state, &positions).into_iter().partition(|m| m.protons.is_none_or(|n| whole(n) > 0));
+    let (signals, left_out): (Vec<Multiplet>, Vec<Multiplet>) = multiplets(state, &positions)
+        .into_iter()
+        .partition(|m| !m.positions.is_empty() || m.protons.is_none_or(|n| whole(n) > 0));
     let solvent = state.sample().solvent.as_deref().map(solvent).unwrap_or_default();
     let proton = conditions(style, frequency(state, "1H", &[SpectrumKind::Proton]), &solvent);
     let carbon = conditions(style, frequency(state, "13C", &[SpectrumKind::Carbon]), &solvent);
@@ -421,7 +453,8 @@ mod tests {
             couplings: couplings.to_vec(),
             protons: Some(protons),
             positions: vec!["5".into()],
-            range: None,
+            ranges: Vec::new(),
+            overlapped: Vec::new(),
         }
     }
 

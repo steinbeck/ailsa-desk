@@ -171,19 +171,24 @@ fn shifts_of(c: &Correlation) -> String {
 
 fn outcome(o: SearchOutcome, n: u32) -> Text {
     match o {
-        SearchOutcome::Solutions if n == 1 => text!("1 structure, complete", "1 Struktur, vollständig"),
-        SearchOutcome::Solutions => text!("{} structures, complete", "{} Strukturen, vollständig"; n),
-        SearchOutcome::NoSolution => text!("no structure fits", "keine Struktur passt"),
-        SearchOutcome::SolutionLimit => {
-            text!("at least {} structures, cut off", "mindestens {} Strukturen, abgeschnitten"; n)
+        SearchOutcome::Solutions => {
+            text!("{} ⟨structure|structures⟩, complete", "{} ⟨Struktur|Strukturen⟩, vollständig"; n)
         }
+        SearchOutcome::NoSolution => text!("no structure fits", "keine Struktur passt"),
+        SearchOutcome::SolutionLimit => text!(
+            "at least {} ⟨structure|structures⟩, cut off", "mindestens {} ⟨Struktur|Strukturen⟩, abgeschnitten"; n
+        ),
         SearchOutcome::TimeLimit => text!(
-            "{} structures until the time limit, incomplete", "{} Strukturen bis zur Zeitgrenze, unvollständig"; n
+            "{} ⟨structure|structures⟩ until the time limit, incomplete",
+            "{} ⟨Struktur|Strukturen⟩ bis zur Zeitgrenze, unvollständig"; n
         ),
         SearchOutcome::CombinationLimit => text!(
-            "{} structures, not every combination searched", "{} Strukturen, nicht jede Kombination durchsucht"; n
+            "{} ⟨structure|structures⟩, not every combination searched",
+            "{} ⟨Struktur|Strukturen⟩, nicht jede Kombination durchsucht"; n
         ),
-        SearchOutcome::Cancelled => text!("cancelled after {} structures", "nach {} Strukturen abgebrochen"; n),
+        SearchOutcome::Cancelled => {
+            text!("cancelled after {} ⟨structure|structures⟩", "nach {} ⟨Struktur|Strukturen⟩ abgebrochen"; n)
+        }
         SearchOutcome::Refused => text!("input rejected", "Eingabe abgelehnt"),
         SearchOutcome::Failed => text!("failed", "fehlgeschlagen"),
         SearchOutcome::NotRun => text!("not started", "nicht gestartet"),
@@ -355,7 +360,7 @@ impl Page<'_> {
         if !r.formula.is_empty() {
             let n = r
                 .unsaturation
-                .map(|n| self.text(&text!(", {} rings and double bonds", ", {} Ringe und Doppelbindungen"; n)));
+                .map(|n| self.text(&text!(", {} ⟨ring or double bond|rings and double bonds⟩", ", {} ⟨Ring oder Doppelbindung|Ringe und Doppelbindungen⟩"; n)));
             facts.push((self.say("Formula", "Summenformel"), formula(&r.formula) + &n.unwrap_or_default()));
         }
         if let Some(m) = &r.mass {
@@ -546,9 +551,12 @@ impl Page<'_> {
         self.heading("Assignment", "Zuordnung");
         let words = self.say(
             "In brackets: also fits other protons that lie in the same place. * Outside the range in which nine of ten \
-             measured shifts lie.",
+             measured shifts lie. Proton shifts are those of the atom list, by which correlations are named here; the text for \
+             journals takes them from the 1H spectrum where a signal was analysed, a few hundredths beside.",
             "In Klammern: passt auch zu anderen Protonen an derselben Stelle. * Außerhalb des Bereichs, in dem neun von \
-             zehn gemessenen Verschiebungen liegen.",
+             zehn gemessenen Verschiebungen liegen. Die Protonenverschiebungen sind die der Atomliste, nach denen hier auch die \
+             Korrelationen heißen; der Text für Zeitschriften nimmt sie aus dem 1H-Spektrum, wo ein Signal ausgewertet ist, \
+             wenige Hundertstel daneben.",
         );
         let _ = writeln!(self.out, "<p class=\"soft\">{words}</p>");
         let columns = [
@@ -747,7 +755,11 @@ impl Page<'_> {
 
     fn method(&mut self) {
         let r = self.report;
-        self.heading("What went into the search", "Was in die Suche einging");
+        if self.case.found.is_some() {
+            self.heading("What went into the search", "Was in die Suche einging");
+        } else {
+            self.heading("What is entered so far", "Was bisher eingetragen ist");
+        }
         self.out.push_str("<ul>\n");
         for claim in &r.given {
             let words = self.text(&claim.text);
@@ -795,7 +807,7 @@ impl Page<'_> {
                 }
                 if s.combinations_skipped > 0 {
                     more.push(self.text(&text!(
-                        "{} combinations left out", "{} Kombinationen ausgelassen"; s.combinations_skipped
+                        "{} ⟨combination|combinations⟩ left out", "{} ⟨Kombination|Kombinationen⟩ ausgelassen"; s.combinations_skipped
                     )));
                 }
                 if s.removed > 0 {
@@ -830,11 +842,9 @@ impl Page<'_> {
                 Actor::Ai { model, .. } => esc(model),
                 _ => self.say("a person", "einem Menschen"),
             };
-            let steps = self.text(&if share.steps == 1 {
-                text!("1 step of the record by", "1 Schritt im Verlauf von")
-            } else {
-                text!("{} steps of the record by", "{} Schritte im Verlauf von"; share.steps)
-            });
+            let steps = self.text(&text!(
+                "{} ⟨step|steps⟩ of the record by", "{} ⟨Schritt|Schritte⟩ im Verlauf von"; share.steps
+            ));
             let more = self.say(", requests for proposals included", ", angeforderte Vorschläge eingeschlossen");
             let _ = writeln!(self.out, "<li>{steps} {who}{more}</li>");
         }

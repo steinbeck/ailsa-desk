@@ -62,6 +62,13 @@ to its peak and saves the PDF through the dialog of the system. The PDF is kept 
 `report_rules.py` that works it out again from the journal of the project; a sentence without a rule is an error, and so is a
 decision the report does not name. A new sentence needs a new rule. CI runs it after the tests on Linux.
 
+## Pictures of spectra from the window
+
+`ui/src/spectrum/picture.ts` turns what the stage shows into a `PictureWish`: section, lowest contour or magnification, stacked traces and
+the shape of the frame. The core draws it, in the colours for paper. Traces laid over each other are drawn one below the other.
+`ui/dev/check-pictures.mjs` saves pictures by hand and compares them with the stage. While processing is tried out, or an earlier step is
+looked at, no picture is offered: the file would show something else than the stage.
+
 ## Text for journals
 
 `output/journal.rs`. The patterns come from author guidelines and published articles:
@@ -73,6 +80,10 @@ decision the report does not name. A new sentence needs a new rule. CI runs it a
 | Wiley | Eur. J. Org. Chem. 2021, doi:10.1002/ejoc.202100323 |
 | J. Nat. Prod. | author guidelines; table as in doi:10.1021/acs.jnatprod.3c00051 |
 
+- Which proton belongs to which integral is decided in one place, `signals::Stretch`; list, table and NMReDATA use it. A signal alone in
+  its stretch has the shift of its multiplet if that was analysed, else the one of the atom list. The middle of a stretch is the shift
+  of nothing. Several signals in one stretch are written with its limits, `m` and all their positions, and as `ovl` in the table. Two
+  stretches with a signal in the gap between them are the lines of that signal.
 - 1H with two digits, 13C with one; two where two signals would otherwise read the same.
 - A multiplet that cannot be resolved is written with its limits, a signal below another one as `ovl`.
 - The calculated mass is that of the ion, without the electron it lacks.

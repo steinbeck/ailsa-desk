@@ -2,7 +2,7 @@
 //!
 //! And back: a record taken in gives atoms, correlations and the structure as a drawing that no search has to follow.
 
-use super::signals::{Case, multiplets, positions, reach};
+use super::signals::{BESIDE, Case, multiplets, positions, reach};
 use desk_core::exec::Refusal;
 use desk_core::model::{
     Atom, Choice, Fragment, FragmentAtom, FragmentBond, FragmentUse, Hybrid, Id, Kind, Link, LinkKind, LinkStatus,
@@ -143,21 +143,24 @@ fn lists(
 ) -> Vec<SignalList> {
     let mut out = Vec::new();
     if let Some(mut list) = list_for(state, SpectrumKind::Proton, ExperimentKind::Proton, (None, "1H")) {
-        for m in multiplets.iter().filter(|m| m.protons.is_none_or(|n| n >= 0.5)) {
-            let low = m.to.min(m.from) - 0.005;
+        for m in multiplets.iter().filter(|m| !m.positions.is_empty() || m.protons.is_none_or(|n| n >= 0.5)) {
             let mut labels: Vec<String> = positions
                 .iter()
                 .filter(|p| m.positions.contains(&p.name))
                 .flat_map(|p| p.atoms.first().and_then(|a| protons.get(a)).into_iter().flatten())
-                .filter(|(_, s)| *s >= low && *s <= m.from + 0.005)
+                .filter(|(_, s)| *s >= m.to - BESIDE && *s <= m.from + BESIDE)
                 .map(|(l, _)| l.clone())
                 .collect();
             labels.dedup();
             list.signals.push(ListedSignal {
-                at: vec![at(Some(m.shift), labels)],
+                at: vec![if m.is_wide() {
+                    record::Position { until: Some(m.to), ..at(Some(m.from), labels) }
+                } else {
+                    at(Some(m.shift), labels)
+                }],
                 multiplicity: m.pattern.clone(),
                 couplings: m.couplings.iter().map(|j| PartnerCoupling { value: *j, with: None }).collect(),
-                nuclei: m.protons.map(f64::round),
+                nuclei: m.protons.map(f64::round).filter(|n| *n > 0.0),
                 ..ListedSignal::default()
             });
         }
