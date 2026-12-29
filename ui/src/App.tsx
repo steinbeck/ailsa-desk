@@ -42,6 +42,7 @@ import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
 import { Button } from "./parts";
 import { Icon } from "./parts/icons";
+import { Question } from "./parts/Question";
 import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
@@ -99,6 +100,7 @@ export function App() {
       <DiagnosticsWindow />
       <UpdateWindow />
       <ConcludeWindow />
+      <Question />
       <JournalWindow />
       <ConditionsWindow />
       <AiStartWindow />

@@ -2,7 +2,9 @@
  * What there is to say about the file of the project and about what did not work. It has lines of its own below the bar: a
  * sentence with two names of files in it would push everything else out of the bar.
  */
+import type { ReactNode } from "react";
 import { create } from "zustand";
+import { saveAs, saveOverProtection } from "../core/actions";
 import { dismiss, useNotice } from "../core/notice";
 import { useProject } from "../core/project";
 import { said, useT } from "../i18n";
@@ -43,13 +45,27 @@ export function SaveWord() {
 }
 
 export function Messages() {
+  const t = useT();
+  const failed = useProject(s => s.saved?.up_to_date === false);
+  const isProtected = useProject(s => s.saved?.protected ?? false);
   const { text, news } = useNotice();
   const problem = useFileProblem();
   const aside = useAside(s => s.text);
   return (
     <>
       {problem && problem !== aside ? (
-        <Line text={problem} role="alert" close={() => useAside.setState({ text: problem })} />
+        <Line text={problem} role="alert" close={() => useAside.setState({ text: problem })}>
+          {failed ? (
+            <Button small onPress={() => void saveAs()}>
+              {t("save.as")}
+            </Button>
+          ) : null}
+          {isProtected ? (
+            <Button small onPress={() => void saveOverProtection()}>
+              {t("save.replaceProtected")}
+            </Button>
+          ) : null}
+        </Line>
       ) : null}
       {text ? <Line text={text} news={news ?? false} role={news ? "status" : "alert"} close={dismiss} /> : null}
     </>
@@ -61,16 +77,20 @@ function Line({
   news = false,
   role,
   close,
+  children,
 }: {
   text: string;
   news?: boolean;
   role: "alert" | "status";
   close: () => void;
+  /** What can be done about it. */
+  children?: ReactNode;
 }) {
   const t = useT();
   return (
     <p className="notice-line" data-news={news || undefined} role={role}>
       <span>{text}</span>
+      {children}
       <Button look="quiet" small aria-label={t("close")} onPress={close}>
         <Icon name="close" />
       </Button>

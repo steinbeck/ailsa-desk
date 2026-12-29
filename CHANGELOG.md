@@ -116,6 +116,10 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
   earlier one, one project file with everything in it, recovery after a crash and of damaged files.
+- **Your file stays yours**: a version that somebody else saves at the same moment is kept, a write-protected file is only replaced if you
+  say so, and rights, labels and links stay.
+- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
+  reach outside their folder, and nothing connects to the network without being asked.
 - **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot reach outside
   their folder, what they unpack to is limited, and nothing connects to the network without being asked.
 - **Look back**: the project as it was after each step, one by one or played, with what the AI said; the record can be searched by words,
