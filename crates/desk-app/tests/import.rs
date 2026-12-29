@@ -176,3 +176,12 @@ fn archives_within_and_links_are_named() {
     assert!(named("measurement.zip").unwrap().contains("öffne die ZIP-Datei selbst"), "{:?}", report.damaged);
     assert!(named("link.dx").unwrap().contains("Verweis"), "{:?}", report.damaged);
 }
+
+#[test]
+fn what_is_not_there_is_said_once() {
+    let b = bench::empty();
+    let paths = vec![b.folder.path().join("Messung").to_string_lossy().into_owned()];
+    let text = b.attempt(desk_core::command::Command::DataImport { paths }).unwrap_err().text;
+    assert_eq!(text.en, "“Messung” cannot be opened: it does not exist.");
+    assert_eq!(text.de, "„Messung“ lässt sich nicht öffnen: es ist nicht vorhanden.");
+}

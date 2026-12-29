@@ -276,6 +276,12 @@ fn killed_while_saving_the_folder_of_the_person_stays_clean() {
         core.child.wait().unwrap();
     }
     println!("{left} files were left behind and cleared away");
+    // Nor do the copies of the sessions that were killed stand on the start screen for ever.
+    let mut core = Core::start(data.path());
+    core.ask("project.open", &json!({ "path": file })).unwrap();
+    core.ask("project.close", &Value::Null).unwrap();
+    assert_eq!(core.ask("projects", &Value::Null).unwrap()["unsaved"], json!([]));
+    assert_eq!(std::fs::read_dir(data.path().join("working")).unwrap().count(), 0);
 }
 
 /// The start page may ask twice at once. Whoever looks whether a project is in use must not make it look so to the other.

@@ -43,6 +43,7 @@ pub struct LeftOut {
 }
 
 const LINK: &str = "a link to another place; links are not followed";
+const CLOSED: &str = "you have no permission to read it";
 /// Spectra full of zeros pack well, a measurement stopped early even a hundredfold. Beyond this size and ratio it is a trap: it
 /// would cost memory and minutes and hold nothing.
 const LARGE: u64 = 64 << 20;
@@ -155,7 +156,18 @@ impl FolderSource {
         let mut left_out = Vec::new();
         let mut open = vec![(root.clone(), String::new(), 0usize)];
         while let Some((dir, prefix, depth)) = open.pop() {
-            let Ok(list) = std::fs::read_dir(&dir) else { continue };
+            let list = match std::fs::read_dir(&dir) {
+                Ok(list) => list,
+                // On the Mac the person decides for some folders whether a program may look into them.
+                Err(e) if prefix.is_empty() => {
+                    let what = format!("cannot be read: {}", why(&e));
+                    return Err(Error::new(ErrorKind::NotAccessible, &name, what));
+                }
+                Err(_) => {
+                    left_out.push(LeftOut { path: prefix, why: CLOSED });
+                    continue;
+                }
+            };
             for item in list.flatten() {
                 let file_name = item.file_name().to_string_lossy().into_owned();
                 if file_name == ".DS_Store" || file_name == "__MACOSX" || file_name.starts_with("._") {
@@ -191,6 +203,12 @@ impl FolderSource {
         }
         entries.sort_by(|a, b| a.path.cmp(&b.path));
         left_out.sort_by(|a, b| a.path.cmp(&b.path));
+        if entries.is_empty()
+            && let Some(closed) = left_out.iter().find(|l| l.why == CLOSED)
+        {
+            let what = "cannot be read: you have no permission to read it";
+            return Err(Error::new(ErrorKind::NotAccessible, format!("{name}/{}", closed.path), what));
+        }
         Ok(Self { root, name, entries, left_out, limits })
     }
 

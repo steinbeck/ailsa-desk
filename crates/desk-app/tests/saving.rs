@@ -176,6 +176,68 @@ fn leftovers_of_a_crash_are_cleared_away() {
     assert_eq!(names(folder.path()), left);
 }
 
+/// The card beside the working copy, which says what the person's file holds.
+fn card(data: &Path) -> PathBuf {
+    let working = data.join("data/working");
+    names(&working).iter().find(|n| n.ends_with(".json")).map(|n| working.join(n)).unwrap()
+}
+
+/// A crash between the exchange and the note about it: the file has everything, and the card does not know.
+#[test]
+fn a_copy_whose_steps_are_all_in_the_file_is_no_unsaved_work() {
+    let (folder, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let file = folder.path().join("case.ailsadesk");
+    let first = desk(data.path());
+    first.app.new_project().unwrap();
+    first.app.save_as(&file).unwrap();
+    first.note("one");
+    let before = std::fs::read(card(data.path())).unwrap();
+    first.app.write_through();
+    std::fs::write(card(data.path()), &before).unwrap();
+    drop(first);
+    let second = desk(data.path());
+    let left = second.app.unsaved();
+    assert!(left.is_empty(), "{left:?}");
+    assert_eq!(names(&data.path().join("data/working")), Vec::<String>::new());
+
+    second.app.open_project(&file).unwrap();
+    second.note("two");
+    let before = std::fs::read(card(data.path())).unwrap();
+    second.app.write_through();
+    let mut stale: serde_json::Value = serde_json::from_slice(&before).unwrap();
+    // One step more reached only the copy: that is unsaved work, but nobody else has changed the file.
+    second.note("three");
+    stale["step"] = json!(3);
+    std::fs::write(card(data.path()), stale.to_string()).unwrap();
+    drop(second);
+    let third = desk(data.path());
+    let left = third.app.unsaved();
+    assert_eq!(left.len(), 1);
+    third.app.resume(Path::new(&left[0].path)).unwrap();
+    third.app.finish();
+    assert_eq!(names(folder.path()), ["case.ailsadesk"]);
+    assert_eq!(notes(&file).len(), 3);
+}
+
+/// Somebody else's version came; the sentence about it stays until somebody has put it aside.
+#[test]
+fn the_news_of_a_second_version_outlives_the_next_saving() {
+    let (folder, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (mine, file, theirs) = shared(folder.path(), data.path());
+    std::fs::copy(&theirs, &file).unwrap();
+    mine.note("mine");
+    mine.app.write_through();
+    let told = mine.problem();
+    assert!(told.en.contains("changed by another program"), "{told:?}");
+    mine.note("more");
+    mine.app.write_through();
+    assert_eq!(mine.problem(), told);
+    assert!(mine.app.saved().up_to_date);
+    // A name of its own settles the matter.
+    mine.app.save_as(&folder.path().join("own")).unwrap();
+    assert_eq!(mine.app.saved().problem, None);
+}
+
 /// The last moment of an exchange in two steps, as on Windows: the old file has another name, the new one is not there yet.
 #[test]
 fn a_crash_between_two_files_leaves_a_way_back() {

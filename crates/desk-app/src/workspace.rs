@@ -110,6 +110,9 @@ pub struct Workspace {
     waiting: Mutex<Option<Waiting>>,
     wake: Condvar,
     problem: Mutex<Option<Text>>,
+    /// What happened to the person's file although it was written. It stays until the project is closed or gets another name;
+    /// the window puts it aside when somebody has read it.
+    news: Mutex<Option<Text>>,
     /// The last writing ended at a protected file.
     protected: Mutex<bool>,
     /// One file of the person at a time, and none while the project is being closed.
@@ -197,6 +200,29 @@ impl Card {
             over_protection: false,
             part: None,
         }
+    }
+
+    /// If a session ended between writing the person's file and noting it here, the file looks like somebody else's. Whose it is
+    /// says the content. None if there is nothing in the copy that the file does not have; the copy is then gone.
+    fn after_crash(mut self, copy: &Path) -> Option<Self> {
+        let Some(file) = self.file.clone().filter(|f| Stamp::of(f).is_some_and(|there| Some(there) != self.seen))
+        else {
+            return Some(self);
+        };
+        // The copy may have to finish or take back a step that was interrupted, so it is opened for writing.
+        let (Ok(ours), Ok(theirs)) = (Store::open(copy), Store::look(&file)) else { return Some(self) };
+        if ours.is_contained_in(&theirs).unwrap_or(false) {
+            drop(ours);
+            self.clear_part(copy);
+            discard(copy);
+            return None;
+        }
+        if theirs.is_contained_in(&ours).unwrap_or(false) {
+            self.seen = Stamp::of(&file);
+            self.saved_step = theirs.load().map_or(0, |l| l.entries.len() as u64);
+            let _ = self.write(copy);
+        }
+        Some(self)
     }
 
     /// Clears away what an earlier session of the app was writing when it ended.
@@ -469,6 +495,7 @@ impl App {
         card.write(&copy).map_err(storage)?;
         let mark = mark(&copy);
         *lock(&self.workspace.open) = Some(Open { copy, card, mark });
+        *lock(&self.workspace.news) = None;
         self.say(None, false);
         self.install(desk);
         self.tell(Event::Saved { saved: self.saved() });
@@ -577,7 +604,8 @@ impl App {
                 open.card.over_protection = agreed.protected;
                 open.card.write(&open.copy).map_err(storage)?;
             }
-            self.say(kept, false);
+            *lock(&self.workspace.news) = kept;
+            self.say(None, false);
         }
         let (title, formula) = self.state().map(|s| about(&s)).unwrap_or_default();
         self.remember(&path, &title, &formula);
@@ -717,7 +745,10 @@ impl App {
                 name_of(&target), name_of(&place)
             )
         });
-        self.say(conflict.or(kept), false);
+        if let Some(news) = conflict.or(kept) {
+            *lock(&self.workspace.news) = Some(news);
+        }
+        self.say(None, false);
         self.tell(Event::Saved { saved: self.saved() });
     }
 
@@ -780,7 +811,7 @@ impl App {
             name: file.map(|f| name_of(f)),
             path: file.map(|f| f.to_string_lossy().into_owned()),
             up_to_date: card.is_some_and(|c| c.file.is_some() && c.saved_step >= c.step),
-            problem: lock(&self.workspace.problem).clone(),
+            problem: lock(&self.workspace.problem).clone().or_else(|| lock(&self.workspace.news).clone()),
             protected: *lock(&self.workspace.protected),
         }
     }
@@ -823,6 +854,7 @@ impl App {
             .filter(|p| p.extension().is_some_and(|e| e == EXTENSION) && Some(p) != current.as_ref())
             .filter(|p| left_behind(p).is_some())
             .filter_map(|p| Card::read(&p).or_else(|| Card::from_copy(&p)).map(|c| (p, c)))
+            .filter_map(|(copy, card)| Some((copy.clone(), card.after_crash(&copy)?)))
             .collect();
         cards.sort_by(|a, b| b.1.opened_at.cmp(&a.1.opened_at));
         cards

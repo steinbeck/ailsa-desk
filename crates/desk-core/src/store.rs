@@ -8,6 +8,7 @@ use crate::text::Text;
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -216,6 +217,27 @@ impl Store {
     pub fn check(&self) -> Result<()> {
         let said: String = self.db.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
         if said == "ok" { Ok(()) } else { Err(StoreError::Damaged(said)) }
+    }
+
+    /// Whether everything in this project is also in `other`, which may have gone on from there. Only for the present format,
+    /// whose steps have checksums. Words of an AI count as well: they come without a step.
+    pub fn is_contained_in(&self, other: &Self) -> Result<bool> {
+        if self.format < 2 || other.format < 2 {
+            return Ok(false);
+        }
+        let rows = |store: &Self, sql: &str| -> Result<HashSet<String>> {
+            let mut statement = store.db.prepare(sql)?;
+            let rows = statement.query_map([], |r| r.get(0))?;
+            Ok(rows.collect::<std::result::Result<_, _>>()?)
+        };
+        for sql in
+            ["SELECT step || ' ' || sha256 FROM journal", "SELECT run || ' ' || line || ' ' || json FROM transcript"]
+        {
+            if !rows(self, sql)?.is_subset(&rows(other, sql)?) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Version of the format of this file.
