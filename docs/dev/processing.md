@@ -83,15 +83,19 @@ cause: baselines (`abs`, `abs1`), symmetrisation, another prediction, another ta
 settings that belong to the spectra are not certain; two DEPT spectra (residual 0.8 and 1.0) and the 13C spectrum of
 `bruker-spirocyclobutane` (0.99) do not match the parameters stored beside them and prove nothing.
 
-**Automatic phase.** Deviation from the vendor's phase at the strongest five lines, 29 phase-sensitive spectra whose stored phase belongs to
-the spectrum: within 5° at all five lines for 22. The others:
+**Automatic phase.** Deviation from the vendor's phase at the strongest five lines, with the usual settings of the app, for 33 phase-sensitive
+spectra whose stored phase belongs to the spectrum: within 5° at all five lines for 24. `tests/limits.rs` measures it in every CI run
+and names the others one by one, with the reason; a new miss is an error there, and so is an entry that is no longer needed.
 
 | Spectrum | Largest deviation | Remark |
 |---|---|---|
-| 1H spirocyclobutane; 13C isoflavone | 8.5°; 5.6° | one line each |
-| 13C, HMQC of 1994 | 10.4°; 6.8° | phased by hand then |
-| NOESY 400 MHz | 6.9° | |
-| HSQC, HMQC Leipzig | 15.7°; 6.7° | five and three lines in all; phased by hand with `PHC1` 0 |
+| HSQC of anethole | 42° | a real error: the methyl group is dispersive in the indirect dimension |
+| COSY with double quantum filter, galanthamine | 53° | antiphase lines have no common phase; the result is called doubtful |
+| NOESY of galanthamine | 16° | 4° at the strongest lines |
+| HSQC, HMQC Leipzig | 15°; 9° | five and three lines in all; phased by hand with `PHC1` 0 |
+| 13C, HMQC of 1994 | 11°; 5.3° | phased by hand then |
+| 13C isoflavone | 8° | one line of five |
+| DEPT-135 of the example | 7° | 4° with the broadening the vendor used |
 
 **When the phase is uncertain.** `AutoPhase` tells how much worse the lines would look a quarter turn further (`contrast`). In 171 measurements (all public
 data and the development cases of the proposals) this was above 0.33 or below 0.25; five of the six below have a phase of the vendor as well,
@@ -106,8 +110,12 @@ spectrum may be upside down.
 An HMBC with echo/antiecho has no common phase in the direct dimension (long-range couplings turn each line differently); use the
 magnitude there.
 
-**Baseline.** Mean of the signal-free regions after correction, in standard deviations of the noise (`tests/judge/flat.py`, 24 spectra,
-fifth-order polynomial): below 0.1 for all 13C and DEPT spectra, below 0.5 for 1H except two (0.51 and 0.64). The outermost 3 % on each side, bent by the receiver filter, are not corrected.
+**Baseline.** Mean of the signal-free regions after correction, in standard deviations of the noise, for 35 1D spectra of several laboratories with the
+usual polynomial of fifth order (`tests/limits.rs`, `tests/judge/flat.py`): below 0.1 for all 13C and DEPT spectra, below 0.5 for 1H except five: eugenol
+0.70, anethole 0.52, isoflavone 0.52, galanthamine 0.87, and the peptide coprisamide 4.3. What is left there lies between the strong lines of the
+aliphatic protons, 4 to 8 deviations high; the smooth curve brings eugenol, anethole and galanthamine below 0.15. For coprisamide, with hardly
+a gap between its lines, no method is below 1.6. The outermost 3 % on each side, bent by the receiver filter, are not corrected. In sucrose in water the
+foot of the solvent leaves no point without signal, so nothing can be said.
 
 **HMBC evaluated by hand.** Of the example `porella-07` a list of 40 correlations exists that was made by eye. At the crossings of its 14
 carbons and 12 protons:
@@ -130,9 +138,20 @@ with a warning, 4 with other readings (1.83 and 1.76 ppm overlap), one without a
 close to the diagonal to say anything and are named. The matrix of the vendor was symmetrised, which is recognised and reported: there
 both sides are always present and prove nothing.
 
-**Multiplets.** Sixteen synthetic patterns from `s` to `ddt`, with and without roof effect, give the right pattern and couplings within 0.3 Hz.
-On 1H spectra of three laboratories separate signals are read correctly (ibuprofen: q 7.16, d 7.18, sept 6.75, d 7.17, d 6.61 Hz) and
-AA'BB' systems stay `m` with the reason. No independent list of couplings was available for a count.
+**Multiplets.** Twenty-two synthetic patterns from `s` to `ddt` and up to nine equal neighbours, with and without roof effect, give the right pattern and
+couplings within 0.3 Hz. In noise, from ten times its height up, a pattern gets its own name or none, never another one.
+
+Against published values (`tests/literature.rs`, measured spectra of three laboratories, limit 0.3 Hz): twelve of twelve.
+
+| Signal | Published | Found |
+|---|---|---|
+| sucrose H-1; H-3'; H-4'; H-2 | d 3.8; d 9.0; dd 9.0, 8.3; dd 10.1, 3.8 ([GISSMO](https://doi.org/10.1021/acs.analchem.7b02884)) | d 3.9; d 8.8; t 8.6; dd 10.0, 3.9 |
+| ibuprofen, five signals | d 6.6; d 7.2; nonet 6.8; d 7.0; q 7.2 ([its benzylamide](https://doi.org/10.1021/jo400509n)) | d 6.6; d 7.2; nonet 6.8; d 7.2; q 7.2 |
+| anethole, side chain | dq 15.7, 1.6; dq 15.7, 6.6; dd 6.6, 1.6 ([isoeugenol](https://doi.org/10.3390/foods13050720)) | dq 15.8, 1.7; dq 15.7, 6.6; dd 6.6, 1.7 |
+
+The same coupling read at both of its ends agrees within 0.15 Hz in all eight pairs tested, among them H-2/H-3 (10.0) and H-3/H-4 (9.1) of
+sucrose. Until 2026-12-28 this page called the CH of ibuprofen a correct septet. It has eight neighbours; the patterns ended at six then, and a septet
+leaves only 9 % of the curve of a nonet unexplained.
 
 ## Methods worth knowing
 
@@ -149,8 +168,18 @@ AA'BB' systems stay `m` with the reason. No independent list of couplings was av
   *seen*, *missing* although it should be visible, or *buried* in the noise of its own row or column, which speaks neither for nor against.
 - **Satellites:** two lines of similar height, symmetrical around a proton at its own carbon, with a splitting usual for the shift of the
   carbon. Every line of a multiplet needs its own partner on the other side; a line without one is taken for something real. Without the pairs from the HSQC many real correlations get the warning as well; pass them.
-- **Multiplets:** candidates from the distances between lines, then a fit of the curve. Named only if less than 10 % of the curve is left over,
-  every line is explained and no other pattern of the same complexity does as well.
+- **Multiplets:** candidates from the distances between lines, then a fit of the curve on a straight line of its own. Named only if less than 10 % of
+  the curve is left over (noise not counted), every line is explained, every line of the pattern is where it should be, inside the stretch and beside
+  it, and no other pattern of the same complexity does as well. Two patterns count as equal if their difference may come from noise or
+  from the shape of the lines. A stretch that ends on a line, or beside a line that seems to belong to it, gets no name but says
+  so. Outer lines lost in the noise are counted in a remark. `m` comes with the distance of the lines where it is the same everywhere.
+- **Integrals:** the plain sum, except where the spectrum goes on evenly beside the stretch at a level that matters (5 % of the area): on the foot of a
+  solvent line or on a rolling baseline. Then a straight line is taken off, drawn, and the number of protons marked with ≈. Six signals of
+  sucrose in water give 0.9, 1.0, 1.1, 2.0, 1.1 and 1 protons that way, where 1, 1, 1, 2, 1 and 1 are expected; the plain sums said 4.4, 5.4, 3.2, 1.3,
+  1.1 and 1. The foot is bent and the line is not, so a few per cent stay uncertain. A limit on the flank of the signal itself, or in the valley
+  before the next one, is left alone.
+- **A place somebody points at** (`summit`): the search widens in steps up to 12 pixels of the picture, because in a whole 13C spectrum a pixel covers
+  sixty points. A top has to be higher than noise reaches among as many points, otherwise nothing is set.
 
 ## Speed
 

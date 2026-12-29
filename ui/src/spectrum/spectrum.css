@@ -201,6 +201,18 @@
   width: 100%;
   height: 100%;
 }
+/* Said once in the corner, out of the way of the signals. */
+.map-note {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto 4px 6px;
+  max-width: 60%;
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--chart) 85%, transparent);
+  color: var(--ink-soft);
+  pointer-events: none;
+}
 .overlay {
   position: absolute;
   inset: 0;

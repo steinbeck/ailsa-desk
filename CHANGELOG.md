@@ -8,6 +8,9 @@ readable.
 
 ### Added
 
+- Multiplets with up to nine equal neighbours, from `sept` over `oct` and `nonet` to `decet`. Where no pattern is certain the app writes
+  `m` with the reason and the distance of the lines.
+- Several spectra in one picture are named after their sample when they show the same experiment.
 - Each step in the record opens: its settings, what is new, changed or gone, and for an AI the exchange with the app word by word. What an
   AI only looked at, and changes that were refused, stand as quiet lines between the steps.
 - The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
@@ -43,6 +46,14 @@ readable.
 
 ### Fixed
 
+- 2D spectra whose size is no power of two stayed empty: all that Mnova writes from JEOL data, many NMRPipe files and strips from
+  TopSpin. Spectra of any size are drawn now, also on computers whose graphics card is missing or refuses.
+- A click with the tool Peaks in a spectrum shown as a whole landed in the noise beside the line. It now looks as far as you can aim, and
+  sets no signal where nothing stands out from the noise. A double-click goes one zoom step back in every tool.
+- The CH of an isobutyl group was called a septet; it is a nonet. A stretch whose limits cut a multiplet got a wrong name without a word.
+- A multiplet drawn over an integral counted its protons twice.
+- Integrals on the foot of the solvent or on a sloping baseline were several times too large. A straight line is taken off now and
+  shown, and the number is marked as less certain. New limits change the number of protons with the area.
 - Nitrogen was taken with three bonds and sulfur with two without a word, so a nitro compound or a sulfone was missing among the
   structures. If the formula allows another number and nobody has said anything, the app now asks, and says so beside the result.
 - Renaming an atom turned its proposed hydrogens and hybridisation into decisions of yours.
@@ -57,6 +68,8 @@ readable.
 - A long message, for example about a project of an older version, lay on top of the AI bar and the name of the project. Messages now have a
   line of their own below, and in a narrow window the AI bar has one too.
 - The slider for contours and height moves visibly with the arrow keys.
+- An AI got mass, infrared and UV spectra as if they were shifts in ppm, a mass cut to two digits. It now gets m/z with four digits, cm⁻¹
+  and nm, and reads what you read beside a peak: the ion of the formula, or that C=O absorbs there. Pictures name these units too.
 - Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.

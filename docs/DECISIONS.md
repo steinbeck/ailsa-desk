@@ -49,12 +49,14 @@ and nothing has to be drawn twice. *Rejected:* a search for each step while play
 would write into the record).
 
 **D-63 The person's file is exchanged, not overwritten.** A complete copy is made in the app's own folder, written beside the file, and then
-the two change places in one step (`renameat2`, `renamex_np`, `ReplaceFile`). Only then the version that was there is looked at: if it is
+the two change places in one step (`renameat2`, `renamex_np`). Windows needs two: the old file aside, the new one in, neither over a name
+that is in use. Only then the version that was there is looked at: if it is
 not the one the app knew, it goes back and ours gets a name of its own. *Why:* looking first and replacing afterwards leaves a gap in which
 a synchronisation loses its version without a word. The project is not held meanwhile, so nobody waits for a slow server. *Left over:*
 sticks and most servers cannot exchange files. There the file is looked at directly before it is replaced; the gap is one call to the
 system wide. *Rejected:* a lock file (synchronisations and other programs do not know it); writing into the existing file (half a file
-after a crash).
+after a crash); `ReplaceFile` of Windows (if another program comes in between, it puts the old file back over theirs, as a test in CI
+showed).
 
 **D-06 Some statements LSD cannot express are checked afterwards.** LSD has no way to say "this proton belongs to C-9 or
 C-10", and its tolerance for long couplings (`ELIM`) applies to all correlations together. LSD receives the weaker
@@ -138,6 +140,17 @@ with the wheel and gets its own preset. *Evidence:* comparison of the public man
 
 **D-12 Vendor-processed spectra come first.** The spectrum the spectroscopist saw is the one shown first; own processing is
 named as such. *Why:* a frequent complaint is that the same data look different in another program.
+
+**D-93 A multiplet gets a name without doubt, or none.** Every line a pattern predicts has to be there, inside the stretch and beside it,
+and no other pattern may fit as well. Otherwise it is `m` with the reason and, where the lines are evenly spaced, their distance.
+*Why:* a nonet read as a septet costs two neighbours, and nobody looks again at a name. *Evidence:* published couplings and both ends
+of each coupling, `crates/spectro-dsp/tests/literature.rs`. *Price:* below about fifty times the noise many patterns with more than four
+neighbours stay without a name.
+
+**D-94 A straight line is taken off below a signal where the spectrum is not at zero.** Only where the curve goes on evenly beside the
+stretch and the line makes up more than 5 % of the area; it is drawn, and the number of protons is marked with ≈. *Why:* on the foot of
+the water the sum gave sucrose 4.4 protons for one. *Rejected:* asking each time; taking it off always, which costs signals with narrow
+limits their feet.
 
 ## Engines
 

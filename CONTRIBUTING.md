@@ -69,7 +69,9 @@ npm --prefix ui run check && npm --prefix ui test
 python3 tools/docs.py
 ```
 
-Tests that need an engine or the chemistry runtime say so and are skipped if the variables above are not set.
+Tests that need an engine or the chemistry runtime say so and are skipped if the variables above are not set. The same holds for the
+comparisons with measured spectra: `python3 tools/testdata/fetch.py --subset measuring --dest <folder>` fetches them (113 MB), and
+`AILSA_DESK_TESTDATA=<folder>` tells the tests where they are.
 
 Switch on the hooks once per clone. They stop a commit that holds a secret, a path into a home folder or build output, and need
 [gitleaks](https://github.com/gitleaks/gitleaks#installing):

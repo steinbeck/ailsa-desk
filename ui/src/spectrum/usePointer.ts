@@ -20,6 +20,8 @@ export interface Handlers {
   /** Rectangle drawn with the left button, in pixels. */
   box(from: [number, number], to: [number, number], zoom: boolean): void;
   click(x: number, y: number, event: { shiftKey: boolean }): void;
+  /** Whether a double-click means something here. A click then waits a moment, or its first half would already have acted. */
+  mayBeDouble(): boolean;
   move(x: number, y: number): void;
   leave(): void;
   back(): void;
@@ -27,6 +29,9 @@ export interface Handlers {
 
 /** Events of one turn follow each other faster than this. */
 const ONE_TURN = 160;
+
+/** How long a click waits for a second one, in ms. Most double-clicks are faster; a slower one still goes back. */
+const DOUBLE = 280;
 
 /** Place of the drawing without the border around it. */
 export function inside(element: HTMLElement): { left: number; top: number; width: number; height: number } {
@@ -114,6 +119,22 @@ export function usePointer(
     shift: boolean;
     alt: boolean;
   } | null>(null);
+  const waiting = useRef(0);
+  const lastClick = useRef<{ time: number; at: [number, number] } | null>(null);
+  useEffect(() => () => window.clearTimeout(waiting.current), []);
+  const click = (at: [number, number], e: ReactPointerEvent) => {
+    window.clearTimeout(waiting.current);
+    const before = lastClick.current;
+    const second =
+      before !== null &&
+      e.timeStamp - before.time < DOUBLE &&
+      Math.hypot(at[0] - before.at[0], at[1] - before.at[1]) < 6;
+    lastClick.current = second ? null : { time: e.timeStamp, at };
+    if (second) return;
+    const act = latest.current.click;
+    if (latest.current.mayBeDouble()) waiting.current = window.setTimeout(() => act(...at, e), DOUBLE);
+    else act(...at, e);
+  };
   const place = (e: ReactPointerEvent): [number, number] => {
     const box = area.current && inside(area.current);
     return box ? [e.clientX - box.left, e.clientY - box.top] : [0, 0];
@@ -153,7 +174,7 @@ export function usePointer(
       if (!d) return;
       const at = place(e);
       if (!d.moved) {
-        if (e.button === 0) latest.current.click(...at, e);
+        if (e.button === 0) click(at, e);
       } else if (!d.pan && !d.alt) latest.current.box(d.from, at, d.shift);
     },
     onPointerCancel: () => {
@@ -164,7 +185,10 @@ export function usePointer(
       over.current = null;
       latest.current.leave();
     },
-    onDoubleClick: () => latest.current.back(),
+    onDoubleClick: () => {
+      window.clearTimeout(waiting.current);
+      latest.current.back();
+    },
     onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
   };
 }

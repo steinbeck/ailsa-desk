@@ -37,7 +37,8 @@ float extremeValue(vec2 p, vec2 scale) {
   ivec2 lim = max(uSize >> lod, ivec2(1)) - 1;
   ivec2 lo = clamp(ivec2(floor((p - 0.5 * scale + 0.5) / k)), ivec2(0), lim);
   ivec2 hi = clamp(ivec2(floor((p + 0.5 * scale + 0.499) / k)), ivec2(0), lim);
-  hi = min(hi, lo + 15);
+  // A spectrum with far more columns than rows has many points along one axis under a pixel and few along the other.
+  hi = min(hi, lo + 255);
   float v = 0.0;
   for (int y = lo.y; y <= hi.y; y++) for (int x = lo.x; x <= hi.x; x++) v = bigger(v, texelFetch(uData, ivec2(x, y), lod).r);
   return v;
@@ -50,7 +51,7 @@ float mixedValue(vec2 p, vec2 scale) {
   float across = clamp(wide ? p.y : p.x, 0.0, float((wide ? uSize.y : uSize.x) - 1));
   float width = wide ? scale.x : scale.y, middle = wide ? p.x : p.y;
   int most = (wide ? uSize.x : uSize.y) - 1;
-  int lo = clamp(int(floor(middle - 0.5 * width + 0.5)), 0, most), hi = clamp(int(floor(middle + 0.5 * width + 0.499)), lo, min(most, lo + 63));
+  int lo = clamp(int(floor(middle - 0.5 * width + 0.5)), 0, most), hi = clamp(int(floor(middle + 0.5 * width + 0.499)), lo, min(most, lo + 255));
   int i = int(across), j = min(i + 1, (wide ? uSize.y : uSize.x) - 1);
   float a = 0.0, b = 0.0;
   for (int k = lo; k <= hi; k++) {
@@ -109,7 +110,10 @@ export interface Matrix {
   /** Points along the horizontal and the vertical axis. */
   width: number;
   height: number;
-  /** Size of each level of the pyramid, the matrix itself first. */
+  /**
+   * Size of each level of the pyramid, the matrix itself first. WebGL takes only halves, rounded down, until both sides are 1;
+   * the core makes them so (`spectro_dsp::view::pyramid`).
+   */
   levels: [number, number][];
   values: Float32Array;
 }
@@ -139,7 +143,15 @@ interface Program {
   uniforms: Uniforms;
 }
 
-export class Contours {
+/** Draws a spectrum into its canvas: the graphics card here, the processor in `computed.ts`. */
+export interface Painter {
+  /** Throws if it cannot show this spectrum. */
+  load(matrix: Matrix): void;
+  draw(window: Window2D, look: Look, width: number, height: number, ratio: number): void;
+  dispose(): void;
+}
+
+export class Contours implements Painter {
   readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   private readonly gl: WebGL2RenderingContext;
   private readonly heights: Program;
@@ -191,7 +203,11 @@ export class Contours {
 
   load(matrix: Matrix): void {
     const gl = this.gl;
+    const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    if (matrix.width > most || matrix.height > most)
+      throw new Error(`${matrix.width} x ${matrix.height} points, the graphics card takes ${most} along a side`);
     if (this.data) gl.deleteTexture(this.data);
+    this.data = null;
     this.data = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.data);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
@@ -205,7 +221,8 @@ export class Contours {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     this.size = [matrix.width, matrix.height];
     const error = gl.getError();
-    if (error) throw new Error(`the graphics card refused the spectrum (${error})`);
+    if (error || gl.isContextLost())
+      throw new Error(`the graphics card refused ${matrix.width} x ${matrix.height} points (${error})`);
   }
 
   private frame(width: number, height: number): WebGLTexture {

@@ -7,7 +7,7 @@ import { useAll, useSample } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Range } from "../generated/Range";
 import type { Spectrum } from "../generated/Spectrum";
-import { ppm, useT } from "../i18n";
+import { ppm, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { askHere } from "../spectrum/ask";
 import { multipletName, protonsOf, readCouplings } from "../spectrum/integral";
@@ -82,7 +82,9 @@ export function IntegralsPanel({ spectrum }: { spectrum: Spectrum }) {
               <span className="soft small signal-snr">
                 {r.atoms.map(a => atoms.find(x => x.id === a)?.label ?? "").join(", ")}
               </span>
-              {r.multiplet ? <span className="small soft signal-hint">{multipletName(r.multiplet)}</span> : null}
+              {r.multiplet ? <span className="small soft signal-hint">{multipletName(r.multiplet, t)}</span> : null}
+              {r.multiplet?.note ? <span className="small signal-hint">{said(r.multiplet.note)}</span> : null}
+              {r.line ? <span className="small signal-hint">{t("integrals.sloping")}</span> : null}
             </button>
           ))}
         </div>
@@ -159,6 +161,8 @@ function RangeForm({ range }: { range: Range }) {
           shift: multiplet?.shift ?? (range.from + range.to) / 2,
           pattern: pattern.trim() || "m",
           couplings: read ?? [],
+          spacing: null,
+          note: null,
         },
       }),
     );

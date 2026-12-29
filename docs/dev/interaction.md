@@ -17,7 +17,7 @@ Analysis V3).
 | Shift + drag, any other tool | zoom | zoom |
 | Drag with middle or right button, space + drag | pan | pan |
 | Arrow keys | pan (Shift: larger steps) | pan |
-| Double-click | one zoom step back | one zoom step back |
+| Double-click, any tool | one zoom step back | one zoom step back |
 | `F` | show everything | show everything |
 | `Z`, Shift + `Z` | zoom in, out, around the middle | the same |
 | `B` | a stretch with the keys: arrows (Shift: far, Alt: one pixel), Enter, arrows, Enter. The tool decides what becomes of it, as with a drag; twice Enter at one place is a click | a box, the same way |
@@ -27,9 +27,9 @@ Analysis V3).
 | Key | Tool |
 |---|---|
 | `Esc` | back to the basic tool (zoom), from anywhere |
-| `K` | peaks: click = nearest maximum, Shift + click = exactly here, drag = all maxima in the box |
+| `K` | peaks: click = top of the nearest signal within 12 pixels, Shift + click = exactly here, drag = all maxima in the box |
 | `I` | integral or range: drag |
-| `J` | multiplet: drag, or click an integral |
+| `J` | multiplet: drag, or click an integral. Over a signal that has its integral, dragging moves the limits of that one |
 | `R` | reference: click a peak, type its value |
 | `A` | assign: click a peak or an integral, then an atom, or the other way round |
 | `C` | crosshair: on, mirrored at the diagonal (only where there is one), off |
@@ -38,6 +38,10 @@ Analysis V3).
 | `Delete`, `Backspace` | remove what is selected |
 | `U`, `H`, `X` | selected correlation: use, hold back, reject |
 
+- A click in the peak tool never sets a signal in the noise. If nothing stands out near it, a line at the top says so; with Shift the
+  signal is set all the same and carries a note.
+- While there is a zoom step to go back to, a click with a tool waits 280 ms for a second one, or the first half of a double-click would
+  already have set a signal.
 - The crosshair is linked across all spectra with the same nucleus.
 - In the peak tool a peak can be dragged (it finds the next top, with Shift it stays exactly there) and pushed with the arrow
   keys; many small steps are one step in the record.

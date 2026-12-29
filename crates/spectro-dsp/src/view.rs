@@ -52,8 +52,13 @@ pub struct Layer {
     pub values: Vec<f32>,
 }
 
-/// Halves a matrix again and again until neither side is longer than `smallest`. Of each four values the one furthest from zero
-/// is kept with its sign, so no cross-peak disappears when the view is zoomed out. The full matrix is not repeated.
+/// Halves a matrix again and again until neither side is longer than `smallest`. Of the values that fall together the one
+/// furthest from zero is kept with its sign, so no cross-peak disappears when the view is zoomed out. The full matrix is not
+/// repeated.
+///
+/// An odd number of rows or columns is rounded down, as WebGL demands of the reduced copies of a texture. The row or column
+/// left over goes into the last one, which then stands for three. So index `i` of the matrix is always found at `i >> n` of
+/// copy `n`, or in the last place if that lies beyond.
 pub fn pyramid(values: &[f64], rows: usize, columns: usize, smallest: usize) -> Vec<Layer> {
     let mut layers: Vec<Layer> = Vec::new();
     if rows == 0 || columns == 0 || values.len() != rows * columns {
@@ -73,15 +78,21 @@ pub fn pyramid(values: &[f64], rows: usize, columns: usize, smallest: usize) -> 
 }
 
 fn halve<T: Sync>(values: &[T], rows: usize, columns: usize, read: impl Fn(&T) -> f32 + Sync) -> Layer {
-    let (r, c) = (rows.div_ceil(2), columns.div_ceil(2));
+    let (r, c) = ((rows / 2).max(1), (columns / 2).max(1));
     let mut out = vec![0.0f32; r * c];
-    let larger = |a: f32, b: f32| if b.abs() > a.abs() { b } else { a };
+    // starting from 0 leaves out values that are not numbers
+    let largest =
+        |some: &[T], so_far: f32| some.iter().map(&read).fold(so_far, |a, v| if v.abs() > a.abs() { v } else { a });
     out.par_chunks_mut(c).enumerate().for_each(|(i, out)| {
-        let upper = &values[2 * i * columns..(2 * i + 1) * columns];
-        let lower = if 2 * i + 1 < rows { &values[(2 * i + 1) * columns..(2 * i + 2) * columns] } else { upper };
-        for (o, (u, l)) in out.iter_mut().zip(upper.chunks(2).zip(lower.chunks(2))) {
-            // starting from 0 leaves out values that are not numbers
-            *o = u.iter().chain(l).fold(0.0, |a, v| larger(a, read(v)));
+        let end = if i + 1 == r { rows } else { 2 * i + 2 };
+        for row in values[2 * i * columns..end * columns].chunks_exact(columns) {
+            let (pairs, rest) = row.split_at(2 * (c - 1));
+            for (o, pair) in out.iter_mut().zip(pairs.as_chunks::<2>().0) {
+                *o = largest(pair, *o);
+            }
+            if let Some(o) = out.last_mut() {
+                *o = largest(rest, *o);
+            }
         }
     });
     Layer { rows: r, columns: c, values: out }
@@ -128,10 +139,42 @@ mod tests {
         let mut v = vec![0.5; r * c];
         v[2 * c + 6] = -8.0;
         v[4 * c] = 3.0;
-        let layers = pyramid(&v, r, c, 2);
-        assert_eq!(layers.iter().map(|l| (l.rows, l.columns)).collect::<Vec<_>>(), [(3, 4), (2, 2)]);
-        assert_eq!(layers[0].values[4 + 3], -8.0);
-        assert_eq!(layers[0].values[2 * 4], 3.0);
-        assert_eq!(layers[1].values, [0.5, -8.0, 3.0, 0.5]);
+        let layers = pyramid(&v, r, c, 1);
+        assert_eq!(layers.iter().map(|l| (l.rows, l.columns)).collect::<Vec<_>>(), [(2, 3), (1, 1)]);
+        // What is left over at the end belongs to the last row and the last column.
+        assert_eq!(layers[0].values, [0.5, 0.5, 0.5, 3.0, 0.5, -8.0]);
+        assert_eq!(layers[1].values, [-8.0]);
+    }
+
+    /// WebGL fixes the sizes of the reduced copies of a texture: half, rounded down, at least 1, until both are 1. Any other
+    /// size is refused, and the spectrum stays empty.
+    #[test]
+    fn pyramid_has_the_sizes_a_graphics_card_expects() {
+        for (r, c) in
+            [(1024, 2048), (820, 1024), (1640, 2048), (6554, 512), (1281, 512), (206, 512), (1, 7), (9, 1), (1, 1)]
+        {
+            let sizes: Vec<_> = pyramid(&vec![0.0; r * c], r, c, 1).iter().map(|l| (l.rows, l.columns)).collect();
+            let levels = r.max(c).ilog2() as usize;
+            let expected: Vec<_> = (1..=levels).map(|l| ((r >> l).max(1), (c >> l).max(1))).collect();
+            assert_eq!(sizes, expected, "{r} x {c}");
+        }
+    }
+
+    /// A single peak anywhere, also in the last row and column of an odd matrix, is in every copy: in the cell its index falls
+    /// into, or in the last one.
+    #[test]
+    fn pyramid_loses_no_peak_and_moves_none() {
+        for (r, c) in [(5, 7), (8, 13), (1, 11), (31, 3)] {
+            for at in 0..r * c {
+                let mut v = vec![0.0; r * c];
+                v[at] = -4.0;
+                for (l, layer) in pyramid(&v, r, c, 1).iter().enumerate() {
+                    let (row, column) = (at / c, at % c);
+                    let cell = ((row >> (l + 1)).min(layer.rows - 1), (column >> (l + 1)).min(layer.columns - 1));
+                    let found: Vec<_> = (0..layer.values.len()).filter(|i| layer.values[*i] != 0.0).collect();
+                    assert_eq!(found, [cell.0 * layer.columns + cell.1], "{r} x {c}, peak {row}, {column}, copy {l}");
+                }
+            }
+        }
     }
 }

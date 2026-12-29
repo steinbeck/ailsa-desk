@@ -15,6 +15,7 @@
    "processed": true,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC0-1.0",
@@ -202,6 +203,7 @@
    "processed": true,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -830,6 +832,7 @@
    "raw": true,
    "processed": true,
    "subsets": [
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -2202,6 +2205,7 @@
    "processed": true,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -2398,6 +2402,7 @@
    "processed": true,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -2662,6 +2667,7 @@
    "processed": true,
    "subsets": [
     "exercise",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -3305,6 +3311,7 @@
    "processed": true,
    "subsets": [
     "exercise",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -3974,6 +3981,7 @@
    "processed": false,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC0-1.0",
@@ -5233,6 +5241,7 @@
    "processed": false,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -5346,6 +5355,7 @@
    "processed": false,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -5437,6 +5447,7 @@
    "processed": false,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC0-1.0",
@@ -5525,6 +5536,7 @@
    "raw": true,
    "processed": false,
    "subsets": [
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -5721,6 +5733,7 @@
    "processed": false,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -5976,6 +5989,7 @@
    "processed": true,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC0-1.0",
@@ -6140,6 +6154,7 @@
    "processed": false,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -6935,6 +6950,7 @@
    "processed": true,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
@@ -7247,6 +7263,7 @@
    "processed": true,
    "subsets": [
     "ci-small",
+    "measuring",
     "full"
    ],
    "license": "CC-BY-4.0",
