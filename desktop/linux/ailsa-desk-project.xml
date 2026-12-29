@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The file type of our projects for Linux. electron-builder writes one as well, but always with the icon of an office document. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ailsa-desk-project">
+    <comment>Ailsa-Desk project</comment>
+    <comment xml:lang="de">Ailsa-Desk-Projekt</comment>
+    <!-- Not "x-office-document": GTK looks for every name in the theme in use before it looks where apps put theirs, and takes that. -->
+    <generic-icon name="application-x-ailsa-desk-project"/>
+    <glob pattern="*.ailsadesk"/>
+    <icon name="application-x-ailsa-desk-project"/>
+  </mime-type>
+</mime-info>

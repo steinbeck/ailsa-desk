@@ -66,6 +66,17 @@ export default async function flow({ start, step, screen, stopByLog, example }) 
         await sleep(4000);
         await screen("icon");
       });
+    else
+      await step("a file manager would show it with its icon", async () => {
+        const script = join(import.meta.dirname, "..", "linux", "fileicon.py");
+        const [type, name, picture] = execFileSync("/usr/bin/python3", [script, first], { encoding: "utf8" }).split(
+          "\n",
+        );
+        assert.equal(type, "application/x-ailsa-desk-project");
+        assert.equal(name, "Ailsa-Desk project");
+        assert.match(picture, /\/hicolor\/48x48\/mimetypes\/application-x-ailsa-desk-project\.png$/);
+        return picture;
+      });
 
     await step("a double click starts the app with the project", async () => {
       doubleClick(first);
