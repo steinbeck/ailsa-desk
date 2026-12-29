@@ -2,6 +2,7 @@
 
 pub mod ai;
 pub mod app;
+pub mod bonds;
 pub mod candidates;
 pub mod checks;
 pub mod chem;
@@ -36,5 +37,7 @@ pub mod solvents;
 pub mod spectra;
 pub mod spectra_rpc;
 pub mod stability;
+mod users_file;
 pub mod wire;
+pub mod words;
 pub mod workspace;

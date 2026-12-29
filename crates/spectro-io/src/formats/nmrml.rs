@@ -179,8 +179,8 @@ impl Document {
         let mut open: Option<Wanted> = None;
         let mut found_root = false;
         loop {
-            let event = reader.read_event().map_err(|e| {
-                Error::malformed(path, format!("the XML is damaged at byte {}: {e}", reader.error_position()))
+            let event = reader.read_event().map_err(|_| {
+                Error::malformed(path, format!("the XML is damaged at byte {}", reader.error_position()))
             })?;
             let (element, is_empty) = match event {
                 Event::Start(element) => (element, false),
@@ -400,6 +400,11 @@ impl Document {
         let mut axis = time_axis(points, self.direct.width_hz, 1.0);
         self.direct.reference(&mut axis);
         axis.group_delay = self.group_delay;
+        if self.direct.width_hz.is_none() {
+            // No referencing could give it a scale in ppm.
+            remarks.push("the file does not state the spectral width; the axis counts points".into());
+            return axis;
+        }
         // A processed spectrum in the same file knows better where the axis lies.
         let same = |s: &&Spectrum| s.range.is_some_and(|(_, _, is_ppm)| is_ppm) && !s.multidimensional;
         if let (Some((first, last, _)), Some(width)) =
@@ -630,9 +635,7 @@ impl Array {
                 .with_decode_allow_trailing_bits(true),
         );
         let letters: Vec<u8> = self.text.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
-        let packed = engine
-            .decode(&letters)
-            .map_err(|e| Error::malformed(path, format!("the encoded data are damaged: {e}")))?;
+        let packed = engine.decode(&letters).map_err(|_| Error::malformed(path, "the encoded data are damaged"))?;
         drop(letters);
         if !self.compressed {
             return Ok(packed);
@@ -642,7 +645,7 @@ impl Array {
         flate2::read::ZlibDecoder::new(packed.as_slice())
             .take(limit.saturating_add(1))
             .read_to_end(&mut bytes)
-            .map_err(|e| Error::malformed(path, format!("the compressed data are damaged: {e}")))?;
+            .map_err(|_| Error::malformed(path, "the compressed data are damaged"))?;
         if bytes.len() as u64 > limit {
             return Err(Error::new(
                 ErrorKind::TooLarge,

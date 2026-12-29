@@ -18,6 +18,7 @@ import { onDrop, saveAs } from "./core/actions";
 import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
+import { useFollowFile } from "./core/fromFile";
 import { moment } from "./core/measure";
 import { useMenuAndKeys } from "./core/menu";
 import { usePreferences } from "./core/preferences";
@@ -42,6 +43,7 @@ import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
 import { Button } from "./parts";
 import { Icon } from "./parts/icons";
+import { Question } from "./parts/Question";
 import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
@@ -99,6 +101,7 @@ export function App() {
       <DiagnosticsWindow />
       <UpdateWindow />
       <ConcludeWindow />
+      <Question />
       <JournalWindow />
       <ConditionsWindow />
       <AiStartWindow />
@@ -119,6 +122,7 @@ function Workplace() {
   useFollowChecks();
   useFollowConditions();
   useFollowIdea();
+  useFollowFile();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div

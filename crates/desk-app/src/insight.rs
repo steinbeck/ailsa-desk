@@ -84,7 +84,7 @@ pub(crate) fn with_lab<T>(
     let lab = Lab {
         engine: &lsd,
         folder: scratch.path(),
-        limits: Limits { time: PATIENCE, solutions: 3000, combinations: 24, parallel: parallel() },
+        limits: Limits { time: PATIENCE, solutions: 3000, combinations: 200, parallel: parallel() },
         cancel: &cancel,
     };
     work(&lab).map_err(|e| trouble(&e))
@@ -193,6 +193,19 @@ pub(crate) fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Cu
             id: posed.atoms.get(*atom).cloned(),
             text: text!("hybridisation of {}", "Hybridisierung von {}"; label(*atom)),
         },
+        Statement::Valence { element } => {
+            let atoms = &posed.problem.atoms;
+            let members: Vec<usize> = (0..atoms.len())
+                .filter(|i| atoms[*i].element == *element && atoms[*i].charge == 0 && atoms[*i].or_valences.is_empty())
+                .collect();
+            Culprit {
+                id: members.first().and_then(|i| posed.atoms.get(*i).cloned()),
+                text: crate::bonds::settled(
+                    element,
+                    &members.iter().map(|i| (label(*i), atoms[*i].valence)).collect::<Vec<_>>(),
+                ),
+            }
+        }
         Statement::Bredt => {
             Culprit { id: None, text: text!("no double bonds at bridgeheads", "keine Doppelbindungen am Brückenkopf") }
         }

@@ -13,6 +13,11 @@ formula: string, formula_origin: Origin | null, charge: number,
  */
 solvent: string | null, 
 /**
+ * Who said so. What a person or an AI said counts more than what the files of the spectra say; projects written before
+ * this field existed have none.
+ */
+solvent_origin: Origin | null, 
+/**
  * Exact mass measured by HRMS with its ion, if known: `[M+H]+ 151.1117`.
  */
 exact_mass: ExactMass | null, };

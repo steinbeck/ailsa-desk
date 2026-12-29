@@ -70,6 +70,15 @@ fn formula(text: &str) -> String {
     out.replace("</sub><sub>", "")
 }
 
+/// `C5H14NO+` with its charge raised.
+fn ion(text: &str, charge: i8) -> String {
+    let size = if charge.unsigned_abs() > 1 { charge.unsigned_abs().to_string() } else { String::new() };
+    match charge {
+        0 => formula(text),
+        c => format!("{}<sup>{size}{}</sup>", formula(text), if c < 0 { '−' } else { '+' }),
+    }
+}
+
 /// A place in the document other parts can point to.
 fn anchor(id: &Id) -> String {
     format!("e-{}", id.as_str().chars().filter(char::is_ascii_alphanumeric).collect::<String>())
@@ -305,6 +314,7 @@ impl Page<'_> {
             }
             Headline::NotEnoughData => self.say("The data are not sufficient", "Die Daten reichen nicht aus"),
             Headline::NotConcluded => self.say("No conclusion yet", "Noch kein Schluss gezogen"),
+            Headline::FromFile => self.say("Structure from the file", "Struktur aus der Datei"),
         };
         let _ = writeln!(self.out, "<h1>{head}</h1>");
         if let Some(by) = &r.concluded_by {
@@ -323,6 +333,20 @@ impl Page<'_> {
                 )),
                 None => self.say("There is no structure to report yet.", "Noch gibt es keine Struktur zu berichten."),
             };
+            let _ = writeln!(self.out, "<p>{words}</p>");
+        }
+        if r.headline == Headline::FromFile {
+            let mut words = self.text(&text!(
+                "Shown is the structure the opened file came with. No conclusion has been drawn yet.",
+                "Zu sehen ist die Struktur, die in der geöffneten Datei stand. Ein Schluss ist noch nicht gezogen."
+            ));
+            if let Some([place, n]) = r.place {
+                words.push(' ');
+                words.push_str(&self.text(&text!(
+                    "The search finds it as well, on place {} of {}.",
+                    "Auch die Suche findet sie, auf Platz {} von {}."; place, n
+                )));
+            }
             let _ = writeln!(self.out, "<p>{words}</p>");
         }
         if r.changed_since.is_some() {
@@ -359,7 +383,7 @@ impl Page<'_> {
             let n = r
                 .unsaturation
                 .map(|n| self.text(&text!(", {} rings and double bonds", ", {} Ringe und Doppelbindungen"; n)));
-            facts.push((self.say("Formula", "Summenformel"), formula(&r.formula) + &n.unwrap_or_default()));
+            facts.push((self.say("Formula", "Summenformel"), ion(&r.formula, r.charge) + &n.unwrap_or_default()));
         }
         if let Some(m) = &r.mass {
             let words = match (m.calculated, m.ppm) {
@@ -954,6 +978,8 @@ mod tests {
         assert_eq!(esc("a\u{202e}b\u{0}c"), "abc");
         assert_eq!(formula("C14H18O2"), "C<sub>14</sub>H<sub>18</sub>O<sub>2</sub>");
         assert_eq!(formula("<b>1"), "&lt;b&gt;<sub>1</sub>");
+        assert_eq!(ion("CH6N", 1), "CH<sub>6</sub>N<sup>+</sup>");
+        assert_eq!(ion("C4H4O4", -2), "C<sub>4</sub>H<sub>4</sub>O<sub>4</sub><sup>2−</sup>");
         assert_eq!(anchor(&"l\"><x>7".into()), "e-lx7");
     }
 

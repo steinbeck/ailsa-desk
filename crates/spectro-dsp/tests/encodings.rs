@@ -238,3 +238,65 @@ fn a_raised_baseline_does_not_shift_the_automatic_phase() {
         assert!(off.abs() < 1.0, "{off} at {x}: {found:?}");
     }
 }
+
+/// Single spectra after growing delays: each row keeps its place and its own sign, and nothing is transformed across them.
+#[test]
+fn the_rows_of_a_series_stay_single_spectra() {
+    let heights = [-1.0, -0.4, 0.2, 0.7, 1.0];
+    let mut values = Vec::new();
+    for height in heights {
+        for k in 0..POINTS {
+            let t = k as f64;
+            values.push(C::from_polar(height * (-4.0 * t / POINTS as f64).exp(), TAU * (7.0 - 5.0) * 0.1 * t + 0.6));
+        }
+    }
+    let block = Block::complex(values.iter().map(|z| z.re).collect(), values.iter().map(|z| z.im).collect());
+    let axes = vec![Axis::rows(heights.len()), time_axis(POINTS, 4000.0, 400.0, 5.0, "1H")];
+    let raw = Dataset::new(axes, block, Experiment { kind: ExperimentKind::Other2d, ..Experiment::unknown() });
+
+    let mut recipe = Recipe::suggest(&raw).unwrap();
+    let unphased = Unphased::new(&raw, &recipe).unwrap();
+    autophase::find(&unphased, &recipe).unwrap().apply(&mut recipe);
+    let spectrum = process(&raw, &recipe).unwrap();
+    let rows = &spectrum.axes[0];
+    assert_eq!((rows.unit, rows.size, rows.first, rows.step), (Unit::Rows, 5, 1.0, 1.0));
+    let columns = spectrum.axes[1].size;
+    let line = |row: usize| {
+        let row = &spectrum.block.re[row * columns..(row + 1) * columns];
+        let (at, height) = row.iter().enumerate().max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())).unwrap();
+        (spectrum.axes[1].value(at as f64), *height)
+    };
+    let full = line(4).1;
+    for (row, height) in heights.iter().enumerate() {
+        let (at, found) = line(row);
+        assert!((at - 7.0).abs() < 0.05, "row {row} at {at} ppm");
+        assert!((found / full - height).abs() < 0.02, "row {row}: {} instead of {height}", found / full);
+    }
+    // The phase of the strongest row is that of all: nothing dips below the baseline beside the last line.
+    let last = &spectrum.block.re[4 * columns..];
+    let lowest = last.iter().copied().fold(0.0, f64::min);
+    assert!(lowest > -0.03 * full, "{} of the height below the baseline", lowest / full);
+    // The same by the way that keeps the phases open.
+    let again = unphased.phased(&recipe).unwrap();
+    let far = again.block.re.iter().zip(&spectrum.block.re).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+    assert!(far < 1e-3 * full, "{far}");
+}
+
+/// Without the spectral width a scale would be made up, and a line broadening in Hz would wipe out the signal.
+#[test]
+fn a_signal_without_spectral_width_gets_no_scale() {
+    let values: Vec<C> =
+        (0..POINTS).map(|k| C::from_polar((-4.0 * k as f64 / POINTS as f64).exp(), TAU * 0.25 * k as f64)).collect();
+    let block = Block::complex(values.iter().map(|z| z.re).collect(), values.iter().map(|z| z.im).collect());
+    let mut axis = Axis::new(POINTS, Domain::Time, Unit::Points, 0.0, 1.0);
+    axis.nucleus = Some("1H".into());
+    let raw = Dataset::new(vec![axis], block, Experiment::unknown());
+    let recipe = Recipe::suggest(&raw).unwrap();
+    assert_eq!(recipe.dims[0].window, Window::None);
+    let spectrum = process(&raw, &recipe).unwrap();
+    let axis = &spectrum.axes[0];
+    assert_eq!((axis.unit, axis.first, axis.step), (Unit::Points, 0.0, 1.0));
+    let (at, _) = spectrum.block.re.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap();
+    // A quarter of the width above the middle, high frequencies first.
+    assert_eq!(at, axis.size / 4);
+}

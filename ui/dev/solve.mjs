@@ -67,7 +67,7 @@ await shot("links");
 await page.getByRole("tab", { name: "Doubts" }).click();
 await page.locator(".whatif tbody .button").first().waitFor();
 await shot("doubts");
-await page.getByRole("button", { name: "Search with one long-range coupling" }).click();
+await page.getByRole("button", { name: "Search with long-range couplings" }).click();
 await page.waitForTimeout(2500);
 await shot("long-range");
 await page.getByRole("tab", { name: "Compare" }).click();

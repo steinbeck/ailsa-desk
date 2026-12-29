@@ -18,6 +18,16 @@ readable.
   objections stand beside the conclusion and in the report.
 - The AI bar shows how much of your subscription is used, as Claude Code reports it.
 - The limit of an AI run can be changed while it works, and raised to go on when it is reached.
+- Sulfoxides, sulfones, nitro groups, N-oxides and phosphates: the number of bonds of S, N and P can be entered for an atom, or left
+  open so that the search tries each.
+- Salts: write the charge behind the formula of the ion (C5H14NO+) and say which atom carries it.
+- The form of an atom has the number of equivalent atoms, and shows why its hydrogens and its hybridisation were proposed.
+- A line can be given to a second atom without taking it from the first.
+- Below the list of atoms you read whether the hybridisations agree with the double bond equivalents of the formula.
+
+- A project opened from an NMReDATA record shows the structure of the record, whether the entries allow it, and its place among the candidates.
+  The report shows it as well until you draw a conclusion.
+- MestReC files (`.mrc`) are recognised, and the app says how to get the data out of them.
 
 ### Changed
 
@@ -30,6 +40,10 @@ readable.
 
 ### Fixed
 
+- Nitrogen was taken with three bonds and sulfur with two without a word, so a nitro compound or a sulfone was missing among the
+  structures. If the formula allows another number and nobody has said anything, the app now asks, and says so beside the result.
+- Renaming an atom turned its proposed hydrogens and hybridisation into decisions of yours.
+- Proposing atoms again moved a charge you had entered.
 - Doubts, conclusion and report are about the structure concluded on, not always about the first candidate. A shift that is not that of its
   signal, carbons without a shift, and correlations allowed to span four bonds are named.
 - Choosing "2–3 bonds" for a correlation no longer takes it out of the searches with long-range couplings without a word.
@@ -46,6 +60,20 @@ readable.
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.
 - FIDs of Oxford Instruments had an axis ten times too wide.
+- **NMReDATA records without a conclusion held the first candidate with an assignment that belongs to another structure.** Now the record holds
+  the structure you concluded, or the one the opened record came with; otherwise nothing is written. If you saved such a record, please
+  save it again.
+- Saving an NMReDATA record lost all lists and correlations if no spectra were in the project. What a file cannot hold is now said.
+- The number of correlations named when a record is opened was too high, and what was left out was not mentioned.
+- Files that are cut short looked complete: the warning stood only under *About*. It now stands at the spectrum and at its name. Empty files
+  were not mentioned at all.
+- One unreadable file among several kept the others from opening.
+- Reasons and remarks about files were in English in the German window.
+- Archives inside archives, links and damaged archives are explained in plain words. A small archive that unpacks to hundreds of megabytes is
+  no longer opened.
+- T1 and diffusion series were shown with an axis in ppm across the series, and one from a Nanalysis spectrometer was transformed across it.
+  An nmrML file without a spectral width got an axis that was made up.
+- Raman spectra were called infrared, and their bands were interpreted as such.
 - A Bruker folder converted from Varian data was listed a second time, as an incomplete Varian measurement.
 - After opening a project again, the task the app gives an AI no longer stands there as words of yours.
 - After a refusal of the model the window says what that means and what you can do, not only the category.
@@ -67,6 +95,9 @@ readable.
 - Using or holding back a correlation without a reason no longer deletes what was measured for it.
 - A shift such as 1.085 is rounded the same way everywhere.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- The solvent you enter now counts, even if the file of a spectrum names another one. If nobody enters it, the lines of the 13C spectrum
+  decide before the file. Lines of the solvent no longer become carbons in such cases.
+- The basis of a proposed atom names the direction a line of a DEPT or APT has in the picture ("points up in APT, like CH and CH3").
 - The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
   smaller than usual, and with finely stepped wheels.
 - Help opens while a window is open, and what was entered there stays.
@@ -113,6 +144,10 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
   earlier one, one project file with everything in it, recovery after a crash and of damaged files.
+- **Your file stays yours**: a version that somebody else saves at the same moment is kept, a write-protected file is only replaced if you
+  say so, and rights, labels and links stay.
+- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
+  reach outside their folder, and nothing connects to the network without being asked.
 - **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot reach outside
   their folder, what they unpack to is limited, and nothing connects to the network without being asked.
 - **Look back**: the project as it was after each step, one by one or played, with what the AI said; the record can be searched by words,
@@ -142,8 +177,8 @@ The first preview. It is a prototype: please check its results, and expect error
   ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
 <!-- known gaps: end -->
 
-Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); errors in reading files stand in
-[file-formats.md](docs/file-formats.md#known-errors).
+Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
+[file-formats.md](docs/file-formats.md).
 
 [Unreleased]: https://github.com/steinbeck/ailsa-desk/commits/main
 [0.1.0]: https://github.com/steinbeck/ailsa-desk/releases

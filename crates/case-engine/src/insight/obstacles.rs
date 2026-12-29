@@ -84,15 +84,19 @@ fn unknown_atoms(problem: &Problem) -> Vec<Obstacle> {
 }
 
 fn ways(problem: &Problem, atom: usize) -> Vec<Way> {
-    let spec = &problem.atoms[atom];
     let alone = problem.atoms.len() == 1;
-    let pairs = spec.hydrogens.iter().flat_map(|h| spec.hybrid.iter().map(move |y| (*h, *y)));
-    pairs
-        .filter_map(|(hydrogens, hybrid)| {
-            let room = problem.room(atom, hydrogens, hybrid).filter(|n| *n > 0 || alone)?;
-            Some(Way { hydrogens, hybrid, room })
-        })
-        .collect()
+    let (readings, _) = problem.readings();
+    let mut ways: Vec<Way> = Vec::new();
+    for settled in readings.iter().map(|r| problem.with_valences(&r.valences)) {
+        let spec = &settled.atoms[atom];
+        for (hydrogens, hybrid) in spec.hydrogens.iter().flat_map(|h| spec.hybrid.iter().map(move |y| (*h, *y))) {
+            let Some(room) = settled.room(atom, hydrogens, hybrid).filter(|n| *n > 0 || alone) else { continue };
+            if !ways.iter().any(|w| (w.hydrogens, w.hybrid, w.room) == (hydrogens, hybrid, room)) {
+                ways.push(Way { hydrogens, hybrid, room });
+            }
+        }
+    }
+    ways
 }
 
 /// Sums of the smallest and largest value over all atoms.

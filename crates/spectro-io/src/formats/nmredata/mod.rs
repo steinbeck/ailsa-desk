@@ -249,7 +249,7 @@ impl Record {
     }
 
     /// The heavy atom itself, or the one that carries this hydrogen.
-    fn carrier(&self, atom: AtomRef) -> Option<usize> {
+    pub fn carrier(&self, atom: AtomRef) -> Option<usize> {
         match atom {
             AtomRef::HydrogensOf(i) => Some(i),
             AtomRef::Atom(i) if self.structure.is_hydrogen(i) => {

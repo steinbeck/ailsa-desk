@@ -104,13 +104,41 @@ function OneSignal({ ask, nucleus }: { ask: Ask; nucleus: string | null }) {
   const list = useMemo(() => candidatesAt(atoms, nucleus, ask.at[0] ?? 0), [atoms, nucleus, ask.at]);
   if (!signal) return null;
   const now = signal.type === "range" ? signal.atoms : atoms.filter(a => a.peak === signal.id).map(a => a.id);
-  // An integral may hold the protons of several atoms; a line belongs to one.
+  // An integral may hold the protons of several atoms. A line mostly belongs to one, so a click moves it; that it belongs to
+  // one more is said with a button of its own.
   const several = signal.type === "range";
+  const together = atoms.filter(a => now.includes(a.id));
+  // A carbon without hydrogen and a CH can share a line by chance only.
+  const meet = (a: readonly unknown[], b: readonly unknown[]) => a.some(x => b.includes(x));
+  const alike = together.every(
+    a =>
+      a.equivalent === null &&
+      meet(a.hydrogens.allowed, together[0]?.hydrogens.allowed ?? []) &&
+      meet(a.hybrid.allowed, together[0]?.hybrid.allowed ?? []),
+  );
+  // The nearest, and those that have no signal yet: they are what a line without an atom is most likely to be.
+  const near = list.filter(x => x.by !== null).slice(0, 6);
+  const offered = [...near, ...list.filter(x => x.by === null).slice(0, 8 - near.length + 2)];
   return (
     <>
       {several ? <p className="small soft">{t("assign.several")}</p> : null}
+      {together.length > 1 && alike && !several ? (
+        <p className="small assign-text">
+          <span className="soft">{t("assign.sameLine", { list: together.map(a => a.label).join(", ") })}</span>{" "}
+          <Button
+            look="quiet"
+            small
+            onPress={() => {
+              const args = { atom: together[0]?.id ?? "", count: together.length };
+              void attempt(run("atoms.set_equivalents", args));
+            }}
+          >
+            {t("assign.equivalent")}
+          </Button>
+        </p>
+      ) : null}
       <ul className="assign-list">
-        {list.slice(0, 8).map(({ atom, by }) => (
+        {offered.map(({ atom, by }) => (
           <AtomChoice
             key={atom.id}
             atom={atom}
@@ -124,6 +152,9 @@ function OneSignal({ ask, nucleus }: { ask: Ask; nucleus: string | null }) {
                   : [atom.id];
               void assign(signal.id, next, !several);
             }}
+            {...(!several && now.length > 0 && !now.includes(atom.id)
+              ? { onAlso: () => void assign(signal.id, [...now, atom.id], false) }
+              : {})}
           />
         ))}
       </ul>
@@ -136,12 +167,16 @@ function AtomChoice({
   by,
   isChosen,
   onChoose,
+  onAlso,
 }: {
   atom: Atom;
   by: number | null;
   isChosen: boolean;
   onChoose: () => void;
+  /** Takes this atom in addition to the present ones. */
+  onAlso?: () => void;
 }) {
+  const t = useT();
   return (
     <li onPointerEnter={() => hover(atom.id)} onPointerLeave={() => hover(null)}>
       <Button look="quiet" className="assign-atom" aria-pressed={isChosen} onPress={onChoose}>
@@ -151,6 +186,18 @@ function AtomChoice({
         <span className="soft small">{atom.label}</span>
         <span className="small assign-distance">{by === null ? "" : tr("assign.away", { by: ppm(by) })}</span>
       </Button>
+      {onAlso ? (
+        <Button
+          look="quiet"
+          small
+          className="assign-also"
+          aria-label={t("assign.alsoLong", { label: atom.label })}
+          hint={t("assign.alsoLong", { label: atom.label })}
+          onPress={onAlso}
+        >
+          {t("assign.also")}
+        </Button>
+      ) : null}
     </li>
   );
 }
@@ -164,7 +211,7 @@ function CrossSignal({ ask, spectrum }: { ask: Ask; spectrum: Spectrum }) {
   const side = (key: "a" | "b", d: number) => (
     <section key={key}>
       <h4 className="small">
-        {axisName(spectrum.axes[d]?.nucleus ?? null, "ppm")} {ppm(ask.at[d] ?? 0)}
+        {axisName(spectrum.axes[d]?.nucleus ?? null, spectrum.axes[d]?.unit ?? "ppm")} {ppm(ask.at[d] ?? 0)}
       </h4>
       <ul className="assign-list">
         {candidatesAt(atoms, spectrum.axes[d]?.nucleus ?? null, ask.at[d] ?? 0)

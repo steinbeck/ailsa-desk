@@ -83,6 +83,7 @@ fn reason(v: &Violation) -> String {
         Violation::Atoms => "atoms".into(),
         Violation::Ring { size } => format!("ring:{size}"),
         Violation::Symmetry { class } => format!("equivalent:{class}"),
+        Violation::Valence { element } => format!("valence:{element}"),
     }
 }
 
@@ -547,7 +548,7 @@ impl LiveSearch {
             let limits = Limits {
                 time: Duration::from_secs(u64::from(inner.limits.seconds)),
                 solutions: inner.limits.solutions,
-                combinations: 12,
+                combinations: 200,
                 parallel: 2,
             };
             (cancel, limits)

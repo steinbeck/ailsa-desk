@@ -84,7 +84,7 @@ const steps = [
     "carbonyl",
     async () => {
       await use(guide(/O1/));
-      await structures(7);
+      await structures(6);
     },
   ],
   [

@@ -5,9 +5,10 @@ import { useAll } from "../core/project";
 import { pickMany } from "../core/selection";
 import type { Spectrum } from "../generated/Spectrum";
 import type { SpectrumKind } from "../generated/SpectrumKind";
-import { type Key, ppm, useT } from "../i18n";
+import { type Key, ppm, said, useT } from "../i18n";
 import { Choose } from "../parts/Choose";
 import { axisName } from "../spectrum/AxisLine";
+import { useWordsOf } from "../spectrum/remarks";
 import { tooClose, useResolution } from "../spectrum/resolution";
 
 /** Names chemists use are the same in both languages; only the vague ones need words. */
@@ -41,7 +42,7 @@ const TWO: readonly SpectrumKind[] = [
   "inadequate",
   "other2d",
 ];
-const OTHER: readonly SpectrumKind[] = ["mass_spectrum", "infrared", "uv_vis"];
+const OTHER: readonly SpectrumKind[] = ["mass_spectrum", "infrared", "raman", "uv_vis"];
 
 export function About({ spectrum }: { spectrum: Spectrum }) {
   const t = useT();
@@ -50,6 +51,9 @@ export function About({ spectrum }: { spectrum: Spectrum }) {
   const kinds = two ? TWO : [...ONE, ...OTHER];
   const mhz = spectrum.axes.at(-1)?.mhz;
   const by = spectrum.kind_origin.from;
+  const words = useWordsOf(spectrum);
+  // What spoils the spectrum comes first.
+  const remarks = [...(words?.remarks ?? [])].sort((a, b) => Number(b.serious) - Number(a.serious));
   return (
     <div className="scroll workbench-body">
       <section className="block">
@@ -60,7 +64,9 @@ export function About({ spectrum }: { spectrum: Spectrum }) {
           onChange={kind => void attempt(run("spectrum.set_kind", { spectrum: spectrum.id, kind }))}
         />
         <p className="small soft">
-          {by === "human" ? t("about.byYou") : t("about.because", { basis: spectrum.kind_basis })}
+          {by === "human"
+            ? t("about.byYou")
+            : t("about.because", { basis: words ? said(words.basis) : spectrum.kind_basis })}
         </p>
       </section>
       <section className="block">
@@ -75,12 +81,14 @@ export function About({ spectrum }: { spectrum: Spectrum }) {
       </section>
       <Resolution spectrum={spectrum} />
       {spectrum.non_uniform ? <p className="block small">{t("process.gaps")}</p> : null}
-      {spectrum.remarks.length > 0 ? (
+      {remarks.length > 0 ? (
         <section className="block">
           <h4>{t("about.remarks")}</h4>
           <ul className="small remarks">
-            {spectrum.remarks.map(r => (
-              <li key={r}>{r}</li>
+            {remarks.map(r => (
+              <li key={r.text.en} className={r.serious ? "attention" : undefined}>
+                {said(r.text)}
+              </li>
             ))}
           </ul>
         </section>

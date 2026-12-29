@@ -53,10 +53,12 @@ pub trait Engine: Sync {
 
 ### Atoms, hydrogens, open alternatives
 
-Hydrogen counts and hybridisations may be open in a problem. For an engine with `assigns_atoms`, the search calls `input` and
-`run` once for each combination that agrees with formula and valences; `assignment` holds the values, so the engine never sees
-an open question. An engine without `assigns_atoms` is run once with an empty `assignment`; its structures are compared with
-the problem by kinds of atoms (as many CH3, CH2 ... as required). Links, bonds and rules name atoms and cannot be checked then.
+Hydrogen counts, hybridisations and the numbers of bonds of S, N and P may be open in a problem. For an engine with `assigns_atoms`, the
+search calls `input` and `run` once for each combination that agrees with formula and valences; `assignment` holds the values, and
+`AtomSpec::valence` the number of bonds, so the engine never sees an open question. An engine without `assigns_atoms` is run once for each
+way to read the numbers of bonds, with an empty `assignment`; its structures are compared with the problem by kinds of atoms (as many
+CH3, CH2 ... as required). A number of bonds other than the usual one stands for a group (`formula::group`); an engine that cannot say
+where double bonds lead lists more, and the check removes the rest. Links, bonds and rules name atoms and cannot be checked then.
 They are reported as unused and unchecked, and the functions in `insight` refuse such an engine.
 
 ### Ending

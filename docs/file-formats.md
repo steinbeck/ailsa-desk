@@ -12,13 +12,16 @@ concluded it from, and you can correct it.
 |---|---|---|---|
 | **Bruker** TopSpin, XWIN-NMR, converted UXNMR | folder with `acqus`; `fid` or `ser`; `pdata/1`, `pdata/2`, ... | 1D and 2D, raw and processed, all processed versions; digital filter; non-uniform sampling is recognised | 3D and more |
 | **JCAMP-DX** 4.24 to 6.0 | `.jdx`, `.dx`, `.jcamp` | 1D and 2D spectra and FIDs, all forms of compression, several blocks in one file | |
-| **Varian / Agilent** VnmrJ | folder with `fid` and `procpar` | 1D and 2D raw data, DEPT series, arrays, measurements stopped early | 3D; processed data inside an open VnmrJ experiment |
+| **Varian / Agilent** VnmrJ | folder with `fid` and `procpar` | 1D and 2D raw data, DEPT series, series of spectra, measurements stopped early | 3D; processed data inside an open VnmrJ experiment |
 | **JEOL** Delta | `.jdf` | 1D and 2D, raw and processed, non-uniform sampling with its list | more than two dimensions |
 | **NMRPipe** | recognised by content: `.fid`, `.ft1`, `.ft2`, ... | 1D and 2D in one file, time or frequency domain | 3D and 4D |
 | **nmrML** | `.nmrML` | 1D FIDs and spectra, 2D FIDs | processed 2D spectra: the format does not describe their axes |
 
 A spectrum processed by the software of the spectrometer is shown first, because it is the one you know. Raw data can be
 processed in the app as well; the result is marked as such.
+
+**Series of spectra**, such as T1 measurements and diffusion, are shown one below the other with their numbers. They are not transformed
+across the series.
 
 **Non-uniformly sampled 2D data** are recognised and named. The app cannot reconstruct them. If your folder contains the
 spectrum reconstructed by the vendor's software, it is used.
@@ -32,12 +35,17 @@ Peaks you mark in them are shown as hints. The search for structures does not us
 | Mass spectra | **mzML** 1.1, plain, indexed or compressed; JCAMP-DX | `.mzML`, `.mzML.gz`, `.jdx`, `.dx` |
 | Infrared, Raman, UV/Vis | **JCAMP-DX** | `.jdx`, `.dx` |
 
-## Records of assigned spectra
+A spectrum whose file says "infrared" but whose name or title says "Raman" is taken for a Raman spectrum; you can correct it.
 
-**NMReDATA** 1.1, 2.0 and older drafts (`.sdf`, alone or with the spectra in a ZIP) hold a structure with its assignment, shifts and
-correlations. The app takes over shifts and labelled correlations as atoms and correlations of a new case. The structure itself is put
-aside as a fragment that is switched off (*Further conditions*), so that it does not decide the search. Signals without an assignment are
-left out. A solved case can be saved as such a record; for that the project should contain the spectra and a conclusion.
+## Records: structure with assignment
+
+**NMReDATA** 1.1, 2.0 and older drafts (`.sdf`, alone or with the spectra in a folder or ZIP) opens in a project without atoms. Shifts,
+hydrogens and correlations become entries you can work with; formula and solvent are taken over. The structure is shown as
+*Structure from the file*, with what the entries say about it. It is not a condition of the search and not a result. The app says
+what it did not take over: cross-peaks without assignment, experiments the search does not use, further records of the same file.
+
+A project can be saved as an NMReDATA record 1.1. An assignment belongs to one structure, so the record holds the structure of your
+conclusion, or as long as you have drawn none, the one the opened record came with. Without either nothing is written.
 
 ## Files that are recognised but cannot be read
 
@@ -46,6 +54,7 @@ There is no free reader for these. The app recognises them by their content, nam
 | Program | What helps |
 |---|---|
 | Mnova (`.mnova`) | Best open the folder the spectrometer wrote. Otherwise in Mnova: *File > Save As > JCAMP-DX* |
+| MestReC (`.mrc`) | Best open the folder the spectrometer wrote. Otherwise Mnova reads it: *File > Save As > JCAMP-DX* |
 | ACD/Labs (`.esp`, `.spectrus`) | *File > Export*, file type JCAMP, for 1D spectra; for 2D the folder the spectrometer wrote |
 | Magritek Spinsolve | switch on JCAMP-DX under *System > Prefs > Setup > Global data storage*, then open the folder |
 | NMRium (`.nmrium`) | *Save as (NMRium)* writes a `.nmrium.zip` with the original data, which can be opened |
@@ -53,21 +62,14 @@ There is no free reader for these. The app recognises them by their content, nam
 | Bruker OPUS, Thermo OMNIC, PerkinElmer Spectrum, GRAMS, JASCO, Shimadzu LabSolutions IR | save or export as JCAMP-DX |
 | Tecmag TNMR, Agilent Cary WinUV, Shimadzu UVProbe | no way to export to a readable format is documented |
 
-Documents of MestReC (`.mrc`) are neither read nor recognised.
+## Incomplete, damaged and empty files
 
-## Known errors
-
-Found by a reviewer on 2026-12-28 (commit `f800788`) and being mended. Whoever mends one takes it off this list.
-
-- **2D spectra that stay empty.** Processed 2D spectra whose number of points is not a power of two are read, but the window does not draw them
-  and says that the graphics card refused them. This concerns JCAMP-DX exports of MestReNova and sections in NMRPipe files.
-- **Incomplete files look complete.** If a file ends early, the part that is there is shown; that something is missing stands only under
-  *Details > About*. Emptied JCAMP-DX, nmrML, NMReDATA and NMRPipe files are not mentioned at all.
-- **Several files at once.** The first one that cannot be read stops the others after it.
-- **Windows and Linux.** *File > Open* offers folders only. Drop single files and ZIP archives on the window instead.
-- **NMReDATA.** Without spectra in the project, a record is written without lists and correlations; without a conclusion it holds the first
-  candidate. The app does not say so.
-- **Raman** spectra are called infrared, and their bands are explained as such.
+- A file that is cut short is opened as far as it goes. A sign at the name of the spectrum and a sentence above it say what is missing.
+- Check values in JCAMP-DX files are compared with the data; if they do not match, the same place says so.
+- A file that cannot be read at all, an empty one for example, is named under *not read* with the reason. Everything else opens. That also
+  holds if you open several files at once.
+- Archives inside archives are not looked into, and links are not followed; both are named. An archive with names that lead out of it, or
+  with a file that unpacks to more than 200 times its size, is not opened.
 
 ## How we know that files are read correctly
 

@@ -758,6 +758,7 @@ mod tests {
             hsqc: Some("HSQC".into()),
             offsets: vec![],
             axis_error: 0.0,
+            of_solvent: vec![],
         }
     }
 

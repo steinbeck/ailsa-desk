@@ -124,8 +124,8 @@ impl Run {
             }
             let announced = parser.header.announced.map_or_else(String::new, |n| format!(" of {n}"));
             remarks.push(format!(
-                "The file is damaged: {} {}{announced} spectra can be read.",
-                error.message,
+                "The file is damaged ({}): {}{announced} spectra can be read.",
+                error.message.trim_end_matches('.'),
                 spectra.len()
             ));
         } else if parser.header.announced.is_some_and(|n| n != spectra.len()) {
@@ -391,7 +391,8 @@ fn sum(source: &dyn Source, path: &str) -> Result<Dataset> {
         if used == 0 {
             return Err(error);
         }
-        remarks.push(format!("The file is damaged ({}); the sum covers what can be read.", error.message));
+        let why = error.message.trim_end_matches('.');
+        remarks.push(format!("The file is damaged ({why}); the sum covers what can be read."));
     }
     if used == 0 {
         return Err(Error::malformed(path, "the file contains no mass spectrum that can be read"));

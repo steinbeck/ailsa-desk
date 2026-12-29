@@ -208,6 +208,17 @@ fn several_records_in_one_file() {
     assert_eq!(nmredata::open(&source, &finds[1]).unwrap(), nmredata::parse(ETHANOL).unwrap());
 }
 
+/// The last line of a record says that it is whole.
+#[test]
+fn a_record_cut_short_says_so() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/nmredata/eugenol/Classics_Eugenol.nmredata.sdf");
+    let whole = std::fs::read_to_string(path).unwrap();
+    let said = |text: &str| nmredata::parse(text).unwrap().remarks.iter().any(|r| r.contains("ends within the record"));
+    assert!(!said(&whole));
+    let half = whole.find("<NMREDATA_2D_13C_NJ_1H").unwrap() + 300;
+    assert!(said(&whole[..half]));
+}
+
 #[test]
 fn an_sd_file_without_nmredata_is_left_alone() {
     let plain = ETHANOL.split(">  <").next().unwrap().to_owned() + "> <NAME>\nethanol\n\n$$$$\n";

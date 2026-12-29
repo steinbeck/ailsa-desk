@@ -382,6 +382,7 @@ pub(crate) fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Resu
     #[derive(Deserialize)]
     struct Place {
         id: usize,
+        charge: i8,
         x: f64,
         y: f64,
     }
@@ -405,18 +406,20 @@ pub(crate) fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Resu
         .map_err(|e| chem_refusal(&e))?;
     let layout: Layout = serde_json::from_value(answer)
         .map_err(|e| chem_refusal(&ChemError::Call { kind: "shape".into(), message: e.to_string() }))?;
-    let places: HashMap<usize, (f64, f64)> = layout.atoms.iter().map(|p| (p.id, (p.x, p.y))).collect();
+    let places: HashMap<usize, &Place> = layout.atoms.iter().map(|p| (p.id, p)).collect();
     let atoms = s
         .nodes
         .iter()
         .enumerate()
         .map(|(i, n)| {
-            let (x, y) = places.get(&(i + 1)).copied().unwrap_or_default();
+            let place = places.get(&(i + 1));
+            let (x, y) = place.map(|p| (p.x, p.y)).unwrap_or_default();
             CandidateAtom {
                 id: s.assigned.then(|| stored.atoms.get(i).cloned()).flatten(),
                 element: n.element.clone(),
                 h: n.hydrogens,
-                charge: n.charge,
+                // From where the bonds are from: a nitro group is searched with five bonds and drawn with charges.
+                charge: place.map_or(n.charge, |p| p.charge),
                 x,
                 y,
                 observed: None,

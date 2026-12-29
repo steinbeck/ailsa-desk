@@ -102,12 +102,14 @@ pub fn generated(posed: &Posed, combination: Option<usize>) -> Result<case_engin
     let engine = at(&posed.engine, Path::new(""));
     if !engine.abilities().assigns_atoms {
         let open = case_engine::problem::Assignment { hydrogens: vec![], hybrid: vec![] };
-        return engine.input(&posed.problem, &open, 0);
+        let (readings, _) = posed.problem.readings();
+        let one = readings.get(combination.unwrap_or(0)).map_or(&[][..], |r| &r.valences);
+        return engine.input(&posed.problem.with_valences(one), &open, 0);
     }
     let place = combination.unwrap_or(0);
     let list = posed.problem.combinations(place + 1).list;
     let one = list.get(place).ok_or("no combination of the alternatives agrees with formula, valences and links")?;
-    engine.input(&posed.problem, &one.assignment, posed.max_solutions)
+    engine.input(&posed.problem.with_valences(&one.valences), &one.assignment, posed.max_solutions)
 }
 
 /// A person's text stands in for everything the project says, which an AI could not know from what it is shown.

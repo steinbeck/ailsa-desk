@@ -5,6 +5,7 @@ is wrong with it.
 """
 
 import re
+from collections import Counter
 
 from report_project import KIND, STATUS, USUAL, decided, fixed, signed
 
@@ -53,7 +54,28 @@ KINDS = [
 @rule("(" + "|".join(k[1] for k in KINDS) + ")", "(" + "|".join(k[2] for k in KINDS) + ")", "head")
 def _(c, words):
     kind = next(k[0] for k in KINDS if words in k)
+    if kind is None and c.brought is not None:
+        return "the structure shown is that of the opened file"
     return equal(kind, (c.project.conclusion or {}).get("kind"))
+
+
+@rule(r"Structure from the file", r"Struktur aus der Datei", "head")
+def _(c):
+    return (c.project.conclusion is None and c.brought is not None) or "not so"
+
+
+@rule(
+    r"Shown is the structure the opened file came with\. No conclusion has been drawn yet\."
+    r"(?: The search finds it as well, on place (\d+) of (\d+)\.)?",
+    r"Zu sehen ist die Struktur, die in der geöffneten Datei stand\. Ein Schluss ist noch nicht gezogen\."
+    r"(?: Auch die Suche findet sie, auf Platz (\d+) von (\d+)\.)?",
+    "head",
+)
+def _(c, place, n):
+    if c.project.conclusion or c.brought is None:
+        return "not so"
+    found = c.ranked["rank"] if c.ranked else None
+    return equal(place, found) if place is None or found is None else equal([place, n], [str(found), str(c.project.run["structures"])])
 
 
 @rule(r"(.+) drew this conclusion\.", r"(.+) hat diesen Schluss gezogen\.", "head")
@@ -98,15 +120,19 @@ def _(c):
 
 
 # Facts beside the structure: the name of the fact stands before the text.
-@rule(r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) rings and double bonds", r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) Ringe und Doppelbindungen", "fact")
+@rule(r"([A-Z][A-Za-z0-9+− ]*?) ?, (\d+(?:\.5)?) rings and double bonds", r"([A-Z][A-Za-z0-9+− ]*?) ?, (\d+(?:\.5)?) Ringe und Doppelbindungen", "fact")
 def _(c, formula, n):
-    formula = formula.replace(" ", "")
+    sample = c.project.state["sample"]
+    charge = sample["charge"]
+    ion = f"{abs(charge) if abs(charge) > 1 else ''}{'+' if charge > 0 else '−'}" if charge else ""
+    if formula.replace(" ", "") != sample["formula"] + ion:
+        return f"should be {sample['formula']}{ion}"
+    formula = sample["formula"]
     count = {e: int(k or 1) for e, k in re.findall(r"([A-Z][a-z]?)(\d*)", formula)}
     # Oxygen and sulfur do not count; hydrogen and halogens take a bond, nitrogen brings one.
     single = sum(count.get(e, 0) for e in ("H", "F", "Cl", "Br", "I"))
-    rings = (2 * count.get("C", 0) + 2 + count.get("N", 0) - single) / 2
-    if formula != c.project.state["sample"]["formula"]:
-        return f"should be {c.project.state['sample']['formula']}"
+    # A nitrogen with a positive charge has one bond more, an oxygen with a negative one has one less.
+    rings = (2 * count.get("C", 0) + 2 + count.get("N", 0) - single + charge) / 2
     return float(n) == rings or f"should be {rings}"
 
 
@@ -337,6 +363,29 @@ def _(c, n, names):
     return first_wrong(equal(n, len(links)), c.compare_list(names, [c.project.long(l) for l in links]))
 
 
+# Beside carbon: how many bonds are usual, what else is common, and which neighbours that needs.
+BONDS = {
+    "S": (2, [(("O", "N"), 1)], "no sulfoxide, no sulfone, no sulfonamide", "kein Sulfoxid, kein Sulfon, kein Sulfonamid"),
+    "N": (3, [(("O",), 1)], "no nitro group, no N-oxide", "keine Nitrogruppe, kein N-Oxid"),
+    "P": (3, [(("O", "N", "S"), 1)], "no phosphate, no phosphine oxide", "kein Phosphat, kein Phosphanoxid"),
+}
+
+
+@rule(
+    r"(.*) (was|were) taken with (\d) bonds: (.*)\. The formula would allow it, and nobody has said that it is not so\.",
+    r"(.*) (wurde|wurden) mit (\d) Bindungen angenommen: (.*)\. Die Summenformel ließe es zu, und niemand hat gesagt, dass es nicht so ist\.",
+)
+def _(c, names, verb, n, without):
+    unsaid = [a for a in c.project.atoms if a["valence"] is None and a["charge"] == 0]
+    first = re.match(r"[A-Z][a-z]?", names)[0]
+    usual, groups, en, de = BONDS[first]
+    there = Counter(a["element"] for a in c.project.atoms)
+    possible = any(sum(there[p] for p in partners) >= least for partners, least in groups)
+    these = [a["label"] for a in unsaid if a["element"] == first]
+    answers = (equal(int(n), usual), equal(without, {"en": en, "de": de}[c.language]), equal(possible, True))
+    return first_wrong(*answers, equal(verb in ("were", "wurden"), len(these) > 1), c.compare_list(names, these))
+
+
 @rule(
     r"One structure is left\. That is no proof: it only means that nothing else satisfies these entries, and one wrong entry can exclude the right structure\.",
     r"Eine Struktur ist übrig\. Das ist kein Beweis: Es heißt nur, dass nichts anderes diese Einträge erfüllt, und ein einziger falscher Eintrag kann die richtige Struktur ausschließen\.",
@@ -428,6 +477,15 @@ def _(c, name, mean, outside, of, usual):
 )
 def _(c, n):
     return equal(n, sum(b["tied"] or b["rank"] == 1 for b in c.best))
+
+
+@rule(
+    r"The formula comes from the data; no exact mass supports it\. If it is wrong, every result is wrong\.",
+    r"Die Summenformel stammt aus den Daten; keine exakte Masse stützt sie\. Ist sie falsch, sind alle Ergebnisse falsch\.",
+)
+def _(c):
+    sample = c.project.state["sample"]
+    return (not decided(sample["formula_origin"]) and sample["exact_mass"] is None) or "not so"
 
 
 @rule(
@@ -672,6 +730,26 @@ def _(c, who):
     return equal(who, {"en": "A person", "de": "ein Mensch"}[c.language] if origin["from"] == "human" else origin.get("model"))
 
 
+@rule(r"The molecular formula comes from (.*)\.", r"Die Summenformel stammt aus: (.*)\.", "inputs")
+def _(c, by):
+    return equal(by, c.project.state["sample"]["formula_origin"].get("by"))
+
+
+@rule(
+    r"Taken over from (.*), with hydrogens and hybridisation: (\d+) of (\d+) atoms\.",
+    r"Aus (.*) übernommen, mit Wasserstoffen und Hybridisierung: (\d+) von (\d+) Atomen\.",
+    "inputs",
+)
+def _(c, by, n, total):
+    taken = [a for a in c.project.atoms if a["origin"] == {"from": "imported", "by": by}]
+    return equal([n, total], [str(len(taken)), str(len(c.project.atoms))])
+
+
+@rule(r"(\d+) correlations? comes? from the imported record\.", r"(\d+) Korrelation(?:en)? stamm(?:en|t) aus dem eingelesenen Datensatz\.", "inputs")
+def _(c, n):
+    return equal(n, sum(l["origin"]["from"] == "imported" for l in c.project.links))
+
+
 def atoms_said(c, words, part):
     """`all 16 atoms` or `14 of the 16 atoms`: those whose value nobody decided."""
     numbers = [int(n) for n in re.findall(r"\d+", words)]
@@ -874,6 +952,24 @@ def compare_choice(c, name, part, read, now, was, who, why):
 @decision(r"(.*?) carries (.*? hydrogens?)(?:; the app had chosen (.*?))?", r"(.*?) trägt (.*? Wasserstoffe?)(?:; die App hatte (.*?) gewählt)?")
 def _(c, name, now, was, who, why):
     return compare_choice(c, name, "hydrogens", allowed, now, was, who, why)
+
+
+@decision(r"(\S+(?: \([\d.]+\))?) has ((?:\d(?:, | or )?)+) bonds", r"(\S+(?: \([\d.]+\))?) hat ((?:\d(?:, | oder )?)+) Bindungen")
+def _(c, name, now, who, why):
+    atom = atom_called(c, name)
+    if not atom or not atom["valence"] or not decided(atom["valence"]["origin"]):
+        return "nobody decided that"
+    c.seen[("decision", "valence")] += 1
+    return first_wrong(equal(allowed(now), atom["valence"]["allowed"]), signature(c, atom["valence"]["origin"], atom["valence"]["basis"], who, why))
+
+
+@decision(r"(.*?) carries the charge ([+-]\d)", r"(.*?) trägt die Ladung ([+-]\d)")
+def _(c, name, charge, who, why):
+    atom = atom_called(c, name)
+    if not atom:
+        return "no such atom"
+    c.seen[("decision", "charge")] += 1
+    return first_wrong(equal(int(charge), atom["charge"]), signature(c, atom["origin"], said_once(c.project.reasons.get(atom["id"])), who, why))
 
 
 @decision(r"(.*?) is (sp\d?(?: or sp\d?)*)(?:; the app had chosen (.*?))?", r"(.*?) ist (sp\d?(?: oder sp\d?)*)(?:; die App hatte (.*?) gewählt)?")

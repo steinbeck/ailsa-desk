@@ -9,6 +9,6 @@ import type { Text } from "./Text";
  */
 export type Choice<T> = { allowed: Array<T>, 
 /**
- * Why these and no others: `negative in DEPT-135`.
+ * Why these and no others: `points down in DEPT-135, like CH2`.
  */
 basis: Text, origin: Origin, };
