@@ -91,7 +91,15 @@ fn a_broken_connection_is_taken_up_where_it_broke() {
     c.fetch().unwrap();
     assert!(c.arrived());
     let starts: Vec<u64> = c.server.ranges().iter().map(|r| r.0).collect();
-    assert_eq!(starts, [0, 70_000, 70_001, 100_001, 164_000, 164_010]);
+    if cfg!(windows) {
+        // Windows may throw away what lies in its buffer when the other side breaks off: less has arrived than was sent. Nothing
+        // that arrived is asked for again, and nothing is left out.
+        let sent = [70_000, 1, 30_000, 63_999, 10];
+        assert!(starts[0] == 0 && starts.len() >= 6, "{starts:?}");
+        assert!(starts.windows(2).zip(sent).all(|(w, n)| w[1] >= w[0] && w[1] <= w[0] + n), "{starts:?}");
+    } else {
+        assert_eq!(starts, [0, 70_000, 70_001, 100_001, 164_000, 164_010]);
+    }
 }
 
 #[test]

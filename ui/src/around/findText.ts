@@ -31,6 +31,14 @@ export function score(query: string, texts: readonly string[]): number {
   return sum;
 }
 
+/** Without the items that want to be asked for by words of their own, unless one of these stands there, or its first three letters. */
+export function meant<T extends { only?: readonly string[] | undefined }>(query: string, items: readonly T[]): T[] {
+  const asked = plain(query)
+    .split(/\s+/)
+    .filter(word => word.length > 2);
+  return items.filter(({ only }) => !only || only.some(word => asked.some(a => plain(word).startsWith(a))));
+}
+
 /** The items that contain every word asked for, best first; without a question all in their order. */
 export function rank<T>(query: string, items: readonly T[], texts: (item: T) => readonly string[]): T[] {
   return items

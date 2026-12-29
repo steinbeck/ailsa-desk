@@ -15,7 +15,7 @@ import { act, allActions, keysOf } from "../core/actionList";
 import { keyLabel } from "../core/keys";
 import { openDialog, useStage } from "../core/stage";
 import { tr, useT } from "../i18n";
-import { rank } from "./findText";
+import { meant, rank } from "./findText";
 
 export function ActionSearch() {
   const t = useT();
@@ -48,11 +48,15 @@ function Search() {
     () =>
       allActions()
         .filter(a => a.id !== "actions.search")
-        .map(action => ({ id: action.id, action, can: action.can?.() ?? true })),
+        .map(action => ({ id: action.id, action, only: action.only, can: action.can?.() ?? true })),
     [],
   );
   const found = useMemo(() => {
-    const sorted = rank(text, all, ({ action: a }) => [a.name(), tr(`menu.${a.group}`), ...(a.also ?? [])]);
+    const sorted = rank(text, meant(text, all), ({ action: a }) => [
+      a.name(),
+      tr(`menu.${a.group}`),
+      ...(a.also ?? []),
+    ]);
     // What cannot be done now stays visible, but below.
     return [...sorted.filter(f => f.can), ...sorted.filter(f => !f.can)];
   }, [text, all]);

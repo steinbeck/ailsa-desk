@@ -200,6 +200,7 @@ function withdrawals(): Action[] {
       id: `record.withdraw.${s.step}`,
       group: "edit" as const,
       name: () => tr("action.withdraw", { what: said(s.text) }),
+      only: ["take", "back", "withdraw", "undo", "step", "zurücknehmen", "rückgängig", "schritt"],
       also,
       inMenu: false as const,
       can: present,

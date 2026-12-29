@@ -21,6 +21,11 @@ export interface Action {
   scope?: Scope;
   /** Other words to find it by, in any language and from other programs: `.ph`, `apk`, `peak picking`. */
   also?: readonly string[];
+  /**
+   * Found only if one of these words is asked for. For what changes the case at once and carries the words of other actions in
+   * its name: whoever types "formula" and presses Enter wants to enter one, not to take back the one that is there.
+   */
+  only?: readonly string[];
   /** Whether it is possible now. Impossible ones are shown in grey, not hidden. */
   can?: () => boolean;
   /** For things that are on or off. */

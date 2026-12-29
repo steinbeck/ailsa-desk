@@ -17,7 +17,7 @@ await import("../src/core/output");
 await import("../src/lookup/open");
 await import("../src/spectrum/picture");
 await import("../src/spectrum/spectrumActions");
-const { rank } = await import("../src/around/findText");
+const { meant, rank } = await import("../src/around/findText");
 const { useCandidates } = await import("../src/core/candidates");
 const { useProject } = await import("../src/core/project");
 const { useLanguage } = await import("../src/i18n");
@@ -205,10 +205,18 @@ test.each(ASKED)("%s / %s", (en, de, id) => {
   for (const language of ["en", "de"] as const) {
     useLanguage.setState({ language });
     for (const words of [en, de]) {
-      const found = rank(words, allActions(), a => [a.name(), ...(a.also ?? [])]).map(a => a.id);
+      const found = rank(words, meant(words, allActions()), a => [a.name(), ...(a.also ?? [])]).map(a => a.id);
       expect(found.slice(0, 5), `"${words}" with the window in ${language}`).toContain(id);
     }
   }
+});
+
+test("a step is offered to be taken back only if that is asked for", () => {
+  const found = (words: string) => meant(words, allActions()).map(a => a.id);
+  for (const words of ["atoms", "16 Atome", "propose", "", "at"])
+    expect(found(words), words).not.toContain("record.withdraw.4");
+  for (const words of ["take back atoms", "undo", "16 Atome zurücknehmen", "Schritt"])
+    expect(found(words), words).toContain("record.withdraw.4");
 });
 
 test("without candidates and steps these are in grey, not gone", () => {
