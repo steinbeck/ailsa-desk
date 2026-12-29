@@ -257,7 +257,7 @@ export const reportTexts = define({
 
   "export.pdf": { en: "Report as PDF…", de: "Bericht als PDF…" },
   "export.html": { en: "Report as a web page (HTML)", de: "Bericht als Webseite (HTML)" },
-  "export.pdfFailed": { en: "The PDF could not be made: {why}", de: "Das PDF ließ sich nicht erzeugen: {why}" },
+  "export.pdfFailed": { en: "The PDF could not be saved: {why}.", de: "Das PDF ließ sich nicht sichern: {why}." },
   "export.fileReport": { en: "report", de: "Bericht" },
   "export.journal": { en: "Text for a journal…", de: "Text für eine Zeitschrift…" },
   "picture.button": { en: "Picture…", de: "Bild…" },

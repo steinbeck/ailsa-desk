@@ -17,6 +17,7 @@ import * as usual from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { Said } from "../reason.ts";
 
 const run = promisify(execFile);
 
@@ -76,12 +77,16 @@ export async function install(way: Way, packed: string, from: string, to: string
       try {
         await run("/usr/bin/ditto", ["-x", "-k", packed, join(work, "new")]);
         const name = readdirSync(join(work, "new")).find(n => n.endsWith(".app"));
-        if (!name) throw new Error("no app in the package");
+        if (!name) throw new Said("there is no app in the package", "im Paket ist keine App");
         const fresh = join(work, "new", name);
         await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", fresh]);
         const [before, after] = await Promise.all([team(way.app), team(fresh)]);
         // Once the app is signed by a person, nobody else's app may take its place.
-        if (before && before !== after) throw new Error(`signed by ${after ?? "nobody"} instead of ${before}`);
+        if (before && before !== after)
+          throw new Said(
+            `signed by ${after ?? "nobody"} instead of ${before}`,
+            `signiert von ${after ?? "niemandem"} statt von ${before}`,
+          );
         const old = join(work, "old.app");
         await rename(way.app, old);
         try {
@@ -116,7 +121,7 @@ export async function install(way: Way, packed: string, from: string, to: string
       return () => launch(way.file, []);
     }
     case "visit":
-      throw new Error("this copy cannot renew itself");
+      throw new Said("this copy cannot renew itself", "diese Kopie kann sich nicht selbst erneuern");
   }
 }
 

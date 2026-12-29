@@ -3,6 +3,7 @@
  * SHA-512 of every package, so it is enough to trust the keys built into the app. Where the files come from does not matter.
  */
 import { createPublicKey, verify } from "node:crypto";
+import { Said } from "../reason.ts";
 
 export interface PackageFile {
   name: string;
@@ -19,7 +20,7 @@ export interface Manifest {
   files: Record<string, PackageFile>;
 }
 
-export class Untrusted extends Error {}
+export class Untrusted extends Said {}
 
 const VERSION = /^(\d{1,5})\.(\d{1,5})\.(\d{1,5})$/;
 
@@ -43,7 +44,7 @@ export function readManifest(bytes: Uint8Array, signature: string, keys: readonl
       const x = Buffer.from(key, "base64").toString("base64url");
       return verify(null, bytes, createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x }, format: "jwk" }), given);
     });
-  if (!trusted) throw new Untrusted("the signature does not match");
+  if (!trusted) throw new Untrusted("the signature does not match", "die Signatur passt nicht");
   const found = JSON.parse(Buffer.from(bytes).toString("utf8")) as Manifest;
   const fine =
     found.format === 1 &&
@@ -58,6 +59,10 @@ export function readManifest(bytes: Uint8Array, signature: string, keys: readonl
         f.bytes > 0 &&
         /^[\w+/]{86}==$/.test(f.sha512),
     );
-  if (!fine) throw new Untrusted("the description of the release cannot be read");
+  if (!fine)
+    throw new Untrusted(
+      "the description of the release cannot be read",
+      "die Beschreibung der Veröffentlichung ist nicht lesbar",
+    );
   return found;
 }

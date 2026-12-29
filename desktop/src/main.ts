@@ -22,14 +22,16 @@ import { type Kept, placeOn, readKept, SMALLEST } from "./keepWindow.ts";
 import { HOME, isPage, mayOpen } from "./links.ts";
 import { firstMenu, template } from "./menu.ts";
 import { announcePage, confine, keepQuiet, servePage } from "./page.ts";
-import { pdfOf, writeWhole } from "./pdf.ts";
+import { pdfOf } from "./pdf.ts";
 import { pickProperties } from "./pick.ts";
 import { coreEnvironment, places, referenceFolder } from "./places.ts";
+import { codeOf, reasonOf } from "./reason.ts";
 import { titled } from "./title.ts";
 import { afterStart, atStart, wayFor } from "./update/install.ts";
 import { lineFor } from "./update/words.ts";
 import { Updates } from "./update.ts";
 import { type Language, word } from "./words.ts";
+import { writeWhole } from "./writeWhole.ts";
 
 const here = import.meta.dirname;
 const where = places(app.isPackaged, process.resourcesPath, here, process.env);
@@ -312,8 +314,16 @@ function connect(): void {
   answer("save-pdf", async (html: unknown, suggested: unknown) => {
     if (typeof html !== "string" || typeof suggested !== "string") return null;
     const path = await askWhere(suggested, ["pdf"]);
-    if (path) await writeWhole(path, await pdfOf(html));
-    return path;
+    if (!path) return null;
+    try {
+      await writeWhole(path, await pdfOf(html));
+      return path;
+    } catch (e) {
+      // An error would cross to the page as one English sentence. The log gets no path, it may name a compound.
+      const failed = reasonOf(e);
+      note(`PDF not written: ${failed.en} (${codeOf(e) ?? "no code"})`);
+      return { failed };
+    }
   });
   answer("info", () => ({
     system: `${{ darwin: "macOS", win32: "Windows", linux: "Linux" }[process.platform as string]} ${process.getSystemVersion()}, ${process.arch}`,

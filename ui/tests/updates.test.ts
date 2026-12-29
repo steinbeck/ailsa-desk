@@ -19,7 +19,7 @@ vi.stubGlobal("window", {
 });
 
 const MINUTE = 60_000;
-const failed: UpdateState = { kind: "failed", why: "unreachable", detail: "no answer" };
+const failed: UpdateState = { kind: "failed", why: "unreachable", reason: { en: "a", de: "b" }, detail: "no answer" };
 const current: UpdateState = { kind: "current", version: "0.1.0" };
 
 /** The modules as after a start of the app, with the answer of the person from before. */
@@ -60,7 +60,7 @@ test("after a failure it looks again after an hour, otherwise once a day", async
 test("a package that could not be loaded is no reason to look again", async () => {
   await started(true);
   tell({ kind: "loading", version: "0.2.0", part: 0.5 });
-  tell({ kind: "failed", why: "damaged", detail: "changed" });
+  tell({ kind: "failed", why: "damaged", reason: { en: "a", de: "b" }, detail: "changed" });
   vi.advanceTimersByTime(5 * 60 * MINUTE);
   expect(looked).toBe(1);
 });

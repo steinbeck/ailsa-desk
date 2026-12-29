@@ -34,7 +34,13 @@ export type UpdateState =
   | { kind: "loading"; version: string; part: number }
   | { kind: "ready"; version: string }
   | { kind: "installing"; version: string }
-  | { kind: "failed"; why: "unreachable" | "untrusted" | "damaged" | "install"; detail: string };
+  | {
+      kind: "failed";
+      why: "unreachable" | "untrusted" | "damaged" | "install";
+      reason: { en: string; de: string };
+      /** What the system said, for the log; in English. */
+      detail: string;
+    };
 
 /** New versions of the app. Nothing goes over the network before one of these is called. */
 export interface Updates {
@@ -80,8 +86,8 @@ export interface Shell {
   /** Starts the core again after it has ended. */
   restart?(): void;
   updates?: Updates;
-  /** Makes a PDF of a complete document, asks where to put it, and returns the path; null if cancelled. */
-  savePdf?(html: string, suggested: string): Promise<string | null>;
+  /** Makes a PDF of a complete document, asks where to put it, and returns the path, or why it failed; null if cancelled. */
+  savePdf?(html: string, suggested: string): Promise<string | { failed: { en: string; de: string } } | null>;
   /** For the diagnostic report: names and versions of system and shell, nothing about the person. */
   info?(): Promise<Record<string, string>>;
 }
