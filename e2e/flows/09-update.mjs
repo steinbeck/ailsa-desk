@@ -62,8 +62,8 @@ export default async function flow({ start, step, shot, screen, next, program, p
       await page.getByRole("button", { name: "Yes, look for them" }).click();
       await page.getByRole("button", { name: /^Looking for new versions failed/ }).click();
       await page.getByText(/could not be reached/).waitFor();
-      await page.getByText("the server answered 404").waitFor();
-      assert.match(readFileSync(log, "utf8"), /no new version \(unreachable\): the server answered 404/);
+      await page.getByText("the server answered with error 404").waitFor();
+      assert.match(readFileSync(log, "utf8"), /no new version \(unreachable\): the server answered with error 404/);
       await shot(page, "failed");
       github.state.gone = false;
     });
