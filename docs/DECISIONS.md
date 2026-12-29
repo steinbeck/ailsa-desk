@@ -341,14 +341,29 @@ the shell itself can be reached from a test; what it does is read from its log a
 unchanged and replaceable, its licence text is part of every package, and `desktop/chromium-licences.txt` names its source. The app
 plays no sound and no film. *Rejected:* building Electron without it, which would mean maintaining a browser.
 
-**D-88 What the readers say is translated by a table.** `spectro-io` and `spectro-dsp` know nothing about the app and speak English; the
+**D-93 What the readers say is translated by a table.** `spectro-io` and `spectro-dsp` know nothing about the app and speak English; the
 project keeps their sentence. `desk-app/src/words.rs` holds the German for each, with what is filled in, and says which ones have to stand
 at the spectrum itself. A test reads the source of both crates and fails if a sentence is missing. *Rejected:* `Text` in the readers
 (they would depend on the core); both languages in the project file (old projects would stay English for good).
 
-**D-89 The structure of an opened record is neither a result nor a condition.** It is shown beside the candidates with what the entries say
+**D-94 The structure of an opened record is neither a result nor a condition.** It is shown beside the candidates with what the entries say
 about it, and it is the one written back as long as nobody has concluded another one. Without a conclusion the first candidate is never
 written into a record: a foreign structure with somebody's assignment is an error that no reader of the file could notice.
+
+**D-88 "Two to three bonds" is no promise.** The usual reach of a correlation, chosen by a button, and no reach at all are the same: the
+correlation is an ordinary one, and a search with long-range couplings may stretch it. The usual reach is therefore never written
+down, and read as none in projects that have it. Any other reach is a statement: it holds in every search, and stability, doubts
+and conclusion name it. *Why:* a reviewer pressed "2–3 bonds" at the misleading peak of the example; the stability test then left
+that correlation out without a word and reported "the same" for a wrong structure. *Price:* nobody can state "certainly at most
+three"; no one asked for it, and it could be added as a visible statement of its own.
+
+**D-89 The doubts are about the structure somebody concluded on.** Without a conclusion they are about the first candidate. A conclusion
+on another one is compared with its own shifts, its own path lengths and its own bonds, and that it is not the first is an
+objection. *Why:* all entries were worked out for the first candidate and printed below the other structure.
+
+**D-90 What was tried is counted from the record.** Switching a correlation counts, taking it back is said, and so is how often the
+entries searched with changed, because the search that follows each change is how people try things out. *Why:* counting only the
+searches started on purpose gave "0 searches" after dozens.
 
 ## Review of the plan
 

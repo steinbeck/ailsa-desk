@@ -44,6 +44,11 @@ readable.
   structures. If the formula allows another number and nobody has said anything, the app now asks, and says so beside the result.
 - Renaming an atom turned its proposed hydrogens and hybridisation into decisions of yours.
 - Proposing atoms again moved a charge you had entered.
+- Doubts, conclusion and report are about the structure concluded on, not always about the first candidate. A shift that is not that of its
+  signal, carbons without a shift, and correlations allowed to span four bonds are named.
+- Choosing "2–3 bonds" for a correlation no longer takes it out of the searches with long-range couplings without a word.
+- "What if?" marks the numbers of earlier entries until the new ones are counted. What was tried on the way is counted as it happened.
+- The shift of an atom can be removed. Judgements on candidates stand in the report on the screen as well.
 - An AI got mass, infrared and UV spectra as if they were shifts in ppm, a mass cut to two digits. It now gets m/z with four digits, cm⁻¹
   and nm, and reads what you read beside a peak: the ion of the formula, or that C=O absorbs there. Pictures name these units too.
 - A long message, for example about a project of an older version, lay on top of the AI bar and the name of the project. Messages now have a

@@ -166,3 +166,49 @@ fn a_cancelled_job_leaves_no_answer_and_some_cases_have_no_question() {
     s.run(Command::LinksSet { links, status: Some(LinkStatus::Held), a: None, b: None, reach: None }).unwrap();
     assert!(now(&s).refused.unwrap().en.contains("No HMBC"));
 }
+
+/// Whoever presses "2–3 bonds" says that the correlation is an ordinary one, not that it can never be longer.
+#[test]
+fn the_usual_reach_chosen_by_hand_is_the_usual_reach() {
+    let Some(s) = ready() else { return };
+    let peak = misleading(&s);
+    set(&s, &peak, LinkStatus::Used);
+    run(&s);
+    let plain = now(&s);
+    let problem = pose(&s.app.state().unwrap()).fingerprint();
+    set(&s, &peak, LinkStatus::Held);
+    let usual = Command::LinksSet {
+        links: vec![peak.clone()],
+        status: Some(LinkStatus::Used),
+        a: None,
+        b: None,
+        reach: Some([2, 3]),
+    };
+    s.run(usual).unwrap();
+    assert_eq!(s.app.state().unwrap().get::<Link>(&peak).unwrap().reach, None, "written down, it would mean more");
+    settled(&s);
+    assert_eq!(pose(&s.app.state().unwrap()).fingerprint(), problem, "the same entries, another problem");
+    let chosen = now(&s);
+    let numbers = |s: &Stability| s.stages.iter().map(|s| (s.structures, s.stays)).collect::<Vec<_>>();
+    assert_eq!(numbers(&chosen), numbers(&plain));
+    assert_eq!(chosen.stages[1].first.as_ref().unwrap().smiles, RIGHT);
+
+    // A project of an earlier version has it written down.
+    let state = s.app.state().unwrap();
+    let old = Link { reach: Some([2, 3]), ..state.get::<Link>(&peak).unwrap().clone() };
+    let record = |desk: &mut desk_core::desk::Desk| {
+        desk.record(&Actor::App, Command::AppRecord { what: "old".into() }, None, |tx| {
+            tx.put(old.clone());
+            Ok(desk_core::exec::Done::new(desk_core::text::Text::same("old")))
+        })
+    };
+    s.app.change(record).unwrap();
+    assert_eq!(pose(&s.app.state().unwrap()).fingerprint(), problem);
+
+    // One that really has a reach of its own is said to stand apart.
+    let four = Command::LinksSet { links: vec![peak.clone()], status: None, a: None, b: None, reach: Some([2, 4]) };
+    s.run(four).unwrap();
+    settled(&s);
+    let own = serde_json::to_value(now(&s)).unwrap()["own"].clone();
+    assert_eq!((own[0]["id"].as_str(), own[0]["reach"].clone()), (Some(peak.as_str()), json!([2, 4])));
+}

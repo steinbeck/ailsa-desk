@@ -239,7 +239,7 @@ fn between(a: &State, b: &State) -> Vec<Shift> {
     };
     compare::<Atom>(states, |e| &e.id, |_| true, atom, atom_differs, &mut list);
     let link_differs = |x: &Link, y: &Link| {
-        let reach = |l: &Link| l.reach.unwrap_or(if l.kind == LinkKind::Cosy { [3, 3] } else { [2, 3] });
+        let reach = |l: &Link| l.reach.unwrap_or(l.kind.usual_reach());
         if reach(x) != reach(y) {
             return Some(
                 text!(" up to {} bonds instead of {}", " bis zu {} Bindungen statt {}"; reach(y)[1], reach(x)[1]),
