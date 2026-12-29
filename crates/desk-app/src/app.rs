@@ -319,6 +319,7 @@ impl App {
             Command::LinksPropose { spectrum, tolerance_indirect, tolerance_proton } => {
                 return propose::links(self, actor, why, spectrum, *tolerance_indirect, *tolerance_proton);
             }
+            Command::ConclusionDeclare { .. } => return crate::conclude::declare(self, actor, command, why),
             _ => {}
         }
         self.change(|desk| desk.run(actor, command, why))

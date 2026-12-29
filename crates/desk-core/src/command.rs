@@ -82,15 +82,15 @@ commands! {
     /// Picks peaks above a multiple of the noise, in the whole spectrum or a region. Peaks set or judged by a person
     /// or an AI stay. The threshold is relative to the noise, not to the strongest peak.
     "peaks.pick" PeaksPick { spectrum: Id, min_snr: f64, region: Option<Region> } [decision],
-    /// Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: ppm for each dimension, slowest
-    /// first; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the
-    /// peak is set exactly there, and carries a note if there is only noise.
+    /// Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: a distance for each dimension,
+    /// slowest first, in the unit of its axis; left out, some points of the spectrum. Where nothing stands out from the noise
+    /// this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.
     "peaks.add" PeaksAdd {
         spectrum: Id, at: Vec<f64>, snap: bool,
         #[serde(default)]
         reach: Option<Vec<f64>>
     } [decision],
-    /// Moves a peak to another position in ppm.
+    /// Moves a peak to another position, in the unit of its axis: ppm, outside NMR cm⁻¹, nm or m/z.
     "peaks.move" PeaksMove { peak: Id, at: Vec<f64> } [decision],
     /// Says what peaks are taken for: signal, solvent, impurity, artefact, unsure.
     "peaks.set_role" PeaksSetRole { peaks: Vec<Id>, role: PeakRole } [decision],

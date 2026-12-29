@@ -32,10 +32,12 @@ Peaks you mark in them are shown as hints. The search for structures does not us
 | Mass spectra | **mzML** 1.1, plain, indexed or compressed; JCAMP-DX | `.mzML`, `.mzML.gz`, `.jdx`, `.dx` |
 | Infrared, Raman, UV/Vis | **JCAMP-DX** | `.jdx`, `.dx` |
 
-## In preparation
+## Records of assigned spectra
 
-**NMReDATA** 1.1, 2.0 and older drafts (`.sdf`, alone or with the spectra in a ZIP): structure with assignment, shifts and correlations. The
-reader exists and is tested, the window does not use it yet.
+**NMReDATA** 1.1, 2.0 and older drafts (`.sdf`, alone or with the spectra in a ZIP) hold a structure with its assignment, shifts and
+correlations. The app takes over shifts and labelled correlations as atoms and correlations of a new case. The structure itself is put
+aside as a fragment that is switched off (*Further conditions*), so that it does not decide the search. Signals without an assignment are
+left out. A solved case can be saved as such a record; for that the project should contain the spectra and a conclusion.
 
 ## Files that are recognised but cannot be read
 
@@ -51,10 +53,29 @@ There is no free reader for these. The app recognises them by their content, nam
 | Bruker OPUS, Thermo OMNIC, PerkinElmer Spectrum, GRAMS, JASCO, Shimadzu LabSolutions IR | save or export as JCAMP-DX |
 | Tecmag TNMR, Agilent Cary WinUV, Shimadzu UVProbe | no way to export to a readable format is documented |
 
+Documents of MestReC (`.mrc`) are neither read nor recognised.
+
+## Known errors
+
+Found by a reviewer on 2026-12-28 (commit `f800788`) and being mended. Whoever mends one takes it off this list.
+
+- **2D spectra that stay empty.** Processed 2D spectra whose number of points is not a power of two are read, but the window does not draw them
+  and says that the graphics card refused them. This concerns JCAMP-DX exports of MestReNova and sections in NMRPipe files.
+- **Incomplete files look complete.** If a file ends early, the part that is there is shown; that something is missing stands only under
+  *Details > About*. Emptied JCAMP-DX, nmrML, NMReDATA and NMRPipe files are not mentioned at all.
+- **Several files at once.** The first one that cannot be read stops the others after it.
+- **Windows and Linux.** *File > Open* offers folders only. Drop single files and ZIP archives on the window instead.
+- **NMReDATA.** Without spectra in the project, a record is written without lists and correlations; without a conclusion it holds the first
+  candidate. The app does not say so.
+- **Raman** spectra are called infrared, and their bands are explained as such.
+
 ## How we know that files are read correctly
 
 Every reader is compared with an independent one on real files of several laboratories: values with nmrglue, positions with an own
-reading of the parameters, raw data after a transform with the vendor's processed spectrum. The programs for that are in
+reading of the parameters, raw data after a transform with the vendor's processed spectrum. Where a file comes without a processed
+spectrum the last comparison was not possible, and so a mirrored axis in raw data of two makers went unnoticed until a reviewer looked at the
+shifts; now the axis is held against the usual shifts of the substance as well. The figures are in
+[ACCEPTANCE.md](ACCEPTANCE.md#6-file-formats). The programs for that are in
 [`tools/verify`](../tools/verify), the files and their sources in [`testdata`](../testdata/README.md). Damaged and hostile files are
 part of the tests.
 

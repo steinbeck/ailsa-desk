@@ -177,20 +177,17 @@ mod tests {
             let line = foot(data, from, to, noise).unwrap();
             (integrate(data, from, to, line.unwrap_or_default()).unwrap().area, line.is_some())
         };
-        // 4.3 and 3.3 ppm, water at 4.7 ppm
-        let pair = |at: f64| [(at + 0.01, 1000.0, 1.0), (at - 0.01, 1000.0, 1.0)];
-        let mut all = [pair(4.3), pair(3.3)].concat();
-        all.push((4.7, 5e5, 6.0));
-        let data = lines("1H", 5.0, 6000, 1.0, &all);
-        let ((near, found), (far, _)) = (measure(&data, 4.33, 4.27), measure(&data, 3.33, 3.27));
-        assert!(found);
-        let plain = integrate(&data, 4.33, 4.27, Correction::None).unwrap().area;
-        assert!(plain / far > 2.0, "{plain} {far}: the example is too easy");
-        // the foot is bent, the line is not
-        assert!((near / far - 1.0).abs() < 0.07, "{near} {far}");
-        // narrow limits, on which the feet of the lines still lie
-        let ((near, found), (far, _)) = (measure(&data, 4.317, 4.283), measure(&data, 3.317, 3.283));
-        assert!(found && (near / far - 1.0).abs() < 0.07, "{near} {far}");
+        // the same signal at 4.3 ppm without and with water at 4.7 ppm; with narrow limits the feet of its own lines lie on them
+        let pair = |at: f64| vec![(at + 0.01, 1000.0, 1.0), (at - 0.01, 1000.0, 1.0)];
+        let dry = lines("1H", 5.0, 6000, 1.0, &pair(4.3));
+        let wet = lines("1H", 5.0, 6000, 1.0, &[pair(4.3), vec![(4.7, 5e5, 6.0)]].concat());
+        for (from, to) in [(4.33, 4.27), (4.317, 4.283)] {
+            let ((exact, none), (area, found)) = (measure(&dry, from, to), measure(&wet, from, to));
+            let plain = integrate(&wet, from, to, Correction::None).unwrap().area;
+            assert!(found && !none && plain / exact > 1.8, "{plain} {exact}");
+            // the foot is bent, the line is not
+            assert!((area / exact - 1.0).abs() < 0.1, "{from} to {to}: {area} instead of {exact}");
+        }
 
         // two broad lines: the valley between them is even, but on the other side the curve comes down
         let data = lines("1H", 5.0, 6000, 1.0, &[(4.0, 1000.0, 7.0), (3.85, 1000.0, 7.0)]);

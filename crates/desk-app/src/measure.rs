@@ -9,7 +9,7 @@ use desk_core::desk::Receipt;
 use desk_core::exec::{Done, Refusal};
 use desk_core::model::{Actor, Atom, Id, Kind, Multiplet, Origin, Peak, PeakRole, Range, Spectrum, Version};
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use spectro_dsp::cross_peaks::{CrossHint, CrossOptions};
 use spectro_dsp::integrals::{foot, integrate};
 use spectro_dsp::multiplets::{Doubt, MultipletOptions, Reading, Remark};
@@ -24,12 +24,12 @@ fn dsp_refusal(spectrum: &Spectrum, e: &spectro_dsp::Error) -> Refusal {
 
 fn hint_text(hint: &Hint) -> Text {
     match hint {
-        Hint::Foot { of, .. } => text!("on the foot of the line at {:.2}", "am Fuß der Linie bei {:.2}"; of),
-        Hint::Shoulder { of } => text!("shoulder of the line at {:.2}", "Schulter der Linie bei {:.2}"; of),
+        Hint::Foot { of, .. } => text!("on the foot of the line at {}", "am Fuß der Linie bei {}"; ppm(*of)),
+        Hint::Shoulder { of } => text!("shoulder of the line at {}", "Schulter der Linie bei {}"; ppm(*of)),
         Hint::CarbonSatellite { of, j_hz, .. } => text!(
-            "fits a 13C satellite of the line at {:.2} (J {:.0} Hz)",
-            "passt zu einem 13C-Satelliten der Linie bei {:.2} (J {:.0} Hz)";
-            of, j_hz
+            "fits a 13C satellite of the line at {} (J {:.0} Hz)",
+            "passt zu einem 13C-Satelliten der Linie bei {} (J {:.0} Hz)";
+            ppm(*of), j_hz
         ),
         Hint::Edge => text!("at the edge of the spectrum", "am Rand des Spektrums"),
     }
@@ -38,9 +38,9 @@ fn hint_text(hint: &Hint) -> Text {
 pub fn cross_hint_text(hint: &CrossHint) -> Text {
     match hint {
         CrossHint::Satellite { of, j_hz } => text!(
-            "one-bond satellite of the proton at {:.2} ({:.0} Hz)",
-            "Einbindungs-Satellit des Protons bei {:.2} ({:.0} Hz)";
-            of, j_hz
+            "one-bond satellite of the proton at {} ({:.0} Hz)",
+            "Einbindungs-Satellit des Protons bei {} ({:.0} Hz)";
+            ppm(*of), j_hz
         ),
         CrossHint::Streak => text!("within a streak of noise", "in einem Rauschstreifen"),
         CrossHint::Diagonal => text!("on the diagonal", "auf der Diagonale"),
@@ -133,7 +133,7 @@ pub fn find(
                 let (role, hint) = match (solvent, hint) {
                     (Some((name, at)), _) => (
                         PeakRole::Solvent,
-                        Some(text!("where {} has its signal ({:.2})", "wo {} sein Signal hat ({:.2})"; name, at)),
+                        Some(text!("where {} has its signal ({})", "wo {} sein Signal hat ({})"; name, ppm(at))),
                     ),
                     (None, Some(hint)) => (PeakRole::Unsure, Some(hint)),
                     (None, None) => (PeakRole::Signal, None),
@@ -424,9 +424,9 @@ pub fn range_add(
     let ranges: Vec<&Range> = state.all::<Range>().filter(|r| r.spectrum == *id).collect();
     if let Some(known) = covered(&ranges, id, from, to) {
         return Err(Refusal::invalid(text!(
-            "{:.2} to {:.2} ppm is integrated already, as {:.2} to {:.2}. Change the limits of that integral instead, or its protons count twice.",
-            "{:.2} bis {:.2} ppm ist schon integriert, als {:.2} bis {:.2}. Ändere die Grenzen dieses Integrals, sonst zählen seine Protonen doppelt.";
-            from, to, known.from, known.to
+            "{} to {} ppm is integrated already, as {} to {}. Change the limits of that integral instead, or its protons count twice.",
+            "{} bis {} ppm ist schon integriert, als {} bis {}. Ändere die Grenzen dieses Integrals, sonst zählen seine Protonen doppelt.";
+            ppm(from), ppm(to), ppm(known.from), ppm(known.to)
         )));
     }
     // What two stretches share would be counted twice as well.
@@ -461,11 +461,11 @@ pub fn range_add(
             tx.put(range);
             let said = if shortened {
                 text!(
-                    "Integrated {:.2} to {:.2} ppm, up to the integral beside it",
-                    "{:.2} bis {:.2} ppm integriert, bis an das Integral daneben"; from, to
+                    "Integrated {} to {} ppm, up to the integral beside it",
+                    "{} bis {} ppm integriert, bis an das Integral daneben"; ppm(from), ppm(to)
                 )
             } else {
-                text!("Integrated {:.2} to {:.2} ppm", "{:.2} bis {:.2} ppm integriert"; from, to)
+                text!("Integrated {} to {} ppm", "{} bis {} ppm integriert"; ppm(from), ppm(to))
             };
             Ok(Done::with(said, created))
         })
@@ -602,7 +602,7 @@ pub fn range_set(
     };
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
-            let text = text!("Changed the integral at {:.2} ppm", "Integral bei {:.2} ppm geändert"; (range.from + range.to) / 2.0);
+            let text = text!("Changed the integral at {} ppm", "Integral bei {} ppm geändert"; ppm((range.from + range.to) / 2.0));
             tx.put(range);
             Ok(Done::new(text))
         })
@@ -694,7 +694,7 @@ pub fn range_analyse(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id
         let parts = [Some(couplings.as_str()), distance.as_ref().map(of), note.as_ref().map(of)];
         let parts: Vec<&str> = parts.into_iter().flatten().filter(|p| !p.is_empty()).collect();
         let more = if parts.is_empty() { String::new() } else { format!(", {}", parts.join("; ")) };
-        format!("{:.2} ppm: {}{more}", m.shift, m.pattern)
+        format!("{} ppm: {}{more}", ppm(m.shift), m.pattern)
     };
     let text = Text::new(say(|t| &t.en), say(|t| &t.de));
     range.multiplet =
@@ -938,9 +938,9 @@ pub fn reference(
             }
             let names = moved.len();
             Ok(Done::new(text!(
-                "Referenced {} to {:.2} ppm; {} axes moved by {:+.3} ppm",
-                "{} auf {:.2} ppm referenziert; {} Achsen um {:+.3} ppm verschoben";
-                spectrum.label, to, names, by
+                "Referenced {} to {} ppm; {} axes moved by {:+.3} ppm",
+                "{} auf {} ppm referenziert; {} Achsen um {:+.3} ppm verschoben";
+                spectrum.label, ppm(to), names, by
             )))
         })
     })
