@@ -4,12 +4,13 @@
 
 mod common;
 
-use common::{Session, session};
+use common::{Session, session, settled};
 use desk_app::app::{Elapsed, Event, JobState};
 use desk_app::rpc::handle;
 use desk_app::search::LiveState;
 use desk_core::command::Command;
 use desk_core::model::{EngineRun, Id, Link, LinkStatus, SearchOutcome};
+use desk_core::problem_of::pose;
 use serde_json::json;
 use std::time::{Duration, Instant};
 
@@ -32,6 +33,8 @@ fn endless(live: u32) -> Option<Session> {
         "bredt": null, "max_combinations": null, "extra_lsd": null
     } });
     s.run(serde_json::from_value(limits).unwrap()).unwrap();
+    // The search before has to be over, or its end is taken for that of the next one.
+    settled(&s);
     while s.events.try_recv().is_ok() {}
     s.run(Command::LinksSet { links, status: Some(LinkStatus::Held), a: None, b: None, reach: None }).unwrap();
     Some(s)
@@ -47,9 +50,13 @@ fn grows(times: &[Elapsed], limit: f64) {
 fn the_search_after_a_change_tells_its_time_and_keeps_to_it() {
     let Some(s) = endless(3) else { return };
     let begun = Instant::now();
+    let present = pose(&s.app.state().unwrap()).fingerprint();
     let (mut times, mut said) = (Vec::new(), Vec::new());
     let outcome = loop {
         let Event::Live { live } = s.events.recv_timeout(Duration::from_secs(30)).unwrap() else { continue };
+        if live.problem != present {
+            continue;
+        }
         match live.state {
             LiveState::Searching { time, text } => {
                 times.push(time);
