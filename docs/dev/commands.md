@@ -457,7 +457,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### fragments.add
 
-Adds a fragment that every candidate must or must not contain.
+Adds a fragment that every candidate must or must not contain. It holds no charges: a nitro group is N with two double bonds to O, an N-oxide has N=O, a sulfoxide S=O.
 
 Undo: yes. AI: yes. Reason: yes.
 

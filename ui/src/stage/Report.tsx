@@ -6,16 +6,19 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useCandidates } from "../core/candidates";
 import { Refused, request } from "../core/client";
 import { hydrogensName, prettyIon } from "../core/formula";
-import { useProject } from "../core/project";
+import { useIsPast, useProject } from "../core/project";
 import { hover, pickMany, useHoverLit, useLit } from "../core/selection";
+import { openDialog } from "../core/stage";
 import type { Check } from "../generated/Check";
 import type { Claim } from "../generated/Claim";
 import type { Correlation } from "../generated/Correlation";
 import type { Position } from "../generated/Position";
 import type { Report as ReportData } from "../generated/Report";
+import type { ReviewVerdict } from "../generated/ReviewVerdict";
 import { type Key, ppm, said, useT } from "../i18n";
 import { CarbonsCompared } from "../insight/CarbonsCompared";
 import { Structure } from "../molecule/Structure";
+import { Button } from "../parts";
 import { Evidence, type Shown } from "./report/Evidence";
 import { SaveBar } from "./report/SaveBar";
 import { chosenBy, correlationName, otherSide, protonSide, signed, whoIs } from "./report/words";
@@ -157,8 +160,13 @@ function Head({ report }: { report: ReportData }) {
   return (
     <header className="report-head">
       {report.title ? <p className="soft">{report.title}</p> : null}
-      <h1>{t(`report.${report.headline}` as Key)}</h1>
+      <h1>
+        {report.verdict === "refuted"
+          ? t("report.refuted", { what: t(`report.${report.headline}` as Key) })
+          : t(`report.${report.headline}` as Key)}
+      </h1>
       {who ? <p className="soft">{t("report.drew", { who })}</p> : null}
+      {report.conclusion ? <Checked verdict={report.verdict} /> : null}
       {report.headline === "from_file" ? (
         <p>
           {t("report.fromFileText")}
@@ -257,6 +265,22 @@ function Checks({ checks, show }: { checks: readonly Check[]; show: Show }) {
       </ul>
       <p className="small soft report-note">{t("doubts.notAConfirmation")}</p>
     </Part>
+  );
+}
+
+/** Whether a second AI has checked the conclusion, with the way to have it done. */
+function Checked({ verdict }: { verdict: ReviewVerdict | null }) {
+  const t = useT();
+  const past = useIsPast();
+  return (
+    <p className={verdict === "objections" || verdict === "refuted" ? "attention" : "soft"}>
+      {t(`report.checked.${verdict ?? "none"}`)}{" "}
+      {verdict === null && !past ? (
+        <Button look="quiet" small onPress={() => openDialog("ai", "review")}>
+          {t("ai.review")}
+        </Button>
+      ) : null}
+    </p>
   );
 }
 

@@ -47,6 +47,8 @@ export interface DoubleBonds {
   most: number;
   /** Rings plus double bonds, with those of sulfones and nitro groups that the usual numbers of bonds do not count. */
   room: number;
+  /** Those that no formula counts, and the elements they are at; `null` as long as the number of bonds is open. */
+  beyond: { n: number; at: string[] } | null;
 }
 
 export function doubleBonds(counts: Counts, charge: number, atoms: readonly Atom[]): DoubleBonds {
@@ -70,6 +72,13 @@ export function doubleBonds(counts: Counts, charge: number, atoms: readonly Atom
     least: sum(least, w => w.pi) / 2,
     most: sum(most, w => w.pi) / 2,
     room: doubleBondEquivalents(counts, charge) + sum(most, w => w.more),
+    beyond:
+      sum(least, w => w.more) === sum(most, w => w.more)
+        ? {
+            n: sum(most, w => w.more),
+            at: [...new Set(atoms.filter((_, i) => ways[i]?.some(w => w.more > 0)).map(a => a.element))],
+          }
+        : null,
   };
 }
 

@@ -1,5 +1,6 @@
 /** What is left: the number of structures after every step, always with its unit and never looking more certain than it is. */
 import { ToggleButton } from "react-aria-components";
+import { useVerdict } from "../ai/Reviews";
 import { useConditions } from "../conditions/data";
 import { act } from "../core/actionList";
 import { choose, nameOf, useCandidates } from "../core/candidates";
@@ -13,6 +14,7 @@ import { useRunByHand } from "../core/shown";
 import { goTo, openDialog } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
+import type { Check } from "../generated/Check";
 import type { Conclusion } from "../generated/Conclusion";
 import { ppm, said, useT } from "../i18n";
 import { CarbonsCompared } from "../insight/CarbonsCompared";
@@ -52,6 +54,7 @@ function RemainNow() {
   const t = useT();
   const state = useProject(s => s.live?.state ?? null);
   const { key, values, tone, more } = remaining(state);
+  const reasons = useReasons();
   return (
     <Section
       title={t("remains.title")}
@@ -72,7 +75,12 @@ function RemainNow() {
           ) : null}
         </div>
         {state?.is === "searching" ? <Going time={state.time} text={state.text} /> : null}
-        {more ? <p className="small">{t(more)}</p> : null}
+        {reasons.map(c => (
+          <p key={c.text.en} className="small">
+            {said(c.text)}
+          </p>
+        ))}
+        {more && reasons.length === 0 ? <p className="small">{t(more)}</p> : null}
         {state?.is === "unlike" ? <p className="small">{said(state.text)}</p> : null}
         {state?.is === "by_hand" ? <ByHand /> : null}
         {state?.is === "off" ? (
@@ -89,6 +97,14 @@ function RemainNow() {
       <Candidates />
     </Section>
   );
+}
+
+/** Why nothing can fit, in the same words as under Doubts, as far as the app knows more than the headline says. */
+function useReasons(): readonly Check[] {
+  const outcome = useProject(s => (s.live?.state.is === "done" ? s.live.state.outcome : null));
+  const list = useChecks(s => s.list);
+  if (outcome !== "refused" && outcome !== "no_solution") return [];
+  return list.filter(c => c.kind === "nothing_fits" && (outcome === "refused" || c.refs.length > 0)).slice(0, 2);
 }
 
 /** How many demands there are besides the correlations; the way to them. */
@@ -149,7 +165,7 @@ function Objections() {
   return (
     <div className="objections">
       {grave.slice(0, 2).map(c => (
-        <p key={c.kind} className="objection small">
+        <p key={`${c.kind} ${c.text.en}`} className="objection small">
           {said(c.text)}
         </p>
       ))}
@@ -229,6 +245,7 @@ function CandidateItem({
   usual: number;
 }) {
   const t = useT();
+  const refuted = useVerdict(concluded ?? undefined) === "refuted";
   const at = useProject(s => {
     const entity = candidate.largest_at ? s.entities.get(candidate.largest_at) : undefined;
     return entity?.type === "atom" ? (entity as Atom).shift : null;
@@ -245,7 +262,10 @@ function CandidateItem({
       </div>
       <div className="candidate-text small">
         {concluded ? (
-          <p className="candidate-concluded">{t(concluded.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</p>
+          <p className="candidate-concluded" data-refuted={refuted || undefined}>
+            {refuted ? <strong className="alarm">{t("conclude.refuted")}</strong> : null}{" "}
+            {t(concluded.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}
+          </p>
         ) : null}
         {fromFile ? <p className="candidate-concluded">{t("fromFile.title")}</p> : null}
         {candidate.largest !== null && at !== null ? (

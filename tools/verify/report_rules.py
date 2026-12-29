@@ -51,8 +51,10 @@ KINDS = [
 ]
 
 
-@rule("(" + "|".join(k[1] for k in KINDS) + ")", "(" + "|".join(k[2] for k in KINDS) + ")", "head")
-def _(c, words):
+@rule("(Refuted: )?(" + "|".join(k[1] for k in KINDS) + ")", "(Widerlegt: )?(" + "|".join(k[2] for k in KINDS) + ")", "head")
+def _(c, refuted, words):
+    if bool(refuted) != (gravest(c) == "refuted"):
+        return f"the verdict of a second AI is {gravest(c)}"
     kind = next(k[0] for k in KINDS if words in k)
     if kind is None and c.brought is not None:
         return "the structure shown is that of the opened file"
@@ -83,6 +85,60 @@ def _(c, who):
     origin = c.project.conclusion["origin"]
     person = {"en": "A person", "de": "Ein Mensch"}[c.language]
     return equal(who, person if origin["from"] == "human" else origin["model"])
+
+
+def gravest(c):
+    """The verdict that counts if several second AIs looked at the conclusion."""
+    order = ["holds", "objections", "refuted"]
+    return max((r["verdict"] for r in c.project.reviews), key=order.index, default=None)
+
+
+CHECKED = [
+    (None, r"No second AI has checked this conclusion\.", r"Keine zweite KI hat diesen Schluss geprüft\."),
+    (
+        "holds",
+        r"A second AI tried to refute this conclusion and did not succeed\. That is no proof\.",
+        r"Eine zweite KI hat versucht, diesen Schluss zu widerlegen, ohne Erfolg\. Das ist kein Beweis\.",
+    ),
+    (
+        "objections",
+        r"A second AI has objections to this conclusion\. They stand under “Attempt to refute it”\.",
+        r"Eine zweite KI hat Einwände gegen diesen Schluss\. Sie stehen unter „Versuch, es zu widerlegen“\.",
+    ),
+    (
+        "refuted",
+        r"A second AI finds that this conclusion contradicts the data\. Its reasons stand under “Attempt to refute it”\.",
+        r"Eine zweite KI findet, dass dieser Schluss den Daten widerspricht\. Ihre Gründe stehen unter „Versuch, es zu widerlegen“\.",
+    ),
+]
+
+
+@rule("(" + "|".join(k[1] for k in CHECKED) + ")", "(" + "|".join(k[2] for k in CHECKED) + ")", "head")
+def _(c, words):
+    c.seen["checked"] += 1
+    if not c.project.conclusion:
+        return "there is no conclusion"
+    said = next(k[0] for k in CHECKED if re.fullmatch(k[1 if c.language == "en" else 2], words))
+    return equal(said, gravest(c))
+
+
+VERDICTS = [
+    ("holds", "It was not refuted.", "Es wurde nicht widerlegt."),
+    ("objections", "Objections remain.", "Einwände bleiben."),
+    ("refuted", "It contradicts the data.", "Es widerspricht den Daten."),
+]
+
+
+@rule(
+    "(" + "|".join(re.escape(k[1]) for k in VERDICTS) + ") (.+)",
+    "(" + "|".join(re.escape(k[2]) for k in VERDICTS) + ") (.+)",
+    "review",
+)
+def _(c, words, who):
+    review = c.project.reviews[c.seen["verdict"]]
+    c.seen["verdict"] += 1
+    said = next(k[0] for k in VERDICTS if words in k)
+    return equal([said, who], [review["verdict"], c.who(review["origin"])])
 
 
 @rule(r"There is no structure to report yet\.", r"Noch gibt es keine Struktur zu berichten\.", "head")

@@ -260,7 +260,7 @@
   },
   {
     "name": "fragments.add",
-    "text": "Adds a fragment that every candidate must or must not contain.",
+    "text": "Adds a fragment that every candidate must or must not contain. It holds no charges: a nitro group is N with two double bonds to O, an N-oxide has N=O, a sulfoxide S=O.",
     "undoable": true,
     "ai": true,
     "why": true

@@ -25,6 +25,9 @@ readable.
 - Spectra can be enlarged with the keyboard: `Z`, and with Shift back out. `B` chooses a region with the arrow keys, for every tool.
 - A second AI can be asked to refute the conclusion, beside the conclusion and under *Doubts*, with a model of your choice. Its
   objections stand beside the conclusion and in the report.
+- Wherever a conclusion stands, in the window, under *Doubts* and in the report, it says whether a second AI has checked it. A refuted one is
+  struck out and headed as refuted.
+- What you agreed to send to an AI can be taken back where you agreed.
 - The AI bar shows how much of your subscription is used, as Claude Code reports it.
 - The limit of an AI run can be changed while it works, and raised to go on when it is reached.
 - Sulfoxides, sulfones, nitro groups, N-oxides and phosphates: the number of bonds of S, N and P can be entered for an atom, or left
@@ -40,6 +43,9 @@ readable.
 
 ### Changed
 
+- *Nitro group*, *Sulfoxide* and *Sulfone* are in the list of building blocks.
+- A search with very many solutions ends soon after its time limit, and at once when you stop it.
+- Double bonds of sulfones, sulfoxides and phosphates, which no formula counts, are named apart from the double bond equivalents.
 - *Why nothing fits* also looks at the atoms: if two hydrogen counts or hybridisations were mixed up, it names the pair, and says so if the
   time was not enough to try them all.
 - If a search cannot begin, the reason stands there in a sentence, for example which correlation needs a proton on an atom that has none.
@@ -52,6 +58,11 @@ readable.
 
 ### Fixed
 
+- An AI could use a pair of atoms you had set aside after all, by changing another correlation, and double an atom you had described. It
+  asks now, and the question names the correlation you decided about; before, it could name another one between the same atoms.
+- A nitro group or an N-oxide typed as a fragment with charges, `C[N+](=O)[O-]`, excluded the very compounds that have it. Charges beside
+  each other are read as a double bond now, any other charge is refused.
+- If nothing can fit, *What remains* and *Doubts* give the same reason. Without LSD the app no longer advises to raise a limit.
 - Two tautomers can share an InChIKey. A conclusion, a judgement or an export of the second one was then about the first. Each is now
   told apart by its SMILES as well.
 - A running search shows how long it has been going, its limit of time and how many solutions it has found. The list of searches says

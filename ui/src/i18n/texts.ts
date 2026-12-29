@@ -124,6 +124,10 @@ const main = define({
     en: ": {doubles} from double bonds, {rings} from rings",
     de: ": {doubles} aus Doppelbindungen, {rings} aus Ringen",
   },
+  "atoms.dbeBeyond": {
+    en: "; {n} ⟨double bond|double bonds⟩ at {what} the formula does not count",
+    de: "; {n} ⟨Doppelbindung|Doppelbindungen⟩ an {what} zählt die Formel nicht mit",
+  },
   "atoms.tooManyDoubles": {
     en: "The hybridisations ask for {n} ⟨double bond|double bonds⟩; the formula allows {m} for double bonds and rings together.",
     de: "Die Hybridisierungen verlangen {n} ⟨Doppelbindung|Doppelbindungen⟩; die Formel lässt für Doppelbindungen und Ringe zusammen {m} zu.",

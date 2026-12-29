@@ -44,6 +44,7 @@ pub fn read_fragment(text: &str) -> Option<Pattern> {
     (!atoms.is_empty() && bonds.iter().all(|(a, b, _)| a != b && known(*b))).then_some(Pattern {
         atoms,
         bonds,
+        rewritten: false,
         ignored: vec![],
     })
 }

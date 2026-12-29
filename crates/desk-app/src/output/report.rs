@@ -95,6 +95,8 @@ pub struct Report {
     pub usual_outside: Option<u32>,
     pub rival: Option<Rival>,
     pub reviews: Vec<ReviewPart>,
+    /// The gravest verdict of a second AI on the conclusion; none if nobody has checked it.
+    pub verdict: Option<ReviewVerdict>,
     pub judgements: Vec<JudgementPart>,
 
     pub positions: Vec<Position>,
@@ -583,6 +585,7 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         usual_outside: case.list.as_ref().and_then(|l| l.usual_outside),
         known_compounds: conclusion.map(|c| known_compounds(state, &c.id)),
         rival: rival(&case, &correlations),
+        verdict: state.all::<Review>().filter(|r| Some(&r.of) == conclusion.map(|c| &c.id)).map(|r| r.verdict).max(),
         reviews: state
             .all::<Review>()
             .filter(|r| Some(&r.of) == conclusion.map(|c| &c.id))

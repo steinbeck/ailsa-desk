@@ -490,7 +490,7 @@ fn building_blocks_and_skeletons_are_at_hand() {
     assert!(ask::<Sketch>(&s, "fragments.block", json!({ "key": "../../secret" })).is_err());
     assert!(ask::<Sketch>(&s, "fragments.block", json!({ "key": "MONOTERP/../../toc" })).is_err());
     let nitro: Sketch = ask(&s, "fragments.read", json!({ "text": "C[N+](=O)[O-]" })).unwrap();
-    assert_eq!(nitro.ignored[0].de, "die Ladungen");
+    assert!(nitro.ignored.is_empty() && nitro.rewritten.is_some_and(|t| t.de.contains("ohne Ladungen")));
     let refused = ask::<Sketch>(&s, "fragments.read", json!({ "text": "C[R1]" })).unwrap_err();
     assert!(refused.text.de.contains("[R1]"), "{refused}");
     if !has("AILSA_DESK_LSD") {
@@ -572,4 +572,51 @@ fn aromatic_rings_are_those_of_rdkit() {
     }
     eprintln!("{compared} compared, found {hits:?}");
     assert!(hits.iter().all(|h| *h > 0), "every pattern was found somewhere: {hits:?}");
+}
+
+/// A nitro group is there however it is written, and what is required and what is forbidden make up the whole.
+#[test]
+fn a_nitro_group_typed_with_charges_is_one() {
+    if !has("AILSA_DESK_LSD") {
+        return;
+    }
+    let s = session();
+    formula(&s, "C2H5NO2");
+    atom(&s, "C", Some(12.0), vec![3], vec![Hybrid::Sp3]);
+    atom(&s, "C", Some(70.0), vec![2], vec![Hybrid::Sp3]);
+    let nitrogen = atom(&s, "N", None, vec![0], vec![Hybrid::Sp, Hybrid::Sp2, Hybrid::Sp3]);
+    (0..2).for_each(|_| drop(atom(&s, "O", None, vec![0], vec![Hybrid::Sp2, Hybrid::Sp3])));
+    s.run(
+        serde_json::from_value(json!({ "cmd": "atoms.set", "args": { "atom": nitrogen, "valence": [3, 5] } })).unwrap(),
+    )
+    .unwrap();
+    // The only one with both oxygens at the nitrogen and the nitrogen at a carbon, without a ring.
+    let nitro = |c: &case_engine::search::Candidate| {
+        let near = c.assignments[0].neighbours();
+        near[2].len() == 3 && near[2].iter().filter(|(to, _)| *to > 2).all(|(to, _)| near[*to].len() == 1)
+    };
+    let all = search(&s).1.candidates;
+    let sketch = |method: &str, params: Value| ask::<Sketch>(&s, method, params);
+    let block = sketch("fragments.block", json!({ "key": "nitro" })).unwrap();
+    for text in ["C[N+](=O)[O-]", "[O-][N+](C)=O", "CN(=O)=O", "CN(=O)O"] {
+        let read = sketch("fragments.read", json!({ "text": text })).unwrap();
+        assert_eq!(read.rewritten.is_some(), text.contains('+'), "{text}");
+        let mut found = Vec::new();
+        for mode in [FragmentUse::Required, FragmentUse::Forbidden] {
+            let (atoms, bonds) = (read.atoms.clone(), read.bonds.clone());
+            let fragment = one(&s, Command::FragmentsAdd { name: text.into(), mode, atoms, bonds });
+            let (run, stored) = search(&s);
+            assert_eq!(run.outcome, SearchOutcome::Solutions);
+            found.push(stored.candidates);
+            s.run(Command::FragmentsRemove { fragments: vec![fragment] }).unwrap();
+        }
+        // Without charges N–O may be any single bond, as in the N-oxide of an oxaziridine.
+        let most = if text == "CN(=O)O" { 2 } else { 1 };
+        assert!(found[0].len() == most && found[0].iter().filter(|c| nitro(c)).count() == 1, "{text}: {:?}", found[0]);
+        assert!(found[0].len() + found[1].len() == all.len() && !found[1].iter().any(nitro), "{text}");
+    }
+    assert_eq!(block.bonds.iter().map(|b| b.order).collect::<Vec<_>>(), [1, 2, 2]);
+    // What has no counterpart without charges is refused, with the place named.
+    let refused = sketch("fragments.read", json!({ "text": "CC(=O)[O-]" })).unwrap_err();
+    assert!(refused.text.en.contains("“[O-]”"), "{:?}", refused.text);
 }
