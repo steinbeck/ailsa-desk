@@ -15,6 +15,7 @@ import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import type { Conclusion } from "../generated/Conclusion";
 import { ppm, said, useT } from "../i18n";
+import { CarbonsCompared } from "../insight/CarbonsCompared";
 import { JudgeMark } from "../insight/JudgeLine";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
@@ -245,11 +246,7 @@ function CandidateItem({
         {candidate.largest !== null && at !== null ? (
           <p>{t("candidates.largest", { largest: ppm(candidate.largest, 1), at: ppm(at) })}</p>
         ) : null}
-        {candidate.outside > 0 ? (
-          <p className={candidate.outside > usual ? "attention" : "soft"}>
-            {t("candidates.outside", { n: candidate.outside, m: candidate.compared })}
-          </p>
-        ) : null}
+        <CarbonsCompared candidate={candidate} usual={usual} />
         <JudgeMark candidate={candidate.key} />
         {candidate.tied ? <p className="attention">{t("candidates.tied")}</p> : null}
       </div>

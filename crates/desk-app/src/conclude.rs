@@ -136,7 +136,17 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
                 false,
             ));
         }
-        if let Some(mean) = c.mean {
+        // A bad fit is no support. The checks object to it.
+        let ranked = result.ranked;
+        let good = ranked.usual_mean.is_none_or(|u| c.mean.is_none_or(|m| m <= u))
+            && ranked.usual_outside.is_none_or(|most| c.outside <= most);
+        if let Some(mean) = c.mean.filter(|_| good) {
+            let carbons = c.atoms.iter().filter(|a| a.element == "C").count();
+            let over = if c.compared as usize == carbons {
+                text!("over all {carbons} carbons", "über alle {carbons} Kohlenstoffe")
+            } else {
+                text!("over {} of its {carbons} carbons", "über {} ihrer {carbons} Kohlenstoffe"; c.compared)
+            };
             let usual = result.ranked.usual_mean.map_or_else(
                 || text!("", ""),
                 |u| {
@@ -148,10 +158,10 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
             );
             support.push(offer(
                 Text::new(
-                    format!("Its predicted 13C shifts deviate by {mean:.1} ppm on average{}.", usual.en),
+                    format!("Its predicted 13C shifts deviate by {mean:.1} ppm on average {}{}.", over.en, usual.en),
                     format!(
-                        "Ihre vorhergesagten 13C-Verschiebungen weichen im Mittel um {mean:.1} ppm ab{}.",
-                        usual.de
+                        "Ihre vorhergesagten 13C-Verschiebungen weichen im Mittel {} um {mean:.1} ppm ab{}.",
+                        over.de, usual.de
                     ),
                 ),
                 run.iter().cloned().collect(),
@@ -159,22 +169,47 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
             ));
         }
     }
-    let rival = result.ranked.items.iter().find(|c| Some(c.key.as_str()) != key);
-    if let (Some(_), Some(rival)) = (chosen, rival) {
-        let mean = rival.mean.map_or_else(|| "–".to_owned(), |m| format!("{m:.1}"));
+    let others = || result.ranked.items.iter().filter(|c| Some(c.key.as_str()) != key);
+    if let (Some(_), Some(rival)) = (chosen, others().next()) {
+        let mean = |c: &Candidate| c.mean.map_or_else(|| "–".to_owned(), |m| format!("{m:.1}"));
+        // The order weighs all shifts together, so the smallest mean can stand further down. Both are rivals.
+        let closest = others().filter(|c| c.mean.is_some()).min_by(|a, b| {
+            let of = |c: &Candidate| c.mean.unwrap_or(f64::INFINITY);
+            of(a).total_cmp(&of(b))
+        });
+        let more = closest.filter(|c| c.key != rival.key && c.mean < rival.mean).map_or_else(
+            || text!(".", "."),
+            |c| {
+                text!(
+                    ". The rival with the smallest mean deviation is {}, {} ppm.",
+                    ". Der Rivale mit der kleinsten mittleren Abweichung ist {}, {} ppm.";
+                    c.smiles, mean(c)
+                )
+            },
+        );
         open.push(offer(
-            text!(
-                "Strongest rival: {} with a mean deviation of {} ppm.",
-                "Stärkster Rivale: {} mit einer mittleren Abweichung von {} ppm.";
-                rival.smiles, mean
+            Text::new(
+                format!(
+                    "Strongest rival by all 13C shifts together: {} with a mean deviation of {} ppm{}",
+                    rival.smiles,
+                    mean(rival),
+                    more.en
+                ),
+                format!(
+                    "Stärkster Rivale nach allen 13C-Verschiebungen zusammen: {} mit einer mittleren Abweichung von {} ppm{}",
+                    rival.smiles,
+                    mean(rival),
+                    more.de
+                ),
             ),
             run.iter().cloned().collect(),
             true,
         ));
     }
+    let always = [checks::CheckKind::ConstitutionOnly, checks::CheckKind::Tried];
     let about = checks::Result { outcome: result.outcome, stored: result.stored, ranked: result.ranked, about: key };
     for check in checks::list(app, state, &about) {
-        if check.weight != Weight::Note || check.kind == checks::CheckKind::ConstitutionOnly {
+        if check.weight != Weight::Note || always.contains(&check.kind) {
             open.push(offer(check.text, check.refs, check.weight == Weight::Objection));
         }
     }

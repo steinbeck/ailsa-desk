@@ -64,7 +64,7 @@ def english(message):
     return (part.get("text") or {}).get("en", "")
 
 
-def work(binary, folder, data, accept, seconds, combinations):
+def work(binary, folder, data, accept, seconds, combinations, name_solvent=True):
     info = json.load(open(folder / "info.json"))
     out = dict(case=folder.name, formula=info["formula"], solvent=info.get("solvent"), steps=[], began=time.time())
     core = Core(binary, data)
@@ -81,7 +81,7 @@ def work(binary, folder, data, accept, seconds, combinations):
 
         step("data.import", paths=[str(folder)])
         sample = dict(formula=info["formula"])
-        if info.get("solvent"):
+        if info.get("solvent") and name_solvent:
             sample["solvent"] = info["solvent"]
         step("sample.set", **sample)
         settings = dict(time_limit_s=seconds, max_solutions=20000)
@@ -133,6 +133,7 @@ def main():
     p.add_argument("only", nargs="*")
     p.add_argument("--jobs", type=int, default=6)
     p.add_argument("--accept", action="store_true")
+    p.add_argument("--no-solvent", action="store_true", help="leave the solvent to the files and the lines of the 13C spectrum")
     p.add_argument("--seconds", type=int, default=60)
     p.add_argument("--combinations", type=int, help="most combinations of open alternatives; without it the default of the app")
     a = p.parse_args()
@@ -140,7 +141,7 @@ def main():
     cases = sorted(f for f in a.cases.iterdir() if (f / "info.json").exists() and (not a.only or f.name in a.only))
 
     def one(folder):
-        result = work(a.binary, folder, a.out / "data" / folder.name, a.accept, a.seconds, a.combinations)
+        result = work(a.binary, folder, a.out / "data" / folder.name, a.accept, a.seconds, a.combinations, not a.no_solvent)
         json.dump(result, open(a.out / f"{folder.name}.json", "w"))
         found = result.get("search") or {}
         print(folder.name, result.get("failed") or found.get("outcome") or result["steps"][-1]["text"][:150], found.get("structures", ""),

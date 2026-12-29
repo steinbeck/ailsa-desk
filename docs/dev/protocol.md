@@ -101,12 +101,12 @@ again with `replace: true` or `protected: true`. In `Saved`, `protected` says th
 | Method | Parameters | Answer |
 |---|---|---|
 | `candidates` | `run`, `most` (24, at most 200) | `CandidateList`: structures with predicted shifts and deviations |
-| `checks` | `run` | list of `Check`: what the result rests on and what speaks against it |
-| `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
+| `checks` | `run` | list of `Check`: what the result rests on and what speaks against it. It is about the candidate of the standing conclusion, or else about the first |
+| `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare`, with the doubts about this candidate |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
 | `rounds` | | `Round[]`, oldest first: each search with what changed since the one before, how many structures dropped out or are new, and whether its entries are those of now |
-| `stability` | | `Stability`: the result with none, one and two long-range couplings, and whether the first candidate stays first |
+| `stability` | | `Stability`: the result with none, one and two long-range couplings, whether the first candidate stays first, and the correlations with a reach of their own, which have no part in it |
 | `stability.start` | | makes the searches that are missing for it, as a job of the kind `stability` |
 | `compare` | `shown`: two or more `Candidate`s as drawn | `Compared`: correlations with a different number of bonds in them, those that separate them first, and the bonds not all of them have |
 | `shared` | | `Shared` or null: what all candidates of the present entries have in common, and the correlations that would divide them |

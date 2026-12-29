@@ -12,6 +12,10 @@ This view asks the questions a careful reviewer would ask. It gives no percentag
 - **Caution:** something that was not checked or that carries the result.
 - **Note:** good to know.
 
+The list is about the first candidate or, once you have drawn a conclusion, about the structure you concluded on.
+
+Two things are easily overlooked. A shift that is not that of its signal makes a wrong structure look good or a right one look bad, so it is an objection. And a mean deviation covers only the carbons that have a shift; how many these are stands beside it.
+
 **Show** marks the atoms and correlations meant. An empty list does not confirm anything; it only says that the app found no reason to object.
 
 ## If couplings reach further
@@ -22,6 +26,8 @@ Any single HMBC correlation may be a rare coupling over four bonds, and nobody c
 - whether the same candidate stays first. If it does, the result does not hang on a single correlation.
 
 If another one comes first, you see which correlation would have to be the long one. Look at that signal. Both searches stay in the record.
+
+**2–3 bonds** makes a correlation an ordinary one again, and an ordinary one can turn out to be long here. A correlation you gave another reach, such as **Up to 4**, keeps it in every search and is listed below the table.
 
 ## What is assumed
 
@@ -36,6 +42,8 @@ For each doubtful correlation the table shows how many structures would be left 
 An example from the tour: 0 for two or three bonds, 1 for four, 2 without it. That says: the peak cannot be an ordinary one. If it is real, it decides between the last two.
 
 Look at the cross-peak itself before you choose. A number that suits you is no reason.
+
+Counting can take a while. Until then the numbers say **before**, because they belong to the entries before the last change.
 
 ## When nothing fits
 

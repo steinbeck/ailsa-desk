@@ -197,6 +197,13 @@ excludes the right structure for good, while a held one only leaves more candida
 six correlations over four bonds and three of 33 ordinary ones. One data set; to be checked on the development sets. *Checked on
 2026-12-28:* 40 % stays for CH3; sp2 CH now 30 %, other CH and CH2 25 % (`docs/dev/proposals.md`).
 
+**D-88 The solvent: first the person, then the lines, then the file.** What a person or an AI enters for the sample counts for all spectra.
+Otherwise a 13C spectrum decides by number and spacing of its lines, and only then what the file of the spectrum says. *Why:* parameter
+files keep the solvent of an earlier measurement. In the published APT of anethole the file says D2O and the lines say CDCl3; the three lines
+at 77 ppm became three carbons, and two real ones were dropped, even after the solvent had been entered. *Evidence:*
+`crates/desk-app/tests/published.rs`. *Limits:* the septet or triplet of a solvent nobody named is looked for within 1.5 ppm of its usual
+place; a 1H spectrum has no pattern to go by and follows its file.
+
 **D-26 A person's own idea can be tested.** The expert draws or pastes a structure and learns whether it is among the candidates
 and, if not, which entries exclude it. *Why:* missing from the first plan; it is the question experts ask first and the best
 protection against an error of the app.
@@ -292,13 +299,13 @@ with a molecule of 83 carbon atoms, without it each of the four came first among
 
 ## Report
 
-**D-39 A report shows the entries its conclusion was drawn from.** If somebody changes a correlation afterwards, the report still
+**D-91 A report shows the entries its conclusion was drawn from.** If somebody changes a correlation afterwards, the report still
 shows the earlier entries and says at its head that there are later ones. *Why:* a conclusion states facts about its entries
 ("satisfies all 42 correlations used"); beside newer entries such sentences are false, and nobody who has only the report can see
 that. *Rejected:* showing the newest entries with a warning; withdrawing a conclusion with every change, which would take a person's
 judgement away. *Price:* files exported on their own hold the newest entries.
 
-**D-44 Every sentence of a report is checked against its project, and an unknown one is an error.** `tools/verify/check_report.py`
+**D-92 Every sentence of a report is checked against its project, and an unknown one is an error.** `tools/verify/check_report.py`
 reads the project with its own code. *Why:* a reviewer found that the report named wrong protons, left out lines written by hand and
 passed the choices of the app off as those of a person, while all tests were green. They had compared files, not sentences.
 *Price:* a new sentence needs a rule in both languages.
@@ -341,14 +348,29 @@ the shell itself can be reached from a test; what it does is read from its log a
 unchanged and replaceable, its licence text is part of every package, and `desktop/chromium-licences.txt` names its source. The app
 plays no sound and no film. *Rejected:* building Electron without it, which would mean maintaining a browser.
 
-**D-88 What the readers say is translated by a table.** `spectro-io` and `spectro-dsp` know nothing about the app and speak English; the
+**D-93 What the readers say is translated by a table.** `spectro-io` and `spectro-dsp` know nothing about the app and speak English; the
 project keeps their sentence. `desk-app/src/words.rs` holds the German for each, with what is filled in, and says which ones have to stand
 at the spectrum itself. A test reads the source of both crates and fails if a sentence is missing. *Rejected:* `Text` in the readers
 (they would depend on the core); both languages in the project file (old projects would stay English for good).
 
-**D-89 The structure of an opened record is neither a result nor a condition.** It is shown beside the candidates with what the entries say
+**D-94 The structure of an opened record is neither a result nor a condition.** It is shown beside the candidates with what the entries say
 about it, and it is the one written back as long as nobody has concluded another one. Without a conclusion the first candidate is never
 written into a record: a foreign structure with somebody's assignment is an error that no reader of the file could notice.
+
+**D-88 "Two to three bonds" is no promise.** The usual reach of a correlation, chosen by a button, and no reach at all are the same: the
+correlation is an ordinary one, and a search with long-range couplings may stretch it. The usual reach is therefore never written
+down, and read as none in projects that have it. Any other reach is a statement: it holds in every search, and stability, doubts
+and conclusion name it. *Why:* a reviewer pressed "2–3 bonds" at the misleading peak of the example; the stability test then left
+that correlation out without a word and reported "the same" for a wrong structure. *Price:* nobody can state "certainly at most
+three"; no one asked for it, and it could be added as a visible statement of its own.
+
+**D-89 The doubts are about the structure somebody concluded on.** Without a conclusion they are about the first candidate. A conclusion
+on another one is compared with its own shifts, its own path lengths and its own bonds, and that it is not the first is an
+objection. *Why:* all entries were worked out for the first candidate and printed below the other structure.
+
+**D-90 What was tried is counted from the record.** Switching a correlation counts, taking it back is said, and so is how often the
+entries searched with changed, because the search that follows each change is how people try things out. *Why:* counting only the
+searches started on purpose gave "0 searches" after dozens.
 
 ## Review of the plan
 

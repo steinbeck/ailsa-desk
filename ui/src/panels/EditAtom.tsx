@@ -100,6 +100,8 @@ export function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
       ...(numbers.length > 0 && (known || !same(bonds, before.map(String))) ? { valence: bonds.map(Number) } : {}),
       ...(Number(charge) === atom.charge ? {} : { charge: Number(charge) }),
     };
+    const emptied = value === null && atom.shift !== null;
+    if (emptied && !(await attempt(run("atoms.clear_shift", { atoms: [atom.id] }, why || undefined)))) return;
     if (Object.keys(change).length > 0) {
       if (!(await attempt(run("atoms.set", { atom: atom.id, ...change }, why || undefined)))) return;
     }

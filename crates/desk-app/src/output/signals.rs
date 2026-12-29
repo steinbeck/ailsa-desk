@@ -228,11 +228,7 @@ impl Paths {
 
 /// Bonds between the coupled nuclei that count as usual.
 pub fn usual_reach(kind: LinkKind) -> [u8; 2] {
-    match kind {
-        LinkKind::OneBond => [1, 1],
-        LinkKind::Hmbc => [2, 3],
-        LinkKind::Cosy => [3, 3],
-    }
+    kind.usual_reach()
 }
 
 /// Usual reach of a correlation, or the one stated for it.
