@@ -86,7 +86,7 @@ export const around = define({
     de: "Geöffnete Projekte behalten ihre Grenzen. Eine Suche, die eine erreicht, sagt das und gilt nie als vollständig.",
   },
   "settings.seconds": { en: "Time limit", de: "Zeitgrenze" },
-  "settings.solutions": { en: "Most solutions", de: "Höchstzahl der Lösungen" },
+  "settings.solutions": { en: "Most assignments of the signals", de: "Höchstzahl der Zuordnungen" },
   "settings.combinations": { en: "Most combinations", de: "Höchstzahl der Kombinationen" },
   "settings.combinationsHint": {
     en: "Hydrogens and hybridisations left open are searched one combination after another.",

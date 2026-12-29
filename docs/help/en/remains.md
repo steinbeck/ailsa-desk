@@ -15,7 +15,7 @@ After every step the app searches again in the background and says how many stru
 
 ## The candidates
 
-They are ordered by how well their predicted ¹³C shifts match yours. Dotted rings mark atoms that are off by more than usual. **Compare** puts up to three side by side.
+They are ordered by how well their predicted ¹³C shifts, taken together, match yours. The smallest mean deviation can therefore stand further down. *5.4 behind* means that the measured shifts are less to be expected from this structure than from the first by 5.4 powers of ten; below 1 the shifts do not decide between the two. It is no probability that the first one is right. Dotted rings mark atoms that are off by more than usual. **Compare** puts up to three side by side.
 
 A mean deviation of about 2 ppm is common for right structures. If even the first one is far worse, the right structure may not be in the list at all.
 

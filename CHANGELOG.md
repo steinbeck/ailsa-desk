@@ -68,6 +68,10 @@ readable.
 - A Bruker spectrum whose saved parameters (`procs`) are missing got its axis from the settings of the editor, which often belong to another
   spectrum: the shifts could be off by 100 ppm. The axis now follows from the measurement, and the spectrum carries a warning.
 - An NMReDATA record that uses one name for several signals was written back with the protons of both at each atom.
+- The list of candidates shows the number it is ordered by. In the report, the statements about the mean deviation and the strongest rival
+  lead to all measured and predicted shifts, no longer to the input of the engine only, and long lists of evidence can be opened.
+- The exclamation mark behind the partners of a methyl group is explained in sight. "Solutions" are called what they are: assignments of
+  the signals before the check. An unreadable InChI is explained in German as well.
 - After a crash the offer to go on where the work stopped was sometimes missing. The work was safe, but nothing led to it.
 - After a quick restart of the app, programs from outside sometimes took it for not running until it was started again.
 - 2D spectra whose size is no power of two stayed empty: all that Mnova writes from JEOL data, many NMRPipe files and strips from

@@ -89,6 +89,9 @@
   border-top: 1px solid var(--rule);
   background: var(--mark-soft);
 }
+.too-many {
+  padding: 0 12px 7px;
+}
 .balance {
   display: flex;
   flex-direction: column;

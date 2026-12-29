@@ -16,7 +16,7 @@ import type { Link } from "../generated/Link";
 import type { LinkKind } from "../generated/LinkKind";
 import type { LinkStatus } from "../generated/LinkStatus";
 import { ppm, useT } from "../i18n";
-import { partnersOf, tooManyPartners } from "../panels/Atoms";
+import { partnersOf, TooManyMark, tooManyPartners } from "../panels/Atoms";
 import { describeLink, Legend, LinkBar, LinkMark } from "./LinkBar";
 import { LinksList } from "./LinksList";
 
@@ -176,51 +176,54 @@ function LinksTable() {
   };
 
   return (
-    <table ref={grid} className="grid" role="grid" aria-label={t("links.tableLabel")} onKeyDown={onKeyDown}>
-      <thead>
-        <tr>
-          <td />
-          {columns.map(c => (
-            <ColumnHead key={c.id} atom={c} />
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, r) => (
-          <tr key={row.id}>
-            <RowHead atom={row} />
-            {columns.map((column, c) => (
-              <GridCell
-                key={column.id}
-                cell={cells.get(`${row.id} ${column.id}`) ?? null}
-                row={row}
-                column={column}
-                place={`${r} ${c}`}
-                current={focus[0] === r && focus[1] === c}
-                onFocus={() => setFocus([r, c])}
-              />
+    <>
+      <table ref={grid} className="grid" role="grid" aria-label={t("links.tableLabel")} onKeyDown={onKeyDown}>
+        <thead>
+          <tr>
+            <td />
+            {columns.map(c => (
+              <ColumnHead key={c.id} atom={c} />
             ))}
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row" className="grid-foot">
-            {t("atoms.partners")}
-          </th>
-          {columns.map(c => {
-            const partners = partnersOf(c.id, links);
-            const many = tooManyPartners(c, partners);
-            return (
-              <td key={c.id} className={`grid-foot ${many ? "attention" : ""}`}>
-                {partners.length || ""}
-                {many ? "!" : ""}
-              </td>
-            );
-          })}
-        </tr>
-      </tfoot>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row, r) => (
+            <tr key={row.id}>
+              <RowHead atom={row} />
+              {columns.map((column, c) => (
+                <GridCell
+                  key={column.id}
+                  cell={cells.get(`${row.id} ${column.id}`) ?? null}
+                  row={row}
+                  column={column}
+                  place={`${r} ${c}`}
+                  current={focus[0] === r && focus[1] === c}
+                  onFocus={() => setFocus([r, c])}
+                />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" className="grid-foot">
+              {t("atoms.partners")}
+            </th>
+            {columns.map(c => {
+              const partners = partnersOf(c.id, links);
+              const many = tooManyPartners(c, partners);
+              return (
+                <td key={c.id} className={`grid-foot ${many ? "attention" : ""}`}>
+                  {partners.length || ""}
+                  {many ? "!" : ""}
+                </td>
+              );
+            })}
+          </tr>
+        </tfoot>
+      </table>
+      <TooManyMark atoms={columns} links={links} />
+    </>
   );
 }
 

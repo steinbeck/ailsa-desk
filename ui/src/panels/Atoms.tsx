@@ -63,9 +63,17 @@ export function AtomsPanel() {
         </ul>
       )}
       <BondBar />
+      <TooManyMark atoms={ordered} links={links} />
       <BalanceLine atoms={ordered} />
     </Section>
   );
+}
+
+/** What the exclamation mark behind a number of partners says, wherever one is on show. */
+export function TooManyMark({ atoms, links }: { atoms: readonly Atom[]; links: readonly Link[] }) {
+  const t = useT();
+  if (!atoms.some(a => tooManyPartners(a, partnersOf(a.id, links)))) return null;
+  return <p className="too-many small attention">{t("atoms.tooManyMark")}</p>;
 }
 
 function SampleLine() {

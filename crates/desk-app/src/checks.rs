@@ -408,7 +408,7 @@ fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
         let (en, de) = match view.result.outcome {
             SearchOutcome::TimeLimit => ("the time was up", "die Zeit war um"),
             SearchOutcome::SolutionLimit => {
-                ("the largest number of solutions was reached", "die größte Lösungszahl war erreicht")
+                ("the largest number of assignments was reached", "die größte Zahl von Zuordnungen war erreicht")
             }
             SearchOutcome::CombinationLimit => {
                 ("not every open alternative was searched", "nicht jede offene Alternative wurde durchsucht")

@@ -93,6 +93,10 @@ const main = define({
     en: "a methyl group can have at most 4: one reaches further or is none",
     de: "eine Methylgruppe kann höchstens 4 haben: Einer reicht weiter oder ist keiner",
   },
+  "atoms.tooManyMark": {
+    en: "! More HMBC partners than a methyl group can have (4): one of them reaches further or is none.",
+    de: "! Mehr HMBC-Partner, als eine Methylgruppe haben kann (4): Einer davon reicht weiter oder ist keiner.",
+  },
   "atoms.isOpen": { en: "left open", de: "offen gelassen" },
   "atoms.missing": { en: "{what} missing", de: "{what} zu wenig" },
   "atoms.surplus": { en: "{what} too many", de: "{what} zu viel" },
@@ -234,9 +238,10 @@ const main = define({
     de: "Verschiebungen trennen es nicht vom ersten",
   },
   "candidates.ordered": {
-    en: "Ordered by all ¹³C shifts together, not by the mean deviation alone",
-    de: "Geordnet nach allen ¹³C-Verschiebungen zusammen, nicht nur nach dem Mittel",
+    en: "Ordered by all ¹³C shifts together, not by the mean alone; distance in powers of ten, below 1 they do not decide",
+    de: "Geordnet nach allen ¹³C-Verschiebungen zusammen, nicht nur nach dem Mittel; Abstand in Zehnerpotenzen, unter 1 entscheiden sie nicht",
   },
+  "candidates.behind": { en: "all shifts together: {n} behind", de: "alle Verschiebungen zusammen: {n} dahinter" },
   "candidates.average": { en: "{mean} ppm on average", de: "{mean} ppm im Mittel" },
   "candidates.compare": { en: "Compare", de: "Vergleichen" },
   "candidates.name": { en: "Candidate {n}: {smiles}", de: "Kandidat {n}: {smiles}" },

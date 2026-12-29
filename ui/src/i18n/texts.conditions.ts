@@ -143,10 +143,10 @@ export const conditionTexts = define({
   },
   "search.limits": { en: "Limits of a search you start", de: "Grenzen einer gestarteten Suche" },
   "search.time": { en: "Time", de: "Zeit" },
-  "search.solutions": { en: "Solutions", de: "Lösungen" },
+  "search.solutions": { en: "Solutions before the check", de: "Lösungen vor der Prüfung" },
   "search.solutionsHint": {
-    en: "Every assignment of the signals counts. If the limit is reached, the result says so.",
-    de: "Jede Zuordnung der Signale zählt einzeln. Wird die Grenze erreicht, sagt es das Ergebnis.",
+    en: "A solution is one assignment of the signals; one structure can have many. If the limit is reached, the result says so.",
+    de: "Eine Lösung ist eine Zuordnung der Signale; eine Struktur kann viele haben. Wird die Grenze erreicht, sagt es das Ergebnis.",
   },
   "search.combinations": { en: "Combinations", de: "Kombinationen" },
   "search.combinationsHint": {

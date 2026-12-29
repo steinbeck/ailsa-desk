@@ -17,6 +17,7 @@ import type { Candidate } from "../generated/Candidate";
 import type { Check } from "../generated/Check";
 import type { Conclusion } from "../generated/Conclusion";
 import { ppm, said, useT } from "../i18n";
+import { Behind } from "../insight/Behind";
 import { CarbonsCompared } from "../insight/CarbonsCompared";
 import { Going, RunGoing } from "../insight/Going";
 import { JudgeMark } from "../insight/JudgeLine";
@@ -272,6 +273,7 @@ function CandidateItem({
           <p>{t("candidates.largest", { largest: ppm(candidate.largest, 1), at: ppm(at) })}</p>
         ) : null}
         <CarbonsCompared candidate={candidate} usual={usual} />
+        <Behind candidate={candidate} />
         <JudgeMark candidate={nameOf(candidate)} />
         {candidate.tied ? <p className="attention">{t("candidates.tied")}</p> : null}
       </div>
