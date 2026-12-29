@@ -44,7 +44,8 @@ This shows that the download is complete and is the file of the release.
 
 ### 3. If you want to be sure: check where it was built
 
-Each file has a signed statement by GitHub that it was built by the workflow in this repository, from the source you can read there.
+Each file has a signed statement by GitHub that it was built by the workflow in this repository, from the source you can read there. In
+version 0.1.0 only `SHA256SUMS` itself has none; that is not a sign of a changed file.
 With the [GitHub command line](https://cli.github.com):
 
 ```sh

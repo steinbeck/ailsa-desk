@@ -10,6 +10,8 @@
 3. Merge into `main` and wait until all checks are green.
 4. Dry run: *Actions → Release → Run workflow* on `main`, or `gh workflow run release.yml --ref main`. Its summary lists every file.
 5. `git tag v0.2.0 && git push origin v0.2.0`
+6. When it is published: `gh workflow run real-update.yml -f from=<version before>`. On each system it installs the published version
+   before, lets it renew itself from the real page, and opens a project of the old version with the new one.
 
 `.github/workflows/release.yml` does the rest: it compares the numbers, builds the packages, installs and operates them on fresh
 machines, collects and signs, looks at everything as a whole (`desktop/verify-release.mjs`), puts it into a draft and publishes the
@@ -29,7 +31,7 @@ If a release fails after the draft was made, delete the draft on GitHub before s
 | `update.json`, `update.json.sig` | what the app asks for, and its signature |
 | `lsd-3.5.3-corresponding-source.tar.gz` | source of LSD with build instructions, as the GPL asks |
 | `….cdx.json` | bills of materials (CycloneDX): core, page, and the programs shipped with them (engines, chemistry runtime, Electron) |
-| `SHA256SUMS` | checksums; `gh attestation verify <file> -R steinbeck/ailsa-desk` proves where a file was built |
+| `SHA256SUMS` | checksums; `gh attestation verify <file> -R steinbeck/ailsa-desk` proves where a file was built, from 0.1.1 on also this one |
 
 Versions `0.x` are ordinary releases on GitHub, not "pre-releases": the app asks for the latest release, and GitHub leaves
 pre-releases out there.

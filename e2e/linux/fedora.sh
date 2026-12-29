@@ -27,6 +27,7 @@ missing=$(find /opt/Ailsa-Desk -type f -perm -u+x -exec ldd {} + 2> /dev/null | 
 # Now the tools of the test.
 dnf install -y -q nodejs npm python3 xorg-x11-server-Xvfb openbox xdotool xclip xdpyinfo xsetroot ImageMagick dbus-daemon \
   > /tmp/tools.txt 2>&1 || { tail -20 /tmp/tools.txt; exit 1; }
+node "$repository/desktop/check-engines.mjs" /opt/Ailsa-Desk/ailsa-desk || fail "the engines are not the ones their list names"
 work=/home/tester/work
 mkdir "$work" && cp -r "$repository/e2e" "$repository/resources" "$work/" && chown -R tester "$work"
 su tester -c "cd $work && npm ci --prefix e2e --no-audit --no-fund --silent \

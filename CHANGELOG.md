@@ -6,6 +6,12 @@ readable.
 
 ## [Unreleased]
 
+### Fixed
+
+- Mac: LSD and Surge in the package are the files that `engines/SOURCES.json` names. In 0.1.0 packing had signed them again, which changed
+  their checksums, not what they do.
+- `SHA256SUMS` has a proof of its origin, like all other files of a release.
+
 ## [0.1.0] - 2026-12-29
 
 The first preview. It is a prototype: check its results, and expect errors.

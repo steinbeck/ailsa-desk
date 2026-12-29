@@ -1,15 +1,17 @@
 // Looks at everything a release would consist of, before anybody can see it, with the eyes of the app: the same code and the
 // same keys that decide about an update. Prints a table for the summary of the run; anything missing, strange or not fitting
 // ends it.
-//   node verify-release.mjs --folder <folder> --version 0.2.0 [--keys <file like update-keys.json>]
+//   node verify-release.mjs --folder <folder> --version 0.2.0 [--unpacked <folder>] [--keys <file like update-keys.json>]
+// `--unpacked` holds packages laid open, each in a folder of its own; the engines in them have to be the ones their list names.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { engineProblems } from "./check-engines.mjs";
 import { readManifest } from "./src/update/manifest.ts";
 
 const { values } = parseArgs({
-  options: { folder: { type: "string" }, version: { type: "string" }, keys: { type: "string" } },
+  options: Object.fromEntries(["folder", "version", "keys", "unpacked"].map(name => [name, { type: "string" }])),
 });
 const { folder, version } = values;
 if (!folder || !version) throw new Error("--folder and --version are needed");
@@ -72,6 +74,16 @@ if (there.includes("update.json") && there.includes("update.json.sig")) {
   }
 }
 
+const opened = [];
+if (values.unpacked)
+  for (const name of readdirSync(values.unpacked)) {
+    const inside = readdirSync(join(values.unpacked, name), { recursive: true });
+    const list = inside.find(path => /[\\/]engines[\\/]SOURCES\.json$/.test(path));
+    if (!list) wrong.push(`${name}: no engines with a list of their sources`);
+    else wrong.push(...engineProblems(join(values.unpacked, name, list, "..", "..")).map(what => `${name}: ${what}`));
+    opened.push(name);
+  }
+
 console.log(`### Ailsa-Desk ${version}\n\n| File | For | Size |\n|---|---|---|`);
 for (const name of there) {
   const bytes = statSync(join(folder, name)).size;
@@ -82,5 +94,7 @@ for (const name of there) {
 if (wrong.length) {
   console.log(`\n**Not fit for a release:**\n\n${wrong.map(w => `- ${w}`).join("\n")}`);
   process.exitCode = 1;
-} else
+} else {
   console.log("\nEverything is there, and an app with the keys of this version accepts the description for updates.");
+  if (opened.length) console.log(`The engines are the files their list names (${opened.join(", ")}).`);
+}

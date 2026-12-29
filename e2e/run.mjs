@@ -28,7 +28,7 @@ import { sleep, startApp } from "./lib/app.mjs";
 
 const { values: given } = parseArgs({
   options: Object.fromEntries(
-    ["app", "out", "only", "python", "packages", "next", "stand-ins"].map(name => [name, { type: "string" }]),
+    ["app", "out", "only", "python", "packages", "next", "stand-ins", "latest"].map(name => [name, { type: "string" }]),
   ),
 });
 if (!given.app || !given.out) throw new Error("--app and --out are needed");
@@ -92,6 +92,7 @@ for (const name of names.sort()) {
     standIn,
     packages: given.packages && resolve(given.packages),
     next: given.next && resolve(given.next),
+    latest: given.latest,
     example: resolve(here, "..", "resources", "example", "example-1.zip"),
     async start(options = {}) {
       const app = await startApp({ program: given.app, env: standIn?.env, ...options });
