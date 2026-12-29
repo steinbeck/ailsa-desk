@@ -165,8 +165,15 @@ export default async function flow({ start, step, shot, folder }) {
     await worst("formula");
     await press(/8 × (noise|Rauschen)/);
     await worst("picking");
-    for (let i = 0; i < 5 && (await offered(/impurity|Verunreinigung/)) > 0; i++)
+    // On a slow computer the next question takes a moment, so wait for it before deciding which one it is.
+    for (let i = 0; i < 6; i++) {
+      await until(
+        "the next question",
+        async () => (await offered(/impurity|Verunreinigung|Propose atoms|Atome vorschlagen/)) > 0,
+      );
+      if ((await offered(/impurity|Verunreinigung/)) === 0) break;
       await press(/impurity|Verunreinigung/);
+    }
     await press(/Propose atoms|Atome vorschlagen/);
     await until("sixteen atoms", async () => (await page.locator(".atom-row").count()) === 16);
     await worst("atoms");

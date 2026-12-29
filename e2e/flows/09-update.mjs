@@ -23,7 +23,7 @@ export const skip = ({ next }) => (next ? false : "no next version given (--next
 /** Hosts this flow agrees to talk to, by saying yes. */
 export const agreed = ["github.com"];
 
-export default async function flow({ start, step, shot, screen, next, program, packages, stopByLog, folder, desk }) {
+export default async function flow({ start, step, shot, screen, next, program, packages, stopByLog, folder }) {
   const names = readdirSync(next);
   const files = Object.fromEntries(names.map(n => [n, join(next, n)]));
   const { version } = JSON.parse(readFileSync(files["update.json"], "utf8"));
@@ -46,9 +46,7 @@ export default async function flow({ start, step, shot, screen, next, program, p
   }
   const log = join(data, "logs", "desktop.log");
   try {
-    const { page, child } = await start({ program: app, data, switches: github.switches });
-    // As in the other flows. Once, on a Mac, a click on a window nobody had brought to the front never arrived.
-    if (process.platform === "darwin") await desk("front", child.pid);
+    const { page } = await start({ program: app, data, switches: github.switches });
 
     await step("nothing goes over the network before the question is answered", async () => {
       await page.getByText(/Shall the app look for new versions/).waitFor();

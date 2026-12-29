@@ -43,8 +43,15 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
   await step("signals, impurity, atoms", async () => {
     await press(/8 × (noise|Rauschen)/);
     // Fewer than five lines do not belong to the substance; each is asked about.
-    for (let i = 0; i < 5 && (await offered(/impurity|Verunreinigung/)) > 0; i++)
+    // On a slow computer the next question takes a moment, so wait for it before deciding which one it is.
+    for (let i = 0; i < 6; i++) {
+      await until(
+        "the next question",
+        async () => (await offered(/impurity|Verunreinigung|Propose atoms|Atome vorschlagen/)) > 0,
+      );
+      if ((await offered(/impurity|Verunreinigung/)) === 0) break;
       await press(/impurity|Verunreinigung/);
+    }
     await press(/Propose atoms|Atome vorschlagen/);
     await until("sixteen atoms", async () => (await page.locator(".atom-row").count()) === 16);
     await shot(page, "atoms");
