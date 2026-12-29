@@ -9,7 +9,7 @@ use desk_core::desk::Receipt;
 use desk_core::exec::{Done, Refusal};
 use desk_core::model::{Actor, Atom, Id, Kind, Multiplet, Origin, Peak, PeakRole, Range, Spectrum, Version};
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use spectro_dsp::cross_peaks::{CrossHint, CrossOptions};
 use spectro_dsp::integrals::Correction;
 use spectro_dsp::peaks::{Hint, PeakOptions};
@@ -22,12 +22,12 @@ fn dsp_refusal(spectrum: &Spectrum, e: &spectro_dsp::Error) -> Refusal {
 
 fn hint_text(hint: &Hint) -> Text {
     match hint {
-        Hint::Foot { of, .. } => text!("on the foot of the line at {:.2}", "am Fuß der Linie bei {:.2}"; of),
-        Hint::Shoulder { of } => text!("shoulder of the line at {:.2}", "Schulter der Linie bei {:.2}"; of),
+        Hint::Foot { of, .. } => text!("on the foot of the line at {}", "am Fuß der Linie bei {}"; ppm(*of)),
+        Hint::Shoulder { of } => text!("shoulder of the line at {}", "Schulter der Linie bei {}"; ppm(*of)),
         Hint::CarbonSatellite { of, j_hz, .. } => text!(
-            "fits a 13C satellite of the line at {:.2} (J {:.0} Hz)",
-            "passt zu einem 13C-Satelliten der Linie bei {:.2} (J {:.0} Hz)";
-            of, j_hz
+            "fits a 13C satellite of the line at {} (J {:.0} Hz)",
+            "passt zu einem 13C-Satelliten der Linie bei {} (J {:.0} Hz)";
+            ppm(*of), j_hz
         ),
         Hint::Edge => text!("at the edge of the spectrum", "am Rand des Spektrums"),
     }
@@ -36,9 +36,9 @@ fn hint_text(hint: &Hint) -> Text {
 pub fn cross_hint_text(hint: &CrossHint) -> Text {
     match hint {
         CrossHint::Satellite { of, j_hz } => text!(
-            "one-bond satellite of the proton at {:.2} ({:.0} Hz)",
-            "Einbindungs-Satellit des Protons bei {:.2} ({:.0} Hz)";
-            of, j_hz
+            "one-bond satellite of the proton at {} ({:.0} Hz)",
+            "Einbindungs-Satellit des Protons bei {} ({:.0} Hz)";
+            ppm(*of), j_hz
         ),
         CrossHint::Streak => text!("within a streak of noise", "in einem Rauschstreifen"),
         CrossHint::Diagonal => text!("on the diagonal", "auf der Diagonale"),
@@ -131,7 +131,7 @@ pub fn find(
                 let (role, hint) = match (solvent, hint) {
                     (Some((name, at)), _) => (
                         PeakRole::Solvent,
-                        Some(text!("where {} has its signal ({:.2})", "wo {} sein Signal hat ({:.2})"; name, at)),
+                        Some(text!("where {} has its signal ({})", "wo {} sein Signal hat ({})"; name, ppm(at))),
                     ),
                     (None, Some(hint)) => (PeakRole::Unsure, Some(hint)),
                     (None, None) => (PeakRole::Signal, None),
@@ -213,7 +213,7 @@ pub fn pick(
             let n = created.len();
             Ok(Done::with(
                 text!(
-                    "{}: {} peaks above {:.0} times the noise", "{}: {} Signale über dem {:.0}-Fachen des Rauschens";
+                    "{}: {} ⟨peak|peaks⟩ above {:.0} times the noise", "{}: {} ⟨Signal|Signale⟩ über dem {:.0}-Fachen des Rauschens";
                     spectrum.label, n, min_snr
                 ),
                 created,
@@ -429,7 +429,7 @@ pub fn range_add(
             let created = vec![range.id.clone()];
             tx.put(range);
             Ok(Done::with(
-                text!("Integrated {:.2} to {:.2} ppm", "{:.2} bis {:.2} ppm integriert"; from.max(to), from.min(to)),
+                text!("Integrated {} to {} ppm", "{} bis {} ppm integriert"; ppm(from.max(to)), ppm(from.min(to))),
                 created,
             ))
         })
@@ -509,7 +509,10 @@ pub fn ranges_detect(
                 tx.put(range);
             }
             let n = created.len();
-            Ok(Done::with(text!("{}: {} integrals", "{}: {} Integrale"; spectrum.label, n), created))
+            Ok(Done::with(
+                text!("{}: {} ⟨integral|integrals⟩", "{}: {} ⟨Integral|Integrale⟩"; spectrum.label, n),
+                created,
+            ))
         })
     })
 }
@@ -557,7 +560,7 @@ pub fn range_set(
     };
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
-            let text = text!("Changed the integral at {:.2} ppm", "Integral bei {:.2} ppm geändert"; (range.from + range.to) / 2.0);
+            let text = text!("Changed the integral at {} ppm", "Integral bei {} ppm geändert"; ppm((range.from + range.to) / 2.0));
             tx.put(range);
             Ok(Done::new(text))
         })
@@ -571,7 +574,7 @@ pub fn range_analyse(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id
     let options = spectro_dsp::multiplets::MultipletOptions { noise: Some(loaded.noise), usual_width: None };
     let m = spectro_dsp::multiplets::analyse(&loaded.data, range.from, range.to, &options)
         .map_err(|e| dsp_refusal(&spectrum, &e))?;
-    let text = text!("{:.2} ppm: {} {}", "{:.2} ppm: {} {}"; m.shift, m.pattern, m
+    let text = text!("{} ppm: {} {}", "{} ppm: {} {}"; ppm(m.shift), m.pattern, m
         .couplings.iter().map(|j| format!("{j:.1} Hz")).collect::<Vec<_>>().join(", "));
     range.multiplet = Some(Multiplet { shift: m.shift, pattern: m.pattern, couplings: m.couplings });
     app.change(|desk| {
@@ -813,9 +816,9 @@ pub fn reference(
             }
             let names = moved.len();
             Ok(Done::new(text!(
-                "Referenced {} to {:.2} ppm; {} axes moved by {:+.3} ppm",
-                "{} auf {:.2} ppm referenziert; {} Achsen um {:+.3} ppm verschoben";
-                spectrum.label, to, names, by
+                "Referenced {} to {} ppm; {} axes moved by {:+.3} ppm",
+                "{} auf {} ppm referenziert; {} Achsen um {:+.3} ppm verschoben";
+                spectrum.label, ppm(to), names, by
             )))
         })
     })

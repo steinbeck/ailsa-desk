@@ -9,6 +9,13 @@ Jeder Schritt erscheint im Verlauf, mit seinem Grund, wenn einer angegeben wurde
 - **Rückgängig** nimmt den letzten Schritt zurück, beliebig oft.
 - Der Pfeil an einem Schritt im Verlauf nimmt nur diesen zurück. Bauen spätere darauf auf, sagt die App das.
 - Suchen sind Tatsachen und bleiben im Verlauf.
+- Der kleine Pfeil vor einem Schritt öffnet die Einzelheiten: die Einstellungen, was neu, geändert oder weg ist, und wann es war.
+
+## Was die KI getan hat
+
+Schritte einer KI tragen ihr Zeichen. Dazwischen stehen ihre Worte und in Grau, was sie sich nur **angesehen** hat: Eine solche Zeile ändert nichts. Öffne sie, um jeden Blick zu sehen; **Zeigen** führt Dich zur selben Stelle im Spektrum. Auch eine Änderung, die abgelehnt wurde, steht dort. Am Ende der Einzelheiten kannst Du im Wortlaut lesen, was KI und App ausgetauscht haben.
+
+Solange sie arbeitet, führt **Mitgehen** das Fenster dorthin, wo sie hinsieht, und ein Rahmen zeigt den Ausschnitt im Spektrum. Das Modell steht oben in der Leiste; ein Klick darauf öffnet die Anweisungen, nach denen es arbeitet, mit ihrer Fassung. Dieselbe Fassung steht in dem Schritt, mit dem die KI begonnen hat.
 
 ## Von Suche zu Suche
 

@@ -245,12 +245,12 @@ fn a_correlation_allowed_to_span_four_bonds_is_named() {
     let state = s.app.state().unwrap();
     assert_eq!(length(&first, state.get::<Link>(&decisive).unwrap()), Some(4));
     let list = checks(&s);
-    let said = kind(&list, "reach_extended").expect("nothing says that the result rests on a coupling over four bonds");
+    let said = kind(&list, "longer_allowed").expect("nothing says that the result rests on a coupling over four bonds");
     assert_eq!((said["weight"].as_str(), refs(said)), (Some("caution"), BTreeSet::from([decisive.clone()])));
     assert!(!en(kind(&list, "long_range_not_tried").unwrap()).starts_with("All correlations"));
     let draft = conclude(&s, &first.key);
     let all = &draft["support"].as_array().unwrap()[0];
-    assert!(en(all).contains("four bonds") || en(all).contains("4 bonds"), "{all}");
+    assert!(en(all).contains("Longer than usual") && en(all).contains(": 4"), "{all}");
     assert!(sentences(&draft["open"]).contains(&en(said)));
     assert!(reported(&s).contains(en(said)));
 }
@@ -312,4 +312,29 @@ fn a_search_cut_short_does_not_claim_that_there_is_more() {
     let said = en(kind(&list, "incomplete").unwrap());
     assert!(said.contains("There may be more") && !said.contains("not all"), "{said}");
     assert!(ended.structures as usize <= all);
+}
+
+#[test]
+fn what_the_settings_let_be_longer_and_what_is_held_shorter_is_named() {
+    let Some(s) = ready() else { return };
+    let decisive = hmbc(&s, 163.11, 17.83);
+    set_link(&s, &decisive, "used", None);
+    let limit = json!({ "engine": null, "time_limit_s": null, "max_solutions": null, "long_range": 1,
+        "forbidden_rings": null, "bredt": null, "max_combinations": null, "extra_lsd": null });
+    run(&s, "search.set", limit);
+    settled(&s);
+    let first = candidates(&s).remove(0);
+    let state = s.app.state().unwrap();
+    let long: BTreeSet<Id> = state
+        .all::<Link>()
+        .filter(|l| l.status == LinkStatus::Used && l.kind != LinkKind::OneBond)
+        .filter(|l| length(&first, l).unwrap() > 3)
+        .map(|l| l.id.clone())
+        .collect();
+    assert_eq!(long, BTreeSet::from([decisive]));
+    assert_eq!(refs(kind(&checks(&s), "longer_tolerated").expect("nothing says which one is long")), long);
+    let short = hmbc(&s, 57.93, 19.70);
+    set_link(&s, &short, "used", Some([2, 2]));
+    settled(&s);
+    assert_eq!(refs(kind(&checks(&s), "reach_narrowed").unwrap()), BTreeSet::from([short]));
 }

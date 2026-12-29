@@ -78,7 +78,7 @@
   },
   {
     "name": "peaks.move",
-    "text": "Moves a peak to another position in ppm.",
+    "text": "Moves a peak to another position, in the unit of its axis: ppm, outside NMR cm⁻¹, nm or m/z.",
     "undoable": true,
     "ai": true,
     "why": true

@@ -62,8 +62,8 @@ export const doubtTexts = define({
   "doubts.atLeast": { en: "≥ {n}", de: "≥ {n}" },
   "doubts.now": { en: "as it is now", de: "so ist es jetzt" },
   "doubts.choose": {
-    en: "Read {link} as: {reading}. {n} structures would be left.",
-    de: "{link} lesen als: {reading}. Es blieben {n} Strukturen.",
+    en: "Read {link} as: {reading}. {n} ⟨structure|structures⟩ would be left.",
+    de: "{link} lesen als: {reading}. Übrig: {n} ⟨Struktur|Strukturen⟩.",
   },
   "doubts.noneHeld": {
     en: "No correlation is held back at the moment.",

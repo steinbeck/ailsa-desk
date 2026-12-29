@@ -3,6 +3,10 @@
 1. `python3 tools/version.py --set 0.2.0`, then `cargo check` so that `Cargo.lock` follows.
 2. Write `changes/0.2.0.en.md` and `changes/0.2.0.de.md`: what is new, for the people who use the app. The app shows this text, as
    plain text, before anybody updates. It also becomes the text of the release.
+   The list of known gaps is kept in `changes/known-gaps.json`; `python3 tools/gaps.py --write` puts it into these notes, the README and the
+   changelog.
+   In `CHANGELOG.md` the date takes the place of "not yet released". **For the first release only:** the sentences that there is none yet
+   go from the head of `README.md`, from `docs/install.md`, and from `site/home.html`.
 3. Merge into `main` and wait until all checks are green.
 4. Dry run: *Actions → Release → Run workflow* on `main`, or `gh workflow run release.yml --ref main`. Its summary lists every file.
 5. `git tag v0.2.0 && git push origin v0.2.0`

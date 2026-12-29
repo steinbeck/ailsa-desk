@@ -38,8 +38,8 @@ pub fn restore(tx: &mut Transaction<'_>, then: &State, run: &EngineRun) -> Resul
         tx.put(Note { about: None, ..note.clone() });
     }
     let mut said = text!(
-        "Back to the entries of search {} ({} structures)",
-        "Zurück zu den Einträgen der Suche {} ({} Strukturen)";
+        "Back to the entries of search {} ({} ⟨structure|structures⟩)",
+        "Zurück zu den Einträgen der Suche {} ({} ⟨Struktur|Strukturen⟩)";
         run.id, run.structures
     );
     if now.sample().formula != then.sample().formula {

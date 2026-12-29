@@ -1,7 +1,7 @@
 ---
 title: Zweifel
 order: 7
-places: doubts
+places: doubts, conclude
 words: Einwand, Vorsicht, was wäre wenn, warum nichts passt, Widerspruch, falsche Struktur, Beweis, Sicherheit, Stabilität, Fernkopplung, vier Bindungen, belastbar, Annahme, Voraussetzung, Bredt, Brückenkopf
 ---
 Diese Ansicht stellt die Fragen, die eine sorgfältige Gutachterin stellen würde. Prozentzahlen gibt es nicht, denn sie verteilen die Sicherheit nur auf die Strukturen in der Liste. Fehlt die richtige, ist eine solche Zahl wertlos.

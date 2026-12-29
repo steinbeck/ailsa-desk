@@ -13,7 +13,11 @@ name: string, element: string, shift: number | null, peak: Id | null,
 /**
  * Hydrogens; more than one value while this is open.
  */
-hydrogens: Array<number>, protons: Array<ProtonSignal>, 
+hydrogens: Array<number>, 
+/**
+ * `sp2`, or `sp2/sp3` while this is open.
+ */
+hybrid: string, protons: Array<ProtonSignal>, 
 /**
  * Positions of the carbons that the protons here correlate with in the HMBC. Those that could also belong to other
  * protons stand in the second list.

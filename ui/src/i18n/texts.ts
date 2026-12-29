@@ -11,6 +11,7 @@ import { outsideTexts } from "./texts.outside";
 import { recordTexts } from "./texts.record";
 import { reportTexts } from "./texts.report";
 import { spectraTexts } from "./texts.spectra";
+import { stepTexts } from "./texts.steps";
 import { tour } from "./texts.tour";
 import { update } from "./texts.update";
 
@@ -80,11 +81,17 @@ const main = define({
     en: "Atoms and hydrogens match the formula.",
     de: "Atome und Wasserstoffe passen zur Formel.",
   },
-  "atoms.tooMany": { en: "more than a methyl group can have", de: "mehr, als eine Methylgruppe haben kann" },
+  "atoms.tooMany": {
+    en: "a methyl group can have at most 4: one reaches further or is none",
+    de: "eine Methylgruppe kann höchstens 4 haben: Einer reicht weiter oder ist keiner",
+  },
   "atoms.isOpen": { en: "left open", de: "offen gelassen" },
   "atoms.missing": { en: "{what} missing", de: "{what} zu wenig" },
   "atoms.surplus": { en: "{what} too many", de: "{what} zu viel" },
-  "atoms.dbe": { en: "{n} double bond equivalents", de: "{n} Doppelbindungsäquivalente" },
+  "atoms.dbe": {
+    en: "{n} ⟨double bond equivalent|double bond equivalents⟩",
+    de: "{n} ⟨Doppelbindungsäquivalent|Doppelbindungsäquivalente⟩",
+  },
   "atoms.edit": { en: "Edit {label}", de: "{label} bearbeiten" },
   "atoms.hydrogens": { en: "Hydrogens", de: "Wasserstoffe" },
   "atoms.hybrid": { en: "Hybridisation", de: "Hybridisierung" },
@@ -114,30 +121,34 @@ const main = define({
     de: "Mindestens ein Eintrag muss falsch sein, oder eine Kopplung reicht weiter als angenommen.",
   },
   "remains.time": {
-    en: "More than {n} structures; stopped after {s} s",
-    de: "Mehr als {n} Strukturen; nach {s} s beendet",
+    en: "More than {n} ⟨structure|structures⟩; stopped after {s} s",
+    de: "Mehr als {n} ⟨Struktur|Strukturen⟩; nach {s} s beendet",
+  },
+  "remains.timeNoneText": {
+    en: "That does not mean that nothing fits. More correlations make the search faster; the time it may take is in the settings.",
+    de: "Das heißt nicht, dass nichts passt. Mehr Korrelationen machen die Suche schneller; wie lange sie dauern darf, steht in den Einstellungen.",
   },
   "remains.timeNone": { en: "Nothing found yet; stopped after {s} s", de: "Noch nichts gefunden; nach {s} s beendet" },
-  "remains.limit": { en: "At least {n} structures", de: "Mindestens {n} Strukturen" },
+  "remains.limit": { en: "At least {n} ⟨structure|structures⟩", de: "Mindestens {n} ⟨Struktur|Strukturen⟩" },
   "remains.limitNone": { en: "Nothing found so far", de: "Bisher nichts gefunden" },
   "remains.incomplete": {
     en: "The search was cut short, so this says nothing about what else fits. More entries make it complete.",
     de: "Die Suche wurde vorzeitig beendet und sagt nichts darüber, was sonst noch passt. Mehr Einträge machen sie vollständig.",
   },
   "remains.combinations": {
-    en: "{n} structures so far; not every combination was searched",
-    de: "Bisher {n} Strukturen; nicht jede Kombination durchsucht",
+    en: "{n} ⟨structure|structures⟩ so far; not every combination was searched",
+    de: "Bisher {n} ⟨Struktur|Strukturen⟩; nicht jede Kombination durchsucht",
   },
   "remains.refused": { en: "The entries contradict each other", de: "Die Einträge widersprechen sich" },
   "remains.refusedText": {
-    en: "Hydrogens, valences and fixed bonds cannot be brought together with the formula. The balance below the atoms says what is off.",
-    de: "Wasserstoffe, Valenzen und feste Bindungen lassen sich nicht mit der Summenformel vereinen. Was nicht stimmt, sagt die Bilanz unter den Atomen.",
+    en: "Hydrogens, hybridisation and fixed bonds leave no way to join these atoms. Often the number of sp² atoms is odd, or a bond is one too many.",
+    de: "Wasserstoffe, Hybridisierung und feste Bindungen lassen keinen Weg, diese Atome zu verbinden. Oft ist die Zahl der sp²-Atome ungerade, oder eine Bindung ist zu viel.",
   },
   "remains.failed": { en: "The search failed", de: "Die Suche ist fehlgeschlagen" },
   "remains.notRun": { en: "The engine is missing", de: "Die Engine fehlt" },
   "remains.cancelled": {
-    en: "Stopped; {n} structures until then",
-    de: "Angehalten; bis dahin {n} Strukturen",
+    en: "Stopped; {n} ⟨structure|structures⟩ until then",
+    de: "Angehalten; bis dahin {n} ⟨Struktur|Strukturen⟩",
   },
   "remains.single": {
     en: "One structure is no proof. Look at its deviations and at what was left out.",
@@ -233,8 +244,8 @@ const main = define({
   },
   "guide.pickDo": { en: "Pick above 8 × noise", de: "Ab 8 × Rauschen auswählen" },
   "guide.surplus": {
-    en: "{n} signals for {m} carbons. Which do not belong to the substance?",
-    de: "{n} Signale für {m} Kohlenstoffe. Welche gehören nicht zur Substanz?",
+    en: "{n} ⟨signal|signals⟩ for {m} ⟨carbon|carbons⟩. Which do not belong to the substance?",
+    de: "{n} ⟨Signal|Signale⟩ für {m} ⟨Kohlenstoff|Kohlenstoffe⟩. Welche gehören nicht zur Substanz?",
   },
   "guide.surplusWhy": {
     en: "Weak lines may be impurity, but carbons without hydrogen are weak as well. The weakest: {list} ppm.",
@@ -262,11 +273,22 @@ const main = define({
     de: "Wasserstoff an O oder N zeigen die Kohlenstoffspektren nicht. Oder trägt ein Kohlenstoff mehr als eingetragen?",
   },
   "guide.heteroDo": { en: "{list} may carry H", de: "{list}: H möglich" },
+  "guide.left": { en: "{n} ⟨structure is|structures are⟩ left.", de: "Übrig: {n} ⟨Struktur|Strukturen⟩." },
+  "guide.leftOne": {
+    en: "One structure is no proof. See what speaks against it before you write down what you claim.",
+    de: "Eine einzige ist kein Beweis. Sieh Dir an, was dagegen spricht, bevor Du festhältst, was Du behauptest.",
+  },
+  "guide.leftSome": {
+    en: "The predicted shifts show where they differ. Then see what speaks against the best one.",
+    de: "Die vorhergesagten Verschiebungen zeigen, worin sie sich unterscheiden. Sieh dann, was gegen die beste spricht.",
+  },
+  "guide.toDoubts": { en: "See the doubts", de: "Zweifel ansehen" },
+  "guide.toCompare": { en: "Compare them", de: "Vergleichen" },
   "guide.toAtoms": { en: "Go to the atoms", de: "Zu den Atomen" },
   "guide.surplusDo": { en: "{list} is impurity", de: "{list} ist Verunreinigung" },
   "guide.atoms": {
-    en: "{n} signals for {m} carbons. What kind of carbon is each?",
-    de: "{n} Signale für {m} Kohlenstoffe. Was für ein Kohlenstoff ist jeder?",
+    en: "{n} ⟨signal|signals⟩ for {m} ⟨carbon|carbons⟩. What kind of carbon is each?",
+    de: "{n} ⟨Signal|Signale⟩ für {m} ⟨Kohlenstoff|Kohlenstoffe⟩. Was für ein Kohlenstoff ist jeder?",
   },
   "guide.atomsWhy": {
     en: "DEPT, HSQC and the integrals tell. What they leave open stays open.",
@@ -315,6 +337,7 @@ export const texts = {
   ...reportTexts,
   ...lookup,
   ...recordTexts,
+  ...stepTexts,
   ...tour,
   ...update,
   ...conditionTexts,

@@ -11,7 +11,7 @@ Analysis V3).
 | Wheel over a trace | – | height of the trace |
 | Alt + drag | distance in ppm and Hz | the same, in both directions |
 | Wheel over an axis | zoom this axis | zoom this axis |
-| Two-finger swipe on a trackpad | pan | pan |
+| Two-finger swipe on a trackpad | sideways: pan; up and down: intensity | pan |
 | Alt + two-finger swipe | intensity | contour level |
 | Drag, basic tool | zoom into the range | zoom into the box |
 | Shift + drag, any other tool | zoom | zoom |
@@ -19,6 +19,7 @@ Analysis V3).
 | Arrow keys | pan (Shift: larger steps) | pan |
 | Double-click | one zoom step back | one zoom step back |
 | `F` | show everything | show everything |
+| `Z`, Shift + `Z` | zoom in, out, around the middle | the same |
 | `+` / `-` | intensity up / down | contour level lower / higher |
 | `×2`, `÷2` buttons | intensity | contour level |
 
@@ -51,3 +52,7 @@ Analysis V3).
 - Every spectrum with signs has a legend that says what positive and negative mean, and a button to swap them. Negative
   contours are drawn as broken lines in addition to their colour.
 - The preset "like CcpNmr" makes the wheel zoom and Shift + wheel change the contour level.
+- No event says whether a wheel or a trackpad sent it. In 1D nobody has to know: up and down is the intensity, sideways moves. A
+  map has to guess (`ui/src/spectrum/wheel.ts`): whole notches are a wheel, and so are parts of a notch unless their relation to the
+  pixels is that of a trackpad. Under Linux a fine wheel looks exactly like a trackpad; there the map moves instead of changing its
+  contour level.

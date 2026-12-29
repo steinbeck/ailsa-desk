@@ -5,7 +5,8 @@
     python3 tools/licences.py --out licences.json [--chem FOLDER] [--engines FOLDER] [--shell NAME VERSION LICENCE FILE]
 
 Sources: `cargo metadata` for the Rust crates linked into the core on the three systems, `ui/package-lock.json` for the
-packages of the interface, `runtime.json` of the chemistry runtime, `third_party/engines.lock.json` for the engines. The app
+packages of the interface, `runtime.json` of the chemistry runtime, `third_party/engines.lock.json` for the engines, and the list
+TAKEN_OVER below for fonts and ported code. The app
 shows the result under "About"; the packaging step writes it beside the other resources. A component without a licence text
 is an error, not a gap to be found later.
 """
@@ -27,6 +28,19 @@ INSIDE = {
     "zstd-sys": ("Zstandard", "https://github.com/facebook/zstd", "BSD-3-Clause", "zstd/LICENSE"),
 }
 
+# What we took over ourselves and no package manager knows: fonts, code ported from others, code written after a reference
+# implementation. NOTICE says where it is used; whatever stands here has to be named there. Each entry: part, name, version,
+# licence, address, whose it is, and the text of the licence: a file, a section of NOTICE, or nothing for the MIT licence.
+OFL = "crates/desk-render/fonts/OFL.txt"
+TAKEN_OVER = [
+    ("fonts", "Source Sans 3", "3.052", "OFL-1.1", "https://github.com/adobe-fonts/source-sans", None, OFL),
+    ("fonts", "Source Serif 4", "4.005", "OFL-1.1", "https://github.com/adobe-fonts/source-serif", None, OFL),
+    ("core", "nmrglue (ported code)", "0.12", "BSD-3-Clause", "https://www.nmrglue.com", None, "NOTICE: Licence text of nmrglue"),
+    ("core", "MS-Numpress (ported code)", None, "Apache-2.0", "https://github.com/ms-numpress/ms-numpress",
+     "Copyright 2013 Johan Teleman. Written anew in Rust after the reference implementation.", "third_party/licences/Apache-2.0.txt"),
+    ("core", "AILSA (ported code)", "0.1.0", "MIT", "https://github.com/steinbeck/ailsa", "2026 Christoph Steinbeck", None),
+]  # fmt: skip
+
 MIT = """MIT License
 
 Copyright (c) {who}
@@ -44,6 +58,21 @@ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEM
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 """
+
+
+def notice(number):
+    """A section of NOTICE, without its heading."""
+    parts = re.split(r"^\d+\. .*\n-+\n", (ROOT / "NOTICE").read_text("utf-8"), flags=re.M)
+    return parts[number]
+
+
+def ported(out):
+    """Fonts, and code of others that was ported: no package manager knows about either."""
+    # Many crates bring this text along.
+    apache = [t for t in out.texts if "Apache License" in t[:200] and "TERMS AND CONDITIONS" in t][:1]
+    out.add("core", "Source Sans 3 and Source Serif 4", None, "OFL-1.1", "https://github.com/adobe-fonts", [(ROOT / "crates/desk-render/fonts/OFL.txt").read_text("utf-8")])
+    out.add("core", "nmrglue (ported in part)", "0.12", "BSD-3-Clause", "https://www.nmrglue.com", [notice(6)])
+    out.add("core", "MS-Numpress (ported in part)", None, "Apache-2.0 OR BSD-3-Clause", "https://github.com/ms-numpress/ms-numpress", apache)
 
 
 class List:
@@ -99,6 +128,26 @@ def crates(out):
             name, home, licence, text = INSIDE[p["name"]]
             file = folder / text
             out.add("core", name, None, licence, home, [file.read_text("utf-8") if file.is_file() else text])
+
+
+def section(name):
+    """The text below one of the numbered headings of NOTICE."""
+    text = (ROOT / "NOTICE").read_text("utf-8")
+    found = re.search(rf"^\d+\. {re.escape(name)}\n-+\n(.*?)(?=^\d+\. [^\n]+\n-+\n|\Z)", text, flags=re.M | re.S)
+    return found[1] if found else ""
+
+
+def taken_over(out):
+    notice = (ROOT / "NOTICE").read_text("utf-8")
+    for part, name, version, licence, home, whose, source in TAKEN_OVER:
+        if name.removesuffix(" (ported code)") not in notice:
+            out.missing.append(f"{name}: not named in NOTICE")
+        if source is None:
+            texts = [MIT.format(who=whose)]
+        else:
+            text = section(source.removeprefix("NOTICE: ")) if source.startswith("NOTICE: ") else (ROOT / source).read_text("utf-8")
+            texts = [whose, text] if whose and text else [text]
+        out.add(part, name, version, licence, home, texts)
 
 
 def packages(out):
@@ -161,7 +210,9 @@ def main():
         engines(out, arguments.engines)
     if arguments.chem:
         chemistry(out, arguments.chem)
+    taken_over(out)
     crates(out)
+    ported(out)
     packages(out)
     for name, version, licence, file in arguments.shell:
         out.add("shell", name, version, licence, None, [Path(file).read_text("utf-8", "replace")])

@@ -225,7 +225,7 @@ await page.locator(".report").waitFor({ timeout: 20_000 });
 // The list of candidates on the right shows it as well, so only the report itself counts.
 check("and in the report", (await page.locator(".report").textContent()).includes(reason));
 const judged = page.locator(".report-judgements");
-check("with who said it", /by a person|von einem Menschen/.test(await judged.textContent()));
+check("with who said it", /a person|ein Mensch|einem Menschen/.test(await judged.textContent()));
 await judged.scrollIntoViewIfNeeded();
 await page.waitForTimeout(200);
 await shot("report-judged");

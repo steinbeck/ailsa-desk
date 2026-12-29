@@ -16,7 +16,10 @@ export const insightTexts = define({
     en: "It is among the candidates, on place {n} of {m}.",
     de: "Sie ist unter den Kandidaten, auf Platz {n} von {m}.",
   },
-  "idea.among": { en: "It is one of the {m} candidates.", de: "Sie ist einer der {m} Kandidaten." },
+  "idea.among": {
+    en: "It is among the candidates: {m} ⟨candidate|candidates⟩ in all.",
+    de: "Sie ist unter den Kandidaten, insgesamt {m} ⟨Kandidat|Kandidaten⟩.",
+  },
   "idea.fits": {
     en: "It satisfies all entries. There is no complete list of candidates to find it in.",
     de: "Sie erfüllt alle Einträge. Eine vollständige Kandidatenliste, in der sie stehen könnte, gibt es noch nicht.",
@@ -46,10 +49,13 @@ export const insightTexts = define({
     de: "Entweder ist die Struktur falsch oder ein Eintrag. Sieh Dir das Signal an, bevor Du einen änderst.",
   },
   "idea.notShortest": {
-    en: "At least {n} entries stand against it. The time was not enough to find the shortest list.",
-    de: "Mindestens {n} Einträge sprechen dagegen. Für die kürzeste Liste reichte die Zeit nicht.",
+    en: "At least {n} ⟨entry stands|entries stand⟩ against it. The time was not enough to find the shortest list.",
+    de: "Mindestens {n} ⟨Eintrag spricht|Einträge sprechen⟩ dagegen. Für die kürzeste Liste reichte die Zeit nicht.",
   },
-  "idea.spans": { en: "spans {n} bonds here, allowed: {allowed}", de: "hier {n} Bindungen, erlaubt: {allowed}" },
+  "idea.spans": {
+    en: "spans {n} ⟨bond|bonds⟩ here, allowed: {allowed}",
+    de: "hier {n} ⟨Bindung|Bindungen⟩, erlaubt: {allowed}",
+  },
   "idea.noProton": { en: "no atom here carries the proton", de: "hier trägt kein Atom das Proton" },
   "idea.signal": { en: "Show signal", de: "Signal zeigen" },
   "idea.shifts": {
@@ -101,8 +107,8 @@ export const insightTexts = define({
     one: { en: "1 correlation is the same in all of them.", de: "1 Korrelation ist in allen gleich." },
   },
   "pair.more": {
-    en: "{n} more of different length that do not separate them",
-    de: "{n} weitere mit anderer Länge, die sie nicht trennen",
+    en: "{n} more of different length, not separating them",
+    de: "{n} weitere mit anderer Länge, ohne sie zu trennen",
   },
   "pair.held": { en: "held back", de: "zurückgehalten" },
   "pair.used": { en: "used", de: "verwendet" },
@@ -154,7 +160,10 @@ export const insightTexts = define({
   },
   "shared.against": { en: "Would drop out", de: "Fielen weg" },
   "shared.drop": { en: "{n} of {m}", de: "{n} von {m}" },
-  "shared.depends": { en: "({n} more depend on the assignment)", de: "({n} weitere hängen von der Zuordnung ab)" },
+  "shared.depends": {
+    en: "({n} ⟨more depends|more depend⟩ on the assignment)",
+    de: "({n} ⟨weitere hängt|weitere hängen⟩ von der Zuordnung ab)",
+  },
   "shared.held": { en: "measured, held back", de: "gemessen, zurückgehalten" },
   "shared.unseen": { en: "not entered", de: "nicht eingetragen" },
   "shared.look": { en: "Look there", de: "Dort nachsehen" },
@@ -169,7 +178,7 @@ export const insightTexts = define({
     de: "{n} Strukturen",
     one: { en: "1 structure", de: "1 Struktur" },
   },
-  "assumed.more": { en: "more than {n} structures", de: "mehr als {n} Strukturen" },
+  "assumed.more": { en: "more than {n} ⟨structure|structures⟩", de: "mehr als {n} ⟨Struktur|Strukturen⟩" },
   "assumed.none": { en: "none either", de: "keine" },
   "assumed.count": { en: "Count without each", de: "Ohne jedes zählen" },
   "assumed.change": { en: "Change…", de: "Ändern…" },
@@ -228,7 +237,7 @@ export const insightTexts = define({
   "rounds.fold": { en: "Show fewer", de: "Weniger zeigen" },
   "rounds.same": { en: "Same entries as before", de: "Dieselben Einträge wie zuvor" },
   "rounds.nothing": { en: "The same structures as before.", de: "Dieselben Strukturen wie zuvor." },
-  "rounds.entries": { en: "{n} entries", de: "{n} Einträge" },
+  "rounds.entries": { en: "{n} ⟨entry|entries⟩", de: "{n} ⟨Eintrag|Einträge⟩" },
   "rounds.gone": {
     en: "{n} structures dropped out.",
     de: "{n} Strukturen fielen weg.",

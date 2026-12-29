@@ -5,25 +5,28 @@
 
 use crate::app::App;
 use crate::candidates::{Candidate, CandidateList};
+use crate::output::signals::{Paths, reach, usual_reach};
 use crate::search::StoredCandidates;
-use case_engine::check::span;
 use case_engine::graph::Structure;
 use case_engine::insight::{compare, next_evidence, support};
 use case_engine::problem::LinkKind as Kind;
 use desk_core::model::{
-    Atom, Conclusion, EngineRun, Id, Link, LinkStatus, Origin, Peak, PeakRole, Range, SearchOutcome, Spectrum,
-    SpectrumKind,
+    Atom, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Origin, Peak, PeakRole, Range, SearchOutcome,
+    Spectrum, SpectrumKind,
 };
 use desk_core::problem_of::{LONG_RANGE_REACH, Posed, pose};
 use desk_core::state::State;
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
 use ts_rs::TS;
 
 /// So far a shift may lie from the signal it belongs to, in ppm: one digit less than the lists show is no other value.
 const SAME_SHIFT: f64 = 0.1;
+
+/// Best candidates the list looks at. The same number everywhere, so that panel, conclusion, report and AI say the same.
+pub const LOOKED_AT: usize = 50;
 
 /// Cross-peaks this many times above the noise are strong enough to need an explanation.
 const STRONG: f64 = 15.0;
@@ -45,6 +48,16 @@ pub enum CheckKind {
     Incomplete,
     /// The structures come from an input written by hand and not from the entries.
     WrittenByHand,
+    /// Lines for LSD added by hand took part in the search.
+    LinesByHand,
+    /// Somebody allowed used correlations to span more bonds than usual.
+    LongerAllowed,
+    /// The settings let correlations be longer than usual, and in this structure some are.
+    LongerTolerated,
+    /// Correlations fixed to fewer bonds than usual.
+    ReachNarrowed,
+    /// Double bonds at bridgeheads were left out.
+    BredtApplied,
     /// The engine left entries aside.
     EntriesNotUsed,
     NothingFits,
@@ -60,10 +73,6 @@ pub enum CheckKind {
     NotSeparated,
     LongRangeChanges,
     LongRangeNotTried,
-    /// The structure needs correlations longer than usual that were allowed to be so.
-    ReachExtended,
-    /// Correlations fixed to fewer bonds than usual.
-    ReachNarrowed,
     OneAtomOff,
     UnknownSurroundings,
     /// Held back and longer than four bonds in the first candidate.
@@ -97,6 +106,8 @@ pub struct Result<'a> {
     pub outcome: SearchOutcome,
     pub stored: &'a StoredCandidates,
     pub ranked: &'a CandidateList,
+    /// Key of the structure spoken of, such as the one a conclusion names; none: the first of the list.
+    pub about: Option<&'a str>,
 }
 
 fn check(kind: CheckKind, weight: Weight, text: Text, next: Option<Text>, refs: Vec<Id>) -> Check {
@@ -113,23 +124,19 @@ fn listed(names: &[String], and: &str, more: &str) -> String {
     }
 }
 
-fn both(names: &[String]) -> (String, String) {
-    (listed(names, "and", "more"), listed(names, "und", "weitere"))
+fn capital(words: &str) -> String {
+    let mut c = words.chars();
+    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
-/// The structure the list is about, as a subject and after "bei".
-struct Who {
-    en: String,
-    de: String,
-    bei: String,
+fn both(names: &[String]) -> (String, String) {
+    (listed(names, "and", "more"), listed(names, "und", "weitere"))
 }
 
 struct View<'a> {
     state: &'a State,
     posed: Posed,
     result: &'a Result<'a>,
-    /// The candidate the list is about: the one concluded on, or else the first.
-    about: Option<&'a Candidate>,
 }
 
 impl View<'_> {
@@ -153,23 +160,17 @@ impl View<'_> {
         self.result.ranked.items.first()
     }
 
-    fn is_first(&self) -> bool {
-        self.about.zip(self.first()).is_none_or(|(a, b)| std::ptr::eq(a, b))
-    }
-
-    fn who(&self) -> Who {
-        match self.about {
-            Some(c) if !self.is_first() => {
-                let name = format!("andidate {}", c.rank);
-                let de = format!("Kandidat {}", c.rank);
-                Who { en: format!("c{name}"), bei: format!("bei {de}"), de }
-            }
-            _ => Who {
-                en: "the first candidate".into(),
-                de: "der erste Kandidat".into(),
-                bei: "beim ersten Kandidaten".into(),
-            },
-        }
+    /// The structure spoken of, and how it is called: English, German, and German after "bei".
+    fn subject(&self) -> Option<(&Candidate, [String; 3])> {
+        let items = &self.result.ranked.items;
+        let wanted = self.result.about.and_then(|key| items.iter().position(|c| c.key == key)).unwrap_or(0);
+        let names = if wanted == 0 {
+            ["the first candidate".into(), "der erste Kandidat".into(), "beim ersten Kandidaten".into()]
+        } else {
+            let n = wanted + 1;
+            [format!("candidate {n}"), format!("Kandidat {n}"), format!("bei Kandidat {n}")]
+        };
+        items.get(wanted).map(|c| (c, names))
     }
 
     /// The engine's record of a candidate of the list and the assignment that fits all entries best.
@@ -178,13 +179,26 @@ impl View<'_> {
     }
 }
 
-/// Everything that can be said about a result without searching again. `key` names the candidate it is about; the first one
-/// without it.
-pub fn of(state: &State, result: &Result<'_>, key: Option<&str>) -> Vec<Check> {
-    let named = key.and_then(|k| result.ranked.items.iter().find(|c| c.key == k));
-    let view = View { state, posed: pose(state), result, about: named.or(result.ranked.items.first()) };
+/// Everything that can be said about a result without searching again.
+pub fn of(state: &State, result: &Result<'_>) -> Vec<Check> {
+    let view = View { state, posed: pose(state), result };
     let mut list = Vec::new();
+    // Whoever took the atoms back took the meaning of these structures with them.
+    if !result.stored.candidates.is_empty() && result.stored.atoms.iter().any(|id| state.get::<Atom>(id).is_none()) {
+        list.push(check(
+            CheckKind::NothingFits,
+            Weight::Objection,
+            text!(
+                "Atoms were removed after this search. Its structures belong to a list of atoms that no longer exists.",
+                "Nach dieser Suche wurden Atome entfernt. Ihre Strukturen gehören zu einer Atomliste, die es nicht mehr gibt."
+            ),
+            Some(text!("Search again.", "Suche noch einmal.")),
+            vec![],
+        ));
+        return list;
+    }
     basis(&view, &mut list);
+    conditions(&view, &mut list);
     completeness(&view, &mut list);
     // A wrong shift may be why the fit is bad, or why it is good.
     shifts(&view, &mut list);
@@ -192,7 +206,7 @@ pub fn of(state: &State, result: &Result<'_>, key: Option<&str>) -> Vec<Check> {
     separation(&view, &mut list);
     // What follows compares the entries with the structures, atom by atom.
     if result.stored.follows_entries() {
-        reach(&view, &mut list);
+        tolerance(&view, &mut list);
         long_range(&view, &mut list);
         evidence(&view, &mut list);
     }
@@ -264,6 +278,73 @@ fn clash(view: &View<'_>) -> Option<(Vec<Text>, Vec<Id>)> {
     let named = named.collect::<Option<Vec<_>>>().filter(|list| !list.is_empty())?;
     let refs = named.iter().filter_map(|c| c.id.clone()).collect();
     Some((named.into_iter().map(|c| c.text).collect(), refs))
+}
+
+/// What was imposed on the search beside the spectra, and what a person has to answer for.
+fn conditions(view: &View<'_>, list: &mut Vec<Check>) {
+    if view.result.stored.by_hand || !view.result.stored.follows_entries() {
+        return;
+    }
+    let problem = &view.posed.problem;
+    let lines = problem.extra_lsd.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" / ");
+    if !lines.is_empty() {
+        list.push(check(
+            CheckKind::LinesByHand,
+            Weight::Caution,
+            text!(
+                "Lines added to the LSD input by hand took part in the search: {lines}. The app does not check what they demand, and structures they exclude appear nowhere.",
+                "Von Hand ergänzte Zeilen der LSD-Eingabe gingen in die Suche ein: {lines}. Die App prüft nicht, was sie verlangen, und was sie ausschließen, taucht nirgends auf."
+            ),
+            Some(text!("Search once without them.", "Suche einmal ohne sie.")),
+            vec![],
+        ));
+    }
+    let wider: Vec<&Link> =
+        view.state.all::<Link>().filter(|l| l.status == LinkStatus::Used && reaches_further(l)).collect();
+    if !wider.is_empty() {
+        let names: Vec<String> =
+            wider.iter().map(|l| format!("{}: {}", view.link(l), l.reach.unwrap_or_default()[1])).collect();
+        let (en, de) = both(&names);
+        let words = if let [_] = wider.as_slice() {
+            text!(
+                "One correlation used may span more bonds than usual, because somebody decided so: {en}. That needs a reason, such as a double bond or a W-shaped chain.",
+                "Eine verwendete Korrelation darf über mehr Bindungen gehen als üblich, weil jemand das so entschieden hat: {de}. Das braucht einen Grund, etwa eine Doppelbindung oder eine W-Anordnung."
+            )
+        } else {
+            text!(
+                "{} correlations used may span more bonds than usual, because somebody decided so: {en}. Each needs a reason, such as a double bond or a W-shaped chain.",
+                "{} verwendete Korrelationen dürfen über mehr Bindungen gehen als üblich, weil jemand das so entschieden hat: {de}. Jede braucht einen Grund, etwa eine Doppelbindung oder eine W-Anordnung.";
+                wider.len()
+            )
+        };
+        list.push(check(
+            CheckKind::LongerAllowed,
+            Weight::Caution,
+            words,
+            None,
+            wider.iter().map(|l| l.id.clone()).collect(),
+        ));
+    }
+    // Two rings and a double bond are the least that can break the rule.
+    let unsaturation = case_engine::formula::Formula::parse(&view.state.sample().formula)
+        .map_or(0, |f| f.unsaturation_doubled(i32::from(view.state.sample().charge)) / 2);
+    if problem.bredt && unsaturation >= 3 && !view.result.stored.candidates.is_empty() {
+        list.push(check(
+            CheckKind::BredtApplied,
+            Weight::Note,
+            text!(
+                "Structures with a double bond at a bridgehead were left out (Bredt's rule).",
+                "Strukturen mit einer Doppelbindung am Brückenkopf blieben weg (Bredtsche Regel)."
+            ),
+            None,
+            vec![],
+        ));
+    }
+}
+
+/// Whether somebody allowed a correlation to span more bonds than its kind usually does.
+fn reaches_further(link: &Link) -> bool {
+    link.reach.is_some_and(|r| r[1] > usual_reach(link.kind)[1])
 }
 
 fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
@@ -374,24 +455,26 @@ fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
 }
 
 fn fit(view: &View<'_>, list: &mut Vec<Check>) {
-    let Some(first) = view.about else { return };
+    let Some((first, [name_en, name_de, by_de])) = view.subject() else { return };
+    let (even_en, even_de) = if first.rank <= 1 {
+        (format!("Even {name_en}"), format!("Selbst {name_de}"))
+    } else {
+        (capital(&name_en), name_de)
+    };
     let ranked = view.result.ranked;
-    let Who { en, de, bei } = view.who();
-    if !view.is_first()
+    if first.rank > 1
         && !first.tied
         && let (Some(best), Some(mean)) = (view.first().and_then(|c| c.mean), first.mean)
     {
+        let subject_de = capital(&even_de);
         list.push(check(
             CheckKind::NotFirst,
             Weight::Objection,
             text!(
-                "By all 13C shifts together another candidate comes first, with {best:.1} ppm on average. For {en} it is {mean:.1} ppm.",
-                "Nach allen 13C-Verschiebungen zusammen steht ein anderer Kandidat vorn, mit {best:.1} ppm im Mittel. {de} hat {mean:.1} ppm."
+                "By all 13C shifts together another candidate comes first, with {best:.1} ppm on average. For {name_en} it is {mean:.1} ppm.",
+                "Nach allen 13C-Verschiebungen zusammen steht ein anderer Kandidat vorn, mit {best:.1} ppm im Mittel. {subject_de} hat {mean:.1} ppm."
             ),
-            Some(text!(
-                "Say what speaks for this one all the same.",
-                "Sag, was trotzdem für diesen spricht."
-            )),
+            Some(text!("Say what speaks for this one all the same.", "Sag, was trotzdem für diesen spricht.")),
             vec![],
         ));
     }
@@ -403,19 +486,11 @@ fn fit(view: &View<'_>, list: &mut Vec<Check>) {
         list.push(check(
             CheckKind::PoorFit,
             Weight::Objection,
-            if view.is_first() {
-                text!(
-                    "Even the first candidate fits the 13C shifts badly: {mean:.1} ppm on average, {} of {} carbons far off. Right structures of this size usually stay below {usual:.1} ppm. The right structure may not be in the list.",
-                    "Selbst der erste Kandidat passt schlecht zu den 13C-Verschiebungen: im Mittel {mean:.1} ppm, {} von {} Kohlenstoffen weit daneben. Richtige Strukturen dieser Größe bleiben meist unter {usual:.1} ppm. Die richtige Struktur fehlt womöglich in der Liste.";
-                    first.outside, first.compared
-                )
-            } else {
-                text!(
-                    "Candidate {} fits the 13C shifts badly: {mean:.1} ppm on average, {} of {} carbons far off. Right structures of this size usually stay below {usual:.1} ppm.",
-                    "Kandidat {} passt schlecht zu den 13C-Verschiebungen: im Mittel {mean:.1} ppm, {} von {} Kohlenstoffen weit daneben. Richtige Strukturen dieser Größe bleiben meist unter {usual:.1} ppm.";
-                    first.rank, first.outside, first.compared
-                )
-            },
+            text!(
+                "{even_en} fits the 13C shifts badly: {mean:.1} ppm on average, {} of {} carbons far off. Right structures of this size usually stay below {usual:.1} ppm. The right structure may not be in the list.",
+                "{even_de} passt schlecht zu den 13C-Verschiebungen: im Mittel {mean:.1} ppm, {} von {} Kohlenstoffen weit daneben. Richtige Strukturen dieser Größe bleiben meist unter {usual:.1} ppm. Die richtige Struktur fehlt womöglich in der Liste.";
+                first.outside, first.compared
+            ),
             Some(text!(
                 "Question the entries that exclude other structures, above all weak correlations and decided hydrogen counts.",
                 "Stelle die Einträge infrage, die andere Strukturen ausschließen, vor allem schwache Korrelationen und festgelegte Wasserstoffzahlen."
@@ -430,8 +505,8 @@ fn fit(view: &View<'_>, list: &mut Vec<Check>) {
                 CheckKind::OneAtomOff,
                 Weight::Note,
                 text!(
-                    "{name} is off in {en}: measured {seen:.1}, predicted {expected:.1} ppm. The mean is good, and one or two such carbons occur in right structures as well.",
-                    "{name} liegt {bei} daneben: gemessen {seen:.1}, vorhergesagt {expected:.1} ppm. Das Mittel ist gut, und ein oder zwei solche Kohlenstoffe kommen auch bei richtigen Strukturen vor."
+                    "{name} is off in {name_en}: measured {seen:.1}, predicted {expected:.1} ppm. The mean is good, and one or two such carbons occur in right structures as well.",
+                    "{name} liegt {by_de} daneben: gemessen {seen:.1}, vorhergesagt {expected:.1} ppm. Das Mittel ist gut, und ein oder zwei solche Kohlenstoffe kommen auch bei richtigen Strukturen vor."
                 ),
                 Some(text!("Look at what {name} is bonded to.", "Sieh Dir an, woran {name} gebunden ist.")),
                 vec![id.clone()],
@@ -591,72 +666,45 @@ fn separation(view: &View<'_>, list: &mut Vec<Check>) {
     ));
 }
 
-/// Correlations in use that are longer than usual in a structure, with the bonds they span there.
-pub(crate) fn stretched(state: &State, posed: &Posed, structure: &Structure) -> Vec<(Id, String, u8)> {
-    let distances = structure.distances();
-    let used = posed.problem.links.iter().filter(|l| l.used && l.kind != Kind::OneBond);
-    used.filter_map(|l| {
-        let bonds = span(l, structure, &distances).filter(|b| *b > l.kind.usual_reach().1)?;
-        let link = state.get::<Link>(&Id::from(l.id.as_str()))?;
-        Some((link.id.clone(), crate::insight::name_of_link(state, link), bonds))
-    })
-    .collect()
-}
-
-/// Correlations that were allowed or held to other numbers of bonds than usual: the result rests on that.
-fn reach(view: &View<'_>, list: &mut Vec<Check>) {
-    let own = crate::stability::own_reach(view.state, &view.posed);
-    let usual = |id: &Id| view.state.get::<Link>(id).map_or([2, 3], |l| l.kind.usual_reach());
-    let Who { en: who, bei, .. } = view.who();
-    let needed = view.about.and_then(|c| view.found(c)).map(|(_, s)| stretched(view.state, &view.posed, s));
-    let needed = needed.unwrap_or_default();
-    if !needed.is_empty() {
-        let names: Vec<String> = needed.iter().map(|(_, name, bonds)| format!("{name}: {bonds}")).collect();
-        let (en, de) = both(&names);
-        list.push(check(
-            CheckKind::ReachExtended,
-            Weight::Caution,
-            if needed.len() == 1 {
+/// What is longer than usual only because the settings allow it, and what is held to less than usual.
+fn tolerance(view: &View<'_>, list: &mut Vec<Check>) {
+    let used = || view.state.all::<Link>().filter(|l| l.status == LinkStatus::Used && l.kind != LinkKind::OneBond);
+    if view.posed.problem.long_range > 0
+        && let Some((candidate, [name_en, _, by_de])) = view.subject()
+    {
+        let paths = Paths::of(candidate);
+        // Those allowed one by one are named by a check of their own.
+        let long: Vec<(&Link, u8)> = used()
+            .filter(|l| !reaches_further(l))
+            .filter_map(|l| Some((l, paths.shortest(l).filter(|b| *b > usual_reach(l.kind)[1])?)))
+            .collect();
+        if !long.is_empty() {
+            let names: Vec<String> = long.iter().map(|(l, bonds)| format!("{}: {bonds}", view.link(l))).collect();
+            let ((en, de), n) = (both(&names), long.len());
+            list.push(check(
+                CheckKind::LongerTolerated,
+                Weight::Caution,
                 text!(
-                    "One correlation in use is no ordinary one in {who}. It spans more bonds than usual, as was allowed: {en}. Read as an ordinary one, it would exclude this structure.",
-                    "Eine benutzte Korrelation ist {bei} keine gewöhnliche. Sie geht über mehr Bindungen als üblich, wie es erlaubt wurde: {de}. Als gewöhnliche gelesen, schlösse sie diese Struktur aus."
-                )
-            } else {
-                text!(
-                    "{} correlations in use are no ordinary ones in {who}. They span more bonds than usual, as was allowed: {en}. Read as ordinary ones, they would exclude this structure.",
-                    "{} benutzte Korrelationen sind {bei} keine gewöhnlichen. Sie gehen über mehr Bindungen als üblich, wie es erlaubt wurde: {de}. Als gewöhnliche gelesen, schlössen sie diese Struktur aus.";
-                    needed.len()
-                )
-            },
-            Some(text!(
-                "That needs a reason, such as a double bond or a W-shaped chain on the way.",
-                "Das braucht einen Grund, etwa eine Doppelbindung oder eine W-Anordnung auf dem Weg."
-            )),
-            needed.iter().map(|n| n.0.clone()).collect(),
-        ));
+                    "The settings let correlations span more bonds than usual, and in {name_en} {n} of those used do: {en}. Read as ordinary ones, they would exclude this structure.",
+                    "Die Einstellungen lassen Korrelationen über mehr Bindungen gehen als üblich, und {by_de} tun das {n} der verwendeten: {de}. Als gewöhnliche gelesen, schlössen sie diese Struktur aus."
+                ),
+                Some(text!(
+                    "Each needs a reason, such as a double bond or a W-shaped chain on the way.",
+                    "Jede braucht einen Grund, etwa eine Doppelbindung oder eine W-Anordnung auf dem Weg."
+                )),
+                long.iter().map(|(l, _)| l.id.clone()).collect(),
+            ));
+        }
     }
-    let idle: Vec<_> =
-        own.iter().filter(|o| o.reach[1] > usual(&o.id)[1] && needed.iter().all(|n| n.0 != o.id)).collect();
-    if !idle.is_empty() {
-        let (en, de) = both(&idle.iter().map(|o| format!("{}: {}", o.text.en, o.reach[1])).collect::<Vec<_>>());
-        list.push(check(
-            CheckKind::ReachExtended,
-            Weight::Note,
-            text!(
-                "Correlations that may span more bonds than usual, though {who} does not need it: {en}.",
-                "Korrelationen, die über mehr Bindungen gehen dürfen als üblich, obwohl es {bei} nicht nötig ist: {de}."
-            ),
-            None,
-            idle.iter().map(|o| o.id.clone()).collect(),
-        ));
-    }
-    let narrow: Vec<_> = own.iter().filter(|o| o.reach[1] <= usual(&o.id)[1]).collect();
+    let narrow: Vec<&Link> = used()
+        .filter(|l| l.reach.is_some_and(|r| r != usual_reach(l.kind) && r[1] <= usual_reach(l.kind)[1]))
+        .collect();
     if !narrow.is_empty() {
-        let bonds = |o: &crate::stability::OwnReach| match o.reach {
-            [from, to] if from == to => format!("{}: {from}", o.text.en),
-            [from, to] => format!("{}: {from}–{to}", o.text.en),
+        let bonds = |l: &&Link| match reach(l) {
+            [from, to] if from == to => format!("{}: {from}", view.link(l)),
+            [from, to] => format!("{}: {from}–{to}", view.link(l)),
         };
-        let (en, de) = both(&narrow.iter().map(|o| bonds(o)).collect::<Vec<_>>());
+        let (en, de) = both(&narrow.iter().map(bonds).collect::<Vec<_>>());
         list.push(check(
             CheckKind::ReachNarrowed,
             Weight::Caution,
@@ -665,7 +713,7 @@ fn reach(view: &View<'_>, list: &mut Vec<Check>) {
                 "Korrelationen, die auf weniger Bindungen festgelegt sind als üblich: {de}. Keine Suche mit Fernkopplungen lockert sie."
             ),
             None,
-            narrow.iter().map(|o| o.id.clone()).collect(),
+            narrow.iter().map(|l| l.id.clone()).collect(),
         ));
     }
 }
@@ -685,19 +733,24 @@ fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
     // The search with the fewest long correlations that has another first candidate, or else the one with the most.
     let another = |r: &EngineRun| best(&r.id).zip(view.first()).is_some_and(|(there, here)| there.key != here.key);
     let Some((allowed, run)) = tried.iter().find(|(_, r)| another(r)).or(tried.last()).copied() else {
-        // Those with a reach of their own are named by a check of their own.
-        let (en, de) = if crate::stability::own_reach(view.state, &view.posed).is_empty() {
-            ("All correlations count as couplings", "Alle Korrelationen zählen als Kopplungen")
+        let wider: Vec<&Link> =
+            view.state.all::<Link>().filter(|l| l.status == LinkStatus::Used && reaches_further(l)).collect();
+        let words = if wider.is_empty() {
+            text!(
+                "All correlations used count as couplings over two or three bonds. Not yet searched is what else fits if one of them spans {LONG_RANGE_REACH} bonds.",
+                "Alle verwendeten Korrelationen zählen als Kopplungen über zwei oder drei Bindungen. Noch nicht gesucht ist, was sonst passt, wenn eine davon über {LONG_RANGE_REACH} Bindungen geht."
+            )
         } else {
-            ("Every other correlation counts as a coupling", "Jede andere Korrelation zählt als Kopplung")
+            let (en, de) = both(&wider.iter().map(|l| view.link(l)).collect::<Vec<_>>());
+            text!(
+                "Except for {en}, all correlations used count as couplings over two or three bonds. Not yet searched is what else fits if another one spans {LONG_RANGE_REACH} bonds.",
+                "Bis auf {de} zählen alle verwendeten Korrelationen als Kopplungen über zwei oder drei Bindungen. Noch nicht gesucht ist, was sonst passt, wenn noch eine über {LONG_RANGE_REACH} Bindungen geht."
+            )
         };
         list.push(check(
             CheckKind::LongRangeNotTried,
             Weight::Caution,
-            text!(
-                "{en} over two or three bonds. Not yet searched is what else fits if one of them spans {LONG_RANGE_REACH} bonds.",
-                "{de} über zwei oder drei Bindungen. Noch nicht gesucht ist, was sonst passt, wenn eine davon über {LONG_RANGE_REACH} Bindungen geht."
-            ),
+            words,
             Some(text!(
                 "Search once with one long-range coupling allowed.",
                 "Suche einmal mit einer erlaubten Fernkopplung."
@@ -710,6 +763,11 @@ fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
     if more == 0 {
         return;
     }
+    let (fit_en, verb_de, noun_de) = if more == 1 {
+        ("more structure fits", "passt", "weitere Struktur")
+    } else {
+        ("more structures fit", "passen", "weitere Strukturen")
+    };
     // One stopped by a limit found at least so many.
     let least = if run.outcome.is_complete() { ("", "") } else { ("at least ", "mindestens ") };
     let (en, de) = if allowed == 1 {
@@ -723,30 +781,30 @@ fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
         Some((there, here)) if there.key != here.key => (
             Weight::Objection,
             text!(
-                "If {en} {LONG_RANGE_REACH} bonds, {more_en} more structures fit, and another one takes the first place.",
-                "{de} über {LONG_RANGE_REACH} Bindungen gehen, passen {more_de} weitere Strukturen, und eine andere steht an erster Stelle."
+                "If {en} {LONG_RANGE_REACH} bonds, {more_en} {fit_en}, and another one takes the first place.",
+                "{de} über {LONG_RANGE_REACH} Bindungen gehen, {verb_de} {more_de} {noun_de}, und eine andere steht an erster Stelle."
             ),
         ),
         // Among those found; others may come before it.
         Some(_) if !run.outcome.is_complete() => (
             Weight::Caution,
             text!(
-                "If {en} {LONG_RANGE_REACH} bonds, {more_en} more structures fit. The first place stays the same as far as was searched.",
-                "{de} über {LONG_RANGE_REACH} Bindungen gehen, passen {more_de} weitere Strukturen. Der erste Platz bleibt derselbe, soweit gesucht wurde."
+                "If {en} {LONG_RANGE_REACH} bonds, {more_en} {fit_en}. The first place stays the same as far as was searched.",
+                "{de} über {LONG_RANGE_REACH} Bindungen gehen, {verb_de} {more_de} {noun_de}. Der erste Platz bleibt derselbe, soweit gesucht wurde."
             ),
         ),
         Some(_) => (
             Weight::Note,
             text!(
-                "If {en} {LONG_RANGE_REACH} bonds, {more_en} more structures fit. The first place stays the same.",
-                "{de} über {LONG_RANGE_REACH} Bindungen gehen, passen {more_de} weitere Strukturen. Der erste Platz bleibt derselbe."
+                "If {en} {LONG_RANGE_REACH} bonds, {more_en} {fit_en}. The first place stays the same.",
+                "{de} über {LONG_RANGE_REACH} Bindungen gehen, {verb_de} {more_de} {noun_de}. Der erste Platz bleibt derselbe."
             ),
         ),
         None => (
             Weight::Caution,
             text!(
-                "If {en} {LONG_RANGE_REACH} bonds, {more_en} more structures fit.",
-                "{de} über {LONG_RANGE_REACH} Bindungen gehen, passen {more_de} weitere Strukturen."
+                "If {en} {LONG_RANGE_REACH} bonds, {more_en} {fit_en}.",
+                "{de} über {LONG_RANGE_REACH} Bindungen gehen, {verb_de} {more_de} {noun_de}."
             ),
         ),
     };
@@ -757,53 +815,74 @@ fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
 }
 
 fn evidence(view: &View<'_>, list: &mut Vec<Check>) {
-    let Some((candidate, structure)) = view.about.and_then(|c| view.found(c)) else { return };
-    // The assignment that is drawn, not another one of the same structure.
-    let candidate =
-        &case_engine::search::Candidate { identity: candidate.identity.clone(), assignments: vec![structure.clone()] };
-    let Who { en: who, de: wer, bei } = view.who();
+    let Some((spoken_of, [name_en, name_de, by_de])) = view.subject() else { return };
+    let Some((candidate, structure)) = view.found(spoken_of) else { return };
     let problem = &view.posed.problem;
     let held: Vec<case_engine::problem::LinkSpec> =
         problem.links.iter().filter(|l| !l.used && l.kind != Kind::OneBond).cloned().collect();
-    let rows = compare(problem, &held, &[candidate]).links;
+    // The lengths are those in the assignment that is shown, as in every table. A structure often allows several; where another
+    // one would make a correlation short enough, it does not speak against the structure, and that is said.
+    let paths = Paths::of(spoken_of);
     // Four bonds and more than four mean different things; each group is one entry, or the list would drown the rest.
     let mut four = Vec::new();
     let mut further = Vec::new();
-    for row in rows {
-        let (Some(false), Some(Some(bonds))) = (row.within.first(), row.bonds.first()) else { continue };
+    for row in compare(problem, &held, &[candidate]).links {
         let id = Id::from(row.id.as_str());
         let Some(link) = view.state.get::<Link>(&id) else { continue };
-        if *bonds > LONG_RANGE_REACH {
-            further.push((format!("{}: {bonds}", view.link(link)), id));
-        } else {
-            four.push((view.link(link), id));
-        }
+        let most = reach(link)[1];
+        let Some(bonds) = paths.shortest(link).filter(|n| *n > most) else { continue };
+        let otherwise = row.range.first().copied().flatten().is_some_and(|r| r.0 <= most);
+        let name = view.link(link);
+        let said = if bonds > LONG_RANGE_REACH { format!("{name}: {bonds}") } else { name.clone() };
+        let group = if bonds > LONG_RANGE_REACH { &mut further } else { &mut four };
+        group.push((said, id, otherwise.then_some(name)));
     }
+    let elsewhere = |group: &[(String, Id, Option<String>)]| {
+        let names: Vec<String> = group.iter().filter_map(|g| g.2.clone()).collect();
+        if names.is_empty() {
+            return Text::default();
+        }
+        let ((en, de), n) = (both(&names), names.len());
+        let verb = if n == 1 { "wäre" } else { "wären" };
+        text!(
+            " With another assignment of the signals to the same structure, {n} of them would be short enough: {en}.",
+            " Mit einer anderen Zuordnung der Signale zu derselben Struktur {verb} {n} davon kurz genug: {de}."
+        )
+    };
     if !further.is_empty() {
-        let (names, refs): (Vec<String>, Vec<Id>) = further.into_iter().unzip();
+        let Text { en: more_en, de: more_de } = elsewhere(&further);
+        let (names, refs): (Vec<String>, Vec<Id>) = further.into_iter().map(|g| (g.0, g.1)).unzip();
         let (en, de) = both(&names);
         list.push(check(
             CheckKind::HeldBackViolated,
             Weight::Caution,
             text!(
-                "Correlations held back that span more than four bonds in {who}: {en}. They speak against it unless they are something else, such as an impurity or noise along a strong signal.",
-                "Zurückgehaltene Korrelationen, die {bei} über mehr als vier Bindungen gehen: {de}. Sie sprechen gegen ihn, sofern sie nichts anderes sind, etwa eine Verunreinigung oder Rauschen entlang eines starken Signals."
+                "Correlations held back that span more than four bonds in {name_en}: {en}. They speak against it unless they are something else, such as an impurity or noise along a strong signal.{more_en}",
+                "Zurückgehaltene Korrelationen, die {by_de} über mehr als vier Bindungen gehen: {de}. Sie sprechen gegen ihn, sofern sie nichts anderes sind, etwa eine Verunreinigung oder Rauschen entlang eines starken Signals.{more_de}"
             ),
             Some(text!("Look at these cross-peaks in the spectrum.", "Sieh Dir diese Kreuzsignale im Spektrum an.")),
             refs,
         ));
     }
     if !four.is_empty() {
-        let (names, refs): (Vec<String>, Vec<Id>) = four.into_iter().unzip();
+        let Text { en: more_en, de: more_de } = elsewhere(&four);
+        let (names, refs): (Vec<String>, Vec<Id>) = four.into_iter().map(|g| (g.0, g.1)).unzip();
         let (en, de) = both(&names);
         let n = names.len();
         list.push(check(
             CheckKind::HeldBackLong,
             Weight::Caution,
-            text!(
-                "{n} correlations held back span four bonds in {who}: {en}. That is possible, above all along double bonds or a W-shaped chain, but each of them needs such a reason.",
-                "{n} zurückgehaltene Korrelationen gehen {bei} über vier Bindungen: {de}. Das kommt vor, vor allem entlang von Doppelbindungen oder in W-Anordnung, aber jede davon braucht so einen Grund."
-            ),
+            if n == 1 {
+                text!(
+                    "1 correlation held back spans four bonds in {name_en}: {en}. That is possible, above all along double bonds or a W-shaped chain, but it needs such a reason.{more_en}",
+                    "1 zurückgehaltene Korrelation geht {by_de} über vier Bindungen: {de}. Das kommt vor, vor allem entlang von Doppelbindungen oder in W-Anordnung, aber sie braucht so einen Grund.{more_de}"
+                )
+            } else {
+                text!(
+                    "{n} correlations held back span four bonds in {name_en}: {en}. That is possible, above all along double bonds or a W-shaped chain, but each of them needs such a reason.{more_en}",
+                    "{n} zurückgehaltene Korrelationen gehen {by_de} über vier Bindungen: {de}. Das kommt vor, vor allem entlang von Doppelbindungen oder in W-Anordnung, aber jede davon braucht so einen Grund.{more_de}"
+                )
+            },
             None,
             refs,
         ));
@@ -824,8 +903,13 @@ fn evidence(view: &View<'_>, list: &mut Vec<Check>) {
         let refs: BTreeSet<Id> = bonds.iter().flat_map(|b| [b.a, b.b]).filter_map(|i| view.atom(i).cloned()).collect();
         let words = if kind == CheckKind::Assumed {
             text!(
-                "No correlation supports {en}; you entered it as given.",
-                "Keine Korrelation stützt {de}; Du hast das als gegeben eingetragen."
+                "No correlation supports {en}; that was entered as given.",
+                "Keine Korrelation stützt {de}; das wurde als gegeben eingetragen."
+            )
+        } else if !problem.extra_lsd.trim().is_empty() {
+            text!(
+                "No correlation leads over {en}. These bonds follow from the LSD lines added by hand or from what is left over.",
+                "Über {de} führt keine Korrelation. Diese Bindungen ergeben sich aus den von Hand ergänzten LSD-Zeilen oder aus dem, was übrig bleibt."
             )
         } else {
             text!(
@@ -837,19 +921,29 @@ fn evidence(view: &View<'_>, list: &mut Vec<Check>) {
     }
     let missing: Vec<_> = traced.not_seen.iter().filter(|e| e.held.is_empty()).collect();
     if !missing.is_empty() {
-        let kind = |e: &case_engine::insight::Expected| if e.kind == Kind::Cosy { "COSY" } else { "HMBC" };
-        let name =
-            |e: &&case_engine::insight::Expected| format!("{} H-{} – {}", kind(e), view.name(e.b), view.name(e.a));
-        let names: Vec<String> = missing.iter().map(name).collect();
+        let names: Vec<String> = missing
+            .iter()
+            .map(|e| match e.kind {
+                Kind::Cosy => format!("COSY H-{} – H-{}", view.name(e.b), view.name(e.a)),
+                _ => format!("HMBC H-{} – {}", view.name(e.b), view.name(e.a)),
+            })
+            .collect();
         let (en, de) = both(&names);
         let n = missing.len();
         list.push(check(
             CheckKind::NotSeen,
             Weight::Note,
-            text!(
-                "{n} couplings over two or three bonds that {who} should have were not noted: {en}. This is a hint only; small couplings give no signal.",
-                "{n} Kopplungen über zwei oder drei Bindungen, die {wer} haben müsste, sind nicht verzeichnet: {de}. Das ist nur ein Hinweis; kleine Kopplungen geben kein Signal."
-            ),
+            if n == 1 {
+                text!(
+                    "1 coupling over two or three bonds that {name_en} should have was not noted: {en}. This is a hint only; small couplings give no signal.",
+                    "1 Kopplung über zwei oder drei Bindungen, die {name_de} haben müsste, ist nicht verzeichnet: {de}. Das ist nur ein Hinweis; kleine Kopplungen geben kein Signal."
+                )
+            } else {
+                text!(
+                    "{n} couplings over two or three bonds that {name_en} should have were not noted: {en}. This is a hint only; small couplings give no signal.",
+                    "{n} Kopplungen über zwei oder drei Bindungen, die {name_de} haben müsste, sind nicht verzeichnet: {de}. Das ist nur ein Hinweis; kleine Kopplungen geben kein Signal."
+                )
+            },
             None,
             missing.iter().take(4).flat_map(|e| [e.a, e.b]).filter_map(|i| view.atom(i).cloned()).collect::<BTreeSet<_>>().into_iter().collect(),
         ));
@@ -874,7 +968,7 @@ fn data(view: &View<'_>, list: &mut Vec<Check>) {
         .collect();
     if !lost.is_empty() {
         let names: Vec<String> =
-            lost.iter().map(|p| p.at.iter().rev().map(|x| format!("{x:.2}")).collect::<Vec<_>>().join("/")).collect();
+            lost.iter().map(|p| p.at.iter().rev().map(|x| ppm(*x)).collect::<Vec<_>>().join("/")).collect();
         let (en, de) = both(&names);
         list.push(check(
             CheckKind::CrossPeaksUnexplained,
@@ -897,11 +991,18 @@ fn data(view: &View<'_>, list: &mut Vec<Check>) {
         list.push(check(
             CheckKind::Ambiguous,
             Weight::Caution,
-            text!(
-                "{} correlations fit several atoms and leave that open: {en}.",
-                "{} Korrelationen passen zu mehreren Atomen und lassen das offen: {de}.";
-                open.len()
-            ),
+            if open.len() == 1 {
+                text!(
+                    "1 correlation fits several atoms and leaves that open: {en}.",
+                    "1 Korrelation passt zu mehreren Atomen und lässt das offen: {de}."
+                )
+            } else {
+                text!(
+                    "{} correlations fit several atoms and leave that open: {en}.",
+                    "{} Korrelationen passen zu mehreren Atomen und lassen das offen: {de}.";
+                    open.len()
+                )
+            },
             None,
             open.iter().map(|l| l.id.clone()).collect(),
         ));
@@ -980,7 +1081,7 @@ fn tries(app: &App) -> Option<Tries> {
     use desk_core::journal::EntryKind;
     use desk_core::model::Entity;
     let link = |e: &Option<std::sync::Arc<Entity>>| match e.as_deref() {
-        Some(Entity::Link(l)) if l.kind != desk_core::model::LinkKind::OneBond => Some(l.clone()),
+        Some(Entity::Link(l)) if l.kind != LinkKind::OneBond => Some(l.clone()),
         _ => None,
     };
     // What the engine gets of a correlation; nothing of one that is not in use.
@@ -1064,25 +1165,21 @@ fn tried(app: &App, state: &State) -> Option<Check> {
     Some(check(CheckKind::Tried, Weight::Note, text, None, links))
 }
 
-/// The list for the interface, the report and the AI: about the structure somebody concluded on, or else about the first.
+/// The list for the interface, the report and the AI. Unless another structure is named, it is about the one somebody concluded
+/// on, or else about the first.
 pub fn list(app: &App, state: &State, result: &Result<'_>) -> Vec<Check> {
-    let open = state.all::<Conclusion>().filter(|c| !c.withdrawn).last();
-    list_about(app, state, result, open.and_then(|c| c.key.as_deref()))
-}
-
-/// The list for one of the candidates.
-pub fn list_about(app: &App, state: &State, result: &Result<'_>, key: Option<&str>) -> Vec<Check> {
-    let mut list = of(state, result, key);
+    let concluded = state.all::<Conclusion>().filter(|c| !c.withdrawn).last();
+    let about = result.about.or_else(|| concluded?.key.as_deref());
+    let result = &Result { outcome: result.outcome, stored: result.stored, ranked: result.ranked, about };
+    let mut list = of(state, result);
     if !result.stored.candidates.is_empty() {
         let place = list.iter().position(|c| c.kind == CheckKind::ConstitutionOnly).unwrap_or(list.len());
         if let Some(tried) = tried(app, state) {
             list.insert(place, tried);
         }
     }
-    // A conclusion that names a candidate no longer in the list hangs in the air.
-    // A list cut short may just not show it.
-    let whole = result.ranked.items.len() >= result.ranked.total as usize;
-    if whole
+    // A conclusion that names a candidate no longer in the list hangs in the air. A list cut short may just not show it.
+    if result.ranked.items.len() >= result.ranked.total as usize
         && let Some(open) = state.all::<Conclusion>().filter(|c| !c.withdrawn).last()
         && let Some(key) = &open.key
         && !result.ranked.items.is_empty()
@@ -1094,8 +1191,8 @@ pub fn list_about(app: &App, state: &State, result: &Result<'_>, key: Option<&st
                 CheckKind::NothingFits,
                 Weight::Objection,
                 text!(
-                    "The structure you concluded on is no longer among the candidates.",
-                    "Die Struktur, auf die Du geschlossen hast, ist nicht mehr unter den Kandidaten."
+                    "The structure of the conclusion is no longer among the candidates.",
+                    "Die Struktur des Schlusses ist nicht mehr unter den Kandidaten."
                 ),
                 Some(text!(
                     "Withdraw the conclusion or look at what changed.",

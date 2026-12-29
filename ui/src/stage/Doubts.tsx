@@ -13,7 +13,7 @@ import type { Culprit } from "../generated/Culprit";
 import type { Left } from "../generated/Left";
 import type { Link } from "../generated/Link";
 import type { WhatIf } from "../generated/WhatIf";
-import { ppm, said, useT } from "../i18n";
+import { count, ppm, said, useT } from "../i18n";
 import { AssumptionsSection } from "../insight/AssumptionsSection";
 import { StabilitySection } from "../insight/StabilitySection";
 import { findStability } from "../insight/stability";
@@ -301,7 +301,7 @@ function Reading({
   if (!left) return <td className="soft">…</td>;
   // Nothing found by a search that did not end says nothing at all.
   if (!left.complete && left.structures === 0) return <td className="soft">–</td>;
-  const number = left.complete ? left.structures.toLocaleString() : t("doubts.atLeast", { n: left.structures });
+  const number = left.complete ? count(left.structures) : t("doubts.atLeast", { n: left.structures });
   if (old) {
     return (
       <td className="soft">

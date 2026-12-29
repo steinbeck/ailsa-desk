@@ -139,22 +139,39 @@ pub fn set(
             link.reach = (wanted != link.kind.usual_reach()).then_some(wanted);
         }
         check(tx, link.kind, &link.a, &link.b, link.reach)?;
+        let turned = status.is_some_and(|s| s != link.status);
         if let Some(status) = status {
             link.status = status;
         }
-        link.basis = Text::same(cx.why.trim());
+        let why = cx.why.trim();
+        if !why.is_empty() {
+            link.basis = Text::same(why);
+        } else if turned && link.basis.is_written() {
+            // The reason somebody gave for the opposite. What was measured stays true, whatever becomes of the status.
+            link.basis = Text::default();
+        }
         link.origin = cx.origin();
         lines.push(describe(tx, &link).en);
         tx.put(link);
     }
     let what = super::list(&lines);
-    Ok(Done::new(match status {
-        Some(status) => {
-            let s = status_name(status);
-            Text::new(format!("{}: {}", what.en, s.en), format!("{}: {}", what.de, s.de))
+    let mut said: Vec<Text> = Vec::new();
+    said.extend(status.map(status_name));
+    said.extend(reach.map(|[from, to]| {
+        if from == to {
+            text!("spans {} bonds", "geht über {} Bindungen"; to)
+        } else {
+            text!("may span {} to {} bonds", "darf über {} bis {} Bindungen gehen"; from, to)
         }
-        None => Text::new(format!("Changed {}", what.en), format!("{} geändert", what.de)),
-    }))
+    }));
+    if a.is_some() || b.is_some() {
+        said.push(text!("atoms changed", "Atome geändert"));
+    }
+    if said.is_empty() {
+        said.push(text!("reason changed", "Begründung geändert"));
+    }
+    let join = |f: fn(&Text) -> &str| said.iter().map(f).collect::<Vec<_>>().join(", ");
+    Ok(Done::new(Text::new(format!("{}: {}", what.en, join(|t| &t.en)), format!("{}: {}", what.de, join(|t| &t.de)))))
 }
 
 /// The link after an entity it mentions was removed, or `None` if nothing sensible is left.

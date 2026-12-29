@@ -207,7 +207,7 @@
    "behaviour": "Marked peaks of mass, infrared and UV spectra appear as hints for the person and the AI.",
    "check": "Performed in the app with one spectrum of each kind; present in the AI's tools.",
    "passes": false,
-   "evidence": ""
+   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/other_spectra.rs (hints for the person) and crates/desk-app/tests/ai_other_spectra.rs (the tools of the AI: unit, digits and meaning of a marked peak in one mass, one infrared and one UV spectrum)."
   },
   {
    "id": "process-01",

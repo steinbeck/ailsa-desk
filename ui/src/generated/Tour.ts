@@ -7,4 +7,8 @@ export type Tour = {
 /**
  * Name of the step at which it was left; none if it is not going on.
  */
-step: string | null, finished: boolean, };
+step: string | null, 
+/**
+ * Somebody left it on purpose: it stays away until it is asked for.
+ */
+left: boolean, finished: boolean, };

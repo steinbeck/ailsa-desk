@@ -46,7 +46,11 @@ along: boolean,
 /**
  * Entries were changed after the search the structure comes from.
  */
-outdated: boolean, support: Array<Claim>, open: Array<Claim>, 
+outdated: boolean, 
+/**
+ * Step of the conclusion if entries were changed after it. The report shows them as they were then.
+ */
+changed_since: number | null, support: Array<Claim>, open: Array<Claim>, 
 /**
  * Facts about the result that the app itself states, objections first. Those the conclusion already names are left out.
  */
@@ -58,7 +62,15 @@ usual_mean: number | null,
 /**
  * Carbons outside the usual range that right structures of this size often have.
  */
-usual_outside: number | null, rival: Rival | null, reviews: Array<ReviewPart>, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, assumptions: Array<Assumption>, spectra: Array<SpectrumPart>, searches: Array<SearchPart>, 
+usual_outside: number | null, rival: Rival | null, reviews: Array<ReviewPart>, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, 
+/**
+ * What the app chose or a file brought along, in whole sentences.
+ */
+given: Array<Claim>, 
+/**
+ * What a person or an AI entered, changed or confirmed.
+ */
+assumptions: Array<Assumption>, spectra: Array<SpectrumPart>, searches: Array<SearchPart>, 
 /**
  * Whether anybody could know a compound from the database before the conclusion; none without a conclusion.
  */

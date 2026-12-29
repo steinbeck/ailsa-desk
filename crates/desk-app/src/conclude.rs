@@ -1,14 +1,20 @@
 //! What a conclusion could rest on and what it has to admit, worked out for a person to check and change.
 
+use crate::app::App;
 use crate::candidates::Candidate;
 use crate::checks::{self, Weight};
 use crate::insight::name_of_link;
-use desk_core::model::{EngineRun, Id, Link, LinkKind, LinkStatus, Peak, Ranking, RunState};
+use crate::output::signals::{Paths, usual_reach};
+use desk_core::command::Command;
+use desk_core::desk::Receipt;
+use desk_core::exec::Refusal;
+use desk_core::model::{Actor, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Peak, Ranking, RunState};
 use desk_core::problem_of::pose;
 use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use ts_rs::TS;
 
 /// A sentence offered with the entities it rests on.
@@ -28,8 +34,9 @@ pub struct Draft {
     pub run: Option<Id>,
 }
 
-/// A ranked, finished search of exactly the present entries.
-fn current_run(state: &State) -> Option<Id> {
+/// A ranked, finished search of exactly the present entries. A conclusion rests on it, not on the search that follows every
+/// change, which gives up earlier.
+pub(crate) fn current_run(state: &State) -> Option<Id> {
     let wanted = pose(state).fingerprint();
     state
         .all::<EngineRun>()
@@ -39,7 +46,63 @@ fn current_run(state: &State) -> Option<Id> {
         .map(|r| r.id.clone())
 }
 
-pub fn draft(app: &crate::app::App, state: &State, result: &checks::Result<'_>, key: Option<&str>) -> Draft {
+/// How the structure stands to the correlations used. Those longer than usual are named, even if that was allowed.
+fn satisfied(state: &State, candidate: &Candidate, hmbc: &[&Link], cosy: &[&Link]) -> Text {
+    let kinds: Vec<String> = [(hmbc.len(), "HMBC"), (cosy.len(), "COSY")]
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, kind)| format!("{n} {kind}"))
+        .collect();
+    let one = hmbc.len() + cosy.len() == 1;
+    let (en, de) = (kinds.join(" and "), kinds.join(" und "));
+    let paths = Paths::of(candidate);
+    let long: Vec<String> = hmbc
+        .iter()
+        .chain(cosy)
+        .filter_map(|l| {
+            let bonds = paths.shortest(l)?;
+            (bonds > usual_reach(l.kind)[1]).then(|| format!("{}: {bonds}", name_of_link(state, l)))
+        })
+        .collect();
+    let mut words = if one {
+        text!("It satisfies the one correlation used ({en}).", "Sie erfüllt die eine benutzte Korrelation ({de}).")
+    } else {
+        text!("It satisfies all correlations used: {en}.", "Sie erfüllt alle benutzten Korrelationen: {de}.")
+    };
+    if !long.is_empty() {
+        let list = long.join(", ");
+        words.en += &format!(" Longer than usual, as was allowed (number of bonds): {list}.");
+        words.de += &format!(" Länger als üblich, wie es erlaubt war (Zahl der Bindungen): {list}.");
+    }
+    words
+}
+
+/// Declares a conclusion. The sentences the app offers for it are kept in both languages, so that a report can say them in
+/// either; everything else stays as it was written.
+pub fn declare(app: &Arc<App>, actor: &Actor, command: Command, why: Option<String>) -> Result<Receipt, Refusal> {
+    let offered: Vec<Text> = match &command {
+        Command::ConclusionDeclare { key, support, open, .. } => {
+            let said: Vec<&str> = support.iter().chain(open).map(|s| s.text.as_str()).collect();
+            let draft = crate::rpc::draft(app, key.as_deref()).ok();
+            let all = draft.into_iter().flat_map(|d| d.support.into_iter().chain(d.open)).map(|o| o.text);
+            all.filter(|t| said.contains(&t.en.as_str()) || said.contains(&t.de.as_str())).collect()
+        }
+        _ => Vec::new(),
+    };
+    app.change(|desk| {
+        desk.run_with(actor, command, why, |tx, created| {
+            for id in created {
+                if let Some(mut conclusion) = tx.get::<Conclusion>(id).cloned() {
+                    conclusion.both = offered;
+                    tx.put(conclusion);
+                    break;
+                }
+            }
+        })
+    })
+}
+
+pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<&str>) -> Draft {
     let mut support = Vec::new();
     let mut open = Vec::new();
     let offer = |text: Text, refs: Vec<Id>, needed: bool| Offered { text, refs, needed };
@@ -50,37 +113,10 @@ pub fn draft(app: &crate::app::App, state: &State, result: &checks::Result<'_>, 
             state.all::<Link>().filter(|l| l.kind == kind && l.status == LinkStatus::Used).collect()
         };
         let (hmbc, cosy) = (used(LinkKind::Hmbc), used(LinkKind::Cosy));
-        if !hmbc.is_empty() || !cosy.is_empty() {
+        // Structures of an engine that does not know the correlations satisfy them only by chance.
+        if (!hmbc.is_empty() || !cosy.is_empty()) && result.stored.follows_entries() && !result.stored.by_hand {
             let refs = hmbc.iter().chain(&cosy).map(|l| l.id.clone()).collect();
-            let posed = pose(state);
-            let drawn = crate::candidates::found(result.stored, c);
-            let long = drawn.map(|(_, s)| checks::stretched(state, &posed, s)).unwrap_or_default();
-            // That some of them hold only as long ones belongs into the same sentence.
-            let names = |word: &str| {
-                let one = |(_, name, bonds): &(Id, String, u8)| format!("{name} ({bonds} {word})");
-                long.iter().map(one).collect::<Vec<_>>().join(", ")
-            };
-            let but = if long.is_empty() {
-                text!(".", ".")
-            } else {
-                Text::new(
-                    format!(", {} of them only over more bonds than usual: {}.", long.len(), names("bonds")),
-                    format!(", {} davon nur über mehr Bindungen als üblich: {}.", long.len(), names("Bindungen")),
-                )
-            };
-            support.push(offer(
-                Text::new(
-                    format!("It satisfies all {} HMBC and {} COSY correlations used{}", hmbc.len(), cosy.len(), but.en),
-                    format!(
-                        "Sie erfüllt alle {} benutzten HMBC- und {} COSY-Korrelationen{}",
-                        hmbc.len(),
-                        cosy.len(),
-                        but.de
-                    ),
-                ),
-                refs,
-                false,
-            ));
+            support.push(offer(satisfied(state, c, &hmbc, &cosy), refs, false));
         }
         let n = result.stored.candidates.len();
         if result.outcome.is_complete() {
@@ -170,9 +206,9 @@ pub fn draft(app: &crate::app::App, state: &State, result: &checks::Result<'_>, 
             true,
         ));
     }
-    // The structure in question decides what has to be admitted, not the first of the list.
     let always = [checks::CheckKind::ConstitutionOnly, checks::CheckKind::Tried];
-    for check in checks::list_about(app, state, result, key) {
+    let about = checks::Result { outcome: result.outcome, stored: result.stored, ranked: result.ranked, about: key };
+    for check in checks::list(app, state, &about) {
         if check.weight != Weight::Note || always.contains(&check.kind) {
             open.push(offer(check.text, check.refs, check.weight == Weight::Objection));
         }

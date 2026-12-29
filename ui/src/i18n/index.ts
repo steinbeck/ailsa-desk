@@ -26,12 +26,22 @@ export function count(value: number): string {
   return value.toLocaleString("en").replaceAll(",", "\u202f");
 }
 
+/** Chooses the words that go with the number before them: `1 ⟨structure fits|structures fit⟩`. As `agree` in the core. */
+export function agree(text: string): string {
+  return text.replace(
+    /(?<![\d.,\u202f])([\d.,\u202f]*\d) ⟨([^⟨|⟩]*)\|([^⟨|⟩]*)⟩/g,
+    (_, n: string, one: string, more: string) => `${n} ${n === "1" ? one : more}`,
+  );
+}
+
 function fill(text: string, values: Record<string, string | number> | undefined): string {
   if (!values) return text;
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
-    const value = values[name];
-    return value === undefined ? whole : typeof value === "number" ? count(value) : value;
-  });
+  return agree(
+    text.replace(/\{(\w+)\}/g, (whole, name: string) => {
+      const value = values[name];
+      return value === undefined ? whole : typeof value === "number" ? count(value) : value;
+    }),
+  );
 }
 
 export function language(): Language {
@@ -56,7 +66,10 @@ export function said(text: Text): string {
   return text[language()];
 }
 
-/** A shift as people write it: two digits, decimal point in both languages, as in the literature. */
+/**
+ * A shift as people write it: two digits, decimal point in both languages, as in the literature. A five goes up, whatever its
+ * binary form, as in the core: 1.085 is 1.09.
+ */
 export function ppm(value: number, digits = 2): string {
-  return value.toFixed(digits);
+  return (value + (value < 0 ? -1e-7 : 1e-7)).toFixed(digits);
 }

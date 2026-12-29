@@ -9,11 +9,11 @@ use case_engine::lsd::Lsd;
 use case_engine::problem::Statement;
 use case_engine::search::{Cancel, Limits};
 use desk_core::exec::{Refusal, rule_sentence};
-use desk_core::model::{Atom, Bond, Fragment, Id, Link, NeighbourRule, Peak, SearchOutcome};
+use desk_core::model::{Atom, Bond, Fragment, Id, Link, NeighbourRule, SearchOutcome};
 use desk_core::problem_of::{LONG_RANGE_REACH, Posed, pose};
 use desk_core::state::State;
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use ts_rs::TS;
@@ -140,23 +140,13 @@ pub fn name_of_link(state: &State, link: &Link) -> String {
     };
     // The shift is the name of an atom, so the atoms speak here; the peak lies a few hundredths beside them. Only what
     // the peak decides is taken from it: which of the two protons of a CH2 it is, or everything if several atoms fit.
-    let at = link
-        .peak
-        .as_ref()
-        .and_then(|p| state.get::<Peak>(p))
-        .and_then(|p| {
-            let (proton, carbon) = (*p.at.get(1)?, *p.at.first()?);
-            let atom = |ids: &[Id]| if let [one] = ids { state.get::<Atom>(one) } else { None };
-            let nearest =
-                |list: &[f64], to: f64| list.iter().copied().min_by(|a, b| (a - to).abs().total_cmp(&(b - to).abs()));
-            let h = atom(&link.b).and_then(|a| nearest(&a.proton_shifts, proton)).unwrap_or(proton);
-            let c = match link.kind {
-                desk_core::model::LinkKind::Cosy => atom(&link.a).and_then(|a| nearest(&a.proton_shifts, carbon)),
-                _ => atom(&link.a).and_then(|a| a.shift),
-            };
-            Some(format!(" ({h:.2}/{:.2})", c.unwrap_or(carbon)))
-        })
-        .unwrap_or_default();
+    let ends = crate::ends::ends(state, link);
+    let shift = |side: &[crate::ends::End], at: f64| match side {
+        [one] => one.shifts.first().copied().unwrap_or(at),
+        _ => at,
+    };
+    let at =
+        ends.at.map(|[a, b]| format!(" ({}/{})", ppm(shift(&ends.b, b)), ppm(shift(&ends.a, a)))).unwrap_or_default();
     let kind = match link.kind {
         desk_core::model::LinkKind::OneBond => "HSQC",
         desk_core::model::LinkKind::Hmbc => "HMBC",

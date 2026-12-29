@@ -1,6 +1,7 @@
 /** A 1D spectrum with everything that is marked in it. */
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { run } from "../core/client";
+import { fillHeight, useGaze } from "../core/gaze";
 import { moment } from "../core/measure";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
@@ -15,6 +16,7 @@ import { askHere } from "./ask";
 import { Crosshair } from "./Crosshair";
 import { useColours } from "./colours";
 import type { SpectrumData } from "./data";
+import { GazeFrame } from "./GazeFrame";
 import { INTEGRAL_ROOM, Integrals } from "./Integrals";
 import { common, type Layer, STROKES } from "./layers";
 import { Measure, type Stretch } from "./Measure";
@@ -36,10 +38,10 @@ import type { Place } from "./place";
 import { ReferenceHere } from "./ReferenceHere";
 import { type Axis, fromPixel, limited, type Span, toPixel, whole, zoomed } from "./scale";
 import { Threshold } from "./Threshold";
-import { drawTrace } from "./trace";
+import { drawTrace, largest } from "./trace";
 import { usePointer } from "./usePointer";
 import { useSize } from "./useSize";
-import { look, lookBack, moveCursor, setLevel, useViews } from "./views";
+import { look, lookBack, moveCursor, setLevel, useViews, useZoomBy } from "./views";
 
 /** Free height above the lines in every slot of a stack, for the name. */
 const SLOT_ROOM = 16;
@@ -82,6 +84,13 @@ export function Plot1D({
   // biome-ignore lint/correctness/useExhaustiveDependencies: they are the reason, not used
   useEffect(() => setStretch(null), [seen, tool]);
   const nmr = isNmr(data);
+  const gaze = useGaze(s => (s.gaze?.spectrum === id ? s.gaze : null));
+  // The AI gets a section with its highest line filling the picture; whoever follows it sees the same.
+  useEffect(() => {
+    const span = gaze?.region?.[0];
+    const most = span && nmr ? largest(data.values, axis, span) : 0;
+    if (most > 0) fillHeight(id, Math.max(1, data.high / most));
+  }, [gaze, data, axis, nmr, id]);
   const digits = digitsOf(data);
   // Room for the numbers above the lines and, with negative signals, below zero.
   const size = digits === 4 ? 58 : 38;
@@ -155,9 +164,11 @@ export function Plot1D({
   const analyse = async (range: string) => {
     if (await attempt(run("ranges.analyse", { range }))) pick(range);
   };
+  useZoomBy(viewKey, factor => set(zoomed(x, (x[0] + x[1]) / 2, factor, frame), true));
   const pointer = usePointer(
     area,
     {
+      flat: true,
       zoom: (px, _py, factor) =>
         set(zoomed(x, fromPixel(x, width, Math.min(Math.max(px, 0), width)), factor, frame), false),
       pan: dx => {
@@ -207,6 +218,7 @@ export function Plot1D({
       },
     },
     setBox,
+    `${x} ${width}`,
   );
   const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {
@@ -316,6 +328,7 @@ export function Plot1D({
           />
           <Pivot spectrum={id} dimension={0} axis={axis} span={x} length={width} height={height} />
           <Crosshair x={{ nucleus: axis.nucleus, span: x, length: width }} y={null} />
+          <GazeFrame id={id} x={x} y={null} width={width} height={full} />
           {stretch ? (
             <Measure
               stretch={stretch}
