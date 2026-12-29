@@ -81,6 +81,11 @@ jobs:
           echo "AILSA_DESK_REQUIRE_CHEM=1" >> "$GITHUB_ENV"
           tar -xzf chemistry-ci/ailsa-desk-chem-${{ matrix.target }}.tar.gz -C chemistry-ci
           echo "AILSA_DESK_CHEM_RUNTIME=$GITHUB_WORKSPACE/chemistry-ci/ailsa-desk-chem-${{ matrix.target }}" >> "$GITHUB_ENV"
+      # Every step of a project waits for the disk: 28 ms on C: and 1.6 ms on D:, measured with crates/desk-ai-check/examples/delay.rs.
+      - name: Projects of the tests on the faster disk
+        if: runner.os == 'Windows'
+        shell: bash
+        run: printf 'TMP=%s\nTEMP=%s\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: A disk that can be filled up
         if: runner.os == 'Linux'
         run: |

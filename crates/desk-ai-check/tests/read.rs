@@ -16,6 +16,9 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
+/// Patience, not a measure: on Windows a computer of the CI needed 25 s for what otherwise takes one, because its disk was busy.
+const LONG: Duration = Duration::from_secs(90);
+
 struct Desk {
     app: Arc<App>,
     _folder: tempfile::TempDir,
@@ -68,7 +71,7 @@ impl Desk {
         let id: Id = serde_json::from_value(self.ask("ai.start", wanted)["run"].clone()).unwrap();
         let begun = Instant::now();
         while self.run(&id).state.is_live() {
-            assert!(begun.elapsed() < Duration::from_secs(20), "{:?}", self.run(&id));
+            assert!(begun.elapsed() < LONG, "{:?}", self.run(&id));
             std::thread::sleep(Duration::from_millis(5));
         }
         id

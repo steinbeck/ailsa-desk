@@ -484,3 +484,26 @@ fn a_run_goes_on_with_another_model_or_service_from_its_record() {
         assert_eq!(raw.matches("continues in a new conversation").count(), 1, "{raw}");
     }
 }
+
+/// Services such as Ollama listen on 127.0.0.1 only and are entered as `localhost`, which Windows takes for ::1 first. The best of
+/// several counts, because a busy computer can be slow for other reasons; waiting for the wrong address took 0.3 s every time.
+#[test]
+fn a_service_on_this_computer_is_reached_at_once_by_its_name() {
+    let service = Service::start(Options::default(), []);
+    let address = service.address.replace("127.0.0.1", "localhost");
+    assert_ne!(address, service.address);
+    let stage = Stage::default();
+    let first_request = |n: usize| {
+        let begun = Instant::now();
+        let run = stage.start(claude_api(&address), plan(MODEL));
+        while service.asked().len() < n {
+            assert!(begun.elapsed() < Duration::from_secs(30), "no request");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let took = begun.elapsed();
+        assert_eq!(run.wait(Duration::from_secs(30)), Some(StopCause::Finished));
+        took
+    };
+    let best = (1..=5).map(first_request).min().unwrap();
+    assert!(best < Duration::from_millis(150), "{best:?} until the first request");
+}

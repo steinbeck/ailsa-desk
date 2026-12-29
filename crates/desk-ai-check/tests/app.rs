@@ -19,7 +19,8 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const LONG: Duration = Duration::from_secs(20);
+/// Patience, not a measure, see `read.rs`.
+const LONG: Duration = Duration::from_secs(90);
 
 struct Desk {
     app: Arc<App>,
@@ -1109,4 +1110,21 @@ fn a_refusal_is_explained_in_both_languages_with_what_can_be_done() {
     let AiState::Refused { text, .. } = desk.end(&desk.start()).state else { panic!("not refused") };
     assert!(text.en.contains("natural products") && text.en.contains("another model"), "{}", text.en);
     assert!(text.de.contains("Naturstoffen") && text.de.contains("von Hand"), "{}", text.de);
+}
+
+/// Each write waits for the disk, 1 to 30 ms on the computers measured, longer on old ones. Before the first request there have to be few.
+#[test]
+fn little_is_written_before_the_first_request() {
+    let service = Service::start(Options::default(), [Reply::Silence(LONG)]);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let before = desk.app.with_desk(|d| Ok(d.journal().last_step())).unwrap();
+    let id = desk.start();
+    wait_until("the first request", || !service.asked().is_empty());
+    let (step, lines) =
+        desk.app.with_desk(|d| Ok((d.journal().last_step(), d.store().lines(id.as_str(), 0)?.len()))).unwrap();
+    let writes = usize::try_from(step - before).unwrap() + lines;
+    assert!(writes <= 6, "{} steps and {lines} lines of the transcript", step - before);
+    desk.ask("ai.stop", json!({})).unwrap();
+    desk.end(&id);
 }

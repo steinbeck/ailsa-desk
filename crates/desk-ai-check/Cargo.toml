@@ -17,6 +17,8 @@ desk-core = { path = "../desk-core" }
 
 [dev-dependencies]
 desk-app = { path = "../desk-app" }
+rusqlite.workspace = true
+schemars.workspace = true
 
 [lints]
 workspace = true
