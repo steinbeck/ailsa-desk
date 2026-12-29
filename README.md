@@ -14,8 +14,8 @@ CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
 > - The packages are **not signed** by Apple or Microsoft. macOS says that it could not verify the app: choose *Done*, then *System Settings →
 >   Privacy & Security → Open Anyway*. Windows says "Windows protected your PC": choose *More info → Run anyway*. With Smart App Control
 >   switched on, Windows does not open it at all. [Step by step, with the checksum first](docs/install.md)
-> - In the **blind test** an AI solved 10 of 10 cases with the app. But the same model solved 8 of these 10 **without spectra and without the
->   app**, from the formula and the shifts alone, mostly compounds it said it recognised. So the test does not show how well it does with
+> - In the **blind test** the structure an AI proposed with the app was right in all 10 cases. By the order of the program alone it would
+>   have been 9. But the same model solved 8 of these 10 **without spectra and without the app**, from the formula and the shifts alone, mostly compounds it said it recognised. So the test does not show how well it does with
 >   compounds nobody has described. [Results](docs/BLIND-TEST-RESULTS.md)
 
 **Download:** [the newest version](https://github.com/steinbeck/ailsa-desk/releases/latest), a preview, for macOS, Windows and Linux.

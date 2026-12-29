@@ -6,13 +6,14 @@ it took no part in the runs.
 **Corrected on 2026-12-29** after a second instance of Claude had graded the answers again. The numbers of solved cases stay the same. What was wrong or missing is
 listed under [Second grading](#second-grading).
 
-- **With Ailsa-Desk the AI solved 10 of 10 cases.** The mark was 8 of 10.
+- **With Ailsa-Desk the AI solved 10 of 10 cases:** the structure it proposed was right in all of them. By the order of the program alone it would have been nine. The
+  mark was 8 of 10.
 - **Without spectra and without the program, the same model solved 8 of the same 10** from the formula and the lists of shifts alone. It said of most of
   them that it recognised the compound.
 
 The mark is reached. But for eight of these ten compounds the test does not show that the spectra or the program were needed. The difference of two
-cases is too small to prove an advantage. What the test does show: the AI worked through all ten sets of real spectra on its own, with the tools of the application, and put the
-right constitution first every time.
+cases is too small to prove an advantage. What the test does show: the AI worked through all ten sets of real spectra on its own, with the tools of the application, and proposed
+the right constitution every time.
 
 No compound is named here. Keys, structures and transcripts of set A are not published for now, and set B stays sealed. The protocol had announced the
 transcripts together with the results; holding them back departs from it and is entered under its [corrections](BLIND-TEST.md#corrections).

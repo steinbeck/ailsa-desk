@@ -144,7 +144,8 @@ Ten compounds whose structure the AI is not told, chosen by rule, graded by a se
 place. If it is missed, the causes are examined, and a second measurement uses new cases.
 
 **Evidence.** The protocol was frozen before the first run, with hashes of cases and keys: [BLIND-TEST.md](BLIND-TEST.md). Set A was
-measured on 2026-12-29 at `86f7526`: ten of ten solved, each in first place, no run broken off. Cases, conditions and hashes:
+measured on 2026-12-29 at `86f7526`: the structure the AI proposed was right in all ten cases, by the order of the
+program alone it would have been nine. No run was broken off. Cases, conditions and hashes:
 [BLIND-TEST-RESULTS.md](BLIND-TEST-RESULTS.md).
 
 An instance of Claude that had taken no part graded set A again with a script of its own and agrees in all cases, with the application and in the control. It found five faults in
