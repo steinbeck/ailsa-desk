@@ -291,7 +291,7 @@ the same path; what can be checked is in the data.
 would be, and the reason of the AI, in the language of the window; the core works this out from the change it refused. *Why:*
 "The user decided this. May I change it?" can only be answered by somebody who looks up what `l38` is.
 
-**D-121 What a person decided about a correlation is a decision about the two atoms.** It holds against every other correlation between
+**D-123 What a person decided about a correlation is a decision about the two atoms.** It holds against every other correlation between
 them: a new one, one that is narrowed down to them, one that is turned towards them. What claims less than before needs no question.
 An atom a person described is not doubled unasked, because all they said would then hold twice. *Why:* an AI that meant well took the
 way round and undid what a person had set aside, without either of them noticing.
