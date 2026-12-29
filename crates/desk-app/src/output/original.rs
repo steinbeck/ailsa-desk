@@ -189,9 +189,34 @@ pub fn from_file(app: &App, state: &State) -> Result<Option<FromFile>, Refusal> 
     Ok(Some(FromFile { name: original.name, structure, remarks }))
 }
 
+/// The signals of the file, each with the labels that are written for it now.
+struct Renamed<'a>(Vec<(&'a nmredata::Signal, Vec<String>)>);
+
+impl Renamed<'_> {
+    /// What a label of the file is called now. Some files use one name for several signals; then the shift tells which is meant,
+    /// and without one it may be any of them.
+    fn of(&self, label: &str, place: Option<(f64, f64)>) -> Vec<String> {
+        let all = || self.0.iter().filter(|(s, _)| s.label == label);
+        let far = |shift: Option<f64>, (a, b): (f64, f64)| {
+            shift.map_or(f64::INFINITY, |s| (a.min(b) - s).max(s - a.max(b)).max(0.0))
+        };
+        let nearest = place.and_then(|at| all().min_by(|x, y| far(x.0.shift, at).total_cmp(&far(y.0.shift, at))));
+        match nearest {
+            Some((_, new)) => new.clone(),
+            None => all().flat_map(|(_, new)| new.iter().cloned()).collect(),
+        }
+    }
+
+    /// The one signal a label stands for; none if there are several.
+    fn one(&self, label: &str) -> Option<String> {
+        let mut all = self.0.iter().filter(|(s, _)| s.label == label);
+        let (_, new) = all.next()?;
+        if all.next().is_some() { None } else { new.first().cloned() }
+    }
+}
+
 impl Original {
-    /// Labels of the file to those that are written now.
-    fn renamed(&self, labels: &Labels) -> HashMap<&str, Vec<String>> {
+    fn renamed(&self, labels: &Labels) -> Renamed<'_> {
         let new = |signal: &nmredata::Signal| {
             let mut list: Vec<String> = Vec::new();
             for atom in &signal.atoms {
@@ -204,7 +229,7 @@ impl Original {
             }
             list
         };
-        self.record.assignment.iter().map(|s| (s.label.as_str(), new(s))).collect()
+        Renamed(self.record.assignment.iter().map(|s| (s, new(s))).collect())
     }
 
     /// The lists of the file with the present labels, without the correlations that were held back, rejected or removed since,
@@ -278,12 +303,8 @@ impl Original {
         let renamed = self.renamed(labels);
         for signal in &mut record.assignment {
             // The file knows which of two drawn hydrogens is meant.
-            let stated = self
-                .record
-                .assignment
-                .iter()
-                .filter(|s| renamed.get(s.label.as_str()).is_some_and(|new| new.contains(&signal.label)));
-            let mut atoms: BTreeSet<AtomRef> = stated.flat_map(|s| s.atoms.iter().copied()).collect();
+            let stated = renamed.0.iter().filter(|(_, new)| new.contains(&signal.label));
+            let mut atoms: BTreeSet<AtomRef> = stated.flat_map(|(s, _)| s.atoms.iter().copied()).collect();
             if atoms.is_empty() {
                 atoms.extend(signal.atoms.iter().flat_map(|atom| match *atom {
                     AtomRef::Atom(i) => place(i).map(AtomRef::Atom).into_iter().collect::<Vec<_>>(),
@@ -311,7 +332,7 @@ impl Original {
     /// Conditions of the measurement, couplings and exchangeable assignments.
     pub fn add_to(&self, record: &mut Record, labels: &Labels) {
         let renamed = self.renamed(labels);
-        let one = |label: &String| renamed.get(label.as_str()).and_then(|l| l.first()).cloned();
+        let one = |label: &String| renamed.one(label);
         record.temperature_k = self.record.temperature_k.filter(|k| *k > 0.0);
         record.ph = self.record.ph.filter(|ph| *ph > 0.0);
         record.concentration_mm = self.record.concentration_mm;
@@ -338,7 +359,15 @@ impl Original {
 
     /// Signals of the file that no label is left for.
     pub fn loose(&self, labels: &Labels) -> usize {
-        self.renamed(labels).values().filter(|new| new.is_empty()).count()
+        self.renamed(labels).0.iter().filter(|(_, new)| new.is_empty()).count()
+    }
+
+    /// Names the file uses for more than one signal.
+    pub fn twice(&self) -> usize {
+        let mut seen = BTreeSet::new();
+        let again: BTreeSet<&str> =
+            self.record.assignment.iter().map(|s| s.label.as_str()).filter(|l| !seen.insert(*l)).collect();
+        again.len()
     }
 
     /// Whether the record says something about itself that would be wrong or unasked for in another one.
@@ -349,23 +378,22 @@ impl Original {
 }
 
 /// A line of a list with other labels; none if nothing is left that says where it belongs.
-fn with_labels(signal: &ListedSignal, renamed: &HashMap<&str, Vec<String>>) -> Option<ListedSignal> {
-    let new = |labels: &[String]| {
-        let mut list: Vec<String> = labels.iter().filter_map(|l| renamed.get(l.as_str())).flatten().cloned().collect();
-        list.sort();
-        list.dedup();
-        list
-    };
+fn with_labels(signal: &ListedSignal, renamed: &Renamed<'_>) -> Option<ListedSignal> {
     let mut signal = signal.clone();
     for position in &mut signal.at {
-        position.labels = new(&position.labels);
-        position.ambiguous &= position.labels.len() > 1;
+        let place = position.shift.map(|s| (s, position.until.unwrap_or(s)));
+        let open = place.is_none() && position.labels.iter().any(|l| renamed.one(l).is_none());
+        let mut list: Vec<String> = position.labels.iter().flat_map(|l| renamed.of(l, place)).collect();
+        list.sort();
+        list.dedup();
+        position.labels = list;
+        position.ambiguous = (position.ambiguous || open) && position.labels.len() > 1;
         if position.labels.is_empty() && position.shift.is_none() {
             return None;
         }
     }
     for coupling in signal.couplings.iter_mut().chain(&mut signal.couplings_indirect) {
-        coupling.with = coupling.with.take().and_then(|label| new(&[label]).into_iter().next());
+        coupling.with = coupling.with.take().and_then(|label| renamed.one(&label));
     }
     Some(signal)
 }
