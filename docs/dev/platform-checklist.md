@@ -40,7 +40,7 @@ section is not checked.
 | Separate ways to a folder and to files | yes | 02 |
 | Installs without administrator, start menu, entry under *Installed apps*, removes everything | yes | `e2e/systems`; the folder with unsaved projects is kept on purpose |
 | Double click on a project, a second one in the running app; icon of its own in the Explorer | yes | 11 |
-| Explorer names the type of a project | not checked | given to the installer since 0.1.1; the picture of 11 shows it |
+| Explorer names the type of a project | yes | 11, since 0.1.1 |
 | Other endings (`.jdx`, `.zip`) only under *Open with* | not checked | registered by the installer; the menu was not looked at |
 | Appearance follows the system, light and dark | yes | 02 |
 | Window comes back where it was, also after a screen is gone | not checked | parts shows the calculation, nobody moved a window |
