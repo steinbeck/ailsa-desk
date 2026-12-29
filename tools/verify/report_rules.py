@@ -7,7 +7,7 @@ is wrong with it.
 import re
 from collections import Counter
 
-from report_project import KIND, STATUS, USUAL, decided, fixed, signed
+from report_project import KIND, STATUS, USUAL, decided, fixed, name_of, signed
 
 RULES = []
 
@@ -241,7 +241,7 @@ def all_carbons(c):
 def _(c, smiles, mean, closest, least):
     if smiles != c.rival["smiles"]:
         return f"should be {c.rival['smiles']}"
-    others = [b for b in c.best if b["key"] != c.ranked["key"]]
+    others = [b for b in c.best if name_of(b) != name_of(c.ranked)]
     nearest = min(others, key=lambda b: b["mean_deviation"])
     if nearest["mean_deviation"] < c.rival["mean_deviation"]:
         return first_wrong(near(mean, c.rival["mean_deviation"]), equal(closest, nearest["smiles"]), near(least or "0", nearest["mean_deviation"]))
@@ -540,7 +540,7 @@ def searched(link):
 )
 def _(c, best, place, mean):
     first = next(b for b in c.best if b["rank"] == 1)
-    return first_wrong(about(c, place), first["key"] != c.ranked["key"] or "it is the first", near(best, first["mean_deviation"]), near(mean, c.ranked["mean_deviation"]))
+    return first_wrong(about(c, place), name_of(first) != name_of(c.ranked) or "it is the first", near(best, first["mean_deviation"]), near(mean, c.ranked["mean_deviation"]))
 
 
 @rule(
@@ -680,7 +680,7 @@ def _(c, mean):
     "rival",
 )
 def _(c, shift, here, there):
-    ours, theirs = deviations(c), deviations(c, c.structures[c.rival["key"]])
+    ours, theirs = deviations(c), deviations(c, c.structures[name_of(c.rival)])
     at = [a["id"] for a in c.project.atoms if a["shift"] is not None and fixed(a["shift"]) == shift]
     fits = any(near(here, ours[i]) is True and near(there, theirs[i]) is True for i in at)
     return fits or f"should be {[(signed(ours[i]), signed(theirs[i])) for i in at]}"
@@ -693,13 +693,13 @@ def _(c, shift, here, there):
 )
 def _(c, name, status, here, there):
     links = [l for l in c.project.links if c.project.short(l) == name and STATUS[c.language][l["status"]] == status]
-    found = [(c.structure.length(l), c.structures[c.rival["key"]].length(l)) for l in links]
+    found = [(c.structure.length(l), c.structures[name_of(c.rival)].length(l)) for l in links]
     return (int(here), int(there)) in found or f"should be {found}"
 
 
 @rule(r"No correlation separates the two\.", r"Keine Korrelation trennt die beiden\.", "rival")
 def _(c):
-    theirs = c.structures[c.rival["key"]]
+    theirs = c.structures[name_of(c.rival)]
     most = lambda l: (l["reach"] or [0, USUAL[l["kind"]]])[1]
     lengths = [(c.structure.length(l), theirs.length(l), most(l)) for l in c.project.links if l["status"] != "rejected"]
     return not any(a != b and max(a, b) > m for a, b, m in lengths) or "some do"

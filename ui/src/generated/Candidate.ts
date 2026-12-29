@@ -9,7 +9,8 @@ export type Candidate = {
  */
 rank: number, 
 /**
- * InChIKey; the constitution written as text if there is none.
+ * InChIKey; the constitution written as text if there is none. Tautomers can share it: a candidate is named by `key`, a
+ * space and `smiles`.
  */
 key: string, smiles: string, 
 /**

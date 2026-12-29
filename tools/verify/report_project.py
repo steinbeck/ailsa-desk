@@ -177,6 +177,11 @@ class Project:
         return f"{KIND[link['kind']]} H-{names(link['b'])} – {names(link['a'])}{where}"
 
 
+def name_of(candidate):
+    """Tautomers can share an InChIKey, so the SMILES belongs to it."""
+    return candidate["key"], candidate["smiles"]
+
+
 def decided(origin):
     return origin["from"] in ("human", "ai")
 

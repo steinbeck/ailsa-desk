@@ -175,16 +175,25 @@ const main = define({
     de: "Mindestens ein Eintrag muss falsch sein, oder eine Kopplung reicht weiter als angenommen.",
   },
   "remains.time": {
-    en: "More than {n} ⟨structure|structures⟩; stopped after {s} s",
-    de: "Mehr als {n} ⟨Struktur|Strukturen⟩; nach {s} s beendet",
+    en: "At least {n} ⟨structure|structures⟩; time ran out after {s} s",
+    de: "Mindestens {n} ⟨Struktur|Strukturen⟩; nach {s} s war die Zeit um",
   },
   "remains.timeNoneText": {
     en: "That does not mean that nothing fits. More correlations make the search faster; the time it may take is in the settings.",
     de: "Das heißt nicht, dass nichts passt. Mehr Korrelationen machen die Suche schneller; wie lange sie dauern darf, steht in den Einstellungen.",
   },
-  "remains.timeNone": { en: "Nothing found yet; stopped after {s} s", de: "Noch nichts gefunden; nach {s} s beendet" },
-  "remains.limit": { en: "At least {n} ⟨structure|structures⟩", de: "Mindestens {n} ⟨Struktur|Strukturen⟩" },
-  "remains.limitNone": { en: "Nothing found so far", de: "Bisher nichts gefunden" },
+  "remains.timeNone": {
+    en: "Nothing found yet; time ran out after {s} s",
+    de: "Noch nichts gefunden; nach {s} s war die Zeit um",
+  },
+  "remains.limit": {
+    en: "At least {n} ⟨structure|structures⟩; the limit of solutions was reached",
+    de: "Mindestens {n} ⟨Struktur|Strukturen⟩; die Lösungsgrenze war erreicht",
+  },
+  "remains.limitNone": {
+    en: "Nothing found so far; the limit of solutions was reached",
+    de: "Bisher nichts gefunden; die Lösungsgrenze war erreicht",
+  },
   "remains.incomplete": {
     en: "The search was cut short, so this says nothing about what else fits. More entries make it complete.",
     de: "Die Suche wurde vorzeitig beendet und sagt nichts darüber, was sonst noch passt. Mehr Einträge machen sie vollständig.",

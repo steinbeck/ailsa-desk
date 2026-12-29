@@ -3,10 +3,11 @@
 use crate::app::{App, lock};
 use crate::chem::ChemError;
 use crate::search::StoredCandidates;
-use case_engine::graph::Structure;
+use case_engine::graph::{Node, Structure};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
-use desk_core::exec::{Done, Refusal};
+use desk_core::exec::{Done, Refusal, which_one};
+use desk_core::model::named::{self, Named};
 use desk_core::model::{Actor, Atom, EngineRun, Id, Kind, Origin, Ranked, Ranking};
 use desk_core::state::State;
 use desk_core::text;
@@ -42,7 +43,8 @@ pub struct CandidateList {
 pub struct Candidate {
     /// Place in the ranking, 0 without one.
     pub rank: u32,
-    /// InChIKey; the constitution written as text if there is none.
+    /// InChIKey; the constitution written as text if there is none. Tautomers can share it: a candidate is named by `key`, a
+    /// space and `smiles`.
     pub key: String,
     pub smiles: String,
     /// Assignments of the signals that give this structure.
@@ -60,6 +62,34 @@ pub struct Candidate {
     pub compared: u32,
     pub atoms: Vec<CandidateAtom>,
     pub bonds: Vec<CandidateBond>,
+}
+
+impl Named for Candidate {
+    fn key(&self) -> &str {
+        &self.key
+    }
+
+    fn smiles(&self) -> &str {
+        &self.smiles
+    }
+}
+
+impl Candidate {
+    /// Whether both are one structure, however its double bonds are drawn. Tautomers are two.
+    pub fn same(&self, other: &Self) -> bool {
+        self.is_called(&other.name()) || self.constitution() == other.constitution()
+    }
+
+    fn constitution(&self) -> String {
+        let node = |a: &CandidateAtom| Node { element: a.element.clone(), hydrogens: a.h, charge: a.charge };
+        let bonds = self.bonds.iter().map(|b| (b.a as usize, b.b as usize, b.order));
+        Structure::new(self.atoms.iter().map(node).collect(), bonds, false).identity()
+    }
+}
+
+/// The candidate somebody names: by InChIKey, and by SMILES as well where tautomers share it.
+pub fn find<'a>(list: &'a [Candidate], name: &str) -> Result<Option<&'a Candidate>, Refusal> {
+    named::find(list, name).map_err(which_one)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -52,6 +52,10 @@ readable.
 - A nitro group or an N-oxide typed as a fragment with charges, `C[N+](=O)[O-]`, excluded the very compounds that have it. Charges beside
   each other are read as a double bond now, any other charge is refused.
 - If nothing can fit, *What remains* and *Doubts* give the same reason. Without LSD the app no longer advises to raise a limit.
+- Two tautomers can share an InChIKey. A conclusion, a judgement or an export of the second one was then about the first. Each is now
+  told apart by its SMILES as well.
+- A running search shows how long it has been going, its limit of time and how many solutions it has found. The list of searches says
+  how each of them ended, not only "at least", and an incomplete search no longer claims that there is more.
 - After a crash the offer to go on where the work stopped was sometimes missing. The work was safe, but nothing led to it.
 - After a quick restart of the app, programs from outside sometimes took it for not running until it was started again.
 - 2D spectra whose size is no power of two stayed empty: all that Mnova writes from JEOL data, many NMRPipe files and strips from

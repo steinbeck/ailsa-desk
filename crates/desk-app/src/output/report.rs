@@ -361,7 +361,7 @@ fn correlations(case: &Case, history: &History) -> Vec<Correlation> {
 fn rival(case: &Case, correlations: &[Correlation]) -> Option<Rival> {
     let chosen = case.chosen.as_ref()?;
     // The best of the others: the second, or the first if another one was chosen.
-    let other = case.list.as_ref()?.items.iter().find(|c| c.key != chosen.key)?;
+    let other = case.list.as_ref()?.items.iter().find(|c| !c.same(chosen))?;
     let theirs = Paths::of(other);
     let state = &case.state;
     let separated_by = correlations
@@ -493,12 +493,11 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         refs: s.refs.clone(),
     };
     let claims = |list: Option<&Vec<Statement>>| list.map(|l| l.iter().map(claim).collect()).unwrap_or_default();
+    let about = conclusion.and_then(Conclusion::structure);
     let checks = match (&case.found, &case.list) {
-        (Some((stored, outcome)), Some(ranked)) => checks::list(
-            app,
-            state,
-            &checks::Result { outcome: *outcome, stored, ranked, about: conclusion.and_then(|c| c.key.as_deref()) },
-        ),
+        (Some((stored, outcome)), Some(ranked)) => {
+            checks::list(app, state, &checks::Result { outcome: *outcome, stored, ranked, about: about.as_deref() })
+        }
         _ => Vec::new(),
     };
     // Whoever drew the conclusion took over most of them as open points, in the language of the moment. Once is enough.

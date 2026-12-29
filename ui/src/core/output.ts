@@ -5,7 +5,7 @@ import type { Report } from "../generated/Report";
 import type { Text } from "../generated/Text";
 import { language, said, tr } from "../i18n";
 import { type Action, provideActions } from "./actionList";
-import { useCandidates } from "./candidates";
+import { nameOf, useCandidates } from "./candidates";
 import { request } from "./client";
 import { useFromFile } from "./fromFile";
 import { attempt, complain, tell } from "./notice";
@@ -62,7 +62,7 @@ const saveHtml = (): Promise<void> =>
 /** The structure the report speaks of: the proposed one, otherwise the first of the list. */
 async function reported(): Promise<string | null> {
   const report = await attempt(request<Report>("report"));
-  return report?.structure?.key ?? null;
+  return report?.structure ? nameOf(report.structure) : null;
 }
 
 async function saveClean(): Promise<void> {

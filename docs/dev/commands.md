@@ -567,7 +567,7 @@ Undo: no. AI: yes. Reason: no.
 
 ### candidates.judge
 
-Favours or rejects a candidate, named by its InChIKey; without a verdict the judgement is taken back.
+Favours or rejects a candidate, named by its InChIKey, or by InChIKey, a space and SMILES if tautomers share the InChIKey; without a verdict the judgement is taken back.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -581,7 +581,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### conclusion.declare
 
-Declares what can be said: a proposal, undecided between candidates, nothing fits, or not enough data. `key` is the InChIKey of the proposed candidate. `support` and `open` are sentences with the ids they rest on; `open` must name the strongest rival and every doubt that remains.
+Declares what can be said: a proposal, undecided between candidates, nothing fits, or not enough data. `key` is the InChIKey of the proposed candidate, followed by a space and its SMILES if tautomers share it. `support` and `open` are sentences with the ids they rest on; `open` must name the strongest rival and every doubt that remains.
 
 Undo: yes. AI: yes. Reason: yes.
 

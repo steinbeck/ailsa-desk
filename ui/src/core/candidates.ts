@@ -13,7 +13,7 @@ interface CandidatesState {
   list: CandidateList | null;
   loading: boolean;
   failure: string | null;
-  /** Candidates put side by side, by key. */
+  /** Candidates put side by side, by name. */
   chosen: readonly string[];
 }
 
@@ -25,9 +25,12 @@ export const useCandidates = create<CandidatesState>(() => ({
   chosen: [],
 }));
 
-export function choose(key: string): void {
+/** What names one structure, here and for the core. An InChIKey is not enough: tautomers can share it. */
+export const nameOf = (c: { key: string; smiles: string }): string => `${c.key} ${c.smiles}`;
+
+export function choose(name: string): void {
   useCandidates.setState(s => ({
-    chosen: s.chosen.includes(key) ? s.chosen.filter(k => k !== key) : [...s.chosen, key].slice(-3),
+    chosen: s.chosen.includes(name) ? s.chosen.filter(n => n !== name) : [...s.chosen, name].slice(-3),
   }));
 }
 
@@ -57,7 +60,7 @@ export function useFollowCandidates(): void {
           problem,
           loading: false,
           failure: null,
-          chosen: s.chosen.filter(k => list.items.some(c => c.key === k)),
+          chosen: s.chosen.filter(name => list.items.some(c => nameOf(c) === name)),
         }));
       },
       error => {
