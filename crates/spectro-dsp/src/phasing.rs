@@ -42,6 +42,7 @@ impl Unphased {
             experiment: self.experiment().clone(),
             remarks: Vec::new(),
             x: None,
+            vertical: None,
         })
     }
 

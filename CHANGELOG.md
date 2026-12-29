@@ -8,7 +8,7 @@ readable.
 
 ## [0.1.1] - 2026-12-29
 
-Corrections of what the final review of 0.1.0 found, all of it small. **The first four concern work you may have done already.**
+Corrections of what the final review of 0.1.0 found, most of it small. **The first five concern work you may have done already.**
 
 ### Fixed
 
@@ -19,6 +19,12 @@ Corrections of what the final review of 0.1.0 found, all of it small. **The firs
   no longer among the candidates is said beside it and under *Doubts*, also where nothing fits at all.
 - An AI could bring back an integral you had removed, or an atom without a shift such as an oxygen. It has to ask now. Integrals are
   recognised by their stretch, atoms without a shift by their number.
+- In UV/Vis and IR curves whose values lie mostly near the top, or mostly near the bottom, valleys were taken for bands: by the search, by a
+  click and in the drawing. What the file says about its vertical axis decides now: bands point down in transmittance and reflectance, up in
+  absorbance and epsilon. Where the file says nothing, the app says what it assumed. In UV/Vis it also missed broad and lower bands. **Peaks
+  you marked in such a curve before stay where they are: please check them.**
+- The height above which peaks are looked for was carried over into the next project you opened in the same session.
+- The variance ChemStation writes beside a UV/Vis spectrum is no longer offered as a second version of it.
 - Points of digitised IR and UV/Vis curves with uneven distances were moved by up to half a point. Peaks you marked in such a curve before
   keep their old place.
 - UV/Vis spectra exported by Agilent ChemStation as JCAMP-DX, for example with the ending `.txt`, were not recognised.

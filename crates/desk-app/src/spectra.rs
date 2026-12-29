@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use spectro_io::formats::nmredata::Record;
 use spectro_io::source::{Entry, LeftOut, MemorySource};
-use spectro_io::{Dataset, Domain, ExperimentKind, Find, FindStatus, Source, Unit};
+use spectro_io::{Dataset, Domain, ExperimentKind, Find, FindStatus, Quantity, Source, Unit};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -644,10 +644,26 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     if read.is_empty() && before > 0 {
         return Err(Unread::damaged(String::new(), "a display of the spectrometer, not a spectrum"));
     }
+    let is_scatter = |data: &Dataset| data.vertical.as_ref().is_some_and(|v| v.quantity == Some(Quantity::Variance));
+    let before = read.len();
+    read.retain(|(_, data)| !is_scatter(data));
+    let scatter = read.len() < before;
+    if read.is_empty() && scatter {
+        return Err(Unread::damaged(String::new(), "the variance of a measurement, not a spectrum"));
+    }
     let Some((find, first)) = read.first() else {
         return Err(unread.pop().unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes")));
     };
     remarks.extend(first.remarks.iter().cloned());
+    if scatter {
+        remarks
+            .push("the file also holds the variance of the measurement; it is not a spectrum and was left out".into());
+    }
+    let direction = crate::marks::direction(first);
+    if !crate::marks::is_nmr(first) && direction.assumed {
+        let way = if direction.down { "down" } else { "up" };
+        remarks.push(format!("the file does not say whether its bands point up or down; {way} was assumed"));
+    }
     let mut own = None;
     let mut doubt = None;
     let mut processed = None;
@@ -725,7 +741,7 @@ impl Loaded {
         let head = json!({
             "spectrum": id, "axes": axes, "levels": levels, "noise": self.noise.sigma, "offset": self.noise.offset,
             "low": low, "high": high, "x": data.x, "sticks": crate::marks::is_sticks(data),
-            "down": !crate::marks::is_nmr(data) && crate::marks::points_down(data),
+            "down": !crate::marks::is_nmr(data) && crate::marks::direction(data).down,
         });
         (head, bytes)
     }

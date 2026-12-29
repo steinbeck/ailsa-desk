@@ -7,7 +7,7 @@ use crate::scale::{Scale, axis_name, section, spread, ticks};
 use crate::svg::{Anchor, Pen, Svg, Type, number};
 use crate::{Drawing, Line, Remark, font};
 use spectro_dsp::contours;
-use spectro_io::{Axis, Dataset, Domain};
+use spectro_io::{Axis, Dataset, Domain, Unit};
 use std::fmt::Write;
 
 /// Segments above which contours are left out: more is a black area and makes a file nobody can open.
@@ -625,6 +625,16 @@ pub fn stack(s: &Stack<'_>) -> Result<Drawing, RenderError> {
         let cut = |v: f64| (zero - v * unit).clamp(top - 80.0, bottom + 50.0);
         match &row.data.x {
             None => svg.line(&path(&curve(row.data, &x, cut), false), Pen::new(p.sea, 1.0)),
+            // Points of a digitised curve lie at uneven distances, but belong together.
+            Some(at) if axis.unit != Unit::MassToCharge => {
+                let points: Vec<(f64, f64)> = at
+                    .iter()
+                    .zip(&row.data.block.re)
+                    .filter(|(a, v)| x.contains(**a) && v.is_finite())
+                    .map(|(a, v)| (x.place(*a), cut(*v)))
+                    .collect();
+                svg.line(&path(&points, false), Pen::new(p.sea, 1.0));
+            }
             Some(at) => svg.line(&sticks(at, &row.data.block.re, &x, zero, cut), Pen::new(p.sea, 1.0)),
         }
         svg.close();

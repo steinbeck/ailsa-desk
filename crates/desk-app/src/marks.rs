@@ -3,7 +3,7 @@
 use crate::place;
 use spectro_dsp::noise::Noise;
 use spectro_dsp::peaks::{PeakOptions, Sign};
-use spectro_io::{Dataset, Unit};
+use spectro_io::{Dataset, ExperimentKind, Quantity, Unit};
 
 /// A peak with its position in the unit of the axis.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,7 +34,13 @@ pub fn is_sticks(data: &Dataset) -> bool {
 /// peaks takes that place.
 pub fn noise(data: &Dataset) -> Noise {
     if !is_sticks(data) {
-        return spectro_dsp::noise::overall(data).unwrap_or_default();
+        let noise = spectro_dsp::noise::overall(data).unwrap_or_default();
+        // A broad band can take up most of such a curve; its middle is no baseline. Heights count from where least is absorbed.
+        let curve = !is_nmr(data) && data.dimensions() == 1;
+        let values = data.block.re.iter().copied().filter(|v| v.is_finite());
+        let foot = if direction(data).down { values.reduce(f64::max) } else { values.reduce(f64::min) };
+        let sigma = if curve && is_ultraviolet(data) { unsteadiness(data) } else { noise.sigma };
+        return Noise { offset: foot.filter(|_| curve).unwrap_or(noise.offset), sigma };
     }
     let mut heights: Vec<f64> = data.block.re.iter().copied().filter(|v| v.is_finite() && *v > 0.0).collect();
     if heights.is_empty() {
@@ -45,10 +51,76 @@ pub fn noise(data: &Dataset) -> Noise {
     Noise { sigma: heights.get(middle).copied().unwrap_or(0.0), offset: 0.0 }
 }
 
-/// In a transmission spectrum the bands point down from the level of the light that passes.
-pub fn points_down(data: &Dataset) -> bool {
+fn is_ultraviolet(data: &Dataset) -> bool {
+    let nanometres = || data.axes.first().is_some_and(|a| a.unit == Unit::Nanometre);
+    match data.experiment.kind {
+        ExperimentKind::UvVis => true,
+        ExperimentKind::Unknown => nanometres(),
+        _ => false,
+    }
+}
+
+/// Noise of a curve without a quiet place: bands in the ultraviolet are so broad that every stretch of the spectrum is part of
+/// one, and its spread would be the shape of the band. What remains is how far each point lies off the line through its
+/// neighbours.
+fn unsteadiness(data: &Dataset) -> f64 {
+    let y = &data.block.re;
+    let mut off: Vec<f64> = (1..y.len().saturating_sub(1))
+        .filter_map(|i| {
+            let at = |k: usize| Some((place::value(data, 0, k as f64), *y.get(k)?));
+            let ((a, before), (x, here), (b, after)) = (at(i - 1)?, at(i)?, at(i + 1)?);
+            let share = if a == b { 0.5 } else { (x - a) / (b - a) };
+            let apart = here - (before + share * (after - before));
+            // Three values scatter, each with its weight.
+            Some(apart.abs() / (1.0 + share.powi(2) + (1.0 - share).powi(2)).sqrt()).filter(|v| v.is_finite())
+        })
+        .collect();
+    let finite = || y.iter().copied().filter(|v| v.is_finite());
+    let height = finite().reduce(f64::max).unwrap_or(0.0) - finite().reduce(f64::min).unwrap_or(0.0);
+    // A drawn curve may have no noise at all; a ten-thousandth of its height is less than anybody can see.
+    let least = height * 1e-4;
+    if off.is_empty() {
+        return least;
+    }
+    let middle = off.len() / 2;
+    off.select_nth_unstable_by(middle, f64::total_cmp);
+    // From the median of the distances to a standard deviation.
+    (off.get(middle).copied().unwrap_or(0.0) * 1.4826).max(least)
+}
+
+/// Which way the bands of a spectrum point that is not NMR.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Direction {
+    pub down: bool,
+    /// The file does not say it, and the app decided.
+    pub assumed: bool,
+}
+
+/// The one place that decides it; search, click, drawing and labels all ask here. What the file says about its vertical axis
+/// comes first. Without that, bands in the ultraviolet point up, as nearly everybody draws them, and infrared spectra, which
+/// are drawn either way, are judged by their values.
+pub fn direction(data: &Dataset) -> Direction {
+    if let Some(quantity) = data.vertical.as_ref().and_then(|v| v.quantity) {
+        return Direction { down: quantity == Quantity::Transmission, assumed: false };
+    }
+    let unit = data.axes.first().map(|a| a.unit);
+    match (data.experiment.kind, unit) {
+        // Scattered light and counted ions leave no choice.
+        (ExperimentKind::Raman, _) | (_, Some(Unit::MassToCharge)) => Direction { down: false, assumed: false },
+        (ExperimentKind::UvVis, _) | (ExperimentKind::Unknown, Some(Unit::Nanometre)) => {
+            Direction { down: false, assumed: true }
+        }
+        (_, unit) => {
+            let optical = matches!(unit, Some(Unit::PerCentimetre | Unit::Nanometre));
+            Direction { down: hangs_from_the_top(data), assumed: optical }
+        }
+    }
+}
+
+/// Most values lie near the highest one, as where light passes nearly everywhere.
+fn hangs_from_the_top(data: &Dataset) -> bool {
     let mut values: Vec<f64> = data.block.re.iter().copied().filter(|v| v.is_finite()).collect();
-    if values.is_empty() || data.axes.first().is_some_and(|a| a.unit == Unit::MassToCharge) {
+    if values.is_empty() {
         return false;
     }
     values.sort_by(f64::total_cmp);
@@ -75,7 +147,7 @@ pub fn find(
             min_snr,
             // A band has to rise above the valleys beside it, not only above the lowest place of a sloping baseline.
             min_rise: min_snr,
-            sign: if points_down(data) { Sign::Negative } else { Sign::Positive },
+            sign: if direction(data).down { Sign::Negative } else { Sign::Positive },
             noise: Some(noise),
             ..PeakOptions::default()
         };
@@ -96,7 +168,7 @@ pub fn nearest(data: &Dataset, at: f64) -> f64 {
     let ends = [place::index(data, 0, at - reach), place::index(data, 0, at + reach)];
     let from = ends[0].min(ends[1]).ceil().clamp(0.0, last) as usize;
     let to = ends[0].max(ends[1]).floor().clamp(0.0, last) as usize;
-    let sign = if points_down(data) { -1.0 } else { 1.0 };
+    let sign = if direction(data).down { -1.0 } else { 1.0 };
     let value = |i: &usize| data.block.re.get(*i).copied().unwrap_or(0.0) * sign;
     (from..=to).max_by(|a, b| value(a).total_cmp(&value(b))).map_or(at, |i| place::value(data, 0, i as f64))
 }

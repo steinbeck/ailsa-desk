@@ -192,3 +192,19 @@ fn a_solvent_does_not_press_the_substance_into_the_baseline() {
     assert!(height(&struck.svg) > 10.0 * height(&own.svg));
     assert_eq!((own.remarks.len(), struck.remarks), (0, vec![Remark::ForeignCutOff]));
 }
+
+/// Points of a digitised curve lie at uneven distances and belong together; the peaks of a mass spectrum stand alone.
+#[test]
+fn a_curve_with_uneven_steps_is_one_line_and_peaks_are_many() {
+    let x: Vec<f64> = (0..40u32).map(|n| 200.0 + 5.0 * f64::from(n) + f64::from(n % 3)).collect();
+    for (unit, lines) in [(Unit::Nanometre, 1), (Unit::MassToCharge, 40)] {
+        let axis = Axis::new(40, Domain::Frequency, unit, 200.0, 196.0 / 39.0);
+        let re = x.iter().map(|v| 3.0 - ((v - 300.0) / 100.0).powi(2)).collect();
+        let mut data = Dataset::new(vec![axis], Block::real(re), Experiment::unknown());
+        data.x = Some(x.clone());
+        let row = Row { data: &data, name: "curve".into(), gain: None, marks: vec![], stretches: vec![] };
+        let svg =
+            stack(&Stack { frame: frame(), x: Some([200.0, 400.0]), rows: vec![row], guides: vec![] }).unwrap().svg;
+        assert_eq!(group(&svg, "row-1").matches('M').count(), lines, "{unit:?}");
+    }
+}

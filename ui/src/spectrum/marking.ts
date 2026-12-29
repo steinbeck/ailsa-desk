@@ -43,6 +43,11 @@ export function setThreshold(spectrum: string, min_snr: number): void {
   ask({ spectrum, min_snr: level });
 }
 
+/** Spectra are numbered anew in each project; a height chosen in one says nothing about the next. */
+useProject.subscribe((now, before) => {
+  if (now.opened !== before.opened) useMarking.setState({ threshold: {}, found: null });
+});
+
 /** Shows what the present threshold would find. */
 export function lookForSignals(spectrum: string, usual: number): void {
   setThreshold(spectrum, useMarking.getState().threshold[spectrum] ?? usual);
