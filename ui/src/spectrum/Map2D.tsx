@@ -57,7 +57,8 @@ export function Map2D({
     element.addEventListener("webglcontextlost", lost);
     return () => element.removeEventListener("webglcontextlost", lost);
   }, [refused]);
-  useEffect(() => {
+  // Before the drawing below, in the same step: a frame that came in between would draw nothing, and nobody would repeat it.
+  useLayoutEffect(() => {
     if (!painter || !data.matrix) return;
     try {
       painter.load(data.matrix);

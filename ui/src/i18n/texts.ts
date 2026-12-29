@@ -250,8 +250,8 @@ const main = define({
   },
   "spectra.edited": { en: "CH and CH₃ against CH₂", de: "CH und CH₃ gegen CH₂" },
   "spectra.computed": {
-    en: "The graphics card cannot show this spectrum. It is drawn without it: the same signals at the same places, a little coarser and slower.",
-    de: "Die Grafikkarte kann dieses Spektrum nicht zeigen. Es wird ohne sie gezeichnet: dieselben Signale an denselben Stellen, etwas gröber und langsamer.",
+    en: "Drawn without the graphics card, which cannot show this spectrum: a little coarser.",
+    de: "Ohne Grafikkarte gezeichnet, denn sie kann dieses Spektrum nicht zeigen: etwas gröber.",
   },
   "spectra.level": { en: "from {n} × noise", de: "ab {n} × Rauschen" },
   "spectra.levelName": { en: "Lowest contour", de: "Unterste Höhenlinie" },
