@@ -34,6 +34,9 @@ readable.
 
 ### Changed
 
+- *Nitro group*, *Sulfoxide* and *Sulfone* are in the list of building blocks.
+- A search with very many solutions ends soon after its time limit, and at once when you stop it.
+- Double bonds of sulfones, sulfoxides and phosphates, which no formula counts, are named apart from the double bond equivalents.
 - *Why nothing fits* also looks at the atoms: if two hydrogen counts or hybridisations were mixed up, it names the pair, and says so if the
   time was not enough to try them all.
 - If a search cannot begin, the reason stands there in a sentence, for example which correlation needs a proton on an atom that has none.
@@ -46,6 +49,9 @@ readable.
 
 ### Fixed
 
+- A nitro group or an N-oxide typed as a fragment with charges, `C[N+](=O)[O-]`, excluded the very compounds that have it. Charges beside
+  each other are read as a double bond now, any other charge is refused.
+- If nothing can fit, *What remains* and *Doubts* give the same reason. Without LSD the app no longer advises to raise a limit.
 - After a crash the offer to go on where the work stopped was sometimes missing. The work was safe, but nothing led to it.
 - After a quick restart of the app, programs from outside sometimes took it for not running until it was started again.
 - 2D spectra whose size is no power of two stayed empty: all that Mnova writes from JEOL data, many NMRPipe files and strips from

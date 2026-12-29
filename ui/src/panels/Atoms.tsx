@@ -310,13 +310,14 @@ function BalanceLine({ atoms }: { atoms: readonly Atom[] }) {
   if (hydrogens[1] < 0) surplus.push(`${-hydrogens[1]} H`);
   const fine = missing.length === 0 && surplus.length === 0;
   const doubles = doubleBonds(counts, sample?.charge ?? 0, atoms);
-  const settled = doubles.least === doubles.most;
+  const { beyond } = doubles;
+  const settled = doubles.least === doubles.most && beyond !== null;
   // Without all atoms there is nothing to compare yet.
   const trouble =
     atoms.length === 0 || elements.length > 0
       ? null
       : doubles.least > doubles.room
-        ? t("atoms.tooManyDoubles", { n: doubles.least, m: doubles.room })
+        ? t("atoms.tooManyDoubles", { n: doubles.least - (doubles.room - dbe), m: dbe })
         : settled && !Number.isInteger(doubles.least)
           ? t("atoms.oddDoubles")
           : null;
@@ -338,7 +339,8 @@ function BalanceLine({ atoms }: { atoms: readonly Atom[] }) {
       <span className="soft">
         {t("atoms.dbe", { n: dbe })}
         {settled && atoms.length > 0 && elements.length === 0 && !trouble
-          ? t("atoms.dbeMade", { doubles: doubles.least, rings: doubles.room - doubles.least })
+          ? t("atoms.dbeMade", { doubles: doubles.least - beyond.n, rings: doubles.room - doubles.least }) +
+            (beyond.n > 0 ? t("atoms.dbeBeyond", { n: beyond.n, what: beyond.at.join(", ") }) : "")
           : ""}
       </span>
     </footer>

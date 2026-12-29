@@ -54,28 +54,40 @@ const doubles = (formula: string, atoms: Atom[], charge = 0) => {
 };
 const times = (n: number, atom: Atom) => Array.from({ length: n }, () => atom);
 
+const none = { n: 0, at: [] };
+
 test("double bonds of the atoms against the formula", () => {
   // Cyclohexanone: one double bond, one ring.
   const ketone = [...times(5, shaped("C", ["sp3"])), shaped("C", ["sp2"]), shaped("O", ["sp2"])];
-  expect(doubles("C6H10O", ketone)).toEqual({ least: 1, most: 1, room: 2 });
+  expect(doubles("C6H10O", ketone)).toEqual({ least: 1, most: 1, room: 2, beyond: none });
   // Acetonitrile: a triple bond counts two.
   expect(doubles("C2H3N", [shaped("C", ["sp3"]), shaped("C", ["sp"]), shaped("N", ["sp"])])).toEqual({
     least: 2,
     most: 2,
     room: 2,
+    beyond: none,
   });
   // An open hybridisation leaves a range, a lonely sp2 atom half a bond.
   expect(doubles("C2H6O", [...times(2, shaped("C", ["sp3"])), shaped("O", ["sp3", "sp2"])])).toEqual({
     least: 0,
     most: 0.5,
     room: 0,
+    beyond: none,
   });
 });
 
 test("the double bonds of sulfones and nitro groups have room of their own", () => {
   const oxygens = times(2, shaped("O", ["sp2"]));
   const sulfone = [...times(2, shaped("C", ["sp3"])), shaped("S", ["sp"], [6]), ...oxygens];
-  expect(doubles("C2H6O2S", sulfone)).toEqual({ least: 2, most: 2, room: 2 });
+  expect(doubles("C2H6O2S", sulfone)).toEqual({
+    least: 2,
+    most: 2,
+    room: 2,
+    beyond: { n: 2, at: ["S"] },
+  });
+  // As long as nobody has decided between thioether and sulfone, there is no such number.
+  const open = [...times(2, shaped("C", ["sp3"])), shaped("S", ["sp3"], [2, 6]), ...oxygens];
+  expect(doubles("C2H6O2S", open).beyond).toBeNull();
   // Nitrobenzene, N with both double bonds to O or one of them in resonance.
   const nitro = [...times(6, shaped("C", ["sp2"])), shaped("N", ["sp2"], [5]), ...oxygens];
   const { least, most, room } = doubles("C6H5NO2", nitro);

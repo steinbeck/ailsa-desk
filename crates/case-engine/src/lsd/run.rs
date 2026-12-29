@@ -16,6 +16,11 @@ use std::time::{Duration, Instant};
 
 const INPUT: &str = "problem.lsd";
 const SOLUTIONS: &str = "problem.sol";
+/// The list is written by then, and reading it takes about as long as writing it. What was found in time is still taken over, but not
+/// for much longer than somebody asked for.
+const READING: Duration = Duration::from_millis(1500);
+/// The same for somebody who pressed "Stop" and waits.
+const READING_STOPPED: Duration = Duration::from_millis(400);
 
 /// LSD at a place on the disk.
 #[derive(Debug, Clone)]
@@ -46,18 +51,25 @@ impl Lsd {
             return Ok(if report.contradiction { End::Contradiction(error) } else { End::Refused(error) });
         }
         let mut solutions = 0u32;
+        let (ended, mut cut) = (Instant::now(), None);
         let list = std::fs::File::open(task.folder.join(SOLUTIONS)).map_err(|e| format!("no list of solutions: {e}"));
         let broken = list
             .and_then(|list| {
                 read_solutions(BufReader::new(list), task.problem, task.assignment, |s| {
                     solutions += 1;
                     take(s);
-                    true
+                    cut = if task.cancel.is_cancelled() {
+                        (ended.elapsed() > READING_STOPPED).then_some(End::Cancelled)
+                    } else {
+                        (Instant::now() > task.deadline.max(ended) + READING).then_some(End::TimeLimit)
+                    };
+                    cut.is_none()
                 })
             })
             .err();
         task.found.store(solutions, Ordering::Relaxed);
-        Ok(match stop {
+        // The rest of the list is unknown, so the search is incomplete even if LSD came to its end.
+        Ok(match stop.or(cut) {
             Some(end) => end,
             None if solutions > task.max_solutions => End::SolutionLimit,
             None => match (broken, report.solutions) {

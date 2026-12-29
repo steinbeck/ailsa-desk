@@ -430,17 +430,36 @@ fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
                 "Vielleicht passen mehr als die {n} gefundenen Strukturen."
             ),
         };
-        list.push(check(
-            CheckKind::Incomplete,
-            Weight::Objection,
+        let text = if view.result.outcome == SearchOutcome::NotRun {
+            text!(
+                "Nothing was searched: the engine did not start.",
+                "Es wurde nichts gesucht: Die Engine startete nicht."
+            )
+        } else {
             Text::new(
                 format!("The search is incomplete: {en}. {}", found.en),
                 format!("Die Suche ist unvollständig: {de}. {}", found.de),
-            ),
-            Some(text!(
-                "Add what the spectra still offer, or raise the limit.",
-                "Ergänze, was die Spektren noch hergeben, oder erhöhe die Grenze."
-            )),
+            )
+        };
+        list.push(check(
+            CheckKind::Incomplete,
+            Weight::Objection,
+            text,
+            Some(match view.result.outcome {
+                // Neither more entries nor more time help here.
+                SearchOutcome::NotRun => text!(
+                    "This is not about your entries. The program that searches is missing or cannot be started; installing the app again brings it back.",
+                    "An Deinen Einträgen liegt es nicht. Das Programm, das sucht, fehlt oder lässt sich nicht starten; eine neue Installation der App bringt es zurück."
+                ),
+                SearchOutcome::Failed => text!(
+                    "This is not about your entries. Search again; if it happens once more, please report it.",
+                    "An Deinen Einträgen liegt es nicht. Such noch einmal; geschieht es wieder, melde es bitte."
+                ),
+                _ => text!(
+                    "Add what the spectra still offer, or raise the limit.",
+                    "Ergänze, was die Spektren noch hergeben, oder erhöhe die Grenze."
+                ),
+            }),
             vec![],
         ));
     } else if n == 0 && view.result.stored.by_hand {

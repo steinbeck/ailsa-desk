@@ -10,4 +10,8 @@ export type Sketch = { name: Text, atoms: Array<FragmentAtom>, bonds: Array<Frag
 /**
  * What the text said and a fragment does not hold.
  */
-ignored: Array<Text>, };
+ignored: Array<Text>, 
+/**
+ * What stands there now in place of what was typed.
+ */
+rewritten: Text | null, };
