@@ -1,7 +1,7 @@
 # Acceptance of the prototype
 
-What has to be shown before 0.1.0 counts as the prototype it is meant to be, what has been shown, and what has not. As of **2026-12-29, 19:30
-CET**, after the releases of 0.1.0 (`15b9c08`) and 0.1.1 (`d60a7ec`). Each line names the commit it was seen at.
+What has to be shown before 0.1.0 counts as the prototype it is meant to be, what has been shown, and what has not. As of **2026-12-29, 22:00
+CET**, after the releases of 0.1.0 (`15b9c08`), 0.1.1 (`d60a7ec`) and 0.1.2 (`ecde942`). Each line names the commit it was seen at.
 
 How to read it:
 
@@ -40,6 +40,9 @@ Windows (installer), Ubuntu (deb), Fedora in a container (rpm), and the AppImage
 simulated AI and the update; they passed on all three systems at the same commit in [run 52513772242](https://github.com/steinbeck/ailsa-desk/actions/runs/52513772242), on macOS at the second attempt, because a click
 did not arrive at the first ([#147](https://github.com/steinbeck/ailsa-desk/issues/147)). The final reviewer downloaded all files of the release: checksums,
 proof of origin and the signature of the update data are right, and the app from the DMG solved the example.
+
+0.1.2 followed on the same day, after the maintainer had found with a data set of his own that the app passed over a file holding the molecular formula; it was built
+and tested in [run 52603269846](https://github.com/steinbeck/ailsa-desk/actions/runs/52603269846), and the published 0.1.1 renewed itself to it on all three systems ([run 52609542926](https://github.com/steinbeck/ailsa-desk/actions/runs/52609542926)).
 
 0.1.1 was built and tested in the same way in [run 52570236137](https://github.com/steinbeck/ailsa-desk/actions/runs/52570236137), at the second attempt, because a machine of GitHub had stood still. After that
 the published 0.1.0 renewed itself to the published 0.1.1 on macOS, Windows and Linux (AppImage), from the real page and with the real keys, and the new version
