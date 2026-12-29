@@ -50,6 +50,9 @@ readable.
   told apart by its SMILES as well.
 - A running search shows how long it has been going, its limit of time and how many solutions it has found. The list of searches says
   how each of them ended, not only "at least", and an incomplete search no longer claims that there is more.
+- A Bruker spectrum whose saved parameters (`procs`) are missing got its axis from the settings of the editor, which often belong to another
+  spectrum: the shifts could be off by 100 ppm. The axis now follows from the measurement, and the spectrum carries a warning.
+- An NMReDATA record that uses one name for several signals was written back with the protons of both at each atom.
 - After a crash the offer to go on where the work stopped was sometimes missing. The work was safe, but nothing led to it.
 - After a quick restart of the app, programs from outside sometimes took it for not running until it was started again.
 - 2D spectra whose size is no power of two stayed empty: all that Mnova writes from JEOL data, many NMRPipe files and strips from
