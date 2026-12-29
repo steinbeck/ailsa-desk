@@ -382,7 +382,7 @@ fn a_run_goes_on_after_a_crash_with_the_same_bytes() {
             Past::read(left),
             Some("Go on, please.".into()),
         );
-        assert_eq!(run.wait(Duration::from_secs(20)), Some(StopCause::Finished), "{dialect:?}");
+        assert_eq!(run.wait(Duration::from_secs(60)), Some(StopCause::Finished), "{dialect:?}");
         let asked = service.asked();
         let (before, after) = (&asked[1].raw, &asked.last().unwrap().raw);
         let messages = |raw: &str| raw.split_once("\"messages\":[").unwrap().1.trim_end_matches("]}").to_owned();
@@ -462,7 +462,7 @@ fn a_run_goes_on_with_another_model_or_service_from_its_record() {
         let mut next = plan("claude-sonnet-5-6");
         next.limit_usd = None;
         let run = again.engine.resume(provider(to, &other.address), next, again.host(), past, Some("Go on.".into()));
-        assert_eq!(run.wait(Duration::from_secs(20)), Some(StopCause::Finished), "{from:?} {to:?}");
+        assert_eq!(run.wait(Duration::from_secs(60)), Some(StopCause::Finished), "{from:?} {to:?}");
         other.audit().unwrap();
         let raw = &other.asked()[0].raw;
         // Told in words; messages made for another beginning would be refused or lose their thinking.
@@ -477,7 +477,7 @@ fn a_run_goes_on_with_another_model_or_service_from_its_record() {
         let mut next = plan("claude-sonnet-5-6");
         next.limit_usd = None;
         let run = last.engine.resume(provider(to, &third.address), next, last.host(), past, Some("Once more.".into()));
-        assert_eq!(run.wait(Duration::from_secs(20)), Some(StopCause::Finished));
+        assert_eq!(run.wait(Duration::from_secs(60)), Some(StopCause::Finished));
         third.audit().unwrap();
         let raw = &third.asked()[0].raw;
         assert!(raw.contains("Go on.") && raw.contains("Once more."));

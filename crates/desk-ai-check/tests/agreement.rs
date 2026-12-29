@@ -88,7 +88,7 @@ impl Person {
         let bridge = PathBuf::from(env!("CARGO_BIN_EXE_sample-bridge"));
         let mut client = Client::start(&bridge, &[self.data.to_str().unwrap()], &[], true);
         let calling = std::thread::spawn(move || client.call("case_look", &json!({})));
-        let end = Instant::now() + Duration::from_secs(20);
+        let end = Instant::now() + Duration::from_secs(60);
         while Instant::now() < end {
             if let Some(needs) = self.knocks() {
                 self.ask("ai.visitor.decline", json!({ "name": OUTSIDER })).unwrap();

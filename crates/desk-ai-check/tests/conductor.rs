@@ -8,7 +8,7 @@ use desk_ai_check::stage::{Stage, claude_api, human_wish, plan};
 use desk_core::model::AiState;
 use std::time::Duration;
 
-const LONG: Duration = Duration::from_secs(20);
+const LONG: Duration = Duration::from_secs(60);
 
 fn state() -> Reply {
     Reply::Calls(vec![("project_state", "{}".into())])

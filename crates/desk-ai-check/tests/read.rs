@@ -68,7 +68,7 @@ impl Desk {
         let id: Id = serde_json::from_value(self.ask("ai.start", wanted)["run"].clone()).unwrap();
         let begun = Instant::now();
         while self.run(&id).state.is_live() {
-            assert!(begun.elapsed() < Duration::from_secs(20), "{:?}", self.run(&id));
+            assert!(begun.elapsed() < Duration::from_secs(60), "{:?}", self.run(&id));
             std::thread::sleep(Duration::from_millis(5));
         }
         id

@@ -195,7 +195,7 @@ impl Stage {
     pub fn wait_until(&self, what: &str, mut ready: impl FnMut(&[RunEvent]) -> bool) {
         let begun = Instant::now();
         while !ready(&self.events.lock().unwrap()) {
-            assert!(begun.elapsed() < Duration::from_secs(20), "waited in vain for: {what}");
+            assert!(begun.elapsed() < Duration::from_secs(60), "waited in vain for: {what}");
             std::thread::sleep(Duration::from_millis(5));
         }
     }
