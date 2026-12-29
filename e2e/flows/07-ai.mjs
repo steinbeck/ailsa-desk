@@ -135,8 +135,10 @@ export default async function flow({ start, step, shot, folder, standIn }) {
       /held back|zurückgehalten/.test((await cell().getAttribute("aria-label")) ?? ""),
     );
     await shot(page, "changed");
+    // Read before it goes on: the view follows the AI, and the table may be gone at once.
+    const label = await cell().getAttribute("aria-label");
     await button(/^(Continue|Weiter)$/).click();
-    return cell().getAttribute("aria-label");
+    return label;
   });
 
   await step("the AI goes on to the end", async () => {
