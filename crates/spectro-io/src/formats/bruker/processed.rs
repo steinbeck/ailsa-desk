@@ -1,6 +1,6 @@
 //! Spectra processed by the vendor's software: `1r`, `1i`, `2rr`, `2ir`.
 
-use super::{Measurement, Numbers, locate, lost_values, parameters};
+use super::{FOUND, Measurement, Numbers, UNDECIDED, locate, lost_values, parameters};
 use crate::bytes::{check_points, join};
 use crate::classify::{Indirect, nucleus};
 use crate::data::{Axis, Block, Dataset, Domain, Unit};
@@ -77,8 +77,13 @@ impl<'a> Plan<'a> {
 
         let name = if dimensions == 2 { "2rr" } else { "1r" };
         let real = locate(m.source, &folder, name).unwrap_or_else(|| join(&folder, name));
-        let numbers = Numbers::new(&procs, "BYTORDP", "DTYPP", procs.integer("NC_proc"))
-            .map_err(|what| Error::unsupported(&real, format!("the file contains {what}")))?;
+        let numbers = if unsaved {
+            remarks.push(FOUND.to_owned());
+            Numbers::from_values(&m.source.read(&real)?).ok_or_else(|| m.malformed(&join(part, "procs"), UNDECIDED))?
+        } else {
+            Numbers::new(&procs, "BYTORDP", "DTYPP", procs.integer("NC_proc"))
+                .map_err(|what| Error::unsupported(&real, format!("the file contains {what}")))?
+        };
         let file_bytes = m.source.size(&real).unwrap_or(0);
         let values = usize::try_from(file_bytes).unwrap_or(usize::MAX) / numbers.width();
         let shape = shape(&procs, &proc2s, dimensions, values).ok_or_else(|| {

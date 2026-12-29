@@ -1,0 +1,14 @@
+##TITLE= Parameter file
+##JCAMPDX= 5.0
+##DATATYPE= Parameter Values
+##$BYTORDP= 1
+##$FT_mod= 4
+##$NC_proc= 0
+##$OFFSET= 10.21001
+##$SF= 499.870017809999
+##$SI= 2048
+##$STSI= 0
+##$STSR= 0
+##$SW_p= 10330.5785123967
+##$XDIM= 8192
+##END=
