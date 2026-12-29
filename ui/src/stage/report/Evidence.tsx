@@ -48,7 +48,10 @@ export function Evidence({ shown, report, close }: { shown: Shown; report: Repor
   useEffect(() => setAll(false), [shown]);
   // A statement about shifts rests on all carbons at once: they are one table, not a card each.
   const compared = shown.refs.filter(id => report.structure?.atoms.some(a => a.id === id && a.predicted !== null));
-  const shifts = compared.length > 1 ? compared : [];
+  // Such a statement names the search it was compared in. One about bonds or couplings names atoms only: each has its card, with
+  // the lines the engine was given.
+  const ofSearch = shown.refs.some(id => report.searches.some(s => s.id === id));
+  const shifts = ofSearch && compared.length > 1 ? compared : [];
   const cards = shown.refs.filter(id => !shifts.includes(id));
   return (
     <section className="evidence" aria-label={t("evidence.title")} aria-live="polite">

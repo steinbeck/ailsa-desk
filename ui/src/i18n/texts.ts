@@ -90,12 +90,17 @@ const main = define({
     de: "Atome und Wasserstoffe passen zur Formel.",
   },
   "atoms.tooMany": {
-    en: "a methyl group can have at most 4: one reaches further or is none",
-    de: "eine Methylgruppe kann höchstens 4 haben: Einer reicht weiter oder ist keiner",
+    en: "a methyl group can have at most 4: at least {n} ⟨reaches further or is none|reach further or are none⟩",
+    de: "eine Methylgruppe kann höchstens 4 haben: Mindestens {n} ⟨reicht weiter oder ist keiner|reichen weiter oder sind keine⟩",
   },
   "atoms.tooManyMark": {
-    en: "! More HMBC partners than a methyl group can have (4): one of them reaches further or is none.",
-    de: "! Mehr HMBC-Partner, als eine Methylgruppe haben kann (4): Einer davon reicht weiter oder ist keiner.",
+    en: "! More HMBC partners than a methyl group can have (4): what is beyond that reaches further or is none.",
+    de: "! Mehr HMBC-Partner, als eine Methylgruppe haben kann (4): Was darüber ist, reicht weiter oder ist keiner.",
+  },
+  "atoms.doubtful": { en: "{n} doubtful ⟨one|ones⟩ besides", de: "dazu {n} ⟨zweifelhafter|zweifelhafte⟩" },
+  "atoms.doubtfulMark": {
+    en: "After the +: doubtful partners, held back as noise or for less than a tenth of the strongest signal.",
+    de: "Nach dem +: zweifelhafte Partner, zurückgehalten als Rauschen oder mit weniger als einem Zehntel des stärksten Signals.",
   },
   "atoms.isOpen": { en: "left open", de: "offen gelassen" },
   "atoms.missing": { en: "{what} missing", de: "{what} zu wenig" },
@@ -191,12 +196,12 @@ const main = define({
     de: "Noch nichts gefunden; nach {s} s war die Zeit um",
   },
   "remains.limit": {
-    en: "At least {n} ⟨structure|structures⟩; the limit of solutions was reached",
-    de: "Mindestens {n} ⟨Struktur|Strukturen⟩; die Lösungsgrenze war erreicht",
+    en: "At least {n} ⟨structure|structures⟩; the limit of assignments was reached",
+    de: "Mindestens {n} ⟨Struktur|Strukturen⟩; die Grenze der Zuordnungen war erreicht",
   },
   "remains.limitNone": {
-    en: "Nothing found so far; the limit of solutions was reached",
-    de: "Bisher nichts gefunden; die Lösungsgrenze war erreicht",
+    en: "Nothing found so far; the limit of assignments was reached",
+    de: "Bisher nichts gefunden; die Grenze der Zuordnungen war erreicht",
   },
   "remains.incomplete": {
     en: "The search was cut short, so this says nothing about what else fits. More entries make it complete.",

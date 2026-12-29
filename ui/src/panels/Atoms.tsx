@@ -15,7 +15,7 @@ import {
   withCharge,
 } from "../core/formula";
 import { attempt } from "../core/notice";
-import { inOrder, useAll, useIsPast, useSample } from "../core/project";
+import { inOrder, useAll, useIsPast, useProject, useSample } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Hybrid } from "../generated/Hybrid";
@@ -37,6 +37,38 @@ export function isAmbiguous(link: Link): boolean {
  */
 export function partnersOf(atom: string, links: readonly Link[]): Link[] {
   return links.filter(l => l.kind === "hmbc" && l.status !== "rejected" && l.b.length === 1 && l.b[0] === atom);
+}
+
+/**
+ * Partners somebody could rely on, and doubtful ones beside them: held back, and noise by their place in the spectrum or less than
+ * a tenth as strong as the strongest one of the same proton.
+ */
+export function useSorted(): (partners: readonly Link[]) => { sure: Link[]; doubtful: Link[] } {
+  const entities = useProject(s => s.entities);
+  return partners => {
+    const peak = (l: Link) => {
+      const found = l.peak ? entities.get(l.peak) : undefined;
+      return found?.type === "peak" ? found : null;
+    };
+    const most = Math.max(0, ...partners.map(l => peak(l)?.snr ?? 0));
+    const doubted = (l: Link) => {
+      const seen = peak(l);
+      return l.status === "held" && seen !== null && (seen.hint !== null || (seen.snr ?? most) < most / 10);
+    };
+    return { sure: partners.filter(l => !doubted(l)), doubtful: partners.filter(doubted) };
+  };
+}
+
+/** `5+2!`: sure ones, doubtful ones, and that there are more sure ones than there can be. */
+export function PartnerCount({ sure, doubtful, many }: { sure: number; doubtful: number; many: boolean }) {
+  if (sure + doubtful === 0) return null;
+  return (
+    <>
+      {sure}
+      {doubtful > 0 ? <span className="partners-doubtful">+{doubtful}</span> : null}
+      {many ? "!" : ""}
+    </>
+  );
 }
 
 /** A methyl group has at most four atoms two or three bonds away: its own and three behind it. */
@@ -69,11 +101,26 @@ export function AtomsPanel() {
   );
 }
 
-/** What the exclamation mark behind a number of partners says, wherever one is on show. */
+/** `5 HMBC partners, 2 doubtful ones besides; a methyl group can have at most 4: at least 1 reaches further or is none`. */
+export function partnerWords(t: ReturnType<typeof useT>, sure: number, doubtful: number, many: boolean): string {
+  if (sure + doubtful === 0) return "";
+  const besides = doubtful > 0 ? `, ${t("atoms.doubtful", { n: doubtful })}` : "";
+  return `${t("atoms.partnersText", { n: sure })}${besides}${many ? `; ${t("atoms.tooMany", { n: sure - 4 })}` : ""}`;
+}
+
+/** What the marks behind a number of partners say, wherever one is on show. */
 export function TooManyMark({ atoms, links }: { atoms: readonly Atom[]; links: readonly Link[] }) {
   const t = useT();
-  if (!atoms.some(a => tooManyPartners(a, partnersOf(a.id, links)))) return null;
-  return <p className="too-many small attention">{t("atoms.tooManyMark")}</p>;
+  const sorted = useSorted();
+  const each = atoms.map(a => ({ a, ...sorted(partnersOf(a.id, links)) }));
+  const many = each.some(e => tooManyPartners(e.a, e.sure));
+  const doubtful = each.some(e => e.doubtful.length > 0);
+  return (
+    <>
+      {many ? <p className="too-many small attention">{t("atoms.tooManyMark")}</p> : null}
+      {doubtful ? <p className="too-many small soft">{t("atoms.doubtfulMark")}</p> : null}
+    </>
+  );
 }
 
 function SampleLine() {
@@ -177,7 +224,9 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
   const lit = useLit().has(atom.id);
   const near = useHoverLit().has(atom.id);
   const open = [atom.hydrogens, atom.hybrid, atom.valence].some(c => c !== null && c.allowed.length > 1);
-  const many = tooManyPartners(atom, partners);
+  const { sure, doubtful } = useSorted()(partners);
+  const many = tooManyPartners(atom, sure);
+  const counted = partnerWords(t, sure.length, doubtful.length, many);
   const kind = hydrogensName(atom.element, atom.hydrogens.allowed);
   const bonds = roman(atom);
   const charge =
@@ -223,19 +272,12 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
           {atom.shift === null ? "" : bonds} {hybrid} {bonded}
         </span>
         <span className="atom-label soft">{atom.label}</span>
-        <span
-          className={`atom-partners ${many ? "attention" : "soft"}`}
-          title={
-            partners.length === 0
-              ? undefined
-              : `${t("atoms.partnersText", { n: partners.length })}${many ? `, ${t("atoms.tooMany")}` : ""}`
-          }
-        >
-          {partners.length > 0 ? partners.length : ""}
-          {many ? "!" : ""}
+        <span className={`atom-partners ${many ? "attention" : "soft"}`} title={counted || undefined}>
+          <span aria-hidden="true">
+            <PartnerCount sure={sure.length} doubtful={doubtful.length} many={many} />
+          </span>
           {/* What the figures mean, for those who hear the row. */}
-          {partners.length > 0 ? <span className="visually-hidden"> {t("atoms.partners")}</span> : null}
-          {many ? <span className="visually-hidden">, {t("atoms.tooMany")}</span> : null}
+          {counted ? <span className="visually-hidden">{counted}</span> : null}
           {open ? <span className="visually-hidden">, {t("atoms.isOpen")}</span> : null}
         </span>
       </button>

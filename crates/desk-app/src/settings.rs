@@ -166,7 +166,7 @@ impl Settings {
         within(self.live.seconds, 1, 120, "The time for the running count", "Die Zeit für die mitlaufende Suche")?;
         within(self.live.solutions, 10, 50_000, "The number of structures", "Die Zahl der Strukturen")?;
         within(self.search.seconds, 1, 86_400, "The time limit in seconds", "Die Zeitgrenze in Sekunden")?;
-        within(self.search.solutions, 1, 200_000, "The number of solutions", "Die Zahl der Lösungen")?;
+        within(self.search.solutions, 1, 200_000, "The number of assignments", "Die Zahl der Zuordnungen")?;
         within(self.search.combinations, 1, 10_000, "The number of combinations", "Die Zahl der Kombinationen")?;
         within(self.layout.left, 160, 1200, "The width", "Die Breite")?;
         within(self.layout.right, 160, 1200, "The width", "Die Breite")?;

@@ -6,7 +6,7 @@ words: hydrogen, hybridisation, CH, CH2, CH3, formula, balance, bond, MULT, BOND
 ---
 The list on the left is the backbone of the case. Every atom is named by its shift, because that is what you see in the spectrum. The small names (C1, O2) appear in the record and in the LSD input.
 
-Each row shows hydrogens, hybridisation, fixed bonds and the number of HMBC partners. An exclamation mark says that a methyl group has more than four partners. At least one of them must then be further away than three bonds.
+Each row shows hydrogens, hybridisation, fixed bonds and the number of HMBC partners. Doubtful partners, held back as noise or for less than a tenth of the strongest signal, stand after a plus: *5+2*. An exclamation mark says that a methyl group has more than four partners. At least one of them must then be further away than three bonds.
 
 ## Leave open what you do not know
 
