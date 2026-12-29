@@ -260,9 +260,9 @@ test("a release is looked at as a whole before anybody can see it", () => {
       stdio: "pipe",
     });
   tool("describe.mjs", "--packages", release, "--en", notes, "--de", notes, "--key", key, "--out", release);
-  const look = (known: string) => {
+  const look = (known: string, ...more: string[]) => {
     try {
-      return tool("verify-release.mjs", "--folder", release, "--keys", known);
+      return tool("verify-release.mjs", "--folder", release, "--keys", known, ...more);
     } catch (e) {
       return (e as { stdout: string }).stdout;
     }
@@ -273,6 +273,19 @@ test("a release is looked at as a whole before anybody can see it", () => {
   assert.match(look(keys), /Everything is there/);
   // The real keys of the app do not know this one.
   assert.match(look(join(import.meta.dirname, "..", "update-keys.json")), /would not believe update\.json/);
+
+  // The engines, as they lie in a package laid open.
+  const unpacked = join(place, "unpacked");
+  const engines = join(unpacked, "mac", "Ailsa-Desk.app", "Contents", "Resources", "engines");
+  mkdirSync(join(engines, "bin"), { recursive: true });
+  writeFileSync(join(engines, "bin", "lsd"), "program");
+  const sha256 = createHash("sha256").update("program").digest("hex");
+  writeFileSync(join(engines, "SOURCES.json"), JSON.stringify({ engines: [{ files: [{ path: "bin/lsd", sha256 }] }] }));
+  assert.match(look(keys, "--unpacked", unpacked), /The engines are the files their list names \(mac\)/);
+  writeFileSync(join(engines, "bin", "lsd"), "program, signed again");
+  assert.match(look(keys, "--unpacked", unpacked), /mac: engines\/bin\/lsd is not the file that SOURCES\.json names/);
+  writeFileSync(join(engines, "bin", "lsd"), "program");
+
   writeFileSync(`${app}-win-x64.exe`, "win-x64.exe, changed");
   assert.match(look(keys), /win-x64\.exe is not what update\.json says/);
 });

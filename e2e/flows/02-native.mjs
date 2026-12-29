@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, copyFileSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sleep, until } from "../lib/app.mjs";
@@ -28,8 +28,10 @@ function fingerprint(folder) {
   const sum = createHash("sha256");
   const all = readdirSync(folder, { recursive: true, withFileTypes: true }).filter(e => e.isFile());
   for (const path of all.map(e => join(e.parentPath, e.name)).sort()) {
-    sum.update(`${path}\0${statSync(path).mtimeMs}\0`);
-    sum.update(readFileSync(path));
+    const file = openSync(path, "r");
+    sum.update(`${path}\0${fstatSync(file).mtimeMs}\0`);
+    sum.update(readFileSync(file));
+    closeSync(file);
   }
   return `${all.length} files, ${sum.digest("hex").slice(0, 16)}`;
 }

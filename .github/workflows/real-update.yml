@@ -1,0 +1,95 @@
+# Installs a published version, lets it look for the latest one on the real page of the releases, and checks that it renews itself.
+# Nothing is played here: the packages, the keys and the way over the network are those of everybody. By hand after each release:
+#   gh workflow run real-update.yml -f from=0.1.0
+# A pull request that changes the test runs it with the latest version, which then has to say that it is the latest.
+name: Real update
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Published version to start from
+        type: string
+        default: "0.1.0"
+  pull_request:
+    paths:
+      - .github/workflows/real-update.yml
+      - e2e/flows/12-real-update.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  renew:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos, os: macos-26, files: "*-mac-arm64.dmg" }
+          - { name: windows, os: windows-2025, files: "*-win-x64.exe" }
+          - { name: linux, os: ubuntu-24.04, files: "*-linux-*" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: The published packages, checked as docs/install.md says
+        env:
+          FROM: ${{ inputs.from }}
+          FILES: ${{ matrix.files }}
+        run: |
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          from=${FROM:-${latest#v}}
+          [[ "$from" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $from"; exit 1; }
+          echo "from $from to ${latest#v}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "LATEST=${latest#v}" >> "$GITHUB_ENV"
+          gh release download "v$from" --repo "$GITHUB_REPOSITORY" --pattern "$FILES" --pattern SHA256SUMS --dir packages
+          cd packages
+          if [ "$RUNNER_OS" = macOS ]; then shasum -a 256 --check --ignore-missing SHA256SUMS; else sha256sum --check --ignore-missing SHA256SUMS; fi
+          for file in Ailsa-Desk-*; do gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" > /dev/null && echo "$file: origin proven"; done
+      - name: Install
+        run: |
+          program=$(e2e/systems/install.sh packages)
+          echo "PROGRAM=$program" >> "$GITHUB_ENV"
+      - name: Test tools
+        run: |
+          npm ci --prefix e2e --no-audit --no-fund
+          python -m pip install -q --require-hashes -r e2e/requirements.txt
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool xclip x11-utils x11-xserver-utils imagemagick dbus-x11 \
+              xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend > /dev/null
+          fi
+      - name: Renew
+        run: |
+          session=(); [ "$RUNNER_OS" = Linux ] && session=(e2e/linux/session.sh)
+          "${session[@]}" node e2e/run.mjs --app "$PROGRAM" --out results --python python --packages packages --latest "$LATEST" --only real-update
+      - name: The app is whole after it
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict /Applications/Ailsa-Desk.app
+          [ "$(defaults read /Applications/Ailsa-Desk.app/Contents/Info CFBundleShortVersionString)" = "$LATEST" ]
+      - name: Remove
+        if: always()
+        run: e2e/systems/uninstall.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: real-update-${{ matrix.name }}
+          path: results
+          retention-days: 30

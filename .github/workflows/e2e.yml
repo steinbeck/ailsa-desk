@@ -52,6 +52,7 @@ jobs:
           program=$(e2e/systems/install.sh packages)
           echo "$program"
           echo "PROGRAM=$program" >> "$GITHUB_ENV"
+          node desktop/check-engines.mjs "$program"
           folder=$(dirname "$program")
           [ "$RUNNER_OS" = macOS ] && folder=${program%/Contents/*}
           if find "$folder" -iname '*fake-claude*' | grep .; then echo "a tool of the tests is in the package" >&2; exit 1; fi

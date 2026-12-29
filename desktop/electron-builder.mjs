@@ -52,7 +52,10 @@ export default {
     category: "public.app-category.education",
     target: ["dmg", "zip"],
     minimumSystemVersion: "14.0",
-    ...(apple ? {} : { identity: "-" }),
+    // The engines bring a signature of the linker. Signing them again would change nothing but their checksums, and they would no
+    // longer be the files that engines/SOURCES.json names. With a certificate Apple wants all programs signed by it; then the
+    // list needs another answer, and check-engines.mjs will say so.
+    ...(apple ? {} : { identity: "-", signIgnore: ["/Contents/Resources/engines/bin/"] }),
     hardenedRuntime: apple,
     notarize: apple && Boolean(process.env["APPLE_API_KEY"]),
     extraResources: [{ from: "icons/project.icns", to: "project.icns" }],
