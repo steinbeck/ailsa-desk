@@ -18,4 +18,20 @@ bonds: number | null,
 /**
  * Longer in the structure than it may be.
  */
-violated: boolean, basis: Text, origin: Origin, };
+violated: boolean, 
+/**
+ * Longer in the structure than such correlations usually are, whether that was allowed or not.
+ */
+long: boolean, 
+/**
+ * Why the status is what it is, without the strength.
+ */
+basis: Text, 
+/**
+ * Who chose the status last.
+ */
+origin: Origin, 
+/**
+ * What the app or a file had proposed; none if somebody added the correlation.
+ */
+proposed: LinkStatus | null, };

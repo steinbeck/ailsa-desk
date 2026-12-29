@@ -115,7 +115,13 @@ pub fn write(case: &Case, original: Option<&Original>) -> Result<(String, LeftOu
             bonds: chosen
                 .bonds
                 .iter()
-                .map(|b| record::Bond { a: b.a as usize, b: b.b as usize, order: b.order, drawn: record::Drawn::Plain })
+                .zip(super::tables::cis_or_trans(chosen))
+                .map(|(b, unknown)| record::Bond {
+                    a: b.a as usize,
+                    b: b.b as usize,
+                    order: b.order,
+                    drawn: if unknown { record::Drawn::Crossed } else { record::Drawn::Plain },
+                })
                 .collect(),
             ..Structure::default()
         },
@@ -277,16 +283,25 @@ fn lists(
                 continue;
             }
             let peak = link.peak.as_ref().and_then(|p| state.get::<Peak>(p));
-            // Of two protons at one carbon the one that lies nearest to the peak.
-            let proton = |atoms: &[Id], dimension: usize| {
-                let place = peak.and_then(|p| p.at.get(dimension)).copied();
-                atoms.iter().filter_map(|a| labels.proton(a, place).map(str::to_owned)).collect::<Vec<_>>()
+            let ends = crate::ends::ends(state, link);
+            // Of two protons at one carbon the one the peak speaks of; both if there is no peak.
+            let proton = |side: &[crate::ends::End]| {
+                let named = |e: &crate::ends::End| {
+                    let all = labels.protons.get(&e.atom).map(Vec::as_slice).unwrap_or_default();
+                    if e.shifts.is_empty() {
+                        // Nobody knows the shift; the signal is in the assignment all the same.
+                        return all.iter().map(|(l, _)| l.clone()).collect::<Vec<_>>();
+                    }
+                    // A multiplet may lie a little beside the shift of the atom list.
+                    e.shifts.iter().filter_map(|s| labels.proton(&e.atom, Some(*s)).map(str::to_owned)).collect()
+                };
+                side.iter().flat_map(named).collect::<Vec<_>>()
             };
             let a = match kind {
-                LinkKind::Cosy => proton(&link.a, 0),
+                LinkKind::Cosy => proton(&ends.a),
                 _ => link.a.iter().filter_map(|a| labels.heavy.get(a).cloned()).collect(),
             };
-            let sides = [a, proton(&link.b, 1)].map(|mut labels: Vec<String>| {
+            let sides = [a, proton(&ends.b)].map(|mut labels: Vec<String>| {
                 labels.sort();
                 labels.dedup();
                 record::Position { shift: None, until: None, ambiguous: labels.len() > 1, labels }

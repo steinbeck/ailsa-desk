@@ -74,7 +74,10 @@ There is no free reader for these. The app recognises them by their content, nam
 ## How we know that files are read correctly
 
 Every reader is compared with an independent one on real files of several laboratories: values with nmrglue, positions with an own
-reading of the parameters, raw data after a transform with the vendor's processed spectrum. The programs for that are in
+reading of the parameters, raw data after a transform with the vendor's processed spectrum. Where a file comes without a processed
+spectrum the last comparison was not possible, and so a mirrored axis in raw data of two makers went unnoticed until a reviewer looked at the
+shifts; now the axis is held against the usual shifts of the substance as well. The figures are in
+[ACCEPTANCE.md](ACCEPTANCE.md#6-file-formats). The programs for that are in
 [`tools/verify`](../tools/verify), the files and their sources in [`testdata`](../testdata/README.md). Damaged and hostile files are
 part of the tests.
 

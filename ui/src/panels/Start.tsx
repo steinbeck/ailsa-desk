@@ -1,6 +1,6 @@
 import { Interrupted, RecentList } from "../around/RecentList";
 import { UpdateNews, UpdateQuestion } from "../around/Update";
-import { onDrop, openProject, openSpectra } from "../core/actions";
+import { onDrop, oneDialog, openFiles, openName, openProject, openSpectra } from "../core/actions";
 import { request } from "../core/client";
 import { attempt, useNotice } from "../core/notice";
 import { usePreferences } from "../core/preferences";
@@ -23,8 +23,9 @@ export function Start() {
         <p>{t("start.lead")}</p>
         <div className="start-actions">
           <Button look="primary" onPress={() => void openSpectra()}>
-            {t("start.openFolder")}
+            {openName()}
           </Button>
+          {oneDialog ? null : <Button onPress={() => void openFiles()}>{t("start.openFiles")}</Button>}
           <Button onPress={() => void openProject()}>{t("start.openProject")}</Button>
           <Button look="quiet" onPress={() => void attempt(request("project.new"))}>
             {t("start.empty")}

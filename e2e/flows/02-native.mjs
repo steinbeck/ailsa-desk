@@ -1,7 +1,8 @@
 /** What the system offers: menu, keys, file dialog, a folder dropped on the window, dark mode. All with real mouse and keys. */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sleep, until } from "../lib/app.mjs";
@@ -22,8 +23,30 @@ function unpacked(python, archive) {
   return folder;
 }
 
+/** Names, content and times of everything in a folder: whoever writes there, however little, changes it. */
+function fingerprint(folder) {
+  const sum = createHash("sha256");
+  const all = readdirSync(folder, { recursive: true, withFileTypes: true }).filter(e => e.isFile());
+  for (const path of all.map(e => join(e.parentPath, e.name)).sort()) {
+    sum.update(`${path}\0${statSync(path).mtimeMs}\0`);
+    sum.update(readFileSync(path));
+  }
+  return `${all.length} files, ${sum.digest("hex").slice(0, 16)}`;
+}
+
+/** The files a person may have one by one, in a folder of their own. */
+function singles(example) {
+  const folder = mkdtempSync(join(tmpdir(), "Einzelne Dateien für "));
+  const jdx = join(import.meta.dirname, "../../crates/spectro-io/tests/data/jcamp/bruker-1d/1h.jdx");
+  copyFileSync(jdx, join(folder, "1H Spektrum.jdx"));
+  copyFileSync(example, join(folder, "Probe 1.zip"));
+  return folder;
+}
+
 export default async function flow({ start, step, shot, screen, desk, folder, example, python }) {
   const data = unpacked(python, example);
+  const files = singles(example);
+  const before = [fingerprint(data), fingerprint(files)];
   const { page, child, close } = await start();
   const spectra = () => page.locator(".chip").count();
   const picture = name => join(folder, `${name}.png`);
@@ -33,6 +56,14 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
     await sleep(500);
     await screen("desktop");
     assert.equal(await page.evaluate(() => document.visibilityState), "visible");
+  });
+
+  // Only the Mac has a dialog for files and folders together. Elsewhere both ways have to be in sight.
+  await step("the start screen names the ways to open data", async () => {
+    const names = await page.locator(".start-actions button").allTextContents();
+    for (const name of mac ? ["Open spectra…"] : ["Open folder…", "Open files…"])
+      assert.ok(names.includes(name), names.join(", "));
+    return names.join(", ");
   });
 
   await step("the key for opening leads to the dialog of the system, and a folder chosen there is read", async () => {
@@ -81,7 +112,25 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
     await until("the spectra again", async () => (await spectra()) === 6);
   });
 
+  await step("single files are chosen in the dialog as well: JCAMP-DX and a ZIP archive", async () => {
+    let there = await spectra();
+    for (const [name, more] of [
+      ["1H Spektrum.jdx", 1],
+      ["Probe 1.zip", 6],
+    ]) {
+      await desk("front", child.pid);
+      await desk("keys", mac ? "mod+o" : "mod+i");
+      await sleep(2500);
+      await desk("dialog", join(files, name), picture(`dialog-${name.split(".").at(-1)}`));
+      there += more;
+      await until(`${there} spectra after ${name}`, async () => (await spectra()) === there, 60_000);
+    }
+    await shot(page, "single-files");
+    return `${there} spectra`;
+  });
+
   await step("a folder dropped on the window is read", async () => {
+    const there = await spectra();
     const [width, height] = JSON.parse(await desk("size"));
     const source = spawn(python, [join(import.meta.dirname, "..", "lib", "desk.py"), "source", data, "60"], {
       stdio: ["ignore", "pipe", "inherit"],
@@ -96,7 +145,7 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
       await sleep(700);
       await screen("before-drop");
       await desk("drag", 75, 90, width * 0.5, height * 0.5);
-      await until("twelve spectra", async () => (await spectra()) === 12, 30_000);
+      await until("six more spectra", async () => (await spectra()) === there + 6, 30_000);
       await screen("dropped");
     } finally {
       source.kill();
@@ -118,4 +167,9 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
   });
 
   await step("it ends in order", async () => assert.equal(await close(), 0));
+
+  await step("nothing was changed in the folders the data came from", async () => {
+    assert.deepEqual([fingerprint(data), fingerprint(files)], before);
+    return before.join("; ");
+  });
 }

@@ -1,6 +1,6 @@
 """Reads what the app wrote with other programs: RDKit, the csv, zipfile and xml modules of Python.
 
-    AILSA_DESK_LOOK=<folder> cargo test -p desk-app --test output --test pictures     (LSD and chemistry needed)
+    AILSA_DESK_LOOK=<folder> cargo test -p desk-app --test output --test pictures --test truth     (LSD and chemistry needed)
     python check_output.py <folder>
 
 Needs RDKit. Prints one line per check and ends with an error if one fails.
@@ -19,6 +19,8 @@ from xml.etree import ElementTree
 from rdkit import Chem
 from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
+from report_project import Project, fixed
+
 folder = Path(sys.argv[1])
 failed = []
 
@@ -27,6 +29,29 @@ def check(name, ok, more=""):
     print(("ok      " if ok else "FAILED  ") + name + (f": {more}" if more else ""))
     if not ok:
         failed.append(name)
+
+
+def protons_named(record, project):
+    """Whether each COSY of a record names the two protons its peak lies at, and how many there are."""
+    shift = {}
+    for line in record.GetProp("NMREDATA_ASSIGNMENT").splitlines():
+        label, value, *_ = [p.strip() for p in line.rstrip("\\").split(",")]
+        shift[label] = float(value)
+    said = []
+    for line in record.GetProp("NMREDATA_2D_1H_NJ_1H").splitlines() if record.HasProp("NMREDATA_2D_1H_NJ_1H") else []:
+        if m := re.match(r"(\([^)]*\)|[^/=,]+)/(\([^)]*\)|[^/=,]+)(,|$)", line.rstrip("\\")):
+            said.append([sorted({shift[l] for l in re.split(r"[,\s]+", side.strip("() "))}) for side in m.groups()[:2]])
+    near = lambda a, b: len(a) == len(b) and all(abs(x - y) < 0.02 for x, y in zip(a, b))
+    # An opened record may say which of two protons at a carbon it is; the project keeps only the carbon.
+    among = lambda a, b: bool(b) and all(any(abs(x - y) < 0.02 for x in a) for y in b)
+    wanted = []
+    for link in project.links:
+        if link["kind"] == "cosy" and link["status"] == "used":
+            a, b, _ = project.ends(link)
+            taken_over = link["origin"]["from"] == "imported" and not link["peak"]
+            wanted.append([sorted({s for of in side for s in of}) for side in (a, b)] + [among if taken_over else near])
+    fits = len(said) == len(wanted) and all(any(w[2](w[0], s[0]) and w[2](w[1], s[1]) for s in said) for w in wanted)
+    return fits, len(said) if fits else f"{said} should be {[w[:2] for w in wanted]}"
 
 
 report = json.loads((folder / "report.json").read_text())
@@ -42,7 +67,7 @@ check("SDF: formula", {CalcMolFormula(m) for m in molecules} == {report["formula
 first = molecules[0]
 rows = [line.split() for line in first.GetProp("ASSIGNMENT").splitlines()]
 shifts = {row[1]: row[2] for row in rows}
-expected = {p["name"]: f"{p['shift']:.2f}" for p in report["positions"] if p["shift"] is not None}
+expected = {p["name"]: fixed(p["shift"]) for p in report["positions"] if p["shift"] is not None}
 check("SDF: assignment", {k: v for k, v in shifts.items() if v != "-"} == expected, len(expected))
 elements = all(
     first.GetAtomWithIdx(int(row[0]) - 1).GetSymbol() == ("C" if row[1].isdigit() else re.match("[A-Z][a-z]?", row[1])[0])
@@ -111,6 +136,25 @@ for tag, kind in (("NMREDATA_2D_13C_NJ_1H", "hmbc"), ("NMREDATA_2D_1H_NJ_1H", "c
         if c["kind"] == kind and c["status"] == "used"
     }
     check(f"NMReDATA: correlations of the {kind}", pairs(tag) == used, len(used))
+
+# The projects of check_report.py: every structure and record they gave. The drawing always looks like one of cis and trans; the
+# file has to say that this is not known, or other programs read a geometry nobody determined.
+projects = sorted(folder.glob("truth-*.sdf"))
+check("SDF of the projects", len(projects) > 10, len(projects))
+for path in projects:
+    supplier = Chem.SDMolSupplier()
+    supplier.SetData(path.read_text())
+    if path.name.endswith(".nmredata.sdf"):
+        project = Project(path.with_name(path.name.replace(".nmredata.sdf", ".ailsadesk")))
+        (record,) = supplier
+        if project.conclusion:
+            check(f"{path.name}: InChIKey", Chem.MolToInchiKey(record) == project.conclusion["key"])
+        # A record holds the project as it is now, not as it was when a conclusion was drawn.
+        if not project.changed_since:
+            check(f"{path.name}: protons of the COSY", *protons_named(record, project))
+    else:
+        keys = [(Chem.MolToInchiKey(m), m.GetProp("INCHIKEY")) for m in supplier]
+        check(f"{path.name}: InChIKeys agree", all(a == b for a, b in keys), len(keys))
 
 # Table of shifts.
 table = list(csv.DictReader(io.StringIO((folder / "shifts.csv").read_bytes().decode("utf-8"), newline="")))

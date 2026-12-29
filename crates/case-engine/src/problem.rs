@@ -130,7 +130,8 @@ pub struct FragmentSpec {
     /// `true`: every structure must contain it; `false`: none may.
     pub required: bool,
     pub atoms: Vec<FragmentAtom>,
-    /// Pairs of atom positions with the bond order, 0 for any, 4 for part of an aromatic ring.
+    /// Pairs of atom positions with the bond order, 0 for any, 4 for part of an aromatic ring. Where the double bonds of a
+    /// structure stand is a matter of drawing; one drawing has to contain all of these bonds.
     pub bonds: Vec<(usize, usize, u8)>,
 }
 

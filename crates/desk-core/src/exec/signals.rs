@@ -4,7 +4,7 @@ use super::{Context, Done, Refusal, Result, find};
 use crate::model::{Atom, Id, Origin, Peak, Range, Spectrum};
 use crate::state::Transaction;
 use crate::text;
-use crate::text::Text;
+use crate::text::{Text, ppm};
 
 /// Sets the scale of the integrals of a spectrum: this one stands for so many protons, the others follow by their area.
 pub fn calibrate(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, protons: f64) -> Result {
@@ -35,9 +35,9 @@ pub fn calibrate(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, protons: f
         tx.put(range);
     }
     Ok(Done::new(text!(
-        "{} ⟨integral|integrals⟩ scaled so that {:.2} ppm stands for {} H",
-        "{} ⟨Integral|Integrale⟩ so eingestellt, dass {:.2} ppm für {} H steht";
-        count, (chosen.from + chosen.to) / 2.0, protons
+        "{} ⟨integral|integrals⟩ scaled so that {} ppm stands for {} H",
+        "{} ⟨Integral|Integrale⟩ so eingestellt, dass {} ppm für {} H steht";
+        count, ppm((chosen.from + chosen.to) / 2.0), protons
     )))
 }
 
@@ -95,11 +95,11 @@ pub fn assign(tx: &mut Transaction<'_>, cx: &Context<'_>, signal: &Id, ids: &[Id
     }
     let names = super::list(&atoms.iter().map(|a| a.label.clone()).collect::<Vec<_>>());
     Ok(Done::new(if atoms.is_empty() {
-        text!("The signal at {:.2} ppm belongs to no atom", "Das Signal bei {:.2} ppm gehört zu keinem Atom"; place)
+        text!("The signal at {} ppm belongs to no atom", "Das Signal bei {} ppm gehört zu keinem Atom"; ppm(place))
     } else {
         Text::new(
-            format!("The signal at {place:.2} ppm belongs to {}", names.en),
-            format!("Das Signal bei {place:.2} ppm gehört zu {}", names.de),
+            format!("The signal at {} ppm belongs to {}", ppm(place), names.en),
+            format!("Das Signal bei {} ppm gehört zu {}", ppm(place), names.de),
         )
     }))
 }

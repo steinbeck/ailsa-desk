@@ -3,6 +3,7 @@
 pub mod clean;
 pub mod engine;
 pub mod html;
+pub mod inputs;
 pub mod journal;
 pub mod nmredata;
 pub mod original;
@@ -16,7 +17,7 @@ use crate::candidates::Candidate;
 use crate::picture::{self, PictureWish};
 use desk_core::exec::Refusal;
 use desk_core::text;
-use desk_core::text::{Language, Text};
+use desk_core::text::{Language, Text, ppm};
 use journal::Style;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -76,7 +77,7 @@ pub fn drawn(candidate: &Candidate) -> desk_render::Drawing {
         charge: a.charge,
         x: a.x,
         y: a.y,
-        name: a.observed.map(|s| format!("{s:.2}")),
+        name: a.observed.map(ppm),
         deviation: a.deviation.filter(|_| a.outside).map(sign),
         outside: a.outside,
         chosen: false,

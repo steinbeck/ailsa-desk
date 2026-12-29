@@ -50,7 +50,9 @@ async function savePdf(): Promise<void> {
     const path = await shell.savePdf(answer.html, `${suggested(tr("export.fileReport"))}.pdf`);
     if (path) saved(path);
   } catch (error) {
-    complain(tr("export.pdfFailed", { why: String(error) }));
+    // Electron puts the name of its channel before the reason.
+    const why = String(error).replace(/^Error: Error invoking remote method '[^']*': (Error: )?/, "");
+    complain(tr("export.pdfFailed", { why }));
   }
 }
 

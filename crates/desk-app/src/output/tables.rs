@@ -4,6 +4,7 @@ use super::signals::{Case, ProtonSignal, positions};
 use crate::candidates::Candidate;
 use desk_core::model::Atom;
 use desk_core::state::State;
+use desk_core::text::ppm;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -54,7 +55,7 @@ pub fn shifts_csv(case: &Case) -> String {
             number(p.predicted, 2),
             number(p.deviation, 2),
             if p.predicted.is_some() { p.outside.to_string() } else { String::new() },
-            protons(&|h| format!("{:.3}", h.shift)),
+            protons(&|h| format!("{:.3}", h.listed)),
             protons(&multiplicity),
             protons(&|h| h.couplings.iter().map(|j| format!("{j:.1}")).collect::<Vec<_>>().join(" ")),
             join(&p.hmbc),
@@ -66,6 +67,45 @@ pub fn shifts_csv(case: &Case) -> String {
         out += "\r\n";
     }
     out
+}
+
+/// Double bonds that could be cis or trans. Nothing in a search says which, but a drawing always looks like one of them, so
+/// files have to state that it is not known. In rings of up to seven atoms there is only one way.
+pub(super) fn cis_or_trans(c: &Candidate) -> Vec<bool> {
+    let n = c.atoms.len();
+    let mut near = vec![Vec::new(); n];
+    for (k, b) in c.bonds.iter().enumerate() {
+        let (x, y) = (b.a as usize, b.b as usize);
+        if x < n && y < n {
+            near[x].push((y, k));
+            near[y].push((x, k));
+        }
+    }
+    // Atoms of the smallest ring with this bond.
+    let ring = |bond: usize, from: usize, to: usize| -> Option<usize> {
+        let mut steps = vec![None; n];
+        steps[from] = Some(0usize);
+        let mut open = std::collections::VecDeque::from([from]);
+        while let Some(i) = open.pop_front() {
+            for (j, k) in &near[i] {
+                if *k != bond && steps[*j].is_none() {
+                    steps[*j] = steps[i].map(|s| s + 1);
+                    open.push_back(*j);
+                }
+            }
+        }
+        steps[to].map(|s| s + 1)
+    };
+    let one = |(k, b): (usize, &crate::candidates::CandidateBond)| {
+        let (x, y) = (b.a as usize, b.b as usize);
+        b.order == 2
+            && x < n
+            && y < n
+            && near[x].len() > 1
+            && near[y].len() > 1
+            && ring(k, x, y).is_none_or(|size| size > 7)
+    };
+    c.bonds.iter().enumerate().map(one).collect()
 }
 
 /// Molfile (V2000). None for structures it cannot hold.
@@ -82,8 +122,8 @@ fn molfile(c: &Candidate, title: &str) -> Option<String> {
         let _ =
             writeln!(out, "{:10.4}{:10.4}{:10.4} {:<3} 0  0  0  0  0  0  0  0  0  0  0  0", a.x, a.y, 0.0, a.element);
     }
-    for b in &c.bonds {
-        let _ = writeln!(out, "{:3}{:3}{:3}  0", b.a + 1, b.b + 1, b.order);
+    for (b, unknown) in c.bonds.iter().zip(cis_or_trans(c)) {
+        let _ = writeln!(out, "{:3}{:3}{:3}  {}", b.a + 1, b.b + 1, b.order, if unknown { 3 } else { 0 });
     }
     let charged: Vec<(usize, i8)> =
         c.atoms.iter().enumerate().filter(|(_, a)| a.charge != 0).map(|(i, a)| (i + 1, a.charge)).collect();
@@ -119,12 +159,12 @@ pub fn structures_sdf(state: &State, candidates: &[Candidate]) -> String {
             tag("RANK", &c.rank.to_string());
         }
         if let Some(mean) = c.mean {
-            tag("MEAN_DEVIATION_PPM", &format!("{mean:.2}"));
+            tag("MEAN_DEVIATION_PPM", &ppm(mean));
         }
         if let Some(largest) = c.largest {
-            tag("LARGEST_DEVIATION_PPM", &format!("{largest:.2}"));
+            tag("LARGEST_DEVIATION_PPM", &ppm(largest));
         }
-        let shift = |v: Option<f64>| v.map_or("-".to_owned(), |v| format!("{v:.2}"));
+        let shift = |v: Option<f64>| v.map_or("-".to_owned(), ppm);
         let line = |(i, a): (usize, &crate::candidates::CandidateAtom)| {
             let atom = a.id.as_ref().and_then(|id| state.get::<Atom>(id));
             let name = a.id.as_ref().and_then(|id| names.get(id.as_str())).map_or("-", String::as_str);
@@ -132,7 +172,7 @@ pub fn structures_sdf(state: &State, candidates: &[Candidate]) -> String {
             let protons = atom
                 .map(|a| &a.proton_shifts)
                 .filter(|p| !p.is_empty())
-                .map_or("-".to_owned(), |p| p.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(";"));
+                .map_or("-".to_owned(), |p| p.iter().map(|s| ppm(*s)).collect::<Vec<_>>().join(";"));
             format!("{} {name} {} {} {protons}", i + 1, shift(observed), shift(a.predicted))
         };
         tag("ASSIGNMENT", &c.atoms.iter().enumerate().map(line).collect::<Vec<_>>().join("\n"));

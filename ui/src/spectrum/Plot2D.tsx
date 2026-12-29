@@ -24,6 +24,8 @@ import { PeakMarks } from "./PeakMarks";
 import { nearestTop2D } from "./place";
 import { RealResolution } from "./RealResolution";
 import { ReferenceHere } from "./ReferenceHere";
+import { RegionMark, RegionWords } from "./RegionHere";
+import { useRegion } from "./region";
 import { SliceTrace } from "./SliceTrace";
 import { type Axis, fromPixel, indexAt, limited, type Span, toPixel, valueAt, whole, zoomed } from "./scale";
 import { drawTrace, largest } from "./trace";
@@ -143,10 +145,20 @@ export function Plot2D({
   useZoomBy(viewKey, factor =>
     set(zoomed(x, (x[0] + x[1]) / 2, factor, xAxis), zoomed(y, (y[0] + y[1]) / 2, factor, yAxis), true),
   );
+  const region = useRegion({
+    view: viewKey,
+    area,
+    handlers,
+    size: [width, height],
+    extent: { is: "plane" },
+    low: height / 2,
+    drawBox: setBox,
+  });
   const pointer = usePointer(area, handlers, setBox, `${x} ${y} ${width} ${height}`);
 
   const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {
+    if (region.onKey(e)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const step = e.shiftKey ? 0.4 : 0.12;
     const [w, h] = [x[1] - x[0], y[1] - y[0]];
@@ -244,6 +256,7 @@ export function Plot2D({
         role="application"
         aria-label={`${spectrum.label}, ${axisName(yAxis.nucleus, yAxis.unit)} ${ppm(y[0], 1)} – ${ppm(y[1], 1)}, ${axisName(xAxis.nucleus, xAxis.unit)} ${ppm(x[0])} – ${ppm(x[1])}`}
         onKeyDown={onKeyDown}
+        onBlur={region.stop}
         {...pointer}
       >
         {under ? <Map2D layer={under} x={x} y={y} width={width} height={height} ratio={ratio} areas /> : null}
@@ -279,6 +292,7 @@ export function Plot2D({
           />
           <RealResolution spectrum={spectrum} x={x} y={y} width={width} height={height} />
           <GazeFrame id={id} x={x} y={y} width={width} height={height} />
+          <RegionMark choosing={region.choosing} width={width} height={height} plane />
           {stretch ? (
             <Measure
               stretch={stretch}
@@ -296,6 +310,11 @@ export function Plot2D({
             />
           ) : null}
         </svg>
+        <RegionWords
+          choosing={region.choosing}
+          x={{ axis: xAxis, span: x, length: width }}
+          y={{ axis: yAxis, span: y, length: height }}
+        />
         <ReferenceHere spectrum={spectrum} />
         <AssignHere spectrum={spectrum} />
       </div>

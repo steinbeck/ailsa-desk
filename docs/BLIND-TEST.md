@@ -165,6 +165,88 @@ find . -type f ! -name .DS_Store -print0 | LC_ALL=C sort -z | xargs -0 shasum -a
 | D03 | `c071f5d85f4e1413b7c11652c25a381d6d466c4d1d1eb6d2bc74d087ccf92ec9` |
 | D04 | `c92948273ed67a6328c8d8bf33d789c0b4b049aa17e900b7de3cab4247c4f247` |
 
+Four cases were replaced before the first run, see [Corrections](#corrections). The rows above stay as they were published. Since 2026-12-28, 19:58
+CET, these hashes are valid for the four:
+
+| Case | SHA-256 |
+|---|---|
+| A01 | `d6b4655acd7fcf86d2564f8bf618b5d89172e84655e8689828b888bb9cc5fb88` |
+| A09 | `58a0f3d03d8ff521408472c639bbd705b366a9d400ebe1ae2aca1f4cbb518e61` |
+| B03 | `b61ee1a8786e7242bd114d182a4854af620ae81a6440581c17528b32ec65790b` |
+| B04 | `6f7edceec0d892eeee0534015586ba6ae832bb23d3c2b34e2e52a9bf8cc9c75d` |
+
 ## Corrections
 
-None.
+All entries were written by an instance of Claude, the one that assembled the sets and knows the keys.
+
+### 2026-12-28, 19:58 CET: four cases replaced before the first run
+
+**No run on set A or set B took place before this change.** The project files of the development runs were searched for these cases; none was found.
+
+**Why.** A case can only measure something if its key and its spectra belong together. After a training case had turned out to have a wrong key, all
+24 cases were checked again. The check of rule 8 had only counted signals, and a wrong key can give the right number by chance.
+
+**The second check** compares the carbon lines with the shifts predicted for the key. It points to a case
+
+- if two or more carbons with hydrogen have no line within 7 ppm, or
+- if three or more lines that belong to nothing in the key are at least a third as high as the lines of the compound. A third is the measure by which
+  a sample had been excluded in stage 2.
+
+Every case it points to is then examined in its proton and HSQC spectra. It is replaced only if the key contradicts the spectra or a second substance is
+confirmed. Whether a case looks solvable or difficult plays no part.
+
+**Result.**
+
+| | Cases |
+|---|---:|
+| checked | 24 |
+| pointed to by the check | 5 |
+| examined and kept (A10) | 1 |
+| **replaced** | **4** |
+| because the recorded structure contradicts the spectra | 1 (A09) |
+| because of a second substance above the limit | 3 (A01, B03, B04) |
+
+**The successors** are the next cases of the same random order that keep the limits of stage 3, by the rule for dropouts written down before the draw. They had to pass
+the same check: six came up, two of them failed it and were passed over. Two conditions were added, because people have worked openly
+with training cases since: a successor must not be one of them, and must have a Tanimoto similarity below 0.7 to each of them and to set D. The successors
+were cleaned with the same script and searched for names in the same way, and their overlap with the training data of the prediction was looked up.
+
+**What weakens this.** The limits were not chosen in ignorance of the outcome. A first version of the check without written limits had been run on all 24 cases and had pointed to
+A09 and B03. Then the limits were written down and hashed (19:51). The first run with them missed A09, because the program let any
+neighbouring line hide a missing carbon. That was corrected so that a line can hide another carbon only if it is high enough for both, without changing a limit, and all
+24 cases were run again. The exclusion of A09 does not depend on this: its proton spectrum contradicts the key.
+
+**Hashes.** The hashes of the four cases, old and new, are under [Seals](#seals).
+
+| | Before | After |
+|---|---|---|
+| file with the keys | `da3cd20bbc32267b8af32624259386f0dfc5c4b29b916b7f78f59c73449e33e4` | `19739022159d692ab0558a547f07a425165584ac1daabcf7ba371bf3e2269e4a` |
+| file with all sealed hashes | `f2c7acee235cfc633b58ddcf5ccc59e9d2d2462c8a3fd19c418565a867ae5f31` | `6f3f1abe8ea8037a467ee6a3b6dedc256ee3c52c36d54ada3a6eb928f2c01619` |
+
+The second sealed file names the first one, the rules and programs of the check, its results for all cases, and the reason for each replacement. The four
+replaced cases, their keys and their seals are kept unchanged and are published together with the others, so that everybody can check the reasons. The
+report of the blind test names the replacement among its results, not only in an appendix.
+
+### 2026-12-28: how the runs are shut off
+
+The page asks for a computer account that cannot read the folder with the keys. The runs use the same account, but every run is started in the sandbox of the
+operating system (macOS), which applies to the program and everything it starts. **Reason:** the sign-in to the AI service belongs to the
+account.
+
+- Shut off for reading and writing: the keys, the keys of the training cases, the notes of the project, logs of earlier AI sessions, the public test data, results of
+  other runs, and the other cases. The script that starts the runs tries to list each folder inside the sandbox and stops if it can.
+- The sandbox does not shut off the network, because the AI service needs it. The AI itself has no shell, no access to files and none to the web: it works only
+  with the tools of the application ([ai.md](dev/ai.md)). A copy of the keys on another computer was removed.
+
+### 2026-12-28: which answers count as not solved
+
+"Undecided", "nothing fits", "not enough data" and a run that broke off count as not solved, like "no structure can be established". They are reported
+separately from wrong structures. If such a run left a ranking, the rank of the right structure is reported but not counted. The
+answers are graded once, after all ten runs. **Reason:** the page named only one of these endings, and the application knows four.
+
+### 2026-12-28: what was known to those who start the runs
+
+The instance of Claude that coordinates the project and starts the runs had read the accompanying file of the ten cases of set A before: molecular formula,
+solvent and list of experiments, which is what the AI gets as well. It has not seen a key. It has not read the files of the two new cases of set A.
+Faults of the application were corrected after that. According to that instance, independent examiners had found them with other
+data, and none was corrected because of one of these cases.

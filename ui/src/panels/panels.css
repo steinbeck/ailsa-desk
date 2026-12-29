@@ -242,10 +242,10 @@
 .notice-line {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-inline: auto;
-  padding: 2px 4px 2px 12px;
-  border-radius: var(--radius);
+  padding: 3px 12px 3px 14px;
+  border-bottom: 1px solid var(--rule);
   background: var(--beach);
   color: light-dark(#4a2f02, #f6e8c4);
 }
