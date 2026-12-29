@@ -229,8 +229,7 @@ fn alone_and_together(folder: &Path) {
         begun.elapsed()
     };
     let small = |_: usize| timed(&|| drop((0..200_000).map(|i| vec![i; 8]).collect::<Vec<_>>()));
-    let schema =
-        |_: usize| timed(&|| drop(desk_app::ai::tools::questions().count() + usize::from(whole_schema() == 0)));
+    let schema = |_: usize| timed(&|| assert!(whole_schema() > 0));
     let service = Service::start(Options::default(), []);
     let quiet = |_: usize| {
         let stage = Stage::default();
@@ -248,13 +247,30 @@ fn alone_and_together(folder: &Path) {
             }
         })
     };
+    // The same without SQLite: a small file of one's own, written and flushed, or only written.
+    let write = |i: usize, flush: bool| {
+        let name = folder.join(format!("raw-{i}-{flush}"));
+        timed(&|| {
+            let mut file = std::fs::File::create(&name).unwrap();
+            for _ in 0..30 {
+                file.write_all(&[7; 4096]).unwrap();
+                if flush {
+                    file.sync_all().unwrap();
+                }
+            }
+        })
+    };
+    let flushed = |i: usize| write(i, true);
+    let written = |i: usize| write(i, false);
     let engine = |_: usize| timed(&|| drop(desk_ai::Engine::new().unwrap()));
-    let parts: [(&str, &(dyn Fn(usize) -> Duration + Sync)); 5] = [
+    let parts: [(&str, &(dyn Fn(usize) -> Duration + Sync)); 7] = [
         ("200,000 small allocations", &small),
         ("schema of all commands", &schema),
         ("run without a project, to its end", &quiet),
         ("new project and five steps", &project),
         ("start and end of the runtime", &engine),
+        ("30 writes to one file, each flushed", &flushed),
+        ("30 writes to one file, not flushed", &written),
     ];
     for (name, act) in parts {
         for n in [1, 2, 4] {
