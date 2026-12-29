@@ -96,7 +96,8 @@ for (const name of names.sort()) {
     async start(options = {}) {
       const app = await startApp({ program: given.app, env: standIn?.env, ...options });
       running.push(app);
-      // Twice a click on a Mac never arrived, both times in a flow that had not brought its window to the front.
+      // As a person would have it. It does not cure the click that now and then never arrives on the Mac of the CI: seen three
+      // times, in flows 06, 08 and 09, the last time with the window in front. The cause is not known.
       if (process.platform === "darwin") await desk("front", app.child.pid);
       return app;
     },
