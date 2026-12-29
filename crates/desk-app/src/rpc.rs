@@ -107,6 +107,14 @@ fn result_of(app: &App, which: Which) -> Result<Found, Refusal> {
     Ok(Found { state, outcome, stored: Arc::new(stored), ranked })
 }
 
+/// What a conclusion on a candidate could say; from the search it rests on, or from the one that follows every change.
+pub(crate) fn draft(app: &App, key: Option<&str>) -> Result<conclude::Draft, Refusal> {
+    let run = conclude::current_run(&*app.state()?);
+    let found = result_of(app, Which { run, most: Some(checks::LOOKED_AT) })?;
+    let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked, about: key };
+    Ok(conclude::draft(app, &found.state, &result, key))
+}
+
 pub(crate) fn take<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {
     serde_json::from_value(params).map_err(|e| Refusal {
         code: "bad_request".into(),
@@ -129,17 +137,12 @@ pub fn is_change(method: &str) -> bool {
 }
 
 pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refusal> {
-    let places = diagnostics::places_in(&params);
+    let given = diagnostics::given(&params);
     let reply = carry_out(app, method, params);
     if let Err(refusal) = &reply
         && !diagnostics::is_ordinary(refusal)
     {
-        let text = match app.state() {
-            Ok(state) => diagnostics::without_names(&refusal.text.en, &state),
-            Err(_) => refusal.text.en.clone(),
-        };
-        let text = places.iter().fold(text, |text, name| text.replace(name, "…"));
-        app.problems.note(method, &refusal.code, &text);
+        diagnostics::note(app, method, &refusal.code, &refusal.text.en, &given);
     }
     reply
 }
@@ -215,7 +218,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             struct P {
                 text: String,
             }
-            app.problems.note("interface", "error", &take::<P>(params)?.text);
+            diagnostics::note(app, "interface", "error", &take::<P>(params)?.text, &[]);
             give(Value::Null)
         }
         "project.close" => {
@@ -315,8 +318,10 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
         "settings.set" => give(settings::set(app, &params)?),
         "candidates" => give(&*result_of(app, take(params)?)?.ranked),
         "checks" => {
-            let found = result_of(app, take(params)?)?;
-            let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
+            let which: Which = take(params)?;
+            let found = result_of(app, Which { most: Some(checks::LOOKED_AT), ..which })?;
+            let result =
+                checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked, about: None };
             give(checks::list(app, &found.state, &result))
         }
         "conclusion.draft" => {
@@ -326,9 +331,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
                 key: Option<String>,
             }
             let p: P = take(params)?;
-            let found = result_of(app, Which { run: None, most: Some(50) })?;
-            let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked };
-            give(conclude::draft(app, &found.state, &result, p.key.as_deref()))
+            give(draft(app, p.key.as_deref())?)
         }
         "what_if" => {
             #[derive(Deserialize)]

@@ -4,6 +4,7 @@ import type { Origin } from "./Origin";
 import type { Text } from "./Text";
 
 /**
- * Something entered that no correlation says: a bond, a rule, a fragment, an open or decided question about an atom.
+ * Something a person or an AI decided about what is searched: a bond, a rule, a fragment, a condition, a question about an atom,
+ * the choice of a correlation.
  */
 export type Assumption = { id: Id, text: Text, basis: Text, by: Origin, };

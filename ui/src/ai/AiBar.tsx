@@ -13,6 +13,7 @@ import { Button } from "../parts";
 import { Icon } from "../parts/icons";
 import { Cost, RaiseLimit } from "./Limit";
 import { type Look, partSaid } from "./looks";
+import { lastWords } from "./words";
 import "./ai.css";
 
 function doing({ tool, input }: Look): string {
@@ -47,18 +48,6 @@ export function explained(run: AiRun): string | null {
     default:
       return null;
   }
-}
-
-/** The last whole sentence of what it said: enough to know what is going on. */
-function lastWords(text: string): string {
-  const line =
-    text
-      .replace(/[*_`#>]+/g, "")
-      .trim()
-      .split(/\n+/)
-      .at(-1) ?? "";
-  const sentences = line.match(/[^.!?]+[.!?]+(?=\s|$)/g);
-  return (sentences?.slice(-2).join("") ?? line).trim();
 }
 
 export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): ReactNode {

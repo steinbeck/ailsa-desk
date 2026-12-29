@@ -87,10 +87,9 @@ fn ion(text: &str) -> String {
     if outside.is_empty() { spaced } else { format!("{spaced}]^{{{outside}}}") }
 }
 
-/// Rounded as by hand: a five goes up, whatever its binary form.
+/// With the minus sign of print.
 fn fixed(value: f64, digits: usize) -> String {
-    let nudge = 1e-7f64.copysign(value);
-    format!("{:.digits$}", value + nudge).replace('-', "−")
+    desk_core::text::fixed(value, digits).replace('-', "−")
 }
 
 /// Shift of the peak itself where the atom only holds its rounded value, so that nothing is rounded twice.

@@ -69,8 +69,18 @@ two entries are enough for it, the app names them, after trying that they really
 **D-45 LSD is told apart equal heteroatoms where an entry names one of them.** By a correlation that says nothing, see
 `docs/dev/lsd-behaviour.md`. *Why:* without it, a rule such as "this oxygen carries the methyl group" could lose the right structure
 without a message. *Evidence:* found by comparing LSD with a program that tries everything on two million random inputs; ten of
-690,000 complete runs had missed something, and none of 350,000 afterwards. *Rejected:* giving the atom the symbol of another element (few to choose from, and
+690,000 complete runs had missed something, and none of 350,000 afterwards. A reviewer found the same fault independently with known
+structures. `tests/engines/known/complete.txt` holds 1,280 problems with several equal heteroatoms and their complete answers, worked out
+with Surge and RDKit and without any code of ours; 90,000 more of the kind agree as well. They also showed that "a proton on one of these
+equivalent atoms" was told to LSD as "on each of them" where the symmetry moves the other end of the correlation, too. *Rejected:* giving the atom the symbol of another element (few to choose from, and
 fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
+
+**D-48 One guard ends what a killed core leaves running.** The core starts its own program a second time as `guard` and tells it over a
+pipe which programs it starts: engines, the chemistry service, Claude Code. When the pipe closes, whatever the reason, the guard ends
+what is left, and itself. The next start of the core puts away the folders of killed searches. *Why:* LSD went on for hours at full
+load and filled the disk with 17 MB per second. *Evidence:* `crates/desk-app/tests/orphans.rs` kills the real program during a search, on all
+three systems. *Rejected:* `PR_SET_PDEATHSIG` on Linux and a job object on Windows, because macOS has neither and three ways would have
+to be tested; a guard for each program, because it doubles the time of a run that needs ten milliseconds.
 
 ## Interface
 
@@ -132,6 +142,13 @@ rings of three and four, eight patterns). Two kinds are left out because the dif
 pointing outwards aromatic (2,3-dimethylidene-2,3-dihydrofuran) and finds benzene in bicyclo[2.2.2]octatrienes. *Price:* systems that
 are aromatic only as a whole, such as azulene, are not found; draw them with "any bond".
 
+**D-49 A fragment with bond orders is in a structure if one drawing of the structure contains it as a whole.** *Why:* where the double
+bonds of a benzene ring stand is a matter of the drawing, so the answer must not depend on it; but taking each bond by itself for single
+or double found cyclohexane in benzene, and forbidding a saturated ring removed toluene. *Evidence:* 5,310 answers of RDKit about 52
+structures in every way to draw them and 59 fragments (`tests/engines/known/fragments.txt`), 290 of them different before. *Price:* "C-C-C"
+is in propenylbenzene but not in benzene, and cyclooctatetraene contains the chain of alternating bonds although its bonds do not
+alternate at will; both follow from the same rule.
+
 **D-38 The skeletons that come with LSD are read where LSD is installed.** 481 terpene skeletons by Jean-Marc Nuzillard, offered by
 name. *Why:* the files are part of LSD (GPL) and stay in its package; the app reads them like any other data and copies nothing into
 its own source. The 42 building blocks beside them are ours.
@@ -156,7 +173,7 @@ excludes the right structure for good, while a held one only leaves more candida
 six correlations over four bonds and three of 33 ordinary ones. One data set; to be checked on the development sets. *Checked on
 2026-12-28:* 40 % stays for CH3; sp2 CH now 30 %, other CH and CH2 25 % (`docs/dev/proposals.md`).
 
-**D-84 The solvent: first the person, then the lines, then the file.** What a person or an AI enters for the sample counts for all spectra.
+**D-88 The solvent: first the person, then the lines, then the file.** What a person or an AI enters for the sample counts for all spectra.
 Otherwise a 13C spectrum decides by number and spacing of its lines, and only then what the file of the spectrum says. *Why:* parameter
 files keep the solvent of an earlier measurement. In the published APT of anethole the file says D2O and the lines say CDCl3; the three lines
 at 77 ppm became three carbons, and two real ones were dropped, even after the solvent had been entered. *Evidence:*
@@ -255,6 +272,19 @@ of the app. *Rejected:* asking figshare for the newest file and its checksum, as
 `ailsa dereplicate`, line by line. Without one, AILSA's allowance for coinciding signals puts the largest molecules first, so every
 distinct shift counts. *Evidence:* four spectra derived from known compounds: with the allowance the example of the tour was answered
 with a molecule of 83 carbon atoms, without it each of the four came first among 1.1 million (`docs/dev/lookup.md`).
+
+## Report
+
+**D-39 A report shows the entries its conclusion was drawn from.** If somebody changes a correlation afterwards, the report still
+shows the earlier entries and says at its head that there are later ones. *Why:* a conclusion states facts about its entries
+("satisfies all 42 correlations used"); beside newer entries such sentences are false, and nobody who has only the report can see
+that. *Rejected:* showing the newest entries with a warning; withdrawing a conclusion with every change, which would take a person's
+judgement away. *Price:* files exported on their own hold the newest entries.
+
+**D-44 Every sentence of a report is checked against its project, and an unknown one is an error.** `tools/verify/check_report.py`
+reads the project with its own code. *Why:* a reviewer found that the report named wrong protons, left out lines written by hand and
+passed the choices of the app off as those of a person, while all tests were green. They had compared files, not sentences.
+*Price:* a new sentence needs a rule in both languages.
 
 ## Data and rules
 

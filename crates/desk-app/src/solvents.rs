@@ -2,7 +2,7 @@
 
 use desk_core::model::{Origin, PeakRole, Sample};
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -277,9 +277,9 @@ impl Found {
     }
 
     /// Role and explanation for such a line.
-    pub fn mark(&self, nucleus: Option<&str>, ppm: f64) -> Option<(PeakRole, Text)> {
-        let (name, at) = self.line(nucleus, ppm)?;
-        Some((PeakRole::Solvent, text!("where {} has its signal ({:.2})", "wo {} sein Signal hat ({:.2})"; name, at)))
+    pub fn mark(&self, nucleus: Option<&str>, shift: f64) -> Option<(PeakRole, Text)> {
+        let (name, at) = self.line(nucleus, shift)?;
+        Some((PeakRole::Solvent, text!("where {} has its signal ({})", "wo {} sein Signal hat ({})"; name, ppm(at))))
     }
 }
 

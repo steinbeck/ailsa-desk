@@ -15,7 +15,7 @@ use desk_core::model::{Actor, Atom, Bond, Entity, Hybrid, Id, Origin, SearchOutc
 use desk_core::problem_of::{Posed, number, pose};
 use desk_core::state::State;
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -262,7 +262,7 @@ fn named(state: &State, posed: &Posed, line: &Line) -> InputLine {
                 from.strip_prefix("atom:").and_then(|n| n.parse().ok()).and_then(|n: usize| posed.atoms.get(n))
             {
                 let name = state.get::<Atom>(id).map_or_else(String::new, |a| {
-                    let shift = a.shift.map(|s| format!(" ({s:.2})")).unwrap_or_default();
+                    let shift = a.shift.map(|s| format!(" ({})", ppm(s))).unwrap_or_default();
                     format!("{}{shift}", a.label)
                 });
                 return with(Some(id.clone()), Some(Text::same(&name)));
