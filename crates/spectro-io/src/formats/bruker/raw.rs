@@ -1,6 +1,6 @@
 //! Raw data: `fid` and `ser`.
 
-use super::{Measurement, Numbers, locate, lost_values, parameters};
+use super::{FOUND, Measurement, Numbers, UNDECIDED, locate, lost_values, parameters};
 use crate::bytes::{check_points, join, text};
 use crate::classify::{Indirect, nucleus};
 use crate::data::{Axis, Block, Dataset, Domain, Encoding2D, Sampling, Unit};
@@ -64,8 +64,13 @@ impl<'a> Plan<'a> {
 
         // Positive values are from UXNMR and mean something else.
         let exponent = m.acqus.integer("NC").filter(|nc| *nc < 0);
-        let numbers = Numbers::new(&m.acqus, "BYTORDA", "DTYPA", exponent)
-            .map_err(|what| Error::unsupported(&path, format!("the file contains {what}")))?;
+        let numbers = if m.unsaved {
+            remarks.push(FOUND.to_owned());
+            Numbers::from_values(&m.source.read(&path)?).ok_or_else(|| m.malformed("acqus", UNDECIDED))?
+        } else {
+            Numbers::new(&m.acqus, "BYTORDA", "DTYPA", exponent)
+                .map_err(|what| Error::unsupported(&path, format!("the file contains {what}")))?
+        };
         let width = numbers.width();
         let file_bytes = m.source.size(&path).and_then(|b| usize::try_from(b).ok()).unwrap_or(0);
         let available = file_bytes / width;

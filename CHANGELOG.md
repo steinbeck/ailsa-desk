@@ -58,6 +58,9 @@ readable.
 
 ### Fixed
 
+- Bruker spectra and FIDs whose saved parameters (`procs`, `acqus`) are missing could appear as pure noise or as an empty map, because the byte
+  order was taken from the settings of the editor. It is now found from the values themselves, and the spectrum says so; if they do not
+  tell, it is not read.
 - A processed 2D spectrum of Bruker whose saved parameters of the indirect dimension (`proc2s`) are missing counted rows and was called not
   transformed. Its axis now follows from the measurement, with a warning at the spectrum. If the matrix is stored in tiles whose size nobody
   knows then, it is not read; before, its values could stand in the wrong places without a word.

@@ -456,6 +456,48 @@ impl Numbers {
         Ok(Self { endian, double, scale: 2f64.powi(exponent) })
     }
 
+    /// Decides by the values themselves, for files whose order and type were not saved; the editor has another order in 15 of 50
+    /// folders. None if they do not tell.
+    ///
+    /// Read in the wrong order, the noisiest byte of a number becomes its first one, and nearly all values are huge. In 257 real
+    /// spectra the middle value was then larger by 4 to 30 bits. The size of the factor is unknown and left out.
+    fn from_values(bytes: &[u8]) -> Option<Self> {
+        const PIECES: usize = 1 << 16;
+        if bytes.len() < 4 {
+            // That the file is empty or cut short is said elsewhere.
+            return Some(Self { endian: Endian::Little, double: false, scale: 1.0 });
+        }
+        // Pieces of eight bytes are whole numbers of either type.
+        let step = (bytes.len() / 8).div_ceil(PIECES).max(1);
+        let sample: Vec<u8> = bytes.as_chunks::<8>().0.iter().step_by(step).flatten().copied().collect();
+        let sample = if sample.is_empty() { bytes } else { &sample };
+        let as_double = |endian| {
+            let real = |v: &f64| *v != 0.0;
+            let usual = |v: &f64| (2f64.powi(-60)..2f64.powi(90)).contains(&v.abs());
+            let all = f64s(sample, endian).filter(real).count();
+            all > 0 && f64s(sample, endian).filter(real).filter(usual).count() * 100 >= all * 99
+        };
+        let found = |endian, double| Some(Self { endian, double, scale: 1.0 });
+        match (as_double(Endian::Little), as_double(Endian::Big)) {
+            (true, false) => return found(Endian::Little, true),
+            (false, true) => return found(Endian::Big, true),
+            (true, true) => return None,
+            (false, false) => {}
+        }
+        let middle = |endian| {
+            let mut sizes: Vec<u32> = i32s(sample, endian).map(i32::unsigned_abs).filter(|v| *v > 0).collect();
+            let half = sizes.len() / 2;
+            (!sizes.is_empty()).then(|| f64::from(*sizes.select_nth_unstable(half).1).log2())
+        };
+        let (little, big) = (middle(Endian::Little)?, middle(Endian::Big)?);
+        // Less than a factor of four is no difference.
+        match little - big {
+            d if d <= -2.0 => found(Endian::Little, false),
+            d if d >= 2.0 => found(Endian::Big, false),
+            _ => None,
+        }
+    }
+
     fn width(self) -> usize {
         if self.double { 8 } else { 4 }
     }
@@ -475,6 +517,10 @@ impl Numbers {
         0
     }
 }
+
+/// What to say about numbers read by [`Numbers::from_values`].
+const FOUND: &str = "how the numbers are stored was not saved with them; it was found from the values themselves, and their common factor is unknown, so the intensities cannot be compared with those of other spectra";
+const UNDECIDED: &str = "how the numbers are stored was not saved with them, and the values do not tell";
 
 fn lost_values(count: usize) -> String {
     format!("{count} values in the file are not numbers and were set to zero")

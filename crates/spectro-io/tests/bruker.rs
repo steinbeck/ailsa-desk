@@ -344,7 +344,7 @@ fn the_axis_is_not_taken_from_the_settings_of_the_editor() {
         ])
     };
     let whole = read_first(&turned("4"));
-    assert!((whole.axes[1].first - 10.0).abs() < 1e-6 && whole.block.re[4] == 8.0, "{:?}", whole.axes[1]);
+    assert!((whole.axes[1].first - 10.0).abs() < 1e-6 && whole.block.re[4] == 4.0, "{:?}", whole.axes[1]);
     let tiled = spectro_io::scan(&turned("2")).finds.remove(0);
     assert!(matches!(tiled.status, FindStatus::Damaged { .. }), "{:?}", tiled.status);
 
@@ -358,4 +358,30 @@ fn the_axis_is_not_taken_from_the_settings_of_the_editor() {
     ]);
     let (first, width) = axis(&read_first(&plane), 0);
     assert!((first - 200.0).abs() < 0.02 && (width + 200.0).abs() < 0.03, "{first} {width}");
+}
+
+/// Floating-point numbers are recognised in either order, and what could be either is not read.
+#[test]
+fn numbers_that_do_not_tell_their_order_are_refused() {
+    let folder = |values: Vec<u8>| {
+        source(vec![
+            ("1/acqus", ACQUS.into()),
+            ("1/pdata/1/proc", with(PROCS, &[("BYTORDP", "1")])),
+            ("1/pdata/1/1r", values),
+        ])
+    };
+    let values = [0.5, -3.25, 1000.0, 7e5, -0.1, 12.0, 1.5e9, 3.0];
+    let (little, big): (Vec<u8>, Vec<u8>) = (
+        values.iter().flat_map(|v: &f64| v.to_le_bytes()).collect(),
+        values.iter().flat_map(|v: &f64| v.to_be_bytes()).collect(),
+    );
+    for bytes in [little, big] {
+        assert_eq!(read_first(&folder(bytes)).block.re, values);
+    }
+    // The same from both ends.
+    let either =
+        [0x0102_0201, 0x0304_0403, 0x1122_2211, 0x0506_0605, 0x0101_0101, 0x2233_3322, 0x0707_0707, 0x0102_0201];
+    let find = spectro_io::scan(&folder(ints(either))).finds.remove(0);
+    let FindStatus::Damaged { error } = find.status else { panic!("{:?}", find.status) };
+    assert!(error.message.contains("the values do not tell"), "{}", error.message);
 }

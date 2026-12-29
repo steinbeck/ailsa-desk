@@ -231,3 +231,42 @@ fn jcamp_infrared() {
     assert!(close(data.block.re[0], 0.9478, 1e-12));
     assert_eq!(data.remarks, ["vertical axis: transmittance"]);
 }
+
+/// Real spectra of both byte orders without what was saved about their numbers. Whatever the editor says about order and type,
+/// the values are those of the file; only their common factor is unknown.
+#[test]
+fn bruker_numbers_whose_order_was_not_saved() {
+    for (sample, saved, editor, data) in [
+        ("processed-big-endian/1", "pdata/1/procs", "pdata/1/proc", "pdata/1/1r"),
+        ("processed-little-endian/1", "pdata/1/procs", "pdata/1/proc", "pdata/1/1r"),
+        ("hmbc-columns/5", "pdata/1/procs", "pdata/1/proc", "pdata/1/2rr"),
+        ("xwinnmr-fid/1", "acqus", "acqu", "fid"),
+        ("nus-hsqc/21", "acqus", "acqu", "ser"),
+    ] {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/bruker").join(sample);
+        let text = |name: &str| std::fs::read_to_string(root.join(name)).unwrap();
+        let read = |parameters: (&str, String)| {
+            let others = ["acqus", "acqu2s", "pdata/1/procs", "pdata/1/proc2s", data];
+            let others = others.into_iter().filter(|name| *name != saved && root.join(name).exists());
+            let mut files: Vec<_> =
+                others.map(|name| (format!("1/{name}"), std::fs::read(root.join(name)).unwrap())).collect();
+            files.push((format!("1/{}", parameters.0), parameters.1.into_bytes()));
+            let source = MemorySource::new("test", files);
+            let find = spectro_io::scan(&source).finds.into_iter().find(|f| data.starts_with(&f.part)).unwrap();
+            spectro_io::read(&source, &find).unwrap()
+        };
+        let whole = read((saved, text(saved)));
+        let (order, kind) = if saved == "acqus" { ("BYTORDA", "DTYPA") } else { ("BYTORDP", "DTYPP") };
+        for (big, double) in [("0", "0"), ("1", "0"), ("0", "2")] {
+            let mut lines: Vec<String> = text(saved).lines().map(str::to_owned).collect();
+            lines.retain(|l| ![order, kind].iter().any(|n| l.starts_with(&format!("##${n}="))));
+            lines.splice(1..1, [format!("##${order}= {big}"), format!("##${kind}= {double}")]);
+            let found = read((editor, lines.join("\n")));
+            let factor = whole.block.re[largest(&whole.block.re)] / found.block.re[largest(&found.block.re)];
+            assert_eq!(factor.log2().fract(), 0.0, "{sample}, editor {big} {double}: {factor}");
+            let same = found.block.re.iter().zip(&whole.block.re).all(|(is, was)| is * factor == *was);
+            assert!(same && found.block.re.len() == whole.block.re.len(), "{sample}, editor {big} {double}");
+            assert!(found.remarks.iter().any(|r| r.contains("found from the values")), "{:?}", found.remarks);
+        }
+    }
+}
