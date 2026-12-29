@@ -126,6 +126,7 @@ it out and name it in their answer.
   through the bridge.
 - `mcp.rs`: the bridge as a program. `tools/check-mcp.py` compares its messages with the official schemas.
 - `examples/live.rs`: a small task for a real service.
+- `examples/delay.rs`: where the time goes before the first request: disk, SQLite, `localhost`, certificates, key store. Asks no AI.
 - `ui/dev/ai-live.mjs`, `ui/dev/talk-live.mjs`, `ui/dev/visit-live.mjs`: the whole core with the installed Claude Code on made-up
   data, as solver, as reviewer, with a person who speaks and takes over in the middle, and as a program from outside.
 - `ui/dev/review-live.mjs`: a real model against a wrong structure for the example. Says whether it found the mistake. `ui/dev/access.mjs` and `ui/dev/outside.mjs` take pictures of the interface.

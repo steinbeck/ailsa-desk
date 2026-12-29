@@ -6,6 +6,10 @@ readable.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows each connection to a model on your own computer (Ollama, LM Studio, vLLM) waited 0.3 s for an address nobody listens on.
+
 ## [0.1.0] - 2026-12-29
 
 The first preview. It is a prototype: check its results, and expect errors.
