@@ -69,7 +69,7 @@ They are reported as unused and unchecked, and the functions in `insight` refuse
 |---|---|
 | `Refused(text)` | The program did not accept the input. |
 | `Contradiction(text)` | It accepted it and found that nothing can satisfy it. Counts as a complete search without solution. |
-| `Cancelled`, `TimeLimit` | `task.cancel` was set, or `task.deadline` passed. Return within about a second and leave no process behind. |
+| `Cancelled`, `TimeLimit` | `task.cancel` was set, or `task.deadline` passed. Return within about a second and leave no process behind. Start the program with `process::start`: then it also ends if the core is killed. |
 | `SolutionLimit` | There are, or may be, more than `task.max_solutions`. |
 | `Failed(text)` | It crashed, or the output breaks off or cannot be read. |
 | `Complete` | None of these, and there is evidence for it: a closing line, a count that matches. An empty output is no evidence. |

@@ -104,6 +104,11 @@ pub struct Version {
     pub raw: bool,
     /// How the version was made from the raw data; only for `own`.
     pub recipe: Option<Recipe>,
+    /// Why a person should look at this version before it is used: its automatic phase is uncertain. Gone once somebody has
+    /// processed the spectrum by hand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub doubt: Option<Text>,
 }
 
 /// Steps from raw data to a spectrum, one list per dimension, slowest first.

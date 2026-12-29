@@ -24,6 +24,18 @@ Alle Tasten lassen sich [ändern oder ausschalten](action:keys). Einzelne Buchst
 
 In der Atomliste gehst Du mit den Pfeilen nach oben und unten von Atom zu Atom, Enter wählt eines aus, Strg oder Cmd und Enter nimmt ein weiteres hinzu. In der Korrelationstabelle wirken alle Pfeiltasten. Die Ränder der Seitenspalten bewegst Du mit den Pfeilen nach links und rechts.
 
+## Im Spektrum
+
+| Taste | bewirkt |
+|---|---|
+| `Z`, mit Umschalt | vergrößern, verkleinern |
+| Pfeile | den Ausschnitt verschieben, mit Umschalt weiter |
+| `+` und `-` | mehr oder weniger Höhe, in einer Karte tiefere oder höhere Konturen |
+| `B` | einen Bereich wählen: mit den Pfeilen zu einer Ecke, Enter, zur anderen, Enter |
+| `F` | wieder alles |
+
+Was aus dem Bereich wird, hängt wie bei der Maus vom Werkzeug ab: Das Grundwerkzeug vergrößert ihn, **Signale** (`K`) wählt aus, was darin liegt, **Integral** (`I`) integriert ihn. In einem 1D-Spektrum ist die untere Kante des Kastens die Schwelle für Signale. Zweimal Enter an derselben Stelle ist ein Klick. Während Du wählst, sagt eine Zeile, wo Du bist; Esc bricht ab.
+
 ## Sehen
 
 Hell, dunkel oder wie das System, und die Fläche der Spektren getrennt: [Einstellungen](action:settings). Verlangt das System mehr Kontrast oder weniger Bewegung, folgt die App. Nichts steht nur in der Farbe; Stricharten, Zeichen und Zahlen sagen dasselbe. Die Schrift wächst mit der Vergrößerung des Fensters.

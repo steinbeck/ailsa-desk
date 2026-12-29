@@ -19,8 +19,19 @@ export async function openPaths(paths: readonly string[]): Promise<void> {
   await attempt(run("data.import", { paths: [...paths] }));
 }
 
+/** Only the Mac has a dialog for files and folders together. Elsewhere there are two ways, and both have to be in sight. */
+export const oneDialog = shell.platform === "darwin";
+
+/** The name of the way that leads to the folder of a spectrometer. */
+export const openName = () => tr(oneDialog ? "start.openFolder" : "start.openDirectory");
+
 export async function openSpectra(): Promise<void> {
-  await openPaths(await shell.pickData(true));
+  await openPaths(await shell.pickData(oneDialog ? "either" : "folders"));
+}
+
+/** Single files: JCAMP-DX, a ZIP archive, mzML, and whatever else is no folder. */
+export async function openFiles(): Promise<void> {
+  await openPaths(await shell.pickData("files"));
 }
 
 export async function openProject(): Promise<void> {

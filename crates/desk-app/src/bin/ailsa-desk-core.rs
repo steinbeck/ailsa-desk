@@ -80,6 +80,8 @@ fn json_frame(message: &impl serde::Serialize) -> Frame {
 }
 
 fn serve(arguments: &[String]) -> ExitCode {
+    // Before anything else is started: what we start must not outlive us.
+    let guarded = std::env::current_exe().and_then(|own| leash::start(&own));
     let (out, frames) = channel::<Frame>();
     let writer = std::thread::spawn(move || {
         let mut to = BufWriter::new(stdout().lock());
@@ -120,6 +122,13 @@ fn serve(arguments: &[String]) -> ExitCode {
         .and_then(|text| serde_json::from_slice(&text).ok())
     {
         app.lookup.offer_instead(offer);
+    }
+    if let Err(e) = guarded {
+        app.problems.note("core", "guard", &e.to_string());
+    }
+    {
+        let app = Arc::clone(&app);
+        std::thread::spawn(move || desk_app::search::clear_leftovers(&app.places.scratch));
     }
     app.keep_saving();
     if let Err(refusal) = app.ai_open_door() {
@@ -190,6 +199,10 @@ fn main() -> ExitCode {
     match arguments.first().map(String::as_str) {
         Some("serve") => serve(&arguments),
         Some("mcp") => desk_ai::mcp::bridge(&data(&arguments)),
+        Some(leash::COMMAND) => {
+            leash::guard(stdin().lock());
+            ExitCode::SUCCESS
+        }
         Some("--version") => {
             println!("ailsa-desk-core {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS

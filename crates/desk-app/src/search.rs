@@ -244,6 +244,43 @@ impl Scratch {
     }
 }
 
+/// Puts away the folders of searches whose core was killed. An engine that still runs there is asked to stop first; the
+/// folder of another core that is at work stays.
+pub fn clear_leftovers(scratch: &std::path::Path) {
+    let Ok(list) = std::fs::read_dir(scratch) else { return };
+    let left: Vec<std::path::PathBuf> = list
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name();
+            let core = name.to_str().and_then(|n| n.strip_prefix("search-")?.split_once('-'));
+            let core = core.filter(|(_, n)| n.parse::<u64>().is_ok()).and_then(|(core, _)| core.parse::<u32>().ok());
+            core.is_some_and(|core| core != std::process::id() && !leash::is_running(core))
+        })
+        .map(|entry| entry.path())
+        .collect();
+    if left.is_empty() {
+        return;
+    }
+    left.iter().for_each(|folder| ask_to_stop(folder));
+    // LSD looks about ten times per second. On Windows its folder cannot be removed before.
+    std::thread::sleep(Duration::from_secs(1));
+    for folder in left {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}
+
+/// LSD ends when it finds this file beside its input.
+fn ask_to_stop(folder: &std::path::Path) {
+    let Ok(list) = std::fs::read_dir(folder) else { return };
+    for entry in list.flatten() {
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            ask_to_stop(&entry.path());
+        } else if entry.file_name() == "solncounter" {
+            let _ = std::fs::write(folder.join("stoplsd"), "");
+        }
+    }
+}
+
 impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);

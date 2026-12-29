@@ -10,6 +10,7 @@ import { goTo, useStage } from "../core/stage";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, tr } from "../i18n";
 import { askFormula } from "../workbench/FormulaDialog";
+import { chooseIn } from "./region";
 import {
   type Arrangement,
   arrange,
@@ -110,6 +111,20 @@ const nearer = (id: string, factor: number, keys: string, also: string[]): Actio
 const others: Action[] = [
   nearer("zoomIn", 0.5, "Z", ["zoom in", "magnify", "vergrößern", "näher"]),
   nearer("zoomOut", 2, "Shift+Z", ["zoom out", "verkleinern", "weiter weg"]),
+  {
+    id: "spectrum.region",
+    group: "spectra",
+    name: () => tr("action.region"),
+    keys: "B",
+    scope: "spectrum",
+    also: ["box", "range", "area", "select", "Bereich", "auswählen", "Ausschnitt", "zoom"],
+    can: onStage,
+    act: () => {
+      // Several on one axis share a view, which has the name of the first.
+      const active = activeSpectrum()?.id;
+      for (const view of [...(active ? [active] : []), ...shownSpectra().map(s => s.id)]) if (chooseIn(view)) return;
+    },
+  },
   {
     id: "spectrum.all",
     group: "spectra",

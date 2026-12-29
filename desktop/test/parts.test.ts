@@ -10,6 +10,7 @@ import { FrameReader, lengthOf } from "../src/frames.ts";
 import { placeOn, readKept } from "../src/keepWindow.ts";
 import { HOME, isPage, mayOpen } from "../src/links.ts";
 import { template, withLetters } from "../src/menu.ts";
+import { pickProperties } from "../src/pick.ts";
 import { coreEnvironment, places, referenceFolder } from "../src/places.ts";
 
 const wire = (...frames: number[][]) =>
@@ -252,4 +253,15 @@ test("the large database stays on this computer under Windows", () => {
   assert.match(folder ?? "", /Local[/\\]Ailsa-Desk[/\\]reference$/);
   assert.deepEqual(referenceFolder("win32", {}), []);
   assert.deepEqual(referenceFolder("darwin", { LOCALAPPDATA: "x" }), []);
+});
+
+test("files can be chosen on every system, and only the Mac offers files and folders in one dialog", () => {
+  for (const platform of ["darwin", "win32", "linux"] as const) {
+    assert.ok(pickProperties("files", platform).includes("openFile"), platform);
+    assert.ok(!pickProperties("files", platform).includes("openDirectory"), platform);
+    assert.deepEqual(pickProperties("folders", platform), ["openDirectory", "multiSelections"]);
+  }
+  assert.deepEqual(pickProperties("either", "darwin").slice(0, 2), ["openFile", "openDirectory"]);
+  assert.ok(!pickProperties("either", "win32").includes("openDirectory"));
+  assert.deepEqual(pickProperties({ odd: true }, "linux"), ["openFile", "multiSelections"]);
 });
