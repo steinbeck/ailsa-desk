@@ -110,6 +110,14 @@ fn what_is_no_such_structure_is_said_in_words() {
         "bonds": [{ "a": 7, "b": 9, "order": 1 }] } });
     let drawn: Drawn = serde_json::from_value(drawn).unwrap();
     assert_eq!(test(&s.app, &s.app.state().unwrap(), &drawn).unwrap().verdict, IdeaVerdict::OtherAtoms);
+    // The sentences the chemistry service has of its own are there in both languages.
+    for (text, en, de) in [
+        ("InChI=1S/nonsense", "the InChI cannot be read", "Der InChI lässt sich nicht lesen"),
+        ("C1CC(", "the SMILES cannot be read", "Das SMILES lässt sich nicht lesen"),
+    ] {
+        let said = ask(&s, text).unwrap_err().text;
+        assert!(said.en.contains(en) && said.de.contains(de) && !said.de.contains(en), "{said:?}");
+    }
 }
 
 #[test]
