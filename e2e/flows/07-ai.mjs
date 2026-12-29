@@ -114,6 +114,8 @@ export default async function flow({ start, step, shot, folder, standIn }) {
     await button(/^(Pause|Anhalten)$/).click();
     await until("the pause", async () => (await state()) === "paused");
     await shot(page, "paused");
+    // What was under way when the button was pressed comes to its end first.
+    await sleep(2000);
     const steps = (await record()).length;
     await sleep(4000);
     assert.equal((await record()).length, steps, "something changed during the pause");

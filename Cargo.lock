@@ -706,6 +706,8 @@ dependencies = [
  "desk-ai",
  "desk-app",
  "desk-core",
+ "rusqlite",
+ "schemars",
  "serde_json",
  "tempfile",
 ]
