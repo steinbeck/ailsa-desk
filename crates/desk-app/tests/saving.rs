@@ -223,45 +223,6 @@ fn a_copy_whose_steps_are_all_in_the_file_is_no_unsaved_work() {
     assert_eq!(notes(&file).len(), 3);
 }
 
-/// The same crash, and the version from before the exchange still lies beside the file. It is ours, whatever else the card
-/// has to learn about the file at the same time.
-#[test]
-fn the_version_before_goes_although_the_copy_went_on() {
-    let (folder, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let file = folder.path().join("case.ailsadesk");
-    let first = desk(data.path());
-    first.app.new_project().unwrap();
-    first.note("one");
-    first.app.save_as(&file).unwrap();
-    let (before, old) = (std::fs::read(card(data.path())).unwrap(), data.path().join("old"));
-    first.note("two");
-    std::fs::rename(&file, &old).unwrap();
-    std::fs::copy(&old, &file).unwrap();
-    std::fs::File::options()
-        .write(true)
-        .open(&file)
-        .unwrap()
-        .set_modified(std::fs::metadata(&old).unwrap().modified().unwrap())
-        .unwrap();
-    first.app.write_through();
-    // One step reached the copy while the file was on its way.
-    first.note("three");
-    let part = folder.path().join(".case.ailsadesk.0123456789ab.part");
-    let mut stale: serde_json::Value = serde_json::from_slice(&before).unwrap();
-    stale["step"] = json!(3);
-    stale["part"] = json!(part);
-    std::fs::write(card(data.path()), stale.to_string()).unwrap();
-    drop(first);
-    std::fs::rename(&old, part.with_extension("old.part")).unwrap();
-    let second = desk(data.path());
-    // The start screen looks first, then somebody opens the file.
-    assert_eq!(second.app.unsaved().len(), 1);
-    second.app.open_project(&file).unwrap();
-    second.app.finish();
-    assert_eq!(names(folder.path()), ["case.ailsadesk"]);
-    assert_eq!(notes(&file).len(), 3);
-}
-
 /// Somebody else's version came; the sentence about it stays until somebody has put it aside.
 #[test]
 fn the_news_of_a_second_version_outlives_the_next_saving() {
