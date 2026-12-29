@@ -18,7 +18,7 @@ CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
 >   app**, from the formula and the shifts alone, mostly compounds it said it recognised. So the test does not show how well it does with
 >   compounds nobody has described. [Results](docs/BLIND-TEST-RESULTS.md)
 
-**Download:** [the first preview, 0.1.0](https://github.com/steinbeck/ailsa-desk/releases/latest), for macOS, Windows and Linux.
+**Download:** [the newest version](https://github.com/steinbeck/ailsa-desk/releases/latest), a preview, for macOS, Windows and Linux.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/spectra-dark.webp">
@@ -113,10 +113,6 @@ Everything described on this page can be tried out. That does not mean that it i
 
 - Non-uniformly sampled 2D data are recognised, but not reconstructed.
   ([#42](https://github.com/steinbeck/ailsa-desk/issues/42))
-- 2D files from JEOL (.jdf) that were already processed in Delta were never tried, because no public one was found. Check the
-  shifts, or open the raw data. ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
-- UV/Vis spectra in JCAMP-DX were tried with a made-up file only. Compare the first ones with the program that wrote them.
-  ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
 
 **Working with spectra**
 
@@ -135,8 +131,6 @@ Everything described on this page can be tried out. That does not mean that it i
   a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
 - That a real AI asks before it changes a decision of yours has only been shown with a simulated one. Look at your decisions
   after a run.
-- An AI asks before it brings back what you removed, but the app does not recognise removed integrals and removed atoms without
-  a shift. Look at them after a run.
 - Notes in a project from somebody else reach the AI as if you had written them. Read them before you start a run.
 
 **Installing and starting**
@@ -148,7 +142,8 @@ Everything described on this page can be tried out. That does not mean that it i
   ([#48](https://github.com/steinbeck/ailsa-desk/issues/48))
 - The very first start after installing takes 2.5 to 5 seconds on a Mac, on one build machine it took 12. Later ones take about
   a second or less.
-- Updating from one published version to the next could not be tried yet, because this is the first.
+- Updating from one published version to the next could only be tried with made-up versions so far. This is the first real
+  update.
 - Installed as .deb or .rpm, the app does not update itself. It tells you about a new version and leads to its page.
 
 **Saving**
@@ -160,7 +155,7 @@ Everything described on this page can be tried out. That does not mean that it i
 
 - Some habits of the systems are not met: the title bar does not name the project. Screen readers, scaling on Windows and real
   GNOME and KDE desktops were not compared at all.
-- On Windows and Linux project files open by double-click, but carry an ordinary document icon.
+- With the AppImage the system does not know project files. They carry an ordinary document icon; open them in the app.
 - The drawing of spectra is checked by position, not against reference pictures. A fault on one system may go unnoticed.
 - Some rare German error messages end with a few English words of the system.
 <!-- known gaps: end -->

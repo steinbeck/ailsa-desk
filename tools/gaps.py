@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""The known gaps stand in one file, changes/known-gaps.json, and are shown in four: README, changelog, and the notes of the
-release in both languages, which the app shows before an update. This keeps them equal.
+"""The known gaps of the next release stand in one file, changes/known-gaps.json, and are shown in three: README, and the notes of
+the release in both languages, which the app shows before an update. This keeps them equal. The notes of a version that is published
+stay as they are: `tools/version.py --set` comes first.
 
     python3 tools/gaps.py            fails if a place differs (CI)
     python3 tools/gaps.py --write    writes the list into every place
@@ -10,6 +11,7 @@ release in both languages, which the app shows before an update. This keeps them
 import argparse
 import json
 import re
+import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -25,7 +27,7 @@ def version() -> str:
 
 
 def marked(groups: list[dict]) -> str:
-    """Markdown for README and changelog: links to the issues, lines of a readable length."""
+    """Markdown for the README: links to the issues, lines of a readable length."""
     parts = []
     for group in groups:
         lines = [f"**{group['en']}**\n"]
@@ -38,16 +40,25 @@ def marked(groups: list[dict]) -> str:
     return "\n\n".join(parts)
 
 
+def published() -> bool:
+    """Whether the present version has a tag. Without git, or without its tags, nobody can tell; then it counts as not published."""
+    tag = f"v{version()}"
+    try:
+        told = subprocess.run(["git", "tag", "--list", tag], cwd=ROOT, capture_output=True, text=True)
+    except OSError:
+        return False
+    return told.stdout.strip() == tag
+
+
 def places(groups: list[dict]) -> list[tuple[Path, str]]:
     """Every file with the text it should have."""
     found = []
-    for name in ("README.md", "CHANGELOG.md"):
-        path = ROOT / name
-        text = path.read_text("utf-8")
-        if text.count(BEGIN) != 1 or text.count(END) != 1:
-            sys.exit(f"{name}: the marks around the known gaps are missing")
-        before, rest = text.split(BEGIN)
-        found.append((path, f"{before}{BEGIN}\n{marked(groups)}\n{END}{rest.split(END)[1]}"))
+    path = ROOT / "README.md"
+    text = path.read_text("utf-8")
+    if text.count(BEGIN) != 1 or text.count(END) != 1:
+        sys.exit(f"{path.name}: the marks around the known gaps are missing")
+    before, rest = text.split(BEGIN)
+    found.append((path, f"{before}{BEGIN}\n{marked(groups)}\n{END}{rest.split(END)[1]}"))
     for language, heading in (("en", "Known gaps"), ("de", "Bekannte Lücken")):
         path = ROOT / f"changes/{version()}.{language}.md"
         text = path.read_text("utf-8")
@@ -71,6 +82,8 @@ def main() -> int:
         if not gap.get("en", "").strip() or not gap.get("de", "").strip() or "\n" in gap["en"] + gap["de"]:
             sys.exit(f"every gap and every group needs one line in English and one in German: {gap}")
     different = [(path, text) for path, text in places(groups) if path.read_text("utf-8") != text]
+    if write and different and published():
+        sys.exit(f"{version()} is published and its notes stay as they are; first run tools/version.py --set with the next version")
     for path, text in different:
         if write:
             path.write_text(text, "utf-8")

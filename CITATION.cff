@@ -10,7 +10,7 @@ authors:
   - given-names: Christoph
     family-names: Steinbeck
   - name: "The Ailsa-Desk contributors"
-version: 0.1.0
+version: 0.1.1
 license: MIT
 repository-code: "https://github.com/steinbeck/ailsa-desk"
 keywords:

@@ -6,39 +6,44 @@ readable.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+
+Corrections of what the final review of 0.1.0 found, all of it small. **The first four concern work you may have done already.**
+
 ### Fixed
 
-- Mac: LSD and Surge in the package are the files that `engines/SOURCES.json` names. In 0.1.0 packing had signed them again, which changed
-  their checksums, not what they do.
+- The text for journals, the table of shifts, SDF, SMILES, NMReDATA and the drawing hold the entries your conclusion was drawn from, as
+  the report does. Before, they mixed the conclusion with entries changed later. If there are later ones, the app says so. If you changed
+  anything after a conclusion, please export these files again.
+- A conclusion drawn before entries were changed says so where it stands, and no longer "This structure fits best". That its structure is
+  no longer among the candidates is said beside it and under *Doubts*, also where nothing fits at all.
+- An AI could bring back an integral you had removed, or an atom without a shift such as an oxygen. It has to ask now. Integrals are
+  recognised by their stretch, atoms without a shift by their number.
+- Points of digitised IR and UV/Vis curves with uneven distances were moved by up to half a point. Peaks you marked in such a curve before
+  keep their old place.
+- UV/Vis spectra exported by Agilent ChemStation as JCAMP-DX, for example with the ending `.txt`, were not recognised.
+- A spectrum whose files were lost with a damaged project says so, and that opening the original again brings it back. It said that a change
+  had not been saved. The other spectra of the same import can be seen again; before, one lost file took all of them away.
+- The message about a damaged project no longer covers the buttons at the lower edge. It stands below the bar at the top and can be closed; the
+  warning sign beside *Save as…* brings it back, and the record keeps it.
+- "Why nothing fits" names a change of one atom once and as what it is. It had listed the same change several times and called it a pair.
+- Where no structure fits, the line at the top leads to the reason instead of staying empty.
 - Linux: project files have the icon of the app in the file manager when it was installed from the deb or rpm. An AppImage installs nothing, so
   there they keep the icon of a document.
 - Windows: the Explorer names the type of a project "Ailsa-Desk project" instead of "AILSADESK File".
+- Mac: LSD and Surge in the package are the files that `engines/SOURCES.json` names. In 0.1.0 packing had signed them again, which changed
+  their checksums, not what they do.
 - `SHA256SUMS` has a proof of its origin, like all other files of a release.
-- The message about a damaged project no longer covers the buttons at the lower edge. It stands below the bar at the top and can be closed; the
-  warning sign beside *Save as…* brings it back, and the record keeps it.
-- A spectrum whose files were lost with a damaged project says so, and that opening the original again brings it back. It said that a change
-  had not been saved. The other spectra of the same import can be seen again; before, one lost file took all of them away.
-- The text for journals, the table of shifts, SDF, SMILES, NMReDATA and the drawing hold the entries your conclusion was drawn from, as
-  the report does. Before, they mixed the conclusion with entries changed later. If there are later ones, the app says so.
+
 ### Changed
 
 - After a failed search for a new version the app tries again after an hour instead of the next day. Whoever has just agreed to the
   search is told that it failed. The reason stands in `desktop.log`.
 
-### Fixed
+### Known gaps
 
-- An AI could bring back an integral you had removed, or an atom without a shift such as an oxygen. It has to ask now. Integrals are
-  recognised by their stretch, atoms without a shift by their number.
-## [Unreleased]
-
-### Fixed
-
-- "Why nothing fits" names a change of one atom once and as what it is. It had listed the same change several times and called it a pair.
-- A conclusion drawn before entries were changed says so where it stands, and no longer "This structure fits best". That its structure is
-  no longer among the candidates is said beside it and under *Doubts*, also where nothing fits at all.
-- Where no structure fits, the line at the top leads to the reason instead of staying empty.
-- UV/Vis spectra exported by Agilent ChemStation as JCAMP-DX, for example with the ending `.txt`, were not recognised.
-- Points of digitised IR and UV/Vis curves with uneven distances were moved by up to half a point.
+No longer among them: removed integrals and atoms without a shift, UV/Vis spectra and processed 2D data of JEOL, for which real files have been found
+and compared. The present list is in the [README](README.md#known-gaps).
 
 ## [0.1.0] - 2026-12-29
 
@@ -271,5 +276,6 @@ For everybody who built the app from source before. **These concern work you may
 Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
 [file-formats.md](docs/file-formats.md).
 
-[Unreleased]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.0...main
+[Unreleased]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.1...main
+[0.1.1]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/steinbeck/ailsa-desk/releases/tag/v0.1.0

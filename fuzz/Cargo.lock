@@ -333,8 +333,9 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "case-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
+ "leash",
  "serde",
  "thiserror",
 ]
@@ -523,7 +524,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "desk-ai"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "base64",
@@ -531,6 +532,7 @@ dependencies = [
  "interprocess",
  "jiff",
  "keyring",
+ "leash",
  "process-wrap",
  "reqwest",
  "serde",
@@ -547,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "desk-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "case-engine",
@@ -556,20 +558,25 @@ dependencies = [
  "desk-net",
  "desk-render",
  "jiff",
+ "leash",
  "lookup",
+ "rustix",
  "schemars",
  "serde",
  "serde_json",
+ "sha2",
  "spectro-dsp",
  "spectro-io",
  "thiserror",
  "ts-rs",
+ "uuid",
+ "winsafe",
  "zip",
 ]
 
 [[package]]
 name = "desk-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "case-engine",
  "rusqlite",
@@ -586,7 +593,7 @@ dependencies = [
 
 [[package]]
 name = "desk-net"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "fs4",
  "md-5",
@@ -600,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "desk-render"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "resvg",
  "serde",
@@ -1506,6 +1513,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "leash"
+version = "0.1.1"
+dependencies = [
+ "rustix",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1553,7 +1567,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lookup"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rayon",
  "rusqlite",
@@ -2561,7 +2575,7 @@ dependencies = [
 
 [[package]]
 name = "spectro-dsp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rayon",
  "rustfft",
@@ -2572,7 +2586,7 @@ dependencies = [
 
 [[package]]
 name = "spectro-io"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "flate2",
@@ -3483,6 +3497,12 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
 ]
+
+[[package]]
+name = "winsafe"
+version = "0.0.29"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ef0ffc427f045c0cc9ebffd6f4f91153dcd2a1547b5c3c29ee3f541e16e95c6"
 
 [[package]]
 name = "writeable"

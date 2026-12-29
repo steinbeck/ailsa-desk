@@ -1,7 +1,7 @@
 {
   "name": "ailsa-desk",
   "productName": "Ailsa-Desk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Structure elucidation from NMR data",
   "author": "The Ailsa-Desk contributors <noreply@github.com>",

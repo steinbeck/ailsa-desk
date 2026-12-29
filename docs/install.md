@@ -1,6 +1,6 @@
 # Installing Ailsa-Desk
 
-This page describes the first preview, 0.1.0. The packages are on the [page of the release](https://github.com/steinbeck/ailsa-desk/releases/latest).
+This page describes version 0.1.1, a preview. The packages are on the [page of the release](https://github.com/steinbeck/ailsa-desk/releases/latest).
 
 | | macOS | Windows | Linux |
 |---|---|---|---|
@@ -37,7 +37,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 ```powershell
 # Windows (PowerShell); compare the output with the line in SHA256SUMS
-Get-FileHash .\Ailsa-Desk-0.1.0-win-x64.exe -Algorithm SHA256
+Get-FileHash .\Ailsa-Desk-0.1.1-win-x64.exe -Algorithm SHA256
 ```
 
 This shows that the download is complete and is the file of the release.
@@ -92,15 +92,15 @@ help them to decide.
 ## Linux
 
 ```sh
-sudo apt install ./Ailsa-Desk-0.1.0-linux-amd64.deb       # Debian, Ubuntu
-sudo dnf install ./Ailsa-Desk-0.1.0-linux-x86_64.rpm      # Fedora
+sudo apt install ./Ailsa-Desk-0.1.1-linux-amd64.deb       # Debian, Ubuntu
+sudo dnf install ./Ailsa-Desk-0.1.1-linux-x86_64.rpm      # Fedora
 ```
 
 Or, without installing:
 
 ```sh
-chmod +x Ailsa-Desk-0.1.0-linux-x86_64.AppImage
-./Ailsa-Desk-0.1.0-linux-x86_64.AppImage
+chmod +x Ailsa-Desk-0.1.1-linux-x86_64.AppImage
+./Ailsa-Desk-0.1.1-linux-x86_64.AppImage
 ```
 
 Prefer the `.deb` or `.rpm` where you can:
@@ -112,7 +112,7 @@ Prefer the `.deb` or `.rpm` where you can:
 - Only the packages register the file types.
 
 The AppImage needs no `libfuse2`. Where it cannot mount itself, for example in a container, unpack it at the start:
-`APPIMAGE_EXTRACT_AND_RUN=1 ./Ailsa-Desk-0.1.0-linux-x86_64.AppImage`.
+`APPIMAGE_EXTRACT_AND_RUN=1 ./Ailsa-Desk-0.1.1-linux-x86_64.AppImage`.
 
 ## Updates
 

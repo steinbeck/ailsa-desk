@@ -32,16 +32,6 @@
           "en": "Non-uniformly sampled 2D data are recognised, but not reconstructed.",
           "de": "Lückenhaft aufgenommene 2D-Daten (NUS) werden erkannt, aber nicht rekonstruiert.",
           "issue": 42
-        },
-        {
-          "en": "2D files from JEOL (.jdf) that were already processed in Delta were never tried, because no public one was found. Check the shifts, or open the raw data.",
-          "de": "2D-Dateien von JEOL (.jdf), die schon in Delta bearbeitet wurden, sind nie ausprobiert worden, weil keine öffentliche zu finden war. Prüfe die Verschiebungen, oder öffne die Rohdaten.",
-          "issue": 39
-        },
-        {
-          "en": "UV/Vis spectra in JCAMP-DX were tried with a made-up file only. Compare the first ones with the program that wrote them.",
-          "de": "UV/Vis-Spektren in JCAMP-DX wurden nur mit einer selbst gemachten Datei ausprobiert. Vergleiche die ersten mit dem Programm, das sie geschrieben hat.",
-          "issue": 39
         }
       ]
     },
@@ -81,10 +71,6 @@
           "de": "Dass eine echte KI fragt, bevor sie eine Entscheidung von Dir ändert, ist nur mit einer nachgestellten KI gezeigt. Sieh nach einem Lauf nach Deinen Entscheidungen."
         },
         {
-          "en": "An AI asks before it brings back what you removed, but the app does not recognise removed integrals and removed atoms without a shift. Look at them after a run.",
-          "de": "Eine KI fragt, bevor sie zurückholt, was Du gelöscht hast. Gelöschte Integrale und gelöschte Atome ohne Verschiebung erkennt die App aber nicht wieder. Sieh nach einem Lauf nach ihnen."
-        },
-        {
           "en": "Notes in a project from somebody else reach the AI as if you had written them. Read them before you start a run.",
           "de": "Notizen in einem Projekt von jemand anderem kommen bei der KI an, als hättest Du sie geschrieben. Lies sie, bevor Du einen Lauf startest."
         }
@@ -114,8 +100,8 @@
           "de": "Der allererste Start nach dem Installieren dauert auf dem Mac 2,5 bis 5 Sekunden, auf einem Baurechner waren es einmal 12. Spätere dauern etwa eine Sekunde oder weniger."
         },
         {
-          "en": "Updating from one published version to the next could not be tried yet, because this is the first.",
-          "de": "Das Update von einer veröffentlichten Fassung auf die nächste ließ sich noch nicht ausprobieren, denn dies ist die erste."
+          "en": "Updating from one published version to the next could only be tried with made-up versions so far. This is the first real update.",
+          "de": "Das Update von einer veröffentlichten Fassung auf die nächste ließ sich bisher nur mit nachgestellten Fassungen ausprobieren. Dies ist das erste echte."
         },
         {
           "en": "Installed as .deb or .rpm, the app does not update itself. It tells you about a new version and leads to its page.",
@@ -142,8 +128,8 @@
           "de": "Manche Gewohnheiten der Systeme fehlen: Die Titelleiste nennt das Projekt nicht. Screenreader, Skalierung unter Windows und echte GNOME- und KDE-Oberflächen wurden gar nicht verglichen."
         },
         {
-          "en": "On Windows and Linux project files open by double-click, but carry an ordinary document icon.",
-          "de": "Unter Windows und Linux öffnen sich Projektdateien mit Doppelklick, tragen aber ein gewöhnliches Dokumentsymbol."
+          "en": "With the AppImage the system does not know project files. They carry an ordinary document icon; open them in the app.",
+          "de": "Mit dem AppImage kennt das System Projektdateien nicht. Sie tragen ein gewöhnliches Dokumentsymbol; öffne sie in der App."
         },
         {
           "en": "The drawing of spectra is checked by position, not against reference pictures. A fault on one system may go unnoticed.",

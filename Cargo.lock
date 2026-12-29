@@ -378,7 +378,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "case-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "leash",
  "proptest",
@@ -676,7 +676,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "desk-ai"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "base64",
@@ -701,7 +701,7 @@ dependencies = [
 
 [[package]]
 name = "desk-ai-check"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "desk-ai",
  "desk-app",
@@ -714,7 +714,7 @@ dependencies = [
 
 [[package]]
 name = "desk-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "case-engine",
@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "desk-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "case-engine",
  "proptest",
@@ -764,7 +764,7 @@ dependencies = [
 
 [[package]]
 name = "desk-net"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "desk-net",
  "fs4",
@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "desk-render"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "resvg",
  "serde",
@@ -1707,7 +1707,7 @@ dependencies = [
 
 [[package]]
 name = "leash"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rustix",
 ]
@@ -1750,7 +1750,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lookup"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rayon",
  "rusqlite",
@@ -2832,7 +2832,7 @@ dependencies = [
 
 [[package]]
 name = "spectro-dsp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "criterion",
  "proptest",
@@ -2846,7 +2846,7 @@ dependencies = [
 
 [[package]]
 name = "spectro-io"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "flate2",
