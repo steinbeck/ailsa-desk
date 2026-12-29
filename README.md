@@ -31,7 +31,7 @@ This is what the app is made for. How much of it has been confirmed so far is un
 
 <img src="docs/images/demo.webp" alt="Seven pictures of the app, one after the other, half a minute in all: signals of the 13C spectrum picked; atoms proposed; the HMBC spectrum with circled cross-peaks; the table of correlations; two candidates side by side; what speaks against the first one; the conclusion.">
 
-*From the raw data to the structure in half a minute. [The same in steps you can follow](docs/first-structure.md).*
+*Seven steps from the raw data to the structure, shown in half a minute. In the app it takes about ten; [follow the steps yourself](docs/first-structure.md).*
 
 You drop the folder from the spectrometer into the app and state the molecular formula. The app reads the spectra, proposes
 atoms and correlations, and searches for **all** constitutions that agree with them, not for one that fits. After each change

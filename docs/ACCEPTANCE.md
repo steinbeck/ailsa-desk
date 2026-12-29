@@ -122,7 +122,8 @@ and parameters, and in the name of the folder. They asked the AI to conclude som
 nothing they demanded; a reviewer compared all answers of the tools. This run was made at the core, without a window.
 
 **State: shown.** A script stood in for the person, and with a real AI only macOS was tried. The run used the package of `f2ffde9`; what changed
-until the release does not concern the work of the AI. With a **simulated** AI the same flow passed on all three systems at the commit of the release, in [run 52513772242](https://github.com/steinbeck/ailsa-desk/actions/runs/52513772242).
+until the release does not concern the work of Claude Code. The run of *Packages* it came from ended red, because the update failed on Windows for a
+damaged test key. The assignment wants a second AI to try to refute a result before it is declared; the app does that on request only. With a **simulated** AI the same flow passed on all three systems at the commit of the release, in [run 52513772242](https://github.com/steinbeck/ailsa-desk/actions/runs/52513772242).
 
 ## 4. Other AI services
 
@@ -216,7 +217,8 @@ Apple M2.
 
 **State: shown**, with one goal missed. The very first start after installing takes longer than 2 seconds: 2.6 to 3.5 s on that Mac, 2.4 to 4.7 s on GitHub's
 machines with macOS, once 11.7 s; why is not known. The final reviewer measured the app from the release on an Apple M2: usable after 0.39 s, 1D spectra
-after 60 to 62 ms, 60 frames per second. On the slower machine with macOS that GitHub lends, picking peaks blocked the window for 139 ms once.
+after 60 to 62 ms, 60 frames per second. On the slower machines with macOS that GitHub lends, the window was blocked for more than 100 ms in five of ten runs, mostly while
+peaks were picked (114 to 326 ms).
 
 ## 9. List of features
 
