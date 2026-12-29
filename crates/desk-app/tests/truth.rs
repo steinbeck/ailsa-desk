@@ -13,8 +13,8 @@ use desk_app::rpc::{Reply, handle};
 use desk_core::command::Command;
 use desk_core::exec::Done;
 use desk_core::model::{
-    Actor, AiRole, AiRun, AiState, Atom, AtomSet, ConclusionKind, Count, Hybrid, Id, Kind, Link, LinkKind, LinkStatus,
-    Peak, PeakRole, Ranking, SpectrumKind, Statement, Usage,
+    Actor, AiRole, AiRun, AiState, Atom, AtomSet, Conclusion, ConclusionKind, Count, Hybrid, Id, Kind, Link, LinkKind,
+    LinkStatus, Peak, PeakRole, Ranking, ReviewVerdict, SpectrumKind, Statement, Usage,
 };
 use desk_core::text::{Language, Text};
 use serde_json::json;
@@ -104,6 +104,22 @@ fn helper(s: &Session) -> Actor {
         Ok(recorded)
     });
     Actor::Ai { run: recorded.unwrap().created[0].to_string(), model: "model-x".into() }
+}
+
+/// What a second AI made of the conclusion.
+fn reviewed(s: &Session, ai: &Actor, verdict: ReviewVerdict, findings: &[(&str, Vec<Id>)]) {
+    let Actor::Ai { run, .. } = ai else { panic!() };
+    s.app
+        .with_desk(|desk| {
+            let told = desk.journal().last_step();
+            desk.guard().saw(run, told);
+            Ok(())
+        })
+        .unwrap();
+    let conclusion = s.app.state().unwrap().all::<Conclusion>().last().unwrap().id.clone();
+    let findings = findings.iter().map(|(text, refs)| Statement { text: (*text).into(), refs: refs.clone() }).collect();
+    let command = Command::ReviewRecord { conclusion, verdict, findings };
+    s.app.run(ai, command, Some("Looked at everything.".into())).unwrap();
 }
 
 fn solved(s: &Session) {
@@ -232,6 +248,7 @@ fn decided_by_people_and_ai() {
     by_ai(atom_set(atom(107.20), None, Some(vec![Hybrid::Sp2])), "the proton at 6.64 ppm sits at a double bond");
     solved(&s);
     conclude(&s, 1, Language::En, &[]);
+    reviewed(&s, &ai, ReviewVerdict::Objections, &[("The peak at 29.71 ppm is not explained.", vec![])]);
     write(&s, "decided");
 }
 
@@ -242,7 +259,13 @@ fn another_candidate_than_the_first() {
     run(&s, search(json!({ "long_range": 1 })), "");
     solved(&s);
     conclude(&s, 2, Language::En, &[]);
-    write(&s, "second");
+    // Two looked at it. The graver verdict counts, whichever came last.
+    let peak = hmbc(&s, 57.93, 19.70).id;
+    let ai = helper(&s);
+    reviewed(&s, &ai, ReviewVerdict::Refuted, &[("The first candidate explains the shifts far better.", vec![peak])]);
+    reviewed(&s, &ai, ReviewVerdict::Holds, &[]);
+    let page = write(&s, "second");
+    assert!(page.contains("<h1>Refuted: Proposed structure</h1>"), "a refuted conclusion looks like one that holds");
 }
 
 /// Slips and liberties: a shift typed wrongly, one taken away, a correlation held to two bonds, one allowed to be long by the settings,

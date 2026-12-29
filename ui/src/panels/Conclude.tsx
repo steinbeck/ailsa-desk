@@ -1,7 +1,7 @@
 /** Drawing a conclusion: what it says, what it rests on, and what it has to admit. */
 import { useEffect, useState } from "react";
 import { Checkbox, Radio, RadioGroup } from "react-aria-components";
-import { Reviews } from "../ai/Reviews";
+import { Reviews, useVerdict } from "../ai/Reviews";
 import { nameOf, useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
@@ -182,12 +182,20 @@ export function ConclusionNow() {
   const past = useIsPast();
   const now = useConclusion();
   const place = useCandidates(s => s.list?.items.findIndex(c => c.key === now?.key && c.smiles === now.smiles) ?? -1);
+  const refuted = useVerdict(now) === "refuted";
   if (!now) return null;
+  const what = place >= 0 ? t("conclude.place", { n: place + 1 }) : t(`conclude.${now.kind}`);
   return (
-    <div className="conclusion" data-kind={now.kind}>
+    <div className="conclusion" data-kind={now.kind} data-refuted={refuted || undefined}>
       <p>
         <span className="small soft">{t(now.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</span>{" "}
-        <strong>{place >= 0 ? t("conclude.place", { n: place + 1 }) : t(`conclude.${now.kind}`)}</strong>
+        {refuted ? (
+          <>
+            <strong className="alarm">{t("conclude.refuted")}</strong> <s>{what}</s>
+          </>
+        ) : (
+          <strong>{what}</strong>
+        )}
       </p>
       <Reviews of={now} brief />
       <div className="conclusion-end">

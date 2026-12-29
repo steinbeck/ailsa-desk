@@ -283,6 +283,14 @@ the same path; what can be checked is in the data.
 would be, and the reason of the AI, in the language of the window; the core works this out from the change it refused. *Why:*
 "The user decided this. May I change it?" can only be answered by somebody who looks up what `l38` is.
 
+**D-121 What a person decided about a correlation is a decision about the two atoms.** It holds against every other correlation between
+them: a new one, one that is narrowed down to them, one that is turned towards them. What claims less than before needs no question.
+An atom a person described is not doubled unasked, because all they said would then hold twice. *Why:* an AI that meant well took the
+way round and undid what a person had set aside, without either of them noticing.
+
+**D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
+verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
+
 **D-87 One count for the limit and the display, and a limit that can be reached.** Counted are tokens read anew or written. Where
 no answer has a known price, a run stops after 1,000,000 tokens unless somebody says otherwise, because a limit in dollars
 would never be reached. Free is only what runs in Ollama, LM Studio or vLLM on this computer. *Rejected:* treating every local

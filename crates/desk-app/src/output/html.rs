@@ -171,6 +171,26 @@ impl Page<'_> {
     }
 }
 
+/// Whether anybody tried to refute the conclusion, and what came of it.
+fn checked(verdict: Option<ReviewVerdict>) -> Text {
+    match verdict {
+        None => text!("No second AI has checked this conclusion.", "Keine zweite KI hat diesen Schluss geprüft."),
+        Some(ReviewVerdict::Holds) => text!(
+            "A second AI tried to refute this conclusion and did not succeed. That is no proof.",
+            "Eine zweite KI hat versucht, diesen Schluss zu widerlegen, ohne Erfolg. Das ist kein Beweis."
+        ),
+        Some(ReviewVerdict::Objections) => text!(
+            "A second AI has objections to this conclusion. They stand under “Attempt to refute it”.",
+            "Eine zweite KI hat Einwände gegen diesen Schluss. Sie stehen unter „Versuch, es zu widerlegen“."
+        ),
+        Some(ReviewVerdict::Refuted) => text!(
+            "A second AI finds that this conclusion contradicts the data. Its reasons stand under “Attempt to refute it”.",
+            "Eine zweite KI findet, dass dieser Schluss den Daten widerspricht. Ihre Gründe stehen unter „Versuch, es zu \
+             widerlegen“."
+        ),
+    }
+}
+
 fn side(sides: &[Side]) -> String {
     let mut all: Vec<String> = sides.iter().map(|s| s.shift.map_or(s.name.clone(), ppm)).collect();
     all.dedup();
@@ -321,10 +341,18 @@ impl Page<'_> {
             Headline::NotConcluded => self.say("No conclusion yet", "Noch kein Schluss gezogen"),
             Headline::FromFile => self.say("Structure from the file", "Struktur aus der Datei"),
         };
-        let _ = writeln!(self.out, "<h1>{head}</h1>");
+        let refuted = match r.verdict {
+            Some(ReviewVerdict::Refuted) => self.say("Refuted: ", "Widerlegt: "),
+            _ => Default::default(),
+        };
+        let _ = writeln!(self.out, "<h1>{refuted}{head}</h1>");
         if let Some(by) = &r.concluded_by {
             let (who, words) = (self.doer(by), self.say("drew this conclusion.", "hat diesen Schluss gezogen."));
             let _ = writeln!(self.out, "<p class=\"soft\">{who} {words}</p>");
+        }
+        if r.conclusion.is_some() {
+            let class = if r.verdict >= Some(ReviewVerdict::Objections) { "attention" } else { "soft" };
+            let _ = writeln!(self.out, "<p class=\"{class}\">{}</p>", self.text(&checked(r.verdict)));
         }
         if r.headline == Headline::NotConcluded {
             let words = match r.place {

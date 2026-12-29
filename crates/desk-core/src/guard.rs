@@ -6,7 +6,7 @@
 use crate::command::Command;
 use crate::exec::Refusal;
 use crate::journal::{Entry, EntryKind, Journal};
-use crate::model::{Actor, Entity, Id, Kind, Link, LinkKind, LinkStatus, SearchSettings};
+use crate::model::{Actor, Atom, Entity, Id, Kind, Link, LinkKind, LinkStatus, SearchSettings};
 use crate::state::{Change, State};
 use crate::text::Text;
 use serde_json::{Map, Value};
@@ -131,16 +131,51 @@ fn content(entity: &Entity) -> Option<Value> {
     Some(Value::Object(map))
 }
 
-/// True if both correlations are of one kind and at least one pair of atoms is in both.
-fn same_pair(one: &Link, other: &Link) -> bool {
-    let has = |a: &Id, b: &Id| other.a.contains(a) && other.b.contains(b);
-    let meets = |a: &Id, b: &Id| has(a, b) || (one.kind == LinkKind::Cosy && has(b, a));
-    one.kind == other.kind && one.a.iter().any(|a| one.b.iter().any(|b| meets(a, b)))
+/// A decision of a person that a change would go against.
+struct Decided<'a> {
+    entry: &'a Entry,
+    other: Option<Link>,
 }
 
-/// The step in which a person decided against what a new correlation says: by holding back, rejecting or loosening one between
-/// the same atoms, or by removing it.
-fn decided_against<'a>(journal: &'a Journal, void: &HashSet<u64>, state: &State, new: &Link) -> Option<&'a Entry> {
+/// What an AI wanted to change although a person had decided it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Objection {
+    /// The step of the decision.
+    pub step: u64,
+    /// Set if the person did not decide about the thing that would be changed, but about another correlation between the same
+    /// atoms: that one as it is, or as it was before it was removed.
+    pub other: Option<Link>,
+    /// Everything the command would have changed; first what goes against the decision.
+    pub changes: Vec<Change>,
+}
+
+/// True if both correlations are of one kind and at least one pair of atoms is in both.
+fn same_pair(one: &Link, other: &Link) -> bool {
+    one.kind == other.kind && one.a.iter().any(|a| one.b.iter().any(|b| joins(other, a, b)))
+}
+
+fn joins(link: &Link, a: &Id, b: &Id) -> bool {
+    let has = |a: &Id, b: &Id| link.a.contains(a) && link.b.contains(b);
+    has(a, b) || (link.kind == LinkKind::Cosy && has(b, a))
+}
+
+/// True if a correlation claims nothing it did not claim before: it was used, leaves open at least as much between which atoms
+/// it is, and reaches at least as far.
+fn claims_no_more(before: &Link, after: &Link) -> bool {
+    let farther = match (before.reach, after.reach) {
+        (now, then) if now == then => true,
+        (_, Some([_, most])) => most > before.reach.map_or(3, |[_, most]| most),
+        _ => false,
+    };
+    before.status == LinkStatus::Used
+        && before.kind == after.kind
+        && before.a.iter().all(|a| before.b.iter().all(|b| joins(after, a, b)))
+        && farther
+}
+
+/// The step in which a person decided against what a correlation says that is new or changed: by holding back, rejecting or
+/// loosening another one between the same atoms, or by removing it.
+fn decided_against<'a>(journal: &'a Journal, void: &HashSet<u64>, state: &State, new: &Link) -> Option<Decided<'a>> {
     if new.status != LinkStatus::Used {
         return None;
     }
@@ -149,16 +184,39 @@ fn decided_against<'a>(journal: &'a Journal, void: &HashSet<u64>, state: &State,
         let answered = Link { status: new.status, reach: new.reach, ..link.clone() };
         let entity = |l: Link| Some(Arc::new(Entity::from(l)));
         let change = Change { id: link.id.clone(), before: entity(link.clone()), after: entity(answered) };
-        decided_by_person(journal, void, state, &change)
+        settled(journal, void, &change.id, touched(&change)).map(|d| Decided { other: Some(link.clone()), ..d })
     });
     present.or_else(|| {
-        journal.entries().iter().rev().find(|e| {
-            let removed = |c: &Change| match (c.before.as_deref(), &c.after) {
-                (Some(Entity::Link(gone)), None) => same_pair(gone, new),
-                _ => false,
-            };
-            e.actor == Actor::Human && !void.contains(&e.step) && e.changes.iter().any(removed)
-        })
+        journal.entries().iter().rev().filter(|e| e.actor == Actor::Human && !void.contains(&e.step)).find_map(
+            |entry| {
+                entry.changes.iter().find_map(|c| match (c.before.as_deref(), &c.after) {
+                    (Some(Entity::Link(gone)), None) if same_pair(gone, new) => {
+                        Some(Decided { entry, other: Some(gone.clone()) })
+                    }
+                    _ => None,
+                })
+            },
+        )
+    })
+}
+
+/// The step in which a person described an atom that shall now stand for several. Everything said of it would hold for each.
+fn described<'a>(
+    journal: &'a Journal,
+    void: &HashSet<u64>,
+    state: &State,
+    before: Option<&Atom>,
+    after: &Atom,
+) -> Option<Decided<'a>> {
+    let group = after.equivalent.as_ref()?;
+    if before.is_some_and(|b| b.equivalent.as_ref() == Some(group)) {
+        return None;
+    }
+    let members = state.all::<Atom>().filter(|a| a.equivalent.as_ref() == Some(group)).chain(before);
+    members.into_iter().find_map(|atom| {
+        let said = facts(&atom.clone().into());
+        let said = said.iter().filter(|(k, v)| *k != "equivalent" && !says_nothing(k, v)).map(|(k, _)| k.clone());
+        settled(journal, void, &atom.id, said.collect())
     })
 }
 
@@ -195,24 +253,32 @@ fn decided_by_person<'a>(
     void: &HashSet<u64>,
     state: &State,
     change: &Change,
-) -> Option<&'a Entry> {
-    let mut open = touched(change);
-    if change.before.is_none() {
-        if let Some(Entity::Link(new)) = change.after.as_deref() {
-            return decided_against(journal, void, state, new);
+) -> Option<Decided<'a>> {
+    let own = change.before.as_ref().and_then(|_| settled(journal, void, &change.id, touched(change)));
+    own.or_else(|| match (change.before.as_deref(), change.after.as_deref()?) {
+        (None, Entity::Link(new)) => decided_against(journal, void, state, new),
+        (Some(Entity::Link(before)), Entity::Link(after)) if !claims_no_more(before, after) => {
+            decided_against(journal, void, state, after)
         }
-        // Something else that is new. Refused only if a person removed exactly this before.
-        let new = content(change.after.as_ref()?)?;
-        return journal.entries().iter().rev().find(|e| {
-            e.actor == Actor::Human
-                && !void.contains(&e.step)
-                && e.changes
-                    .iter()
-                    .any(|c| c.after.is_none() && c.before.as_ref().and_then(|b| content(b)) == Some(new.clone()))
-        });
-    }
+        (None, Entity::Atom(after)) => described(journal, void, state, None, after),
+        (Some(Entity::Atom(before)), Entity::Atom(after)) => described(journal, void, state, Some(before), after),
+        (None, new) => {
+            // Something else that is new. Refused only if a person removed exactly this before.
+            let new = content(new)?;
+            let same =
+                |c: &Change| c.after.is_none() && c.before.as_ref().and_then(|b| content(b)) == Some(new.clone());
+            let mut people =
+                journal.entries().iter().rev().filter(|e| e.actor == Actor::Human && !void.contains(&e.step));
+            people.find_map(|entry| entry.changes.iter().any(&same).then_some(Decided { entry, other: None }))
+        }
+        _ => None,
+    })
+}
+
+/// The step in which a person decided one of these fields of a thing, if nobody was allowed to change it since.
+fn settled<'a>(journal: &'a Journal, void: &HashSet<u64>, id: &Id, mut open: HashSet<String>) -> Option<Decided<'a>> {
     for entry in journal.entries().iter().rev() {
-        let Some(earlier) = entry.changes.iter().find(|c| c.id == change.id) else { continue };
+        let Some(earlier) = entry.changes.iter().find(|c| c.id == *id) else { continue };
         if entry.actor == Actor::App || (void.contains(&entry.step) && entry.actor == Actor::Human) {
             continue;
         }
@@ -232,7 +298,7 @@ fn decided_by_person<'a>(
                 && (entry.command.known().is_some_and(is_routine)
                     || (earlier.before.is_none() && earlier.after.as_ref().is_some_and(|a| worked_out(a))));
             if !own && !routine {
-                return Some(entry);
+                return Some(Decided { entry, other: None });
             }
         } else {
             // An AI has set these since, with the person's agreement or before the person decided anything.
@@ -310,23 +376,23 @@ impl Guard {
         })
     }
 
-    /// Refuses changes of an AI to what a person decided, and names the step of that decision. `state` is that before the
-    /// changes.
+    /// Refuses changes of an AI to what a person decided, and says which decision it is. `state` is that before the changes.
     pub(crate) fn respects_people(
         journal: &Journal,
         state: &State,
         actor: &Actor,
         changes: &[Change],
-    ) -> Result<(), (u64, Refusal)> {
+    ) -> Result<(), Box<(Objection, Refusal)>> {
         if !matches!(actor, Actor::Ai { .. }) {
             return Ok(());
         }
         let void = void(journal);
-        let Some(entry) = changes.iter().find_map(|c| decided_by_person(journal, &void, state, c)) else {
-            return Ok(());
-        };
-        Err((
-            entry.step,
+        let against = |(n, c)| decided_by_person(journal, &void, state, c).map(|d| (n, d));
+        let Some((n, Decided { entry, other })) = changes.iter().enumerate().find_map(against) else { return Ok(()) };
+        let mut changes = changes.to_vec();
+        changes[..=n].rotate_right(1);
+        Err(Box::new((
+            Objection { step: entry.step, other, changes },
             Refusal {
                 code: "human_decision".into(),
                 text: Text::new(
@@ -340,6 +406,6 @@ impl Guard {
                     ),
                 ),
             },
-        ))
+        )))
     }
 }

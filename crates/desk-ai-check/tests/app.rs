@@ -992,6 +992,60 @@ fn the_question_says_what_would_change_and_why() {
     desk.end(&id);
 }
 
+/// The AI goes at a pair of atoms the person set aside in two ways, while a third correlation speaks about the same carbon. The
+/// question names what the person decided, whatever else there is.
+#[test]
+fn the_question_is_about_the_correlation_the_person_set_aside() {
+    use desk_core::model::{LinkKind, LinkStatus};
+    let either = json!({ "kind": "hmbc", "a": ["a1"], "b": ["a2", "a3"], "status": "used", "reach": null, "why": "x" });
+    let same = json!({ "kind": "hmbc", "a": ["a1"], "b": ["a3"], "status": "used", "reach": null, "why": "x" });
+    let narrowed = json!({ "links": ["l1"], "b": ["a3"], "why": "x" });
+    let twice = json!({ "atom": "a3", "count": 2, "why": "x" });
+    let service = Service::start(
+        Options::default(),
+        [
+            Reply::Calls(vec![call("links_add", &either)]),
+            Reply::Text("Done."),
+            Reply::Calls(vec![call("links_add", &same)]),
+            Reply::Calls(vec![call("links_set", &narrowed)]),
+            Reply::Calls(vec![call("atoms_set_equivalents", &twice)]),
+            Reply::Text("Done."),
+            Reply::Calls(vec![call("links_add", &same)]),
+        ],
+    );
+    let desk = desk(Some(&service));
+    for (shift, proton) in [(199.95, None), (30.73, Some(2.67)), (17.83, Some(1.45))] {
+        let mut atom = carbon(shift);
+        if let Command::AtomsAdd { proton_shifts, .. } = &mut atom {
+            proton_shifts.extend(proton);
+        }
+        desk.human(atom);
+    }
+    desk.agree("claude_api");
+    desk.end(&desk.start());
+    let (a, b) = (vec!["a1".into()], vec!["a3".into()]);
+    let held = Command::LinksAdd { kind: LinkKind::Hmbc, a, b, status: LinkStatus::Held, reach: None };
+    let held = desk.human(held).remove(0);
+    // Asked, answered with no, and the words of the question.
+    let next = |id: &Id, tool: &str| {
+        let is = |s: &AiState| matches!(s, AiState::Asking { wants: Some(w), .. } if w.command.name() == tool);
+        let run = desk.wait(id, tool, is);
+        desk.ask("ai.decide", json!({ "agree": false })).unwrap();
+        let AiState::Asking { wants: Some(wish), .. } = run.state else { panic!() };
+        wish.changes.iter().map(|c| format!("{}: {} → {}", c.what.de, c.before.de, c.after.de)).collect::<Vec<_>>()
+    };
+    let id = desk.start();
+    assert_eq!(next(&id, "links.add"), ["HMBC 199.95 / 1.45: zurückgehalten → verwendet"]);
+    assert_eq!(next(&id, "links.set"), ["HMBC 199.95 / 1.45: zurückgehalten → verwendet"]);
+    let doubled = next(&id, "atoms.set_equivalents");
+    assert_eq!(doubled[0], "C bei 17.83 ppm: ein einzelnes Atom → eines von mehreren gleichwertigen Atomen");
+    desk.end(&id);
+    desk.human(Command::LinksRemove { links: vec![held] });
+    let id = desk.start();
+    assert_eq!(next(&id, "links.add"), ["HMBC 199.95 / 1.45: von Dir gelöscht → verwendet"]);
+    desk.end(&id);
+}
+
 fn started(desk: &Desk, params: Value) -> Id {
     serde_json::from_value(desk.ask("ai.start", params).unwrap()["run"].clone()).unwrap()
 }

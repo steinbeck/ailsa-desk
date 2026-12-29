@@ -22,6 +22,8 @@ It counts for this project, in this app, on this computer. If you pass the proje
 
 If somebody else works on your project and gives it back, your agreement still counts.
 
+You can take it back in the window in which you agreed. What was sent before cannot be called back.
+
 ## If the AI is Claude Code
 
 Claude Code is a program of its own that you have installed and signed in to. It adds things this app cannot take out: which Claude account you use, possibly with its mail address, your operating system, the date and the path of an empty folder. That folder does not have your name in it.
