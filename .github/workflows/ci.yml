@@ -90,6 +90,13 @@ jobs:
       - name: Keep what the tests write, for the checks below
         if: runner.os == 'Linux'
         run: echo "AILSA_DESK_LOOK=$RUNNER_TEMP/look" >> "$GITHUB_ENV"
+      # On the system drive each step of a project takes about 28 ms to reach the disk, on the other one 1.5 ms.
+      - name: Temporary files on the faster drive
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: cargo test --workspace --locked --no-fail-fast
         env:
           AILSA_DESK_KNOWN_OUT: ${{ github.workspace }}/solutions.txt
