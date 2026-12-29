@@ -19,7 +19,8 @@ pub struct Changed {
     pub hybrid: u8,
 }
 
-/// Pairs of atoms that would let something fit, each with one way in which it does. Pairs with an atom that the
+/// Changes of one or two atoms that would let something fit, each once. Pairs are tried, each for one way in which it helps; where a
+/// hydrogen or a hybridisation is open elsewhere, one of the two atoms can be enough. Pairs with an atom that the
 /// contradictory statements name come first; the time may not be enough for all.
 pub(super) fn exchanges(
     bench: &Bench<'_>,
@@ -50,7 +51,9 @@ pub(super) fn exchanges(
         let limits = Limits { time: limits.time.min(options.each_pair), solutions: 1000, ..limits };
         let result = bench.search(&open, limits, true);
         let found = result.candidates.iter().flat_map(|c| &c.assignments).map(|s| changes(problem, s, [*i, *j]));
-        match found.min_by_key(|list| (list.iter().filter(|c| other_hybrid(problem, c)).count(), list.clone())) {
+        let least =
+            |list: &Vec<Changed>| (list.len(), list.iter().filter(|c| other_hybrid(problem, c)).count(), list.clone());
+        match found.min_by_key(least) {
             Some(list) => Ok(Some(list)),
             None if result.outcome == Outcome::NoSolution => Ok(None),
             None if result.outcome == Outcome::Refused && result.combinations.is_empty() => Ok(None),
@@ -59,13 +62,19 @@ pub(super) fn exchanges(
     });
     let complete = answers.iter().all(Result::is_ok);
     let mut list: Vec<Vec<Changed>> = answers.into_iter().filter_map(|a| a.ok().flatten()).collect();
-    // The simplest explanation first: two atoms taken for each other, then other hydrogens, then another hybridisation.
+    // Every pair with an atom that is enough by itself comes to that one change, and what adds to it says nothing new.
+    list.sort();
+    list.dedup();
+    let all = list.clone();
+    let enough = |of: &Vec<Changed>| all.iter().any(|l| l.len() < of.len() && l.iter().all(|c| of.contains(c)));
+    list.retain(|l| !enough(l));
+    // The simplest explanation first: one atom, two atoms taken for each other, then other hydrogens, then another hybridisation.
     let was =
         |c: &Changed| (problem.atoms[c.atom].hydrogens.first().copied(), problem.atoms[c.atom].hybrid.first().copied());
     let is = |c: &Changed| (Some(c.hydrogens), Some(c.hybrid));
     list.sort_by_key(|pair| {
         let swapped = matches!(&pair[..], [a, b] if is(a) == was(b) && is(b) == was(a));
-        (!swapped, pair.iter().filter(|c| other_hybrid(problem, c)).count())
+        (pair.len(), !swapped, pair.iter().filter(|c| other_hybrid(problem, c)).count())
     });
     Listed { list, complete }
 }

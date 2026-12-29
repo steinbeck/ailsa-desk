@@ -194,6 +194,25 @@ fn three_wrong_peaks_at_once() {
     assert!(!found.together.complete && !found.complete);
 }
 
+/// With a hydrogen left open elsewhere the balance agrees after one change alone. Every pair with this atom finds it.
+#[test]
+fn one_change_that_is_enough_is_named_once() {
+    let Some(desk) = Desk::new() else { return };
+    // CH 8 taken for a carbon without hydrogen; the furan oxygen may carry the hydrogen that is left over.
+    let mut p = round(6);
+    p.atoms[7].hydrogens = vec![0];
+    p.atoms[15].hydrogens = vec![0, 1];
+    let found = desk.conflict(&p, Vec::new());
+    assert_eq!(found.whole, Some(Answer::Nothing));
+    let changes: Vec<Vec<(usize, u8)>> =
+        found.atoms.list.iter().map(|l| l.iter().map(|c| (c.atom, c.hydrogens)).collect()).collect();
+    assert_eq!(changes[0], [(7, 1)], "{changes:?}");
+    for (i, one) in changes.iter().enumerate() {
+        assert!(!changes[..i].contains(one), "twice: {changes:?}");
+        assert!(i == 0 || !one.contains(&(7, 1)), "more than needed: {changes:?}");
+    }
+}
+
 #[test]
 fn two_hydrogen_counts_exchanged_are_found_although_every_correlation_is_true() {
     let Some(desk) = Desk::new() else { return };

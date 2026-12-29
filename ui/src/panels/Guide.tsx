@@ -274,6 +274,28 @@ function* questions(c: Case): Generator<Question> {
       ],
     };
   }
+  // Before anything else is entered: more entries never make something fit.
+  const nothing = `nothing ${c.live?.problem}`;
+  if (c.live?.state.is === "done" && c.live.state.outcome === "no_solution") {
+    // Once there, the answer stands on the stage; the line speaks again when the entries are others.
+    if (c.looked === nothing) return;
+    yield {
+      key: nothing,
+      text: tr("guide.nothing"),
+      why: tr("guide.nothingWhy"),
+      actions: [
+        {
+          label: tr("guide.toWhy"),
+          primary: true,
+          act: () => {
+            useGuide.setState({ looked: nothing });
+            c.goTo("doubts");
+          },
+        },
+      ],
+    };
+    return;
+  }
   for (const kind of ["cosy", "hmbc"] as const) {
     const spectrum = kinds(c, kind);
     if (!spectrum || !c.atoms.some(a => a.proton_shifts.length > 0)) continue;

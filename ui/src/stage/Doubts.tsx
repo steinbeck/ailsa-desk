@@ -17,7 +17,7 @@ import type { Culprit } from "../generated/Culprit";
 import type { Left } from "../generated/Left";
 import type { Link } from "../generated/Link";
 import type { WhatIf } from "../generated/WhatIf";
-import { count, ppm, said, useT } from "../i18n";
+import { count, type Key, ppm, said, useT } from "../i18n";
 import { AssumptionsSection } from "../insight/AssumptionsSection";
 import { StabilitySection } from "../insight/StabilitySection";
 import { findStability } from "../insight/stability";
@@ -174,29 +174,43 @@ function WhyNothing() {
       {blame && blame.alone.length + blame.together.length + blame.core.length + blame.atoms.length === 0 ? (
         <p>{t("doubts.blameUnknown")}</p>
       ) : null}
-      {blame && blame.atoms.length > 0 ? (
-        <>
-          <p>{t("doubts.blameAtoms")}</p>
-          <ul className="culprits">
-            {blame.atoms.slice(0, MOST_PAIRS).map(pair => (
-              <li key={pair.map(c => c.id).join()}>
-                {pair.map(c => (
-                  <button key={c.id} type="button" className="plain-link" onClick={() => c.id && pick(c.id)}>
-                    {said(c.text)}
-                  </button>
-                ))}
-              </li>
-            ))}
-          </ul>
-          {blame.atoms.length > MOST_PAIRS ? (
-            <p className="small soft">{t("doubts.blameAtomsMore", { n: blame.atoms.length - MOST_PAIRS })}</p>
-          ) : null}
-        </>
-      ) : null}
+      <Changes
+        list={blame?.atoms.filter(a => a.length === 1) ?? []}
+        says="doubts.blameAtom"
+        more="doubts.blameAtomMore"
+      />
+      <Changes
+        list={blame?.atoms.filter(a => a.length > 1) ?? []}
+        says="doubts.blameAtoms"
+        more="doubts.blameAtomsMore"
+      />
       {blame && !blame.fits && blame.atoms.length === 0 ? (
         <p className="small soft">{t(blame.all_atoms ? "doubts.blameNoAtoms" : "doubts.blameSomeAtoms")}</p>
       ) : null}
     </section>
+  );
+}
+
+/** Atoms that would have to be something else, alone or two at a time, so that something fits. */
+function Changes({ list, says, more }: { list: readonly Culprit[][]; says: Key; more: Key }) {
+  const t = useT();
+  if (list.length === 0) return null;
+  return (
+    <>
+      <p>{t(says)}</p>
+      <ul className="culprits">
+        {list.slice(0, MOST_PAIRS).map(atoms => (
+          <li key={atoms.map(c => c.text.en).join()}>
+            {atoms.map(c => (
+              <button key={c.id} type="button" className="plain-link" onClick={() => c.id && pick(c.id)}>
+                {said(c.text)}
+              </button>
+            ))}
+          </li>
+        ))}
+      </ul>
+      {list.length > MOST_PAIRS ? <p className="small soft">{t(more, { n: list.length - MOST_PAIRS })}</p> : null}
+    </>
   );
 }
 

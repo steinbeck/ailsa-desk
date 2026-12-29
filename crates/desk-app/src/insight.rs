@@ -58,7 +58,7 @@ pub struct Blame {
     pub together: Vec<Vec<Culprit>>,
     /// Entries that exclude each other whatever the others say.
     pub core: Vec<Culprit>,
-    /// Something fits and every entry stays if these atoms are what is said here; two at a time.
+    /// Something fits and every entry stays if these atoms are what is said here: one that is enough by itself, or two.
     pub atoms: Vec<Vec<Culprit>>,
     /// Every pair of atoms was looked at.
     pub all_atoms: bool,

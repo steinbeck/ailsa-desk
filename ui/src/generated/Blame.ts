@@ -22,7 +22,7 @@ together: Array<Array<Culprit>>,
  */
 core: Array<Culprit>, 
 /**
- * Something fits and every entry stays if these atoms are what is said here; two at a time.
+ * Something fits and every entry stays if these atoms are what is said here: one that is enough by itself, or two.
  */
 atoms: Array<Array<Culprit>>, 
 /**

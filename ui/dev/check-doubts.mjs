@@ -317,5 +317,88 @@ for (const [name, number] of [
   check("searched once for all of them", runs.length === before + (before === present + 3 ? 1 : 0), `${runs.length}`);
 }
 await shot("no-candidate");
+
+// Concluded, and then the entries change: what stands beside the numbers has to say that it is about others
+await workedExample(page, [0]);
+await button(word("Conclude…", "Schluss ziehen…")).click();
+await page.getByRole("dialog").getByText(word("This structure fits best", "Diese Struktur passt am besten")).click();
+await page.waitForTimeout(400);
+await button(word("Record conclusion", "Schluss festhalten"), page.getByRole("dialog")).click();
+await page.getByRole("dialog").waitFor({ state: "detached", timeout: 40_000 });
+const beside = page.locator(".conclusion");
+const guide = page.locator(".guide");
+const changedSince = word("Entries have changed since", "Seither wurden Einträge geändert");
+check("a fresh conclusion is about the entries as they are", !(await beside.textContent()).includes(changedSince));
+const all = (await project(page, "link")).list.filter(l => l.kind === "hmbc");
+const shiftOf = new Map((await project(page, "atom")).list.map(a => [a.id, a.shift]));
+const joining = (c, h) =>
+  all.find(
+    l => l.a.some(i => Math.abs(shiftOf.get(i) - c) < 0.05) && l.b.some(i => Math.abs(shiftOf.get(i) - h) < 0.05),
+  ).id;
+const turn = async (id, status) => {
+  await command(page, "links.set", { links: [id], status, a: null, b: null, reach: null });
+  await searched(page);
+  await page.waitForTimeout(600);
+};
+for (const [id, name] of [
+  [joining(107.2, 30.73), "conclusion-other-list"],
+  [joining(163.11, 17.83), "conclusion-nothing-fits"],
+]) {
+  await turn(id, "used");
+  const stands = await beside.textContent();
+  check(`${name}: it says that entries have changed`, stands.includes(changedSince), stands);
+  check(
+    `${name}: and claims no longer to fit best`,
+    !stands.includes(word("This structure fits best", "Diese Struktur passt am besten")),
+  );
+  const why = word("The structure of the conclusion", "Die Struktur des Schlusses");
+  check(`${name}: said beside it`, (await page.locator(".objections").textContent()).includes(why));
+  await tab(word("Doubts", "Zweifel"));
+  check(`${name}: and under the doubts`, (await said()).includes(why));
+  await tab(word("Compare", "Vergleich"));
+  await shot(name);
+  if (name.endsWith("fits")) {
+    check(
+      "the line at the top speaks",
+      (await guide.textContent()).includes(word("No structure fits", "Keine Struktur passt")),
+    );
+    await button(word("See why", "Nachsehen, warum"), guide).click();
+    await page.locator('section[aria-labelledby="doubts-blame"]').waitFor();
+    await shot("led-to-why");
+  }
+  await turn(id, "held");
+}
+check("back again, back to being about them", !(await beside.textContent()).includes(changedSince));
+
+// One atom read wrongly while a hydrogen is open elsewhere: one change, named once
+const list_ = (await project(page, "atom")).list;
+const carbonOf = shift => list_.find(a => a.shift !== null && Math.abs(a.shift - shift) < 0.05).id;
+const [first_, last_] = list_.filter(a => a.element === "O").map(a => a.id);
+const same_ = { shift: null, hydrogens: null, hybrid: null, charge: null, valence: null, proton_shifts: null };
+const usual_ = { engine: null, time_limit_s: null, max_solutions: null, long_range: null, bredt: null };
+await command(page, "atoms.set", { ...same_, atom: first_, hybrid: ["sp2"] });
+await command(page, "bonds.add", { a: carbonOf(199.95), b: first_ });
+await command(page, "search.set", {
+  ...usual_,
+  forbidden_rings: [3, 4, 7, 8],
+  max_combinations: null,
+  extra_lsd: null,
+});
+await command(page, "atoms.set", { ...same_, atom: last_, hydrogens: [0, 1] });
+await command(page, "atoms.set", { ...same_, atom: carbonOf(28.54), hydrogens: [1] });
+await searched(page);
+await tab(word("Doubts", "Zweifel"));
+const blame = page.locator('section[aria-labelledby="doubts-blame"]');
+await blame.and(page.locator('[aria-busy="false"]')).waitFor({ timeout: 60_000 });
+const changes = await blame.locator("li").allTextContents();
+check("nothing is named twice", new Set(changes).size === changes.length, changes.join(" | "));
+check(
+  "one change is called one",
+  (await blame.textContent()).includes(
+    word("Or one atom is not what was assumed", "Oder ein Atom ist nicht, was angenommen wurde"),
+  ),
+);
+await blame.scrollIntoViewIfNeeded();
+await shot("one-change");
 check("every view is accessible", findings.length === 0, findings.join("\n       "));
 await finish(browser);

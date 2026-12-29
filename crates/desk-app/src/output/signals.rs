@@ -17,6 +17,7 @@ use desk_core::problem_of::{pose, present_runs, ranking_of, same_entries};
 use desk_core::state::{Change, State};
 use desk_core::text::ppm;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use ts_rs::TS;
@@ -52,16 +53,35 @@ const SETTLED: [Kind; 8] =
 /// The case as a report has to show it: with the entries the standing conclusion was drawn from. If they were changed since, the
 /// step of the conclusion is returned as well. Searches, reviews and judgements that came later belong to it.
 pub fn as_concluded(app: &App) -> Result<(Case, Option<u64>), Refusal> {
+    let Some((step, state)) = entries_then(app)? else { return Ok((gather(app, None, FOR_REPORT)?, None)) };
+    Ok((gather_from(app, state, None, FOR_REPORT)?, Some(step)))
+}
+
+/// What an entry says, without who made it, for what reason and what was measured for it.
+fn said(entity: Option<&Entity>) -> Option<Value> {
+    fn bare(value: &mut Value) {
+        if let Value::Object(map) = value {
+            for name in ["origin", "basis", "measured"] {
+                map.remove(name);
+            }
+            map.values_mut().for_each(bare);
+        }
+    }
+    let mut value = serde_json::to_value(entity?).ok()?;
+    bare(&mut value);
+    Some(value)
+}
+
+/// The step of the standing conclusion if the entries it was drawn from have changed since, and the case with those entries.
+pub fn entries_then(app: &App) -> Result<Option<(u64, Arc<State>)>, Refusal> {
     let now = app.state()?;
-    let Some(conclusion) = now.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned() else {
-        return Ok((gather(app, None, FOR_REPORT)?, None));
-    };
+    let Some(conclusion) = now.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned() else { return Ok(None) };
     let drawn = app.with_desk(|desk| {
         let made = |e: &&Entry| e.changes.iter().any(|c| c.id == conclusion.id && c.before.is_none());
         let step = desk.journal().entries().iter().rfind(made).map(|e| e.step);
         Ok(step.map(|s| (s, desk.journal().state_at(s))))
     })?;
-    let Some((step, then)) = drawn else { return Ok((gather(app, None, FOR_REPORT)?, None)) };
+    let Some((step, then)) = drawn else { return Ok(None) };
     let settled = |e: &Entity| {
         // Another formula is another case; an exact mass added later only supports it.
         let other_formula = || {
@@ -81,11 +101,12 @@ pub fn as_concluded(app: &App) -> Result<(Case, Option<u64>), Refusal> {
         })
         .filter(|c| c.before != c.after)
         .collect();
-    if back.is_empty() {
-        return Ok((gather(app, None, FOR_REPORT)?, None));
+    // Who entered something and why is no part of what a structure follows from.
+    if back.iter().all(|c| said(c.before.as_deref()) == said(c.after.as_deref())) {
+        return Ok(None);
     }
     let state = now.imagined(&back).map_or(now, Arc::new);
-    Ok((gather_from(app, state, None, FOR_REPORT)?, Some(step)))
+    Ok(Some((step, state)))
 }
 
 /// The search a conclusion rests on. An older version wrote down a ranking only, and for a conclusion without a candidate whichever

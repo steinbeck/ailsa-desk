@@ -4,6 +4,7 @@ import { Checkbox, Radio, RadioGroup } from "react-aria-components";
 import { Reviews, useVerdict } from "../ai/Reviews";
 import { nameOf, useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
+import { useChangedSince } from "../core/concluded";
 import { attempt, complain } from "../core/notice";
 import { useAll, useIsPast, useProject } from "../core/project";
 import { recordedRun } from "../core/ranked";
@@ -192,8 +193,11 @@ export function ConclusionNow() {
   const now = useConclusion();
   const place = useCandidates(s => s.list?.items.findIndex(c => c.key === now?.key && c.smiles === now.smiles) ?? -1);
   const refuted = useVerdict(now) === "refuted";
+  const changed = useChangedSince(now?.id) && !past;
   if (!now) return null;
-  const what = place >= 0 ? t("conclude.place", { n: place + 1 }) : t(`conclude.${now.kind}`);
+  // That it fits best was true of other entries. Which one it was says the report, with its drawing.
+  const before = changed && now.kind === "proposal" ? t("conclude.then") : t(`conclude.${now.kind}`);
+  const what = place >= 0 ? t("conclude.place", { n: place + 1 }) : before;
   return (
     <div className="conclusion" data-kind={now.kind} data-refuted={refuted || undefined}>
       <p>
@@ -206,6 +210,7 @@ export function ConclusionNow() {
           <strong>{what}</strong>
         )}
       </p>
+      {changed ? <p className="small attention">{t("conclude.changed")}</p> : null}
       <Reviews of={now} brief />
       <div className="conclusion-end">
         <Button look="quiet" small onPress={() => pickMany([...now.support, ...now.open].flatMap(s => s.refs))}>

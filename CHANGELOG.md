@@ -6,6 +6,15 @@ readable.
 
 ## [Unreleased]
 
+## [Unreleased]
+
+### Fixed
+
+- "Why nothing fits" names a change of one atom once and as what it is. It had listed the same change several times and called it a pair.
+- A conclusion drawn before entries were changed says so where it stands, and no longer "This structure fits best". That its structure is
+  no longer among the candidates is said beside it and under *Doubts*, also where nothing fits at all.
+- Where no structure fits, the line at the top leads to the reason instead of staying empty.
+
 ## [0.1.0] - 2026-12-29
 
 The first preview. It is a prototype: check its results, and expect errors.

@@ -39,6 +39,14 @@ export const doubtTexts = define({
     en: "Without any one of these, something fits. It may be wrong or reach further than assumed:",
     de: "Ohne einen einzelnen davon passt etwas. Er kann falsch sein oder weiter reichen als angenommen:",
   },
+  "doubts.blameAtom": {
+    en: "Or one atom is not what was assumed. With any one of these changes something fits, and every correlation stays:",
+    de: "Oder ein Atom ist nicht, was angenommen wurde. Mit jeder einzelnen dieser Änderungen passt etwas, und jede Korrelation bleibt:",
+  },
+  "doubts.blameAtomMore": {
+    en: "and {n} ⟨further atom|further atoms⟩",
+    de: "und {n} ⟨weiteres Atom|weitere Atome⟩",
+  },
   "doubts.blameAtoms": {
     en: "Or two atoms are not what was assumed. With these changes something fits, and every correlation stays:",
     de: "Oder zwei Atome sind nicht, was angenommen wurde. Mit diesen Änderungen passt etwas, und jede Korrelation bleibt:",
@@ -88,6 +96,11 @@ export const doubtTexts = define({
   },
 
   "conclude.open": { en: "Conclude…", de: "Schluss ziehen…" },
+  "conclude.then": { en: "a structure proposed before", de: "eine früher vorgeschlagene Struktur" },
+  "conclude.changed": {
+    en: "Entries have changed since; it holds for the earlier ones.",
+    de: "Seither wurden Einträge geändert; er gilt für die früheren.",
+  },
   "conclude.title": { en: "What can be said?", de: "Was lässt sich sagen?" },
   "conclude.proposal": { en: "This structure fits best", de: "Diese Struktur passt am besten" },
   "conclude.undecided": {
