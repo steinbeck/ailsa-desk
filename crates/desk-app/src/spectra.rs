@@ -852,13 +852,35 @@ impl App {
     /// The same after an earlier step.
     pub fn spectrum_data_after(&self, step: Option<u64>, id: &Id) -> Result<(Value, Vec<u8>), Refusal> {
         let (spectrum, loaded) = self.loaded_after(step, id)?;
-        Ok(loaded.describe(&spectrum.id))
+        let (mut head, bytes) = loaded.describe(&spectrum.id);
+        if spectrum.edited == Some(true)
+            && let Some(head) = head.as_object_mut()
+        {
+            head.insert("ch_up".into(), ch_up(&loaded.data, loaded.noise.sigma).into());
+        }
+        Ok((head, bytes))
     }
 
     pub fn import_report(&self, source: &Id) -> Result<ImportReport, Refusal> {
         let bytes = self.with_desk(|desk| Ok(desk.store().artefact(source.as_str(), REPORT)?))?;
         Ok(bytes.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default())
     }
+}
+
+/// Whether CH and CH3 are the positive ones in an edited HSQC as it stands: that depends on who phased it. Above 120 ppm lie the CH of
+/// double bonds and rings and hardly a CH2, below 20 ppm mostly CH3. None if there are no clear signals in either place.
+fn ch_up(data: &Dataset, sigma: f64) -> Option<bool> {
+    let [carbon, proton] = data.axes.as_slice() else { return None };
+    let extremes = |from: f64, to: f64| {
+        let rows = (0..carbon.size).filter(|i| (from..to).contains(&carbon.value(*i as f64)));
+        let values = rows.filter_map(|i| data.block.re.get(i * proton.size..(i + 1) * proton.size)).flatten();
+        values.fold((0.0f64, 0.0f64), |(low, high), v| (low.min(*v), high.max(*v)))
+    };
+    [(120.0, 165.0), (5.0, 20.0)].into_iter().find_map(|(from, to)| {
+        let (low, high) = extremes(from, to);
+        let clear = high.max(-low) > 20.0 * sigma && (high > -2.0 * low || -low > 2.0 * high);
+        clear.then_some(high > -low)
+    })
 }
 
 /// For messages in both languages.

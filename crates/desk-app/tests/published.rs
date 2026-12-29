@@ -1,16 +1,15 @@
 //! Proposals for atoms against published assignments: 13C recorded as APT, the solvent wrong in the file of one spectrum.
 //!
-//! Needs `exercise-anethole`, `exercise-galanthamine` and `bruker-caffeine-drx700` of `testdata/manifest.json` below
-//! `$AILSA_DESK_TESTDATA/full`; what is missing is skipped with a note. The assignments are those published with the spectra (nmrXiv
+//! Needs `exercise-anethole`, `exercise-galanthamine` and `bruker-caffeine-drx700` of `testdata/manifest.json`, see
+//! `common::testdata`. The assignments are those published with the spectra (nmrXiv
 //! P22, samples S576 and S578, CC BY 4.0) and, for caffeine, the hydrogens of its structure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 
-use common::{Session, session};
+use common::{Session, session, testdata};
 use desk_core::command::Command;
 use desk_core::model::{Atom, Peak, PeakRole, SpectrumKind};
-use std::path::PathBuf;
 
 /// Shift, hydrogens, carbons with this signal.
 type Published = &'static [(f64, u8, usize)];
@@ -48,11 +47,7 @@ const GALANTHAMINE: Published = &[
 
 /// A session with these experiments of a data set, or none if the data are not here.
 fn opened(name: &str, experiments: &[u32], formula: &str, solvent: Option<&str>) -> Option<Session> {
-    let folder = std::env::var_os("AILSA_DESK_TESTDATA").map(|d| PathBuf::from(d).join("full").join(name));
-    let Some(folder) = folder.filter(|f| f.is_dir()) else {
-        eprintln!("skipped: {name} is missing");
-        return None;
-    };
+    let folder = testdata(name)?;
     let s = session();
     let paths = experiments.iter().map(|n| folder.join(n.to_string()).to_string_lossy().into_owned()).collect();
     s.run(Command::DataImport { paths }).unwrap();
@@ -141,4 +136,43 @@ fn the_direction_in_an_apt_is_that_of_the_picture() {
         seen += 1;
     }
     assert_eq!(seen, 17);
+}
+
+/// Which way CH points in an edited HSQC is read from the map as it stands, also after somebody has turned it over.
+#[test]
+fn an_edited_hsqc_tells_which_way_ch_points() {
+    let Some(s) = opened("exercise-galanthamine", &[5], "C17H21NO3", None) else { return };
+    let hsqc = s.spectrum(SpectrumKind::Hsqc);
+    let check = |turned: bool| {
+        let (_, loaded) = s.app.loaded(&hsqc.id).unwrap();
+        let [carbon, proton] = loaded.data.axes.as_slice() else { panic!() };
+        // C-1 is CH, C-9 is CH2 according to the published assignment
+        let strongest = |c: f64, h: f64| {
+            let near = |i: f64, by: i64| (-by..=by).map(move |d| (i.round() as i64 + d) as usize);
+            let rows =
+                near(carbon.index(c), 3).flat_map(|i| near(proton.index(h), 12).map(move |j| i * proton.size + j));
+            rows.map(|k| loaded.data.block.re[k]).max_by(|a, b| a.abs().total_cmp(&b.abs())).unwrap()
+        };
+        let up = strongest(121.75, 6.623) > 0.0;
+        assert_eq!(strongest(33.71, 2.084) > 0.0, !up);
+        assert_eq!(s.app.spectrum_data(&hsqc.id).unwrap().0["ch_up"], up, "turned over: {turned}");
+        up
+    };
+    let before = check(false);
+    s.run(Command::SpectrumAutoPhase { spectrum: hsqc.id.clone() }).unwrap();
+    let version = s.spectrum(SpectrumKind::Hsqc).versions.into_iter().find(|v| v.part == "own").unwrap();
+    let mut recipe = version.recipe.unwrap();
+    if check(false) == before {
+        recipe.dims[1].phase0 += 180.0;
+    }
+    s.run(Command::SpectrumProcess { spectrum: hsqc.id.clone(), recipe }).unwrap();
+    assert_eq!(check(true), !before);
+}
+
+#[test]
+fn an_hsqc_without_editing_says_so() {
+    let Some(s) = opened("exercise-anethole", &[5], "C10H12O", None) else { return };
+    let hsqc = s.spectrum(SpectrumKind::Hsqc);
+    assert_eq!(hsqc.edited, Some(false));
+    assert!(s.app.spectrum_data(&hsqc.id).unwrap().0.get("ch_up").is_none());
 }

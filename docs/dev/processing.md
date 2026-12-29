@@ -104,6 +104,13 @@ takes the phase stored by the vendor's software if it suits the lines about as w
 somebody has looked at the phase. The HSQC of anethole is such a case: its lines ask for phases up to 90 degrees apart in the indirect dimension,
 in the vendor's spectrum too, and no straight line suits them all.
 
+A phase that looks certain can still miss single lines. Where the vendor's software stored one, the app compares both at the five strongest signals
+of the vendor's spectrum, each dimension for itself, and names the worst place if it is more than 5° away. Of the 33 spectra above it says so
+for the misses of the table that are not uncertain anyway, and for no other (`crates/desk-app/tests/phase.rs`, in every CI run as far as its data
+are fetched there). Which of the two is right it does not say: several of these phases were turned by hand. The COSY with double quantum filter
+takes the vendor's phase: in a dimension whose lines ask for no common phase, none can be refused for not suiting them.
+The table and `tests/limits.rs` add up the errors of both dimensions, the notice does not; for 2D spectra the two numbers therefore differ.
+
 Which lines of an APT point up is a convention, so the app keeps the side the vendor's spectrum has them on. Without one it says that the
 spectrum may be upside down.
 
@@ -130,7 +137,23 @@ Among the further ones are six of the proton at 2.66 ppm, which the list gives o
 probably real.
 Both satellites that coincide with other methyl signals (0.87/19.7 and 1.07/14.6) carry the warning; none of the 40 does as its only
 reading. The splittings come out as 128 and 119 to 131 Hz, and as 201 to 209 Hz for the furan CH beside oxygen.
-The rules were developed on this example; how they do elsewhere is not measured yet.
+The rules were developed on this example. How they do elsewhere is measured on the data of the next paragraph.
+
+**Cross-peaks of known compounds.** Four public data sets with a known structure are the reference for the search in 2D (`process-18` in
+`features.json`): the example `porella-07`, `exercise-anethole`, `exercise-galanthamine` and `bruker-ibuprofen-xwinnmr`. Counted are the places
+of the HMBC where structure and assignment expect a correlation over two or three bonds and the spectrum reaches ten times the
+noise. The peaks come from `peaks.pick` with the same threshold. A reviewer measured this on 2026-12-28 with a script outside the
+repository; no test repeats it.
+
+| Data | Found, vendor's spectrum | Found, own transform | Further peaks without a warning |
+|---|---|---|---|
+| example | 50 of 51 | 48 of 50 | 57 |
+| anethole | 14 of 14 | 13 of 14 | 2 |
+| galanthamine | 50 of 54 | 51 of 53 | 15 |
+| ibuprofen | 26 of 26 | 26 of 27 | 60 |
+
+That is 93 to 100 % in the vendor's spectra and 93 to 96 % in the own ones. What the further peaks are has not been sorted out: some may be
+real correlations over four bonds.
 
 **COSY evaluated by hand.** The list for the same example has 13 pairs of protons, from the strong neighbours to couplings over five bonds.
 `guided_pairs` proposes all of them, each on both sides of the diagonal. In the own spectrum there are 25 further pairs: 20 one-sided or

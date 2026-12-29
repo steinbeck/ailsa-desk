@@ -54,7 +54,8 @@ Analysis V3).
 - Single-letter keys work only while a spectrum has the focus, are named in the tooltip, can be changed and switched off
   (WCAG 2.1.4). Everything that can be dragged can also be typed (WCAG 2.5.7).
 - Shifts increase to the left, 1H is horizontal in heteronuclear spectra. This cannot be changed.
-- Every spectrum with signs has a legend that says what positive and negative mean, and a button to swap them. Negative
+- The head of an HSQC says whether it is edited, and if so which kind of line stands for CH and CH3 and which for CH2. That is read
+  from the spectrum itself, so a map that is upside down is labelled rightly and nothing has to be swapped. Negative
   contours are drawn as broken lines in addition to their colour.
 - The preset "like CcpNmr" makes the wheel zoom and Shift + wheel change the contour level.
 - No event says whether a wheel or a trackpad sent it. In 1D nobody has to know: up and down is the intensity, sideways moves. A

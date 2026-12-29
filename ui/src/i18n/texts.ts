@@ -249,7 +249,26 @@ const main = define({
     en: "No spectra yet. Drop a folder, a ZIP archive or a file from the spectrometer on this window.",
     de: "Noch keine Spektren. Zieh einen Ordner, ein ZIP-Archiv oder eine Datei vom Spektrometer auf dieses Fenster.",
   },
-  "spectra.edited": { en: "CH and CH₃ against CH₂", de: "CH und CH₃ gegen CH₂" },
+  "spectra.edited": { en: "edited", de: "editiert" },
+  "spectra.editedHow": {
+    en: "Edited: solid lines are {solid}, broken lines are {broken}.",
+    de: "Editiert: Durchgezogene Linien sind {solid}, gestrichelte {broken}.",
+  },
+  "spectra.editedUnsure": {
+    en: "Edited: CH and CH₃ point one way, CH₂ the other. Which is which is not clear from the signals.",
+    de: "Editiert: CH und CH₃ zeigen in die eine Richtung, CH₂ in die andere. Welche welche ist, geht aus den Signalen nicht hervor.",
+  },
+  "spectra.notEdited": { en: "not edited", de: "nicht editiert" },
+  "spectra.notEditedWhy": {
+    en: "The pulse sequence does not tell CH₂ from CH and CH₃ by the sign. Negative lines are side lobes or a wrong phase.",
+    de: "Die Pulsfolge unterscheidet CH₂ nicht am Vorzeichen von CH und CH₃. Negative Linien sind Nebenmaxima oder eine falsche Phase.",
+  },
+  "spectra.editedUnknown": { en: "editing unknown", de: "Editierung unbekannt" },
+  "spectra.editedUnknownWhy": {
+    en: "The file does not say whether the sign tells CH₂ from CH and CH₃.",
+    de: "Die Datei sagt nicht, ob das Vorzeichen CH₂ von CH und CH₃ unterscheidet.",
+  },
+  "about.editing": { en: "Editing", de: "Editierung" },
   "spectra.computed": {
     en: "Drawn without the graphics card, which cannot show this spectrum: a little coarser.",
     de: "Ohne Grafikkarte gezeichnet, denn sie kann dieses Spektrum nicht zeigen: etwas gröber.",

@@ -30,6 +30,7 @@ import { Plot2D } from "../spectrum/Plot2D";
 import { savePicture } from "../spectrum/picture";
 import { useWarnings } from "../spectrum/remarks";
 import { SignalMenu } from "../spectrum/SignalMenu";
+import { Signs } from "../spectrum/Signs";
 import { isUseful, TOOLS } from "../spectrum/spectrumActions";
 import { useLayers } from "../spectrum/useLayers";
 import {
@@ -232,11 +233,7 @@ function Plot({
             onChange={part => void attempt(run("spectrum.show_version", { spectrum: spectrum.id, part }))}
           />
         ) : null}
-        {spectrum.edited ? (
-          <span className="small soft" title={t("spectra.edited")}>
-            {t("spectra.edited")}
-          </span>
-        ) : null}
+        {preview || !used ? null : <Signs spectrum={spectrum} chUp={used.chUp} />}
         <span className="plot-level">
           {two ? <span className="small soft">{t("spectra.level", { n: Math.round(now) })}</span> : null}
           <Slider

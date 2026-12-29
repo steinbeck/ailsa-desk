@@ -46,6 +46,11 @@ readable.
 
 ### Fixed
 
+- The head of an HSQC says which lines are CH and CH₃ and which CH₂, drawn as in the map, and says so if it is not edited or the file does
+  not tell. Negative side lobes of a plain HSQC could be taken for CH₂.
+- An automatic phase more than 5 degrees away from that of the vendor's spectrum at one of the strongest signals carries a notice that names
+  the signal. A COSY whose lines have no common phase takes the vendor's.
+- Several spectra with long names in one picture no longer push the buttons over the column beside them.
 - After a crash the offer to go on where the work stopped was sometimes missing. The work was safe, but nothing led to it.
 - After a quick restart of the app, programs from outside sometimes took it for not running until it was started again.
 - 2D spectra whose size is no power of two stayed empty: all that Mnova writes from JEOL data, many NMRPipe files and strips from

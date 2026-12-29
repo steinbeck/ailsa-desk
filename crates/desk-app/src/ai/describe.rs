@@ -116,6 +116,9 @@ pub fn overview(state: &State) -> String {
         let _ = write!(out, "{}  {}  {}", s.id, word(&s.kind), axes.join(" x "));
         if s.edited == Some(true) {
             let _ = write!(out, ", edited (CH2 opposite to CH and CH3)");
+        } else if s.kind == SpectrumKind::Hsqc {
+            let known = if s.edited.is_some() { "not edited" } else { "not known whether edited" };
+            let _ = write!(out, ", {known}: the sign says nothing about CH2");
         }
         if s.non_uniform {
             let _ = write!(out, ", non-uniformly sampled");

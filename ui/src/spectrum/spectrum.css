@@ -116,6 +116,30 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Several names wrap into lines of their own rather than push the buttons out of the plot. */
+.plot-head > .legend {
+  flex: 0 1000 auto;
+  min-width: 0;
+}
+.signs,
+.sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.signs {
+  gap: 10px;
+  color: var(--ink-soft);
+}
+.sign svg {
+  fill: none;
+  stroke: var(--sea);
+  stroke-width: 1.4;
+}
+.sign-down svg {
+  stroke: var(--sand);
+  stroke-dasharray: 3 2;
+}
 /* So much more than the rest that nothing else loses even a pixel before this is gone. */
 .plot-head > .soft {
   flex-shrink: 1000000;

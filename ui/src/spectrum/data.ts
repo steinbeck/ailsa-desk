@@ -19,6 +19,8 @@ export interface SpectrumHead {
   x: number[] | null;
   sticks: boolean;
   down: boolean;
+  /** Only for an edited HSQC. */
+  ch_up?: boolean | null;
 }
 
 export interface SpectrumData {
@@ -38,6 +40,8 @@ export interface SpectrumData {
   sticks: boolean;
   /** Signals point down, as in a transmission spectrum. */
   down: boolean;
+  /** In an edited HSQC: whether CH and CH3 are the positive ones; null if that is not clear. */
+  chUp: boolean | null;
 }
 
 export function unpack({ head, bytes }: Data<SpectrumHead>): SpectrumData {
@@ -53,6 +57,7 @@ export function unpack({ head, bytes }: Data<SpectrumHead>): SpectrumData {
     x,
     sticks: head.sticks,
     down: head.down,
+    chUp: head.ch_up ?? null,
     values: head.levels.length ? values.subarray(0, width * height) : values,
     matrix: head.levels.length ? { width, height, levels: head.levels, values } : null,
     noise: head.noise,
