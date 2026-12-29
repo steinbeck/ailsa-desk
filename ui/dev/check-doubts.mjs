@@ -248,6 +248,7 @@ await shot("atom-missing");
 // Record the search, test the result with long-range couplings, then conclude: it rests on the search without them
 await workedExample(page, [0]);
 const present = (await project(page, "run")).list.length;
+const atomsNow = new Map((await project(page, "atom")).list.map(a => [a.id, a]));
 await page.evaluate(async () => (await import("/src/core/ranked.ts")).rankedRun());
 await tab(word("Doubts", "Zweifel"));
 await button(word("Search with one and two", "Mit einer und zwei suchen")).click();
@@ -274,5 +275,34 @@ check(
 );
 check("and does not claim that entries were changed", !/changed after|wurden Einträge geändert/.test(tested));
 await shot("tested-then-concluded");
+
+// From here another entry: the misleading signal is used. Whatever is concluded now rests on a search with it
+const misleading = (await project(page, "link")).list.find(l => {
+  const [c, h] = [l.a, l.b].map(ids => ids.map(id => atomsNow.get(id)?.shift ?? 0));
+  return l.kind === "hmbc" && c.some(x => Math.abs(x - 107.2) < 0.05) && h.some(x => Math.abs(x - 30.73) < 0.05);
+});
+await command(page, "links.set", { links: [misleading.id], status: "used", a: null, b: null, reach: null });
+await searched(page);
+for (const [name, number] of [
+  [word("Several structures fit, the data do not decide", "Mehrere Strukturen passen, die Daten entscheiden nicht"), 4],
+  [word("No structure found fits the data", "Keine gefundene Struktur passt zu den Daten"), 4],
+  [word("The data are not enough", "Die Daten reichen nicht aus"), 4],
+]) {
+  const before = (await project(page, "run")).list.length;
+  await button(word("Conclude…", "Schluss ziehen…")).click();
+  await page.getByRole("dialog").getByText(name).first().click();
+  await page.waitForTimeout(400);
+  await button(word("Record conclusion", "Schluss festhalten"), page.getByRole("dialog")).click();
+  await page.getByRole("dialog").waitFor({ state: "detached", timeout: 40_000 });
+  await tab(word("Report", "Bericht"));
+  await until(page, () => /(no\.|Nr\.) 1 (of|von) 4(?!\d)/.test(document.querySelector(".report")?.textContent ?? ""));
+  const words = await page.locator(".report").textContent();
+  const runs = (await project(page, "run")).list;
+  const standing = (await project(page, "outcome")).list.find(c => !c.withdrawn);
+  check(`${name}: 1 of ${number}, 8.5 ppm`, /8\.5 ppm/.test(words) && !/1\.9 ppm mean|1\.9 ppm mittlere/.test(words));
+  check("it names its search", runs.find(r => r.id === standing.run)?.structures === number, standing.run);
+  check("searched once for all of them", runs.length === before + (before === present + 3 ? 1 : 0), `${runs.length}`);
+}
+await shot("no-candidate");
 check("every view is accessible", findings.length === 0, findings.join("\n       "));
 await finish(browser);

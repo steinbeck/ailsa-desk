@@ -418,7 +418,10 @@ and lists the names. *Why:* the standard InChI merges some tautomers, 2-pyridone
 structures with different shifts, and whoever picked the second one got a conclusion on the first. Conclusions and judgements have
 always stored the SMILES as well, so older projects need no change.
 
-**D-101 A conclusion rests on the search of the present entries.** Not on the last one that has the candidate: searches with further
+**D-101 A conclusion rests on the search of the present entries.** Every kind of it: that several structures fit, or that none does,
+is a statement about a search as well, so the core refuses it without one and writes down which one it is. Only that the data do not
+suffice can be said without a search, and then the report says that there is none. No report, export or answer to an AI falls back on
+whichever search was made last; without one of these entries there is no structure and no number. Not on the last one that has the candidate: searches with further
 long-range couplings test a result and hold the same structures and more. Place, number, assignment and completeness come from that
 search. Another one can be named (`run`), and has to be if only it has the candidate. A search that merely allowed more couplings does
 not count as made with other entries. *Why:* after the test the report said "no. 1 of 35" and that entries had been changed.

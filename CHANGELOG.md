@@ -70,6 +70,8 @@ readable.
 - If nothing can fit, *What remains* and *Doubts* give the same reason. Without LSD the app no longer advises to raise a limit.
 - As long as an atom is missing, "Your idea" and "What if?" say so instead of judging by the atoms that are left. Correlations of equivalent
   atoms no longer count as open questions. Strong correlations that were rejected are named under *Doubts*.
+- "Several structures fit", "No structure fits" and "The data are not sufficient" name their search as a proposal does. Without one the
+  report showed the first structure of whichever search was made last, even one with other entries. Now it says that there is none.
 - A conclusion rests on the search of the present entries. After searches with long-range couplings the report named one of those: too many
   structures, and entries that had supposedly been changed.
 - Two tautomers can share an InChIKey. A conclusion, a judgement or an export of the second one was then about the first. Each is now

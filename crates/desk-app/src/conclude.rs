@@ -10,7 +10,7 @@ use desk_core::desk::Receipt;
 use desk_core::exec::Refusal;
 use desk_core::model::named::Named;
 use desk_core::model::{Actor, Conclusion, Id, Link, LinkKind, LinkStatus};
-use desk_core::problem_of::present_ranking;
+use desk_core::problem_of::{present_ranking, present_runs};
 use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
@@ -31,14 +31,17 @@ pub struct Offered {
 pub struct Draft {
     pub support: Vec<Offered>,
     pub open: Vec<Offered>,
-    /// The ranked search of the present entries a conclusion can refer to; none: it has to be made first.
+    /// The search of the present entries a conclusion can refer to, for a candidate a ranked one; none: it has to be made first.
     pub run: Option<Id>,
 }
 
-/// A ranked, finished search of exactly the present entries. A conclusion rests on it, not on the search that follows every
+/// A finished search of exactly the present entries, a ranked one if it is about a candidate. A conclusion rests on it, not on the search that follows every
 /// change, which gives up earlier.
-pub(crate) fn current_run(state: &State) -> Option<Id> {
-    present_ranking(state).map(|k| k.run.clone())
+pub(crate) fn current_run(state: &State, candidate: bool) -> Option<Id> {
+    if candidate {
+        return present_ranking(state).map(|k| k.run.clone());
+    }
+    present_runs(state).last().map(|r| r.id.clone())
 }
 
 /// How the structure stands to the correlations used. Those longer than usual are named, even if that was allowed.

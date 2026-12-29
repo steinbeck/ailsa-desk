@@ -156,6 +156,16 @@ function Head({ report }: { report: ReportData }) {
   }
   const by = report.concluded_by;
   const who = by?.from === "human" ? t("report.drewPerson") : by ? whoIs(by) : "";
+  // Why no structure is shown, if a search or a conclusion makes one expect it.
+  const missing: Key | null = structure
+    ? null
+    : report.no_search
+      ? "report.noSearch"
+      : report.conclusion === null || report.complete === null
+        ? null
+        : report.complete
+          ? "report.foundNone"
+          : "report.foundNoneYet";
   const outdated = report.outdated ? <p className="attention">{t("report.outdated")}</p> : null;
   return (
     <header className="report-head">
@@ -173,7 +183,8 @@ function Head({ report }: { report: ReportData }) {
           {place ? ` ${t("report.fromFileFound", { place: place[0], n: place[1] })}` : ""}
         </p>
       ) : null}
-      {report.headline === "not_concluded" ? (
+      {missing ? <p>{t(missing)}</p> : null}
+      {report.headline === "not_concluded" && !missing ? (
         <p>{structure ? t("report.notConcludedText", { n: place?.[1] ?? 1 }) : t("report.nothing")}</p>
       ) : null}
       {report.changed_since === null ? null : <p className="attention">{t("report.changedSince")}</p>}

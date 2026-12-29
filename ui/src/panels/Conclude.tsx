@@ -5,8 +5,8 @@ import { Reviews, useVerdict } from "../ai/Reviews";
 import { nameOf, useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
-import { useAll, useIsPast } from "../core/project";
-import { rankedRun } from "../core/ranked";
+import { useAll, useIsPast, useProject } from "../core/project";
+import { recordedRun } from "../core/ranked";
 import { pickMany } from "../core/selection";
 import { openDialog, useStage } from "../core/stage";
 import type { Conclusion } from "../generated/Conclusion";
@@ -36,9 +36,10 @@ function ConcludeForm() {
   const wanted = useStage(s => s.page);
   const items = list?.items ?? [];
   const tied = items.filter(c => c.tied).length > 0;
-  const [kind, setKind] = useState<ConclusionKind>(
-    items.length === 0 ? "nothing_fits" : tied ? "undecided" : "proposal",
-  );
+  const live = useProject(s => s.live?.state);
+  // That nothing was found says that nothing fits only if everything was looked at.
+  const none = live?.is === "done" && live.outcome === "no_solution" ? "nothing_fits" : "not_enough_data";
+  const [kind, setKind] = useState<ConclusionKind>(items.length === 0 ? none : tied ? "undecided" : "proposal");
   const [key, setKey] = useState<string>(wanted ?? (items[0] ? nameOf(items[0]) : ""));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
@@ -64,10 +65,14 @@ function ConcludeForm() {
     let still = draft.open;
     // The search the sentences come from is the one the conclusion rests on.
     let search = draft.run;
-    if (kind === "proposal" && !draft.run) {
-      if (!(await rankedRun())) {
+    // Whatever is said, it is said about a search of the present entries. Only that the data do not suffice may stand without one,
+    // where nothing can be searched yet.
+    const searchable = live?.is !== "idle" && live?.is !== "unlike";
+    if (!draft.run && (kind !== "not_enough_data" || searchable)) {
+      const made = await recordedRun();
+      if (!made || (kind === "proposal" && !made.ranked)) {
         setBusy(false);
-        complain(tr("conclude.noRanking"));
+        if (made) complain(tr("conclude.noRanking"));
         return;
       }
       const fresh = await attempt(request<Draft>("conclusion.draft", { key: about }));

@@ -25,6 +25,18 @@ export const reportTexts = define({
       de: "Zu sehen ist der einzige Kandidat. Das ist kein Beweis.",
     },
   },
+  "report.noSearch": {
+    en: "There is no search with these entries, so there is no structure and no number to report.",
+    de: "Es gibt keine Suche mit diesen Einträgen, deshalb steht hier keine Struktur und keine Zahl.",
+  },
+  "report.foundNone": {
+    en: "The search with these entries was complete and found no structure.",
+    de: "Die Suche mit diesen Einträgen war vollständig und fand keine Struktur.",
+  },
+  "report.foundNoneYet": {
+    en: "The search with these entries was cut short; until then it had found no structure.",
+    de: "Die Suche mit diesen Einträgen wurde vorzeitig beendet; bis dahin hatte sie keine Struktur gefunden.",
+  },
   "report.nothing": {
     en: "There is no structure to report yet. The report fills as the case grows.",
     de: "Noch gibt es keine Struktur zu berichten. Der Bericht füllt sich mit dem Fall.",

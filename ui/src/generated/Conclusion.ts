@@ -9,7 +9,11 @@ export type Conclusion = { id: Id, kind: ConclusionKind,
 /**
  * InChIKey and SMILES of the proposed structure.
  */
-key: string | null, smiles: string | null, ranking: Id | null, support: Array<Statement>, open: Array<Statement>, 
+key: string | null, smiles: string | null, ranking: Id | null, 
+/**
+ * The search it rests on. None: there was none with these entries, or an older version did not write it down.
+ */
+run?: Id, support: Array<Statement>, open: Array<Statement>, 
 /**
  * The sentences among them that the app offered, in both languages. A statement itself is kept in the language in which it
  * was made.

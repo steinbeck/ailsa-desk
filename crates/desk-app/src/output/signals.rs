@@ -8,11 +8,12 @@ use case_engine::formula::Formula;
 use case_engine::mass::Ion;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
+use desk_core::model::named::Named;
 use desk_core::model::{
-    Atom, Conclusion, EngineRun, Entity, Id, Kind, Link, LinkKind, LinkStatus, Peak, Range, RunState, SearchOutcome,
+    Atom, Conclusion, EngineRun, Entity, Id, Kind, Link, LinkKind, LinkStatus, Peak, Range, Ranking, SearchOutcome,
     Spectrum, SpectrumKind,
 };
-use desk_core::problem_of::{present_ranking, same_entries};
+use desk_core::problem_of::{pose, present_runs, ranking_of, same_entries};
 use desk_core::state::{Change, State};
 use desk_core::text::ppm;
 use serde::{Deserialize, Serialize};
@@ -87,6 +88,25 @@ pub fn as_concluded(app: &App) -> Result<(Case, Option<u64>), Refusal> {
     Ok((gather_from(app, state, None, FOR_REPORT)?, Some(step)))
 }
 
+/// The search a conclusion rests on. An older version wrote down a ranking only, and for a conclusion without a candidate whichever
+/// was made last, or nothing. Then the search counts that was there with the same entries; a structure somebody named stays in the
+/// search it was named from.
+fn basis(app: &App, state: &State, c: &Conclusion) -> Result<Option<EngineRun>, Refusal> {
+    let get = |id: &Id| state.get::<EngineRun>(id).cloned();
+    if let Some(run) = &c.run {
+        return Ok(get(run));
+    }
+    let step = app.with_desk(|desk| {
+        let made = |e: &&Entry| e.changes.iter().any(|x| x.id == c.id && x.before.is_none());
+        Ok(desk.journal().entries().iter().rfind(made).map_or(u64::MAX, |e| e.step))
+    })?;
+    let earlier: Vec<&EngineRun> = present_runs(state).into_iter().filter(|r| r.of_step < step).collect();
+    let Some(name) = c.structure() else { return Ok(earlier.last().map(|r| (*r).clone())) };
+    let has = |r: &&&EngineRun| ranking_of(state, &r.id).is_some_and(|k| k.best.iter().any(|b| b.is_called(&name)));
+    let named = || get(&state.get::<Ranking>(c.ranking.as_ref()?)?.run);
+    Ok(earlier.iter().rev().find(has).map(|r| (*r).clone()).or_else(named))
+}
+
 /// Gathers everything. `key` asks for a certain candidate, `most` is the number of candidates listed.
 pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal> {
     gather_from(app, app.state()?, key, most)
@@ -94,22 +114,16 @@ pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal
 
 fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> Result<Case, Refusal> {
     let conclusion = state.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned();
-    let ranked = |c: &Conclusion| {
-        let ranking = state.get::<desk_core::model::Ranking>(c.ranking.as_ref()?)?;
-        state.get::<EngineRun>(&ranking.run).cloned()
+    let present = || present_runs(&state).into_iter().rfind(|r| r.structures > 0).cloned();
+    let run = match &conclusion {
+        Some(c) => basis(app, &state, c)?,
+        None => present(),
     };
-    let last = || state.all::<EngineRun>().filter(|r| r.state == RunState::Done && r.structures > 0).last().cloned();
-    // A search whose atoms are gone says nothing about this project any more; only a conclusion keeps it.
-    let still_here = |r: &EngineRun| {
-        let bytes = app.with_desk(|desk| Ok(desk.store().artefact(r.id.as_str(), CANDIDATES)?)).ok().flatten();
-        let stored = bytes.and_then(|b| serde_json::from_slice::<StoredCandidates>(&b).ok());
-        stored.is_none_or(|s| s.atoms.iter().all(|id| state.get::<Atom>(id).is_some()))
-    };
-    // The last search may have been one that allowed more, to test the result of this one.
-    let present = || present_ranking(&state).and_then(|k| state.get::<EngineRun>(&k.run)).cloned();
-    let run = conclusion.as_ref().and_then(ranked).or_else(present).or_else(|| last().filter(still_here));
     let outdated = run.as_ref().is_some_and(|r| !same_entries(&state, r));
-    let live = app.live.now();
+    // What follows every change is about the entries as they are. A conclusion rests on a search that was written down, or on none.
+    let fingerprint = pose(&state).fingerprint();
+    let live =
+        app.live.now().filter(|(live, _)| live.problem == fingerprint && (conclusion.is_none() || key.is_some()));
     let mut found = None;
     let mut take = |name: &str, stored: Arc<StoredCandidates>, outcome: SearchOutcome| {
         let list = candidates::list(app, name, &stored, &state, most);
@@ -124,10 +138,6 @@ fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> 
         (live.problem, stored, outcome)
     });
     let (list, run) = match (&run, live) {
-        // Nothing concluded and the entries have changed: what follows every change is nearer to the truth.
-        (Some(_), Some((name, stored, outcome))) if outdated && conclusion.is_none() => {
-            (take(&name, stored, outcome), None)
-        }
         (Some(r), _) => {
             let bytes = app.with_desk(|desk| Ok(desk.store().artefact(r.id.as_str(), CANDIDATES)?))?;
             let stored = bytes.and_then(|b| serde_json::from_slice::<StoredCandidates>(&b).ok());
@@ -154,7 +164,7 @@ fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> 
     let mut chosen = chosen.cloned();
     let mut trouble = trouble;
     let mut from_file = false;
-    if wanted.is_none() {
+    if wanted.is_none() && conclusion.is_none() {
         match super::original::structure(app, &state) {
             Ok(None) => {}
             Ok(Some(mut own)) => {

@@ -107,18 +107,22 @@ class Project:
             out[e["id"]] = json.dumps(part, sort_keys=True)
         return out
 
+    def present(self):
+        """Searches made with exactly the entries the report shows, the best last."""
+        now, wanted = self.relevant(), {**DEFAULTS, **self.state.get("search", {})}
+        same = lambda r: all(r["settings"].get(k, v) == wanted[k] for k, v in DEFAULTS.items()) and self.at_step.get(r["of_step"]) == now
+        ended = [r for r in self.all("run") if r["state"] == "done" and r["outcome"] not in ("not_run", "failed") and same(r)]
+        return sorted(ended, key=lambda r: r["outcome"] in ("solutions", "no_solution"))
+
     def basis(self):
-        """The search the structure comes from."""
+        """The search the structure comes from: the one the conclusion names, or one of these entries. Never just the last one."""
         runs = {r["id"]: r for r in self.all("run")}
-        if self.conclusion and self.conclusion["ranking"]:
-            return runs[self.state[self.conclusion["ranking"]]["run"]]
-        done = [r for r in runs.values() if r["state"] == "done" and r["structures"] > 0]
-        # A search whose atoms are gone says nothing about this project any more.
-        return done[-1] if done and self.atoms else None
+        if self.conclusion:
+            return runs.get(self.conclusion.get("run"))
+        found = [r for r in self.present() if r["structures"] > 0]
+        return found[-1] if found else None
 
     def ranking(self):
-        if self.conclusion and self.conclusion["ranking"]:
-            return self.state[self.conclusion["ranking"]]
         found = [k for k in self.all("ranking") if self.run and k["run"] == self.run["id"]]
         return found[-1] if found else None
 

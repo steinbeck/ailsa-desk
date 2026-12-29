@@ -170,6 +170,9 @@ class Case:
         refs = None
         if where in ("support", "open", "review") and (m := re.search(r" \[([^\[\]]*)\]$", text)):
             text, refs = text[: m.start()], m[1]
+        if where == "checks":
+            # Objections stand first, each with this word.
+            text = re.sub(r"^(Objection|Einwand): ", "", text)
         fitting = [(m, check) for r, place, check in RULES if place in (None, where.split(":")[0]) and (m := r[self.language].fullmatch(text))]
         if where in ("support", "open"):
             self.statement(where, text, refs, known=bool(fitting))

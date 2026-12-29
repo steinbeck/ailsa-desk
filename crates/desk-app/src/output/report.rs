@@ -80,6 +80,8 @@ pub struct Report {
     pub complete: Option<bool>,
     /// The structure comes from the search that follows every change, not from one kept in the record.
     pub along: bool,
+    /// Something was searched or concluded, but there is no search with these entries: no structure and no number can be given.
+    pub no_search: bool,
     /// Entries were changed after the search the structure comes from.
     pub outdated: bool,
     /// Step of the conclusion if entries were changed after it. The report shows them as they were then.
@@ -575,7 +577,8 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         structure: case.chosen.clone(),
         place,
         complete: case.found.as_ref().map(|(_, outcome)| outcome.is_complete()),
-        along: case.run.is_none(),
+        along: case.run.is_none() && case.found.is_some(),
+        no_search: case.found.is_none() && (conclusion.is_some() || state.all::<EngineRun>().next().is_some()),
         outdated: case.outdated,
         changed_since,
         support: claims(conclusion.map(|c| &c.support)),

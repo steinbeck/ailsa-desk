@@ -56,6 +56,10 @@ def _(c, refuted, words):
     if bool(refuted) != (gravest(c) == "refuted"):
         return f"the verdict of a second AI is {gravest(c)}"
     kind = next(k[0] for k in KINDS if words in k)
+    # Whatever is concluded has to rest on a search made with exactly the entries shown.
+    named = (c.project.conclusion or {}).get("run")
+    if named and named not in [r["id"] for r in c.project.present()]:
+        return f"it rests on the search {named}, made with other entries"
     if kind is None and c.brought is not None:
         return "the structure shown is that of the opened file"
     return equal(kind, (c.project.conclusion or {}).get("kind"))
@@ -139,6 +143,31 @@ def _(c, words, who):
     c.seen["verdict"] += 1
     said = next(k[0] for k in VERDICTS if words in k)
     return equal([said, who], [review["verdict"], c.who(review["origin"])])
+
+
+@rule(
+    r"There is no search with these entries, so there is no structure and no number to report\.",
+    r"Es gibt keine Suche mit diesen Einträgen, deshalb steht hier keine Struktur und keine Zahl\.",
+    "head",
+)
+def _(c):
+    # A conclusion that the data do not suffice may stand without one although a search was made before.
+    if c.project.run or c.project.present():
+        return "there is one"
+    return bool(c.project.conclusion or c.project.all("run")) or "nobody searched or concluded anything"
+
+
+@rule(
+    r"The search with these entries was (complete|cut short; until then it had found no structure)(?: and found no structure)?\.",
+    r"Die Suche mit diesen Einträgen (?:war (vollständig) und fand keine Struktur|wurde (vorzeitig beendet; bis dahin hatte sie keine Struktur gefunden))\.",
+    "head",
+)
+def _(c, *said):
+    run = c.project.run
+    if not run or run["structures"]:
+        return "there is no such search"
+    complete = "complete" in said or "vollständig" in said
+    return complete == (run["outcome"] == "no_solution") or f"it ended with {run['outcome']}"
 
 
 @rule(r"There is no structure to report yet\.", r"Noch gibt es keine Struktur zu berichten\.", "head")
@@ -660,6 +689,14 @@ def _(c, n, names):
     out = [l for l in c.project.links if l["status"] == "rejected" and decided(l["origin"]) and strong(peak(l))]
     count = 1 if n in ("One", "Eine") else int(n)
     return first_wrong(equal(count, len(out)), c.compare_list(names, [f"{c.project.long(l)}: {fixed(peak(l)['snr'], 0)}" for l in out]))
+
+
+@rule(
+    r"No structure satisfies all entries\. At least one of them is wrong or too strict\.",
+    r"Keine Struktur erfüllt alle Einträge\. Mindestens einer davon ist falsch oder zu streng\.",
+)
+def _(c):
+    return (c.project.run["outcome"], c.project.run["structures"]) == ("no_solution", 0) or "there are some, or not everything was searched"
 
 
 def loose_peaks(c):
