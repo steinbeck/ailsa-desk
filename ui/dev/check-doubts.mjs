@@ -185,5 +185,27 @@ check(
   !printed.includes(word("in the first candidate", "beim ersten Kandidaten")),
 );
 await shot("report-second");
+
+// A quaternary carbon taken for an impurity: its cross-peaks still tell of it
+await workedExample(page, [117.32]);
+await tab(word("Doubts", "Zweifel"));
+await until(page, () => /4 (at|bei) 117\.\d ppm/.test(document.querySelector(".doubt-list")?.textContent ?? ""));
+check(
+  "the line in the 13C spectrum is pointed out",
+  (await said()).includes(word("has a line at 117.32 ppm", "hat bei 117.32 ppm eine Linie")),
+);
+await list.evaluate(e => e.scrollIntoView());
+await shot("unseen-carbon");
+await list
+  .locator("li", { hasText: /117\.\d ppm/ })
+  .getByRole("button", { name: word("Show", "Zeigen") })
+  .first()
+  .click();
+const hmbc = page.locator('.plot-frame[aria-label="HMBC"]');
+await hmbc.waitFor({ timeout: 10_000 }).catch(() => {});
+check("showing them leads into the HMBC", (await hmbc.count()) === 1);
+check("no raw brackets in the record", !/[⟨⟩]/.test(await page.locator("body").innerText()));
+await page.waitForTimeout(800);
+await shot("unseen-carbon-shown");
 check("every view is accessible", findings.length === 0, findings.join("\n       "));
 await finish(browser);

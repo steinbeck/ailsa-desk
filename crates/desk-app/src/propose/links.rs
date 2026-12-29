@@ -5,6 +5,7 @@
 
 use super::first;
 use crate::app::App;
+use crate::checks::{SAME_CARBON, STRONG};
 use crate::measure::cross_hint_text;
 use crate::propose::{evidence, indirect_resolution, put_peak};
 use crate::spectra::Loaded;
@@ -17,8 +18,8 @@ use desk_core::model::{
 use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::{Text, ppm};
-use spectro_dsp::cross_peaks::{CrossHint, CrossOptions, CrossPeak, Guide, Known, PairProposal, Side};
-use std::collections::BTreeMap;
+use spectro_dsp::cross_peaks::{CrossHint, CrossOptions, CrossPeak, Guide, GuidedPeaks, Known, PairProposal, Side};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// A correlation weaker than this part of the strongest one of the same proton is held back at first: it may well span
@@ -74,7 +75,7 @@ pub fn links(
             "Noch hat kein Atom eine Protonenverschiebung. Bitte zuerst die Atome vorschlagen lassen, mit einem HSQC-Spektrum."
         )));
     }
-    let proposals = match spectrum.kind {
+    let (proposals, unexplained) = match spectrum.kind {
         SpectrumKind::Hmbc => {
             hmbc(&state, &spectrum, &loaded, &protons, given(tolerance_indirect), given(tolerance_proton))?
         }
@@ -84,7 +85,8 @@ pub fn links(
             let all: Vec<f64> = protons.iter().map(|p| p.ppm).collect();
             let away = one.as_ref().map_or(0.0, |s| evidence::proton_offset(&s.loaded, &all));
             let shape = |ppm: f64| one.as_ref().and_then(|s| is_singlet(&s.loaded, ppm + away));
-            cosy(&spectrum, &loaded, &protons, given(tolerance_indirect), given(tolerance_proton), resolution, &shape)?
+            let (f1, f2) = (given(tolerance_indirect), given(tolerance_proton));
+            (cosy(&spectrum, &loaded, &protons, f1, f2, resolution, &shape)?, vec![])
         }
         _ => {
             return Err(Refusal::invalid(text!(
@@ -113,6 +115,18 @@ pub fn links(
                     judged.push(link);
                 }
             }
+            // So do cross-peaks the last proposal found no carbon for.
+            let linked: BTreeSet<Id> = judged.iter().filter_map(|l| l.peak.clone()).collect();
+            let own = |o: &Origin| matches!(o, Origin::Computed { by, .. } if by == "proposal");
+            let loose: Vec<Id> = tx
+                .all::<Peak>()
+                .into_iter()
+                .filter(|p| p.spectrum == spectrum.id && own(&p.origin) && !linked.contains(&p.id))
+                .map(|p| p.id.clone())
+                .collect();
+            for id in &loose {
+                tx.remove(id);
+            }
             let mut created = Vec::new();
             let mut used = 0;
             for p in proposals {
@@ -140,14 +154,22 @@ pub fn links(
                 });
                 created.push(id);
             }
-            let (n, held) = (created.len(), created.len() - used);
-            Ok(Done::with(
-                text!(
-                    "{}: {} ⟨correlation|correlations⟩ proposed, {} of them not used at first", "{}: {} ⟨Korrelation|Korrelationen⟩ vorgeschlagen, {} davon zunächst nicht verwendet";
-                    spectrum.label, n, held
-                ),
-                created,
-            ))
+            for peak in &unexplained {
+                put_peak(tx, &spectrum, peak, PeakRole::Signal);
+            }
+            let (n, held, more) = (created.len(), created.len() - used, unexplained.len());
+            let mut said = text!(
+                "{}: {} ⟨correlation|correlations⟩ proposed, {} of them not used at first", "{}: {} ⟨Korrelation|Korrelationen⟩ vorgeschlagen, {} davon zunächst nicht verwendet";
+                spectrum.label, n, held
+            );
+            if more > 0 {
+                let rest = text!(
+                    "; {} ⟨strong cross-peak fits|strong cross-peaks fit⟩ no carbon of the list", "; {} ⟨starkes Kreuzsignal passt|starke Kreuzsignale passen⟩ zu keinem Kohlenstoff der Liste";
+                    more
+                );
+                said = Text::new(said.en + &rest.en, said.de + &rest.de);
+            }
+            Ok(Done::with(said, created))
         })
     })
 }
@@ -174,7 +196,7 @@ fn hmbc(
     protons: &[Proton],
     tolerance_indirect: Option<f64>,
     tolerance_proton: Option<f64>,
-) -> Result<Vec<Proposed>, Refusal> {
+) -> Result<(Vec<Proposed>, Vec<CrossPeak>), Refusal> {
     let carbons: Vec<(&Id, f64)> =
         state.all::<Atom>().filter(|a| a.element == "C").filter_map(|a| Some((&a.id, a.shift?))).collect();
     let (hidden, crowded) = overlaid(state);
@@ -213,6 +235,7 @@ fn hmbc(
         .chain(&found.strongest_elsewhere)
         .flat_map(|p| p.lines.iter().map(|l| (l.at, l.height)))
         .collect();
+    let unexplained = without_carbon(&found, &guide, protons, &strongest, &rows, mhz);
     let mut list: Vec<Proposed> = Vec::new();
     for p in found.proposals {
         let crossings: Vec<(usize, usize)> =
@@ -241,14 +264,7 @@ fn hmbc(
         let most = crossings.iter().filter_map(|(_, j)| strongest.get(j)).copied().fold(0.0, f64::max);
         let share = p.peak.snr / if most > 0.0 { most } else { p.peak.snr.max(1e-9) };
         let snr = p.peak.snr;
-        // A maximum on the foot of a much stronger peak in the same row belongs to that one.
-        let on_foot = rows.iter().any(|(at, height)| {
-            let away = (at[1] - p.peak.at[1]).abs();
-            (at[0] - p.peak.at[0]).abs() < 0.5
-                && away > 0.012
-                && away < 60.0 / mhz
-                && height.abs() > 5.0 * p.peak.height.abs()
-        });
+        let on_foot = on_foot(&p.peak, &rows, mhz);
         let (status, basis) = match p.peak.hints.first() {
             Some(hint @ CrossHint::Satellite { .. }) => (LinkStatus::Rejected, cross_hint_text(hint)),
             Some(hint) => (LinkStatus::Held, cross_hint_text(hint)),
@@ -278,7 +294,69 @@ fn hmbc(
         }
         list.push(Proposed { kind: LinkKind::Hmbc, a, b, status, basis, peak: p.peak });
     }
-    Ok(list)
+    Ok((list, unexplained))
+}
+
+/// A maximum on the foot of a much stronger peak in the same row belongs to that one.
+fn on_foot(peak: &CrossPeak, rows: &[([f64; 2], f64)], mhz: f64) -> bool {
+    rows.iter().any(|(at, height)| {
+        let away = (at[1] - peak.at[1]).abs();
+        (at[0] - peak.at[0]).abs() < SAME_CARBON
+            && away > 0.012
+            && away < 60.0 / mhz
+            && height.abs() > 5.0 * peak.height.abs()
+    })
+}
+
+/// Strong cross-peaks of a known proton where no carbon is known, one for each proton and place. A carbon that is too weak in the 13C
+/// spectrum, or was taken for an impurity, leaves no other trace. Nothing is concluded from them; they are only not passed over.
+fn without_carbon(
+    found: &GuidedPeaks,
+    guide: &Guide,
+    protons: &[Proton],
+    strongest: &BTreeMap<usize, f64>,
+    rows: &[([f64; 2], f64)],
+    mhz: f64,
+) -> Vec<CrossPeak> {
+    // Weaker ones would be held back if the carbon were known, so they are no reason to miss one.
+    let counts = |proton: usize, p: &CrossPeak| {
+        let most = strongest.get(&proton).copied().unwrap_or_default();
+        p.snr >= STRONG && p.snr >= protons.get(proton).map_or(0.4, weak) * most
+    };
+    let mut list: Vec<(usize, CrossPeak)> = Vec::new();
+    // Strongest first, so the weaker lines of a multiplet join the strongest one.
+    for spot in &found.clear_elsewhere {
+        let nearest = guide
+            .f2
+            .iter()
+            .enumerate()
+            .map(|(j, k)| (j, (k.ppm - spot.at[1]).abs() - k.half_width))
+            .filter(|(j, away)| *away <= guide.f2[*j].tolerance.unwrap_or(found.tolerance[1]))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        let Some((proton, _)) = nearest else { continue };
+        let near = |p: &CrossPeak| (p.at[0] - spot.at[0]).abs() < SAME_CARBON;
+        if let Some((_, peak)) = list.iter_mut().find(|(j, p)| *j == proton && near(p)) {
+            peak.lines.extend(spot.lines.iter().copied());
+        } else if counts(proton, spot) && !on_foot(spot, rows, mhz) {
+            list.push((proton, spot.clone()));
+        }
+    }
+    list.into_iter().map(|(_, p)| centred(p)).collect()
+}
+
+/// Puts a peak into the middle of its lines; low ones are noise beside it.
+fn centred(mut peak: CrossPeak) -> CrossPeak {
+    let high = |height: f64| height.abs() >= 0.25 * peak.height.abs();
+    let (mut sum, mut weight) = ([0.0; 2], 0.0);
+    for line in peak.lines.iter().filter(|l| high(l.height)) {
+        let w = line.height.abs();
+        sum = [sum[0] + w * line.at[0], sum[1] + w * line.at[1]];
+        weight += w;
+    }
+    if weight > 0.0 {
+        peak.at = [sum[0] / weight, sum[1] / weight];
+    }
+    peak
 }
 
 /// What to add to the axes of an HMBC to match the carbon signals and the proton shifts.

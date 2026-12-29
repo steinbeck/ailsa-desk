@@ -91,7 +91,11 @@ function Card({ id, report, engine }: { id: string; report: Report; engine: Engi
     name = entity.shift === null ? entity.label : `${ppm(entity.shift)} ppm`;
     lines.push(said(entity.hydrogens.basis), said(entity.hybrid.basis));
   } else if (entity.type === "peak") {
-    name = entity.at.map(v => ppm(v)).join(" / ");
+    // The proton first, as in the names of correlations.
+    name = [...entity.at]
+      .reverse()
+      .map(v => ppm(v))
+      .join(" / ");
     if (entity.snr !== null) lines.push(t("peak.snr", { n: Math.round(entity.snr) }));
   } else if ("basis" in entity && typeof entity.basis === "object") {
     name = report.assumptions.filter(a => a.id === id).map(a => said(a.text))[0] ?? id;

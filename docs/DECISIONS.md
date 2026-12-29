@@ -332,6 +332,11 @@ objection. *Why:* all entries were worked out for the first candidate and printe
 entries searched with changed, because the search that follows each change is how people try things out. *Why:* counting only the
 searches started on purpose gave "0 searches" after dozens.
 
+**D-91 A strong cross-peak without a carbon is kept.** When correlations are proposed from an HMBC, cross-peaks of a known proton at a
+place without a carbon become signals of the spectrum if they would be used at once with a carbon there: 15 × noise or more, strong
+beside the other correlations of the proton, no streak, side lobe or foot. The doubts name them by the carbon shift they agree on. No atom and no correlation is made of them. *Why:* a quaternary
+carbon that is too weak, or was taken for an impurity, left no trace, and the search went on with a carbon about which nothing is known.
+
 ## Review of the plan
 
 A reviewer who knew only the assignment and the plan raised 8 severe and 15 further objections on 2026-12-28. Taken over:

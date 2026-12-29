@@ -381,6 +381,8 @@ pub struct GuidedPeaks {
     /// Maxima above the threshold that lie on no crossing: how many, and the strongest as peaks.
     pub elsewhere: usize,
     pub strongest_elsewhere: Vec<CrossPeak>,
+    /// The strongest of them that are neither a streak nor the side lobe or foot of a stronger peak in their column.
+    pub clear_elsewhere: Vec<CrossPeak>,
     /// Tolerances used where none was given, in axis units.
     pub tolerance: [f64; 2],
 }
@@ -420,6 +422,7 @@ pub fn guided(data: &Dataset, guide: &Guide, options: &CrossOptions) -> Result<G
         satellites: vec![],
         elsewhere: 0,
         strongest_elsewhere: vec![],
+        clear_elsewhere: vec![],
         tolerance,
     };
     if m.noise.overall.sigma <= 0.0 {
@@ -494,8 +497,13 @@ pub fn guided(data: &Dataset, guide: &Guide, options: &CrossOptions) -> Result<G
         })
     };
     elsewhere.retain(|s| !is_satellite(s));
-    let strongest_elsewhere = elsewhere.iter().take(options.limit.min(50)).map(|s| m.merged(&[*s])).collect();
-    Ok(GuidedPeaks { proposals, satellites, elsewhere: elsewhere.len(), strongest_elsewhere, tolerance })
+    let most = options.limit.min(50);
+    let clear =
+        |p: &CrossPeak| p.local_snr >= options.min_snr && m.foot(p, &spots, 3.0 * resolution[0], width2).is_none();
+    let clear_elsewhere = elsewhere.iter().map(|s| m.merged(&[*s])).filter(clear).take(most).collect();
+    let strongest_elsewhere = elsewhere.iter().take(most).map(|s| m.merged(&[*s])).collect();
+    let elsewhere = elsewhere.len();
+    Ok(GuidedPeaks { proposals, satellites, elsewhere, strongest_elsewhere, clear_elsewhere, tolerance })
 }
 
 /// One-bond couplings to expect for a carbon at a shift. The splitting grows with s character and with electronegative neighbours,
@@ -874,6 +882,23 @@ mod tests {
         let top = &found.peaks[0];
         assert!(top.lines.len() > 4, "the ripples belong to the group: {top:?}");
         assert!((top.at[1] - 5.0).abs() < 0.01, "{:?}", top.at);
+    }
+
+    #[test]
+    fn off_the_crossings_only_what_stands_by_itself_is_clear() {
+        // a known peak with a side lobe in its column, one of the same height far from it, and a streak
+        let data = matrix(&[(5.0, 7.0, 1000.0), (5.2, 7.0, 120.0), (3.0, 7.0, 120.0)], &[2.0]);
+        let line = |ppm| Known::line(ppm);
+        let guide = Guide { f1: vec![line(5.0)], f2: vec![line(7.0), line(2.0)], one_bond: vec![] };
+        let options = CrossOptions { resolution: Some([0.1, 0.03]), ..CrossOptions::default() };
+        let found = guided(&data, &guide, &options).unwrap();
+        let near = |list: &[CrossPeak], at: [f64; 2]| {
+            list.iter().any(|p| (p.at[0] - at[0]).abs() < 0.05 && (p.at[1] - at[1]).abs() < 0.05)
+        };
+        assert!(near(&found.strongest_elsewhere, [5.2, 7.0]) && near(&found.strongest_elsewhere, [3.0, 7.0]));
+        assert!(found.strongest_elsewhere.iter().any(|p| (p.at[1] - 2.0).abs() < 0.05), "the streak has maxima");
+        assert_eq!(found.clear_elsewhere.len(), 1, "{:?}", found.clear_elsewhere);
+        assert!(near(&found.clear_elsewhere, [3.0, 7.0]));
     }
 
     #[test]

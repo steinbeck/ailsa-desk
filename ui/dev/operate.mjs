@@ -83,9 +83,10 @@ export function searched(page) {
 }
 
 /** The example with formula, atoms and correlations as the app proposes them, in a new project. */
-export async function workedExample(page) {
+/** `unseen`: 13C signals to be taken for impurities as well, as happens to a weak carbon. */
+export async function workedExample(page, unseen = []) {
   // Without the tour, which may be half done from an earlier time.
-  await page.locator(".start").waitFor();
+  if (!unseen.length) await page.locator(".start").waitFor();
   await page.evaluate(async () => {
     const { request } = await import("/src/core/client.ts");
     await request("project.new");
@@ -99,7 +100,8 @@ export async function workedExample(page) {
   await command(page, "sample.set", { formula: "C14H18O2" });
   const spectra = Object.fromEntries((await project(page, "spectrum")).list.map(s => [s.kind, s.id]));
   await command(page, "peaks.pick", { spectrum: spectra.carbon, min_snr: 8 });
-  const grease = (await project(page, "peak")).list.filter(p => Math.abs(p.at[0] - 29.71) < 0.05).map(p => p.id);
+  const foreign = p => [29.71, ...unseen].some(x => Math.abs(p.at[0] - x) < 0.05);
+  const grease = (await project(page, "peak")).list.filter(foreign).map(p => p.id);
   await command(page, "peaks.set_role", { peaks: grease, role: "impurity" });
   await command(page, "atoms.propose", {});
   for (const kind of ["cosy", "hmbc"])

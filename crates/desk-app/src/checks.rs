@@ -29,7 +29,13 @@ const SAME_SHIFT: f64 = 0.1;
 pub const LOOKED_AT: usize = 50;
 
 /// Cross-peaks this many times above the noise are strong enough to need an explanation.
-const STRONG: f64 = 15.0;
+pub(crate) const STRONG: f64 = 15.0;
+
+/// Cross-peaks this near to each other in the carbon dimension, in ppm, belong to one carbon.
+pub(crate) const SAME_CARBON: f64 = 0.5;
+
+/// A proton shift may lie this far from the middle of its cross-peak, in ppm.
+const SAME_PROTON: f64 = 0.03;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -950,6 +956,79 @@ fn evidence(view: &View<'_>, list: &mut Vec<Check>) {
     }
 }
 
+/// Whether the list has both a carbon and a proton where a cross-peak lies.
+fn has_atoms(state: &State, peak: &Peak) -> bool {
+    let [carbon, proton] = peak.at.as_slice() else { return false };
+    let near = |a: &Atom| a.element == "C" && a.shift.is_some_and(|s| (s - carbon).abs() < SAME_CARBON);
+    state.all::<Atom>().any(near)
+        && state.all::<Atom>().flat_map(|a| &a.proton_shifts).any(|s| (s - proton).abs() < SAME_PROTON)
+}
+
+/// Cross-peaks at one carbon shift.
+struct Row<'a> {
+    at: f64,
+    peaks: Vec<&'a Peak>,
+    /// A line of the 13C spectrum there that belongs to no atom, whatever it was taken for.
+    line: Option<f64>,
+}
+
+/// Cross-peaks by carbon shift: first where the 13C spectrum has a line left over, then where most protons agree.
+fn rows<'a>(state: &State, peaks: &[&'a Peak]) -> Vec<Row<'a>> {
+    let mut rows: Vec<Row<'a>> = Vec::new();
+    for peak in peaks {
+        let Some(at) = peak.at.first() else { continue };
+        match rows.iter_mut().find(|r| (r.at - at).abs() < SAME_CARBON) {
+            Some(row) => row.peaks.push(peak),
+            None => rows.push(Row { at: *at, peaks: vec![peak], line: None }),
+        }
+    }
+    let taken: HashSet<&Id> = state.all::<Atom>().filter_map(|a| a.peak.as_ref()).collect();
+    let carbon = |p: &Peak| {
+        state.get::<Spectrum>(&p.spectrum).is_some_and(|s| matches!(s.kind, SpectrumKind::Carbon | SpectrumKind::Apt))
+    };
+    let left: Vec<f64> = state
+        .all::<Peak>()
+        .filter(|p| carbon(p) && !taken.contains(&p.id))
+        .filter_map(|p| p.at.first().copied())
+        .collect();
+    for row in &mut rows {
+        row.at = row.peaks.iter().filter_map(|p| p.at.first()).sum::<f64>() / row.peaks.len() as f64;
+        let away = |x: &f64| (x - row.at).abs();
+        row.line = left.iter().copied().filter(|x| away(x) < SAME_CARBON).min_by(|a, b| away(a).total_cmp(&away(b)));
+    }
+    rows.sort_by_key(|r| std::cmp::Reverse((r.line.is_some(), r.peaks.len())));
+    rows
+}
+
+/// `4 at 117.3 ppm (protons at 7.31, 6.64, 2.86 and 2.66 ppm)`: the shift the missing carbon would have.
+fn by_carbon(rows: &[Row<'_>]) -> (String, String) {
+    let name = |Row { at, peaks: row, .. }: &Row<'_>| {
+        let mut protons: Vec<f64> = row.iter().filter_map(|p| p.at.get(1).copied()).collect();
+        protons.sort_by(|a, b| b.total_cmp(a));
+        let (en, de) = both(&protons.iter().map(|x| ppm(*x)).collect::<Vec<_>>());
+        let (n, one) = (row.len(), row.len() == 1);
+        (
+            format!("{n} at {at:.1} ppm ({} at {en} ppm)", if one { "proton" } else { "protons" }),
+            format!("{n} bei {at:.1} ppm ({} bei {de} ppm)", if one { "Proton" } else { "Protonen" }),
+        )
+    };
+    let (en, de): (Vec<String>, Vec<String>) = rows.iter().map(name).unzip();
+    (listed(&en, "and", "more"), listed(&de, "und", "weitere"))
+}
+
+fn where_to_look(rows: &[Row<'_>]) -> Text {
+    match rows.iter().find_map(|r| r.line).map(ppm) {
+        Some(line) => text!(
+            "The 13C spectrum has a line at {line} ppm that belongs to no atom. Look whether it is the missing carbon.",
+            "Das 13C-Spektrum hat bei {line} ppm eine Linie, die zu keinem Atom gehört. Sieh nach, ob sie der fehlende Kohlenstoff ist."
+        ),
+        None => text!(
+            "Compare them with the weak lines of the 13C spectrum.",
+            "Vergleiche sie mit den schwachen Linien des 13C-Spektrums."
+        ),
+    }
+}
+
 fn data(view: &View<'_>, list: &mut Vec<Check>) {
     let links: Vec<&Link> = view.state.all::<Link>().collect();
     let explained: HashSet<&Id> = links.iter().filter_map(|l| l.peak.as_ref()).collect();
@@ -966,22 +1045,37 @@ fn data(view: &View<'_>, list: &mut Vec<Check>) {
                 .is_some_and(|s| matches!(s.kind, SpectrumKind::Hmbc | SpectrumKind::Hsqc | SpectrumKind::Hmqc))
         })
         .collect();
-    if !lost.is_empty() {
-        let names: Vec<String> =
-            lost.iter().map(|p| p.at.iter().rev().map(|x| ppm(*x)).collect::<Vec<_>>().join("/")).collect();
-        let (en, de) = both(&names);
+    let (missing, unlinked): (Vec<&Peak>, Vec<&Peak>) = lost.into_iter().partition(|p| !has_atoms(view.state, p));
+    if !missing.is_empty() {
+        let rows = rows(view.state, &missing);
+        let (en, de) = by_carbon(&rows);
+        // One proton alone, at a place where the 13C spectrum shows nothing, may well be noise.
+        let agree = rows.iter().any(|r| r.line.is_some() || r.peaks.len() > 1);
         list.push(check(
             CheckKind::CrossPeaksUnexplained,
-            Weight::Caution,
+            if agree { Weight::Caution } else { Weight::Note },
             text!(
                 "Strong cross-peaks belong to no atom of the list: {en}. A carbon may be missing, often a quaternary one.",
                 "Starke Kreuzsignale gehören zu keinem Atom der Liste: {de}. Womöglich fehlt ein Kohlenstoff, oft ein quartärer."
             ),
+            Some(where_to_look(&rows)),
+            missing.iter().map(|p| p.id.clone()).collect(),
+        ));
+    }
+    if !unlinked.is_empty() {
+        let (en, de) = by_carbon(&rows(view.state, &unlinked));
+        list.push(check(
+            CheckKind::CrossPeaksUnexplained,
+            Weight::Caution,
+            text!(
+                "Strong cross-peaks fit atoms of the list, but no correlation was entered for them: {en}.",
+                "Starke Kreuzsignale passen zu Atomen der Liste, aber keine Korrelation ist dafür eingetragen: {de}."
+            ),
             Some(text!(
-                "Compare them with the weak lines of the 13C spectrum.",
-                "Vergleiche sie mit den schwachen Linien des 13C-Spektrums."
+                "Have the correlations proposed again, or mark what is none as an artefact.",
+                "Lass die Korrelationen noch einmal vorschlagen, oder markiere als Artefakt, was keine ist."
             )),
-            lost.iter().map(|p| p.id.clone()).collect(),
+            unlinked.iter().map(|p| p.id.clone()).collect(),
         ));
     }
     let open: Vec<&&Link> =

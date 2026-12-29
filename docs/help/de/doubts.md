@@ -29,6 +29,10 @@ Steht ein anderer vorn, siehst Du, welche Korrelation dafür die lange sein müs
 
 **2–3 Bindungen** macht eine Korrelation wieder zu einer gewöhnlichen, und eine gewöhnliche kann sich hier als lang erweisen. Eine Korrelation, der Du eine andere Reichweite gegeben hast, etwa **Bis zu 4**, behält sie in jeder Suche und steht unter der Tabelle.
 
+## Ein Kohlenstoff, den niemand gesehen hat
+
+Ein quartärer Kohlenstoff kann so schwach sein, dass man ihn übersieht oder für eine Verunreinigung hält. Seine Kreuzsignale in der HMBC sind trotzdem oft stark. Zeigen mehrere Protonen eines bei derselben Kohlenstoffverschiebung und liegt dort kein Atom, sagt die Liste das: *4 bei 117.4 ppm*. Sieh Dir diese Stelle im ¹³C-Spektrum an. Ist dort eine Linie, dann mach sie zum Signal und lass Atome und Korrelationen noch einmal vorschlagen. Sind die Kreuzsignale nichts, dann markiere sie als Artefakte, und der Zweifel ist weg.
+
 ## Was vorausgesetzt wird
 
 Manches sagt keine Korrelation: dass 199.95 ppm ein C=O ist, dass es keinen Ring aus drei Atomen gibt, dass keine Doppelbindung am Brückenkopf sitzt. Das Letzte gilt von Anfang an. **Ohne jedes zählen** zeigt, wie viele Strukturen blieben, wenn eines davon nicht zuträfe. Wächst die Zahl stark, beruht das Ergebnis darauf; dann vergewissere Dich.

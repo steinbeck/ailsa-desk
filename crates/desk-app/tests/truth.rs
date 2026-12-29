@@ -259,6 +259,21 @@ fn everything_that_makes_a_result_doubtful() {
     }
 }
 
+/// A quaternary carbon was taken for an impurity: only its cross-peaks still tell of it.
+#[test]
+fn a_carbon_was_overlooked() {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return;
+    }
+    s.work_through_without(&[117.32]);
+    solved(&s);
+    conclude(&s, 1, Language::En, &[]);
+    let said = write(&s, "overlooked");
+    assert!(said.contains("Strong cross-peaks belong to no atom of the list: 4 at 117."));
+}
+
 /// After a search all atoms were taken back: there is nothing left that a report could show.
 #[test]
 fn nothing_is_left() {
