@@ -24,7 +24,8 @@ const press = async name => {
 };
 const t0 = Date.now();
 await page.goto(process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/");
-await page.getByRole("button", { name: "Try the example" }).click();
+// The second name is that of a data folder in which the tour has been begun before.
+await page.getByRole("button", { name: /^(Try the example|From the beginning)$/ }).click();
 await page.waitForSelector(".chip");
 // While the tour leads, the line at the top is silent.
 await page.getByRole("button", { name: "Leave the tour" }).click();
