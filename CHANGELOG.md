@@ -6,6 +6,12 @@ readable.
 
 ## [Unreleased]
 
+### Fixed
+
+- If the app was ended by force at the moment of saving, a file "Name (version 1)" with nothing of its own could stay beside the project: on
+  Windows a copy that was only half written, on all systems the version from before the saving. Both are cleared away now
+  ([#151](https://github.com/steinbeck/ailsa-desk/issues/151)).
+
 ## [0.1.0] - 2026-12-29
 
 The first preview. It is a prototype: check its results, and expect errors.

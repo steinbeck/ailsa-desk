@@ -209,11 +209,12 @@ impl Card {
         else {
             return Some(self);
         };
+        // First, as long as the card still names the version from before the exchange.
+        self.clear_part(copy);
         // The copy may have to finish or take back a step that was interrupted, so it is opened for writing.
         let (Ok(ours), Ok(theirs)) = (Store::open(copy), Store::look(&file)) else { return Some(self) };
         if ours.is_contained_in(&theirs).unwrap_or(false) {
             drop(ours);
-            self.clear_part(copy);
             discard(copy);
             return None;
         }

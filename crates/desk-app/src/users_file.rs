@@ -430,7 +430,7 @@ fn write_part(new: &Path, real: &Path, part: &Path) -> io::Result<Stamp> {
 pub(crate) fn clear_part(part: &Path, whole: &Path, seen: Option<Stamp>, target: Option<&Path>) {
     for part in [part.to_owned(), aside_of(part)] {
         let Some(stamp) = Stamp::of(&part) else { continue };
-        let known = Some(stamp) == seen || is_beginning(&part, whole).unwrap_or(false);
+        let known = Some(stamp) == seen || is_unfinished(&part, whole).unwrap_or(false);
         match target {
             Some(target) if !known && Store::look(&part).is_ok() => {
                 let _ = keep_apart(&part, target);
@@ -457,6 +457,22 @@ fn settled(ours: Stamp, new: &Path, real: &Path) -> Put {
 fn same_content(a: &Path, b: &Path) -> bool {
     let length = |p: &Path| std::fs::metadata(p).ok().map(|m| m.len());
     length(a).is_some() && length(a) == length(b) && is_beginning(a, b).unwrap_or(false)
+}
+
+/// Whether `part` is what a copy of `whole` looks like when it was interrupted: its beginning or, on Windows, a file of the full
+/// length with zeros where nothing has arrived yet.
+fn is_unfinished(part: &Path, whole: &Path) -> io::Result<bool> {
+    let (mut part, mut whole) = (File::open(part)?, File::open(whole)?);
+    let (mut x, mut y) = (vec![0; 1 << 12], vec![0; 1 << 12]);
+    loop {
+        let n = part.read(&mut x)?;
+        if n == 0 {
+            return Ok(true);
+        }
+        if whole.read_exact(&mut y[..n]).is_err() || x[..n] != y[..n] && x[..n].iter().any(|b| *b != 0) {
+            return Ok(false);
+        }
+    }
 }
 
 /// Whether `whole` begins with everything `part` holds.
@@ -881,6 +897,12 @@ mod tests {
         let mut left: Vec<(&str, Vec<u8>, bool)> = vec![
             ("the beginning of ours", ours[..5000].to_vec(), false),
             ("all of ours", ours.clone(), false),
+            // Windows gives a copy its full length at once and fills it afterwards.
+            (
+                "ours, filled up to the middle",
+                [&ours[..ours.len() / 2], &vec![0; ours.len() - ours.len() / 2]].concat(),
+                false,
+            ),
             ("nothing yet", Vec::new(), false),
             ("the beginning of something forgotten", vec![7; 5000], false),
         ];
