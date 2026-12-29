@@ -174,7 +174,7 @@ fn contradicting_counts_are_named_as_such() {
         panic!("no list")
     };
     let said = checks.to_string();
-    assert!(said.contains("contradict each other before anything is searched"), "{said}");
+    assert!(said.contains("The atoms carry 2 hydrogens, the formula has 4."), "{said}");
     assert!(!said.contains("did not run properly") && !said.contains("raise the limit"), "{said}");
 }
 
