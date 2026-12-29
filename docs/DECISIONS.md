@@ -340,11 +340,15 @@ with a molecule of 83 carbon atoms, without it each of the four came first among
 
 ## Report
 
-**D-91 A report shows the entries its conclusion was drawn from.** If somebody changes a correlation afterwards, the report still
-shows the earlier entries and says at its head that there are later ones. *Why:* a conclusion states facts about its entries
-("satisfies all 42 correlations used"); beside newer entries such sentences are false, and nobody who has only the report can see
-that. *Rejected:* showing the newest entries with a warning; withdrawing a conclusion with every change, which would take a person's
-judgement away. *Price:* files exported on their own hold the newest entries.
+**D-91 Every output shows the entries its conclusion was drawn from.** If somebody changes a correlation afterwards, the report still
+shows the earlier entries and says at its head that there are later ones. The text for journals, the table of shifts, SDF, SMILES,
+NMReDATA and the drawing hold the same entries; the window says so beside the text and when a file is saved. *Why:* a conclusion
+states facts about its entries ("satisfies all 42 correlations used"); beside newer entries such sentences are false, and nobody who
+has only the report can see that. *Rejected:* showing the newest entries with a warning; withdrawing a conclusion with every change,
+which would take a person's judgement away; files with the newest entries, as in 0.1.0: a reviewer got a table with a correlation the
+structure of the conclusion contradicts. *Price:* whoever wants the newest entries in a file has to conclude again or withdraw the
+conclusion, and a CSV or SMILES file does not say itself that there are later entries. Pictures of spectra show the stage, not a
+conclusion.
 
 **D-92 Every sentence of a report is checked against its project, and an unknown one is an error.** `tools/verify/check_report.py`
 reads the project with its own code. *Why:* a reviewer found that the report named wrong protons, left out lines written by hand and

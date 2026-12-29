@@ -46,8 +46,9 @@ to its peak and saves the PDF through the dialog of the system. The PDF is kept 
 
 **Every sentence has to be true.** Whoever judges a structure often has nothing but the report. So:
 
-- It shows the entries its conclusion was drawn from. If they were changed later, the journal gives them back and the head says so
-  (`signals::as_concluded`).
+- It shows the entries its conclusion was drawn from. If they were changed later, the journal gives them back and the head says so.
+  All other outputs do the same: `signals::gather` is the only way to a case, and `Case::later` is the sentence for whoever saves a
+  file. `tests/one_state.rs` compares every output before and after a change; a new kind of output has to be entered there.
 - `output/inputs.rs` says what went into the search and who decided it. What the app proposed (hydrogens, hybridisation, the choice
   of correlations, Bredt's rule) is told as a choice of the app; what a person or an AI entered, changed or confirmed has a line of
   its own with the reason and with what the app had proposed. Whoever adds something to `desk_core::problem_of::pose` adds it here.

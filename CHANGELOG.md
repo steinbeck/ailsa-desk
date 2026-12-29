@@ -15,6 +15,8 @@ readable.
   warning sign beside *Save as…* brings it back, and the record keeps it.
 - A spectrum whose files were lost with a damaged project says so, and that opening the original again brings it back. It said that a change
   had not been saved. The other spectra of the same import can be seen again; before, one lost file took all of them away.
+- The text for journals, the table of shifts, SDF, SMILES, NMReDATA and the drawing hold the entries your conclusion was drawn from, as
+  the report does. Before, they mixed the conclusion with entries changed later. If there are later ones, the app says so.
 
 ## [0.1.0] - 2026-12-29
 

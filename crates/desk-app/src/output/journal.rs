@@ -431,7 +431,8 @@ pub fn journal_text(case: &Case, style: Style, with_positions: bool) -> JournalT
     let above = conditions(Style::JNatProd, frequency(state, "1H", &[SpectrumKind::Proton]), &solvent);
     let table = (!positions.is_empty()).then(|| table(state, &positions, &above));
     let document = Document { lines, table };
-    let notes = notes(state, &signals, &left_out, &positions);
+    let mut notes = notes(state, &signals, &left_out, &positions);
+    notes.splice(0..0, case.later().map(|text| Claim::new(text, vec![])));
     JournalText { style, notes, text: document.to_text(), html: document.to_html(), document }
 }
 

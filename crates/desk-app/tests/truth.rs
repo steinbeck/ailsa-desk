@@ -384,12 +384,12 @@ fn only_the_conclusion_is_left() {
     let Some(s) = begun() else { return };
     solved(&s);
     conclude(&s, 1, Language::En, &[]);
-    let structures = content(&s.app, &Export::Structures { key: None }, "sdf").unwrap();
+    let structures = || content(&s.app, &Export::Structures { key: None }, "sdf").unwrap();
+    let before = structures();
     let atoms = s.app.state().unwrap().all::<Atom>().map(|a| a.id.clone()).collect();
     run(&s, Command::AtomsRemove { atoms }, "");
     write(&s, "gone");
-    // Afterwards the export cannot say any more which atom is which.
-    keep("truth-gone.sdf", &structures);
+    assert!(structures() == before, "the file has to say as before which atom is which");
 }
 
 /// After the conclusion somebody goes on working: the report still shows what the conclusion was drawn from.
