@@ -92,10 +92,6 @@ The first preview. It is a prototype: check its results, and expect errors.
 
 ### Corrected before the release
 
-- If the app was ended by force at the moment of saving, a file "Name (version 1)" with nothing of its own could stay beside the project: on
-  Windows a copy that was only half written, on all systems the version from before the saving. Both are cleared away now
-  ([#151](https://github.com/steinbeck/ailsa-desk/issues/151)).
-- On Windows each connection to a model on your own computer (Ollama, LM Studio, vLLM) waited 0.3 s for an address nobody listens on.
 For everybody who built the app from source before. **These concern work you may have done already:**
 
 - The right structure could disappear without a word if a compound has several equal heteroatoms and an entry named one of them, if atoms were
@@ -148,6 +144,7 @@ For everybody who built the app from source before. **These concern work you may
 - A solvent, a folder name or an error text from a file could reach it unchecked. Only known solvents are taken over now.
 - Claude Code no longer keeps a copy of the conversation and the pictures on your computer.
 - A refusal, a used-up quota and an unknown price were not explained.
+- On Windows each connection to a model on your own computer (Ollama, LM Studio, vLLM) waited 0.3 s for an address nobody listens on.
 
 **Report and export**
 
@@ -163,6 +160,9 @@ For everybody who built the app from source before. **These concern work you may
 - Long names of spectra pushed the buttons aside. Messages covered the name of the project; *Help* closed open windows; the tour came back after it had been left.
 - Another try right after a failed download of the known compounds was refused.
 - The list of components lacked the fonts and the code taken over from nmrglue, MS-Numpress and AILSA.
+- If the app was ended by force at the moment of saving, a file "Name (version 1)" with nothing of its own could stay beside the project: on
+  Windows a copy that was only half written, on all systems the version from before the saving. Both are cleared away now
+  ([#151](https://github.com/steinbeck/ailsa-desk/issues/151)).
 
 ### Known gaps
 
