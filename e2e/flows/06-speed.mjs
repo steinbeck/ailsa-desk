@@ -4,6 +4,10 @@
  *
  * The goals are those of the feature list. Machines without a graphics card or with two slow cores miss some of them without
  * the app being at fault; there the flow only fails when a goal is missed by far.
+ *
+ * A rented computer now and then stops for a third of a second, whatever the app is doing. So when a part of the work blocks the
+ * window for longer than allowed, everything is played twice more with a fresh app, and the middle one of three values counts
+ * for each part. A part that is really slow is slow every time. All values are in the record.
  */
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
@@ -17,12 +21,25 @@ const GOAL = { usable: 2000, line: 200, block: 100, frame: 1000 / 60 };
 /** Rented computers share their processors with others. */
 const PATIENCE = process.env.CI ? 3 : 1;
 
+/** What a block may last here. */
+const LIMIT = GOAL.block * PATIENCE;
+
 const median = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
 const round = x => Math.round(x * 10) / 10;
 
-export default async function flow({ start, step, shot, folder }) {
+/** Plays everything once. `work` holds the longest block of each part. */
+async function play({ start, step, shot }) {
   const app = await start();
   const { page } = app;
+  // How long the thread of the page was busy, and how much of that it computed. The rest it waited: for the graphics, or for
+  // its turn on the processor.
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send("Performance.enable");
+  const clock = async () => {
+    const { metrics } = await devtools.send("Performance.getMetrics");
+    const of = name => (metrics.find(m => m.name === name)?.value ?? 0) * 1000;
+    return { busy: of("TaskDuration"), computed: of("ThreadTime") };
+  };
   const figures = {
     computer: `${process.platform} ${process.arch}, ${cpus()[0]?.model.trim()}, ${cpus().length} threads`,
   };
@@ -31,7 +48,7 @@ export default async function flow({ start, step, shot, folder }) {
   const blocks = () =>
     page.evaluate(() => {
       const list = window.blocks.splice(0);
-      return list.map(b => ({ ms: Math.round(b.ms), by: b.by }));
+      return list.map(b => ({ ms: Math.round(b.ms), by: b.by, drawing: Math.round(b.drawing) }));
     });
   const guide = page.locator(".guide");
   const press = async name => {
@@ -66,7 +83,9 @@ export default async function flow({ start, step, shot, folder }) {
           ms: e.blockingDuration + 50,
           by: longest
             ? `${longest.invoker || longest.name} ${longest.sourceFunctionName} ${Math.round(longest.duration)} ms`
-            : "layout",
+            : "no script",
+          /** From the start of style and layout to the end of the frame. */
+          drawing: e.renderStart ? e.startTime + e.duration - e.renderStart : 0,
           at: e.startTime,
         });
       }
@@ -81,12 +100,17 @@ export default async function flow({ start, step, shot, folder }) {
   });
   const work = {};
   for (const b of figures.start) if (b.ms > (work.start?.ms ?? 0)) work.start = b;
+  let before = await clock();
   /** Keeps the longest block of a part of the work. */
   const worst = async part => {
     await sleep(120);
     const list = await blocks();
+    const now = await clock();
+    const busy = Math.round(now.busy - before.busy);
+    const computed = Math.round(now.computed - before.computed);
+    before = now;
     const top = list.sort((a, b) => b.ms - a.ms)[0];
-    if (top && top.ms > (work[part]?.ms ?? 0)) work[part] = top;
+    if (top && top.ms > (work[part]?.ms ?? 0)) work[part] = { ...top, busy, computed };
     return top ? `longest block ${top.ms} ms (${top.by})` : "nothing over 50 ms";
   };
 
@@ -294,22 +318,52 @@ export default async function flow({ start, step, shot, folder }) {
     return JSON.stringify(figures.map);
   });
 
-  await step("nothing blocks the window", async () => {
-    figures.blocks = Object.fromEntries(Object.entries(work).map(([part, b]) => [part, b]));
-    figures.renderer = await page.evaluate(() => {
-      const gl = document.createElement("canvas").getContext("webgl2");
-      const info = gl?.getExtension("WEBGL_debug_renderer_info");
-      return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "unknown";
-    });
-    if (folder) writeFileSync(join(folder, "speed.json"), `${JSON.stringify(figures, null, 1)}\n`);
-    else console.log(JSON.stringify(figures, null, 1));
-    const top = Object.entries(work).sort((a, b) => b[1].ms - a[1].ms)[0];
-    assert.ok(!top || top[1].ms <= GOAL.block * PATIENCE, `${top?.[0]}: ${top?.[1].ms} ms, ${top?.[1].by}`);
-    return top ? `longest: ${top[0]}, ${top[1].ms} ms` : "nothing over 50 ms";
+  figures.blocks = work;
+  figures.renderer = await page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "unknown";
   });
 
   await step("closing the window ends everything in order", async () => {
     assert.equal(await app.close(), 0);
     assert.deepEqual(app.problems, []);
+  });
+  return figures;
+}
+
+/** For each part the longest block of every round. Up to 50 ms nothing is reported, so that is what a missing one counts. */
+export function values(rounds) {
+  const parts = new Set(rounds.flatMap(r => Object.keys(r.blocks)));
+  return Object.fromEntries([...parts].map(part => [part, rounds.map(r => r.blocks[part]?.ms ?? 50)]));
+}
+
+export default async function flow(tools) {
+  const rounds = [await play(tools)];
+  const tooLong = () => Object.values(values(rounds)).some(list => list[0] > LIMIT);
+  while (rounds.length < 3 && tooLong()) {
+    const again = `round ${rounds.length + 1}`;
+    rounds.push(await play({ ...tools, step: (what, act) => tools.step(`${again}: ${what}`, act) }));
+  }
+
+  await tools.step("nothing blocks the window", async () => {
+    const all = values(rounds);
+    const [figures, ...more] = rounds;
+    const record = {
+      ...figures,
+      limit: LIMIT,
+      again: more.map(({ usable, page, blocks }) => ({ usable, page, blocks })),
+    };
+    if (tools.folder) writeFileSync(join(tools.folder, "speed.json"), `${JSON.stringify(record, null, 1)}\n`);
+    else console.log(JSON.stringify(record, null, 1));
+    const judged = Object.entries(all).sort((a, b) => median(b[1]) - median(a[1]));
+    const said = judged
+      .filter(([, list]) => Math.max(...list) > GOAL.block)
+      .map(([part, list]) => `${part} ${list.join(", ")} ms`)
+      .join("; ");
+    const [slowest] = judged;
+    assert.ok(!slowest || median(slowest[1]) <= LIMIT, `over ${LIMIT} ms in the middle of three rounds. ${said}`);
+    const top = slowest ? `longest: ${slowest[0]}, ${median(slowest[1])} ms` : "nothing over 50 ms";
+    return rounds.length > 1 ? `${top}, the middle of three rounds. ${said}` : top;
   });
 }
