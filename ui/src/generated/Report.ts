@@ -45,6 +45,10 @@ complete: boolean | null,
  */
 along: boolean, 
 /**
+ * Something was searched or concluded, but there is no search with these entries: no structure and no number can be given.
+ */
+no_search: boolean, 
+/**
  * Entries were changed after the search the structure comes from.
  */
 outdated: boolean, 

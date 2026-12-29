@@ -4,10 +4,13 @@ import { attempt } from "./notice";
 import { useProject } from "./project";
 
 /** Searches for the record and waits until the result is ranked. */
-export async function rankedRun(): Promise<boolean> {
+export const rankedRun = async (): Promise<boolean> => (await recordedRun())?.ranked ?? false;
+
+/** The same for what is said about no candidate: the search, and whether there was anything to rank. */
+export async function recordedRun(): Promise<{ id: string; ranked: boolean } | null> {
   const receipt = await attempt(run("search.start", { long_range: null }));
   const id = receipt?.created[0];
-  if (!id) return false;
+  if (!id) return null;
   return new Promise(resolve => {
     const look = () => {
       const { entities, jobs } = useProject.getState();
@@ -16,7 +19,7 @@ export async function rankedRun(): Promise<boolean> {
       const entity = entities.get(id);
       if (!ranked && (busy || (entity?.type === "run" && entity.state === "running"))) return;
       stop();
-      resolve(ranked);
+      resolve({ id, ranked });
     };
     const stop = useProject.subscribe(look);
     look();

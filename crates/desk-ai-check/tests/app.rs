@@ -806,10 +806,15 @@ fn a_reviewer_sees_the_case_but_not_the_reasons() {
     const REASON: &str = "Because of a hunch about thujone.";
     let add = json!({ "element": "C", "shift": 55.1, "hydrogens": [3], "hybrid": ["sp3"], "proton_shifts": [], "why": REASON });
     let support = json!([{ "text": REASON, "refs": [] }]);
-    let declare = json!({ "kind": "undecided", "key": null, "support": support, "open": support, "why": REASON });
+    let declare = |kind: &str| json!({ "kind": kind, "key": null, "support": support, "open": support, "why": REASON });
     let service = Service::start(
         Options::default(),
-        [Reply::Calls(vec![call("atoms_add", &add), note(REASON), call("conclusion_declare", &declare)])],
+        [Reply::Calls(vec![
+            call("atoms_add", &add),
+            note(REASON),
+            call("conclusion_declare", &declare("undecided")),
+            call("conclusion_declare", &declare("not_enough_data")),
+        ])],
     );
     let desk = desk(Some(&service));
     desk.human(Command::NotesAdd { about: None, text: "Isolated from sage.".into() });
@@ -819,6 +824,9 @@ fn a_reviewer_sees_the_case_but_not_the_reasons() {
     desk.end(&solver);
     let conclusion = desk.app.state().unwrap().all::<Conclusion>().next().cloned();
     let conclusion = conclusion.unwrap_or_else(|| panic!("{:?}", results(&service, 1)));
+    // That several structures fit cannot be known before anything was searched.
+    let refused = &results(&service, 1)[2];
+    assert!(refused.contains("no search of the present entries"), "{refused}");
 
     let verdict = json!({ "conclusion": conclusion.id, "verdict": "objections", "why": "Looked at everything.",
         "findings": [{ "text": "Nothing excludes the rival.", "refs": ["a1"] }] });
@@ -840,9 +848,7 @@ fn a_reviewer_sees_the_case_but_not_the_reasons() {
     second.audit().unwrap();
     let asked = second.asked();
     let first = &asked[0];
-    assert!(
-        first.raw.contains("Your task is to refute it") && first.raw.contains("several structures remain possible")
-    );
+    assert!(first.raw.contains("Your task is to refute it") && first.raw.contains("that the data are not sufficient"));
     let names: Vec<&str> =
         first.body["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert!(names.contains(&"review_record") && names.contains(&"spectrum_picture"));

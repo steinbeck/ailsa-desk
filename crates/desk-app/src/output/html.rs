@@ -91,6 +91,30 @@ struct Page<'a> {
     out: String,
 }
 
+/// Why no structure is shown, if a search or a conclusion makes one expect it.
+fn without_structure(r: &Report) -> Option<Text> {
+    if r.structure.is_some() {
+        return None;
+    }
+    if r.no_search {
+        return Some(text!(
+            "There is no search with these entries, so there is no structure and no number to report.",
+            "Es gibt keine Suche mit diesen Einträgen, deshalb steht hier keine Struktur und keine Zahl."
+        ));
+    }
+    r.conclusion.as_ref()?;
+    Some(match r.complete? {
+        true => text!(
+            "The search with these entries was complete and found no structure.",
+            "Die Suche mit diesen Einträgen war vollständig und fand keine Struktur."
+        ),
+        false => text!(
+            "The search with these entries was cut short; until then it had found no structure.",
+            "Die Suche mit diesen Einträgen wurde vorzeitig beendet; bis dahin hatte sie keine Struktur gefunden."
+        ),
+    })
+}
+
 impl Page<'_> {
     /// One of the app's own sentences, safe for HTML.
     fn text(&self, words: &Text) -> String {
@@ -354,7 +378,9 @@ impl Page<'_> {
             let class = if r.verdict >= Some(ReviewVerdict::Objections) { "attention" } else { "soft" };
             let _ = writeln!(self.out, "<p class=\"{class}\">{}</p>", self.text(&checked(r.verdict)));
         }
-        if r.headline == Headline::NotConcluded {
+        if let Some(words) = without_structure(r) {
+            let _ = writeln!(self.out, "<p>{}</p>", self.text(&words));
+        } else if r.headline == Headline::NotConcluded {
             let words = match r.place {
                 Some([_, 1]) => self.say(
                     "Shown is the only candidate. That is no proof.",

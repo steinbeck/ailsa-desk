@@ -111,7 +111,7 @@ fn result_of(app: &App, which: Which) -> Result<Found, Refusal> {
 
 /// What a conclusion on a candidate could say; from the search it rests on, or from the one that follows every change.
 pub(crate) fn draft(app: &App, key: Option<&str>, run: Option<Id>) -> Result<conclude::Draft, Refusal> {
-    let run = run.or(conclude::current_run(&*app.state()?));
+    let run = run.or(conclude::current_run(&*app.state()?, key.is_some()));
     let found = result_of(app, Which { run: run.clone(), most: Some(checks::LOOKED_AT) })?;
     // From here on by its full name, so that nobody has to ask again which one is meant.
     let known = key.map(|name| candidates::find(&found.ranked.items, name)).transpose()?.flatten().map(Named::name);

@@ -235,7 +235,8 @@ commands! {
 
     /// Declares what can be said: a proposal, undecided between candidates, nothing fits, or not enough data. `key` is
     /// the InChIKey of the proposed candidate, followed by a space and its SMILES if tautomers share it. `run` is
-    /// the search the conclusion rests on; without it that of the present entries. `support` and `open` are sentences with the ids they rest on; `open`
+    /// the search the conclusion rests on; without it that of the present entries. Only that the data do not suffice can be said
+    /// without any search. `support` and `open` are sentences with the ids they rest on; `open`
     /// must name the strongest rival and every doubt that remains.
     "conclusion.declare" ConclusionDeclare {
         kind: ConclusionKind, key: Option<String>, support: Vec<Statement>, open: Vec<Statement>,

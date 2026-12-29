@@ -4,6 +4,6 @@ import type { Offered } from "./Offered";
 
 export type Draft = { support: Array<Offered>, open: Array<Offered>, 
 /**
- * The ranked search of the present entries a conclusion can refer to; none: it has to be made first.
+ * The search of the present entries a conclusion can refer to, for a candidate a ranked one; none: it has to be made first.
  */
 run: Id | null, };

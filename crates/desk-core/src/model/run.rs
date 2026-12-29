@@ -180,6 +180,10 @@ pub struct Conclusion {
     pub key: Option<String>,
     pub smiles: Option<String>,
     pub ranking: Option<Id>,
+    /// The search it rests on. None: there was none with these entries, or an older version did not write it down.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub run: Option<Id>,
     pub support: Vec<Statement>,
     pub open: Vec<Statement>,
     /// The sentences among them that the app offered, in both languages. A statement itself is kept in the language in which it

@@ -4,9 +4,9 @@ use super::{Context, Done, Refusal, Result, find};
 use crate::model::named::{self, Ambiguous};
 use crate::model::{
     Conclusion, ConclusionKind, Consent, DataKind, EngineRun, Id, Judgement, Kind, Ranking, Review, ReviewVerdict,
-    Statement, Verdict,
+    RunState, SearchOutcome, Statement, Verdict,
 };
-use crate::problem_of::present_ranking;
+use crate::problem_of::{present_ranking, present_runs, ranking_of};
 use crate::state::Transaction;
 use crate::text;
 use crate::text::Text;
@@ -55,22 +55,56 @@ fn ranked_anywhere(tx: &Transaction<'_>, name: &str) -> Result<Candidate> {
     )))
 }
 
-/// The ranking a conclusion rests on: that of the search somebody names, or of the present entries.
-fn basis<'a>(tx: &'a Transaction<'_>, run: Option<&Id>) -> Result<Option<&'a Ranking>> {
-    let Some(run) = run else { return Ok(present_ranking(tx.base())) };
-    find::<EngineRun>(tx, run)?;
-    tx.all::<Ranking>().into_iter().rfind(|k| k.run == *run).map(Some).ok_or_else(|| {
-        Refusal::invalid(text!(
-            "The candidates of the search {run} have not been ranked.",
-            "Die Kandidaten der Suche {run} sind nicht geordnet."
-        ))
-    })
+/// The search a conclusion rests on: the one somebody names, or that of the present entries.
+fn basis<'a>(tx: &'a Transaction<'_>, run: Option<&Id>) -> Result<Option<&'a EngineRun>> {
+    let Some(id) = run else { return Ok(present_runs(tx.base()).pop()) };
+    let named = tx.get::<EngineRun>(id).ok_or_else(|| Refusal::not_found(id))?;
+    let failed = matches!(named.outcome, SearchOutcome::NotRun | SearchOutcome::Failed);
+    if named.state != RunState::Done || failed {
+        return Err(Refusal::invalid(text!(
+            "The search {id} has no result a conclusion could rest on.",
+            "Die Suche {id} hat kein Ergebnis, auf dem ein Schluss beruhen könnte."
+        )));
+    }
+    Ok(Some(named))
+}
+
+/// What a conclusion without a candidate needs of its search. That several structures fit, or that none does, is a statement about a
+/// search; that the data do not suffice may be known without one.
+fn searched(tx: &Transaction<'_>, kind: ConclusionKind, run: Option<&Id>) -> Result<Option<Id>> {
+    let found = basis(tx, run)?;
+    match (kind, found) {
+        (ConclusionKind::NotEnoughData, found) => Ok(found.map(|r| r.id.clone())),
+        (_, None) => Err(Refusal::invalid(text!(
+            "There is no search of the present entries this could rest on. Search them first; or conclude that the data are not sufficient, which needs none.",
+            "Es gibt keine Suche mit den jetzigen Einträgen, auf der das beruhen könnte. Suche zuerst mit ihnen; oder schließe, dass die Daten nicht ausreichen, dafür braucht es keine."
+        ))),
+        (ConclusionKind::Undecided, Some(r)) if r.structures == 0 || (r.structures == 1 && r.outcome.is_complete()) => {
+            Err(Refusal::invalid(text!(
+                "The search {} found {} ⟨structure|structures⟩, so there are not several to choose from.",
+                "Die Suche {} fand {} ⟨Struktur|Strukturen⟩, also stehen nicht mehrere zur Wahl.";
+                r.id, r.structures
+            )))
+        }
+        (_, Some(r)) => Ok(Some(r.id.clone())),
+    }
 }
 
 /// The candidate concluded on, in the search the conclusion rests on. Found in another one only, it may fit nothing but what that one
 /// allowed; so nobody is told that it fits the entries.
 fn concluded(tx: &Transaction<'_>, name: &str, run: Option<&Id>) -> Result<Candidate> {
-    if let Some(k) = basis(tx, run)?
+    let ranking = match run {
+        Some(_) => basis(tx, run)?.map(|r| {
+            tx.all::<Ranking>().into_iter().rfind(|k| k.run == r.id).ok_or_else(|| {
+                Refusal::invalid(text!(
+                    "The candidates of the search {} have not been ranked.",
+                    "Die Kandidaten der Suche {} sind nicht geordnet."; r.id
+                ))
+            })
+        }),
+        None => present_ranking(tx.base()).map(Ok),
+    };
+    if let Some(k) = ranking.transpose()?
         && let Some(c) = found_in(k, name)?
     {
         return Ok(c);
@@ -143,7 +177,7 @@ pub fn declare(
                 "Ein Vorschlag muss seinen Kandidaten nennen."
             )));
         }
-        None => (basis(tx, run)?.map(|k| k.id.clone()), None, None, None),
+        None => (None, None, None, None),
     };
     if needs_key && support.iter().all(|s| s.refs.is_empty()) {
         return Err(Refusal::invalid(text!(
@@ -151,6 +185,16 @@ pub fn declare(
             "Ein Vorschlag muss auf seine Stützen verweisen: Signale, Korrelationen oder Läufe nennen."
         )));
     }
+    let (ranking, run) = match ranking {
+        Some(k) => {
+            let run = tx.get::<Ranking>(&k).map(|k| k.run.clone());
+            (Some(k), run)
+        }
+        None => {
+            let run = searched(tx, kind, run)?;
+            (run.as_ref().and_then(|r| ranking_of(tx.base(), r)).map(|k| k.id.clone()), run)
+        }
+    };
     // Only one conclusion is current; earlier ones stay in the record as withdrawn.
     for mut earlier in tx.all::<Conclusion>().into_iter().filter(|c| !c.withdrawn).cloned().collect::<Vec<_>>() {
         earlier.withdrawn = true;
@@ -171,6 +215,7 @@ pub fn declare(
         key,
         smiles,
         ranking,
+        run,
         support: support.to_vec(),
         open: open.to_vec(),
         both: Vec::new(),

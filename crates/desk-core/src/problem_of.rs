@@ -3,7 +3,7 @@
 use crate::exec::atoms::in_order;
 use crate::model::{
     Atom, AtomSet, Bond, Count, EngineRun, Fragment, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus,
-    NeighbourRule, Ranking, RunState,
+    NeighbourRule, Ranking, RunState, SearchOutcome,
 };
 use crate::state::State;
 use crate::text;
@@ -252,14 +252,28 @@ pub fn pose(state: &State) -> Posed {
         by_hand: settings.manual_lsd,
     }
 }
-/// The ranking of the last finished search of exactly the present entries. Searches that allowed more, such as further
-/// long-range couplings, are searches of another problem, whatever structures they share with it.
-pub fn present_ranking(state: &State) -> Option<&Ranking> {
+/// Searches of exactly the present entries that came to an end, the best last: complete ones before those cut short, then the later
+/// ones. Searches that allowed more, such as further long-range couplings, are searches of another problem, whatever structures
+/// they share with it.
+pub fn present_runs(state: &State) -> Vec<&EngineRun> {
     let wanted = pose(state).fingerprint();
-    let of_present =
-        |k: &&Ranking| state.get::<EngineRun>(&k.run).is_some_and(|r| r.state == RunState::Done && r.problem == wanted);
-    // In the order of the searches, not of the rankings: an old one can be ranked again.
-    state.all::<Ranking>().filter(of_present).max_by_key(|k| (&k.run, &k.id))
+    let ended = |r: &&EngineRun| {
+        let failed = matches!(r.outcome, SearchOutcome::NotRun | SearchOutcome::Failed);
+        r.state == RunState::Done && !failed && r.problem == wanted
+    };
+    let mut runs: Vec<&EngineRun> = state.all::<EngineRun>().filter(ended).collect();
+    runs.sort_by_key(|r| (r.outcome.is_complete(), &r.id));
+    runs
+}
+
+/// The last ranking of a search.
+pub fn ranking_of<'s>(state: &'s State, run: &Id) -> Option<&'s Ranking> {
+    state.all::<Ranking>().filter(|k| k.run == *run).last()
+}
+
+/// The ranking of the search of the present entries.
+pub fn present_ranking(state: &State) -> Option<&Ranking> {
+    present_runs(state).into_iter().rev().find_map(|r| ranking_of(state, &r.id))
 }
 
 /// Whether the entries are still those a search was made with, apart from the long-range couplings it allowed.

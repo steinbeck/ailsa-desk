@@ -323,6 +323,36 @@ fn tested_with_long_range_couplings() {
     assert!(said.contains(&format!("no. 1 of {own}<")), "{own}");
 }
 
+/// The three kinds of conclusion that name no candidate, after searches with other entries: with a search of these entries, with one
+/// that found nothing, and without any.
+#[test]
+fn concluded_on_no_candidate() {
+    let Some(s) = begun() else { return };
+    solved(&s);
+    let again = || {
+        let run = s.run(Command::SearchStart { long_range: None }).unwrap().remove(0);
+        while s.app.is_busy_with(&run) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    let without = |kind, name: &str| {
+        let refs = [s.atom(199.95).id];
+        let open = vec![serde_json::from_value(json!({ "text": "An NOE would tell.", "refs": refs })).unwrap()];
+        run(&s, Command::ConclusionDeclare { kind, key: None, support: vec![], open, run: None }, "");
+        write(&s, name)
+    };
+    run(&s, set(&hmbc(&s, 142.80, 107.20), Some(LinkStatus::Held), None), "");
+    let said = without(ConclusionKind::NotEnoughData, "no-search");
+    assert!(said.contains("There is no search with these entries"));
+    again();
+    let said = without(ConclusionKind::Undecided, "undecided");
+    assert!(said.contains("no. 1 of ") && !said.contains("There is no search"));
+    run(&s, search(json!({ "forbidden_rings": [3, 4, 5, 6] })), "");
+    again();
+    let said = without(ConclusionKind::NothingFits, "nothing");
+    assert!(said.contains("was complete and found no structure"));
+}
+
 /// A quaternary carbon was taken for an impurity: only its cross-peaks still tell of it.
 #[test]
 fn a_carbon_was_overlooked() {
