@@ -1,0 +1,42 @@
+# Throwaway, only on the branch try/lost-click: see issue 147.
+name: Try the lost click
+
+on:
+  push:
+    branches: [try/lost-click]
+
+permissions:
+  contents: read
+
+jobs:
+  click:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: |
+          gh release download v0.1.0 --repo "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir packages
+          program=$(e2e/systems/install.sh packages)
+          npm ci --prefix e2e --no-audit --no-fund
+          python -m pip install -q --require-hashes -r e2e/requirements.txt
+          node e2e/try-lost-click.mjs "$program" 840 out
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: click-${{ matrix.part }}
+          path: out
+          retention-days: 7
