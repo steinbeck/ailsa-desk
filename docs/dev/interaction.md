@@ -36,7 +36,7 @@ Analysis V3).
 | `S` | slice: row and column under the pointer beside the 1D traces; click or `Enter` keeps them, arrows go on by one row or column. While a phase is turned a click adds a line to phase by |
 | `Enter` | peaks: picks what the threshold shows |
 | `Delete`, `Backspace` | remove what is selected |
-| `U`, `H`, `X` | selected correlation: use, hold back, reject |
+| `U`, `H`, `X` | selected correlation: use, hold back, reject; in the table, in the list and in a spectrum, where the cross-peak stands for it |
 
 - A click in the peak tool never sets a signal in the noise. If nothing stands out near it, a line at the top says so; with Shift the
   signal is set all the same and carries a note.

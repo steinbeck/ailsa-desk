@@ -10,7 +10,7 @@ import type { Report } from "../../generated/Report";
 import { type Key, ppm, said, tr, useT } from "../../i18n";
 import { Button } from "../../parts";
 import { Icon } from "../../parts/icons";
-import { describeLink } from "../LinksTable";
+import { describeLink } from "../LinkBar";
 import { chosenBy, correlationName } from "./words";
 
 /** Cards at once: each has a picture of its own, and nobody compares forty of them. */

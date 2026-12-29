@@ -191,6 +191,99 @@ th.grid-foot {
 .mark-cosy[data-status="held"] {
   stroke-dasharray: 4 3;
 }
+.mark-cosy[data-status="rejected"] {
+  stroke: var(--rule-strong);
+}
+.links-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px 12px 4px;
+}
+.link-list {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.link-list :is(th, td) {
+  height: 27px;
+  padding: 1px 8px;
+  border-bottom: 1px solid var(--rule);
+  text-align: start;
+  white-space: nowrap;
+}
+.link-list tbody :is(th, td):first-child {
+  padding-inline-start: 12px;
+}
+.link-list thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  background: var(--chart);
+}
+.link-list thead button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 27px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.link-list thead th:first-child button {
+  padding-inline-start: 12px;
+}
+.link-list tbody th {
+  font-weight: 400;
+}
+.link-list tbody tr {
+  outline-offset: -2px;
+}
+.link-list tr[data-near] {
+  background: var(--shallow);
+}
+.link-list tr[data-lit] {
+  background: var(--mark-soft);
+  box-shadow: inset 3px 0 0 var(--mark);
+}
+/* The reason may be a sentence; all of it stands below the list when the line is chosen. */
+.link-list td:last-child {
+  overflow: hidden;
+  width: 100%;
+  max-width: 0;
+  text-overflow: ellipsis;
+}
+.link-list .figures {
+  font-variant-numeric: tabular-nums;
+}
+.link-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.link-why {
+  width: 210px;
+}
+.judge-here {
+  max-width: 430px;
+}
+.judge-here .link-bar {
+  border: 0;
+  background: none;
+}
+.judge-here .link-actions {
+  flex-wrap: wrap;
+  margin: 0;
+}
+.judge-here .link-why {
+  flex: 1 0 100%;
+}
 .link-bar {
   display: flex;
   flex-wrap: wrap;
@@ -203,6 +296,7 @@ th.grid-foot {
 }
 .link-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-inline-start: auto;
 }

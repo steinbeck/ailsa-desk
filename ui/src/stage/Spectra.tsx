@@ -86,7 +86,8 @@ export function Spectra() {
   // Keys work while a spectrum has the focus; which ones, says the common list of actions.
   const onKeyDown = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
-    const action = actionForKey(e, "spectrum");
+    // A cross-peak that is chosen stands for its correlation, which has keys of its own.
+    const action = actionForKey(e, "spectrum") ?? actionForKey(e, "correlation");
     if (!action || action.can?.() === false) return;
     e.preventDefault();
     void action.act();

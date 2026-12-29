@@ -511,6 +511,7 @@ pub fn take_in(tx: &mut Transaction<'_>, record: &Record) -> Result<Taken, Refus
             status: LinkStatus::Used,
             reach: None,
             basis: basis(),
+            measured: Text::default(),
             origin: origin(),
         };
         // The record says that it was seen, its structure that it is long: that is no condition for a search.

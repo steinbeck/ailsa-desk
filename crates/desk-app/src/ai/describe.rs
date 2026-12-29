@@ -239,13 +239,14 @@ pub fn links(state: &State, of: Option<&desk_core::model::Id>, status: Option<Li
         let hint = peak.and_then(|p| p.hint.as_ref()).map(|h| format!(" [{}]", h.en)).unwrap_or_default();
         let _ = writeln!(
             out,
-            "{}  {}  {}  {reach}  {}  {snr}{hint}  {}: {}",
+            "{}  {}  {}  {reach}  {}  {snr}{hint}  {}: {}{}",
             l.id,
             word(&l.status),
             name_of_link(state, l),
             l.peak.as_ref().map_or("-", |p| p.as_str()),
             by(&l.origin),
-            l.basis.en
+            l.basis.en,
+            if l.measured.is_empty() { String::new() } else { format!(" (measured: {})", l.measured.en) }
         );
     }
     let _ = write!(out, "{n} correlations. Several atoms joined by / mean: one of these.");
