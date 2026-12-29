@@ -7,7 +7,7 @@
 //! - no correlation is longer than usual, or this one is the first that is, or that one;
 //! - the proton is on this atom, or on that one.
 
-use super::input::MOST_IN_SET;
+use super::input::{MOST_IN_SET, holds_for_each};
 use crate::problem::{Assignment, LinkKind, LinkSpec, Problem};
 
 /// More ways to place the protons than this are not worth it.
@@ -107,14 +107,10 @@ fn with(problem: &Problem, i: usize, link: LinkSpec) -> Problem {
 /// The ways to read one link; just one if LSD can be told as it is.
 fn choices(problem: &Problem, assignment: &Assignment, link: &LinkSpec) -> Vec<LinkSpec> {
     let carries = |i: &usize| assignment.hydrogens.get(*i).is_some_and(|h| *h > 0);
-    let class = |side: &[usize]| {
-        let class = side.first().and_then(|i| problem.atoms.get(*i)).and_then(|a| a.class);
-        class.is_some() && problem.atoms.iter().enumerate().all(|(i, a)| (a.class == class) == side.contains(&i))
-    };
     let b: Vec<usize> = link.b.iter().copied().filter(carries).collect();
     let a: Vec<usize> = link.a.iter().copied().filter(|i| link.kind != LinkKind::Cosy || carries(i)).collect();
     let one_side = b.len() <= 1 || (link.kind == LinkKind::Cosy && a.len() == 1);
-    let equivalent = class(&link.b) && (link.a.len() == 1 || class(&link.a));
+    let equivalent = holds_for_each(problem, &assignment.hydrogens, &assignment.hybrid, link);
     let mut list = vec![link.clone()];
     if !one_side && !equivalent {
         list = b.iter().map(|b| LinkSpec { b: vec![*b], ..link.clone() }).collect();

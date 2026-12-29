@@ -109,7 +109,7 @@ for (const name of names.sort()) {
   const why = flow.skip?.(tools);
   if (why) {
     console.log(`${id}: left out, ${why}`);
-    keep({ id, title: flow.title, ok: true, skipped: why, steps });
+    keep({ id, title: flow.title, ok: null, skipped: why, steps });
     continue;
   }
   console.log(`${id}: ${flow.title}`);
@@ -136,7 +136,7 @@ for (const name of names.sort()) {
   ok &&= quiet;
   keep({ id, title: flow.title, ok, steps });
 }
-const bad = results.filter(r => !r.ok);
+const bad = results.filter(r => r.ok === false);
 const played = results.filter(r => !r.skipped);
 const more = played.length < results.length ? `, ${results.length - played.length} left out` : "";
 console.log(

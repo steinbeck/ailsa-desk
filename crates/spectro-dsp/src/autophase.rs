@@ -31,6 +31,8 @@ pub struct Phase {
     pub lines: usize,
     /// How much worse the sum of absolute values is a quarter turn away, 0 (no information) to about 1.
     pub contrast: f64,
+    /// The sum itself for this phase, relative to that of the magnitudes: about 0.35 for clean absorption.
+    pub misfit: f64,
 }
 
 /// What the sign of the spectrum was decided by.
@@ -55,9 +57,10 @@ pub struct AutoPhase {
 
 impl AutoPhase {
     /// Whether the lines gave too little to go by: turning the spectrum a quarter turn further would hardly look worse. A person should
-    /// look before such a phase is used.
+    /// look before such a phase is used. In 171 measurements the contrast was above 0.33 or below 0.25, and each of the latter for
+    /// which another phase is known was wrong by 36 degrees or more.
     pub fn is_doubtful(&self) -> bool {
-        self.dims.iter().any(|p| p.lines > 0 && p.contrast < 0.15)
+        self.dims.iter().any(|p| p.lines > 0 && p.contrast < 0.3)
     }
 
     /// Writes the phases into a recipe.
@@ -231,7 +234,8 @@ fn fit(regions: &[Region], expected: &Expected) -> Phase {
     let (_, at_middle, slope) = best.unwrap_or((0.0, 0.0, 0.0));
     let phase0 = at_middle - slope * middle;
     let (here, there) = (average(regions, phase0, slope), average(regions, phase0 + 90.0, slope));
-    Phase { phase0, phase1: slope, lines: regions.len(), contrast: ((there - here) / there.max(1e-300)).max(0.0) }
+    let contrast = ((there - here) / there.max(1e-300)).max(0.0);
+    Phase { phase0, phase1: slope, lines: regions.len(), contrast, misfit: here }
 }
 
 /// Indices of the highest local maxima of a magnitude trace with their widths at half height, highest first.
@@ -302,10 +306,24 @@ pub fn find(spectrum: &Unphased, recipe: &Recipe) -> Result<AutoPhase> {
 }
 
 fn still() -> Phase {
-    Phase { phase0: 0.0, phase1: 0.0, lines: 0, contrast: 0.0 }
+    Phase { phase0: 0.0, phase1: 0.0, lines: 0, contrast: 0.0, misfit: 0.0 }
 }
 
-fn one(line: &[C64], spectrum: &Unphased) -> Result<AutoPhase> {
+/// How well phases from elsewhere suit the lines, one number per dimension as in [`Phase::misfit`], so that both can be compared.
+/// `phases` are `phase0` and `phase1` for a pivot of 0, slowest dimension first.
+pub fn misfit(spectrum: &Unphased, recipe: &Recipe, phases: &[[f64; 2]]) -> Result<Vec<f64>> {
+    if recipe.dims.len() != spectrum.axes().len() || phases.len() != recipe.dims.len() {
+        return Err(Error::Setting("settings do not match the number of dimensions".into()));
+    }
+    let regions = match &spectrum.parts {
+        Parts::One(line) => vec![regions_of_one(line)?],
+        Parts::Two { .. } => regions_of_two(spectrum, recipe)?.1.into(),
+    };
+    let all = regions.iter().zip(phases).zip(&recipe.dims);
+    Ok(all.map(|((r, p), d)| if d.magnitude { 0.0 } else { average(r, p[0], p[1]) }).collect())
+}
+
+fn regions_of_one(line: &[C64]) -> Result<Vec<Region>> {
     let n = line.len();
     let magnitude: Vec<f64> = line.iter().map(|z| z.norm()).collect();
     let noise = noise::series(&magnitude);
@@ -323,7 +341,12 @@ fn one(line: &[C64], spectrum: &Unphased) -> Result<AutoPhase> {
         .iter()
         .map(|&(i, w)| Region::new(i as f64 / n as f64, weight(magnitude[i], noise.sigma), cut(line, i, w)))
         .collect();
-    let regions = lines_only(regions);
+    Ok(lines_only(regions))
+}
+
+fn one(line: &[C64], spectrum: &Unphased) -> Result<AutoPhase> {
+    let n = line.len();
+    let regions = regions_of_one(line)?;
     let mut phase = fit(&regions, &ANY);
     let axis = &spectrum.axes()[0];
     let kind = spectrum.experiment().kind;
@@ -361,7 +384,11 @@ fn decide_sign(areas: impl Iterator<Item = (f64, f64)>, above: Option<f64>, mixe
     }
 }
 
-fn two(spectrum: &Unphased, recipe: &Recipe) -> Result<AutoPhase> {
+/// Row and column of each line of a matrix.
+type Places = Vec<(usize, usize)>;
+
+/// Lines of a matrix and what surrounds them along each dimension, slowest first; empty for one shown as magnitude.
+fn regions_of_two(spectrum: &Unphased, recipe: &Recipe) -> Result<(Places, [Vec<Region>; 2])> {
     let Parts::Two { points, .. } = &spectrum.parts else { return Err(Error::Dimensions(1)) };
     let (n1, n2) = (spectrum.axes()[0].size, spectrum.axes()[1].size);
     let at = |i: usize, j: usize| {
@@ -438,22 +465,30 @@ fn two(spectrum: &Unphased, recipe: &Recipe) -> Result<AutoPhase> {
         region(&mixed, i, noise.sigma)
     };
 
-    let direct_turns = !recipe.dims[1].magnitude;
-    let indirect_turns = !recipe.dims[0].magnitude;
-    let mut p2 = if direct_turns {
-        let regions: Vec<Region> = found.par_iter().take(120).map(|&(i, j)| along_direct(i, j)).collect();
-        let regions = lines_only(regions);
-        fit(&regions, &MODERATE)
-    } else {
-        still()
+    let along = |d: usize| -> Vec<Region> {
+        if recipe.dims[d].magnitude {
+            return Vec::new();
+        }
+        let lines = found.par_iter().take(120);
+        let regions = lines.map(|&(i, j)| if d == 1 { along_direct(i, j) } else { along_indirect(i, j) }).collect();
+        lines_only(regions)
     };
-    let p1 = if indirect_turns {
-        let regions: Vec<Region> = found.par_iter().take(120).map(|&(i, j)| along_indirect(i, j)).collect();
-        let regions = lines_only(regions);
-        fit(&regions, &INDIRECT)
-    } else {
-        still()
+    let regions = [along(0), along(1)];
+    Ok((found, regions))
+}
+
+fn two(spectrum: &Unphased, recipe: &Recipe) -> Result<AutoPhase> {
+    let Parts::Two { points, .. } = &spectrum.parts else { return Err(Error::Dimensions(1)) };
+    let (n1, n2) = (spectrum.axes()[0].size, spectrum.axes()[1].size);
+    let at = |i: usize, j: usize| {
+        let [r, q] = points[j * n1 + i];
+        let big = |z: rustfft::num_complex::Complex<f32>| C64::new(f64::from(z.re), f64::from(z.im));
+        (big(r), big(q))
     };
+    let (found, [indirect, direct]) = regions_of_two(spectrum, recipe)?;
+    let (indirect_turns, direct_turns) = (!recipe.dims[0].magnitude, !recipe.dims[1].magnitude);
+    let mut p2 = if direct_turns { fit(&direct, &MODERATE) } else { still() };
+    let p1 = if indirect_turns { fit(&indirect, &INDIRECT) } else { still() };
 
     let kind = spectrum.experiment().kind;
     let edited = spectrum.experiment().edited;
