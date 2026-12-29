@@ -530,6 +530,21 @@ fn strong_correlations_somebody_rejected_are_named() {
     let named = |s: &Session| kind(&checks(s), "strong_rejected").cloned();
     assert!(named(&s).is_none(), "satellites the app struck out itself are no decision of anybody");
     let (one, other) = (hmbc(&s, 142.80, 107.20), hmbc(&s, 163.11, 107.20));
+    let turned = |status: LinkStatus| {
+        let what = desk_core::command::Command::AppRecord { what: "test".into() };
+        let done = s.app.change(|desk| {
+            desk.record(&Actor::App, what, None, |tx| {
+                tx.put(Link { status, ..tx.get::<Link>(&one).unwrap().clone() });
+                Ok(desk_core::exec::Done::new(desk_core::text::Text::same("turned")))
+            })
+        });
+        done.unwrap();
+        settled(&s);
+    };
+    // The app strikes out what it takes for a satellite, even where somebody had picked the signal before.
+    turned(LinkStatus::Rejected);
+    assert!(named(&s).is_none());
+    turned(LinkStatus::Used);
     set_link(&s, &one, "rejected", None);
     set_link(&s, &other, "rejected", None);
     settled(&s);
