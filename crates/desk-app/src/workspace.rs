@@ -949,11 +949,12 @@ impl App {
     }
 }
 
+/// With everything that lies beside it, also what was only being written when the app was killed.
 fn discard(copy: &Path) {
     let _ = std::fs::remove_file(copy);
-    let _ = std::fs::remove_file(Card::path_of(copy));
-    let _ = std::fs::remove_file(mark_of(copy));
-    let _ = std::fs::remove_file(copy.with_extension("whole"));
+    for beside in ["json", "json.new", "open", "whole", "whole-journal"] {
+        let _ = std::fs::remove_file(copy.with_extension(beside));
+    }
 }
 
 #[cfg(test)]

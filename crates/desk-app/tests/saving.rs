@@ -194,6 +194,10 @@ fn a_copy_whose_steps_are_all_in_the_file_is_no_unsaved_work() {
     let before = std::fs::read(card(data.path())).unwrap();
     first.app.write_through();
     std::fs::write(card(data.path()), &before).unwrap();
+    // Killed while the card or the complete copy was written.
+    for unfinished in ["json.new", "whole", "whole-journal"] {
+        std::fs::write(card(data.path()).with_extension(unfinished), "{").unwrap();
+    }
     drop(first);
     let second = desk(data.path());
     let left = second.app.unsaved();

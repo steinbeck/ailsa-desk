@@ -281,7 +281,8 @@ fn killed_while_saving_the_folder_of_the_person_stays_clean() {
     core.ask("project.open", &json!({ "path": file })).unwrap();
     core.ask("project.close", &Value::Null).unwrap();
     assert_eq!(core.ask("projects", &Value::Null).unwrap()["unsaved"], json!([]));
-    assert_eq!(std::fs::read_dir(data.path().join("working")).unwrap().count(), 0);
+    let working = std::fs::read_dir(data.path().join("working")).unwrap();
+    assert_eq!(working.map(|e| e.unwrap().file_name()).collect::<Vec<_>>(), Vec::<std::ffi::OsString>::new());
 }
 
 /// The start page may ask twice at once. Whoever looks whether a project is in use must not make it look so to the other.
