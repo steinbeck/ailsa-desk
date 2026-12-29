@@ -98,7 +98,8 @@ for (const name of names.sort()) {
       running.push(app);
       // As a person would have it. It does not cure the click that now and then never arrives on the Mac of the CI: seen three
       // times, in flows 06, 08 and 09, the last time with the window in front. The cause is not known.
-      if (process.platform === "darwin") await desk("front", app.child.pid);
+      // Only there: on somebody's own Mac the system would first ask whether the shell may control other programs.
+      if (process.platform === "darwin" && process.env.CI) await desk("front", app.child.pid);
       return app;
     },
     async shot(page, what) {
