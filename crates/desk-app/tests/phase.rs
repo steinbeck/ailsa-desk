@@ -1,24 +1,17 @@
 //! The automatic phase where the lines leave something open: what the vendor's software stored decides, and without that a person is asked.
 //!
-//! Needs `exercise-anethole` and `exercise-galanthamine` of `testdata/manifest.json` below `$AILSA_DESK_TESTDATA/full`; what is missing is
-//! skipped with a note.
+//! Needs public data, see `common::testdata`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 
-use common::{Session, session};
+use common::{Session, session, testdata};
 use desk_core::command::Command;
 use desk_core::model::{Spectrum, SpectrumKind, Version};
 use std::path::{Path, PathBuf};
 
 fn folder(name: &str, experiment: &str) -> Option<PathBuf> {
-    let data = std::env::var_os("AILSA_DESK_TESTDATA")?;
-    let folder = PathBuf::from(data).join("full").join(name).join(experiment);
-    if !folder.is_dir() {
-        eprintln!("skipped: {name} is missing");
-        return None;
-    }
-    Some(folder)
+    Some(testdata(name)?.join(experiment)).filter(|f| f.is_dir())
 }
 
 fn open(folder: &Path) -> Session {
@@ -133,4 +126,55 @@ fn a_certain_phase_carries_no_doubt() {
         let copy = raw_only(&folder);
         assert_eq!(own(&open(copy.path()).spectrum(kind)).doubt, None, "{name}/{experiment}");
     }
+}
+
+/// Spectra with a phase of the vendor that belongs to them, and those of which one of the strongest lines is more than 5 degrees
+/// away from it in one of its dimensions. They are the misses named in `spectro-dsp/tests/limits.rs`.
+const COMPARED: &[(&str, &[&str], &[&str])] = &[
+    ("bruker-caffeine-drx700", &["1", "2", "3", "4", "6"], &["4", "6"]),
+    ("bruker-sucrose-neo", &["1"], &[]),
+    ("bruker-ibuprofen-xwinnmr", &["1", "2", "3", "4"], &[]),
+    ("bruker-spirocyclobutane", &["1H", "13C{1H}"], &[]),
+    ("bruker-quinoxaline", &["70"], &[]),
+    ("nmredata-eugenol", &["1", "2"], &[]),
+    ("exercise-anethole", &["1", "2", "4"], &[]),
+    ("exercise-galanthamine", &["1", "2", "4", "5"], &["4"]),
+    ("bruker-chromene-amx500", &["1", "2", "5"], &["2", "5"]),
+    ("bruker-nus-isoflavone", &["70", "71"], &["71"]),
+];
+
+#[test]
+fn a_phase_away_from_that_of_the_vendor_is_said_and_no_other() {
+    let example = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources/example/example-1.zip");
+    let sets = COMPARED.iter().filter_map(|(name, all, off)| Some((testdata(name)?, *all, *off)));
+    let sets = sets.chain([(example, &["1", "2", "3", "5"][..], &["3"][..])]);
+    let mut wrong = Vec::new();
+    for (folder, all, off) in sets {
+        let s = open(&folder);
+        let spectra: Vec<Spectrum> = s.app.state().unwrap().all::<Spectrum>().cloned().collect();
+        for name in all {
+            let is = |x: &&Spectrum| x.path == *name || x.path.ends_with(&format!("/{name}"));
+            let spectrum = spectra.iter().find(is).unwrap_or_else(|| panic!("{name} in {}", folder.display()));
+            s.run(Command::SpectrumAutoPhase { spectrum: spectrum.id.clone() }).unwrap();
+            let now = s.app.state().unwrap().get::<Spectrum>(&spectrum.id).cloned().unwrap();
+            let doubt = own(&now).doubt.map(|d| d.en);
+            let said = doubt.as_ref().is_some_and(|d| d.contains("away from that of the vendor's spectrum"));
+            if said != off.contains(name) || (doubt.is_some() && !said) {
+                wrong.push(format!("{}/{name}: {doubt:?}", folder.display()));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_cosy_without_a_common_phase_takes_that_of_the_vendor() {
+    let Some(folder) = folder("exercise-galanthamine", "3") else { return };
+    let s = open(&folder);
+    s.run(Command::SpectrumAutoPhase { spectrum: s.spectrum(SpectrumKind::Cosy).id }).unwrap();
+    let version = own(&s.spectrum(SpectrumKind::Cosy));
+    let phases: Vec<f64> = version.recipe.unwrap().dims.iter().flat_map(|d| [d.phase0, d.phase1]).collect();
+    // as in `proc2s` and `procs`
+    assert!(phases.iter().zip([0.0, 0.0, -179.3, -5.2]).all(|(p, w)| (p - w).abs() < 0.06), "{phases:?}");
+    assert_eq!(version.doubt, None);
 }

@@ -8,8 +8,10 @@ import type { SpectrumKind } from "../generated/SpectrumKind";
 import { type Key, ppm, said, useT } from "../i18n";
 import { Choose } from "../parts/Choose";
 import { axisName } from "../spectrum/AxisLine";
+import { useSpectrumData } from "../spectrum/data";
 import { useWordsOf } from "../spectrum/remarks";
 import { tooClose, useResolution } from "../spectrum/resolution";
+import { useEditing } from "../spectrum/Signs";
 
 /** Names chemists use are the same in both languages; only the vague ones need words. */
 const NAMES: Partial<Record<SpectrumKind, string>> = {
@@ -52,6 +54,8 @@ export function About({ spectrum }: { spectrum: Spectrum }) {
   const mhz = spectrum.axes.at(-1)?.mhz;
   const by = spectrum.kind_origin.from;
   const words = useWordsOf(spectrum);
+  const { data } = useSpectrumData(spectrum);
+  const editing = useEditing(spectrum, data?.chUp ?? null);
   // What spoils the spectrum comes first.
   const remarks = [...(words?.remarks ?? [])].sort((a, b) => Number(b.serious) - Number(a.serious));
   return (
@@ -74,6 +78,7 @@ export function About({ spectrum }: { spectrum: Spectrum }) {
           <Fact name={t("about.place")} value={spectrum.path} />
           <Fact name={t("about.name")} value={spectrum.title} />
           <Fact name={t("about.sequence")} value={spectrum.pulse_sequence} />
+          <Fact name={t("about.editing")} value={editing?.long ?? null} />
           <Fact name={t("sample.solvent")} value={spectrum.solvent} />
           <Fact name={t("about.frequency")} value={mhz ? `${mhz.toFixed(1)} MHz` : null} />
           <Fact name={t("about.points")} value={spectrum.axes.map(a => a.size).join(" × ")} />

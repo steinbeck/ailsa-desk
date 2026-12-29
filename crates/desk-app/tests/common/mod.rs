@@ -253,3 +253,21 @@ pub fn length(c: &Candidate, link: &Link) -> Option<u32> {
         .map(|(a, b)| d[*a][*b] + further)
         .min()
 }
+
+/// Folder of a public dataset below `$AILSA_DESK_TESTDATA`. What is missing is skipped with a note; with
+/// `AILSA_DESK_REQUIRE_TESTDATA=1` a missing dataset of the subset `measuring` is an error, as in the tests of `spectro-dsp`.
+pub fn testdata(id: &str) -> Option<PathBuf> {
+    let root = std::env::var_os("AILSA_DESK_TESTDATA").map(PathBuf::from);
+    let found = root.and_then(|r| [r.join(id), r.join("full").join(id)].into_iter().find(|p| p.is_dir()));
+    if found.is_none() {
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/manifest.json");
+        let manifest: serde_json::Value = serde_json::from_slice(&std::fs::read(manifest).unwrap()).unwrap();
+        let sets = manifest["datasets"].as_array().unwrap();
+        let measuring = |d: &serde_json::Value| d["subsets"].as_array().unwrap().iter().any(|s| s == "measuring");
+        let wanted = sets.iter().any(|d| d["id"] == id && measuring(d));
+        let required = std::env::var_os("AILSA_DESK_REQUIRE_TESTDATA").is_some_and(|v| v == "1");
+        assert!(!(wanted && required), "{id} is missing: tools/testdata/fetch.py --subset measuring");
+        eprintln!("skipped: no test data {id}");
+    }
+    found
+}

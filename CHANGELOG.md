@@ -58,6 +58,11 @@ readable.
 
 ### Fixed
 
+- The head of an HSQC says which lines are CH and CH₃ and which CH₂, drawn as in the map, and says so if it is not edited or the file does
+  not tell. Negative side lobes of a plain HSQC could be taken for CH₂.
+- An automatic phase more than 5 degrees away from that of the vendor's spectrum at one of the strongest signals carries a notice that names
+  the signal. A COSY whose lines have no common phase takes the vendor's.
+- Several spectra with long names in one picture no longer push the buttons over the column beside them.
 - An AI could use a pair of atoms you had set aside after all, by changing another correlation, and double an atom you had described. It
   asks now, and the question names the correlation you decided about; before, it could name another one between the same atoms.
 - A nitro group or an N-oxide typed as a fragment with charges, `C[N+](=O)[O-]`, excluded the very compounds that have it. Charges beside

@@ -135,6 +135,11 @@ jobs:
         env:
           AILSA_DESK_TESTDATA: ${{ runner.temp }}/testdata
           AILSA_DESK_REQUIRE_TESTDATA: "1"
+      # What the app makes of them: the phase against that of the vendor, and proposals against published assignments.
+      - run: cargo test -p desk-app --locked --no-fail-fast --test phase --test published -- --nocapture
+        env:
+          AILSA_DESK_TESTDATA: ${{ runner.temp }}/testdata
+          AILSA_DESK_REQUIRE_TESTDATA: "1"
 
   interface:
     name: Interface
