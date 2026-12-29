@@ -2,6 +2,7 @@
 
 use crate::app::App;
 use crate::scale::{Scale, scale};
+use crate::why::{Why, because};
 use desk_core::command::Region;
 use desk_core::exec::Refusal;
 use desk_core::model::{Atom, Id, Link, LinkStatus, Peak, PeakRole, Range, Spectrum, SpectrumKind};
@@ -136,10 +137,10 @@ impl Picture {
     }
 }
 
-fn cannot_draw(why: &dyn std::fmt::Display) -> Refusal {
+fn cannot_draw(why: &impl Why) -> Refusal {
     Refusal {
         code: "picture".into(),
-        text: text!("The picture cannot be drawn: {}.", "Das Bild lässt sich nicht zeichnen: {}."; why),
+        text: because("The picture cannot be drawn: {}.", "Das Bild lässt sich nicht zeichnen: {}.", why),
     }
 }
 
@@ -168,7 +169,7 @@ pub fn draw(app: &App, wish: &PictureWish) -> Result<Picture, Refusal> {
     let Drawer { drawing, text } = match spectrum.axes.len() {
         1 => one_dimension(app, &state, wish)?,
         2 => two_dimensions(app, &state, wish)?,
-        _ => return Err(cannot_draw(&"it has more than two dimensions")),
+        _ => return Err(cannot_draw(&text!("it has more than two dimensions", "es hat mehr als zwei Dimensionen"))),
     };
     let mut said = text;
     for remark in &drawing.remarks {
@@ -341,7 +342,9 @@ fn first_1d(state: &State, nucleus: Option<&str>, kinds: &[SpectrumKind]) -> Opt
 
 fn two_dimensions(app: &App, state: &State, wish: &PictureWish) -> Result<Drawer, Refusal> {
     let (spectrum, loaded) = app.loaded(&wish.spectrum)?;
-    let [y_axis, x_axis] = loaded.data.axes.as_slice() else { return Err(cannot_draw(&"axes are missing")) };
+    let [y_axis, x_axis] = loaded.data.axes.as_slice() else {
+        return Err(cannot_draw(&text!("axes are missing", "es fehlen Achsen")));
+    };
     let region = wish.region.as_deref().unwrap_or_default();
     let (ys, xs) = (
         desk_render::scale::section(y_axis, region.first().copied()),
@@ -448,7 +451,9 @@ fn notes_of(state: &State, wish: &PictureWish, id: &Id, lit: &BTreeSet<Id>) -> (
 
 fn one_dimension(app: &App, state: &State, wish: &PictureWish) -> Result<Drawer, Refusal> {
     let (spectrum, loaded) = app.loaded(&wish.spectrum)?;
-    let Some(axis) = loaded.data.axes.first() else { return Err(cannot_draw(&"axes are missing")) };
+    let Some(axis) = loaded.data.axes.first() else {
+        return Err(cannot_draw(&text!("axes are missing", "es fehlen Achsen")));
+    };
     let xs = desk_render::scale::section(axis, wish.region.as_ref().and_then(|r| r.first().copied()));
     let lit = emphasised(state, &wish.chosen);
     let mut below = Vec::new();

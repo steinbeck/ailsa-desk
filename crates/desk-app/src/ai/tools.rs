@@ -348,8 +348,9 @@ pub fn questions() -> impl Iterator<Item = &'static str> {
 }
 
 fn take<T: DeserializeOwned>(input: Value) -> Result<T, Refusal> {
-    serde_json::from_value(input)
-        .map_err(|e| Refusal::invalid(text!("The input does not fit: {}.", "Die Eingabe passt nicht: {}."; e)))
+    serde_json::from_value(input).map_err(|e| {
+        Refusal::invalid(text!("The input does not fit ({}).", "Die Eingabe passt nicht ({})."; e.to_string()))
+    })
 }
 
 /// Everything about a picture except what the app decides itself.

@@ -120,12 +120,12 @@
       ]
     },
     {
-      "en": "Appearance and language",
-      "de": "Aussehen und Sprache",
+      "en": "Appearance",
+      "de": "Aussehen",
       "gaps": [
         {
-          "en": "Some habits of the systems are not met: the title bar does not name the project. Screen readers, scaling on Windows and real GNOME and KDE desktops were not compared at all.",
-          "de": "Manche Gewohnheiten der Systeme fehlen: Die Titelleiste nennt das Projekt nicht. Screenreader, Skalierung unter Windows und echte GNOME- und KDE-Oberflächen wurden gar nicht verglichen."
+          "en": "Screen readers, scaling on Windows and real GNOME and KDE desktops were not compared with the habits of each system.",
+          "de": "Screenreader, Skalierung unter Windows und echte GNOME- und KDE-Oberflächen wurden nicht mit den Gewohnheiten des jeweiligen Systems verglichen."
         },
         {
           "en": "With the AppImage the system does not know project files. They carry an ordinary document icon; open them in the app.",
@@ -134,10 +134,6 @@
         {
           "en": "The drawing of spectra is checked by position, not against reference pictures. A fault on one system may go unnoticed.",
           "de": "Gezeichnete Spektren werden nach ihrer Lage geprüft, nicht gegen Referenzbilder. Ein Fehler auf einem einzelnen System kann unbemerkt bleiben."
-        },
-        {
-          "en": "Some rare German error messages end with a few English words of the system.",
-          "de": "Einige seltene deutsche Fehlermeldungen enden mit ein paar englischen Wörtern des Systems."
         }
       ]
     }

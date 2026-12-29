@@ -25,6 +25,7 @@ import { announcePage, confine, keepQuiet, servePage } from "./page.ts";
 import { pdfOf, writeWhole } from "./pdf.ts";
 import { pickProperties } from "./pick.ts";
 import { coreEnvironment, places, referenceFolder } from "./places.ts";
+import { titled } from "./title.ts";
 import { afterStart, atStart, wayFor } from "./update/install.ts";
 import { lineFor } from "./update/words.ts";
 import { Updates } from "./update.ts";
@@ -165,6 +166,8 @@ function openWindow(): void {
     },
   });
   if (before?.maximized) window.maximize();
+  // The page says what is open; its own title is only the name of the app.
+  window.on("page-title-updated", event => event.preventDefault());
   const page = window.webContents;
   page.setWindowOpenHandler(() => ({ action: "deny" }));
   page.on("will-navigate", event => event.preventDefault());
@@ -272,6 +275,13 @@ function connect(): void {
   on("set-menu", (model: MenuModel) => showMenu(model));
   on("appearance", (mode: unknown) => {
     if (mode === "system" || mode === "light" || mode === "dark") nativeTheme.themeSource = mode;
+  });
+  on("document", (document: unknown) => {
+    const { title, file, edited } = titled(document, process.platform);
+    window?.setTitle(title);
+    if (process.platform !== "darwin") return;
+    window?.setRepresentedFilename(file);
+    window?.setDocumentEdited(edited);
   });
   on("open-external", (url: unknown) => {
     if (typeof url === "string" && mayOpen(url)) void shell.openExternal(url);

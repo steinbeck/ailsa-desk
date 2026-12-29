@@ -8,12 +8,13 @@ use super::signals::{Case, Paths, reach};
 use crate::app::App;
 use crate::candidates::{self, Candidate};
 use crate::search::StoredCandidates;
+use crate::why::{Why as _, because};
 use crate::words::Remark;
 use case_engine::graph::{Node, Structure};
 use desk_core::exec::Refusal;
 use desk_core::model::{Atom, Fragment, Id, Link, LinkStatus, Origin, SourceFiles};
 use desk_core::state::State;
-use desk_core::text;
+use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use spectro_io::ExperimentKind;
@@ -91,23 +92,25 @@ pub fn structure(app: &App, state: &State) -> Result<Option<Candidate>, Refusal>
             .collect(),
         ..nmredata::Structure::default()
     };
-    let trouble = |why: String| Refusal {
+    let trouble = |why: Text| Refusal {
         code: "chem".into(),
-        text: text!(
+        text: because(
             "The structure from the file cannot be drawn: {}.",
-            "Die Struktur aus der Datei lässt sich nicht zeichnen: {}.";
-            why.trim_end_matches('.')
+            "Die Struktur aus der Datei lässt sich nicht zeichnen: {}.",
+            &why,
         ),
     };
     // The chemistry service gives aromatic bonds their order.
-    let sdf = Record { structure: of_record, ..Record::default() }.to_sdf().map_err(|e| trouble(e.to_string()))?;
+    let sdf = Record { structure: of_record, ..Record::default() }
+        .to_sdf()
+        .map_err(|e| trouble(crate::words::said(&e.to_string())))?;
     let end = sdf.find("M  END").map_or(sdf.len(), |at| at + "M  END\n".len());
     let molblock = sdf.get(..end).unwrap_or(&sdf);
     let answer = app
         .chem
         .call("mol.from_molblock", json!({ "molblock": molblock }), Duration::from_secs(20))
-        .map_err(|e| trouble(e.to_string()))?;
-    let mol: Mol = serde_json::from_value(answer).map_err(|e| trouble(e.to_string()))?;
+        .map_err(|e| trouble(e.why()))?;
+    let mol: Mol = serde_json::from_value(answer).map_err(|e| trouble(e.why()))?;
     let bonds: Vec<_> =
         mol.bonds.iter().filter_map(|b| Some((b.a.checked_sub(1)?, b.b.checked_sub(1)?, b.order))).collect();
     let nodes = drawn

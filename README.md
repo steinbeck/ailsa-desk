@@ -151,13 +151,11 @@ Everything described on this page can be tried out. That does not mean that it i
 - On memory sticks and most servers a version can be lost that arrives from elsewhere in the very last moment of saving. Do not
   work on the same project file there from two places at once.
 
-**Appearance and language**
+**Appearance**
 
-- Some habits of the systems are not met: the title bar does not name the project. Screen readers, scaling on Windows and real
-  GNOME and KDE desktops were not compared at all.
+- Screen readers, scaling on Windows and real GNOME and KDE desktops were not compared with the habits of each system.
 - With the AppImage the system does not know project files. They carry an ordinary document icon; open them in the app.
 - The drawing of spectra is checked by position, not against reference pictures. A fault on one system may go unnoticed.
-- Some rare German error messages end with a few English words of the system.
 <!-- known gaps: end -->
 
 These are limits, not errors. Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in

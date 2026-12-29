@@ -36,6 +36,7 @@ const main = define({
     en: "Not named yet. Every step is kept, even if the app ends.",
     de: "Noch ohne Namen. Jeder Schritt bleibt erhalten, auch wenn die App endet.",
   },
+  "save.untitled": { en: "Untitled", de: "Ohne Titel" },
   "save.done": { en: "Saved", de: "Gesichert" },
   "save.pending": { en: "Saving…", de: "Wird gesichert…" },
   "save.failed": { en: "Not saved", de: "Nicht gesichert" },

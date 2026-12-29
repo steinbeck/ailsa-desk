@@ -28,12 +28,21 @@ Corrections of what the final review of 0.1.0 found, all of it small. **The firs
   warning sign beside *Save as…* brings it back, and the record keeps it.
 - "Why nothing fits" names a change of one atom once and as what it is. It had listed the same change several times and called it a pair.
 - Where no structure fits, the line at the top leads to the reason instead of staying empty.
+- Messages about files that cannot be written or read, about the reference database, archives, pictures and the AI ended in English words of
+  the system when the app was set to German, such as "No such file or directory (os error 2)". The reason is now said in both languages; a
+  rare one keeps its number.
+- Opening a folder as a project, or saving over a folder, says that it is a folder.
 - Linux: project files have the icon of the app in the file manager when it was installed from the deb or rpm. An AppImage installs nothing, so
   there they keep the icon of a document.
 - Windows: the Explorer names the type of a project "Ailsa-Desk project" instead of "AILSADESK File".
 - Mac: LSD and Surge in the package are the files that `engines/SOURCES.json` names. In 0.1.0 packing had signed them again, which changed
   their checksums, not what they do.
 - `SHA256SUMS` has a proof of its origin, like all other files of a release.
+
+### Added
+
+- The title bar names the open project and shows whether something is unsaved, in the way of each system: on the Mac with the icon of the
+  file and a dot in the red button, on Windows and Linux with an asterisk before the name.
 
 ### Changed
 
@@ -42,8 +51,8 @@ Corrections of what the final review of 0.1.0 found, all of it small. **The firs
 
 ### Known gaps
 
-No longer among them: removed integrals and atoms without a shift, UV/Vis spectra and processed 2D data of JEOL, for which real files have been found
-and compared. The present list is in the [README](README.md#known-gaps).
+No longer among them: removed integrals and atoms without a shift, the name of the project in the title bar, English words in German messages, and
+UV/Vis spectra and processed 2D data of JEOL, for which real files have been found and compared. The present list is in the [README](README.md#known-gaps).
 
 ## [0.1.0] - 2026-12-29
 

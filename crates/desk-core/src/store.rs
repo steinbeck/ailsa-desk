@@ -82,11 +82,16 @@ impl From<rusqlite::Error> for StoreError {
     fn from(e: rusqlite::Error) -> Self {
         match e.sqlite_error_code() {
             Some(rusqlite::ErrorCode::NotADatabase) => Self::NotAProject,
-            Some(rusqlite::ErrorCode::DatabaseCorrupt) => Self::Damaged(e.to_string()),
+            Some(rusqlite::ErrorCode::DatabaseCorrupt) => Self::Damaged(number(&e)),
             Some(rusqlite::ErrorCode::DiskFull) => Self::Full,
             _ => Self::Io(e.to_string()),
         }
     }
+}
+
+/// The number under which the documentation of SQLite explains an error. Its words are English only.
+fn number(e: &rusqlite::Error) -> String {
+    e.sqlite_error().map_or_else(|| e.to_string(), |code| format!("SQLite {}", code.extended_code))
 }
 
 pub(crate) type Result<T, E = StoreError> = std::result::Result<T, E>;
@@ -274,7 +279,7 @@ impl Store {
             let row = match rows.next() {
                 Ok(Some(row)) => row,
                 Ok(None) => return Ok(Loaded { entries, damage: None }),
-                Err(e) => return Ok(Loaded { entries, damage: Some(e.to_string()) }),
+                Err(e) => return Ok(Loaded { entries, damage: Some(number(&e)) }),
             };
             let expected = entries.len() as u64 + 1;
             let read = (row.get(1).and_then(|json: String| Ok((json, row.get(2)?))))

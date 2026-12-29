@@ -391,10 +391,7 @@ fn read_hsqc(
 ) -> Result<HsqcRead, Refusal> {
     let options = CrossOptions { min_snr: 7.0, limit: 300, ..CrossOptions::default() };
     let peaks = spectro_dsp::cross_peaks::pick(&seen.loaded.data, &options)
-        .map_err(|e| Refusal {
-            code: "not_possible".into(),
-            text: text!("{}: {}.", "{}: {}."; seen.spectrum.label, e),
-        })?
+        .map_err(|e| crate::measure::dsp_refusal(&seen.spectrum, &e))?
         .peaks;
     let [f1, f2] = seen.loaded.data.axes.as_slice() else { return Ok(HsqcRead::default()) };
     let blur = indirect_resolution(app, &seen.spectrum).unwrap_or(f1.step.abs() * 3.0);
