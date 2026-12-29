@@ -268,6 +268,19 @@ def front(pid):
     time.sleep(0.5)
 
 
+def title(pid):
+    """The title of the window as the system has it, as JSON: the console of Windows cannot write every sign."""
+    if MAC:
+        app = f'tell application "System Events" to tell (first process whose unix id is {pid})'
+        found = [osa(f"{app} to get name of window 1").strip()]
+    elif WIN:
+        found = [name for _, process, name in windows() if process == int(pid)]
+    else:
+        search = ["xdotool", "search", "--onlyvisible", "--name", "Ailsa-Desk", "getwindowname", "%@"]
+        found = subprocess.run(search, capture_output=True, text=True, timeout=40).stdout.splitlines()
+    print(json.dumps(found))
+
+
 def dark(on):
     on = on == "1"
     if MAC:
@@ -297,5 +310,5 @@ def size():
 
 
 if __name__ == "__main__":
-    commands = {f.__name__: f for f in (shot, front, keys, menu, entries, dialog, source, drag, dark, size)}
+    commands = {f.__name__: f for f in (shot, front, keys, menu, entries, dialog, source, drag, title, dark, size)}
     commands[sys.argv[1]](*sys.argv[2:])

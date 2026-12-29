@@ -3,8 +3,9 @@
 //! Written as `^{13}C`, `CDCl_{3}`, `*J*`, `**bold**`. The marks only occur in the templates of this module's users;
 //! whatever comes from the project goes through [`plain`] first.
 
+use crate::why::{Why as _, because};
 use desk_core::exec::Refusal;
-use desk_core::text;
+use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -150,9 +151,9 @@ impl Document {
 
     /// A Word document with nothing but paragraphs and a table, to be copied into the manuscript.
     pub fn to_docx(&self) -> Result<Vec<u8>, Refusal> {
-        let failed = |e: &dyn std::fmt::Display| Refusal {
+        let failed = |why: Text| Refusal {
             code: "output".into(),
-            text: text!("The document cannot be written: {}.", "Das Dokument lässt sich nicht schreiben: {}."; e),
+            text: because("The document cannot be written: {}.", "Das Dokument lässt sich nicht schreiben: {}.", &why),
         };
         let mut body: String = self.lines.iter().map(|l| paragraph(l, false)).collect();
         if let Some(table) = &self.table {
@@ -170,10 +171,10 @@ impl Document {
         for (name, content) in
             [("[Content_Types].xml", TYPES), ("_rels/.rels", RELATIONS), ("word/document.xml", document.as_str())]
         {
-            file.start_file(name, options).map_err(|e| failed(&e))?;
-            file.write_all(content.as_bytes()).map_err(|e| failed(&e))?;
+            file.start_file(name, options).map_err(|e| failed(e.why()))?;
+            file.write_all(content.as_bytes()).map_err(|e| failed(e.why()))?;
         }
-        Ok(file.finish().map_err(|e| failed(&e))?.into_inner())
+        Ok(file.finish().map_err(|e| failed(e.why()))?.into_inner())
     }
 }
 

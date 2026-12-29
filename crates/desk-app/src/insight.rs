@@ -4,6 +4,7 @@
 
 use crate::app::App;
 use crate::search::{Scratch, parallel};
+use crate::why::{Why as _, because};
 use case_engine::insight::{self, ConflictOptions, Lab, Reading};
 use case_engine::lsd::Lsd;
 use case_engine::problem::Statement;
@@ -79,11 +80,11 @@ pub(crate) fn with_lab<T>(
     work: impl FnOnce(&Lab<'_>) -> Result<T, insight::InsightError>,
 ) -> Result<T, Refusal> {
     let lsd = Lsd::new(app.places.lsd.as_deref().ok_or_else(no_engine)?);
-    let trouble = |e: &dyn std::fmt::Display| Refusal {
+    let trouble = |why: Text| Refusal {
         code: "engine".into(),
-        text: text!("The question could not be answered: {}.", "Die Frage ließ sich nicht beantworten: {}."; e),
+        text: because("The question could not be answered: {}.", "Die Frage ließ sich nicht beantworten: {}.", &why),
     };
-    let scratch = Scratch::new(app).map_err(|e| trouble(&e))?;
+    let scratch = Scratch::new(app).map_err(|e| trouble(e.why()))?;
     let cancel = Cancel::default();
     let lab = Lab {
         engine: &lsd,
@@ -91,7 +92,11 @@ pub(crate) fn with_lab<T>(
         limits: Limits { time: PATIENCE, solutions: 3000, combinations: 200, parallel: parallel() },
         cancel: &cancel,
     };
-    work(&lab).map_err(|e| trouble(&e))
+    // Neither can happen with a problem the app has made; the words are for whoever looks for the fault.
+    work(&lab).map_err(|e| {
+        trouble(text!(
+        "the search cannot be asked this ({})", "die Suche lässt sich das nicht fragen ({})"; e))
+    })
 }
 
 /// As long as the atoms do not add up to the formula, every answer would be about another substance.

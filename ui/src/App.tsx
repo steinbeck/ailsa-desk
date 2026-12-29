@@ -25,6 +25,7 @@ import { usePreferences } from "./core/preferences";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
 import { goTo, openDialog, useStage, type View } from "./core/stage";
+import { useTitle } from "./core/title";
 import { shell } from "./core/transport";
 import { articleFor } from "./help/articles";
 import { Help } from "./help/Help";
@@ -60,6 +61,7 @@ export function App() {
   const chosen = useLanguage(s => s.language);
   const status = useProject(s => s.status);
   useMenuAndKeys();
+  useTitle();
   useEffect(() => {
     if (status === "none" || status === "open") moment("usable");
   }, [status]);

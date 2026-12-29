@@ -123,14 +123,15 @@ pub(crate) fn draft(app: &App, key: Option<&str>, run: Option<Id>) -> Result<con
 pub(crate) fn take<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {
     serde_json::from_value(params).map_err(|e| Refusal {
         code: "bad_request".into(),
-        text: text!("The request does not make sense: {}.", "Die Anfrage ergibt keinen Sinn: {}."; e),
+        text: text!("The request does not make sense ({}).", "Die Anfrage ergibt keinen Sinn ({})."; e.to_string()),
     })
 }
 
 pub(crate) fn give(value: impl Serialize) -> Result<Reply, Refusal> {
-    serde_json::to_value(value)
-        .map(Reply::Json)
-        .map_err(|e| Refusal { code: "internal".into(), text: text!("Internal error: {}.", "Interner Fehler: {}."; e) })
+    serde_json::to_value(value).map(Reply::Json).map_err(|e| Refusal {
+        code: "internal".into(),
+        text: text!("Internal error ({}).", "Interner Fehler ({})."; e.to_string()),
+    })
 }
 
 /// Methods that change the project; they are carried out one after another in the order of their arrival.

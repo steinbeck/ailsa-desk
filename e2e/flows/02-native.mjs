@@ -47,7 +47,7 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
   const data = unpacked(python, example);
   const files = singles(example);
   const before = [fingerprint(data), fingerprint(files)];
-  const { page, child, close } = await start();
+  const { page, child, close, save } = await start();
   const spectra = () => page.locator(".chip").count();
   const picture = name => join(folder, `${name}.png`);
 
@@ -164,6 +164,27 @@ export default async function flow({ start, step, shot, screen, desk, folder, ex
       await desk("dark", 0);
     }
     await until("light", async () => !(await dark()));
+  });
+
+  await step("the title bar names the project as the system does it", async () => {
+    const titles = async () => JSON.parse(await desk("title", child.pid));
+    const named = (name, mark) => (mac ? name : `${mark}${name} – Ailsa-Desk`);
+    const seen = [];
+    const wait = async wanted => {
+      let last = [];
+      await until(`the title “${wanted}”`, async () => {
+        last = await titles();
+        return last.includes(wanted);
+      }).catch(e => {
+        throw new Error(`${e.message}; there is: ${last.join(", ")}`);
+      });
+      seen.push(wanted);
+    };
+    await wait(named("Untitled", "*"));
+    await save(join(mkdtempSync(join(tmpdir(), "Projekte ")), "Größte Probe.ailsadesk"));
+    await wait(named("Größte Probe", ""));
+    await screen("title");
+    return seen.join(", ");
   });
 
   await step("it ends in order", async () => assert.equal(await close(), 0));

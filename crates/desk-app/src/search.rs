@@ -233,7 +233,7 @@ fn run_engine(
     };
     match Scratch::new(app) {
         Ok(scratch) => search_with(engine, problem, &scratch.0, limits, cancel, watch),
-        Err(e) => SearchResult::without_run(Outcome::Failed, format!("no room for the files of the engine: {e}")),
+        Err(e) => SearchResult::without_run(Outcome::Failed, format!("{NO_ROOM} ({})", e.kind())),
     }
 }
 
@@ -244,6 +244,9 @@ fn note_failure(app: &App, result: &SearchResult) {
         crate::diagnostics::note(app, "engine", &code, result.message.as_deref().unwrap_or("no message"), &[]);
     }
 }
+
+/// Begins the message of a search whose folder could not be made.
+const NO_ROOM: &str = "no room for the files of the engine";
 
 /// Why there is no result, if that is no matter of the entries. What the entries have to do with it stands in the list of doubts.
 fn trouble(result: &SearchResult) -> Option<Text> {
@@ -256,8 +259,14 @@ fn trouble(result: &SearchResult) -> Option<Text> {
             "The program that searches is missing. It comes with the app: install the app again.",
             "Das Programm, das sucht, fehlt. Es kommt mit der App: Installiere sie noch einmal."
         )),
+        _ if said.starts_with(NO_ROOM) => Some(text!(
+            "The app cannot write into its own folder for temporary files. Perhaps the disk is full.",
+            "Die App kann nicht in ihren eigenen Ordner für vorläufige Dateien schreiben. Vielleicht ist der Datenträger voll."
+        )),
         // The words of the program itself; whoever reports the fault needs them.
-        Outcome::NotRun | Outcome::Failed => Some(Text::same(said)),
+        Outcome::NotRun | Outcome::Failed => {
+            Some(text!("The program that searches reports: {}", "Das Programm, das sucht, meldet: {}"; said))
+        }
         Outcome::Refused if said.starts_with("error") => Some(Text::same(said)),
         _ => None,
     }

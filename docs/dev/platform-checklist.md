@@ -24,9 +24,9 @@ section is not checked.
 | Double click on a project, a second one in the running app; icon of its own in the Finder | yes | 11 |
 | Files dropped on the icon in the Dock | not checked | built like the double click |
 | Appearance follows the system, light and dark | yes | 02 |
-| Title bar names the document | no | always "Ailsa-Desk"; the name stands in the line at the top of the window |
+| Title bar names the document | yes | 02; with the icon of the file, which was only read back from the window, not clicked |
 | Closing the last window leaves the app running | no | it ends, because there is one window and one project |
-| Red button shows a dot while something is unsaved | no | the app saves by itself; what is not saved yet is said in the window |
+| Red button shows a dot while something is unsaved | yes | `desktop/test/title.test.ts`; for a project without a file, and when saving takes longer than three seconds or fails |
 | Opens without a warning after a download | no | not signed by a developer yet, see [releasing.md](releasing.md) |
 | VoiceOver, larger pointer, increased contrast | not checked | |
 
@@ -44,7 +44,7 @@ section is not checked.
 | Other endings (`.jdx`, `.zip`) only under *Open with* | not checked | registered by the installer; the menu was not looked at |
 | Appearance follows the system, light and dark | yes | 02 |
 | Window comes back where it was, also after a screen is gone | not checked | parts shows the calculation, nobody moved a window |
-| Title bar names the document | no | always "Ailsa-Desk" |
+| Title bar names the document | yes | 02; an asterisk before the name while something is unsaved |
 | Snap layouts, Alt+F4, several screens, 125 % to 200 % scaling | not checked | |
 | Contrast themes | not checked | styles are there (`ui/src/contrast.css`) |
 | Recent projects at the icon in the task bar | not checked | the app hands them over |
@@ -62,7 +62,7 @@ section is not checked.
 | Appearance follows the system, light and dark | yes | 02, through the settings portal |
 | Header bar instead of menu bar (GNOME) | no | ordinary title bar with a menu bar, the same as on Windows |
 | Settings in a menu of their own (KDE) | no | in Help, as on Windows |
-| Title bar names the document | no | always "Ailsa-Desk" |
+| Title bar names the document | yes | 02; an asterisk before the name while something is unsaved |
 | Dialogs of KDE instead of GTK | not checked | |
 | Wayland, fractional scaling, F10 for the menu | not checked | all tests ran under X11 |
 | Orca, high contrast | not checked | |

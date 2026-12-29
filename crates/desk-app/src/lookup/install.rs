@@ -13,6 +13,7 @@
 
 use super::{OfferFacts, Stage, Work, Worker, problem, storage};
 use crate::app::{App, lock};
+use crate::why::{Why as _, because, unread};
 use desk_core::exec::Refusal;
 use desk_core::text;
 use desk_core::text::Text;
@@ -182,7 +183,7 @@ fn disk(e: &io::Error) -> End {
     End::Trouble(if is_full(e) {
         full()
     } else {
-        text!("The files cannot be written: {}.", "Die Dateien lassen sich nicht schreiben: {}."; e)
+        because("The files cannot be written: {}.", "Die Dateien lassen sich nicht schreiben: {}.", e)
     })
 }
 
@@ -386,22 +387,25 @@ fn unpack(
     folder: &Path,
     stop: &Stop,
 ) -> Result<(), End> {
-    let unusable = |e: &dyn std::fmt::Display| {
-        End::Trouble(text!("The archive cannot be unpacked: {}.", "Das Archiv lässt sich nicht entpacken: {}."; e))
+    let unusable = |why: Text| {
+        End::Trouble(because("The archive cannot be unpacked: {}.", "Das Archiv lässt sich nicht entpacken: {}.", &why))
     };
-    let mut archive = zip::ZipArchive::new(archive).map_err(|e| unusable(&e))?;
+    let mut archive = zip::ZipArchive::new(archive).map_err(|e| unusable(e.why()))?;
     let is_database = |i: &usize| {
         let name = archive.name_for_index(*i).and_then(Result::ok);
         name.is_some_and(|n| n.to_ascii_lowercase().ends_with(".db") && !n.starts_with("__MACOSX"))
     };
     let found: Vec<usize> = (0..archive.len()).filter(is_database).collect();
     let [index] = found.as_slice() else {
-        return Err(unusable(&format!("it holds {} databases instead of one", found.len())));
+        return Err(unusable(text!(
+            "it holds {} databases instead of one",
+            "es enthält {} Datenbanken statt einer"; found.len()
+        )));
     };
-    let mut file = archive.by_index(*index).map_err(|e| unusable(&e))?;
+    let mut file = archive.by_index(*index).map_err(|e| unusable(e.why()))?;
     let size = file.size();
     if expected.is_some_and(|e| e != size) {
-        return Err(unusable(&format!("its content has {size} bytes")));
+        return Err(unusable(text!("its content has {} bytes", "sein Inhalt hat {} Bytes"; size)));
     }
     if free_space(folder).is_ok_and(|free| release.is_none() && free < size) {
         return Err(End::Trouble(full()));
@@ -422,8 +426,10 @@ fn unpack(
         // The last read also compares the checksum inside the archive.
         match file.read(&mut buffer) {
             Ok(0) if done == size => break Ok(()),
-            Ok(0) => break Err(unusable(&"it ends early")),
-            Ok(n) if done + n as u64 > size => break Err(unusable(&"it is longer than it says")),
+            Ok(0) => break Err(unusable(text!("it ends early", "es endet zu früh"))),
+            Ok(n) if done + n as u64 > size => {
+                break Err(unusable(text!("it is longer than it says", "es ist länger, als es angibt")));
+            }
             Ok(n) => {
                 if let Err(e) = out.write_all(buffer.get(..n).unwrap_or_default()) {
                     break Err(disk(&e));
@@ -431,7 +437,7 @@ fn unpack(
                 done += n as u64;
                 progress.at(done);
             }
-            Err(e) => break Err(unusable(&e)),
+            Err(e) => break Err(unusable(unread(&e))),
         }
     };
     let written = written.and_then(|()| Ok(out.flush().and_then(|()| out.get_ref().sync_all())?));

@@ -89,14 +89,73 @@ pub fn agree(text: String) -> String {
     out
 }
 
+/// An argument of [`text!`]. Everything goes through as it is, except what has words in one language only: errors of the
+/// system and of the database, and anything whose kind is hidden, for it may be one of those. [`text!`] does not take them and
+/// the program does not compile. Their reason has to be said in both languages: `users_file::why` in the app, or
+/// [`StoreError::reason`](crate::store::StoreError::reason).
+///
+/// ```
+/// let e = std::io::Error::from(std::io::ErrorKind::NotFound);
+/// desk_core::text!("Not written ({}).", "Nicht geschrieben ({})."; e.kind());
+/// ```
+/// ```compile_fail
+/// let e = std::io::Error::from(std::io::ErrorKind::NotFound);
+/// desk_core::text!("Not written ({}).", "Nicht geschrieben ({})."; e);
+/// ```
+#[derive(Debug)]
+pub struct Said<'a, T: ?Sized>(pub &'a T);
+
+pub trait Sayable {
+    type As: ?Sized;
+    fn said(&self) -> &Self::As;
+}
+
+impl<T: ?Sized> Sayable for Said<'_, T> {
+    type As = T;
+    fn said(&self) -> &T {
+        self.0
+    }
+}
+
+/// What [`text!`] gets in place of such an error: it cannot be written.
+#[derive(Debug)]
+pub struct SayTheReasonInBothLanguages;
+
+// A method of the type itself comes before one of a trait.
+macro_rules! one_language_only {
+    ($($of:ty),* $(,)?) => {$(
+        impl Said<'_, $of> {
+            pub fn said(&self) -> SayTheReasonInBothLanguages {
+                SayTheReasonInBothLanguages
+            }
+        }
+    )*};
+}
+one_language_only!(
+    std::io::Error,
+    &std::io::Error,
+    rusqlite::Error,
+    &rusqlite::Error,
+    serde_json::Error,
+    &serde_json::Error,
+    crate::store::StoreError,
+    &crate::store::StoreError,
+    dyn std::fmt::Display + '_,
+    &(dyn std::fmt::Display + '_),
+);
+
 /// `text!("{} ⟨peak|peaks⟩", "{} ⟨Signal|Signale⟩"; n)`: both sentences with the same arguments; see [`agree`].
 #[macro_export]
 macro_rules! text {
     ($en:literal, $de:literal $(; $($arg:expr),* $(,)?)?) => {
-        $crate::text::Text::new(
-            $crate::text::agree(format!($en $(, $($arg),*)?)),
-            $crate::text::agree(format!($de $(, $($arg),*)?)),
-        )
+{
+            #[allow(unused_imports)] // only needed if there are arguments
+            use $crate::text::Sayable as _;
+            $crate::text::Text::new(
+                $crate::text::agree(format!($en $(, $($crate::text::Said(&$arg).said()),*)?)),
+                $crate::text::agree(format!($de $(, $($crate::text::Said(&$arg).said()),*)?)),
+            )
+        }
     };
 }
 

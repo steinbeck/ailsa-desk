@@ -73,7 +73,7 @@ fn transform_key(recipe: &Recipe) -> String {
 }
 
 fn impossible(spectrum: &Spectrum, e: &spectro_dsp::Error) -> Refusal {
-    Refusal { code: "not_possible".into(), text: text!("{}: {}.", "{}: {}."; spectrum.label, e) }
+    crate::measure::dsp_refusal(spectrum, e)
 }
 
 fn find(app: &App, id: &Id) -> Result<Spectrum, Refusal> {

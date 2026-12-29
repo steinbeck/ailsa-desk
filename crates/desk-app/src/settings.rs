@@ -3,8 +3,8 @@
 
 use crate::ai::services::AiSettings;
 use crate::app::{App, lock};
+use crate::why::because;
 use desk_core::exec::Refusal;
-use desk_core::text;
 use desk_core::text::{Language, Text};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -217,7 +217,7 @@ fn merge(target: &mut Value, patch: &Value) {
 }
 
 fn unreadable(e: &serde_json::Error) -> Refusal {
-    Refusal::invalid(text!("This cannot be set: {}.", "Das lässt sich nicht einstellen: {}."; e))
+    Refusal::invalid(because("This cannot be set: {}.", "Das lässt sich nicht einstellen: {}.", e))
 }
 
 /// The settings together with the file they are kept in.
@@ -272,7 +272,11 @@ impl Keeper {
         if next != *now {
             write_whole(&self.file, &next).map_err(|e| Refusal {
                 code: "storage".into(),
-                text: text!("The settings could not be saved: {}.", "Die Einstellungen ließen sich nicht sichern: {}."; e),
+                text: because(
+                    "The settings could not be saved: {}.",
+                    "Die Einstellungen ließen sich nicht sichern: {}.",
+                    &e,
+                ),
             })?;
         }
         Ok((std::mem::replace(&mut *now, next.clone()), next))

@@ -1,6 +1,7 @@
 //! The connections to AI services a person has set up, as they are kept in the settings. Keys are not part of them.
 
 use crate::app::App;
+use crate::why::because;
 use desk_ai::prices::{Price, PriceList};
 use desk_ai::provider::anthropic::{self, Anthropic};
 use desk_ai::provider::claude_code::{self, ClaudeCode};
@@ -406,10 +407,10 @@ pub fn offered(app: &App) -> Vec<AiOffer> {
         .collect()
 }
 
-pub(crate) fn cannot(what: &dyn std::fmt::Display) -> Refusal {
+pub(crate) fn cannot(e: &std::io::Error) -> Refusal {
     Refusal {
         code: "ai".into(),
-        text: text!("The AI cannot be started: {}.", "Die KI lässt sich nicht starten: {}."; what),
+        text: because("The AI cannot be started: {}.", "Die KI lässt sich nicht starten: {}.", e),
     }
 }
 
