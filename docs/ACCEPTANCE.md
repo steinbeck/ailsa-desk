@@ -10,7 +10,7 @@ How to read it:
   therefore also written here.
 - **Reviewers** are six instances of Claude that built nothing of the app. Each held a part of the [list of features](../features.json) against the
   app, by operating it and by repeating the checks: at `f800788` on 2026-12-28, at `7aaa8e9` on 2026-12-29, and after that, for what had not
-  passed or had changed, at `0d40838` and `01819b3`. Their verdicts are quoted where they concern a point.
+  passed or had changed, at several commits up to that of 0.1.1. Their verdicts are quoted where they concern a point.
 - **The final reviewer** is another instance of Claude, which knew only the assignment and this page. It operated the app from the package
   downloaded from the page of the release, read the logs of the release, and tried to break the app.
 - **State** is `shown`, `partly` or `open`. The final reviewer gave it. All reviewers are of the same family of models as the AI that
@@ -26,7 +26,7 @@ How to read it:
 | 6 | [File formats](#6-file-formats) | partly |
 | 7 | [When something goes wrong](#7-when-something-goes-wrong) | shown |
 | 8 | [Speed](#8-speed) | shown |
-| 9 | [List of features](#9-list-of-features) | partly |
+| 9 | [List of features](#9-list-of-features) | shown |
 | 10 | [Project on GitHub](#10-project-on-github) | partly |
 | 11 | [Fresh eyes](#11-fresh-eyes) | shown |
 
@@ -177,9 +177,9 @@ an earlier form of this comparison had missed. Processed Bruker spectra whose fi
 ([#139](https://github.com/steinbeck/ailsa-desk/pull/139), [#144](https://github.com/steinbeck/ailsa-desk/pull/144)). A third laboratory for
 nmrML, real UV/Vis spectra and processed 2D data of JEOL were found on 2026-12-29, after the last review, and added to the table. The UV/Vis
 files of the laboratory could not be read before (UTF-16, pairs of numbers where the format has ordinates). nmrglue does not return the
-matrix of the processed HMBC of JEOL; there the values were compared with a second reading in the script. No reviewer has looked at these
-data yet. UV/Vis comes
-from one laboratory and from the curves NIST distributes. What was never seen in a real file is listed in
+matrix of the processed HMBC of JEOL; there the values were compared with a second reading in the script. A reviewer repeated the comparisons and
+found that the app took the valleys of three UV/Vis curves for bands; mended in [#164](https://github.com/steinbeck/ailsa-desk/pull/164) and confirmed.
+UV/Vis comes from one laboratory and from the curves NIST distributes. What was never seen in a real file is listed in
 [#39](https://github.com/steinbeck/ailsa-desk/issues/39).
 
 ## 7. When something goes wrong
@@ -224,7 +224,7 @@ peaks were picked (114 to 326 ms).
 
 Every entry of [`features.json`](../features.json) has passed its check or is named as a known gap, and no gap concerns points 1 to 3.
 
-**Evidence.** **147 of the 162** entries have passed; [`features.json`](../features.json) says which, and why. The six reviewers judged all entries at `f800788` and
+**Evidence.** **151 of the 162** entries have passed; [`features.json`](../features.json) says which, and why. The six reviewers judged all entries at `f800788` and
 again at `7aaa8e9`, and after that once more what had not passed or had changed. A behaviour passed only if it was seen and the check written
 down for it was met as well. The first two rounds:
 
@@ -249,8 +249,8 @@ There were 45 serious findings in the first round and two in the second. The rev
   transcripts of the blind test, a real AI that wants to change a decision;
 - is small and open. What it means for people is in the [known gaps](../README.md#known-gaps).
 
-**State: partly**, until the final reviewer has counted again. At the review 142 had passed, and three entries about the release itself were neither
-passed nor named as gaps. They have been examined since and have passed. All 15 that are left stand under the known gaps, and none concerns points 1 to 3.
+**State: shown.** The final reviewer counted again before 0.1.1: all entries that are left stand under the known gaps, and none concerns points 1 to 3. At the
+review of 0.1.0 three entries about the release itself were neither passed nor named; they have been examined since and have passed.
 
 ## 10. Project on GitHub
 

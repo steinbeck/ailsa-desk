@@ -87,7 +87,7 @@ Everything described on this page can be tried out. That does not mean that it i
 - **Shown:** the packages install on fresh build machines with macOS, Windows and Linux, solve the supplied example by hand and with a
   simulated AI, survive what can go wrong, update and are removed again.
 - **Reviewed:** six reviewers, instances of Claude that built nothing of the app, held it against [162 behaviours](features.json) it is meant to
-  show. They confirmed 72 in the first round and 147 of the 162 in the end; the rest stands under [known gaps](#known-gaps). A last one
+  show. They confirmed 72 in the first round and 151 of the 162 in the end; the rest stands under [known gaps](#known-gaps). A last one
   examined the published 0.1.0 without knowing the project and found nothing serious.
 - **Measured:** the atoms and correlations the app proposes, taken over without a look, excluded the right structure in 7 of 15 test cases with
   known structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through them.

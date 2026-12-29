@@ -62,8 +62,8 @@
    "title": "JEOL",
    "behaviour": "JEOL .jdf files open, 1D and 2D, raw and processed.",
    "check": "Data equal nmrglue on at least 3 real files from different laboratories.",
-   "passes": false,
-   "evidence": "Raw 1D and 2D and processed 1D .jdf files of seven deposits equal nmrglue, axes included; COSY and NOESY are drawn with the diagonal in place; data with gaps are named. Matrices cut to 80 % of their columns, as Delta writes them, are drawn when they come as JCAMP-DX. Not met: Two-dimensional JEOL files (.jdf) that were already processed in Delta have never been tried, because no public file was found; check the shifts, or open the raw data."
+   "passes": true,
+   "evidence": "At 5325977 raw 1D and 2D and processed 1D .jdf files of eight deposits from seven laboratories equal nmrglue. Two spectra already processed in Delta, an HSQC (128 x 1600) and an HMBC (256 x 3200), equal nmrglue's own reading of the matrix point by point (its last step, which empties real matrices, left out), and both ends of each axis equal the head of the file. Their 13C positions agree with the 1D 13C spectrum of the same sample within 0.3 ppm, a quarter of a point. Both are drawn as contour plots."
   },
   {
    "id": "open-09",
@@ -79,7 +79,7 @@
    "behaviour": "nmrML files open as FID or spectrum.",
    "check": "Data equal an independent decoder on at least 3 real files.",
    "passes": true,
-   "evidence": "Four real files of two laboratories equal a decoder made of regular expressions; peaks are identical with those of the Bruker and Varian originals in the same deposits. A file from before version 1.0 that states no spectral width gets an axis in points, and the spectrum says so."
+   "evidence": "At 5325977 six real files of three laboratories (Bordeaux, Halle, Cambridge) equal a decoder of the reviewer's own, FID and spectrum. For the files whose original exists, values and shift axis are those of the Bruker or Varian data. A file from before version 1.0 that states no spectral width gets an axis in points, and the spectrum says so."
   },
   {
    "id": "open-11",
@@ -118,8 +118,8 @@
    "title": "UV/Vis (JCAMP-DX)",
    "behaviour": "A UV/Vis spectrum in JCAMP-DX opens and can be marked.",
    "check": "Values equal an independent decoder on real files.",
-   "passes": false,
-   "evidence": "A constructed UV/Vis file opens with its axis in nm and its maximum is marked at 254.0 nm. Not met: UV/Vis spectra in JCAMP-DX were only tried with a made-up file, because no public one was found; compare the first ones you open with the program that wrote them."
+   "passes": true,
+   "evidence": "At 870e944 seven real UV/Vis files open: three of Agilent ChemStation in UTF-16 and four literature curves with uneven distances. All seven tables equal the reviewer's own reading, every point at its own wavelength; the variance ChemStation adds is left out, and the app says so. The bands proposed for the four curves (naphthalene 258.6, 264.9, 268.3, 275.0, 278.9 nm) are maxima the reviewer found independently, weaker ones follow at a lower threshold, and a click on a band marks its top. Infrared spectra are unharmed: bands are minima in transmittance and maxima in absorbance. Without a unit in the file a remark says which direction was assumed."
   },
   {
    "id": "open-16",
@@ -199,7 +199,7 @@
    "behaviour": "A damaged or truncated file gives a plain explanation, the other spectra of the folder still open.",
    "check": "Performed with truncated, emptied and altered files of every format.",
    "passes": true,
-   "evidence": "At f2ffde9 the 66 damaged folders of all formats (cut, emptied, altered, required file missing) gave no crash, the intact spectrum beside them always opened, and what can be noticed is said at the spectrum or in the list of files not read, in English and German. Processed Bruker spectra without procs: 30 real ones hold the right values, 12 are refused with the reason; without proc2s 22 are right and 7 stored in tiles are refused. Of 45 raw data sets without acqus 42 are read rightly and one is refused; two converted ones of the 1990s are read in the wrong byte order and show an empty map, under a warning that acqus is missing and the order was found from the values. compare_readers.py over 51 data sets: 586 comparisons, none failed."
+   "evidence": "At f2ffde9 and again at 5325977 the 66 damaged folders of all formats (cut, emptied, altered, required file missing) gave no crash, the intact spectrum beside them always opened, and what can be noticed is said at the spectrum or in the list of files not read, in English and German. Processed Bruker spectra without procs: 30 real ones hold the right values, 12 are refused with the reason; without proc2s 22 are right and 7 stored in tiles are refused. Of 45 raw data sets without acqus 42 are read rightly and one is refused; two converted ones of the 1990s are read in the wrong byte order and show an empty map, under a warning that acqus is missing and the order was found from the values. A UTF-16 file cut in the middle of a character and one with altered lines carry a sign and a sentence. compare_readers.py over 57 data sets at 5325977: 639 comparisons, none failed."
   },
   {
    "id": "open-26",
@@ -1006,8 +1006,8 @@
    "title": "Open by double-click",
    "behaviour": "Project files open the app by double-click and show the app's icon.",
    "check": "Performed on each system after installation.",
-   "passes": false,
-   "evidence": "After installation the system itself opens a project on macOS, Windows and Linux, and a second one in the running app (release run 52519518609, pictures looked at). Finder and Explorer show the icon of the app on project files. Not met: On Linux project files open by double-click but carry a plain document icon instead of the icon of the app."
+   "passes": true,
+   "evidence": "After installation the system itself opens a project on macOS, Windows and Linux, and a second one in the running app. Project files show the icon of the app in the Finder and in the Explorer, which calls them \"Ailsa-Desk project\"; with the deb GTK gives file managers that icon, and with the rpm on Fedora 43 type and icon are registered (Packages 52539953619, pictures looked at)."
   },
   {
    "id": "project-09",
@@ -1078,8 +1078,8 @@
    "title": "English and German",
    "behaviour": "The whole interface is available in English and German and can be switched.",
    "check": "Automatic check for missing texts; screenshots in both languages.",
-   "passes": false,
-   "evidence": "Twenty failures were provoked in German: messages about opening, saving and importing are German throughout. Seven others still end in English, such as \"No such file or directory (os error 2)\" when a table is saved, or \"database disk image is malformed\" for a cut-off project. Not met: Some rare German error messages still end with a few English words, for example when a table, a copy to pass on or an LSD file cannot be saved."
+   "passes": true,
+   "evidence": "For 0.1.1, 72 failures of the core were provoked in German (saving, exporting, importing, damaged projects, reference database, structures), and 17 of the shell with real errors of the system, among them a full disk, a protected folder and a refused connection: every message a person can meet is German, with a reason in words and without inner paths. All views, windows and panels are there in both languages, and the check for missing texts runs in CI."
   },
   {
    "id": "around-04",
@@ -1143,7 +1143,7 @@
    "behaviour": "Menus, shortcuts, dialogs, window behaviour and names follow each system.",
    "check": "Compared with the checklist in docs/dev/platform-checklist.md on each system.",
    "passes": false,
-   "evidence": "docs/dev/platform-checklist.md now lists the habits of each system and says openly what differs and what nobody has looked at. Menus, shortcuts, file dialogs, dropped folders and appearance were operated on the three systems (Packages 52469249213). Not met: On each system some habits differ (the title bar does not name the project) and many have not been compared yet, among them screen readers, scaling on Windows, and real GNOME and KDE desktops."
+   "evidence": "The title bar names the project on macOS, Windows and Linux in the way of each system, with an asterisk on Windows and Linux while something is unsaved (Packages 52539801085, pictures looked at). Menus, shortcuts, file dialogs, dropped folders, file icons and appearance were operated on the three systems. Not met: Several habits of each system have not been compared yet, among them screen readers, scaling and contrast themes on Windows, and real GNOME and KDE desktops; some differ on purpose, such as the menu bar on GNOME."
   },
   {
    "id": "around-12",
