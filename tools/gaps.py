@@ -24,18 +24,21 @@ def version() -> str:
     return re.search(r'\[workspace\.package\]\s*version = "([^"]+)"', (ROOT / "Cargo.toml").read_text("utf-8"))[1]
 
 
-def marked(gaps: list[dict]) -> str:
+def marked(groups: list[dict]) -> str:
     """Markdown for README and changelog: links to the issues, lines of a readable length."""
-    lines = []
-    for gap in gaps:
-        text = re.sub(r"(https://\S+)", r"<\1>", gap["en"])
-        if gap.get("issue"):
-            text += f" ([#{gap['issue']}]({ISSUES}/{gap['issue']}))"
-        lines.append(textwrap.fill(text, 128, initial_indent="- ", subsequent_indent="  ", break_long_words=False, break_on_hyphens=False))
-    return "\n".join(lines)
+    parts = []
+    for group in groups:
+        lines = [f"**{group['en']}**\n"]
+        for gap in group["gaps"]:
+            text = re.sub(r"(https://\S+)", r"<\1>", gap["en"])
+            if gap.get("issue"):
+                text += f" ([#{gap['issue']}]({ISSUES}/{gap['issue']}))"
+            lines.append(textwrap.fill(text, 128, initial_indent="- ", subsequent_indent="  ", break_long_words=False, break_on_hyphens=False))
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
 
 
-def places(gaps: list[dict]) -> list[tuple[Path, str]]:
+def places(groups: list[dict]) -> list[tuple[Path, str]]:
     """Every file with the text it should have."""
     found = []
     for name in ("README.md", "CHANGELOG.md"):
@@ -44,16 +47,17 @@ def places(gaps: list[dict]) -> list[tuple[Path, str]]:
         if text.count(BEGIN) != 1 or text.count(END) != 1:
             sys.exit(f"{name}: the marks around the known gaps are missing")
         before, rest = text.split(BEGIN)
-        found.append((path, f"{before}{BEGIN}\n{marked(gaps)}\n{END}{rest.split(END)[1]}"))
+        found.append((path, f"{before}{BEGIN}\n{marked(groups)}\n{END}{rest.split(END)[1]}"))
     for language, heading in (("en", "Known gaps"), ("de", "Bekannte Lücken")):
         path = ROOT / f"changes/{version()}.{language}.md"
         text = path.read_text("utf-8")
-        # Plain text without marks: the app shows it as it is. The list ends with the first line that is no entry.
-        part = re.compile(rf"^{heading}\n\n(?:- .*\n)*", flags=re.M)
+        # Plain text without marks: the app shows it as it is. A group is a line with its entries right below; the list ends with the
+        # first paragraph that is none.
+        part = re.compile(rf"^{heading}\n\n(?:(?:(?!- ).+\n)?(?:- .*\n)+\n)*", flags=re.M)
         if len(part.findall(text)) != 1:
             sys.exit(f"{path.name}: the heading '{heading}' is missing")
-        entries = "".join(f"- {gap[language]}\n" for gap in gaps)
-        found.append((path, part.sub(lambda _: f"{heading}\n\n{entries}", text)))
+        entries = "".join(f"{group[language]}\n" + "".join(f"- {gap[language]}\n" for gap in group["gaps"]) + "\n" for group in groups)
+        found.append((path, part.sub(lambda _, new=f"{heading}\n\n{entries}": new, text)))
     return found
 
 
@@ -61,11 +65,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--write", action="store_true")
     write = parser.parse_args().write
-    gaps = json.loads(SOURCE.read_text("utf-8"))["gaps"]
-    for gap in gaps:
+    groups = json.loads(SOURCE.read_text("utf-8"))["groups"]
+    gaps = [gap for group in groups for gap in group["gaps"]]
+    for gap in groups + gaps:
         if not gap.get("en", "").strip() or not gap.get("de", "").strip() or "\n" in gap["en"] + gap["de"]:
-            sys.exit(f"every gap needs one line in English and one in German: {gap}")
-    different = [(path, text) for path, text in places(gaps) if path.read_text("utf-8") != text]
+            sys.exit(f"every gap and every group needs one line in English and one in German: {gap}")
+    different = [(path, text) for path, text in places(groups) if path.read_text("utf-8") != text]
     for path, text in different:
         if write:
             path.write_text(text, "utf-8")

@@ -129,10 +129,13 @@ pub fn given(params: &Value) -> Vec<String> {
     let mut open = vec![params];
     while let Some(value) = open.pop() {
         match value {
-            Value::String(text) if text.contains(['/', '\\']) => {
+            Value::String(text) if is_path(text) => {
                 found.push(text.clone());
-                // Every part of a path is a name, however it is written.
-                found.extend(text.split(['/', '\\']).map(str::to_owned));
+                // A refusal repeats the last parts without the path around them, now and then without the ending.
+                for name in text.rsplit(['/', '\\']).filter(|n| !n.is_empty()).take(2) {
+                    found.push(name.to_owned());
+                    found.extend(name.rsplit_once('.').map(|(stem, _)| stem.to_owned()));
+                }
             }
             Value::String(text) if !ours(text) => found.push(text.clone()),
             Value::Array(list) => open.extend(list),
@@ -227,11 +230,15 @@ fn clean_of(text: &str, names: &[String]) -> String {
     }
     let mut lines = Vec::new();
     for line in out.lines() {
-        let words: Vec<&str> = line.split(' ').collect();
+        let mut words: Vec<&str> = Vec::new();
+        for word in line.split(' ') {
+            let announced = words.last().is_some_and(|w| w.trim_end_matches(':').eq_ignore_ascii_case("bearer"));
+            words.push(if announced || is_secret(word) { "[key]" } else { word });
+        }
         // Folder names may contain spaces: everything from the first to the last piece of a path goes.
         let first = words.iter().position(|w| is_path(w) || is_file_name(w));
         let last = words.iter().rposition(|w| is_path(w) || is_file_name(w));
-        let line = match (first, last) {
+        lines.push(match (first, last) {
             (Some(mut first), Some(mut last)) => {
                 // `Brucine batch 7.zip`, `/data/Brucine 7`: the neighbours belong to the name. Where a file name begins
                 // cannot be seen, so nothing is kept but what stands before the first word that leads up to one.
@@ -247,14 +254,8 @@ fn clean_of(text: &str, names: &[String]) -> String {
                 kept.extend(&words[last + 1..]);
                 kept.join(" ")
             }
-            _ => line.to_owned(),
-        };
-        let mut words: Vec<&str> = Vec::new();
-        for word in line.split(' ') {
-            let after_bearer = words.last().is_some_and(|w| w.trim_end_matches(':').eq_ignore_ascii_case("bearer"));
-            words.push(if after_bearer || is_secret(word) { "[key]" } else { word });
-        }
-        lines.push(words.join(" "));
+            _ => words.join(" "),
+        });
     }
     let mut out = lines.join("\n");
     for name in names {
@@ -426,6 +427,30 @@ mod tests {
             without(told, given.iter().map(String::as_str).collect()),
             "… cannot be opened, … neither; a7 is used, … (…)"
         );
+    }
+
+    #[test]
+    fn names_in_the_paths_of_a_request_are_known() {
+        let params = serde_json::json!({ "command": { "args": { "paths": ["/data/Anna/my Brucine", r"C:\x\Emetine.zip"] } },
+            "why": "No path", "n": 3 });
+        let found = given(&params);
+        for name in ["my Brucine", "Anna", "Emetine.zip", "Emetine", "No path"] {
+            assert!(found.iter().any(|f| f == name), "{name} in {found:?}");
+        }
+        assert!(!found.iter().any(|f| f == "data"), "{found:?}");
+    }
+
+    #[test]
+    fn keys_are_left_out() {
+        // Put together here, so that no text in this file looks like a key.
+        let (long, short) = ("a1B2c3".repeat(6), "abcd".repeat(3));
+        for text in [format!("401: sk-{}-{short}", "ant"), format!("key {long} refused"), format!("Bearer {short}")] {
+            let cleaned = clean_of(&text, &[]);
+            assert!(cleaned.contains("[key]") && !cleaned.contains(&short) && !cleaned.contains(&long), "{cleaned}");
+        }
+        for text in ["C14H18O2 cannot be read", "LSD 3.5.3, error 116"] {
+            assert_eq!(clean_of(text, &[]), text);
+        }
     }
 
     #[test]

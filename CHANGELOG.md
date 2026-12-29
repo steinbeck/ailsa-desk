@@ -197,67 +197,198 @@ readable.
 
 ## [0.1.0] - not yet released
 
-The first preview. It is a prototype: please check its results, and expect errors.
+The first preview. It is a prototype: check its results, and expect errors.
+
+- It proposes a **constitution**. Stereochemistry is not determined.
+- The packages are **not signed**. macOS and Windows warn; [install.md](docs/install.md) says what to do.
+- **Blind test:** an AI solved 10 of 10 cases with the app. The same model solved 8 of them from the formula and the shifts alone, so the test
+  does not show how well it does with unknown compounds ([results](docs/BLIND-TEST-RESULTS.md)).
+- **Review:** six reviewers, instances of Claude that built nothing of the app, went through the [162 behaviours](features.json) it is meant to
+  show. They confirmed 72 in the first round and 121 in the second. What was corrected after the second has not been looked at again. The
+  figures for each area are in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md#9-list-of-features).
 
 ### Added
 
-- **Open data**: Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML, in one and two dimensions, from folders, ZIP archives
-  or single files. The kind of experiment is recognised and can be corrected. Files of other programs are named, with the way to
-  export the data.
-- **Other spectra**: mass (mzML), infrared and UV/Vis (JCAMP-DX) beside the NMR spectra; molecular formulas from an exact mass.
-- **Process and measure**: window, zero filling, transform, phase, baseline, referencing; signals, integrals, multiplets, cross-peaks;
-  several spectra in one picture. The original data are never changed.
-- **Elucidate by hand**: atoms and correlations proposed from the spectra, open alternatives, correlations used, held back or rejected
-  with a reason, rules and known bonds, fragments that are required or forbidden (drawn, typed or taken from a list with 481 terpene
-  skeletons), the LSD input line by line, Surge as second engine. The search runs again after every change and lists all structures that
-  agree, with LSD 3.5.3 by Jean-Marc Nuzillard. Couplings over four bonds are tried one correlation at a time and side by side, and two
-  entries that exclude each other are named.
-- **Judge**: ranking by predicted 13C shifts with the deviation of each atom, comparison side by side with the correlations that speak
-  for one structure and against another, what many candidates have in common and which measurement would divide them, candidates
-  favoured or rejected with a reason, what follows if a correlation is read differently, whether the first candidate stays first if one or
-  two couplings reach further, which entries contradict each other, what would be left without an assumption, why a structure of
-  your own, typed or drawn, is excluded, a list of what a result rests on.
-- **Work with an AI, if you want**: Claude Code with your own account, the Claude API, local models or other services. It works with the
-  same commands as you, you see each step, can pause it, ask it, correct it and take over. Nothing is sent before you agree in the project;
-  titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside
-  can use the tools as well (Model Context Protocol), asked about in each project.
-- **Take the results along**: a report in which every statement leads to its peak, as PDF; text for the supporting information in the
-  style of ACS, RSC, Wiley or J. Nat. Prod.; shifts as CSV, structures as SDF and SMILES, NMReDATA to write and to read, pictures of
-  spectra as SVG and PNG, and a copy of the project without names and paths.
-- **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
-- **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
-  earlier one, one project file with everything in it, recovery after a crash and of damaged files.
-- **Your file stays yours**: a version that somebody else saves at the same moment is kept, a write-protected file is only replaced if you
-  say so, and rights, labels and links stay.
-- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
-  reach outside their folder, and nothing connects to the network without being asked.
-- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot reach outside
-  their folder, what they unpack to is limited, and nothing connects to the network without being asked.
-- **Look back**: the project as it was after each step, one by one or played, with what the AI said; the record can be searched by words,
-  by person, AI or app, and by atom or signal.
-- **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
-  put together again.
-- **Updates**: the app asks once whether it may look for new versions; what it loads is checked against a signature of our own.
-- A tour through the example, help, English and German, light and dark, operation by keyboard.
+**Opening data**
+
+- Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML, in one and two dimensions, from folders, ZIP archives or single files. The
+  kind of experiment is recognised and can be corrected.
+- NMReDATA records with structure, shifts and correlations. The app says whether your entries allow the structure of the record, and where it
+  stands among the candidates.
+- Mass (mzML), infrared and UV/Vis spectra (JCAMP-DX) beside the NMR spectra; molecular formulas from an exact mass.
+- Files of other programs, such as Mnova and MestReC, are named, with the way to export the data.
+- Files from strangers: text stays text in the window and in everything the app writes, archives cannot reach outside their folder, and what
+  they unpack to is limited.
+
+**Working with spectra**
+
+- Window, zero filling, transform, phase, baseline, referencing. The original data are never changed. An uncertain automatic phase is said.
+- Signals, integrals, cross-peaks, and multiplets with up to nine equal neighbours. Where no pattern is certain the app writes `m` with the
+  reason.
+- Several spectra in one picture, slices, one selection in all spectra. Everything works with the keyboard as well: `Z` enlarges, `B` chooses a
+  region.
+
+**Elucidation**
+
+- Atoms and correlations proposed from the spectra, with the reason and the alternatives for each. Correlations as a cross table and as a
+  list, used, held back or rejected with a reason of yours.
+- Equivalent atoms, open numbers of hydrogens, the number of bonds of S, N and P (sulfoxides, sulfones, nitro groups, phosphates), charges and
+  salts.
+- Rules, known bonds, fragments that are required or forbidden (drawn, typed or from a list with 481 terpene skeletons), the LSD input line by
+  line, Surge as second engine.
+- The search runs again after every change and lists all structures that agree, with LSD 3.5.3 by Jean-Marc Nuzillard. The list of searches
+  says how each ended. An incomplete one is always marked as incomplete.
+- Couplings over four bonds are tried one correlation at a time and side by side.
+- *Why nothing fits*: entries that exclude each other, and hydrogen counts that may have been mixed up.
+
+**Judging**
+
+- Ranking by predicted 13C shifts with the deviation of each atom; two candidates side by side, with what speaks for one and against the
+  other; what many have in common, and which measurement would divide them.
+- *Doubts*: what follows if a correlation is read differently, what would be left without an assumption, whether the first candidate stays first
+  if couplings reach further, and strong cross-peaks nobody has explained.
+- Why a structure of your own, typed or drawn, is excluded.
+- A conclusion with everything it rests on. A second AI can be asked to refute it; wherever the conclusion stands, it says whether that was
+  done.
+- A separate search in a database of 1.1 million known compounds, an optional download.
+
+**Working with an AI, if you want**
+
+- Claude Code with your own account, the Claude API, local models or other services, with the same commands as you. You see each step and what
+  was asked and answered behind it, the part of the spectrum the AI looks at, the model, its instructions and what it uses.
+- You can pause it, ask it, correct it, take over, and change its limit while it works. It asks before it changes what you decided.
+- Nothing is sent before you agree in the project, and you can take that back. What is sent and what is not stand side by side; titles and
+  file names never are.
+- Programs from outside can use the same tools (Model Context Protocol), asked about in each project.
+
+**Results and projects**
+
+- A report as PDF in which every statement leads to its evidence and says who decided what; text for the supporting information in the style
+  of ACS, RSC, Wiley or J. Nat. Prod.; shifts as CSV, structures as SDF and SMILES, NMReDATA, spectra as SVG and PNG.
+- A copy of the project to pass on, without the transcripts of the AI and the names and paths in the files of the spectrometer.
+- One file with everything in it: each step with its settings and its reason, undo and redo without limit, the project as it was after each
+  step, and the searches with the way back to an earlier one. The record can be searched.
+- Recovery after a crash. Files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is put
+  together again.
+
+**Everything around**
+
+- A tour through the example, help, a search for actions, English and German, light and dark.
+- Updates: the app asks once whether it may look for new versions. What it loads is checked against a signature of our own.
+
+### Corrected before the release
+
+For everybody who built the app from source before. **These concern work you may have done already:**
+
+- The right structure could disappear without a word if a compound has several equal heteroatoms and an entry named one of them, if atoms were
+  marked as equivalent, or if nitrogen or sulfur has more bonds than usual. The same happened with a nitro group typed as
+  `C[N+](=O)[O-]` and, for fragments that are forbidden, with aromatic rings. Please search again.
+- FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker folders made from data of other consoles, appeared mirrored;
+  those of Oxford Instruments had an axis ten times too wide. A Bruker spectrum without `procs` could be off by 100 ppm. Please open such
+  files again.
+- NMReDATA records written without a conclusion held the first candidate with the assignment of another structure, and without spectra in the
+  project all lists were lost. Please save such records again.
+- A project from somebody else brought its agreement to an AI along. It counts only in the app and on the computer where it was given.
+
+**Opening data**
+
+- 2D spectra whose size is no power of two stayed empty, among them all that Mnova writes from JEOL data.
+- Files that are cut short looked complete, empty ones were not mentioned, and one unreadable file kept the others from opening.
+- T1 and diffusion series had an axis in ppm across the series. Raman spectra were called infrared.
+- The solvent in a file overrode the one you entered.
+
+**Working with spectra**
+
+- A click with the tool *Peaks* in a whole spectrum landed in the noise beside the line.
+- Integrals on the foot of the solvent or on a sloping baseline were several times too large; a multiplet over an integral counted its protons
+  twice.
+- The mouse wheel did nothing over a 1D spectrum, or moved a map, with some text sizes and mice.
+- *Automatic* turned an APT upside down, and passed over the phase stored by the spectrometer.
+
+**Elucidation and judging**
+
+- Doubts, conclusion and report were always about the first candidate, not about the structure concluded on. Two tautomers with the same
+  InChIKey were confused.
+- Renaming an atom turned what the app had proposed into decisions of yours. A reason took the place of the measurement.
+- Strong HMBC peaks at a place where no carbon is known were passed over.
+- *What if?* showed old numbers as new ones while it was counting.
+- A search with very many solutions went on long after its limit or after *Stop*.
+
+**AI**
+
+- The AI could use a pair of atoms you had set aside by changing another correlation.
+- Mass, infrared and UV spectra reached it as if they were shifts in ppm.
+- A solvent, a folder name or an error text from a file could reach it unchecked. Only known solvents are taken over now.
+- Claude Code no longer keeps a copy of the conversation and the pictures on your computer.
+- A refusal, a used-up quota and an unknown price were not explained.
+
+**Report and export**
+
+- The text for journals gave different shifts for the same proton in list and table, and could hide a methyl singlet.
+- SDF and NMReDATA suggested cis or trans where nobody had determined it. The wrong proton of a CH2 was named for some COSY correlations.
+- The report did not name lines added to the LSD input, longer reaches and later changes.
+
+**Everything around**
+
+- The diagnostic report could contain the name of a folder, or a key.
+- After a crash the offer to go on was sometimes missing. The work was safe.
+- Messages covered the name of the project; *Help* closed open windows; the tour came back after it had been left.
+- Another try right after a failed download of the known compounds was refused.
+- The list of components lacked the fonts and the code taken over from nmrglue, MS-Numpress and AILSA.
 
 ### Known gaps
 
 <!-- known gaps: begin, from changes/known-gaps.json -->
+**Results**
+
 - Only the constitution is proposed. Stereochemistry is not determined.
-- The rules for proposing atoms and correlations rest on few examples. Look at each doubtful one yourself: one wrong correlation
-  can exclude the right structure. ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
-- How often an AI finds the right structure of an unknown compound has not been measured yet.
-- Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
-  a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
+- The atoms and correlations the app proposes are a start, not a result. Taken over without a look, they excluded the right
+  structure in 7 of 15 test cases. Go through every doubtful entry: one wrong correlation is enough.
+  ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
+- How well an AI does with compounds nobody has described is not known. In the blind test it may have remembered most of them.
+
+**Opening data**
+
 - Non-uniformly sampled 2D data are recognised, but not reconstructed.
   ([#42](https://github.com/steinbeck/ailsa-desk/issues/42))
+- 2D files from JEOL (.jdf) that were already processed in Delta were never tried, because no public one was found. Check the
+  shifts, or open the raw data. ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
+- UV/Vis spectra in JCAMP-DX were tried with a made-up file only. Compare the first ones with the program that wrote them.
+  ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
+
+**Working with spectra**
+
+- The automatic phase can be off by up to 16 degrees at single lines, mostly in 2D, and the app does not always notice. Look at
+  it before you rely on weak or negative signals.
+- In crowded 1H spectra the usual baseline correction leaves a remainder between strong lines. The smooth curve is often better
+  there.
+- How completely cross-peaks are found was measured on four known compounds only: 93 to 100 % of the visible HMBC correlations,
+  with up to 60 extra peaks. Check weak ones by eye.
+- Moving and enlarging spectra was tried on macOS only, and nowhere with a real mouse or trackpad. If the wheel moves a 2D map
+  instead of changing its contour level, hold Alt, or use the slider or + and -.
+
+**AI**
+
+- Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
+  a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
+
+**Installing and starting**
+
+- The packages are not signed by Apple or Microsoft, so both systems warn. Windows with Smart App Control does not open the app
+  at all. ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
 - The app was tried on build machines, hardly on ordinary computers. ([#49](https://github.com/steinbeck/ailsa-desk/issues/49))
-- The very first start after installing takes 2.5 to 4 seconds on a Mac, later ones about half a second.
 - There is no version for Macs with an Intel processor or for Windows on ARM.
   ([#48](https://github.com/steinbeck/ailsa-desk/issues/48))
-- The app is not signed by Apple or Microsoft, so both systems warn at the first start. On Windows with Smart App Control it
-  cannot be opened. How to check the download and open it: <https://steinbeck.github.io/ailsa-desk/install/>
-  ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
+- The very first start after installing takes 2.5 to 4 seconds on a Mac, on one build machine it took 12. Later ones take about
+  a second or less.
+- Opening a project by double-click was not tried on any system. If it does not work, use Open project… in the app.
+- Updating from one published version to the next could not be tried yet, because this is the first.
+
+**Appearance and language**
+
+- Menus and dialogs were not compared point by point with the habits of each system, and the drawing of spectra not with
+  reference pictures. Something may look different on yours.
+- Some rare German error messages end with a few English words of the system.
 <!-- known gaps: end -->
 
 Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
