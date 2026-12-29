@@ -14,6 +14,7 @@ import { useRunByHand } from "../core/shown";
 import { goTo, openDialog } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
+import type { Check } from "../generated/Check";
 import type { Conclusion } from "../generated/Conclusion";
 import { ppm, said, useT } from "../i18n";
 import { CarbonsCompared } from "../insight/CarbonsCompared";
@@ -53,6 +54,7 @@ function RemainNow() {
   const t = useT();
   const state = useProject(s => s.live?.state ?? null);
   const { key, values, tone, more } = remaining(state);
+  const reasons = useReasons();
   return (
     <Section
       title={t("remains.title")}
@@ -73,7 +75,12 @@ function RemainNow() {
           ) : null}
         </div>
         {state?.is === "searching" ? <Going time={state.time} text={state.text} /> : null}
-        {more ? <p className="small">{t(more)}</p> : null}
+        {reasons.map(c => (
+          <p key={c.text.en} className="small">
+            {said(c.text)}
+          </p>
+        ))}
+        {more && reasons.length === 0 ? <p className="small">{t(more)}</p> : null}
         {state?.is === "unlike" ? <p className="small">{said(state.text)}</p> : null}
         {state?.is === "by_hand" ? <ByHand /> : null}
         {state?.is === "off" ? (
@@ -90,6 +97,14 @@ function RemainNow() {
       <Candidates />
     </Section>
   );
+}
+
+/** Why nothing can fit, in the same words as under Doubts, as far as the app knows more than the headline says. */
+function useReasons(): readonly Check[] {
+  const outcome = useProject(s => (s.live?.state.is === "done" ? s.live.state.outcome : null));
+  const list = useChecks(s => s.list);
+  if (outcome !== "refused" && outcome !== "no_solution") return [];
+  return list.filter(c => c.kind === "nothing_fits" && (outcome === "refused" || c.refs.length > 0)).slice(0, 2);
 }
 
 /** How many demands there are besides the correlations; the way to them. */
@@ -150,7 +165,7 @@ function Objections() {
   return (
     <div className="objections">
       {grave.slice(0, 2).map(c => (
-        <p key={c.kind} className="objection small">
+        <p key={`${c.kind} ${c.text.en}`} className="objection small">
           {said(c.text)}
         </p>
       ))}

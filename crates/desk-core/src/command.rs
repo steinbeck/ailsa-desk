@@ -195,7 +195,8 @@ commands! {
     "rules.add" RulesAdd { atoms: Vec<Id>, count: Count, n: u8, of: AtomSet } [decision],
     /// Removes rules about neighbours.
     "rules.remove" RulesRemove { rules: Vec<Id> } [decision],
-    /// Adds a fragment that every candidate must or must not contain.
+    /// Adds a fragment that every candidate must or must not contain. It holds no charges: a nitro group is N with two double
+    /// bonds to O, an N-oxide has N=O, a sulfoxide S=O.
     "fragments.add" FragmentsAdd {
         name: String, mode: FragmentUse, atoms: Vec<FragmentAtom>, bonds: Vec<FragmentBond>
     } [decision],

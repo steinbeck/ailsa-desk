@@ -192,6 +192,14 @@ structures in every way to draw them and 59 fragments (`tests/engines/known/frag
 is in propenylbenzene but not in benzene, and cyclooctatetraene contains the chain of alternating bonds although its bonds do not
 alternate at will; both follow from the same rule.
 
+**D-121 Whether a nitro group is written with charges is a matter of the drawing too.** A fragment holds no charges. Typed N⁺–O⁻, S⁺–O⁻
+and P⁺–O⁻ become double bonds, as the search writes them (D-46); any other charge is refused, because leaving it out would change what
+the fragment says. In a structure N=O of a nitrogen with five bonds counts as N–O as well, one for each nitrogen, because the app draws
+it so. S=O and P=O do so only if the charges are on the atoms of the project: a forbidden C–S–O must not take the sulfoxides away. *Why:*
+`C[N+](=O)[O-]`, the way the app itself writes it, was read as C–N(=O)–O. Required, it removed every nitro compound; forbidden, none.
+*Evidence:* 3,498 answers of RDKit about 30 structures and 53 fragments, each with and without charges where that is possible
+(`tests/engines/known/charged.txt`), 276 of them different before. *Price:* a forbidden N–O bond excludes nitro compounds.
+
 **D-38 The skeletons that come with LSD are read where LSD is installed.** 481 terpene skeletons by Jean-Marc Nuzillard, offered by
 name. *Why:* the files are part of LSD (GPL) and stay in its package; the app reads them like any other data and copies nothing into
 its own source. The 42 building blocks beside them are ours.

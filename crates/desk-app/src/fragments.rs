@@ -25,6 +25,8 @@ pub struct Sketch {
     pub bonds: Vec<FragmentBond>,
     /// What the text said and a fragment does not hold.
     pub ignored: Vec<Text>,
+    /// What stands there now in place of what was typed.
+    pub rewritten: Option<Text>,
 }
 
 /// A building block offered for use.
@@ -69,9 +71,12 @@ const GROUPS: &[(&str, &str, &[Entry])] = &[
             ("amide", "Amide", "Amid", "CC(=O)N"),
             ("amine", "Amine C–N", "Amin C–N", "C[N^3]C"),
             ("nitrile", "Nitrile", "Nitril", "CC#N"),
+            ("nitro", "Nitro group", "Nitrogruppe", "CN(=O)=O"),
             ("nn", "N–N bond", "N–N-Bindung", "NN"),
             ("no", "N–O bond", "N–O-Bindung", "NO"),
             ("thioether", "Thioether", "Thioether", "CSC"),
+            ("sulfoxide", "Sulfoxide", "Sulfoxid", "CS(=O)C"),
+            ("sulfone", "Sulfone", "Sulfon", "CS(=O)(=O)C"),
         ],
     ),
     (
@@ -124,10 +129,15 @@ fn position(n: usize) -> u32 {
 fn sketch(app: &App, name: Text, pattern: Pattern) -> Sketch {
     let ignored = pattern.ignored.iter().map(|i| match i {
         Ignored::Stereo => text!("the stereochemistry", "die Stereochemie"),
-        Ignored::Charge => text!("the charges", "die Ladungen"),
         Ignored::Isotope => text!("the isotopes", "die Isotope"),
     });
     let ignored = ignored.collect();
+    let rewritten = pattern.rewritten.then(|| {
+        text!(
+            "N⁺–O⁻, S⁺–O⁻ and P⁺–O⁻ are written as double bonds without charges here. It is the same group.",
+            "N⁺–O⁻, S⁺–O⁻ und P⁺–O⁻ stehen hier als Doppelbindung ohne Ladungen. Es ist dieselbe Gruppe."
+        )
+    });
     let atoms = pattern.atoms.into_iter().map(|a| FragmentAtom {
         element: a.element.unwrap_or_else(|| "*".into()),
         hybrid: a.hybrid.into_iter().map(hybrid).collect(),
@@ -139,7 +149,7 @@ fn sketch(app: &App, name: Text, pattern: Pattern) -> Sketch {
     let bonds = pattern.bonds.into_iter().map(|(a, b, order)| FragmentBond { a: position(a), b: position(b), order });
     let (mut atoms, bonds): (Vec<_>, Vec<_>) = (atoms.collect(), bonds.collect());
     arrange(app, &mut atoms, &bonds);
-    Sketch { name, atoms, bonds, ignored }
+    Sketch { name, atoms, bonds, ignored, rewritten }
 }
 
 /// Gives the atoms new places in the plane.
@@ -193,6 +203,10 @@ pub fn read(app: &App, typed: &str) -> Result<Sketch, Refusal> {
                 "The small letter “{}” stands for an atom of an aromatic ring. Write the whole ring, for example c1ccccc1.",
                 "Der Kleinbuchstabe „{}“ steht für ein Atom eines aromatischen Rings. Schreib den ganzen Ring, zum Beispiel c1ccccc1.";
                 letter
+            ),
+            PatternError::Charge { text, .. } => text!(
+                "A fragment cannot hold the charge of “{text}”. Only N⁺, S⁺ or P⁺ beside O⁻ can be read, as in a nitro group. Write the atom without its charge; it then stands for every atom with these bonds, charged or not.",
+                "Die Ladung von „{text}“ passt nicht in ein Fragment. Lesen lässt sich nur N⁺, S⁺ oder P⁺ neben O⁻, wie in einer Nitrogruppe. Schreib das Atom ohne Ladung; dann steht es für jedes Atom mit diesen Bindungen, ob geladen oder nicht."
             ),
             PatternError::Pieces => text!(
                 "The fragment consists of separate pieces; add them one by one.",
