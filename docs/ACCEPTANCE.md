@@ -1,7 +1,7 @@
 # Acceptance of the prototype
 
-What has to be shown before 0.1.0 counts as the prototype it is meant to be, what has been shown, and what has not. As of **2026-12-29, 15:00
-CET**, after the release of 0.1.0 (`15b9c08`). Each line names the commit it was seen at.
+What has to be shown before 0.1.0 counts as the prototype it is meant to be, what has been shown, and what has not. As of **2026-12-29, 19:30
+CET**, after the releases of 0.1.0 (`15b9c08`) and 0.1.1 (`d60a7ec`). Each line names the commit it was seen at.
 
 How to read it:
 
@@ -40,6 +40,10 @@ Windows (installer), Ubuntu (deb), Fedora in a container (rpm), and the AppImage
 simulated AI and the update; they passed on all three systems at the same commit in [run 52513772242](https://github.com/steinbeck/ailsa-desk/actions/runs/52513772242), on macOS at the second attempt, because a click
 did not arrive at the first ([#147](https://github.com/steinbeck/ailsa-desk/issues/147)). The final reviewer downloaded all files of the release: checksums,
 proof of origin and the signature of the update data are right, and the app from the DMG solved the example.
+
+0.1.1 was built and tested in the same way in [run 52570236137](https://github.com/steinbeck/ailsa-desk/actions/runs/52570236137), at the second attempt, because a machine of GitHub had stood still. After that
+the published 0.1.0 renewed itself to the published 0.1.1 on macOS, Windows and Linux (AppImage), from the real page and with the real keys, and the new version
+opened a project of the old one ([run 52580392668](https://github.com/steinbeck/ailsa-desk/actions/runs/52580392668)).
 
 The workflow *Packages* installs the packages on fresh GitHub machines, operates the app and removes it. In [run 52475852688](https://github.com/steinbeck/ailsa-desk/actions/runs/52475852688) on
 `main` (`01819b3`) all flows passed on all three systems, and none was left out: eleven flows on macOS 26 (DMG), Windows Server 2025 (installer)
@@ -229,7 +233,7 @@ peaks were picked (114 to 326 ms).
 
 Every entry of [`features.json`](../features.json) has passed its check or is named as a known gap, and no gap concerns points 1 to 3.
 
-**Evidence.** **151 of the 162** entries have passed; [`features.json`](../features.json) says which, and why. The six reviewers judged all entries at `f800788` and
+**Evidence.** **152 of the 162** entries have passed; [`features.json`](../features.json) says which, and why. The six reviewers judged all entries at `f800788` and
 again at `7aaa8e9`, and after that once more what had not passed or had changed. A behaviour passed only if it was seen and the check written
 down for it was met as well. The first two rounds:
 
@@ -249,7 +253,6 @@ down for it was met as well. The first two rounds:
 
 There were 45 serious findings in the first round and two in the second. The reviewers call nothing that is left serious. What has not passed:
 
-- needs a second release: an update from one published version to the next;
 - needs what nobody had at hand: real mice and trackpads on each system, the keys and
   transcripts of the blind test, a real AI that wants to change a decision;
 - is small and open. What it means for people is in the [known gaps](../README.md#known-gaps).

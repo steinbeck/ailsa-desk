@@ -100,10 +100,6 @@
           "de": "Der allererste Start nach dem Installieren dauert auf dem Mac 2,5 bis 5 Sekunden, auf einem Baurechner waren es einmal 12. Spätere dauern etwa eine Sekunde oder weniger."
         },
         {
-          "en": "Updating from one published version to the next could only be tried with made-up versions so far. This is the first real update.",
-          "de": "Das Update von einer veröffentlichten Fassung auf die nächste ließ sich bisher nur mit nachgestellten Fassungen ausprobieren. Dies ist das erste echte."
-        },
-        {
           "en": "Installed as .deb or .rpm, the app does not update itself. It tells you about a new version and leads to its page.",
           "de": "Als .deb oder .rpm installiert, erneuert sich die App nicht selbst. Sie sagt, dass es eine neue Fassung gibt, und führt zu deren Seite."
         }

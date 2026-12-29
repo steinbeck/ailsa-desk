@@ -1094,8 +1094,8 @@
    "title": "Updates",
    "behaviour": "The app finds a new version, shows what changed, verifies and installs it after consent.",
    "check": "Update from one release to the next on each system.",
-   "passes": false,
-   "evidence": "The app of the release asked GitHub only after a yes, accepted the signed description of the real release and answered \"Version 0.1.0 is the latest one\". The update to a next version made for the test passes on macOS, Windows and Linux at the same commit (Packages 52513772242); a changed package is refused. Not met: Updating from one real release to the next has not been possible yet, because this is the first."
+   "passes": true,
+   "evidence": "The published 0.1.0 was loaded from GitHub, checked by checksum and proof of origin, installed on macOS, Windows and Linux (AppImage), and renewed itself to the published 0.1.1 from the real page of the releases: it showed what changed, loaded and installed after consent, started as 0.1.1 and opened the project of the old version (run 52580392668, logs and pictures read). The published 0.1.0 trusts the real keys, and update.json carries their signature. A changed package is refused in the flow of the tests."
   },
   {
    "id": "around-06",
@@ -1271,7 +1271,7 @@
    "behaviour": "Each release has checksums, SBOM, provenance, the LSD source code and update data.",
    "check": "Downloaded and verified from outside.",
    "passes": true,
-   "evidence": "Loaded from outside: all 12 checksums of SHA256SUMS agree, and GitHub proves for each of these files that the release workflow built it from tag v0.1.0. The signature of update.json was verified with openssl and the public key in the repository, and fails after a change of one character; size and SHA-512 of its three packages agree. Three bills of materials (298, 17 and 28 components, all with a licence) and the source of LSD 3.5.3 with licence and build instructions are there."
+   "evidence": "Loaded from outside: all 12 checksums of SHA256SUMS agree, and GitHub proves for each of these files that the release workflow built it from tag v0.1.0. The signature of update.json was verified with openssl and the public key in the repository, and fails after a change of one character; size and SHA-512 of its three packages agree. Three bills of materials (298, 17 and 28 components, all with a licence) and the source of LSD 3.5.3 with licence and build instructions are there. Repeated for 0.1.1: all 13 files, SHA256SUMS included, have a proof of origin from tag v0.1.1, checksums and signature fit, and the three engines in the Mac package are the files its list names."
   },
   {
    "id": "release-05",

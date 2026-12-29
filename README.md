@@ -87,8 +87,8 @@ Everything described on this page can be tried out. That does not mean that it i
 - **Shown:** the packages install on fresh build machines with macOS, Windows and Linux, solve the supplied example by hand and with a
   simulated AI, survive what can go wrong, update and are removed again.
 - **Reviewed:** six reviewers, instances of Claude that built nothing of the app, held it against [162 behaviours](features.json) it is meant to
-  show. They confirmed 72 in the first round and 151 of the 162 in the end; the rest stands under [known gaps](#known-gaps). A last one
-  examined the published 0.1.0 without knowing the project and found nothing serious.
+  show. They confirmed 72 in the first round and 152 of the 162 in the end; the rest stands under [known gaps](#known-gaps). A last one
+  examined the published 0.1.0 without knowing the project and found nothing serious; what it did find is mended in 0.1.1.
 - **Measured:** the atoms and correlations the app proposes, taken over without a look, excluded the right structure in 7 of 15 test cases with
   known structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through them.
 - **Not shown:** that people who did not build it solve cases of their own with it.
@@ -142,8 +142,6 @@ Everything described on this page can be tried out. That does not mean that it i
   ([#48](https://github.com/steinbeck/ailsa-desk/issues/48))
 - The very first start after installing takes 2.5 to 5 seconds on a Mac, on one build machine it took 12. Later ones take about
   a second or less.
-- Updating from one published version to the next could only be tried with made-up versions so far. This is the first real
-  update.
 - Installed as .deb or .rpm, the app does not update itself. It tells you about a new version and leads to its page.
 
 **Saving**
