@@ -87,10 +87,20 @@ CSV (RFC 4180, decimal point, several values in a field separated by semicolons)
 
 ## NMReDATA
 
-`output/nmredata.rs` on top of `spectro_io::formats::nmredata`. Written are structure, assignment, multiplets and the
-correlations in use; those held back or rejected are left out, because the format cannot say that they are doubtful. A record
-that is opened gives atoms, correlations, formula and solvent, all marked as imported. Its structure becomes a fragment that is
-switched off: visible, but no condition. Correlations over more than the usual number of bonds in it are held back.
+`output/nmredata.rs` and `output/original.rs` on top of `spectro_io::formats::nmredata`. A record that is opened gives atoms, correlations,
+formula and solvent, all marked as imported. Its structure becomes a fragment that is switched off, and the window shows it as
+"Structure from the file". Correlations over more than the usual number of bonds in it are held back.
+
+Which structure is written: the one asked for, the one concluded, otherwise the one from the opened record as long as every atom of
+the project is one of its atoms. If there is none of these, nothing is written (`no_conclusion`); the first candidate is an order and
+no result, and the assignment would belong to another structure.
+
+Written are structure, assignment, multiplets and the correlations in use. Correlations held back or rejected are left out, because the
+format cannot say that they are doubtful; those held back only because they are long in the very structure that is written stay. If the
+project began with a record, its lists are the starting point: labels are renamed, correlations removed since are taken out, new ones are
+added, and lists of experiments the search does not use stay as they are. The structure
+of the record is written as it stood in the file, with wedges, drawn hydrogens, SMILES and InChI, because the project knows only the
+constitution. What the file cannot hold is the answer of `export`.
 
 ## A copy to pass on
 

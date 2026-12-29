@@ -9,11 +9,13 @@ use desk_core::model::{
     Actor, AxisInfo, DimRecipe, Id, Kind, Origin, Recipe, Sample, SourceFiles, Spectrum, SpectrumKind, Stored,
     StoredFile, Version, Window,
 };
+use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use spectro_io::source::{Entry, MemorySource};
+use spectro_io::formats::nmredata::Record;
+use spectro_io::source::{Entry, LeftOut, MemorySource};
 use spectro_io::{Dataset, Domain, ExperimentKind, Find, FindStatus, Source, Unit};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -32,30 +34,71 @@ pub const OWN: &str = "own";
 pub struct ImportReport {
     /// Known formats without a free reader: path and the program that wrote it.
     pub recognised: Vec<Unread>,
+    /// What could not be read, with the reason.
     pub damaged: Vec<Unread>,
     /// Files that belong to no spectrum.
     pub ignored: u32,
+    /// Files and folders chosen together with this one that could not be opened.
+    #[serde(default)]
+    pub others: Vec<Unread>,
+    /// What is to be said about an NMReDATA record: what was repaired, guessed or left out.
+    #[serde(default)]
+    pub record: Vec<crate::words::Remark>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Unread {
     pub path: String,
     /// Program or reason.
-    pub what: String,
+    #[serde(deserialize_with = "in_both_languages")]
+    pub what: Text,
     /// How to get the data out of that program.
     #[serde(default)]
     pub advice: Option<Text>,
 }
 
+/// Earlier versions wrote down the English sentence alone.
+fn in_both_languages<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Text, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Reason {
+        Now(Text),
+        Before(String),
+    }
+    Ok(match Reason::deserialize(from)? {
+        Reason::Now(text) => text,
+        Reason::Before(words) => crate::words::said(&words),
+    })
+}
+
 impl Unread {
-    fn damaged(path: String, what: String) -> Self {
-        Self { path, what, advice: None }
+    fn damaged(path: String, what: &str) -> Self {
+        Self { path, what: crate::words::said(what), advice: None }
     }
 
     fn written_by(path: String, product: &str) -> Self {
         let advice = spectro_io::formats::vendor::advice(product).map(|a| Text::new(a.english, a.german));
-        Self { path, what: product.to_owned(), advice }
+        Self { path, what: Text::same(product), advice }
     }
+}
+
+/// What the readers say about a spectrum, in both languages.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct SpectrumWords {
+    pub spectrum: Id,
+    /// What the kind of experiment was recognised by.
+    pub basis: Text,
+    pub remarks: Vec<crate::words::Remark>,
+}
+
+/// The remarks of all spectra; see [`crate::words`] for why they are not kept in both languages.
+pub fn words(state: &State) -> Vec<SpectrumWords> {
+    let of = |s: &Spectrum| SpectrumWords {
+        spectrum: s.id.clone(),
+        basis: crate::words::said(&s.kind_basis),
+        remarks: s.remarks.iter().map(|r| crate::words::remark(r)).collect(),
+    };
+    state.all::<Spectrum>().map(of).collect()
 }
 
 /// A source that remembers which files the readers needed. Looking for formats touches every file and does not count.
@@ -100,6 +143,9 @@ impl Source for Remembering<'_> {
         self.note(path);
         self.inner.range(path, start, len)
     }
+    fn left_out(&self) -> &[LeftOut] {
+        self.inner.left_out()
+    }
     fn limits(&self) -> spectro_io::Limits {
         self.inner.limits()
     }
@@ -126,6 +172,7 @@ fn kind_of(kind: ExperimentKind) -> SpectrumKind {
         ExperimentKind::Other2d => SpectrumKind::Other2d,
         ExperimentKind::MassSpectrum => SpectrumKind::MassSpectrum,
         ExperimentKind::Infrared => SpectrumKind::Infrared,
+        ExperimentKind::Raman => SpectrumKind::Raman,
         ExperimentKind::UvVis => SpectrumKind::UvVis,
         ExperimentKind::Unknown => SpectrumKind::Unknown,
     }
@@ -140,6 +187,7 @@ pub(crate) fn unit_name(unit: Unit) -> &'static str {
         Unit::Nanometre => "nm",
         Unit::MassToCharge => "m/z",
         Unit::Points => "",
+        Unit::Rows => "row",
     }
 }
 
@@ -241,54 +289,123 @@ struct Incoming {
     axes: Vec<AxisInfo>,
     noise: Option<f64>,
     remarks: Vec<String>,
+    /// Versions of it that cannot be read.
+    unread: Vec<Unread>,
 }
 
-fn no_spectra(name: &str, report: &ImportReport) -> Refusal {
-    let text = if let Some(first) = report.recognised.first() {
+/// A file or folder that could not be opened: said at length if it was chosen alone, in short beside others.
+struct NotOpened {
+    refusal: Refusal,
+    short: Unread,
+}
+
+fn no_spectra(name: &str, report: &ImportReport) -> NotOpened {
+    // A folder recognised as a whole has no place inside itself.
+    let at = |path: &str| if path.is_empty() { name.to_owned() } else { path.to_owned() };
+    let mut advice = None;
+    let (path, text, what) = if let Some(first) = report.recognised.first() {
         let mut text = text!(
             "“{}” was written by {}, whose format is not public, so it cannot be read here.",
             "„{}“ stammt aus {}, dessen Format nicht offengelegt ist; es lässt sich hier nicht lesen.";
-            // A folder recognised as a whole has no place inside itself.
-            if first.path.is_empty() { name } else { first.path.as_str() }, first.what
+            at(&first.path), first.what.en
         );
         if let Some(advice) = &first.advice {
             text.en.push_str(&format!(" {}", advice.en));
             text.de.push_str(&format!(" {}", advice.de));
         }
-        text
+        advice.clone_from(&first.advice);
+        let what = text!(
+            "written by {}, whose format is not public",
+            "stammt aus {}, dessen Format nicht offengelegt ist"; first.what.en
+        );
+        (at(&first.path), text, what)
     } else if let Some(first) = report.damaged.first() {
-        text!(
-            "The spectra in “{}” cannot be read. {}: {}.",
-            "Die Spektren in „{}“ lassen sich nicht lesen. {}: {}.";
-            name, first.path, first.what
-        )
+        let place = at(&first.path);
+        let text = Text::new(
+            format!("The spectra in “{name}” cannot be read. {place}: {}.", first.what.en),
+            format!("Die Spektren in „{name}“ lassen sich nicht lesen. {place}: {}.", first.what.de),
+        );
+        (place, text, first.what.clone())
     } else {
-        text!(
+        let text = text!(
             "There are no spectra in “{}” that the app knows.",
             "In „{}“ sind keine Spektren, die die App kennt.";
             name
-        )
+        );
+        (name.to_owned(), text, text!("no spectra that the app knows", "keine Spektren, die die App kennt"))
     };
+    let path = if path == name || path.starts_with(&format!("{name}/")) { path } else { format!("{name}/{path}") };
+    NotOpened { refusal: Refusal { code: "no_spectra".into(), text }, short: Unread { path, what, advice } }
+}
+
+/// So many files are named in one sentence; the rest is counted.
+const NAMED: usize = 3;
+
+/// None of several could be opened: each with its reason.
+fn none_opened(failed: &[NotOpened]) -> Refusal {
+    let mut text = text!(
+        "None of the {} files or folders could be opened.",
+        "Von den {} Dateien oder Ordnern ließ sich nichts öffnen."; failed.len()
+    );
+    for NotOpened { short, .. } in failed.iter().take(NAMED) {
+        text.en.push_str(&format!(" “{}”: {}.", short.path, short.what.en));
+        text.de.push_str(&format!(" „{}“: {}.", short.path, short.what.de));
+    }
+    if let Some(more) = failed.len().checked_sub(NAMED).filter(|n| *n > 0) {
+        text.en.push_str(&format!(" The same goes for {more} more."));
+        text.de.push_str(&format!(" Ebenso {more} weitere."));
+    }
     Refusal { code: "no_spectra".into(), text }
 }
 
-/// Takes files or folders into the project. The originals are only read.
+/// Takes files or folders into the project. The originals are only read. What cannot be opened does not keep the rest out; it is
+/// named in the last step and in its report.
 pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt, Refusal> {
-    let mut last = None;
+    let (mut ready, mut failed) = (Vec::new(), Vec::new());
     for path in paths {
-        last = Some(import_one(app, actor, &PathBuf::from(path))?);
+        match look_into(&PathBuf::from(path)) {
+            Ok(one) => ready.push(one),
+            Err(not) => failed.push(*not),
+        }
     }
-    last.ok_or_else(|| Refusal::invalid(text!("Nothing was chosen.", "Es wurde nichts ausgewählt.")))
+    let Some(last) = ready.pop() else {
+        return Err(match failed.len() {
+            0 => Refusal::invalid(text!("Nothing was chosen.", "Es wurde nichts ausgewählt.")),
+            1 => failed.remove(0).refusal,
+            _ => none_opened(&failed),
+        });
+    };
+    for one in ready {
+        put_in(app, actor, one, &[])?;
+    }
+    put_in(app, actor, last, &failed)
 }
 
-fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<Receipt, Refusal> {
-    let source = spectro_io::source::open(path).map_err(|e| Refusal {
-        code: "not_readable".into(),
-        text: text!("{} cannot be opened: {}.", "{} lässt sich nicht öffnen: {}."; e.path, e.message),
+/// What a file or folder holds, before anything of it is in the project. Measured values are not kept here.
+struct Ready {
+    source: Box<dyn Source>,
+    /// Files the readers needed.
+    used: BTreeSet<String>,
+    incoming: Vec<Incoming>,
+    records: Vec<Record>,
+    report: ImportReport,
+}
+
+fn look_into(path: &std::path::Path) -> Result<Ready, Box<NotOpened>> {
+    let source = spectro_io::source::open(path).map_err(|e| {
+        let what = crate::words::said(&e.message);
+        let text = Text::new(
+            format!("“{}” cannot be opened: {}.", e.path, what.en),
+            format!("„{}“ lässt sich nicht öffnen: {}.", e.path, what.de),
+        );
+        Box::new(NotOpened {
+            refusal: Refusal { code: "not_readable".into(), text },
+            short: Unread { path: e.path, what, advice: None },
+        })
     })?;
-    let source = Remembering { inner: source.as_ref(), looking: true.into(), read: Mutex::default() };
-    let scan = spectro_io::scan(&source);
-    source.looking.store(false, std::sync::atomic::Ordering::Relaxed);
+    let remembering = Remembering { inner: source.as_ref(), looking: true.into(), read: Mutex::default() };
+    let scan = spectro_io::scan(&remembering);
+    remembering.looking.store(false, std::sync::atomic::Ordering::Relaxed);
     let mut report =
         ImportReport { ignored: u32::try_from(scan.ignored.len()).unwrap_or(u32::MAX), ..Default::default() };
     let mut groups: Vec<(String, Vec<Find>)> = Vec::new();
@@ -298,7 +415,7 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 report.recognised.push(Unread::written_by(find.path.clone(), product));
             }
             FindStatus::Damaged { error } => {
-                report.damaged.push(Unread::damaged(error.path.clone(), error.message.clone()));
+                report.damaged.push(Unread::damaged(error.path.clone(), &error.message));
             }
             FindStatus::Readable => match groups.iter_mut().find(|(g, _)| *g == find.group) {
                 Some((_, list)) => list.push(find),
@@ -310,33 +427,48 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
     let mut records = Vec::new();
     groups.retain(|(_, finds)| {
         let Some(find) = finds.iter().find(|f| f.format == spectro_io::Format::NmreData) else { return true };
-        match spectro_io::formats::nmredata::open(&source, find) {
+        match spectro_io::formats::nmredata::open(&remembering, find) {
             Ok(record) => records.push(record),
-            Err(e) => report.damaged.push(Unread::damaged(e.path, e.message)),
+            Err(e) => report.damaged.push(Unread::damaged(e.path, &e.message)),
         }
         false
     });
     join_raw_and_processed(&mut groups);
     let mut incoming = Vec::new();
     for (_, finds) in groups {
-        match take_in(&source, finds) {
-            Ok(one) => incoming.push(one),
+        match take_in(&remembering, finds) {
+            Ok(mut one) => {
+                report.damaged.append(&mut one.unread);
+                incoming.push(one);
+            }
             Err(problem) => report.damaged.push(problem),
         }
+    }
+    for left in remembering.left_out() {
+        report.damaged.push(Unread::damaged(left.path.clone(), left.why));
     }
     // A file may be looked at in several ways; one line about it is enough.
     for list in [&mut report.recognised, &mut report.damaged] {
         let mut seen = BTreeSet::new();
-        list.retain(|u| seen.insert((u.path.clone(), u.what.clone())));
+        list.retain(|u| seen.insert((u.path.clone(), u.what.en.clone())));
     }
-    let name = source.name().to_owned();
+    report.record = crate::output::nmredata::remarks(&records);
     if incoming.is_empty() && records.is_empty() {
-        return Err(no_spectra(&name, &report));
+        return Err(Box::new(no_spectra(remembering.name(), &report)));
     }
-    let used = lock(&source.read).clone();
+    let used = std::mem::take(&mut *lock(&remembering.read));
+    drop(remembering);
+    Ok(Ready { source, used, incoming, records, report })
+}
+
+/// `failed`: what was chosen together with this one and could not be opened.
+fn put_in(app: &Arc<App>, actor: &Actor, ready: Ready, failed: &[NotOpened]) -> Result<Receipt, Refusal> {
+    let Ready { source, used, incoming, records, mut report } = ready;
+    report.others = failed.iter().map(|f| f.short.clone()).collect();
+    let name = source.name().to_owned();
     let mut files = Vec::new();
     for path in used {
-        let Ok(content) = source.inner.read(&path) else { continue };
+        let Ok(content) = source.read(&path) else { continue };
         files.push((path, content));
     }
     let finds: Vec<&Find> = incoming.iter().flat_map(|i| &i.finds).collect();
@@ -414,20 +546,29 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                     tx.put(sample);
                 }
             }
+            let mut text = text!(
+                "Opened “{}”: {} ⟨spectrum|spectra⟩", "„{}“ geöffnet: {} ⟨Spektrum|Spektren⟩"; name, count
+            );
             // One case has one assignment. Further records of the file are other compounds.
             if let Some(record) = records.first() {
-                created.extend(crate::output::nmredata::take_in(tx, record)?);
-                let what = crate::output::nmredata::summary(record);
+                let taken = crate::output::nmredata::take_in(tx, record)?;
+                let what = crate::output::nmredata::summary(&taken);
+                created.extend(taken.created);
                 let spectra = text!("{} ⟨spectrum|spectra⟩", "{} ⟨Spektrum|Spektren⟩"; count);
-                let text = Text::new(
+                text = Text::new(
                     format!("Opened “{name}”: {}, {}", what.en, spectra.en),
                     format!("„{name}“ geöffnet: {}, {}", what.de, spectra.de),
                 );
-                return Ok(Done::with(text, created));
             }
-            let text = text!(
-                "Opened “{}”: {} ⟨spectrum|spectra⟩", "„{}“ geöffnet: {} ⟨Spektrum|Spektren⟩"; name, count
-            );
+            // Their names stand in the report. Here they would stay in a copy that is passed on without names.
+            if !failed.is_empty() {
+                let others = text!(
+                    "{} ⟨other file|other files⟩ could not be opened",
+                    "{} ⟨weitere Datei ließ|weitere Dateien ließen⟩ sich nicht öffnen"; failed.len()
+                );
+                text.en.push_str(&format!("; {}", others.en));
+                text.de.push_str(&format!("; {}", others.de));
+            }
             Ok(Done::with(text, created))
         })
     })
@@ -485,25 +626,22 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     finds.sort_by_key(|f| f.domain == Domain::Time);
     let mut remarks = Vec::new();
     let mut read = Vec::new();
-    let mut problem = None;
+    let mut unread = Vec::new();
     for find in finds {
         match spectro_io::read(source, &find) {
             Ok(data) if data.is_consistent() => read.push((find, data)),
-            Ok(_) => remarks.push(format!("{}: the data do not fit their axes", find.part)),
-            Err(e) => {
-                remarks.push(format!("{}: {}", find.part, e.message));
-                problem = Some(Unread::damaged(e.path, e.message));
-            }
+            Ok(_) => unread.push(Unread::damaged(find.path.clone(), "the data do not fit their axes")),
+            Err(e) => unread.push(Unread::damaged(e.path, &e.message)),
         }
     }
     let dimensions = read.iter().map(|(_, d)| d.axes.len()).max().unwrap_or(0);
     let before = read.len();
     read.retain(|(_, data)| !is_a_display(data, dimensions));
     if read.is_empty() && before > 0 {
-        return Err(Unread::damaged(String::new(), "a display of the spectrometer, not a spectrum".into()));
+        return Err(Unread::damaged(String::new(), "a display of the spectrometer, not a spectrum"));
     }
     let Some((find, first)) = read.first() else {
-        return Err(problem.unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes".into())));
+        return Err(unread.pop().unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes")));
     };
     remarks.extend(first.remarks.iter().cloned());
     let mut own = None;
@@ -529,7 +667,7 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     let noise = Some(crate::marks::noise(shown_data).sigma).filter(|s| *s > 0.0);
     let finds: Vec<Find> = read.into_iter().map(|(find, _)| find).collect();
     let shown = if own.is_some() { finds.len() } else { 0 };
-    Ok(Incoming { finds, shown, own, doubt, axes, noise, remarks })
+    Ok(Incoming { finds, shown, own, doubt, axes, noise, remarks, unread })
 }
 
 /// A spectrum in memory, as it is shown: axes with referencing applied.
@@ -610,10 +748,14 @@ pub(crate) fn is_of_run(part: &str) -> bool {
     part.strip_prefix("spectrum ").is_some_and(|n| n.parse::<u32>().is_ok_and(|n| n > 0))
 }
 
-pub(crate) fn unreadable(spectrum: &Spectrum, why: &dyn std::fmt::Display) -> Refusal {
+pub(crate) fn unreadable(spectrum: &Spectrum, why: &str) -> Refusal {
+    let why = crate::words::said(why);
     Refusal {
         code: "not_readable".into(),
-        text: text!("{} cannot be read: {}.", "{} lässt sich nicht lesen: {}."; spectrum.label, why),
+        text: Text::new(
+            format!("{} cannot be read: {}.", spectrum.label, why.en),
+            format!("{} lässt sich nicht lesen: {}.", spectrum.label, why.de),
+        ),
     }
 }
 
@@ -649,7 +791,7 @@ impl App {
             let run = finds.iter().find(|f| f.path == spectrum.path && f.format == spectro_io::Format::MzMl)?;
             is_of_run(part).then(|| Find { part: part.to_owned(), ..run.clone() })
         };
-        let find = known.or_else(of_run).ok_or_else(|| unreadable(spectrum, &"this version is missing"))?;
+        let find = known.or_else(of_run).ok_or_else(|| unreadable(spectrum, "this version is missing"))?;
         spectro_io::read(&source, &find).map_err(|e| unreadable(spectrum, &e.message))
     }
 
@@ -676,7 +818,7 @@ impl App {
         let version = spectrum
             .versions
             .get(spectrum.shown as usize)
-            .ok_or_else(|| unreadable(&spectrum, &"this version is missing"))?;
+            .ok_or_else(|| unreadable(&spectrum, "this version is missing"))?;
         let recipe = serde_json::to_string(&version.recipe).unwrap_or_default();
         let name = format!("{} {} {} {recipe} {:?}", spectrum.source, spectrum.path, version.part, spectrum.reference);
         if let Some((_, loaded)) = lock(&self.spectra.kept).iter().find(|(n, _)| *n == name) {
@@ -686,7 +828,7 @@ impl App {
             None => self.read_version(&spectrum, &version.part)?,
             Some(recipe) => {
                 let raw = self.raw_version(&spectrum)?;
-                spectro_dsp::process(&raw, &to_dsp(recipe)).map_err(|e| unreadable(&spectrum, &e))?
+                spectro_dsp::process(&raw, &to_dsp(recipe)).map_err(|e| unreadable(&spectrum, &e.to_string()))?
             }
         };
         for (axis, offset) in data.axes.iter_mut().zip(&spectrum.reference) {

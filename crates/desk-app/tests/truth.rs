@@ -257,6 +257,22 @@ fn changed_after_the_conclusion() {
     write(&s, "changed");
 }
 
+/// A project that began with a record, before anybody has concluded anything: the structure is that of the file.
+#[test]
+fn began_with_a_record() {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return;
+    }
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../spectro-io/tests/data/nmredata/eugenol");
+    run(&s, Command::DataImport { paths: vec![folder.into()] }, "");
+    let done = s.search();
+    run(&s, Command::CandidatesRank { run: done.id }, "");
+    let report = write(&s, "record");
+    assert!(report.contains("Shown is the structure the opened file came with."));
+}
+
 /// Before any search.
 #[test]
 fn nothing_was_searched() {

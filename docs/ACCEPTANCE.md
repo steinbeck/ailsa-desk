@@ -118,8 +118,8 @@ None disagreed. mzML: every point of 14,034 spectra from three instruments equal
 an independent parser; both repeated by a reviewer. Own processing against vendors' spectra: [processing.md](dev/processing.md).
 
 **State: partly.** Of the 26 behaviours about opening files the reviewer passed 12. An earlier form of this comparison had missed that raw data
-of two makers were shown with a mirrored axis; the reviewer found it, `d1736db` mends it, and the comparison now covers it. Not mended yet are, among
-others, 2D spectra of some sizes that are not drawn: see [file-formats.md](file-formats.md#known-errors). nmrML comes from two
+of two makers were shown with a mirrored axis; the reviewer found it, `d1736db` mends it, and the comparison now covers it. The other errors the reviewer
+found in opening files are mended as well, but no reviewer has looked at them again. nmrML comes from two
 laboratories instead of three; for UV/Vis no real file was found. What was never seen in a real file is listed in
 [#39](https://github.com/steinbeck/ailsa-desk/issues/39).
 

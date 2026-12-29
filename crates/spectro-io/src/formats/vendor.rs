@@ -45,6 +45,10 @@ enum Signature {
 }
 
 const OLE: &[u8] = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
+/// Archives are not opened within archives: nobody could say how deep that goes.
+const ARCHIVE: &[u8] = b"PK\x03\x04";
+const INSIDE: &str =
+    "an archive inside the opened folder or archive is not looked into; unpack it or open the ZIP file itself";
 const HEAD: usize = 64;
 /// In a source with more files than this only those with a promising name are looked into.
 const FEW: usize = 64;
@@ -89,6 +93,21 @@ const PRODUCTS: &[Product] = &[
         extensions: &["mnova"],
         signature: Signature::Bytes(0, b"Mestrelab Research"),
         own_extension: true,
+    },
+    // The predecessor of Mnova. Mnova reads it: https://support.mestrelab.com/kb/article/419-nmr-supported-file-formats
+    Product {
+        format: Format::OtherVendor,
+        advice: advice_for(
+            "MestReC",
+            "Best open the folder the spectrometer wrote, if you still have it. Otherwise open the file in Mnova, which reads \
+             the files of its predecessor MestReC, and choose File > Save As > JCAMP-DX.",
+            "Am besten den Ordner öffnen, den das Spektrometer geschrieben hat, falls es ihn noch gibt. Sonst die Datei in \
+             Mnova öffnen, das die Dateien seines Vorgängers MestReC liest, und File > Save As > JCAMP-DX wählen.",
+        ),
+        // Electron microscopy uses the extension as well.
+        extensions: &["mrc"],
+        signature: Signature::Bytes(0, b"<NMRabc>"),
+        own_extension: false,
     },
     // Export: product manager's blog, http://acdlabs.typepad.com/my_weblog/2007/08/ (1D NMR Processor; no newer page names the
     // menu). Only 1D: https://www.acdlabs.com/technical-support/supported-data-formats/. Signature: seen in a file.
@@ -263,17 +282,6 @@ const PRODUCTS: &[Product] = &[
         own_extension: false,
     },
     Product {
-        format: Format::OtherVendor,
-        advice: advice_for(
-            "archive",
-            "This archive lies inside the opened folder or archive and was not looked into. Open the ZIP file itself.",
-            "Dieses Archiv liegt in dem geöffneten Ordner oder Archiv und wurde nicht durchsucht. Die ZIP-Datei selbst öffnen.",
-        ),
-        extensions: &["zip"],
-        signature: Signature::Weak(0, &[b"PK\x03\x04"]),
-        own_extension: false,
-    },
-    Product {
         format: Format::MassVendor,
         advice: advice_for("Waters MassLynx", MSCONVERT_LINUX_EN, MSCONVERT_LINUX_DE),
         extensions: &[],
@@ -317,6 +325,20 @@ pub fn scan(source: &dyn Source) -> Vec<Find> {
     for entry in source.entries().iter().filter(|e| e.bytes > 0 && !covered(&e.path)) {
         if let Some((product, basis)) = file(source, &entry.path, few) {
             finds.insert(entry.path.clone(), found(&entry.path, product, basis));
+        } else if is_archive(source, &entry.path) {
+            let error = Error::unsupported(&entry.path, INSIDE);
+            let basis = "recognised by its content".to_owned();
+            let find = Find {
+                format: Format::OtherVendor,
+                path: entry.path.clone(),
+                part: String::new(),
+                group: entry.path.clone(),
+                domain: Domain::Frequency,
+                dimensions: 0,
+                experiment: Experiment { basis, ..Experiment::unknown() },
+                status: FindStatus::Damaged { error },
+            };
+            finds.insert(entry.path.clone(), find);
         }
     }
     finds.into_values().collect()
@@ -339,6 +361,11 @@ fn found(path: &str, product: &Product, basis: &str) -> Find {
         },
         status: FindStatus::Recognised { product: product.advice.product.to_owned() },
     }
+}
+
+fn is_archive(source: &dyn Source, path: &str) -> bool {
+    file_name(path).to_ascii_lowercase().ends_with(".zip")
+        && source.head(path, HEAD).is_ok_and(|h| h.starts_with(ARCHIVE))
 }
 
 fn product(name: &str) -> Option<&'static Product> {
@@ -399,7 +426,7 @@ pub fn read(_source: &dyn Source, find: &Find) -> Result<Dataset> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
     use crate::source::MemorySource;
@@ -438,7 +465,7 @@ mod tests {
             ("a.wiff", &ole, "Sciex Analyst"),
             ("a.lcd", &ole, "Shimadzu LabSolutions"),
             ("a.dsw", b"\x11Varian UV-VIS-NIR", "Agilent Cary WinUV"),
-            ("x/a.bnmr.zip", b"PK\x03\x04", "archive"),
+            ("a.mrc", b"<NMRabc>\r\n<Spectrum Name=\"1H\">", "MestReC"),
         ] {
             assert_eq!(one(path, bytes), Some((product.to_owned(), content.to_owned())), "{path}");
         }
@@ -450,10 +477,19 @@ mod tests {
             );
         }
         // Extensions that many programs use say nothing without the signature.
-        for path in ["a.raw", "a.spc", "a.sp", "a.0", "a.lcd", "a.txt", "fid", "a.zip"] {
+        for path in ["a.raw", "a.spc", "a.sp", "a.0", "a.lcd", "a.txt", "fid", "a.zip", "a.mrc"] {
             assert_eq!(one(path, b"something"), None, "{path}");
         }
         assert_eq!(one("empty.mnova", b""), None);
+    }
+
+    #[test]
+    fn an_archive_within_is_not_called_the_file_of_a_program() {
+        let source = MemorySource::new("m", [("x/a.nmrium.zip".to_owned(), [ARCHIVE, &[0; 40]].concat())]);
+        let finds = scan(&source);
+        assert_eq!(finds.len(), 1);
+        let FindStatus::Damaged { error } = &finds[0].status else { panic!("{:?}", finds[0].status) };
+        assert_eq!((error.path.as_str(), error.message.as_str()), ("x/a.nmrium.zip", INSIDE));
     }
 
     #[test]

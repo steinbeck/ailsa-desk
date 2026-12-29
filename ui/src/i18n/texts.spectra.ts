@@ -69,6 +69,14 @@ export const spectraTexts = define({
 
   "panel.about": { en: "About", de: "Info" },
 
+  "axis.row": { en: "No.", de: "Nr." },
+  "axis.points": { en: "Points", de: "Punkte" },
+  "spectra.warned": { en: "(incomplete or uncertain)", de: "(unvollständig oder unsicher)" },
+  "spectra.moreWarnings": {
+    en: "{n} more remarks",
+    de: "{n} weitere Hinweise",
+    one: { en: "1 more remark", de: "1 weiterer Hinweis" },
+  },
   "about.kind": { en: "Experiment", de: "Experiment" },
   "about.because": { en: "Recognised by: {basis}", de: "Erkannt an: {basis}" },
   "about.byYou": { en: "Set by you", de: "Von Dir festgelegt" },
@@ -95,6 +103,7 @@ export const spectraTexts = define({
   "kind.other2d": { en: "Other 2D", de: "Anderes 2D" },
   "kind.mass_spectrum": { en: "Mass spectrum", de: "Massenspektrum" },
   "kind.infrared": { en: "Infrared", de: "Infrarot" },
+  "kind.raman": { en: "Raman", de: "Raman" },
   "kind.uv_vis": { en: "UV/Vis", de: "UV/Vis" },
   "kind.unknown": { en: "Unknown", de: "Unbekannt" },
 
@@ -258,6 +267,7 @@ export const spectraTexts = define({
     de: "{n} Dateien nicht gelesen",
     one: { en: "1 file not read", de: "1 Datei nicht gelesen" },
   },
+  "import.others": { en: "Not opened", de: "Nicht geöffnet" },
   "import.from": { en: "From “{name}”", de: "Aus „{name}“" },
   "import.program": {
     en: "was written by {program}, whose format is not public.",

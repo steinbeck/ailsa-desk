@@ -124,7 +124,8 @@ function Settings({ spectrum }: { spectrum: Spectrum }) {
           </Button>
         </div>
         <p className="small soft">{t("process.untouched")}</p>
-        {two ? (
+        {/* From one spectrum of a series to the next there is nothing to process. */}
+        {two && spectrum.axes[0]?.unit !== "row" ? (
           <ToggleButtonGroup
             className="segments"
             aria-label={t("process.axis")}
@@ -134,7 +135,7 @@ function Settings({ spectrum }: { spectrum: Spectrum }) {
           >
             {[1, 0].map(k => (
               <ToggleButton key={k} id={String(k)} className="segment">
-                F{k + 1} {axisName(spectrum.axes[k]?.nucleus ?? null, "ppm")}
+                F{k + 1} {axisName(spectrum.axes[k]?.nucleus ?? null, spectrum.axes[k]?.unit ?? "ppm")}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>

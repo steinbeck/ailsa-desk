@@ -19,7 +19,12 @@ use spectro_io::Dataset;
 use std::sync::Arc;
 
 fn dsp_refusal(spectrum: &Spectrum, e: &spectro_dsp::Error) -> Refusal {
-    Refusal { code: "not_possible".into(), text: text!("{}: {}.", "{}: {}."; spectrum.label, e) }
+    let why = crate::words::said(&e.to_string());
+    let text = desk_core::text::Text::new(
+        format!("{}: {}.", spectrum.label, why.en),
+        format!("{}: {}.", spectrum.label, why.de),
+    );
+    Refusal { code: "not_possible".into(), text }
 }
 
 fn hint_text(hint: &Hint) -> Text {

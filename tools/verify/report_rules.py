@@ -54,7 +54,28 @@ KINDS = [
 @rule("(" + "|".join(k[1] for k in KINDS) + ")", "(" + "|".join(k[2] for k in KINDS) + ")", "head")
 def _(c, words):
     kind = next(k[0] for k in KINDS if words in k)
+    if kind is None and c.brought is not None:
+        return "the structure shown is that of the opened file"
     return equal(kind, (c.project.conclusion or {}).get("kind"))
+
+
+@rule(r"Structure from the file", r"Struktur aus der Datei", "head")
+def _(c):
+    return (c.project.conclusion is None and c.brought is not None) or "not so"
+
+
+@rule(
+    r"Shown is the structure the opened file came with\. No conclusion has been drawn yet\."
+    r"(?: The search finds it as well, on place (\d+) of (\d+)\.)?",
+    r"Zu sehen ist die Struktur, die in der geöffneten Datei stand\. Ein Schluss ist noch nicht gezogen\."
+    r"(?: Auch die Suche findet sie, auf Platz (\d+) von (\d+)\.)?",
+    "head",
+)
+def _(c, place, n):
+    if c.project.conclusion or c.brought is None:
+        return "not so"
+    found = c.ranked["rank"] if c.ranked else None
+    return equal(place, found) if place is None or found is None else equal([place, n], [str(found), str(c.project.run["structures"])])
 
 
 @rule(r"(.+) drew this conclusion\.", r"(.+) hat diesen Schluss gezogen\.", "head")
@@ -441,6 +462,15 @@ def _(c, n):
 
 
 @rule(
+    r"The formula comes from the data; no exact mass supports it\. If it is wrong, every result is wrong\.",
+    r"Die Summenformel stammt aus den Daten; keine exakte Masse stützt sie\. Ist sie falsch, sind alle Ergebnisse falsch\.",
+)
+def _(c):
+    sample = c.project.state["sample"]
+    return (not decided(sample["formula_origin"]) and sample["exact_mass"] is None) or "not so"
+
+
+@rule(
     r"The formula was entered by hand; no exact mass supports it\. If it is wrong, every result is wrong\.",
     r"Die Summenformel wurde von Hand eingetragen; keine exakte Masse stützt sie\. Ist sie falsch, sind alle Ergebnisse falsch\.",
 )
@@ -540,6 +570,26 @@ def _(c):
 def _(c, who):
     origin = c.project.state["sample"]["formula_origin"]
     return equal(who, {"en": "A person", "de": "ein Mensch"}[c.language] if origin["from"] == "human" else origin.get("model"))
+
+
+@rule(r"The molecular formula comes from (.*)\.", r"Die Summenformel stammt aus: (.*)\.", "inputs")
+def _(c, by):
+    return equal(by, c.project.state["sample"]["formula_origin"].get("by"))
+
+
+@rule(
+    r"Taken over from (.*), with hydrogens and hybridisation: (\d+) of (\d+) atoms\.",
+    r"Aus (.*) übernommen, mit Wasserstoffen und Hybridisierung: (\d+) von (\d+) Atomen\.",
+    "inputs",
+)
+def _(c, by, n, total):
+    taken = [a for a in c.project.atoms if a["origin"] == {"from": "imported", "by": by}]
+    return equal([n, total], [str(len(taken)), str(len(c.project.atoms))])
+
+
+@rule(r"(\d+) correlations? comes? from the imported record\.", r"(\d+) Korrelation(?:en)? stamm(?:en|t) aus dem eingelesenen Datensatz\.", "inputs")
+def _(c, n):
+    return equal(n, sum(l["origin"]["from"] == "imported" for l in c.project.links))
 
 
 def atoms_said(c, words, part):

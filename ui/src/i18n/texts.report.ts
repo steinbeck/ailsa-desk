@@ -8,6 +8,15 @@ export const reportTexts = define({
   "report.nothing_fits": { en: "No structure found fits the data", de: "Keine gefundene Struktur passt zu den Daten" },
   "report.not_enough_data": { en: "The data are not sufficient", de: "Die Daten reichen nicht aus" },
   "report.not_concluded": { en: "No conclusion yet", de: "Noch kein Schluss gezogen" },
+  "report.from_file": { en: "Structure from the file", de: "Struktur aus der Datei" },
+  "report.fromFileText": {
+    en: "Shown is the structure the opened file came with. No conclusion has been drawn yet.",
+    de: "Zu sehen ist die Struktur, die in der geöffneten Datei stand. Ein Schluss ist noch nicht gezogen.",
+  },
+  "report.fromFileFound": {
+    en: "The search finds it as well, on place {place} of {n}.",
+    de: "Auch die Suche findet sie, auf Platz {place} von {n}.",
+  },
   "report.notConcludedText": {
     en: "Shown is the first of {n} candidates. That is an order, not a result.",
     de: "Zu sehen ist der erste von {n} Kandidaten. Das ist eine Reihenfolge, kein Ergebnis.",

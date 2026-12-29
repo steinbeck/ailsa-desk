@@ -117,7 +117,7 @@ fn other_series_stay_together() {
     let (source, finds) = finds(&varian(5, &[("array", "\"d2\""), ("arraydim", "5"), ("d2", "0 0.1 0.2 0.5 1")], 5));
     assert_eq!((finds.len(), finds[0].dimensions, finds[0].experiment.kind), (1, 2, ExperimentKind::Other2d));
     let data = spectro_io::read(&source, &finds[0]).unwrap();
-    assert_eq!((data.shape(), data.axes[0].unit), (vec![5, 32], Unit::Points));
+    assert_eq!((data.shape(), data.axes[0].unit), (vec![5, 32], Unit::Rows));
     let said = data.remarks.iter().any(|r| r.contains("5 one-dimensional spectra, d2 changes"));
     assert!(said, "{:?}", data.remarks);
 }
@@ -469,6 +469,19 @@ fn nmrml_numbers_are_what_they_are_and_not_what_the_file_calls_them() {
         assert_eq!((data.block.re, data.block.im.unwrap()), expected, "{format}");
         assert_eq!(data.remarks.iter().any(|r| r.contains("32-bit")), remark, "{format}: {:?}", data.remarks);
     }
+}
+
+/// Files from before version 1.0 often leave the width out. No referencing could then give the axis a scale.
+#[test]
+fn nmrml_without_a_spectral_width_counts_points() {
+    let start = NMRML.find("<sweepWidth").unwrap();
+    let end = start + NMRML[start..].find("/>").unwrap() + 2;
+    let (source, finds) = nmrml(format!("{}{}", &NMRML[..start], &NMRML[end..]));
+    let fid = finds.iter().find(|f| f.domain == Domain::Time).unwrap();
+    let data = spectro_io::read(&source, fid).unwrap();
+    assert_eq!((data.axes[0].unit, data.axes[0].width_hz), (Unit::Points, None));
+    assert!(data.remarks.iter().any(|r| r.contains("does not state the spectral width")), "{:?}", data.remarks);
+    assert!(!data.remarks.iter().any(|r| r.contains("referenced by hand")), "{:?}", data.remarks);
 }
 
 #[test]

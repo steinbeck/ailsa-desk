@@ -47,6 +47,7 @@ pub enum SpectrumKind {
     Other2d,
     MassSpectrum,
     Infrared,
+    Raman,
     UvVis,
     Unknown,
 }

@@ -233,7 +233,7 @@ impl<'a> Parser<'a> {
     fn broken(&self, error: &quick_xml::Error) -> Error {
         match error {
             quick_xml::Error::Io(e) => Error::malformed(self.path, format!("the file cannot be read further: {e}.")),
-            e => Error::malformed(self.path, format!("the XML is damaged: {e}.")),
+            _ => Error::malformed(self.path, "the XML is damaged."),
         }
     }
 

@@ -252,3 +252,57 @@ fn a_reference_without_a_standard_is_mentioned() {
     assert!(with("##.SHIFT REFERENCE= INTERNAL,  ,2.5  ,0\n").iter().any(|r| r.contains("names no standard")));
     assert_eq!(with("##.SHIFT REFERENCE= INTERNAL, TMS, 2.5, 0\n"), Vec::<String>::new());
 }
+
+/// A T1 measurement as Nanalysis writes it: rows with real and imaginary part, delays that grow by a factor.
+fn relaxation(sequence: &str, delays: &[f64]) -> String {
+    let mut text = format!(
+        "##TITLE= x\n##JCAMP-DX= 6.0\n##DATA TYPE= NDNMRFID\n##DATA CLASS= NTUPLES\n##NUMDIM= 2\n##.OBSERVE FREQUENCY= 60.12\n##.OBSERVE NUCLEUS= ^1H\n##.ACQUISITION SCHEME= NOT PHASE SENSITIVE\n##.PULSE SEQUENCE= {sequence}\n##NTUPLES= NDNMRFID\n##SYMBOL= T1, T2, R, I\n##.NUCLEUS= 1H, 1H\n##VAR_DIM= {}, 3, 3, 3\n##UNITS= SECONDS, SECONDS, ARBITRARY UNITS, ARBITRARY UNITS\n##FIRST= {}, 0, 1, 1\n##LAST= {}, 0.002, 1, 1\n##FACTOR= 1, 0.001, 1, 1\n",
+        delays.len(),
+        delays[0],
+        delays[delays.len() - 1]
+    );
+    for delay in delays {
+        for part in ["R", "I"] {
+            text.push_str(&format!("##PAGE= T1={delay}\n##DATA TABLE= (T2++({part}..{part})), XYDATA\n0 1 2 3\n"));
+        }
+    }
+    text + "##END NTUPLES= NDNMRFID\n##END=\n"
+}
+
+#[test]
+fn spectra_after_different_delays_are_a_series_and_no_second_frequency() {
+    // By the name of the sequence, and without a name that says anything by delays no transform can use.
+    for (sequence, delays) in [("T1", vec![0.01, 0.02, 0.03]), ("mine", vec![0.01, 0.034, 0.12, 0.42, 1.44])] {
+        let data = read(&relaxation(sequence, &delays));
+        let rows = &data.axes[0];
+        assert_eq!((rows.unit, rows.encoding, rows.first, rows.step), (Unit::Rows, None, 1.0, 1.0), "{sequence}");
+        assert_eq!((rows.size, rows.nucleus.as_ref()), (delays.len(), None));
+        assert_eq!(data.experiment.kind, ExperimentKind::Other2d);
+        let said = format!("with delays from 0.01 to {} s", delays[delays.len() - 1]);
+        assert!(data.remarks.iter().any(|r| r.contains(&said)), "{:?}", data.remarks);
+    }
+    // Even delays under a name nobody knows are increments.
+    assert_eq!(read(&relaxation("mine", &[0.0, 0.01, 0.02])).axes[0].unit, Unit::Seconds);
+    // A known correlation stays one, however its rows are labelled.
+    assert_eq!(read(&relaxation("cosygpqf", &[0.0, 0.01, 0.05])).axes[0].unit, Unit::Seconds);
+}
+
+#[test]
+fn a_raman_spectrum_is_not_called_infrared() {
+    let table =
+        "##XUNITS= 1/CM\n##YUNITS= COUNTS\n##FIRSTX= 1\n##LASTX= 3\n##NPOINTS= 3\n##XYDATA= (X++(Y..Y))\n1 5 6 7";
+    let kind = |path: &str, text: &str| {
+        let source = MemorySource::new("test", [(path.to_owned(), text.as_bytes().to_vec())]);
+        spectro_io::scan(&source).finds[0].experiment.kind
+    };
+    let honest = infrared(table).replace("INFRARED SPECTRUM", "RAMAN SPECTRUM");
+    assert_eq!(kind("a.dx", &honest), ExperimentKind::Raman);
+    // Programs that measure both write "infrared" into either; the name of the file or its title says otherwise.
+    assert_eq!(kind("Raman Comp (1).dx", &infrared(table)), ExperimentKind::Raman);
+    assert_eq!(kind("a.dx", &infrared(table).replace("TITLE= x", "TITLE= FT-Raman, 1064 nm")), ExperimentKind::Raman);
+    for (path, title) in [("a.dx", "x"), ("IR and Raman.dx", "x"), ("ramanujan.dx", "x"), ("a.dx", "ATR-IR, not Raman")]
+    {
+        let text = infrared(table).replace("TITLE= x", &format!("TITLE= {title}"));
+        assert_eq!(kind(path, &text), ExperimentKind::Infrared, "{path} {title}");
+    }
+}
