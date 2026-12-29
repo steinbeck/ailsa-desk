@@ -4,7 +4,7 @@ order: 10
 places: report, journal
 words: PDF, print, export, supporting information, SI, ACS, RSC, Wiley, J. Nat. Prod., CSV, SDF, SMILES, NMReDATA, Word, share, anonymise
 ---
-The report shows the case as it is now: the structure, what it rests on, what is open, what speaks against it, and how it was found. As long as you have drawn no conclusion, it says so and shows the first candidate. That is an order, not a result.
+The report shows the case as it is now: the structure, what it rests on, what is open, what speaks against it, and how it was found. As long as you have drawn no conclusion, it says so and shows the first candidate, or the structure that stood in the opened file. Neither is a result.
 
 A conclusion rests on the entries it was drawn from. If you change some of them later, the report keeps showing the earlier ones and says so at the top. Draw the conclusion again to report the new state.
 
@@ -30,7 +30,7 @@ Multiplicities and couplings come from the integrated stretches of the ¹H spect
 | PDF, web page | reading and passing on |
 | CSV | shifts, assignment and deviations in a spreadsheet |
 | SDF, SMILES | structures with assignment in other programs |
-| NMReDATA | databases; holds the correlations in use, not those held back |
+| NMReDATA | databases; holds the structure of your conclusion with its assignment and the correlations in use, not those held back |
 | SVG, PNG | drawing with shifts |
 
 ## Passing a project on

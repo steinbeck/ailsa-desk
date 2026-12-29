@@ -211,7 +211,7 @@ function CrossSignal({ ask, spectrum }: { ask: Ask; spectrum: Spectrum }) {
   const side = (key: "a" | "b", d: number) => (
     <section key={key}>
       <h4 className="small">
-        {axisName(spectrum.axes[d]?.nucleus ?? null, "ppm")} {ppm(ask.at[d] ?? 0)}
+        {axisName(spectrum.axes[d]?.nucleus ?? null, spectrum.axes[d]?.unit ?? "ppm")} {ppm(ask.at[d] ?? 0)}
       </h4>
       <ul className="assign-list">
         {candidatesAt(atoms, spectrum.axes[d]?.nucleus ?? null, ask.at[d] ?? 0)

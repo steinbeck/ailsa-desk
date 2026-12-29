@@ -14,6 +14,7 @@ const METHODS: &[&str] = &[
     "spectrum.suggest",
     "spectrum.resolution",
     "spectrum.scans",
+    "spectra.words",
     "reference.signals",
     "peaks.preview",
     "formula.suggest",
@@ -53,6 +54,15 @@ pub fn handle(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refu
         "spectrum.scans" => {
             let p: SpectrumAfter = take(params)?;
             give(crate::masses::scans(app, &*app.state_after(p.after)?, &p.spectrum)?)
+        }
+        "spectra.words" => {
+            #[derive(Default, Deserialize)]
+            struct P {
+                #[serde(default)]
+                after: Option<u64>,
+            }
+            let p: P = if params.is_null() { P::default() } else { take(params)? };
+            give(crate::spectra::words(&*app.state_after(p.after)?))
         }
         "formula.ions" => give(case_engine::mass::Ion::COMMON),
         "formula.suggest" => {

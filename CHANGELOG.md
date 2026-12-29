@@ -25,6 +25,10 @@ readable.
 - A line can be given to a second atom without taking it from the first.
 - Below the list of atoms you read whether the hybridisations agree with the double bond equivalents of the formula.
 
+- A project opened from an NMReDATA record shows the structure of the record, whether the entries allow it, and its place among the candidates.
+  The report shows it as well until you draw a conclusion.
+- MestReC files (`.mrc`) are recognised, and the app says how to get the data out of them.
+
 ### Changed
 
 - *Why nothing fits* also looks at the atoms: if two hydrogen counts or hybridisations were mixed up, it names the pair, and says so if the
@@ -43,6 +47,11 @@ readable.
   structures. If the formula allows another number and nobody has said anything, the app now asks, and says so beside the result.
 - Renaming an atom turned its proposed hydrogens and hybridisation into decisions of yours.
 - Proposing atoms again moved a charge you had entered.
+- Doubts, conclusion and report are about the structure concluded on, not always about the first candidate. A shift that is not that of its
+  signal, carbons without a shift, and correlations allowed to span four bonds are named.
+- Choosing "2–3 bonds" for a correlation no longer takes it out of the searches with long-range couplings without a word.
+- "What if?" marks the numbers of earlier entries until the new ones are counted. What was tried on the way is counted as it happened.
+- The shift of an atom can be removed. Judgements on candidates stand in the report on the screen as well.
 - An AI got mass, infrared and UV spectra as if they were shifts in ppm, a mass cut to two digits. It now gets m/z with four digits, cm⁻¹
   and nm, and reads what you read beside a peak: the ion of the formula, or that C=O absorbs there. Pictures name these units too.
 - A long message, for example about a project of an older version, lay on top of the AI bar and the name of the project. Messages now have a
@@ -52,6 +61,20 @@ readable.
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.
 - FIDs of Oxford Instruments had an axis ten times too wide.
+- **NMReDATA records without a conclusion held the first candidate with an assignment that belongs to another structure.** Now the record holds
+  the structure you concluded, or the one the opened record came with; otherwise nothing is written. If you saved such a record, please
+  save it again.
+- Saving an NMReDATA record lost all lists and correlations if no spectra were in the project. What a file cannot hold is now said.
+- The number of correlations named when a record is opened was too high, and what was left out was not mentioned.
+- Files that are cut short looked complete: the warning stood only under *About*. It now stands at the spectrum and at its name. Empty files
+  were not mentioned at all.
+- One unreadable file among several kept the others from opening.
+- Reasons and remarks about files were in English in the German window.
+- Archives inside archives, links and damaged archives are explained in plain words. A small archive that unpacks to hundreds of megabytes is
+  no longer opened.
+- T1 and diffusion series were shown with an axis in ppm across the series, and one from a Nanalysis spectrometer was transformed across it.
+  An nmrML file without a spectral width got an axis that was made up.
+- Raman spectra were called infrared, and their bands were interpreted as such.
 - A Bruker folder converted from Varian data was listed a second time, as an incomplete Varian measurement.
 - After opening a project again, the task the app gives an AI no longer stands there as words of yours.
 - After a refusal of the model the window says what that means and what you can do, not only the category.
@@ -73,6 +96,9 @@ readable.
 - Using or holding back a correlation without a reason no longer deletes what was measured for it.
 - A shift such as 1.085 is rounded the same way everywhere.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- The solvent you enter now counts, even if the file of a spectrum names another one. If nobody enters it, the lines of the 13C spectrum
+  decide before the file. Lines of the solvent no longer become carbons in such cases.
+- The basis of a proposed atom names the direction a line of a DEPT or APT has in the picture ("points up in APT, like CH and CH3").
 - The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
   smaller than usual, and with finely stepped wheels.
 - Help opens while a window is open, and what was entered there stays.
@@ -152,8 +178,8 @@ The first preview. It is a prototype: please check its results, and expect error
   ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
 <!-- known gaps: end -->
 
-Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); errors in reading files stand in
-[file-formats.md](docs/file-formats.md#known-errors).
+Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
+[file-formats.md](docs/file-formats.md).
 
 [Unreleased]: https://github.com/steinbeck/ailsa-desk/commits/main
 [0.1.0]: https://github.com/steinbeck/ailsa-desk/releases

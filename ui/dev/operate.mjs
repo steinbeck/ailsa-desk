@@ -62,6 +62,52 @@ export function project(page, kind) {
   }, kind);
 }
 
+/** Carries out a command and gives the ids of what it made. */
+export function command(page, cmd, args) {
+  return page.evaluate(async ({ cmd, args }) => (await (await import("/src/core/client.ts")).run(cmd, args)).created, {
+    cmd,
+    args,
+  });
+}
+
+/** Waits until the search for the present entries has ended and its candidates are there. */
+export function searched(page) {
+  return until(page, async () => {
+    const { useProject } = await import("/src/core/project.ts");
+    const { useCandidates } = await import("/src/core/candidates.ts");
+    const { live } = useProject.getState();
+    return (
+      live?.state.is === "done" && (live.state.structures === 0 || useCandidates.getState().problem === live.problem)
+    );
+  });
+}
+
+/** The example with formula, atoms and correlations as the app proposes them, in a new project. */
+export async function workedExample(page) {
+  // Without the tour, which may be half done from an earlier time.
+  await page.locator(".start").waitFor();
+  await page.evaluate(async () => {
+    const { request } = await import("/src/core/client.ts");
+    await request("project.new");
+    await request("example.open");
+  });
+  await until(page, async () => {
+    const { useProject } = await import("/src/core/project.ts");
+    const kinds = [...useProject.getState().entities.values()].map(e => e.kind);
+    return ["carbon", "cosy", "hmbc"].every(k => kinds.includes(k));
+  });
+  await command(page, "sample.set", { formula: "C14H18O2" });
+  const spectra = Object.fromEntries((await project(page, "spectrum")).list.map(s => [s.kind, s.id]));
+  await command(page, "peaks.pick", { spectrum: spectra.carbon, min_snr: 8 });
+  const grease = (await project(page, "peak")).list.filter(p => Math.abs(p.at[0] - 29.71) < 0.05).map(p => p.id);
+  await command(page, "peaks.set_role", { peaks: grease, role: "impurity" });
+  await command(page, "atoms.propose", {});
+  for (const kind of ["cosy", "hmbc"])
+    await command(page, "links.propose", { spectrum: spectra[kind], tolerance_indirect: 0, tolerance_proton: 0 });
+  await searched(page);
+  return spectra;
+}
+
 /** Where a value lies on the plot, in pixels of the page. */
 export function pixelOf(page, id, x, y = null) {
   return page.evaluate(

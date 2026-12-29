@@ -40,7 +40,8 @@ function Lines({
   const span = (dimension === 1 ? seen?.x : seen?.y) ?? whole(axis);
   const area = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(area);
-  const other = axisName(data.axes[1 - dimension]?.nucleus ?? null, "ppm");
+  const across = data.axes[1 - dimension];
+  const other = axisName(across?.nucleus ?? null, across?.unit ?? "ppm");
   return (
     <div className="phase-lines">
       <div ref={area} className="phase-area">
@@ -66,7 +67,7 @@ function Lines({
           <Pivot spectrum={id} dimension={dimension} axis={axis} span={span} length={width} height={height} />
         </svg>
       </div>
-      <AxisLine span={span} length={width} side="bottom" name={axisName(axis.nucleus, "ppm")} />
+      <AxisLine span={span} length={width} side="bottom" name={axisName(axis.nucleus, axis.unit)} />
     </div>
   );
 }

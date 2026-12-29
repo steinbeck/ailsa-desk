@@ -121,12 +121,19 @@ pub fn outside(app: &Arc<App>) -> Result<Option<Outside>, Refusal> {
 }
 
 pub fn atoms(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Receipt, Refusal> {
-    let Found { formula, conclusion, hsqc, .. } = look(app, actor, why.as_ref())?;
+    let Found { formula, evidence, conclusion, hsqc, .. } = look(app, actor, why.as_ref())?;
     let Conclusion { carbons, foreign, hidden, about_foreign } = conclusion;
     app.change(|desk| {
         desk.record(actor, Command::AtomsPropose {}, why, |tx| {
             let mut created = Vec::new();
             clear_computed(tx, hsqc.as_ref());
+            for (id, why) in &evidence.of_solvent {
+                if let Some(mut peak) = tx.get::<Peak>(id).cloned() {
+                    peak.role = PeakRole::Solvent;
+                    peak.hint = Some(why.clone());
+                    tx.put(peak);
+                }
+            }
             for (reason, signal) in &foreign {
                 // A role somebody has given stays; the signal is only left out here, and the peak says why.
                 if let Some(mut peak) = tx.get::<Peak>(&signal.peak.id).filter(|p| !p.origin.is_decision()).cloned() {

@@ -1,0 +1,340 @@
+//! What has to be said beside a result, in the cases a reviewer built to get a wrong structure past the checks. Asked over
+//! the protocol, as the interface asks. Needs LSD and the chemistry service.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stderr)]
+
+mod common;
+
+use common::{Session, length, session, settled};
+use desk_app::candidates::{Candidate, CandidateList};
+use desk_app::output::report::report;
+use desk_app::rpc::{Reply, handle};
+use desk_core::model::{Actor, EngineRun, Id, Link, LinkKind, LinkStatus, Ranking};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
+fn ready() -> Option<Session> {
+    let s = session();
+    if s.app.places.lsd.is_none() || s.app.places.chem.is_none() {
+        assert!(std::env::var_os("AILSA_DESK_REQUIRE_ENGINES").is_none(), "LSD or the chemistry service is missing");
+        eprintln!("skipped: LSD or the chemistry service is missing");
+        return None;
+    }
+    s.work_through();
+    settled(&s);
+    Some(s)
+}
+
+fn ask(s: &Session, method: &str, params: Value) -> Value {
+    match handle(&s.app, method, params).unwrap_or_else(|e| panic!("{method}: {e}")) {
+        Reply::Json(value) => value,
+        Reply::Data(..) => panic!("no data expected"),
+    }
+}
+
+fn run(s: &Session, cmd: &str, args: Value) -> Value {
+    ask(s, "run", json!({ "command": { "cmd": cmd, "args": args } }))
+}
+
+fn set_link(s: &Session, link: &Id, status: &str, reach: Option<[u8; 2]>) {
+    run(s, "links.set", json!({ "links": [link], "status": status, "a": null, "b": null, "reach": reach }));
+}
+
+fn hmbc(s: &Session, carbon: f64, proton_on: f64) -> Id {
+    let (c, h) = (s.atom(carbon).id, s.atom(proton_on).id);
+    let state = s.app.state().unwrap();
+    state.all::<Link>().find(|l| l.kind == LinkKind::Hmbc && l.a.contains(&c) && l.b.contains(&h)).unwrap().id.clone()
+}
+
+fn candidates(s: &Session) -> Vec<Candidate> {
+    serde_json::from_value::<CandidateList>(ask(s, "candidates", json!({ "most": 50 }))).unwrap().items
+}
+
+fn checks(s: &Session) -> Vec<Value> {
+    ask(s, "checks", json!({})).as_array().unwrap().clone()
+}
+
+fn kind<'a>(list: &'a [Value], kind: &str) -> Option<&'a Value> {
+    list.iter().find(|c| c["kind"] == kind)
+}
+
+fn refs(check: &Value) -> BTreeSet<Id> {
+    check["refs"].as_array().unwrap().iter().map(|r| Id::from(r.as_str().unwrap())).collect()
+}
+
+fn en(value: &Value) -> &str {
+    value["text"]["en"].as_str().unwrap()
+}
+
+fn sentences(value: &Value) -> Vec<&str> {
+    value.as_array().unwrap().iter().map(en).collect()
+}
+
+/// A ranked search in the record, which a conclusion needs.
+fn recorded(s: &Session) -> Id {
+    let id = Id::from(run(s, "search.start", json!({ "long_range": null }))["created"][0].as_str().unwrap());
+    let end = Instant::now() + Duration::from_secs(60);
+    while s.app.is_busy_with(&id) || !s.app.state().unwrap().all::<Ranking>().any(|k| k.run == id) {
+        assert!(Instant::now() < end);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    id
+}
+
+/// Concludes on a candidate with everything the draft offers, as the window does.
+fn conclude(s: &Session, key: &str) -> Value {
+    recorded(s);
+    let draft = ask(s, "conclusion.draft", json!({ "key": key }));
+    let take = |list: &Value| -> Vec<Value> {
+        list.as_array().unwrap().iter().map(|o| json!({ "text": en(o), "refs": o["refs"] })).collect()
+    };
+    let (support, open) = (take(&draft["support"]), take(&draft["open"]));
+    run(s, "conclusion.declare", json!({ "kind": "proposal", "key": key, "support": support, "open": open }));
+    draft
+}
+
+/// Everything the report says about doubts, wherever it stands.
+fn reported(s: &Session) -> String {
+    let (report, _) = report(&s.app).unwrap();
+    let mut said: Vec<String> = report.open.iter().map(|c| c.text.en.clone()).collect();
+    said.extend(report.checks.iter().map(|c| c.text.en.clone()));
+    said.join("\n")
+}
+
+#[test]
+fn a_shift_away_from_its_own_signal_is_an_objection_everywhere() {
+    let Some(s) = ready() else { return };
+    set_link(&s, &hmbc(&s, 107.20, 29.43), "used", None);
+    settled(&s);
+    let first = candidates(&s).remove(0);
+    assert!(kind(&checks(&s), "poor_fit").is_some(), "the wrong structure fits badly at first");
+    assert!(kind(&checks(&s), "shift_off_signal").is_none());
+    // One digit less is no other value.
+    let round = s.atom(47.54).id;
+    let set = |atom: &Id, shift: f64| {
+        let rest = json!({ "atom": atom, "shift": shift, "hydrogens": null, "hybrid": null, "charge": null,
+            "valence": null, "proton_shifts": null });
+        run(&s, "atoms.set", rest);
+    };
+    set(&round, 47.5);
+    // Entered as the wrong structure would have it.
+    let mut wrong = BTreeSet::new();
+    for atom in first.atoms.iter().filter(|a| a.outside) {
+        set(atom.id.as_ref().unwrap(), (atom.predicted.unwrap() * 10.0).round() / 10.0);
+        wrong.insert(atom.id.clone().unwrap());
+    }
+    assert!(wrong.len() >= 3);
+    settled(&s);
+    let list = checks(&s);
+    assert!(kind(&list, "poor_fit").is_none(), "the danger: it now seems to fit");
+    let said = kind(&list, "shift_off_signal").expect("nothing says that the shifts are not those measured");
+    assert_eq!((said["weight"].as_str(), refs(said)), (Some("objection"), wrong.clone()));
+    let state = s.app.state().unwrap();
+    let one = state.get::<desk_core::model::Atom>(wrong.first().unwrap()).unwrap();
+    assert!(en(said).contains(&format!("{:.2}", one.shift.unwrap())), "{}", en(said));
+
+    let draft = conclude(&s, &candidates(&s)[0].key);
+    let open = draft["open"].as_array().unwrap();
+    assert!(open.iter().any(|o| o["needed"] == true && refs(o) == wrong), "{draft}");
+    assert!(reported(&s).contains(en(said)));
+
+    // A carbon typed in where no signal lies.
+    run(&s, "atoms.remove", json!({ "atoms": [s.atom(38.13).id] }));
+    let typed = json!({ "element": "C", "shift": 45.0, "hydrogens": [1], "hybrid": ["sp3"], "proton_shifts": [2.1],
+        "peak": null });
+    let typed = Id::from(run(&s, "atoms.add", typed)["created"][0].as_str().unwrap());
+    settled(&s);
+    assert_eq!(refs(kind(&checks(&s), "shift_unmeasured").unwrap()), BTreeSet::from([typed]));
+}
+
+#[test]
+fn carbons_without_a_shift_are_counted_and_named() {
+    let Some(s) = ready() else { return };
+    let gone: BTreeSet<Id> = [199.95, 163.11, 117.32].map(|x| s.atom(x).id).into();
+    run(&s, "atoms.clear_shift", json!({ "atoms": gone }));
+    let state = s.app.state().unwrap();
+    for id in &gone {
+        let atom = state.get::<desk_core::model::Atom>(id).unwrap();
+        assert!(atom.shift.is_none() && atom.peak.is_none() && atom.hydrogens.allowed == [0]);
+    }
+    settled(&s);
+    let first = candidates(&s).remove(0);
+    assert_eq!(first.compared, 11);
+    let list = checks(&s);
+    let said = kind(&list, "shifts_missing").expect("nothing says that three carbons were not compared");
+    assert_eq!((said["weight"].as_str(), refs(said)), (Some("caution"), gone));
+    assert!(en(said).contains("3 of 14"), "{}", en(said));
+    let draft = conclude(&s, &first.key);
+    assert!(sentences(&draft["support"]).iter().any(|t| t.contains("11 of its 14 carbons")), "{draft}");
+    assert!(reported(&s).contains(en(said)));
+    // With all shifts there, the number stands beside the mean as well.
+    s.app.change(|desk| desk.withdraw(&Actor::Human, clearing(desk))).unwrap();
+    settled(&s);
+    assert!(kind(&checks(&s), "shifts_missing").is_none());
+    let draft = ask(&s, "conclusion.draft", json!({ "key": candidates(&s)[0].key }));
+    assert!(sentences(&draft["support"]).iter().any(|t| t.contains("all 14 carbons")), "{draft}");
+}
+
+/// The step that took the shifts away.
+fn clearing(desk: &desk_core::desk::Desk) -> u64 {
+    let entries = desk.journal().entries();
+    entries.iter().rev().find(|e| e.command.known().is_some_and(|c| c.name() == "atoms.clear_shift")).unwrap().step
+}
+
+#[test]
+fn a_conclusion_on_another_candidate_is_judged_by_that_one() {
+    let Some(s) = ready() else { return };
+    let all = candidates(&s);
+    let (first, second) = (&all[0], &all[1]);
+    assert!(first.mean.unwrap() < 2.0 && second.mean.unwrap() > 5.0);
+    recorded(&s);
+    let draft = ask(&s, "conclusion.draft", json!({ "key": second.key }));
+    // What speaks against it is no support.
+    assert!(!sentences(&draft["support"]).iter().any(|t| t.contains("ppm")), "{}", draft["support"]);
+    let open = sentences(&draft["open"]).join("\n");
+    assert!(open.contains("Candidate 2 fits the 13C shifts badly: 7."), "{open}");
+    assert!(!open.contains("first candidate:"), "{open}");
+
+    conclude(&s, &second.key);
+    let list = checks(&s);
+    for (what, needed) in [("poor_fit", "objection"), ("not_first", "objection")] {
+        assert_eq!(kind(&list, what).unwrap_or_else(|| panic!("{what}: {list:?}"))["weight"], needed);
+    }
+    assert!(kind(&list, "one_atom_off").is_none(), "that is said about the first one");
+    // The correlations held against it are those a separate count finds in its drawing.
+    let state = s.app.state().unwrap();
+    let held: Vec<&Link> =
+        state.all::<Link>().filter(|l| l.status == LinkStatus::Held && l.kind != LinkKind::OneBond).collect();
+    let far = |c: &Candidate, further: bool| -> BTreeSet<Id> {
+        let spans = |l: &&&Link| length(c, l).is_some_and(|n| if further { n > 4 } else { n == 4 });
+        held.iter().filter(spans).map(|l| l.id.clone()).collect()
+    };
+    assert_eq!(refs(kind(&list, "held_back_violated").unwrap()), far(second, true));
+    assert_eq!(refs(kind(&list, "held_back_long").unwrap()), far(second, false));
+    assert_ne!(far(first, true), far(second, true), "the two do not differ, so this proves nothing");
+    // Bonds without support are bonds of the structure drawn.
+    let bonds: BTreeSet<BTreeSet<String>> = second
+        .bonds
+        .iter()
+        .map(|b| [b.a, b.b].map(|i| label(&s, second.atoms[i as usize].id.as_ref().unwrap())).into())
+        .collect();
+    let bare = en(kind(&list, "unsupported").unwrap());
+    let named = bare.split(['.', ' ', ',']).filter(|w| w.contains('–'));
+    for name in named {
+        let ends: BTreeSet<String> = name.split('–').map(str::to_owned).collect();
+        assert!(bonds.contains(&ends), "{name} is no bond of the structure concluded on: {bare}");
+    }
+    let said = reported(&s);
+    assert!(
+        said.contains("Candidate 2 fits the 13C shifts badly") && !said.contains("in the first candidate"),
+        "{said}"
+    );
+}
+
+fn label(s: &Session, id: &Id) -> String {
+    s.app.state().unwrap().get::<desk_core::model::Atom>(id).unwrap().label.clone()
+}
+
+#[test]
+fn a_correlation_allowed_to_span_four_bonds_is_named() {
+    let Some(s) = ready() else { return };
+    let decisive = hmbc(&s, 163.11, 17.83);
+    set_link(&s, &decisive, "used", Some([2, 4]));
+    settled(&s);
+    let first = candidates(&s).remove(0);
+    let state = s.app.state().unwrap();
+    assert_eq!(length(&first, state.get::<Link>(&decisive).unwrap()), Some(4));
+    let list = checks(&s);
+    let said = kind(&list, "longer_allowed").expect("nothing says that the result rests on a coupling over four bonds");
+    assert_eq!((said["weight"].as_str(), refs(said)), (Some("caution"), BTreeSet::from([decisive.clone()])));
+    assert!(!en(kind(&list, "long_range_not_tried").unwrap()).starts_with("All correlations"));
+    let draft = conclude(&s, &first.key);
+    let all = &draft["support"].as_array().unwrap()[0];
+    assert!(en(all).contains("Longer than usual") && en(all).contains(": 4"), "{all}");
+    assert!(sentences(&draft["open"]).contains(&en(said)));
+    assert!(reported(&s).contains(en(said)));
+}
+
+#[test]
+fn what_was_tried_is_counted_by_what_happened() {
+    let Some(s) = ready() else { return };
+    assert!(kind(&checks(&s), "tried").is_none());
+    let (misleading, decisive) = (hmbc(&s, 107.20, 29.43), hmbc(&s, 163.11, 17.83));
+    // In and out again: two other sets of entries, nothing left of it.
+    set_link(&s, &misleading, "used", None);
+    s.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
+    // Without a part in the search either way.
+    set_link(&s, &decisive, "rejected", None);
+    set_link(&s, &decisive, "used", Some([2, 4]));
+    settled(&s);
+    let list = checks(&s);
+    let said = kind(&list, "tried").expect("nothing says what was tried");
+    assert_eq!(refs(said), BTreeSet::from([misleading.clone(), decisive.clone()]));
+    let words = en(said);
+    for part in
+        ["2 correlations", "3 times", "1 of these steps was taken back", "changed 3 times", "no search was started"]
+    {
+        assert!(words.contains(part), "{part}: {words}");
+    }
+    let draft = conclude(&s, &candidates(&s)[0].key);
+    assert!(sentences(&draft["open"]).iter().any(|t| t.starts_with("2 correlations were switched")), "{draft}");
+    let after = checks(&s);
+    assert!(en(kind(&after, "tried").unwrap()).contains("1 search was started"));
+    assert_eq!(s.app.state().unwrap().all::<EngineRun>().count(), 1);
+}
+
+#[test]
+fn the_rival_is_named_by_the_order_and_by_the_mean() {
+    let Some(s) = ready() else { return };
+    let all = candidates(&s);
+    let means: Vec<f64> = all.iter().map(|c| c.mean.unwrap()).collect();
+    let closest = all[1..].iter().min_by(|a, b| a.mean.unwrap().total_cmp(&b.mean.unwrap())).unwrap();
+    assert!(means[1] > closest.mean.unwrap(), "order and mean agree here, so this proves nothing: {means:?}");
+    recorded(&s);
+    let draft = ask(&s, "conclusion.draft", json!({ "key": all[0].key }));
+    let rivals = sentences(&draft["open"]).into_iter().filter(|t| t.contains("rival")).collect::<Vec<_>>().join("\n");
+    assert!(rivals.contains(&all[1].smiles) && rivals.contains(&closest.smiles), "{rivals}");
+}
+
+#[test]
+fn a_search_cut_short_does_not_claim_that_there_is_more() {
+    let Some(s) = ready() else { return };
+    let all = candidates(&s).len();
+    // Enough solutions for all structures, too few for all their assignments.
+    let limit = json!({ "engine": null, "time_limit_s": null, "max_solutions": 24, "long_range": null,
+        "forbidden_rings": null, "bredt": null, "max_combinations": null, "extra_lsd": null });
+    run(&s, "search.set", limit);
+    let run = recorded(&s);
+    let state = s.app.state().unwrap();
+    let ended = state.get::<EngineRun>(&run).unwrap();
+    assert!(!ended.outcome.is_complete(), "{:?}", ended.outcome);
+    let list = ask(&s, "checks", json!({ "run": run })).as_array().unwrap().clone();
+    let said = en(kind(&list, "incomplete").unwrap());
+    assert!(said.contains("There may be more") && !said.contains("not all"), "{said}");
+    assert!(ended.structures as usize <= all);
+}
+
+#[test]
+fn what_the_settings_let_be_longer_and_what_is_held_shorter_is_named() {
+    let Some(s) = ready() else { return };
+    let decisive = hmbc(&s, 163.11, 17.83);
+    set_link(&s, &decisive, "used", None);
+    let limit = json!({ "engine": null, "time_limit_s": null, "max_solutions": null, "long_range": 1,
+        "forbidden_rings": null, "bredt": null, "max_combinations": null, "extra_lsd": null });
+    run(&s, "search.set", limit);
+    settled(&s);
+    let first = candidates(&s).remove(0);
+    let state = s.app.state().unwrap();
+    let long: BTreeSet<Id> = state
+        .all::<Link>()
+        .filter(|l| l.status == LinkStatus::Used && l.kind != LinkKind::OneBond)
+        .filter(|l| length(&first, l).unwrap() > 3)
+        .map(|l| l.id.clone())
+        .collect();
+    assert_eq!(long, BTreeSet::from([decisive]));
+    assert_eq!(refs(kind(&checks(&s), "longer_tolerated").expect("nothing says which one is long")), long);
+    let short = hmbc(&s, 57.93, 19.70);
+    set_link(&s, &short, "used", Some([2, 2]));
+    settled(&s);
+    assert_eq!(refs(kind(&checks(&s), "reach_narrowed").unwrap()), BTreeSet::from([short]));
+}

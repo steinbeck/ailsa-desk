@@ -2,6 +2,35 @@
 import { define } from "./define";
 
 export const insightTexts = define({
+  "fromFile.title": { en: "Structure from the file", de: "Struktur aus der Datei" },
+  "fromFile.name": { en: "Structure from “{name}”: {smiles}", de: "Struktur aus „{name}“: {smiles}" },
+  "fromFile.place": {
+    en: "The search finds it as well, on place {n} of {m}.",
+    de: "Auch die Suche findet sie, auf Platz {n} von {m}.",
+  },
+  "fromFile.among": { en: "It is one of the {m} candidates.", de: "Sie ist einer der {m} Kandidaten." },
+  "fromFile.fits": {
+    en: "It satisfies all entries, but no complete list of candidates exists yet.",
+    de: "Sie erfüllt alle Einträge; eine vollständige Kandidatenliste gibt es noch nicht.",
+  },
+  "fromFile.excluded": {
+    en: "It is not among the candidates: {n} entries stand against it.",
+    de: "Sie ist nicht unter den Kandidaten: {n} Einträge sprechen dagegen.",
+    one: {
+      en: "It is not among the candidates: one entry stands against it.",
+      de: "Sie ist nicht unter den Kandidaten: Ein Eintrag spricht dagegen.",
+    },
+  },
+  "fromFile.otherAtoms": {
+    en: "It is made of other atoms than the entries say.",
+    de: "Sie besteht aus anderen Atomen, als die Einträge sagen.",
+  },
+  "fromFile.why": { en: "Show why", de: "Gründe zeigen" },
+  "fromFile.remarks": {
+    en: "{n} notes on the file",
+    de: "{n} Hinweise zur Datei",
+    one: { en: "1 note on the file", de: "1 Hinweis zur Datei" },
+  },
   "idea.title": { en: "Your own idea", de: "Deine Vermutung" },
   "idea.action": { en: "Test a structure of your own", de: "Eigene Vermutung prüfen" },
   "idea.placeholder": { en: "Structure as SMILES or InChI", de: "Struktur als SMILES oder InChI" },
@@ -62,6 +91,28 @@ export const insightTexts = define({
     en: "Mean deviation from the ¹³C shifts {mean} ppm; the first candidate has {first} ppm.",
     de: "Mittlere Abweichung von den ¹³C-Verschiebungen {mean} ppm; der erste Kandidat hat {first} ppm.",
   },
+  "compared.some": {
+    en: "only {n} of {m} carbons compared, the others have no shift",
+    de: "nur {n} von {m} Kohlenstoffen verglichen, die übrigen haben keine Verschiebung",
+  },
+  "compared.inside": {
+    en: "all {m} compared carbons within the usual range",
+    de: "alle {m} verglichenen Kohlenstoffe im üblichen Bereich",
+  },
+  "atoms.notANumber": { en: "“{text}” is not a number.", de: "„{text}“ ist keine Zahl." },
+  "doubts.counting": {
+    en: "Counting again. The numbers belong to the entries before the last change.",
+    de: "Wird neu gezählt. Die Zahlen gehören zu den Einträgen vor der letzten Änderung.",
+  },
+  "doubts.earlier": {
+    en: "This belongs to the entries before the last change.",
+    de: "Dies gehört zu den Einträgen vor der letzten Änderung.",
+  },
+  "doubts.byHand": {
+    en: "The LSD input is written by hand. These numbers are counted from the entries of the project, not from that text.",
+    de: "Die LSD-Eingabe ist von Hand geschrieben. Diese Zahlen gelten für die Einträge des Projekts, nicht für diesen Text.",
+  },
+  "doubts.before": { en: "before", de: "vorher" },
   "pair.view": { en: "What is compared", de: "Was verglichen wird" },
   "pair.few": { en: "Side by side", de: "Nebeneinander" },
   "pair.all": { en: "All {n}", de: "Alle {n}" },
@@ -93,6 +144,7 @@ export const insightTexts = define({
   "pair.strength": { en: "{n} times the noise", de: "{n}-faches Rauschen" },
   "pair.bonds": { en: "{n} bonds", de: "{n} Bindungen", one: { en: "1 bond", de: "1 Bindung" } },
   "pair.otherwise": { en: "({n} with another assignment)", de: "({n} bei anderer Zuordnung)" },
+  "judge.title": { en: "Judged candidates", de: "Beurteilte Kandidaten" },
   "judge.favourOpen": { en: "Favour…", de: "Bevorzugen…" },
   "judge.rejectOpen": { en: "Reject…", de: "Verwerfen…" },
   "judge.favour": { en: "Favour", de: "Bevorzugen" },
@@ -164,6 +216,11 @@ export const insightTexts = define({
     en: "An HMBC signal can also come from a coupling over four bonds. Here you see whether the first candidate stays first if one or two correlations do, whichever they are.",
     de: "Ein HMBC-Signal kann auch von einer Kopplung über vier Bindungen stammen. Hier siehst Du, ob der erste Kandidat vorn bleibt, wenn das für eine oder zwei Korrelationen gilt, egal für welche.",
   },
+  "stability.own": {
+    en: "Not among these, because their reach was set by hand and holds in every search:",
+    de: "Nicht darunter, weil ihre Reichweite von Hand festgelegt ist und in jeder Suche gilt:",
+  },
+  "stability.ownReach": { en: "{from} to {to} bonds", de: "{from} bis {to} Bindungen" },
   "stability.allowed": { en: "Over four bonds", de: "Über vier Bindungen" },
   "stability.structures": { en: "Structures", de: "Strukturen" },
   "stability.first": { en: "First candidate", de: "Erster Kandidat" },

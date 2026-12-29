@@ -141,7 +141,7 @@ pub fn read(source: &dyn Source, find: &Find) -> Result<Dataset> {
     {
         let changes = if name.is_empty() { String::new() } else { format!(", {name} changes from one to the next") };
         remarks.push(format!("a series of {} one-dimensional spectra{changes}", rows.count));
-        axes.insert(0, Axis::new(rows.count, Domain::Time, Unit::Points, 0.0, 1.0));
+        axes.insert(0, Axis::rows(rows.count));
     } else if layout.dimensions() == 2 {
         let (encoding, change) = measurement.encoding(&experiment, &mut remarks);
         let per_increment = per_increment(encoding);

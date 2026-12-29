@@ -221,8 +221,8 @@ const main = define({
     de: "Verschiebungen trennen es nicht vom ersten",
   },
   "candidates.ordered": {
-    en: "Deviation from predicted ¹³C shifts",
-    de: "Abweichung von der ¹³C-Vorhersage",
+    en: "Ordered by all ¹³C shifts together, not by the mean deviation alone",
+    de: "Geordnet nach allen ¹³C-Verschiebungen zusammen, nicht nur nach dem Mittel",
   },
   "candidates.average": { en: "{mean} ppm on average", de: "{mean} ppm im Mittel" },
   "candidates.compare": { en: "Compare", de: "Vergleichen" },

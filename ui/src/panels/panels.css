@@ -333,6 +333,23 @@
   background: var(--panel-raised);
   box-shadow: inset 3px 0 0 var(--mark);
 }
+/* What the opened file says stands apart from what the search says. */
+.from-file {
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel-raised);
+}
+.from-file h3 {
+  font-size: inherit;
+  font-weight: 600;
+}
+.from-file .button {
+  margin-inline-start: -8px;
+}
+.from-file-warning .icon {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
 .candidate-text {
   display: flex;
   flex-direction: column;

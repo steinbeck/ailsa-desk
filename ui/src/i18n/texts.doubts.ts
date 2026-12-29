@@ -10,13 +10,13 @@ export const doubtTexts = define({
   },
   "doubts.more": {
     en: "{n} more things to know",
-    de: "{n} weitere Hinweise",
-    one: { en: "1 more thing to know", de: "1 weiterer Hinweis" },
+    de: "{n} weitere Punkte",
+    one: { en: "1 more thing to know", de: "1 weiterer Punkt" },
   },
   "doubts.some": {
     en: "{n} things to know",
-    de: "{n} Hinweise",
-    one: { en: "1 thing to know", de: "1 Hinweis" },
+    de: "{n} Punkte zum Ergebnis",
+    one: { en: "1 thing to know", de: "1 Punkt zum Ergebnis" },
   },
   "doubts.nothing": {
     en: "As soon as a search has a result, this is where everything is listed that speaks against it or that it cannot say.",
@@ -73,8 +73,7 @@ export const doubtTexts = define({
   },
   "doubts.correlation": { en: "Correlation", de: "Korrelation" },
   "doubts.strength": { en: "Peak / noise", de: "Signal / Rauschen" },
-  "doubts.usual": { en: "2–3 bonds", de: "2–3 Bindungen" },
-  "doubts.usualCosy": { en: "Neighbours", de: "Nachbarn" },
+  "doubts.usual": { en: "2–3 bonds (COSY 3)", de: "2–3 Bindungen (COSY 3)" },
   "doubts.upTo": { en: "Up to {n}", de: "Bis zu {n}" },
   "doubts.notUsed": { en: "Not used", de: "Nicht benutzt" },
   "doubts.atLeast": { en: "≥ {n}", de: "≥ {n}" },

@@ -19,6 +19,10 @@ They are ordered by how well their predicted ¹³C shifts match yours. Dotted ri
 
 A mean deviation of about 2 ppm is common for right structures. If even the first one is far worse, the right structure may not be in the list at all.
 
+## Structure from the file
+
+If you opened a record with a structure (NMReDATA), that structure stands above the candidates. The app says whether your entries allow it and where it stands in the list. The search does not know it: if it finds the structure as well, that is a point in its favour. If entries stand against it, look at them before you decide which of the two is wrong.
+
 ## Switch it off
 
 For large molecules the search after every change can be a burden. Switch it off or change its limits in the [settings](action:settings), and search when you want to.

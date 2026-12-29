@@ -36,7 +36,7 @@ pub fn process(data: &Dataset, recipe: &Recipe) -> Result<Dataset> {
             let mut columns = vec![0.0f64; n1 * n2];
             indirect.run(&rows, n2, &mut columns, |r, q, out| {
                 for ((o, r), q) in out.iter_mut().zip(r).zip(q) {
-                    *o = combine(*r, *q, m1, m2, indirect.scheme == Scheme::Single);
+                    *o = combine(*r, *q, m1, m2, indirect.scheme.is_single());
                 }
             });
             Ok(finish_2d(columns, plan.axes, &data.experiment, plan.remarks, recipe.baseline))
@@ -57,6 +57,18 @@ enum Scheme {
     PairAlternating,
     /// Echo and antiecho row.
     EchoAntiecho,
+    /// Every row is a spectrum of its own and stays one.
+    Series,
+}
+
+/// Scheme, sampling, signals measured, signals with those predicted, points of the spectrum.
+type SlowPlan = (Scheme, Sampling, usize, usize, usize);
+
+impl Scheme {
+    /// The slow dimension has no imaginary part of its own.
+    fn is_single(self) -> bool {
+        matches!(self, Self::Single | Self::Series)
+    }
 }
 
 struct Indirect {
@@ -84,6 +96,13 @@ fn width_of(axis: &Axis, halves: bool) -> f64 {
 
 /// Axis of the spectrum with `size` points that belongs to a recorded axis.
 fn frequency_axis(axis: &Axis, width: f64, size: usize) -> Axis {
+    if axis.width_hz.is_none() && axis.unit == Unit::Points {
+        // Nobody knows how far the points lie apart: a scale in Hz would be made up.
+        let mut out = Axis::new(size, Domain::Frequency, Unit::Points, 0.0, 1.0);
+        out.nucleus = axis.nucleus.clone();
+        out.reference_mhz = axis.reference_mhz;
+        return out;
+    }
     let centre = axis.centre_ppm.filter(|c| c.is_finite());
     let mhz = axis.reference_mhz.filter(|f| f.is_finite() && *f > 0.0);
     let (unit, scale, middle) = match (centre, mhz) {
@@ -140,9 +159,13 @@ impl Plan {
             (None, _) => Sampling::RealUnsigned,
         };
         let n2 = choose_size(direct_recipe.size, sampling.complex_points(direct_axis.size));
-        let indirect = if dimensions == 2 {
+        let mut slow = || -> Result<Option<SlowPlan>> {
+            if dimensions < 2 {
+                return Ok(None);
+            }
             let (axis, r) = (&data.axes[0], &recipe.dims[0]);
             let (scheme, sampling) = match axis.encoding {
+                _ if axis.unit == Unit::Rows => (Scheme::Series, Sampling::Complex),
                 None | Some(Encoding2D::Qf) => (Scheme::Single, Sampling::ComplexMirrored),
                 Some(Encoding2D::Tppi) => (Scheme::SingleReal, Sampling::Real),
                 Some(Encoding2D::Qsec) => (Scheme::SingleReal, Sampling::RealUnsigned),
@@ -163,6 +186,9 @@ impl Plan {
             }
             // settings count signals as they were recorded
             let count = |signals: usize| if paired { signals.div_ceil(2) } else { signals };
+            if scheme == Scheme::Series {
+                return Ok(Some((scheme, sampling, available, available, available)));
+            }
             let measured = r.points.map_or(available, |p| count(p).clamp(1, available));
             let total = r.predict.map_or(measured, |p| count(p).clamp(measured, 8 * measured));
             if total > measured {
@@ -172,10 +198,9 @@ impl Plan {
                 ));
             }
             let size = choose_size(r.size, sampling.complex_points(total));
-            Some((scheme, sampling, measured, total, size))
-        } else {
-            None
+            Ok(Some((scheme, sampling, measured, total, size)))
         };
+        let indirect = slow()?;
         if direct_recipe.predict.is_some() {
             return Err(Error::Setting("linear prediction is meant for the indirect dimension".into()));
         }
@@ -199,8 +224,14 @@ impl Plan {
         );
         let mut axes = vec![frequency_axis(direct_axis, direct_width, n2)];
         let indirect = indirect.map(|(scheme, sampling, measured, total, size)| {
-            let width = width_of(&data.axes[0], !matches!(scheme, Scheme::Single));
-            axes.insert(0, frequency_axis(&data.axes[0], width, size));
+            let width = width_of(&data.axes[0], !scheme.is_single());
+            axes.insert(
+                0,
+                match scheme {
+                    Scheme::Series => data.axes[0].clone(),
+                    _ => frequency_axis(&data.axes[0], width, size),
+                },
+            );
             let recipe = &recipe.dims[0];
             let settings = LineSettings { recipe, size, available: total, sampling, width, group_delay: 0.0, unphased };
             Indirect { line: Line::new(&settings, &mut planner), scheme, measured }
@@ -236,7 +267,7 @@ impl Indirect {
     /// imaginary (`q`) in the direct dimension, both complex in the indirect one. For [`Scheme::Single`] `q` is zero.
     fn run<T: Send>(&self, rows: &[C64], n2: usize, out: &mut [T], finish: impl Fn(&[C64], &[C64], &mut [T]) + Sync) {
         let n1 = self.line.size;
-        let per_point = if matches!(self.scheme, Scheme::Single | Scheme::SingleReal) { 1 } else { 2 };
+        let per_point = if matches!(self.scheme, Scheme::Single | Scheme::SingleReal | Scheme::Series) { 1 } else { 2 };
         let measured = self.measured.min(self.line.used);
         let taken = measured * per_point;
         let zero = C64::default();
@@ -269,6 +300,7 @@ impl Indirect {
                         predictor.extend(series, measured);
                     };
                     match self.scheme {
+                        Scheme::Series => r.iter_mut().enumerate().for_each(|(k, r)| *r = row(k)),
                         Scheme::Single => {
                             load(series, &row);
                             self.line.run(|k| series[k], work, r);
@@ -347,7 +379,8 @@ fn finish_2d(
     correction: Baseline,
 ) -> Dataset {
     let (n1, n2) = (axes[0].size, axes[1].size);
-    if correction != Baseline::None {
+    // From one spectrum of a series to the next there is no baseline.
+    if correction != Baseline::None && axes[0].unit != Unit::Rows {
         columns.par_chunks_mut(n1).for_each(|c| {
             baseline::subtract(c, correction);
         });
@@ -415,7 +448,7 @@ impl Unphased {
                         *o = [small(r), small(q)];
                     }
                 });
-                Parts::Two { points, single: indirect.scheme == Scheme::Single }
+                Parts::Two { points, single: indirect.scheme.is_single() }
             }
         };
         Ok(Self { axes: plan.axes, experiment: data.experiment.clone(), remarks: plan.remarks, parts })

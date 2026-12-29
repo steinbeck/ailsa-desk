@@ -25,6 +25,7 @@ pub enum ExperimentKind {
     Other2d,
     MassSpectrum,
     Infrared,
+    Raman,
     UvVis,
     Unknown,
 }

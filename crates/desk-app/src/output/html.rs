@@ -311,6 +311,7 @@ impl Page<'_> {
             }
             Headline::NotEnoughData => self.say("The data are not sufficient", "Die Daten reichen nicht aus"),
             Headline::NotConcluded => self.say("No conclusion yet", "Noch kein Schluss gezogen"),
+            Headline::FromFile => self.say("Structure from the file", "Struktur aus der Datei"),
         };
         let _ = writeln!(self.out, "<h1>{head}</h1>");
         if let Some(by) = &r.concluded_by {
@@ -329,6 +330,20 @@ impl Page<'_> {
                 )),
                 None => self.say("There is no structure to report yet.", "Noch gibt es keine Struktur zu berichten."),
             };
+            let _ = writeln!(self.out, "<p>{words}</p>");
+        }
+        if r.headline == Headline::FromFile {
+            let mut words = self.text(&text!(
+                "Shown is the structure the opened file came with. No conclusion has been drawn yet.",
+                "Zu sehen ist die Struktur, die in der geöffneten Datei stand. Ein Schluss ist noch nicht gezogen."
+            ));
+            if let Some([place, n]) = r.place {
+                words.push(' ');
+                words.push_str(&self.text(&text!(
+                    "The search finds it as well, on place {} of {}.",
+                    "Auch die Suche findet sie, auf Platz {} von {}."; place, n
+                )));
+            }
             let _ = writeln!(self.out, "<p>{words}</p>");
         }
         if r.changed_since.is_some() {

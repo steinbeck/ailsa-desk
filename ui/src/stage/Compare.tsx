@@ -5,11 +5,12 @@
 import { useEffect, useState } from "react";
 import { Radio, RadioGroup } from "react-aria-components";
 import { useCandidates } from "../core/candidates";
-import { inOrder, useAll } from "../core/project";
+import { inOrder, useAll, useProject } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import { ppm, useT } from "../i18n";
+import { CarbonsCompared } from "../insight/CarbonsCompared";
 import { useCompared } from "../insight/compare";
 import { IdeaPanel } from "../insight/IdeaPanel";
 import { useIdea } from "../insight/idea";
@@ -20,7 +21,9 @@ import { Structure } from "../molecule/Structure";
 
 export function Compare() {
   const t = useT();
-  const { list, chosen } = useCandidates();
+  const { list, chosen, problem } = useCandidates();
+  // Until the search for the present entries has ended, everything here still belongs to those before.
+  const stale = useProject(s => problem !== null && s.live?.problem !== problem);
   const items = list?.items ?? [];
   // Without a choice the first two are compared: what separates them is the question that matters most.
   const chosenOnes =
@@ -49,8 +52,9 @@ export function Compare() {
   };
   const rows = picked.length > 1 ? [...atoms].sort((a, b) => spread(b) - spread(a)) : atoms;
   return (
-    <div className="scroll compare">
+    <div className="scroll compare" data-stale={stale || undefined}>
       <IdeaPanel />
+      {stale ? <p className="attention compare-stale">{t("candidates.stale")}</p> : null}
       {total > 1 ? (
         <div className="compare-view">
           <RadioGroup
@@ -93,11 +97,7 @@ export function Compare() {
                 <figcaption>
                   <span className={c.key === own?.key ? "idea-name small" : "small soft"}>{names[i]}</span>
                   {c.mean !== null ? <strong>{t("candidates.mean", { mean: ppm(c.mean, 1) })}</strong> : null}
-                  {c.outside > 0 ? (
-                    <span className={c.outside > (list?.usual_outside ?? 0) ? "attention small" : "soft small"}>
-                      {t("candidates.outside", { n: c.outside, m: c.compared })}
-                    </span>
-                  ) : null}
+                  <CarbonsCompared candidate={c} usual={list?.usual_outside ?? 0} />
                   {c.rank > 0 ? <JudgeLine candidate={c.key} /> : null}
                 </figcaption>
               </figure>

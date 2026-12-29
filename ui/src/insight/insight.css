@@ -274,3 +274,15 @@
   flex-direction: column;
   align-items: flex-end;
 }
+.stability-own {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.compare-stale {
+  margin-top: 8px;
+}
+.report-compared {
+  display: flex;
+  flex-direction: column;
+}

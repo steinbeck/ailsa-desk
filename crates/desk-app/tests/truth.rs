@@ -222,6 +222,43 @@ fn another_candidate_than_the_first() {
     write(&s, "second");
 }
 
+/// Slips and liberties: a shift typed wrongly, one taken away, a correlation held to two bonds, one allowed to be long by the settings,
+/// tries that were taken back, and a second candidate concluded on.
+#[test]
+fn everything_that_makes_a_result_doubtful() {
+    let Some(s) = begun() else { return };
+    let (narrow, far) = (hmbc(&s, 57.93, 19.70), hmbc(&s, 163.11, 17.83));
+    let (typed, bare) = (s.atom(117.32).id, s.atom(47.54).id);
+    let shift = |atom, shift| Command::AtomsSet {
+        atom,
+        shift: Some(shift),
+        hydrogens: None,
+        hybrid: None,
+        charge: None,
+        valence: None,
+        proton_shifts: None,
+    };
+    run(&s, shift(typed, 139.0), "");
+    run(&s, Command::AtomsClearShift { atoms: vec![bare] }, "");
+    run(&s, set(&narrow, Some(LinkStatus::Used), Some([2, 2])), "");
+    run(&s, set(&far, Some(LinkStatus::Used), None), "");
+    run(&s, search(json!({ "long_range": 1 })), "");
+    run(&s, set(&far, Some(LinkStatus::Rejected), None), "");
+    s.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
+    solved(&s);
+    conclude(&s, 2, Language::De, &[]);
+    let said = write(&s, "doubtful");
+    for part in [
+        "C4 139.00 (signal 117.3",
+        "1 of 14 carbons has no shift",
+        "held to fewer bonds",
+        "The settings let",
+        "taken back",
+    ] {
+        assert!(said.contains(part), "{part}");
+    }
+}
+
 /// After a search all atoms were taken back: there is nothing left that a report could show.
 #[test]
 fn nothing_is_left() {
@@ -255,6 +292,22 @@ fn changed_after_the_conclusion() {
     run(&s, set(&hmbc(&s, 142.80, 107.20), Some(LinkStatus::Held), None), "is that one real?");
     run(&s, search(json!({ "forbidden_rings": [3] })), "");
     write(&s, "changed");
+}
+
+/// A project that began with a record, before anybody has concluded anything: the structure is that of the file.
+#[test]
+fn began_with_a_record() {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return;
+    }
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../spectro-io/tests/data/nmredata/eugenol");
+    run(&s, Command::DataImport { paths: vec![folder.into()] }, "");
+    let done = s.search();
+    run(&s, Command::CandidatesRank { run: done.id }, "");
+    let report = write(&s, "record");
+    assert!(report.contains("Shown is the structure the opened file came with."));
 }
 
 /// Before any search.

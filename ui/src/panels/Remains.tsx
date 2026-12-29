@@ -5,6 +5,7 @@ import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
 import { useChecks } from "../core/checks";
 import { run } from "../core/client";
+import { useFromFile } from "../core/fromFile";
 import { attempt } from "../core/notice";
 import { useAll, useProject } from "../core/project";
 import { remaining } from "../core/remaining";
@@ -14,10 +15,12 @@ import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import type { Conclusion } from "../generated/Conclusion";
 import { ppm, said, useT } from "../i18n";
+import { CarbonsCompared } from "../insight/CarbonsCompared";
 import { JudgeMark } from "../insight/JudgeLine";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
 import { ConclusionNow, useConclusion } from "./Conclude";
+import { FromFile } from "./FromFile";
 
 /** Only what was written down: the number after each step is worked out for the present alone. */
 function RemainedThen() {
@@ -159,12 +162,25 @@ function Candidates() {
   const { list, loading, failure, chosen, problem } = useCandidates();
   const present = useProject(s => s.live?.problem);
   const conclusion = useConclusion();
-  if (failure) return <p className="empty small attention">{failure}</p>;
-  if (!list || list.items.length === 0) return null;
+  const fromFile = useFromFile(s => s.file?.structure.key);
+  const brought = useFromFile(s => s.file !== null || s.failure !== null);
+  if (failure || !list || list.items.length === 0) {
+    return (
+      <>
+        {failure ? <p className="empty small attention">{failure}</p> : null}
+        {brought ? (
+          <div className="scroll candidates">
+            <FromFile />
+          </div>
+        ) : null}
+      </>
+    );
+  }
   const more = list.total - list.items.length;
   const stale = problem !== present;
   return (
     <div className="scroll candidates" aria-busy={loading} data-stale={stale || undefined}>
+      <FromFile />
       {stale ? <p className="small attention candidates-order">{t("candidates.stale")}</p> : null}
       <p className="small soft candidates-order">{list.unranked ? said(list.unranked) : t("candidates.ordered")}</p>
       <ol>
@@ -177,6 +193,7 @@ function Candidates() {
             usual={list.usual_outside ?? 0}
             chosen={chosen.includes(candidate.key)}
             concluded={candidate.key === conclusion?.key ? conclusion : null}
+            fromFile={candidate.key === fromFile}
           />
         ))}
       </ol>
@@ -191,12 +208,15 @@ function CandidateItem({
   chosen,
   concluded,
   usual,
+  fromFile,
 }: {
   candidate: Candidate;
   place: number;
   chosen: boolean;
   /** The conclusion, if it names this one. */
   concluded: Conclusion | null;
+  /** The opened file names the same structure. */
+  fromFile: boolean;
   /** So many carbons outside their range are nothing special in a right structure. */
   usual: number;
 }) {
@@ -219,14 +239,11 @@ function CandidateItem({
         {concluded ? (
           <p className="candidate-concluded">{t(concluded.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</p>
         ) : null}
+        {fromFile ? <p className="candidate-concluded">{t("fromFile.title")}</p> : null}
         {candidate.largest !== null && at !== null ? (
           <p>{t("candidates.largest", { largest: ppm(candidate.largest, 1), at: ppm(at) })}</p>
         ) : null}
-        {candidate.outside > 0 ? (
-          <p className={candidate.outside > usual ? "attention" : "soft"}>
-            {t("candidates.outside", { n: candidate.outside, m: candidate.compared })}
-          </p>
-        ) : null}
+        <CarbonsCompared candidate={candidate} usual={usual} />
         <JudgeMark candidate={candidate.key} />
         {candidate.tied ? <p className="attention">{t("candidates.tied")}</p> : null}
       </div>

@@ -80,7 +80,11 @@ class Case:
             self.structures = {s.key: s for s in (Structure(r, self.project) for r in records)}
         ranking = self.project.ranking()
         best = ranking["best"] if ranking else []
-        wanted = (self.project.conclusion or {}).get("key") or (best[0]["key"] if best else None)
+        # Without a conclusion the report speaks of the structure the file came with, otherwise of the first candidate.
+        self.brought = None if (self.project.conclusion or {}).get("key") else self.project.brought()
+        own = next((k for k, s in self.structures.items() if s.bonds == self.brought), None)
+        first = own if self.brought is not None else best[0]["key"] if best else None
+        wanted = (self.project.conclusion or {}).get("key") or first
         self.best = best
         self.ranked = next((c for c in best if c["key"] == wanted), None) if self.project.run else None
         self.structure = self.structures.get(wanted) if self.ranked else None
@@ -188,6 +192,8 @@ class Case:
             self.fail(f"not in the conclusion ({where}): {text}")
             return
         self.seen[(where, found[0]["text"])] += 1
+        if text in both and not known:
+            self.fail(f"a sentence of the app that no rule knows ({where}): {text}")
         if text not in both and known:
             self.fail(f"a sentence of the app in the wrong language or without translation ({where}): {text}")
         names = {}
@@ -266,6 +272,8 @@ class Case:
         name = f"{kind} {proton} / {other}"
         links = [l for l in p.links if p.short(l) == name]
         problems = []
+        # Two cross-peaks of a record may say the same: each has a line of its own.
+        links = [l for l in links if not self.seen[("correlation", l["id"])]] or links
         for link in links:
             peak = p.state.get(link["peak"] or "")
             n = self.structure.length(link) if self.structure else None

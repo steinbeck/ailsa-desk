@@ -122,6 +122,7 @@ pub fn sample_set(
     if let Some(solvent) = solvent {
         let solvent = solvent.trim();
         sample.solvent = (!solvent.is_empty()).then(|| solvent.to_owned());
+        sample.solvent_origin = sample.solvent.as_ref().map(|_| cx.origin());
         said.push(text!("solvent {}", "Lösungsmittel {}"; solvent));
     }
     if let Some(mass) = exact_mass {
@@ -221,6 +222,7 @@ pub fn kind_name(kind: SpectrumKind) -> &'static str {
         SpectrumKind::Other2d => "2D",
         SpectrumKind::MassSpectrum => "MS",
         SpectrumKind::Infrared => "IR",
+        SpectrumKind::Raman => "Raman",
         SpectrumKind::UvVis => "UV/Vis",
         SpectrumKind::Unknown => "?",
     }

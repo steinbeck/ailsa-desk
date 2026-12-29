@@ -2,10 +2,12 @@
 import type { Cleaned } from "../generated/Cleaned";
 import type { Export } from "../generated/Export";
 import type { Report } from "../generated/Report";
+import type { Text } from "../generated/Text";
 import { language, said, tr } from "../i18n";
 import { type Action, provideActions } from "./actionList";
 import { useCandidates } from "./candidates";
 import { request } from "./client";
+import { useFromFile } from "./fromFile";
 import { attempt, complain, tell } from "./notice";
 import { useProject } from "./project";
 import { openDialog } from "./stage";
@@ -26,7 +28,11 @@ const saved = (path: string): void => tell(tr("export.saved", { name: fileName(p
 export async function saveExport(what: Export, name: string, endings: string[]): Promise<void> {
   const path = await shell.saveAs(`${suggested(name)}.${endings[0]}`, endings);
   if (!path) return;
-  if ((await attempt(request("export", { path, export: what }).then(() => true))) !== null) saved(path);
+  const answer = await attempt(request<Text | null>("export", { path, export: what }).then(leftOut => ({ leftOut })));
+  if (!answer) return;
+  // A file that cannot hold everything says so when it is written, not when somebody misses it.
+  if (answer.leftOut) tell(`${tr("export.saved", { name: fileName(path) })}. ${said(answer.leftOut)}`);
+  else saved(path);
 }
 
 /** North America prints on Letter. */
@@ -69,6 +75,8 @@ async function saveClean(): Promise<void> {
 
 const isOpen = () => useProject.getState().status === "open";
 const hasStructure = () => (useCandidates.getState().list?.items.length ?? 0) > 0;
+/** A project that began with a record has a structure before anything was searched. */
+const hasRecord = () => hasStructure() || useFromFile.getState().file !== null;
 
 const actions: Action[] = [
   {
@@ -125,7 +133,7 @@ const actions: Action[] = [
     group: "case",
     name: () => tr("export.nmredata"),
     also: ["nmrXiv", "repository", "Repositorium"],
-    can: hasStructure,
+    can: hasRecord,
     act: () => saveExport({ what: "nmredata", key: null }, tr("export.fileNmredata"), ["sdf"]),
   },
   {

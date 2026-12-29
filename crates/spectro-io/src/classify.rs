@@ -304,7 +304,8 @@ fn correlation(key: &str) -> Option<(ExperimentKind, &'static str)> {
     if is(&["push", "psyche", "pureshift"]) {
         return Some((Other2d, "pure-shift spectrum recorded in pieces"));
     }
-    if is(&["t1ir", "invrec", "cpmg", "satrec", "t1rho", "kinetic", "zg2d"]) {
+    // Benchtop spectrometers call them so and no more.
+    if matches!(key, "t1" | "t2") || is(&["t1ir", "invrec", "cpmg", "satrec", "t1rho", "kinetic", "zg2d"]) {
         return Some((Other2d, SERIES));
     }
     None

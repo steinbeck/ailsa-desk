@@ -64,6 +64,21 @@
   gap: 10px;
   min-height: 30px;
 }
+.plot-warning {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 0 4px;
+}
+.plot-warning .icon,
+.chip .icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  align-self: center;
+  vertical-align: -2px;
+}
 .plot-doubt {
   display: flex;
   flex-wrap: wrap;
