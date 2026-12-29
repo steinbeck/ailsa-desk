@@ -14,6 +14,20 @@
     "why": true
   },
   {
+    "name": "sample.formula_from_file",
+    "text": "Takes the molecular formula that a file beside the measured data states. `offer` is its number in the report of the import. The other formulas that files state are turned down with it.",
+    "undoable": true,
+    "ai": false,
+    "why": false
+  },
+  {
+    "name": "sample.decline_formulas",
+    "text": "Turns down the molecular formulas that files beside the measured data state. The one entered stays.",
+    "undoable": true,
+    "ai": false,
+    "why": false
+  },
+  {
     "name": "data.import",
     "text": "Takes files or folders into the project. The originals stay untouched.",
     "undoable": true,

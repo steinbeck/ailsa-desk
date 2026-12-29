@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, dead_code)]
 
 use desk_app::app::{App, Event, Places};
+use desk_app::chem::ChemProgram;
 use desk_app::rpc::{Reply, handle};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
@@ -19,6 +20,21 @@ pub struct Bench {
 
 /// An open project without anything in it.
 pub fn empty() -> Bench {
+    with(None)
+}
+
+/// The same with the chemistry service; none where it is not installed. In CI its absence is a failure.
+pub fn with_chemistry() -> Option<Bench> {
+    let folder = std::env::var_os("AILSA_DESK_CHEM_RUNTIME").map(PathBuf::from).filter(|p| p.is_dir());
+    let chem = folder.and_then(|folder| ChemProgram::in_folder(&folder).ok());
+    assert!(chem.is_some() || std::env::var_os("AILSA_DESK_REQUIRE_CHEM").is_none(), "the chemistry is missing");
+    if chem.is_none() {
+        eprintln!("skipped: no chemistry service");
+    }
+    chem.map(|chem| with(Some(chem)))
+}
+
+fn with(chem: Option<ChemProgram>) -> Bench {
     let folder = tempfile::tempdir().unwrap();
     let (tell, events) = channel();
     let places = Places {
@@ -26,7 +42,7 @@ pub fn empty() -> Bench {
         scratch: folder.path().join("scratch"),
         lsd: None,
         surge: None,
-        chem: None,
+        chem,
         example: None,
     };
     let app = App::new(places, tell);

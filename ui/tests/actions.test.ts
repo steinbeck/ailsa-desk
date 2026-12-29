@@ -81,6 +81,8 @@ const COMMANDS: Record<string, Place> = {
   "rounds.restore": none("going back to a search needs the comparison beside its button, which says what would change"),
   "rules.add": "conditions.rules",
   "rules.remove": "conditions.rules",
+  "sample.decline_formulas": none("asked below the field for the formula, only while a file states one"),
+  "sample.formula_from_file": none("asked below the field for the formula, only while a file states one"),
   "sample.set": "formula.enter",
   "search.cancel": "conditions.search",
   "search.set": "conditions.search",

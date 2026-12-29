@@ -214,6 +214,11 @@ pub fn given(case: &Case, history: &History) -> Vec<Claim> {
     let mut out = Vec::new();
     if let Some(origin) = state.sample().formula_origin.filter(|_| !state.sample().formula.is_empty()) {
         let text = match &origin {
+            Origin::Human if state.sample().formula_file.is_some() => text!(
+                "The molecular formula comes from the file “{}”; a person accepted it.",
+                "Die Summenformel stammt aus der Datei „{}“; ein Mensch hat sie übernommen.";
+                state.sample().formula_file.unwrap_or_default()
+            ),
             Origin::Human => {
                 text!("A person entered the molecular formula.", "Die Summenformel hat ein Mensch eingetragen.")
             }

@@ -208,6 +208,7 @@ export const stepTexts = define({
   "field.about": { en: "About", de: "Zu" },
   "field.text": { en: "Text", de: "Text" },
   "field.exact_mass": { en: "Exact mass", de: "Exakte Masse" },
+  "field.formula_file": { en: "File the formula is from", de: "Datei, aus der die Formel stammt" },
   "field.formula": { en: "Molecular formula", de: "Summenformel" },
   "field.solvent": { en: "Solvent", de: "Lösungsmittel" },
   "field.paths": { en: "Files", de: "Dateien" },

@@ -73,6 +73,26 @@ const main = define({
     de: "Bei einem Salz nur das Ion, die Ladung am Ende: C5H14NO+",
   },
 
+  "offer.title": { en: "Formula in a file", de: "Summenformel in einer Datei" },
+  "offer.file": { en: "in the file “{file}”", de: "in der Datei „{file}“" },
+  "offer.structure": { en: "from the structure {file}", de: "aus der Struktur {file}" },
+  "offer.beside": { en: "{file} beside the opened data", de: "{file} neben den geöffneten Daten" },
+  "offer.more": { en: "and {n} more", de: "und {n} weitere" },
+  "offer.take": { en: "Take it", de: "Übernehmen" },
+  "offer.takeThis": { en: "Take {formula}", de: "{formula} übernehmen" },
+  "offer.no": { en: "Not this one", de: "Nicht diese" },
+  "offer.none": { en: "None of them", de: "Keine davon" },
+  "offer.keep": { en: "Keep {formula}", de: "{formula} behalten" },
+  "offer.several": {
+    en: "The files state different formulas. Which one is right?",
+    de: "Die Dateien nennen verschiedene Formeln. Welche stimmt?",
+  },
+  "offer.other": {
+    en: "{formula} is entered, but a file says something else.",
+    de: "Eingetragen ist {formula}, in einer Datei steht etwas anderes.",
+  },
+  "offer.from": { en: "from the file “{file}”", de: "aus der Datei „{file}“" },
+
   "atoms.title": { en: "Atoms", de: "Atome" },
   "atoms.add": { en: "Add atom", de: "Atom hinzufügen" },
   "atoms.none": {
@@ -368,6 +388,16 @@ const main = define({
     en: "Everything is counted against it, and only structures with this formula are searched.",
     de: "An ihr wird alles nachgezählt, und gesucht werden nur Strukturen mit dieser Formel.",
   },
+  "guide.offer": { en: "Is {formula} the molecular formula?", de: "Ist {formula} die Summenformel?" },
+  "guide.offerWhy": { en: "It stands {file}.", de: "Sie steht {file}." },
+  "guide.offerDrawn": { en: "Worked out {file}.", de: "Berechnet {file}." },
+  "guide.offers": { en: "Which molecular formula is right?", de: "Welche Summenformel stimmt?" },
+  "guide.offersWhy": { en: "The files state different ones.", de: "Die Dateien nennen verschiedene." },
+  "guide.offerOther": {
+    en: "A file states another formula: {formula}. Which one is right?",
+    de: "Eine Datei nennt eine andere Summenformel: {formula}. Welche stimmt?",
+  },
+  "guide.another": { en: "Enter another", de: "Andere eingeben" },
   "guide.pick": {
     en: "Which lines of the {spectrum} spectrum are signals?",
     de: "Welche Linien im {spectrum}-Spektrum sind Signale?",

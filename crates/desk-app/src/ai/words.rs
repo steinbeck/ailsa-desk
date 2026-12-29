@@ -4,7 +4,7 @@
 
 use crate::spectra::OWN;
 use desk_core::command::Command;
-use desk_core::journal::Entry;
+use desk_core::journal::{Entry, EntryKind};
 
 pub fn solvent(text: Option<&str>) -> String {
     match text.map(str::trim).filter(|t| !t.is_empty()) {
@@ -38,6 +38,11 @@ pub fn step(entry: &Entry) -> String {
     match entry.command.known() {
         Some(Command::DataImport { .. }) => "changed which data are open".into(),
         Some(Command::DataRemove { .. }) => "removed data".into(),
+        // The name of the file may be that of the compound.
+        Some(Command::FormulaFromFile { .. }) => {
+            let undone = if matches!(entry.kind, EntryKind::Undo { .. }) { "Undone: " } else { "" };
+            format!("{undone}took the molecular formula from a file beside the measured data")
+        }
         Some(Command::ProjectSet { .. }) => "changed title or remarks".into(),
         Some(Command::SampleSet { solvent: Some(given), .. }) => {
             let (said, safe) = (format!("solvent {}", given.trim()), format!("solvent {}", solvent(Some(given))));

@@ -76,6 +76,11 @@ commands! {
     "sample.set" SampleSet {
         formula: Option<String>, charge: Option<i8>, solvent: Option<String>, exact_mass: Option<ExactMass>
     } [decision],
+    /// Takes the molecular formula that a file beside the measured data states. `offer` is its number in the report of the import.
+    /// The other formulas that files state are turned down with it.
+    "sample.formula_from_file" FormulaFromFile { source: Id, offer: u32 } [human],
+    /// Turns down the molecular formulas that files beside the measured data state. The one entered stays.
+    "sample.decline_formulas" FormulasDecline {} [human],
 
     /// Takes files or folders into the project. The originals stay untouched.
     "data.import" DataImport { paths: Vec<String> } [human],

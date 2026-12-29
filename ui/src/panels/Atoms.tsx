@@ -25,6 +25,7 @@ import { Button, Disclose, Section } from "../parts";
 import { Icon } from "../parts/icons";
 import { BondBar, useBonded } from "./Bonds";
 import { EditAtom } from "./EditAtom";
+import { FormulaOffers } from "./FormulaOffers";
 
 /** A correlation that fits several atoms is one correlation, not several. */
 export function isAmbiguous(link: Link): boolean {
@@ -153,6 +154,7 @@ function SampleLine() {
         <Label className="visually-hidden">{t("sample.formula")}</Label>
         <Input className="field formula" placeholder={t("sample.formulaHint")} spellCheck={false} />
       </TextField>
+      <FormulaOffers />
       {past ? null : <Solvent />}
       {text === null ? null : <p className="small soft formula-ion">{t("sample.formulaIon")}</p>}
     </div>

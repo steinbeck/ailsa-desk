@@ -74,7 +74,11 @@ const QUESTIONS: &[Question] = &[
         name: "case.look",
         text: "Formula, spectra with their ids, number of peaks, atoms and correlations, settings, notes of the user, present conclusion. Start here.",
         input: none,
-        answer: |t, _, _| Ok(ToolOutput::text(describe::overview(&*t.state()?))),
+        answer: |t, _, _| {
+            let state = t.state()?;
+            let waiting = !crate::formula_file::offers(&t.app, &state)?.is_empty();
+            Ok(ToolOutput::text(describe::overview(&state, waiting)))
+        },
     },
     Question {
         name: "atoms.look",

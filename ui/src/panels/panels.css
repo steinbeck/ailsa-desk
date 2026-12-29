@@ -141,6 +141,19 @@
   flex-basis: 100%;
   margin: 2px 0 0;
 }
+.formula-from {
+  margin: 2px 0 0;
+}
+.formula-offer {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  background: var(--panel-raised);
+}
+.formula-offer p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
 /* Beside the answers it belongs to, and closer to them than the next question. */
 .reason {
   margin-block: -5px 0;

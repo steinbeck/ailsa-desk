@@ -6,6 +6,13 @@ readable.
 
 ## [Unreleased]
 
+### Added
+
+- If a file with the molecular formula lies beside the spectra, the app offers the formula. It looks for a small text file that holds nothing
+  else, in the opened folder or archive or in the folder above, and for a structure (`.mol`, `.sdf`), from which it works out the formula
+  and nothing more. You decide: nothing is taken without a click, a formula you entered is never overwritten, and if files disagree the app
+  asks. An AI hears the formula only after you accepted it, and never the name of the file.
+
 ## [0.1.1] - 2026-12-29
 
 Corrections of what the final review of 0.1.0 found, most of it small. **The first five concern work you may have done already.**

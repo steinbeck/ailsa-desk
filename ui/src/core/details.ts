@@ -45,6 +45,8 @@ export const SILENT = new Set([
   "kind_basis",
   "kind_origin",
   "formula_origin",
+  "formulas_declined",
+  "offer",
   "named",
 ]);
 /** Fields with words of the program in them; everywhere else a word is somebody's own text. */

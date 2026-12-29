@@ -9,13 +9,15 @@ import { oneDialog, openFiles, openName, openSpectra } from "../core/actions";
 import { unsaidBonds, usualBonds } from "../core/bonds";
 import { leftOut, openBonds, others, settleBonds } from "../core/bondWords";
 import { run } from "../core/client";
-import { balance, mayCarry, ON_HETERO, parseFormula } from "../core/formula";
+import { balance, mayCarry, ON_HETERO, parseFormula, prettyIon } from "../core/formula";
+import { declineOffers, takeOffer, useFormulaOffers, whereFrom } from "../core/formulaOffers";
 import { attempt } from "../core/notice";
 import { inOrder, useAll, useProject, useSample } from "../core/project";
 import { pickMany } from "../core/selection";
 import { goTo, type View } from "../core/stage";
 import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
+import type { FormulaOffer } from "../generated/FormulaOffer";
 import type { Link } from "../generated/Link";
 import type { Live } from "../generated/Live";
 import type { Peak } from "../generated/Peak";
@@ -42,6 +44,8 @@ interface Case {
   links: readonly Link[];
   bonds: readonly Bond[];
   live: Live | null;
+  /** Formulas that files state and nobody has answered yet. */
+  offers: readonly FormulaOffer[];
   /** The question whose signals were looked at. */
   looked: string | null;
   /** Somebody has written down what they claim. */
@@ -75,6 +79,47 @@ function toAtoms(): void {
   window.setTimeout(() => document.querySelector<HTMLElement>(".atom-main")?.focus(), 60);
 }
 
+const enterFormula = () => document.querySelector<HTMLInputElement>(".formula")?.focus();
+
+/** A file states the formula: whether it is right, only a person knows. */
+function* offered({ sample, offers }: Case): Generator<Question> {
+  const [first] = offers;
+  if (!first) return;
+  const entered = sample?.formula ? prettyIon(sample.formula, sample.charge) : null;
+  const take = (label: string, o: FormulaOffer) => ({ label, act: () => takeOffer(o) });
+  const formula = prettyIon(first.formula, first.charge);
+  // Another file or another formula is another question, also after this one was put aside.
+  const key = `offer ${offers.map(o => o.formula).join(" ")} ${entered}`;
+  if (offers.length > 1 || entered) {
+    yield {
+      key,
+      text: entered && offers.length === 1 ? tr("guide.offerOther", { formula }) : tr("guide.offers"),
+      ...(entered ? {} : { why: tr("guide.offersWhy") }),
+      actions: [
+        // More than a line can hold stand below the field for the formula.
+        ...(offers.length > 3 ? [] : offers).map(o =>
+          take(tr("offer.takeThis", { formula: prettyIon(o.formula, o.charge) }), o),
+        ),
+        {
+          label: entered ? tr("offer.keep", { formula: entered }) : tr("offer.none"),
+          act: declineOffers,
+        },
+      ],
+    };
+    return;
+  }
+  const drawn = first.files.every(f => f.structure);
+  yield {
+    key,
+    text: tr("guide.offer", { formula }),
+    why: tr(drawn ? "guide.offerDrawn" : "guide.offerWhy", { file: whereFrom(first) }),
+    actions: [
+      { ...take(tr("offer.take"), first), primary: true },
+      { label: tr("guide.another"), act: enterFormula },
+    ],
+  };
+}
+
 function* questions(c: Case): Generator<Question> {
   // Whoever enters atoms by hand is asked about them all the same.
   if (c.spectra.length === 0 && c.atoms.length === 0) {
@@ -88,6 +133,7 @@ function* questions(c: Case): Generator<Question> {
     };
     return;
   }
+  yield* offered(c);
   const formula = c.sample?.formula ? parseFormula(c.sample.formula) : null;
   if (!formula) {
     yield {
@@ -98,7 +144,7 @@ function* questions(c: Case): Generator<Question> {
         {
           label: tr("guide.enter"),
           primary: true,
-          act: () => document.querySelector<HTMLInputElement>(".formula")?.focus(),
+          act: enterFormula,
         },
       ],
     };
@@ -377,12 +423,13 @@ export function useQuestion(): Question | null {
   const bonds = useAll("bond");
   const live = useProject(s => s.live);
   const concluded = useConclusion() !== undefined;
+  const { offers } = useFormulaOffers();
   const { aside, looked } = useGuide();
   return useMemo(() => {
-    for (const q of questions({ sample, spectra, peaks, atoms, links, bonds, live, looked, concluded, goTo }))
+    for (const q of questions({ sample, spectra, peaks, atoms, links, bonds, live, offers, looked, concluded, goTo }))
       if (!aside.includes(q.key)) return q;
     return null;
-  }, [sample, spectra, peaks, atoms, links, bonds, live, aside, looked, concluded]);
+  }, [sample, spectra, peaks, atoms, links, bonds, live, offers, aside, looked, concluded]);
 }
 
 export function QuestionActions({ question }: { question: Question }) {

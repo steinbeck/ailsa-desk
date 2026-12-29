@@ -79,6 +79,7 @@ pub fn sample_set(
         if text.is_empty() {
             sample.formula = String::new();
             sample.formula_origin = None;
+            sample.formula_file = None;
             said.push(text!("no formula", "keine Summenformel"));
         } else {
             let parsed = Formula::parse(&text).map_err(|e| match e {
@@ -93,7 +94,10 @@ pub fn sample_set(
                     e
                 )),
             })?;
-            sample.formula = parsed.to_string();
+            let before = std::mem::replace(&mut sample.formula, parsed.to_string());
+            if before != sample.formula {
+                sample.formula_file = None;
+            }
             sample.formula_origin = Some(cx.origin());
             said.push(text!("formula {}", "Summenformel {}"; with_charge(&sample.formula, sample.charge)));
         }

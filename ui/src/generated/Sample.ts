@@ -7,7 +7,15 @@ export type Sample = { id: Id,
 /**
  * Molecular formula in Hill order, `C10H14O`; empty while unknown.
  */
-formula: string, formula_origin: Origin | null, charge: number, 
+formula: string, formula_origin: Origin | null, 
+/**
+ * Name of the file a person took the formula from, if it was not typed.
+ */
+formula_file: string | null, 
+/**
+ * Formulas of files that a person turned down: `f1#0` is the first one the import `f1` found.
+ */
+formulas_declined: Array<string>, charge: number, 
 /**
  * Solvent as written by the user or the data, `CDCl3`.
  */

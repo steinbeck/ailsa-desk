@@ -41,6 +41,23 @@ Undo: yes. AI: yes. Reason: yes.
 | `solvent` | string, *optional* |
 | `exact_mass` | [ExactMass](#exactmass), *optional* |
 
+### sample.formula_from_file
+
+Takes the molecular formula that a file beside the measured data states. `offer` is its number in the report of the import. The other formulas that files state are turned down with it.
+
+Undo: yes. AI: no. Reason: no.
+
+| Name | Type |
+|---|---|
+| `source` | id |
+| `offer` | integer |
+
+### sample.decline_formulas
+
+Turns down the molecular formulas that files beside the measured data state. The one entered stays.
+
+Undo: yes. AI: no. Reason: no.
+
 ## data
 
 ### data.import

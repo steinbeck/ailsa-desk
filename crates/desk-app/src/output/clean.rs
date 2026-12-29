@@ -207,6 +207,9 @@ struct Source {
     finds: Vec<Find>,
 }
 
+/// Stands for the name of a file that a formula was taken from.
+const NO_NAME: &str = "formula-file";
+
 /// Applies the changes to an entity of the journal.
 fn clean_entity(entity: &mut Value, sources: &[Source]) {
     let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -232,6 +235,8 @@ fn clean_entity(entity: &mut Value, sources: &[Source]) {
                 }
             }
         }
+        // The file may be called like the compound.
+        "sample" if !entity["formula_file"].is_null() => entity["formula_file"] = NO_NAME.into(),
         // Identifies the conversation with the service.
         "ai_run" => entity["session"] = Value::Null,
         _ => {}
@@ -240,6 +245,17 @@ fn clean_entity(entity: &mut Value, sources: &[Source]) {
 
 fn clean_entry(entry: &Entry, sources: &[Source]) -> Result<Entry, serde_json::Error> {
     let mut value = serde_json::to_value(entry)?;
+    if entry.command.name() == "sample.formula_from_file" {
+        // The sentence names the file, also where the step is undone.
+        for side in entry.changes.iter().flat_map(|c| [&c.before, &c.after]).flatten() {
+            if let desk_core::model::Entity::Sample(sample) = &**side
+                && let (Some(old), Some(text)) = (&sample.formula_file, value.pointer_mut("/text"))
+            {
+                replace(text, &format!("“{old}”"), &format!("“{NO_NAME}”"));
+                replace(text, &format!("„{old}“"), &format!("„{NO_NAME}“"));
+            }
+        }
+    }
     for change in value.get_mut("changes").and_then(Value::as_array_mut).into_iter().flatten() {
         for side in ["before", "after"] {
             if let Some(entity) = change.get_mut(side).filter(|e| !e.is_null()) {

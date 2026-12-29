@@ -13,6 +13,7 @@ pub mod conditions_rpc;
 pub mod diagnostics;
 pub mod ends;
 pub mod engines;
+pub mod formula_file;
 pub mod fragments;
 pub mod hints;
 pub mod idea;

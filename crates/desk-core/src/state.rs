@@ -62,6 +62,8 @@ impl State {
             id: "sample".into(),
             formula: String::new(),
             formula_origin: None,
+            formula_file: None,
+            formulas_declined: Vec::new(),
             charge: 0,
             solvent: None,
             solvent_origin: None,

@@ -45,6 +45,9 @@ pub struct ImportReport {
     /// What is to be said about an NMReDATA record: what was repaired, guessed or left out.
     #[serde(default)]
     pub record: Vec<crate::words::Remark>,
+    /// Molecular formulas that files beside the measured data state. Each waits for the answer of a person.
+    #[serde(default)]
+    pub formulas: Vec<crate::formula_file::FoundFormula>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -363,9 +366,14 @@ fn none_opened(failed: &[NotOpened]) -> Refusal {
 /// named in the last step and in its report.
 pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt, Refusal> {
     let (mut ready, mut failed) = (Vec::new(), Vec::new());
+    let mut looked_at = BTreeSet::new();
     for path in paths {
-        match look_into(&PathBuf::from(path)) {
-            Ok(one) => ready.push(one),
+        let path = PathBuf::from(path);
+        match look_into(&path) {
+            Ok(mut one) => {
+                look_for_formulas(app, &path, &mut one, &mut looked_at);
+                ready.push(one);
+            }
             Err(not) => failed.push(*not),
         }
     }
@@ -390,6 +398,22 @@ struct Ready {
     incoming: Vec<Incoming>,
     records: Vec<Record>,
     report: ImportReport,
+    /// Where measurements and records were found.
+    measured: Vec<String>,
+}
+
+/// Whoever puts the formula beside the data has said it once. In the folder first; above it only if there is none.
+fn look_for_formulas(app: &App, path: &std::path::Path, ready: &mut Ready, looked_at: &mut BTreeSet<PathBuf>) {
+    let mut found = crate::formula_file::within(&app.chem, ready.source.as_ref(), &ready.measured);
+    let used = u32::try_from(found.formulas.len() + found.unusable.len()).unwrap_or(u32::MAX);
+    ready.report.ignored = ready.report.ignored.saturating_sub(used);
+    if found.formulas.is_empty() {
+        let above = crate::formula_file::beside(path, looked_at);
+        found.formulas = above.formulas;
+        found.unusable.extend(above.unusable);
+    }
+    ready.report.formulas = found.formulas;
+    ready.report.damaged.extend(found.unusable);
 }
 
 fn look_into(path: &std::path::Path) -> Result<Ready, Box<NotOpened>> {
@@ -412,6 +436,7 @@ fn look_into(path: &std::path::Path) -> Result<Ready, Box<NotOpened>> {
     let mut report =
         ImportReport { ignored: u32::try_from(scan.ignored.len()).unwrap_or(u32::MAX), ..Default::default() };
     let mut groups: Vec<(String, Vec<Find>)> = Vec::new();
+    let measured = scan.finds.iter().map(|f| f.path.clone()).collect();
     for find in scan.finds {
         match &find.status {
             FindStatus::Recognised { product } => {
@@ -461,12 +486,12 @@ fn look_into(path: &std::path::Path) -> Result<Ready, Box<NotOpened>> {
     }
     let used = std::mem::take(&mut *lock(&remembering.read));
     drop(remembering);
-    Ok(Ready { source, used, incoming, records, report })
+    Ok(Ready { source, used, incoming, records, report, measured })
 }
 
 /// `failed`: what was chosen together with this one and could not be opened.
 fn put_in(app: &Arc<App>, actor: &Actor, ready: Ready, failed: &[NotOpened]) -> Result<Receipt, Refusal> {
-    let Ready { source, used, incoming, records, mut report } = ready;
+    let Ready { source, used, incoming, records, mut report, .. } = ready;
     report.others = failed.iter().map(|f| f.short.clone()).collect();
     let name = source.name().to_owned();
     let mut files = Vec::new();

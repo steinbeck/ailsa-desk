@@ -1251,6 +1251,12 @@ fn data(view: &View<'_>, list: &mut Vec<Check>) {
             Some(Origin::Imported { .. } | Origin::Measured) => {
                 text!("The formula comes from the data", "Die Summenformel stammt aus den Daten")
             }
+            _ if sample.formula_file.is_some() => {
+                text!(
+                    "The formula comes from a file beside the data",
+                    "Die Summenformel stammt aus einer Datei neben den Daten"
+                )
+            }
             _ => text!("The formula was entered by hand", "Die Summenformel wurde von Hand eingetragen"),
         };
         list.push(check(

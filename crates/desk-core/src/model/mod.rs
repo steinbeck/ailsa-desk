@@ -219,6 +219,12 @@ pub struct Sample {
     /// Molecular formula in Hill order, `C10H14O`; empty while unknown.
     pub formula: String,
     pub formula_origin: Option<Origin>,
+    /// Name of the file a person took the formula from, if it was not typed.
+    #[serde(default)]
+    pub formula_file: Option<String>,
+    /// Formulas of files that a person turned down: `f1#0` is the first one the import `f1` found.
+    #[serde(default)]
+    pub formulas_declined: Vec<String>,
     pub charge: i8,
     /// Solvent as written by the user or the data, `CDCl3`.
     pub solvent: Option<String>,

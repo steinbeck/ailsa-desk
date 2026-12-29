@@ -316,6 +316,15 @@ before, and the app says what it assumed. *Why:* the distribution of the values 
 WebBook it took the valleys for bands. Heights in such curves count from where least is absorbed, and in UV/Vis the noise is how far
 a point lies off its neighbours: the bands are so broad that the usual measure took their shape for noise.
 
+**D-127 A formula in a file is offered, never taken.** Beside the measured data often lies a text file with the molecular formula, or a
+structure. The import looks for both and keeps the formula and the name of the file in its report; a person takes it or turns it down
+(`sample.formula_from_file`, `sample.decline_formulas`, neither open to an AI). The text is data: a file counts only if a formula is all it
+holds, and nothing else of it is kept or shown. Of a structure only the formula is worked out, because the structure would be the
+solution. Before the answer an AI hears that a file states a formula, so that it can ask for the answer, but not which one; the name of the
+file it never hears, because that may be the name of the compound. The folder above is looked at only if the opened one has no formula, and
+only for text files. *Why:* the file was passed over, the AI cannot read files and should not, and so people were asked for what they
+had put beside the data.
+
 **D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
 verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
 

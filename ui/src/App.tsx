@@ -18,6 +18,7 @@ import { onDrop, saveAs } from "./core/actions";
 import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
+import { useFollowFormulaOffers } from "./core/formulaOffers";
 import { useFollowFile } from "./core/fromFile";
 import { moment } from "./core/measure";
 import { useMenuAndKeys } from "./core/menu";
@@ -124,6 +125,7 @@ function Workplace() {
   useFollowConditions();
   useFollowIdea();
   useFollowFile();
+  useFollowFormulaOffers();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
