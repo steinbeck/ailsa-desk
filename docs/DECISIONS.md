@@ -48,6 +48,14 @@ result can tell (number of structures, candidates, doubts) is left out and said 
 and nothing has to be drawn twice. *Rejected:* a search for each step while playing (minutes for a long case); undoing step by step (it
 would write into the record).
 
+**D-63 The person's file is exchanged, not overwritten.** A complete copy is made in the app's own folder, written beside the file, and then
+the two change places in one step (`renameat2`, `renamex_np`, `ReplaceFile`). Only then the version that was there is looked at: if it is
+not the one the app knew, it goes back and ours gets a name of its own. *Why:* looking first and replacing afterwards leaves a gap in which
+a synchronisation loses its version without a word. The project is not held meanwhile, so nobody waits for a slow server. *Left over:*
+sticks and most servers cannot exchange files. There the file is looked at directly before it is replaced; the gap is one call to the
+system wide. *Rejected:* a lock file (synchronisations and other programs do not know it); writing into the existing file (half a file
+after a crash).
+
 **D-06 Some statements LSD cannot express are checked afterwards.** LSD has no way to say "this proton belongs to C-9 or
 C-10", and its tolerance for long couplings (`ELIM`) applies to all correlations together. LSD receives the weaker
 statement; the app removes candidates that violate the exact one and reports the number. *Evidence:* evaluation by hand:
@@ -75,13 +83,6 @@ with Surge and RDKit and without any code of ours; 90,000 more of the kind agree
 equivalent atoms" was told to LSD as "on each of them" where the symmetry moves the other end of the correlation, too. *Rejected:* giving the atom the symbol of another element (few to choose from, and
 fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
 
-**D-48 One guard ends what a killed core leaves running.** The core starts its own program a second time as `guard` and tells it over a
-pipe which programs it starts: engines, the chemistry service, Claude Code. When the pipe closes, whatever the reason, the guard ends
-what is left, and itself. The next start of the core puts away the folders of killed searches. *Why:* LSD went on for hours at full
-load and filled the disk with 17 MB per second. *Evidence:* `crates/desk-app/tests/orphans.rs` kills the real program during a search, on all
-three systems. *Rejected:* `PR_SET_PDEATHSIG` on Linux and a job object on Windows, because macOS has neither and three ways would have
-to be tested; a guard for each program, because it doubles the time of a run that needs ten milliseconds.
-
 **D-46 The number of bonds of S, N and P is an entry that can stay open.** Nobody has to know in advance that a sulfur is that of a
 sulfone: with 2, 4 or 6 bonds allowed the search goes through the readings for which the formula has the oxygens and nitrogens, as it
 does with hydrogens and hybridisation. A number other than the usual one stands for a group (S(IV) with one double bond to O or N,
@@ -97,6 +98,13 @@ charges for nitro groups in the engine (two atoms would have to change together)
 for atoms entered by hand, the usual number is used, and the next question, the doubts, the list of assumptions and the conclusion say
 so until a person answers "I know that" or lets the others be searched. Charges are never guessed in silence: the charge of an ion
 stands behind its formula, and without an atom that carries it nothing is searched.
+
+**D-48 One guard ends what a killed core leaves running.** The core starts its own program a second time as `guard` and tells it over a
+pipe which programs it starts: engines, the chemistry service, Claude Code. When the pipe closes, whatever the reason, the guard ends
+what is left, and itself. The next start of the core puts away the folders of killed searches. *Why:* LSD went on for hours at full
+load and filled the disk with 17 MB per second. *Evidence:* `crates/desk-app/tests/orphans.rs` kills the real program during a search, on all
+three systems. *Rejected:* `PR_SET_PDEATHSIG` on Linux and a job object on Windows, because macOS has neither and three ways would have
+to be tested; a guard for each program, because it doubles the time of a run that needs ten milliseconds.
 
 ## Interface
 

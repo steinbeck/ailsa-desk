@@ -10,7 +10,7 @@ New here? The [tour](action:tour.start) solves a real natural product with you i
 
 ## Open your data
 
-Drag the folder from the spectrometer onto the window, or choose **Open spectra…**. A whole sample folder works as well as a single experiment, a ZIP archive or a single file. The files stay where they are and are never changed; the project keeps a copy.
+Drag the folder from the spectrometer onto the window, or choose **Open spectra…**. On Windows and Linux there are two ways instead, **Open folder…** and **Open files…**, because their dialogs offer only one of both. A whole sample folder works as well as a single experiment, a ZIP archive or a single file. The files stay where they are and are never changed; the project keeps a copy.
 
 Most useful are ¹³C, DEPT-135 or an edited HSQC, ¹H, HSQC, COSY and HMBC. You also need the molecular formula, for example from high-resolution mass spectrometry.
 

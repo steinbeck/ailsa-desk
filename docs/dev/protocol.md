@@ -67,15 +67,19 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `projects` | | `recent` and `unsaved`: lists of `Known` |
 | `project.new` | | `Saved` |
 | `project.open` | `path` | |
-| `project.save` | | `Saved`; writes the user's file now instead of at the next quiet moment |
-| `project.save_as` | `path` | `Saved`; the project belongs to the new file from now on |
-| `project.save_copy` | `path` | |
+| `project.save` | `protected`, optional | `Saved`; writes the user's file now instead of at the next quiet moment |
+| `project.save_as` | `path`, `replace`, `protected`, both optional | `Saved`; the project belongs to the new file from now on |
+| `project.save_copy` | `path`, `replace`, `protected`, both optional | |
 | `project.resume` | `path` | `Saved`; opens a working copy whose last steps never reached a file |
 | `project.forget_unsaved` | `path` | deletes such a working copy |
 | `project.forget_recent` | `path` | removes it from the list, not from the disk |
 | `project.close` | | |
 | `snapshot` | | `Snapshot`: all entities, last step, what undo and redo would do, damage, the running search |
 | `example.open` | | like `run` with `data.import` for the supplied example |
+
+A name without the ending `.ailsadesk` gets it. If a file with the final name exists, `save_as` and `save_copy` refuse with the code
+`exists`, and if it is write-protected with `protected`; the text is the question for the person. After a yes the same request is sent
+again with `replace: true` or `protected: true`. In `Saved`, `protected` says that the automatic saving has stopped at such a file.
 
 ### Changing it
 

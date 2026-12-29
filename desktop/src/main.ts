@@ -23,6 +23,7 @@ import { HOME, isPage, mayOpen } from "./links.ts";
 import { firstMenu, template } from "./menu.ts";
 import { announcePage, confine, keepQuiet, servePage } from "./page.ts";
 import { pdfOf, writeWhole } from "./pdf.ts";
+import { pickProperties } from "./pick.ts";
 import { coreEnvironment, places, referenceFolder } from "./places.ts";
 import { afterStart, atStart, wayFor } from "./update/install.ts";
 import { Updates } from "./update.ts";
@@ -223,6 +224,8 @@ async function askWhere(suggested: string, extensions: string[]): Promise<string
     title: word("save", language),
     defaultPath: join(app.getPath("documents"), basename(suggested)),
     filters: extensions.length ? [{ name, extensions }] : [],
+    // The other systems ask of their own accord whether a file may be replaced.
+    properties: ["showOverwriteConfirmation"],
   });
   if (canceled || !filePath) return null;
   remember(filePath);
@@ -273,12 +276,10 @@ function connect(): void {
     if (typeof url === "string" && mayOpen(url)) void shell.openExternal(url);
     else note(`link refused: ${String(url).slice(0, 200)}`);
   });
-  answer("pick-data", (folders: unknown) => {
-    // Only the Mac has a dialog in which files and folders can be chosen together.
-    const what: OpenDialogOptions["properties"] =
-      process.platform === "darwin" ? ["openFile", "openDirectory"] : folders ? ["openDirectory"] : ["openFile"];
-    return pick({ title: word("spectra", language), properties: [...what, "multiSelections"] });
-  });
+  // Without a filter: spectra often have no ending at all, and the page explains files it cannot read.
+  answer("pick-data", (what: unknown) =>
+    pick({ title: word("spectra", language), properties: pickProperties(what, process.platform) }),
+  );
   answer("pick-project", async () => {
     const filters = [{ name: word("projects", language), extensions: ["ailsadesk"] }];
     const path = (await pick({ properties: ["openFile"], filters }))[0] ?? null;

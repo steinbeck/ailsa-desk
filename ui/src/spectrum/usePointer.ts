@@ -19,7 +19,7 @@ export interface Handlers {
   measure(from: [number, number], to: [number, number]): void;
   /** Rectangle drawn with the left button, in pixels. */
   box(from: [number, number], to: [number, number], zoom: boolean): void;
-  click(x: number, y: number, event: ReactPointerEvent): void;
+  click(x: number, y: number, event: { shiftKey: boolean }): void;
   move(x: number, y: number): void;
   leave(): void;
   back(): void;

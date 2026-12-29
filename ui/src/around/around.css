@@ -83,6 +83,24 @@ kbd {
 .window-text {
   width: min(680px, 100%);
 }
+.question {
+  width: min(460px, 100%);
+  height: auto;
+  padding: 18px 20px 16px;
+}
+.question .dialog {
+  flex: 1;
+  min-width: 0;
+}
+.question .form-end {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.question-text {
+  margin-bottom: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .window-large {
   width: min(1120px, 100%);
   height: min(720px, 100%);

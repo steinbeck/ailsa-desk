@@ -43,6 +43,8 @@ Du musst nicht sichern. Jeder Schritt liegt auf der Platte, bevor die App ihn al
 
 **Sichern als…** gibt dem Projekt einen Namen und einen Ort. Ab dann hält die App diese Datei auf dem neuesten Stand. Sie darf in einem synchronisierten Ordner liegen: Sie wird immer als Ganzes geschrieben. Wurde sie inzwischen anderswo geändert, bleiben beide Fassungen erhalten.
 
+Eine schreibgeschützte Datei rührt die App nicht an. Sie sagt es und bietet an, sie trotzdem zu ersetzen oder unter einem anderen Namen zu sichern. Rechte, Etiketten und Verknüpfungen zur Datei bleiben, wie sie sind.
+
 Stammt ein Projekt aus einer älteren Fassung der App, bleibt die alte Datei neben der neuen liegen. Ist eine Datei beschädigt, setzt die App alles Lesbare zu einem neuen Projekt zusammen und sagt, was fehlt; die beschädigte Datei bleibt, wie sie ist.
 
 Ein Projekt ist eine einzige Datei (`.ailsadesk`) mit Spektren, allen Schritten und allen Ergebnissen. Gib sie weiter, und jemand anders kann jede Entscheidung nachvollziehen.

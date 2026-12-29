@@ -39,12 +39,16 @@ const main = define({
   "save.done": { en: "Saved", de: "Gesichert" },
   "save.pending": { en: "Saving…", de: "Wird gesichert…" },
   "save.failed": { en: "Not saved", de: "Nicht gesichert" },
+  "save.replace": { en: "Replace", de: "Ersetzen" },
+  "save.replaceProtected": { en: "Replace all the same", de: "Trotzdem ersetzen" },
   "start.title": { en: "Which structure fits your spectra?", de: "Welche Struktur passt zu Deinen Spektren?" },
   "start.lead": {
     en: "Drop the folder from the spectrometer here. Nothing leaves this computer.",
     de: "Zieh den Ordner vom Spektrometer hierher. Nichts verlässt diesen Rechner.",
   },
   "start.openFolder": { en: "Open spectra…", de: "Spektren öffnen…" },
+  "start.openDirectory": { en: "Open folder…", de: "Ordner öffnen…" },
+  "start.openFiles": { en: "Open files…", de: "Dateien öffnen…" },
   "start.openProject": { en: "Open project…", de: "Projekt öffnen…" },
   "start.example": { en: "Try the example", de: "Beispiel ausprobieren" },
   "start.exampleText": {
