@@ -2,7 +2,7 @@
  * The cross table: a row for every atom that is observed, a column for every atom that carries protons. Each cell is the
  * place where a cross-peak would lie, so what is missing can be seen as well as what is there.
  */
-import { type KeyboardEvent, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Radio, RadioGroup } from "react-aria-components";
 import { create } from "zustand";
 import { actionForKey } from "../core/actionList";
@@ -127,6 +127,19 @@ function LinksTable() {
   }, [links]);
   const [focus, setFocus] = useState<[number, number]>([0, 0]);
   const grid = useRef<HTMLTableElement>(null);
+  // What was chosen elsewhere is brought into sight, and Tab leads there.
+  const picked = useSelection(s => s.picked);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only another choice moves the table, not every change of the case
+  useEffect(() => {
+    if (grid.current?.contains(document.activeElement)) return;
+    const link = links.find(l => picked.has(l.id) || (l.peak !== null && picked.has(l.peak)));
+    const [row, column] = [rows.findIndex(a => link?.a.includes(a.id)), columns.findIndex(a => link?.b.includes(a.id))];
+    if (row < 0 || column < 0) return;
+    setFocus([row, column]);
+    grid.current
+      ?.querySelector(`[data-cell="${row} ${column}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [picked]);
 
   if (rows.length === 0 || columns.length === 0) return <p className="empty soft">{t("links.none")}</p>;
 
