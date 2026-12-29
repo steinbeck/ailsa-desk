@@ -11,12 +11,10 @@ mkdirSync(out, { recursive: true });
 const run = promisify(execFile);
 const desk = (...words) => run("python", [join(import.meta.dirname, "lib", "desk.py"), ...words.map(String)]);
 const WAYS = {
-  "as now": { switches: [], front: true },
-  "no front": { switches: [], front: false },
-  switches: {
-    switches: ["--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"],
-    front: false,
-  },
+  "1 s": { switches: [], pause: 1000 },
+  "2 s": { switches: [], pause: 2000 },
+  "3 s": { switches: [], pause: 3000 },
+  "picture, 2 s": { switches: [], pause: 2000, picture: true },
 };
 const within = (ms, promise) => Promise.race([promise.catch(e => `error: ${e.message}`), sleep(ms, "no answer")]);
 
@@ -61,7 +59,7 @@ async function look(page, button) {
 const counts = Object.fromEntries(Object.keys(WAYS).map(k => [k, { starts: 0, lost: 0, failed: 0 }]));
 const end = Date.now() + Number(seconds) * 1000;
 for (let i = 0; Date.now() < end; i++) {
-  const name = Object.keys(WAYS)[i % 3];
+  const name = Object.keys(WAYS)[i % 4];
   const way = WAYS[name];
   let app;
   try {
@@ -73,6 +71,8 @@ for (let i = 0; Date.now() < end; i++) {
         addEventListener(kind, () => window.seen.push(kind), true);
     });
     const button = app.page.getByRole("button", { name: "Start without spectra" });
+    if (way.picture) await app.page.screenshot({ scale: "device" });
+    await sleep(way.pause);
     counts[name].starts++;
     const began = Date.now();
     const how = await button.click({ timeout: 8000 }).then(
