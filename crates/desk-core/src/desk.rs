@@ -2,9 +2,10 @@
 
 use crate::command::{Command, Recorded};
 use crate::exec::{self, Context, Done, Refusal};
-use crate::guard::{Guard, Objection};
+use crate::guard::{self, Guard, Objection};
 use crate::journal::{Entry, EntryKind, HistoryError, Journal};
 use crate::model::{Actor, Id};
+use crate::removed;
 use crate::state::{Change, State, Transaction};
 use crate::store::{Store, StoreError};
 use crate::text;
@@ -33,6 +34,8 @@ pub struct Receipt {
     pub text: Text,
     pub created: Vec<Id>,
     pub changes: Vec<Change>,
+    /// What an AI did not get because a person had removed it before; part of `text` as well.
+    pub left_out: Text,
 }
 
 impl From<StoreError> for Refusal {
@@ -168,9 +171,18 @@ impl Desk {
     ) -> Result<Receipt, Refusal> {
         self.admit(actor, &command, why.as_deref())?;
         let mut tx = Transaction::new(&self.state);
-        let Done { text, created } = work(&mut tx)?;
+        let Done { mut text, mut created } = work(&mut tx)?;
+        let mut left_out = Text::default();
+        if matches!(actor, Actor::Ai { .. }) && removed::makes_many(&command) {
+            left_out = removed::leave_out(&mut tx, &self.journal, &guard::void(&self.journal));
+            created.retain(|id| tx.exists(id));
+        }
+        if !left_out.is_empty() {
+            text = Text::new(format!("{}; {}", text.en, left_out.en), format!("{}; {}", text.de, left_out.de));
+        }
         let changes = tx.finish();
-        self.commit(actor, EntryKind::Do, command.into(), why, text, created, changes)
+        let receipt = self.commit(actor, EntryKind::Do, command.into(), why, text, created, changes)?;
+        Ok(Receipt { left_out, ..receipt })
     }
 
     /// Whether this actor may give this command now. Asked before anything is read or started, and again when it takes
@@ -219,7 +231,7 @@ impl Desk {
         changes: Vec<Change>,
     ) -> Result<Receipt, Refusal> {
         if changes.is_empty() {
-            return Ok(Receipt { step: None, text, created, changes });
+            return Ok(Receipt { step: None, text, created, changes, left_out: Text::default() });
         }
         let mut agreed = false;
         if kind == EntryKind::Do
@@ -253,7 +265,7 @@ impl Desk {
         self.state = next;
         let step = entry.step;
         self.journal.push(entry);
-        Ok(Receipt { step: Some(step), text, created, changes })
+        Ok(Receipt { step: Some(step), text, created, changes, left_out: Text::default() })
     }
 
     pub fn undo(&mut self, actor: &Actor) -> Result<Receipt, Refusal> {

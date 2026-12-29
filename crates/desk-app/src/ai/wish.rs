@@ -336,6 +336,11 @@ pub fn changes(state: &State, refused: &Objection) -> (Vec<Altered>, u32) {
     {
         all.push(against(state, other, wanted));
         rest = others;
+    } else if let (true, [first, others @ ..]) = (refused.removed, rest)
+        && let Some(again) = first.after.as_deref()
+    {
+        all.push(altered(what(state, again), text!("removed by you", "von Dir gelöscht"), says(again)));
+        rest = others;
     }
     all.extend(rest.iter().flat_map(|c| one(state, c)));
     let more = all.len().saturating_sub(MOST);

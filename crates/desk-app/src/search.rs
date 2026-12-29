@@ -419,6 +419,7 @@ pub fn cancel(app: &Arc<App>, actor: &Actor, run: &Id) -> Result<Receipt, Refusa
         text: text!("Stopping the search", "Suche wird beendet"),
         created: vec![],
         changes: vec![],
+        left_out: Text::default(),
     })
 }
 
