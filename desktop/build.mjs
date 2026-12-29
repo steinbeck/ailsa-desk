@@ -5,6 +5,8 @@ import { build } from "esbuild";
 // Public keys of the releases; the matching private key exists only as a secret of the release workflow. Test builds name others.
 const keys =
   process.env.AILSA_DESK_UPDATE_KEYS?.split(",") ?? JSON.parse(readFileSync("update-keys.json", "utf8")).keys;
+// An app with a damaged key refuses every update without a word.
+for (const key of keys) if (!/^[A-Za-z0-9+/]{43}=$/.test(key)) throw new Error(`not a public key: ${key}`);
 
 const common = {
   define: { UPDATE_KEYS: JSON.stringify(keys) },
