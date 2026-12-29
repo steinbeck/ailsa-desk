@@ -118,6 +118,41 @@ fn links_in_an_archive_are_not_followed() {
     assert_eq!(source.entries().iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), ["1/acqus"]);
     assert!(source.read("1/fid").is_err());
     scan(&*source);
+    // Whoever misses the file learns why.
+    let left: Vec<_> = source.left_out().iter().map(|l| (l.path.as_str(), l.why)).collect();
+    let why = "a link to another place; links are not followed";
+    assert_eq!(left, [("1/fid", why), ("2", why)]);
+}
+
+/// Ninety-six megabytes of zeros in a hundred kilobytes, with limits that would allow them. An aborted measurement is full of
+/// zeros as well, but never so many.
+#[test]
+fn a_file_of_nothing_but_air_is_not_unpacked() {
+    let path = place("air").join("a.zip");
+    archive(&path, |a| {
+        a.start_file("1/fid", SimpleFileOptions::default()).unwrap();
+        let zeros = vec![0u8; 1 << 20];
+        (0..96).for_each(|_| a.write_all(&zeros).unwrap());
+    });
+    let error = open(&path).err().unwrap();
+    assert_eq!(error.kind, ErrorKind::Hostile);
+    assert!(error.message.contains("unpacks to more than 200 times its size"), "{}", error.message);
+    // What packs well but is small stays readable.
+    bomb(&path);
+    assert_eq!(open(&path).unwrap().entries().len(), 1);
+}
+
+#[test]
+fn what_is_wrong_with_an_archive_is_said_in_words_of_our_own() {
+    let folder = place("broken");
+    let path = folder.join("a.zip");
+    bomb(&path);
+    let whole = std::fs::read(&path).unwrap();
+    std::fs::write(&path, &whole[..whole.len() / 2]).unwrap();
+    let error = open(&path).err().unwrap();
+    assert_eq!(error.message, "this is not a ZIP archive, or its end is missing");
+    let error = open(&folder.join("gone.zip")).err().unwrap();
+    assert!(error.message.contains("it does not exist"), "{}", error.message);
 }
 
 #[cfg(unix)]
@@ -148,4 +183,34 @@ fn links_out_of_a_folder_are_not_followed() {
         assert!(source.read(path).is_err(), "{path}");
     }
     scan(&*source);
+}
+
+/// The system does not let the program look: that is something else than a folder without spectra.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_may_not_be_read_says_so() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = place("closed");
+    let inner = root.join("data/inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    let mode = |path: &Path, mode| std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    for closed in [&root.join("data"), &inner] {
+        mode(closed, 0o000);
+        // Protection does not bind root.
+        let bound = std::fs::read_dir(closed).is_err();
+        let opened = open(&root.join("data"));
+        mode(closed, 0o755);
+        if bound {
+            let refused = opened.err().unwrap();
+            assert_eq!(refused.kind, ErrorKind::NotAccessible);
+            assert!(refused.message.contains("permission"), "{}", refused.message);
+        }
+    }
+    // Beside something readable it is named among what was left out.
+    std::fs::write(root.join("data/a.dx"), "##TITLE= x").unwrap();
+    mode(&inner, 0o000);
+    let bound = std::fs::read_dir(&inner).is_err();
+    let source = open(&root.join("data")).unwrap();
+    mode(&inner, 0o755);
+    assert_eq!(source.left_out().iter().any(|l| l.path == "inner"), bound);
 }

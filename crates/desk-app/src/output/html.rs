@@ -70,6 +70,15 @@ fn formula(text: &str) -> String {
     out.replace("</sub><sub>", "")
 }
 
+/// `C5H14NO+` with its charge raised.
+fn ion(text: &str, charge: i8) -> String {
+    let size = if charge.unsigned_abs() > 1 { charge.unsigned_abs().to_string() } else { String::new() };
+    match charge {
+        0 => formula(text),
+        c => format!("{}<sup>{size}{}</sup>", formula(text), if c < 0 { '−' } else { '+' }),
+    }
+}
+
 /// A place in the document other parts can point to.
 fn anchor(id: &Id) -> String {
     format!("e-{}", id.as_str().chars().filter(char::is_ascii_alphanumeric).collect::<String>())
@@ -126,7 +135,10 @@ impl Page<'_> {
                 } else if let Some(atom) = state.get::<Atom>(id) {
                     atom.shift.map_or_else(|| atom.label.clone(), |s| format!("{} {}", atom.label, ppm(s)))
                 } else if let Some(peak) = state.get::<Peak>(id) {
-                    peak.at.iter().map(|v| ppm(*v)).collect::<Vec<_>>().join(" / ")
+                    // The proton first, as in the names of correlations.
+                    let at = peak.at.iter().rev().map(|v| ppm(*v)).collect::<Vec<_>>().join(" / ");
+                    let kind = state.get::<Spectrum>(&peak.spectrum).map_or("", |s| desk_core::exec::kind_name(s.kind));
+                    format!("{kind} {at}")
                 } else {
                     let place = self.report.searches.iter().position(|s| s.id == *id)?;
                     format!("{} {}", if self.language == Language::De { "Suche" } else { "search" }, place + 1)
@@ -159,6 +171,26 @@ impl Page<'_> {
     }
 }
 
+/// Whether anybody tried to refute the conclusion, and what came of it.
+fn checked(verdict: Option<ReviewVerdict>) -> Text {
+    match verdict {
+        None => text!("No second AI has checked this conclusion.", "Keine zweite KI hat diesen Schluss geprüft."),
+        Some(ReviewVerdict::Holds) => text!(
+            "A second AI tried to refute this conclusion and did not succeed. That is no proof.",
+            "Eine zweite KI hat versucht, diesen Schluss zu widerlegen, ohne Erfolg. Das ist kein Beweis."
+        ),
+        Some(ReviewVerdict::Objections) => text!(
+            "A second AI has objections to this conclusion. They stand under “Attempt to refute it”.",
+            "Eine zweite KI hat Einwände gegen diesen Schluss. Sie stehen unter „Versuch, es zu widerlegen“."
+        ),
+        Some(ReviewVerdict::Refuted) => text!(
+            "A second AI finds that this conclusion contradicts the data. Its reasons stand under “Attempt to refute it”.",
+            "Eine zweite KI findet, dass dieser Schluss den Daten widerspricht. Ihre Gründe stehen unter „Versuch, es zu \
+             widerlegen“."
+        ),
+    }
+}
+
 fn side(sides: &[Side]) -> String {
     let mut all: Vec<String> = sides.iter().map(|s| s.shift.map_or(s.name.clone(), ppm)).collect();
     all.dedup();
@@ -171,20 +203,25 @@ fn shifts_of(c: &Correlation) -> String {
 
 fn outcome(o: SearchOutcome, n: u32) -> Text {
     match o {
-        SearchOutcome::Solutions if n == 1 => text!("1 structure, complete", "1 Struktur, vollständig"),
-        SearchOutcome::Solutions => text!("{} structures, complete", "{} Strukturen, vollständig"; n),
-        SearchOutcome::NoSolution => text!("no structure fits", "keine Struktur passt"),
-        SearchOutcome::SolutionLimit => {
-            text!("at least {} structures, cut off", "mindestens {} Strukturen, abgeschnitten"; n)
+        SearchOutcome::Solutions => {
+            text!("{} ⟨structure|structures⟩, complete", "{} ⟨Struktur|Strukturen⟩, vollständig"; n)
         }
+        SearchOutcome::NoSolution => text!("no structure fits", "keine Struktur passt"),
+        SearchOutcome::SolutionLimit => text!(
+            "at least {} ⟨structure|structures⟩, cut off", "mindestens {} ⟨Struktur|Strukturen⟩, abgeschnitten"; n
+        ),
         SearchOutcome::TimeLimit => text!(
-            "{} structures until the time limit, incomplete", "{} Strukturen bis zur Zeitgrenze, unvollständig"; n
+            "{} ⟨structure|structures⟩ until the time limit, incomplete",
+            "{} ⟨Struktur|Strukturen⟩ bis zur Zeitgrenze, unvollständig"; n
         ),
         SearchOutcome::CombinationLimit => text!(
-            "{} structures, not every combination searched", "{} Strukturen, nicht jede Kombination durchsucht"; n
+            "{} ⟨structure|structures⟩, not every combination searched",
+            "{} ⟨Struktur|Strukturen⟩, nicht jede Kombination durchsucht"; n
         ),
-        SearchOutcome::Cancelled => text!("cancelled after {} structures", "nach {} Strukturen abgebrochen"; n),
-        SearchOutcome::Refused => text!("input rejected", "Eingabe abgelehnt"),
+        SearchOutcome::Cancelled => {
+            text!("cancelled after {} ⟨structure|structures⟩", "nach {} ⟨Struktur|Strukturen⟩ abgebrochen"; n)
+        }
+        SearchOutcome::Refused => text!("could not begin", "konnte nicht beginnen"),
         SearchOutcome::Failed => text!("failed", "fehlgeschlagen"),
         SearchOutcome::NotRun => text!("not started", "nicht gestartet"),
     }
@@ -302,11 +339,20 @@ impl Page<'_> {
             }
             Headline::NotEnoughData => self.say("The data are not sufficient", "Die Daten reichen nicht aus"),
             Headline::NotConcluded => self.say("No conclusion yet", "Noch kein Schluss gezogen"),
+            Headline::FromFile => self.say("Structure from the file", "Struktur aus der Datei"),
         };
-        let _ = writeln!(self.out, "<h1>{head}</h1>");
+        let refuted = match r.verdict {
+            Some(ReviewVerdict::Refuted) => self.say("Refuted: ", "Widerlegt: "),
+            _ => Default::default(),
+        };
+        let _ = writeln!(self.out, "<h1>{refuted}{head}</h1>");
         if let Some(by) = &r.concluded_by {
             let (who, words) = (self.doer(by), self.say("drew this conclusion.", "hat diesen Schluss gezogen."));
             let _ = writeln!(self.out, "<p class=\"soft\">{who} {words}</p>");
+        }
+        if r.conclusion.is_some() {
+            let class = if r.verdict >= Some(ReviewVerdict::Objections) { "attention" } else { "soft" };
+            let _ = writeln!(self.out, "<p class=\"{class}\">{}</p>", self.text(&checked(r.verdict)));
         }
         if r.headline == Headline::NotConcluded {
             let words = match r.place {
@@ -320,6 +366,20 @@ impl Page<'_> {
                 )),
                 None => self.say("There is no structure to report yet.", "Noch gibt es keine Struktur zu berichten."),
             };
+            let _ = writeln!(self.out, "<p>{words}</p>");
+        }
+        if r.headline == Headline::FromFile {
+            let mut words = self.text(&text!(
+                "Shown is the structure the opened file came with. No conclusion has been drawn yet.",
+                "Zu sehen ist die Struktur, die in der geöffneten Datei stand. Ein Schluss ist noch nicht gezogen."
+            ));
+            if let Some([place, n]) = r.place {
+                words.push(' ');
+                words.push_str(&self.text(&text!(
+                    "The search finds it as well, on place {} of {}.",
+                    "Auch die Suche findet sie, auf Platz {} von {}."; place, n
+                )));
+            }
             let _ = writeln!(self.out, "<p>{words}</p>");
         }
         if r.changed_since.is_some() {
@@ -355,8 +415,8 @@ impl Page<'_> {
         if !r.formula.is_empty() {
             let n = r
                 .unsaturation
-                .map(|n| self.text(&text!(", {} rings and double bonds", ", {} Ringe und Doppelbindungen"; n)));
-            facts.push((self.say("Formula", "Summenformel"), formula(&r.formula) + &n.unwrap_or_default()));
+                .map(|n| self.text(&text!(", {} ⟨ring or double bond|rings and double bonds⟩", ", {} ⟨Ring oder Doppelbindung|Ringe und Doppelbindungen⟩"; n)));
+            facts.push((self.say("Formula", "Summenformel"), ion(&r.formula, r.charge) + &n.unwrap_or_default()));
         }
         if let Some(m) = &r.mass {
             let words = match (m.calculated, m.ppm) {
@@ -546,9 +606,12 @@ impl Page<'_> {
         self.heading("Assignment", "Zuordnung");
         let words = self.say(
             "In brackets: also fits other protons that lie in the same place. * Outside the range in which nine of ten \
-             measured shifts lie.",
+             measured shifts lie. Proton shifts are those of the atom list, by which correlations are named here; the text for \
+             journals takes them from the 1H spectrum where a signal was analysed, a few hundredths beside.",
             "In Klammern: passt auch zu anderen Protonen an derselben Stelle. * Außerhalb des Bereichs, in dem neun von \
-             zehn gemessenen Verschiebungen liegen.",
+             zehn gemessenen Verschiebungen liegen. Die Protonenverschiebungen sind die der Atomliste, nach denen hier auch die \
+             Korrelationen heißen; der Text für Zeitschriften nimmt sie aus dem 1H-Spektrum, wo ein Signal ausgewertet ist, \
+             wenige Hundertstel daneben.",
         );
         let _ = writeln!(self.out, "<p class=\"soft\">{words}</p>");
         let columns = [
@@ -747,7 +810,11 @@ impl Page<'_> {
 
     fn method(&mut self) {
         let r = self.report;
-        self.heading("What went into the search", "Was in die Suche einging");
+        if self.case.found.is_some() {
+            self.heading("What went into the search", "Was in die Suche einging");
+        } else {
+            self.heading("What is entered so far", "Was bisher eingetragen ist");
+        }
         self.out.push_str("<ul>\n");
         for claim in &r.given {
             let words = self.text(&claim.text);
@@ -795,7 +862,7 @@ impl Page<'_> {
                 }
                 if s.combinations_skipped > 0 {
                     more.push(self.text(&text!(
-                        "{} combinations left out", "{} Kombinationen ausgelassen"; s.combinations_skipped
+                        "{} ⟨combination|combinations⟩ left out", "{} ⟨Kombination|Kombinationen⟩ ausgelassen"; s.combinations_skipped
                     )));
                 }
                 if s.removed > 0 {
@@ -830,11 +897,9 @@ impl Page<'_> {
                 Actor::Ai { model, .. } => esc(model),
                 _ => self.say("a person", "einem Menschen"),
             };
-            let steps = self.text(&if share.steps == 1 {
-                text!("1 step of the record by", "1 Schritt im Verlauf von")
-            } else {
-                text!("{} steps of the record by", "{} Schritte im Verlauf von"; share.steps)
-            });
+            let steps = self.text(&text!(
+                "{} ⟨step|steps⟩ of the record by", "{} ⟨Schritt|Schritte⟩ im Verlauf von"; share.steps
+            ));
             let more = self.say(", requests for proposals included", ", angeforderte Vorschläge eingeschlossen");
             let _ = writeln!(self.out, "<li>{steps} {who}{more}</li>");
         }
@@ -951,6 +1016,8 @@ mod tests {
         assert_eq!(esc("a\u{202e}b\u{0}c"), "abc");
         assert_eq!(formula("C14H18O2"), "C<sub>14</sub>H<sub>18</sub>O<sub>2</sub>");
         assert_eq!(formula("<b>1"), "&lt;b&gt;<sub>1</sub>");
+        assert_eq!(ion("CH6N", 1), "CH<sub>6</sub>N<sup>+</sup>");
+        assert_eq!(ion("C4H4O4", -2), "C<sub>4</sub>H<sub>4</sub>O<sub>4</sub><sup>2−</sup>");
         assert_eq!(anchor(&"l\"><x>7".into()), "e-lx7");
     }
 

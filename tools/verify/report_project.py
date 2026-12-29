@@ -31,15 +31,16 @@ def signed(value):
 
 
 class Project:
-    def __init__(self, path):
+    def __init__(self, path, as_concluded=True):
         with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
             self.journal = [json.loads(e) for (e,) in db.execute("SELECT entry FROM journal ORDER BY step")]
         self.fold(len(self.journal))
         now = self.state
         standing = [c for c in self.all("outcome") if not c["withdrawn"]]
         self.conclusion = standing[-1] if standing else None
+        self.reviews = [r for r in self.all("review") if self.conclusion and r["of"] == self.conclusion["id"]]
         self.changed_since = False
-        if self.conclusion:
+        if self.conclusion and as_concluded:
             # A report shows the entries a conclusion was drawn from, whatever became of them.
             name = self.conclusion["id"]
             made = [k for k, e in enumerate(self.journal) for c in e["changes"] if c["id"] == name and c["before"] is None]
@@ -70,7 +71,7 @@ class Project:
                 self.removed.discard(name)
                 if new["type"] == "link" and not decided(new["origin"]):
                     self.proposed["link"][name] = new
-                own = {"peak": ("role", "at"), "atom": ("shift", "proton_shifts", "charge", "valence")}.get(new["type"], ())
+                own = {"peak": ("role", "at"), "atom": ("shift", "proton_shifts", "charge")}.get(new["type"], ())
                 if own and decided(new["origin"]) and (not old or any(old[k] != new[k] for k in own) or new["type"] == "peak"):
                     self.reasons[name] = entry["why"]
                 if new["type"] == "atom":
@@ -102,7 +103,7 @@ class Project:
         for e in self.state.values():
             if e["type"] not in keep or (e["type"] == "link" and e["status"] != "used") or e.get("mode") == "off":
                 continue
-            part = {k: e[k]["allowed"] if k in ("hydrogens", "hybrid") else e[k] for k in keep[e["type"]]}
+            part = {k: e[k]["allowed"] if k in ("hydrogens", "hybrid", "valence") and e[k] else e[k] for k in keep[e["type"]]}
             out[e["id"]] = json.dumps(part, sort_keys=True)
         return out
 
@@ -120,6 +121,14 @@ class Project:
             return self.state[self.conclusion["ranking"]]
         found = [k for k in self.all("ranking") if self.run and k["run"] == self.run["id"]]
         return found[-1] if found else None
+
+    def brought(self):
+        """Bonds of the structure the opened record came with, as long as each atom of the project is one of its atoms."""
+        for drawn in self.all("fragment"):
+            ids = [a["is"] for a in drawn["atoms"]]
+            if drawn["origin"]["from"] == "imported" and set(ids) == {a["id"] for a in self.atoms}:
+                return {frozenset((ids[b["a"]], ids[b["b"]])) for b in drawn["bonds"]}
+        return None
 
     def settings(self):
         return self.run["settings"] if self.run else {**DEFAULTS, **self.state.get("search", {})}
@@ -167,6 +176,11 @@ class Project:
         one = lambda side, place: side[0][0] if len(side) == 1 and side[0] and side[0][0] is not None else place
         where = f" ({fixed(one(b, at[1]))}/{fixed(one(a, at[0]))})" if at else ""
         return f"{KIND[link['kind']]} H-{names(link['b'])} – {names(link['a'])}{where}"
+
+
+def name_of(candidate):
+    """Tautomers can share an InChIKey, so the SMILES belongs to it."""
+    return candidate["key"], candidate["smiles"]
 
 
 def decided(origin):

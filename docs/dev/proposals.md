@@ -29,8 +29,11 @@ Before that the spectra are brought together (`evidence.rs`):
   dimension is a quarter turn off is taken last.
 - **Shifted axes.** The offset of DEPT, HSQC and HMBC against the 13C spectrum, and of 1D against 2D proton shifts, is found by letting many
   signals vote and applied only if most of them agree. The shift of an atom is always that of the 13C spectrum.
-- **Signs.** DEPT, APT and edited HSQC turned over as a whole are read the other way if that agrees better with the shifts.
-- **Solvents** are recognised by number and spacing of their lines, also on an axis that is off by up to 4 ppm.
+- **Signs.** DEPT, APT and edited HSQC turned over as a whole are read the other way if that agrees better with the shifts. The basis of an atom
+  names the direction the line has in the picture and which carbons point that way there.
+- **Solvents:** the one a person entered counts, otherwise the one whose multiplet the 13C spectrum shows, otherwise that of the file. The lines
+  are recognised by number and spacing, also on an axis that is off by up to 4 ppm. Integrals beside the solvent line in the 1H spectrum are
+  not used.
 - **Cross-peaks with a doubt** (edge, streak of noise, no 1H signal there, far below another in the same column or row) count little.
 - **Two equal halves:** half as many signals as carbons and half the hydrogens.
 - **Two carbons at one place** with one proton signal each become two atoms that are not equivalent.
@@ -40,6 +43,11 @@ Before that the spectra are brought together (`evidence.rs`):
   correlations of that proton name both.
 - **A DEPT-90 that shows CH2 and CH3 as well** is left aside.
 - **Hidden protons:** a stretch with one hydrogen too many beside a CH2 that lacks one.
+
+Atoms other than carbon come from the formula (`propose/hetero.rs`). For up to two S, N or P the number of bonds is left open where the
+formula has the partners for a sulfone, a nitro group or a phosphate. With more of them S and N keep the usual number, unsaid, and
+`checks.rs` names it; P gets five bonds. The charge of a cation goes to a nitrogen, that of an anion to an oxygen, unless the charges
+present already add up.
 
 `signals.outside` proposes which 13C signals to set aside, with the reason and without changing anything; `atoms.propose` leaves them out by
 itself and says so. `atoms.insight` returns evidence and weights, for looking into a case.
@@ -52,6 +60,11 @@ Held back at first:
   group turns freely, its couplings over two and three bonds are alike; at other saturated carbons they follow the angles and vary most;
 - where several protons are possible, the strongest correlation of all of them is the measure;
 - a peak on the foot of a more than five times stronger one of the same carbon, in streaks of noise, on feet and bulges in the indirect dimension.
+
+Cross-peaks of a known proton where no carbon is known are kept as signals without a correlation if they would be used at once with one there: at
+least 15 × noise and the share above, no streak, side lobe or foot. Without the share, 13 of 15 development cases had
+some, mostly remains beside very strong methyl signals; with it 7 have, 5 of them at a 13C line that belongs to no atom. The
+doubts put those first. Whether a carbon is missing there was not checked against the structures.
 
 If carbons have no signal of their own, a correlation to a line that is higher than usual may belong to one hidden under it; then both are
 named as alternatives.
@@ -101,14 +114,19 @@ result.** Whether the right structure satisfies all entries is decided by the ex
 assignment made by `judge.py`; where the source gives none, a correlation may be counted as too long although it is right, or the other
 way round. A first version of this page took the last row but one from `judge.py` too, which was wrong for three of the 34 cases.
 
+Two more sets have published assignments, both with an APT instead of 13C and DEPT: anethole and galanthamine (nmrXiv P22). All carbons are
+found with the published number of hydrogens, none is open, whether or not the solvent is entered (`crates/desk-app/tests/published.rs`; it needs
+the public test data and is skipped without them).
+
 ## Known gaps
 
 - Many cases still end with thousands of structures or at a limit, because short correlations are held back.
 - Couplings over four bonds that are as strong as others are not recognised; nothing in the spectrum tells them.
 - One development case is a JEOL HSQC with echo/antiecho selection that is read as States, which mirrors its signals.
 - A spectrum that shows mainly another substance is not refused (one development case looks like a fatty acid).
-- The interface's search after each change tries at most 12 combinations of open alternatives and the default of a search is 24; eight of the 19
-  development cases need more, 16 need at most 248.
+- Open alternatives multiply. A search takes up to 1000 combinations and the one after each change up to 200, the likely ones first; what ends them is
+  the time limit, and then the result is called incomplete. Of the 19 development cases 16 need at most 248. How long that takes was measured on a
+  server only, not on an ordinary computer.
 - Triple bonds are allowed only where a partner is in sight, isothiocyanates between 126 and 140 ppm; other rare groups may be excluded.
 
 ## Doing it again

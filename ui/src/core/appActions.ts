@@ -19,6 +19,7 @@ import {
   saveCopy,
 } from "./actions";
 import { request, run } from "./client";
+import { chosenLinks, judge } from "./links";
 import { attempt } from "./notice";
 import { lookBack, toPresent } from "./past";
 import { setPreferences, usePreferences } from "./preferences";
@@ -240,11 +241,8 @@ const views: Action[] = [
   },
 ];
 
-/** The correlation picked last, if one is. */
-function pickedLink(): string | null {
-  const { entities } = useProject.getState();
-  return [...useSelection.getState().picked].find(id => entities.get(id)?.type === "link") ?? null;
-}
+/** Correlations that are chosen, also by their cross-peak in a spectrum. */
+const pickedLinks = () => chosenLinks(useSelection.getState().picked, useProject.getState().entities);
 
 const setLink = (status: LinkStatus, keys: string, also: string[]): Action => ({
   id: `link.${status}`,
@@ -253,11 +251,8 @@ const setLink = (status: LinkStatus, keys: string, also: string[]): Action => ({
   keys,
   scope: "correlation",
   also,
-  can: () => pickedLink() !== null,
-  act: () => {
-    const link = pickedLink();
-    if (link) return attempt(run("links.set", { links: [link], status }));
-  },
+  can: () => pickedLinks().length > 0,
+  act: () => judge(pickedLinks(), status),
 });
 
 const work: Action[] = [
@@ -265,7 +260,15 @@ const work: Action[] = [
     id: "ai.start",
     group: "case",
     name: () => tr("ai.open"),
-    also: ["AI", "KI", "assistant", "autonomous", "automatic elucidation"],
+    also: [
+      "AI",
+      "KI",
+      "assistant",
+      "autonomous",
+      "automatic elucidation",
+      "withdraw agreement",
+      "Zustimmung zurücknehmen",
+    ],
     can: isOpen,
     act: () => openDialog("ai"),
   },

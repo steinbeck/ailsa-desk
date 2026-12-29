@@ -381,9 +381,18 @@ class ManifestTest(unittest.TestCase):
             paths = [item["path"].lower() for item in dataset["files"]]
             self.assertEqual(len(paths), len(set(paths)), dataset["id"])
 
-    def test_small_set_stays_small(self):
-        size = sum(f["size"] for d in self.datasets if "ci-small" in d["subsets"] for f in d["files"])
-        self.assertLess(size, 60e6)
+    def test_sets_for_every_run_stay_small(self):
+        for subset, most in (("ci-small", 60e6), ("measuring", 120e6)):
+            size = sum(f["size"] for d in self.datasets if subset in d["subsets"] for f in d["files"])
+            self.assertTrue(0 < size < most, f"{subset}: {size}")
+
+    def test_the_tests_name_the_datasets_they_measure(self):
+        """A set that no test of the processing opens would be downloaded for nothing; one that is misspelt would be skipped."""
+        folder = fetch.REPOSITORY / "crates" / "spectro-dsp" / "tests"
+        text = "".join((folder / name).read_text(encoding="utf-8") for name in ("limits.rs", "literature.rs", "vendor.rs"))
+        for dataset in self.datasets:
+            if "measuring" in dataset["subsets"]:
+                self.assertIn(f'"{dataset["id"]}"', text)
 
 
 class ExerciseTest(unittest.TestCase):

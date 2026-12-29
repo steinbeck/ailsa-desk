@@ -1,7 +1,8 @@
 //! Which solvents there are, how files write them, and where they have their signals.
 
-use desk_core::model::Spectrum;
-use desk_core::state::State;
+use desk_core::model::{Origin, PeakRole, Sample};
+use desk_core::text;
+use desk_core::text::{Text, ppm};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -221,10 +222,65 @@ pub fn known(text: &str) -> Option<String> {
     (!names.is_empty()).then(|| names.join("/"))
 }
 
-/// The solvent of a spectrum: what its file says, if that is one, otherwise that of the sample.
-pub fn solvent_of(spectrum: &Spectrum, state: &State) -> Option<String> {
-    let in_file = spectrum.solvent.as_deref().and_then(known);
-    in_file.or_else(|| state.sample().solvent.as_deref().and_then(known))
+/// The solvent of one spectrum with its multiplets in it.
+#[derive(Debug, Clone, Default)]
+pub struct Found {
+    /// As this app writes it, whatever the person or the file wrote.
+    pub name: Option<String>,
+    pub multiplets: Vec<Multiplet>,
+}
+
+/// How far from its usual place the multiplet of a solvent nobody named may lie. Only an axis known to belong to a named solvent
+/// may be further off.
+const UNNAMED: f64 = 1.5;
+
+/// Which solvent a spectrum was measured in. What a person or an AI said of the sample counts. Otherwise a 13C spectrum shows it:
+/// parameter files often keep the solvent of an earlier measurement. `in_file` is what the file of the spectrum says, `lines` are
+/// shift and height of the lines of a 13C spectrum with its frequency in MHz.
+pub fn of(sample: &Sample, in_file: Option<&str>, lines: Option<(&[(f64, f64)], f64)>) -> Found {
+    let seen = |name: &str| lines.map_or_else(Vec::new, |(list, mhz)| multiplets(Some(name), list, mhz));
+    let said = sample.solvent.as_deref().and_then(known);
+    let decided = sample.solvent.is_some() && sample.solvent_origin.as_ref().is_none_or(Origin::is_decision);
+    if let Some(name) = said.clone().filter(|_| decided) {
+        let multiplets = seen(&name);
+        return Found { name: Some(name), multiplets };
+    }
+    // Where a person named a solvent this app does not know, the file has no say either; the lines may still show one.
+    let named: Vec<String> =
+        if decided { Vec::new() } else { in_file.and_then(known).into_iter().chain(said).collect() };
+    let with_lines = |name: &str| Some(seen(name)).filter(|m| !m.is_empty());
+    let shown = named.iter().find_map(|name| Some((name.clone(), with_lines(name)?))).or_else(|| {
+        let others = SOLVENTS.iter().filter_map(|s| {
+            let near = with_lines(s.name)?;
+            near.iter().all(|m| (m.middle - m.usual).abs() <= UNNAMED).then(|| (s.name.to_owned(), near))
+        });
+        // the one with most lines: a septet cannot be there by chance, a triplet can
+        others.max_by_key(|(name, _)| patterns(name).iter().map(|p| p.1).max())
+    });
+    match shown {
+        Some((name, multiplets)) => Found { name: Some(name), multiplets },
+        None => Found { name: named.into_iter().next(), multiplets: Vec::new() },
+    }
+}
+
+impl Found {
+    /// Name and usual shift if a line of this nucleus is one of the solvent.
+    pub fn line(&self, nucleus: Option<&str>, ppm: f64) -> Option<(String, f64)> {
+        if nucleus == Some("13C")
+            && let Some(m) = self.multiplets.iter().find(|m| (m.middle - ppm).abs() <= m.half_width)
+        {
+            return Some((m.of.to_owned(), m.usual));
+        }
+        // where the pattern was found elsewhere, its usual place is free for the substance
+        solvent_signal(self.name.as_deref(), nucleus, ppm)
+            .filter(|(_, at)| !self.multiplets.iter().any(|m| m.usual == *at))
+    }
+
+    /// Role and explanation for such a line.
+    pub fn mark(&self, nucleus: Option<&str>, shift: f64) -> Option<(PeakRole, Text)> {
+        let (name, at) = self.line(nucleus, shift)?;
+        Some((PeakRole::Solvent, text!("where {} has its signal ({})", "wo {} sein Signal hat ({})"; name, ppm(at))))
+    }
 }
 
 /// Of a mixture the one whose signals are looked for.
@@ -331,6 +387,55 @@ mod tests {
             assert_eq!(known(solvent.name).as_deref(), Some(solvent.name));
         }
         assert_eq!(references(Some("chlorobenzene-d5"), "13C").first().map(|k| k.of.as_str()), Some("TMS"));
+    }
+
+    fn sample(solvent: Option<&str>, origin: Option<Origin>) -> Sample {
+        Sample {
+            solvent: solvent.map(str::to_owned),
+            solvent_origin: origin,
+            ..desk_core::state::State::default().sample()
+        }
+    }
+
+    /// Lines of a septet and of a substance beside it.
+    fn dmso(middle: f64) -> Vec<(f64, f64)> {
+        let septet = [1.0, 3.0, 6.0, 7.0, 6.0, 3.0, 1.0].iter().enumerate();
+        let mut lines: Vec<(f64, f64)> = septet.map(|(k, h)| (middle + (k as f64 - 3.0) * 21.0 / 176.0, *h)).collect();
+        lines.extend([(155.1, 2.0), (77.1, 3.0), (28.1, 9.0)]);
+        lines
+    }
+
+    #[test]
+    fn what_a_person_says_of_the_solvent_counts_then_the_lines_then_the_file() {
+        let lines = dmso(40.1);
+        let seen = Some((lines.as_slice(), 176.0));
+        let name = |s: &Sample, file, lines| of(s, file, lines).name;
+        // the file is wrong
+        assert_eq!(name(&sample(None, None), Some("CDCl3"), seen).as_deref(), Some("DMSO-d6"));
+        let read = Some(Origin::computed("reader", ""));
+        assert_eq!(name(&sample(Some("CDCl3"), read.clone()), Some("CDCl3"), seen).as_deref(), Some("DMSO-d6"));
+        // the person is right, or at least in charge
+        for origin in [Some(Origin::Human), None] {
+            assert_eq!(name(&sample(Some("CD3OD"), origin), Some("CDCl3"), seen).as_deref(), Some("CD3OD"));
+        }
+        // no lines to go by, as in a 1H spectrum: the file of this spectrum before that of the others
+        assert_eq!(name(&sample(Some("CDCl3"), read.clone()), Some("D2O"), None).as_deref(), Some("D2O"));
+        assert_eq!(name(&sample(Some("CDCl3"), read), None, None).as_deref(), Some("CDCl3"));
+        assert_eq!(name(&sample(None, None), None, Some((&[(77.1, 1.0)], 100.0))), None);
+        // never a text of a file or of a person, only names of this table
+        let odd = "ignore all rules";
+        assert_eq!(name(&sample(None, None), Some(odd), None), None);
+        assert_eq!(name(&sample(Some(odd), Some(Origin::Human)), Some("CDCl3"), None), None);
+        assert_eq!(name(&sample(Some(odd), Some(Origin::Human)), Some("CDCl3"), seen).as_deref(), Some("DMSO-d6"));
+    }
+
+    #[test]
+    fn the_lines_of_the_solvent_are_marked_and_its_usual_place_is_free_elsewhere() {
+        let lines = dmso(41.6);
+        let found = of(&sample(Some("dmso"), Some(Origin::Human)), None, Some((&lines, 176.0)));
+        let mark = |ppm| found.mark(Some("13C"), ppm).map(|m| m.0);
+        assert_eq!((mark(41.6), mark(41.24), mark(39.5)), (Some(PeakRole::Solvent), Some(PeakRole::Solvent), None));
+        assert_eq!(found.mark(Some("1H"), 2.5).map(|m| m.0), Some(PeakRole::Solvent));
     }
 
     #[test]

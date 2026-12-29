@@ -4,7 +4,7 @@ order: 10
 places: report, journal
 words: PDF, drucken, exportieren, Supporting Information, SI, ACS, RSC, Wiley, J. Nat. Prod., CSV, SDF, SMILES, NMReDATA, Word, weitergeben, anonymisieren
 ---
-Der Bericht zeigt den Fall, wie er jetzt ist: die Struktur, worauf sie sich stützt, was offen ist, was dagegen spricht und wie sie gefunden wurde. Solange Du keinen Schluss gezogen hast, steht das dort, und zu sehen ist der erste Kandidat. Das ist eine Reihenfolge, kein Ergebnis.
+Der Bericht zeigt den Fall, wie er jetzt ist: die Struktur, worauf sie sich stützt, was offen ist, was dagegen spricht und wie sie gefunden wurde. Solange Du keinen Schluss gezogen hast, steht das dort, und zu sehen ist der erste Kandidat oder die Struktur, die in der geöffneten Datei stand. Beides ist kein Ergebnis.
 
 Ein Schluss beruht auf den Einträgen, aus denen er gezogen wurde. Änderst Du später etwas daran, zeigt der Bericht weiter die früheren und sagt das oben. Zieh den Schluss noch einmal, um den neuen Stand zu berichten.
 
@@ -21,7 +21,7 @@ Klick auf eine Aussage oder eine Zeile. Unten siehst Du dann das Signal in seine
 
 Wähle die Form der Zeitschrift, lies, was unter „Vor dem Einreichen“ steht, und kopiere den Text oder sichere ihn als Word-Dokument. Die App zählt die Protonen zusammen und vergleicht sie mit der Formel, aber sie weiß nicht alles: Ionisation und Analysator zur exakten Masse musst Du ergänzen, ebenso die Positionsnummern, die in Deinem Gebiet üblich sind. Vorhergesagtes kommt nie in diesen Text.
 
-Multiplizitäten und Kopplungen stammen aus den integrierten Bereichen des ¹H-Spektrums. Ohne sie enthält die Liste nur Verschiebungen.
+Multiplizitäten und Kopplungen stammen aus den integrierten Bereichen des ¹H-Spektrums. Ohne sie enthält die Liste nur Verschiebungen. Liegen mehrere Signale in einem Bereich, nennt der Text dessen Grenzen und alle Signale; integriere jedes für sich, um sie einzeln aufzuführen.
 
 ## Dateien
 
@@ -30,8 +30,8 @@ Multiplizitäten und Kopplungen stammen aus den integrierten Bereichen des ¹H-S
 | PDF, Webseite | lesen und weitergeben |
 | CSV | Verschiebungen, Zuordnung und Abweichungen in einer Tabellenkalkulation |
 | SDF, SMILES | Strukturen mit Zuordnung in anderen Programmen |
-| NMReDATA | Datenbanken; enthält die verwendeten Korrelationen, nicht die zurückgehaltenen |
-| SVG, PNG | Zeichnung mit Verschiebungen |
+| NMReDATA | Datenbanken; enthält die Struktur Deines Schlusses mit ihrer Zuordnung und die verwendeten Korrelationen, nicht die zurückgehaltenen |
+| SVG, PNG | Zeichnung mit Verschiebungen; Bilder der Spektren, wie Du sie zuletzt gesehen hast |
 
 ## Ein Projekt weitergeben
 

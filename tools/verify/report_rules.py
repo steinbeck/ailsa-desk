@@ -5,8 +5,9 @@ is wrong with it.
 """
 
 import re
+from collections import Counter
 
-from report_project import KIND, STATUS, USUAL, decided, fixed, signed
+from report_project import KIND, STATUS, USUAL, decided, fixed, name_of, signed
 
 RULES = []
 
@@ -50,10 +51,33 @@ KINDS = [
 ]
 
 
-@rule("(" + "|".join(k[1] for k in KINDS) + ")", "(" + "|".join(k[2] for k in KINDS) + ")", "head")
-def _(c, words):
+@rule("(Refuted: )?(" + "|".join(k[1] for k in KINDS) + ")", "(Widerlegt: )?(" + "|".join(k[2] for k in KINDS) + ")", "head")
+def _(c, refuted, words):
+    if bool(refuted) != (gravest(c) == "refuted"):
+        return f"the verdict of a second AI is {gravest(c)}"
     kind = next(k[0] for k in KINDS if words in k)
+    if kind is None and c.brought is not None:
+        return "the structure shown is that of the opened file"
     return equal(kind, (c.project.conclusion or {}).get("kind"))
+
+
+@rule(r"Structure from the file", r"Struktur aus der Datei", "head")
+def _(c):
+    return (c.project.conclusion is None and c.brought is not None) or "not so"
+
+
+@rule(
+    r"Shown is the structure the opened file came with\. No conclusion has been drawn yet\."
+    r"(?: The search finds it as well, on place (\d+) of (\d+)\.)?",
+    r"Zu sehen ist die Struktur, die in der geöffneten Datei stand\. Ein Schluss ist noch nicht gezogen\."
+    r"(?: Auch die Suche findet sie, auf Platz (\d+) von (\d+)\.)?",
+    "head",
+)
+def _(c, place, n):
+    if c.project.conclusion or c.brought is None:
+        return "not so"
+    found = c.ranked["rank"] if c.ranked else None
+    return equal(place, found) if place is None or found is None else equal([place, n], [str(found), str(c.project.run["structures"])])
 
 
 @rule(r"(.+) drew this conclusion\.", r"(.+) hat diesen Schluss gezogen\.", "head")
@@ -61,6 +85,60 @@ def _(c, who):
     origin = c.project.conclusion["origin"]
     person = {"en": "A person", "de": "Ein Mensch"}[c.language]
     return equal(who, person if origin["from"] == "human" else origin["model"])
+
+
+def gravest(c):
+    """The verdict that counts if several second AIs looked at the conclusion."""
+    order = ["holds", "objections", "refuted"]
+    return max((r["verdict"] for r in c.project.reviews), key=order.index, default=None)
+
+
+CHECKED = [
+    (None, r"No second AI has checked this conclusion\.", r"Keine zweite KI hat diesen Schluss geprüft\."),
+    (
+        "holds",
+        r"A second AI tried to refute this conclusion and did not succeed\. That is no proof\.",
+        r"Eine zweite KI hat versucht, diesen Schluss zu widerlegen, ohne Erfolg\. Das ist kein Beweis\.",
+    ),
+    (
+        "objections",
+        r"A second AI has objections to this conclusion\. They stand under “Attempt to refute it”\.",
+        r"Eine zweite KI hat Einwände gegen diesen Schluss\. Sie stehen unter „Versuch, es zu widerlegen“\.",
+    ),
+    (
+        "refuted",
+        r"A second AI finds that this conclusion contradicts the data\. Its reasons stand under “Attempt to refute it”\.",
+        r"Eine zweite KI findet, dass dieser Schluss den Daten widerspricht\. Ihre Gründe stehen unter „Versuch, es zu widerlegen“\.",
+    ),
+]
+
+
+@rule("(" + "|".join(k[1] for k in CHECKED) + ")", "(" + "|".join(k[2] for k in CHECKED) + ")", "head")
+def _(c, words):
+    c.seen["checked"] += 1
+    if not c.project.conclusion:
+        return "there is no conclusion"
+    said = next(k[0] for k in CHECKED if re.fullmatch(k[1 if c.language == "en" else 2], words))
+    return equal(said, gravest(c))
+
+
+VERDICTS = [
+    ("holds", "It was not refuted.", "Es wurde nicht widerlegt."),
+    ("objections", "Objections remain.", "Einwände bleiben."),
+    ("refuted", "It contradicts the data.", "Es widerspricht den Daten."),
+]
+
+
+@rule(
+    "(" + "|".join(re.escape(k[1]) for k in VERDICTS) + ") (.+)",
+    "(" + "|".join(re.escape(k[2]) for k in VERDICTS) + ") (.+)",
+    "review",
+)
+def _(c, words, who):
+    review = c.project.reviews[c.seen["verdict"]]
+    c.seen["verdict"] += 1
+    said = next(k[0] for k in VERDICTS if words in k)
+    return equal([said, who], [review["verdict"], c.who(review["origin"])])
 
 
 @rule(r"There is no structure to report yet\.", r"Noch gibt es keine Struktur zu berichten\.", "head")
@@ -98,15 +176,19 @@ def _(c):
 
 
 # Facts beside the structure: the name of the fact stands before the text.
-@rule(r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) rings and double bonds", r"([A-Z][A-Za-z0-9 ]*?) ?, (\d+(?:\.5)?) Ringe und Doppelbindungen", "fact")
+@rule(r"([A-Z][A-Za-z0-9+− ]*?) ?, (\d+(?:\.5)?) (?:rings and double bonds|ring or double bond)", r"([A-Z][A-Za-z0-9+− ]*?) ?, (\d+(?:\.5)?) (?:Ringe und Doppelbindungen|Ring oder Doppelbindung)", "fact")
 def _(c, formula, n):
-    formula = formula.replace(" ", "")
+    sample = c.project.state["sample"]
+    charge = sample["charge"]
+    ion = f"{abs(charge) if abs(charge) > 1 else ''}{'+' if charge > 0 else '−'}" if charge else ""
+    if formula.replace(" ", "") != sample["formula"] + ion:
+        return f"should be {sample['formula']}{ion}"
+    formula = sample["formula"]
     count = {e: int(k or 1) for e, k in re.findall(r"([A-Z][a-z]?)(\d*)", formula)}
     # Oxygen and sulfur do not count; hydrogen and halogens take a bond, nitrogen brings one.
     single = sum(count.get(e, 0) for e in ("H", "F", "Cl", "Br", "I"))
-    rings = (2 * count.get("C", 0) + 2 + count.get("N", 0) - single) / 2
-    if formula != c.project.state["sample"]["formula"]:
-        return f"should be {c.project.state['sample']['formula']}"
+    # A nitrogen with a positive charge has one bond more, an oxygen with a negative one has one less.
+    rings = (2 * count.get("C", 0) + 2 + count.get("N", 0) - single + charge) / 2
     return float(n) == rings or f"should be {rings}"
 
 
@@ -187,21 +269,39 @@ def _(c, n):
 
 
 @rule(
-    r"Its predicted 13C shifts deviate by ([\d.]+) ppm on average; right structures of this size usually stay below ([\d.]+) ppm\.",
-    r"Ihre vorhergesagten 13C-Verschiebungen weichen im Mittel um ([\d.]+) ppm ab; richtige Strukturen dieser Größe bleiben meist unter ([\d.]+) ppm\.",
+    r"Its predicted 13C shifts deviate by ([\d.]+) ppm on average over (?:all|(\d+) of its) (\d+) carbons; right structures of this size usually stay below ([\d.]+) ppm\.",
+    r"Ihre vorhergesagten 13C-Verschiebungen weichen im Mittel über (?:alle|(\d+) ihrer) (\d+) Kohlenstoffe um ([\d.]+) ppm ab; richtige Strukturen dieser Größe bleiben meist unter ([\d.]+) ppm\.",
     "support",
 )
-def _(c, mean, usual):
-    return near(mean, c.ranked["mean_deviation"]) if usual == c.usual else f"usual was {c.usual} before"
+def _(c, *said):
+    mean, some, carbons, usual = said if c.language == "en" else (said[2], said[0], said[1], said[3])
+    if number(mean) > number(usual):
+        return "a bad fit is no support"
+    return first_wrong(
+        near(mean, c.ranked["mean_deviation"]),
+        equal(carbons, len(all_carbons(c))),
+        equal(some or carbons, len(deviations(c))),
+        equal(usual, c.usual),
+    )
+
+
+def all_carbons(c):
+    return [a for a in c.project.atoms if a["element"] == "C"]
 
 
 @rule(
-    r"Strongest rival: (\S+) with a mean deviation of ([\d.]+) ppm\.",
-    r"Stärkster Rivale: (\S+) mit einer mittleren Abweichung von ([\d.]+) ppm\.",
+    r"Strongest rival by all 13C shifts together: (\S+) with a mean deviation of ([\d.]+) ppm\.(?: The rival with the smallest mean deviation is (\S+), ([\d.]+) ppm\.)?",
+    r"Stärkster Rivale nach allen 13C-Verschiebungen zusammen: (\S+) mit einer mittleren Abweichung von ([\d.]+) ppm\.(?: Der Rivale mit der kleinsten mittleren Abweichung ist (\S+), ([\d.]+) ppm\.)?",
     "open",
 )
-def _(c, smiles, mean):
-    return near(mean, c.rival["mean_deviation"]) if smiles == c.rival["smiles"] else f"should be {c.rival['smiles']}"
+def _(c, smiles, mean, closest, least):
+    if smiles != c.rival["smiles"]:
+        return f"should be {c.rival['smiles']}"
+    others = [b for b in c.best if name_of(b) != name_of(c.ranked)]
+    nearest = min(others, key=lambda b: b["mean_deviation"])
+    if nearest["mean_deviation"] < c.rival["mean_deviation"]:
+        return first_wrong(near(mean, c.rival["mean_deviation"]), equal(closest, nearest["smiles"]), near(least or "0", nearest["mean_deviation"]))
+    return first_wrong(near(mean, c.rival["mean_deviation"]), closest is None or "no other one has a smaller mean")
 
 
 # ---------------------------------------------------------------------------------------------- doubts, wherever they stand
@@ -238,16 +338,16 @@ def first_wrong(*answers):
 
 
 @rule(
-    r"All correlations used count as couplings over two or three bonds\. Not yet searched is what else fits if one of them spans 4\.",
-    r"Alle verwendeten Korrelationen zählen als Kopplungen über zwei oder drei Bindungen\. Noch nicht gesucht ist, was sonst passt, wenn eine davon über 4 geht\.",
+    r"All correlations used count as couplings over two or three bonds\. Not yet searched is what else fits if one of them spans 4 bonds\.",
+    r"Alle verwendeten Korrelationen zählen als Kopplungen über zwei oder drei Bindungen\. Noch nicht gesucht ist, was sonst passt, wenn eine davon über 4 Bindungen geht\.",
 )
 def _(c):
     return first_wrong(not wider(c) or f"longer: {wider(c)}", not_tried(c))
 
 
 @rule(
-    r"Except for (.*), all correlations used count as couplings over two or three bonds\. Not yet searched is what else fits if another one spans 4\.",
-    r"Bis auf (.*) zählen alle verwendeten Korrelationen als Kopplungen über zwei oder drei Bindungen\. Noch nicht gesucht ist, was sonst passt, wenn noch eine über 4 geht\.",
+    r"Except for (.*), all correlations used count as couplings over two or three bonds\. Not yet searched is what else fits if another one spans 4 bonds\.",
+    r"Bis auf (.*) zählen alle verwendeten Korrelationen als Kopplungen über zwei oder drei Bindungen\. Noch nicht gesucht ist, was sonst passt, wenn noch eine über 4 Bindungen geht\.",
 )
 def _(c, names):
     return first_wrong(c.compare_list(names, [c.project.long(l) for l in wider(c)]), not_tried(c))
@@ -317,6 +417,29 @@ def _(c, said):
 def _(c, n, names):
     links = [l for l in c.project.all("link") if l["status"] == "used" and max(len(l["a"]), len(l["b"])) > 1]
     return first_wrong(equal(n, len(links)), c.compare_list(names, [c.project.long(l) for l in links]))
+
+
+# Beside carbon: how many bonds are usual, what else is common, and which neighbours that needs.
+BONDS = {
+    "S": (2, [(("O", "N"), 1)], "no sulfoxide, no sulfone, no sulfonamide", "kein Sulfoxid, kein Sulfon, kein Sulfonamid"),
+    "N": (3, [(("O",), 1)], "no nitro group, no N-oxide", "keine Nitrogruppe, kein N-Oxid"),
+    "P": (3, [(("O", "N", "S"), 1)], "no phosphate, no phosphine oxide", "kein Phosphat, kein Phosphanoxid"),
+}
+
+
+@rule(
+    r"(.*) (was|were) taken with (\d) bonds: (.*)\. The formula would allow it, and nobody has said that it is not so\.",
+    r"(.*) (wurde|wurden) mit (\d) Bindungen angenommen: (.*)\. Die Summenformel ließe es zu, und niemand hat gesagt, dass es nicht so ist\.",
+)
+def _(c, names, verb, n, without):
+    unsaid = [a for a in c.project.atoms if a["valence"] is None and a["charge"] == 0]
+    first = re.match(r"[A-Z][a-z]?", names)[0]
+    usual, groups, en, de = BONDS[first]
+    there = Counter(a["element"] for a in c.project.atoms)
+    possible = any(sum(there[p] for p in partners) >= least for partners, least in groups)
+    these = [a["label"] for a in unsaid if a["element"] == first]
+    answers = (equal(int(n), usual), equal(without, {"en": en, "de": de}[c.language]), equal(possible, True))
+    return first_wrong(*answers, equal(verb in ("were", "wurden"), len(these) > 1), c.compare_list(names, these))
 
 
 @rule(
@@ -413,6 +536,15 @@ def _(c, n):
 
 
 @rule(
+    r"The formula comes from the data; no exact mass supports it\. If it is wrong, every result is wrong\.",
+    r"Die Summenformel stammt aus den Daten; keine exakte Masse stützt sie\. Ist sie falsch, sind alle Ergebnisse falsch\.",
+)
+def _(c):
+    sample = c.project.state["sample"]
+    return (not decided(sample["formula_origin"]) and sample["exact_mass"] is None) or "not so"
+
+
+@rule(
     r"The formula was entered by hand; no exact mass supports it\. If it is wrong, every result is wrong\.",
     r"Die Summenformel wurde von Hand eingetragen; keine exakte Masse stützt sie\. Ist sie falsch, sind alle Ergebnisse falsch\.",
 )
@@ -422,13 +554,163 @@ def _(c):
 
 
 @rule(
-    r"(\d+) correlations were switched on, off or held back on the way \(searches started: (\d+)\)\. A result found by trying needs a reason for each of them\.",
-    r"Unterwegs wurden (\d+) Korrelationen ein- oder ausgeschaltet oder zurückgehalten \(gestartete Suchen: (\d+)\)\. Ein Ergebnis, das durch Ausprobieren entstand, braucht für jede einen Grund\.",
+    r"(\d+) correlations? w(?:as|ere) switched on, off, held back or given another reach on the way, (once|\d+ times) in all: (.*?)\.(?: (\d+) of these steps w(?:as|ere) taken back\.)? The entries searched with changed (once|\d+ times) by that, and the app searches along after each change unless that is switched off; (no|\d+) search(?:es)? w(?:as|ere) started on purpose\. A result found by trying needs a reason for each correlation\.",
+    r"Unterwegs wurden? (\d+) Korrelation(?:en)? (einmal|\d+-mal) ein- oder ausgeschaltet, zurückgehalten oder in der Reichweite geändert: (.*?)\.(?: (\d+) Schritte? davon wurden? zurückgenommen\.)? Dadurch änderte sich (einmal|\d+-mal), womit gesucht wird, und die App sucht nach jeder Änderung mit, sofern das nicht abgeschaltet ist; eigens gestartet wurden? (keine|\d+) Suchen?\. Ein Ergebnis, das durch Ausprobieren entstand, braucht für jede Korrelation einen Grund\.",
 )
-def _(c, n, runs):
-    commands = [e["command"] for e in c.project.journal if e["command"]]
-    switched = {l for k in commands if k["cmd"] == "links.set" and k["args"]["status"] for l in k["args"]["links"]}
-    return first_wrong(equal(n, len(switched)), equal(runs, sum(k["cmd"] == "search.start" for k in commands)))
+def _(c, n, steps, names, back, changed, runs):
+    times = lambda words: int((re.findall(r"\d+", words) or [1])[0])
+    links, found = [], {"steps": 0, "back": 0, "changed": 0, "runs": 0}
+    for entry in c.project.journal:
+        command = (entry["command"] or {}).get("cmd", "")
+        how = entry["kind"]["kind"]
+        found["runs"] += how == "do" and command == "search.start"
+        if command == "links.propose":
+            continue
+        pairs_ = [(x["before"], x["after"]) for x in entry["changes"]]
+        pairs_ = [p for p in pairs_ if any(e and e["type"] == "link" and e["kind"] != "one_bond" for e in p)]
+        switched = [b for a, b in pairs_ if a and b and (a["status"] != b["status"] or searched(a) != searched(b))]
+        links += [b["id"] for b in switched if b["id"] not in links]
+        found["changed"] += any(searched(a) != searched(b) for a, b in pairs_)
+        found["back" if how in ("undo", "withdraw") else "steps"] += bool(switched)
+    return first_wrong(
+        equal(n, len(links)),
+        equal(times(steps), found["steps"]),
+        equal(back or 0, found["back"]),
+        equal(times(changed), found["changed"]),
+        equal(0 if runs in ("no", "keine") else runs, found["runs"]),
+        c.compare_list(names, [c.project.long(c.project.state[i]) for i in links if i in c.project.state]),
+    )
+
+
+def searched(link):
+    """What an engine gets of a correlation; the usual reach written down means the same as none."""
+    if not link or link["status"] != "used":
+        return None
+    usual = [3 if link["kind"] == "cosy" else 2, 3]
+    return link["a"], link["b"], None if link["reach"] == usual else link["reach"]
+
+
+@rule(
+    rf"By all 13C shifts together another candidate comes first, with ([\d.]+) ppm on average\. For {ONE['en']} it is ([\d.]+) ppm\.",
+    rf"Nach allen 13C-Verschiebungen zusammen steht ein anderer Kandidat vorn, mit ([\d.]+) ppm im Mittel\. {ONE['de']} hat ([\d.]+) ppm\.",
+)
+def _(c, best, place, mean):
+    first = next(b for b in c.best if b["rank"] == 1)
+    return first_wrong(about(c, place), name_of(first) != name_of(c.ranked) or "it is the first", near(best, first["mean_deviation"]), near(mean, c.ranked["mean_deviation"]))
+
+
+@rule(
+    r"Shifts were entered that are not those of the signals they belong to, in ppm: (.*)\. The comparison with the prediction uses the values entered, not the measured ones\.",
+    r"Eingetragen sind Verschiebungen, die nicht die ihrer Signale sind, in ppm: (.*)\. Der Vergleich mit der Vorhersage benutzt die eingetragenen Werte, nicht die gemessenen\.",
+)
+def _(c, said):
+    word = {"en": "signal", "de": "Signal"}[c.language]
+    off = []
+    for atom in c.project.atoms:
+        peak = c.project.state.get(atom["peak"] or "")
+        if peak and peak["type"] == "peak" and len(peak["at"]) == 1 and atom["shift"] is not None and abs(atom["shift"] - peak["at"][0]) > 0.1:
+            off.append(f"{atom['label']} {fixed(atom['shift'])} ({word} {fixed(peak['at'][0])})")
+    return equal(said, ", ".join(off))
+
+
+@rule(r"The 13C spectrum has no signal at the shift entered, in ppm: (.*)\.", r"Das 13C-Spektrum hat bei der eingetragenen Verschiebung kein Signal, in ppm: (.*)\.")
+def _(c, names):
+    carbon = {s["id"] for s in c.project.all("spectrum") if s["kind"] in ("carbon", "apt")}
+    lines = [p["at"][0] for p in c.project.all("peak") if p["spectrum"] in carbon and p["role"] == "signal"]
+    alone = [a for a in all_carbons(c) if not a["peak"] and a["shift"] is not None and all(abs(a["shift"] - x) > 0.1 for x in lines)]
+    return c.compare_list(names, [f"{a['label']} {fixed(a['shift'])}" for a in alone])
+
+
+@rule(
+    r"(\d+) of (\d+) carbons ha(?:s|ve) no shift: (.*)\. The mean deviation covers only the other (\d+) and says nothing about (?:it|these)\.",
+    r"(\d+) von (\d+) Kohlenstoffen ha(?:t|ben) keine Verschiebung: (.*)\. Die mittlere Abweichung gilt nur für die übrigen (\d+) und sagt über (?:ihn|diese) nichts\.",
+)
+def _(c, n, of, names, rest):
+    bare = [a["label"] for a in all_carbons(c) if a["shift"] is None]
+    return first_wrong(equal(n, len(bare)), equal(of, len(all_carbons(c))), equal(rest, len(deviations(c))), c.compare_list(names, bare))
+
+
+@rule(
+    rf"The settings let correlations span more bonds than usual, and in {ONE['en']} (\d+) of those used do: (.*)\. Read as ordinary ones, they would exclude this structure\.",
+    rf"Die Einstellungen lassen Korrelationen über mehr Bindungen gehen als üblich, und {ONE['bei']} tun das (\d+) der verwendeten: (.*)\. Als gewöhnliche gelesen, schlössen sie diese Struktur aus\.",
+)
+def _(c, place, n, names):
+    long = [l for l in c.used() if l not in wider(c) and c.structure.length(l) > USUAL[l["kind"]]]
+    allowed = c.project.settings()["long_range"]
+    return first_wrong(about(c, place), equal(n, len(long)), len(long) <= allowed or f"only {allowed} are allowed", c.compare_list(names, [f"{c.project.long(l)}: {c.structure.length(l)}" for l in long]))
+
+
+@rule(
+    r"Correlations held to fewer bonds than usual: (.*)\. No search with long-range couplings loosens them\.",
+    r"Korrelationen, die auf weniger Bindungen festgelegt sind als üblich: (.*)\. Keine Suche mit Fernkopplungen lockert sie\.",
+)
+def _(c, names):
+    narrow = [l for l in c.used() if l["reach"] and l["reach"] != [3 if l["kind"] == "cosy" else 2, 3] and l["reach"][1] <= 3]
+    bonds = lambda r: str(r[0]) if r[0] == r[1] else f"{r[0]}–{r[1]}"
+    return c.compare_list(names, [f"{c.project.long(l)}: {bonds(l['reach'])}" for l in narrow])
+
+
+def loose_peaks(c):
+    """Strong cross-peaks without a correlation, each with whether the list has a carbon and a proton there."""
+    spectra = {s["id"]: s["kind"] for s in c.project.all("spectrum")}
+    linked = {l["peak"] for l in c.project.all("link")}
+    begun = {c.project.state[p]["spectrum"] for p in linked if p in c.project.state}
+    carbons = [a["shift"] for a in all_carbons(c) if a["shift"] is not None]
+    protons = [s for a in c.project.atoms for s in a["proton_shifts"]]
+    near = lambda x, of, limit: any(abs(x - y) < limit for y in of)
+    for p in c.project.all("peak"):
+        strong = p["role"] == "signal" and (p["snr"] or 0) >= 15 and not p["hint"]
+        if strong and p["id"] not in linked and p["spectrum"] in begun and spectra[p["spectrum"]] in ("hmbc", "hsqc", "hmqc"):
+            yield p["at"], near(p["at"][0], carbons, 0.5) and near(p["at"][1], protons, 0.03)
+
+
+def named_by_carbon(c, said, known):
+    """`4 at 117.3 ppm (protons at 7.31, 6.64, 2.86 and 2.66 ppm)`, for each carbon shift."""
+    there = [at for at, has_atoms in loose_peaks(c) if has_atoms == known]
+    rows = re.findall(r"(\d+) (?:at|bei) ([\d.]+) ppm \((?:protons?|Proton(?:en)?) (?:at|bei) (.*?) ppm\)", said)
+    if not re.search(r"(?:more|weitere)$", said) and sum(int(n) for n, _, _ in rows) != len(there):
+        return f"should be {len(there)}"
+    for n, carbon, protons in rows:
+        row = [at for at in there if abs(at[0] - float(carbon)) < 0.55]
+        answer = first_wrong(equal(n, len(row)), c.compare_list(protons, [fixed(at[1]) for at in row]))
+        if answer is not True:
+            return answer
+    return bool(rows) or "names none"
+
+
+@rule(
+    r"Strong cross-peaks belong to no atom of the list: (.*)\. A carbon may be missing, often a quaternary one\.",
+    r"Starke Kreuzsignale gehören zu keinem Atom der Liste: (.*)\. Womöglich fehlt ein Kohlenstoff, oft ein quartärer\.",
+)
+def _(c, said):
+    return named_by_carbon(c, said, known=False)
+
+
+@rule(
+    r"Strong cross-peaks fit atoms of the list, but no correlation was entered for them: (.*)\.",
+    r"Starke Kreuzsignale passen zu Atomen der Liste, aber keine Korrelation ist dafür eingetragen: (.*)\.",
+)
+def _(c, said):
+    return named_by_carbon(c, said, known=True)
+
+
+@rule(
+    r"The search is incomplete: .*\. (?:It found nothing until then, which says nothing|There may be more than the (\d+) structures? found)\.",
+    r"Die Suche ist unvollständig: .*\. (?:Bis dahin fand sie nichts, und das besagt nichts|Vielleicht pass(?:t|en) mehr als die (\d+) gefundenen? Struktur(?:en)?)\.",
+)
+def _(c, n):
+    run = c.project.run
+    return (run["outcome"] != "solutions" and int(n or 0) == run["structures"]) or f"{run['outcome']}, {run['structures']}"
+
+
+@rule(
+    r"(\S+) with (\d) bonds can be searched only if it has double bonds, as in a sulfone or a nitro group\. The reading with single bonds alone was left out\.",
+    r"(\S+) mit (\d) Bindungen lässt sich nur durchsuchen, wenn es Doppelbindungen hat, wie in einem Sulfon oder einer Nitrogruppe\. Die Lesart mit lauter Einfachbindungen blieb weg\.",
+)
+def _(c, label, bonds):
+    # Something was left out, so the search cannot have been complete; and only S, N and P have so many bonds.
+    named = [a for a in c.project.atoms if a["label"] == label and (a["element"], bonds) in {("S", "6"), ("N", "5"), ("P", "5")}]
+    return (bool(named) and c.project.run["outcome"] != "solutions") or f"{label}, {c.project.run['outcome']}"
 
 
 @rule(
@@ -454,7 +736,7 @@ def _(c, mean):
     "rival",
 )
 def _(c, shift, here, there):
-    ours, theirs = deviations(c), deviations(c, c.structures[c.rival["key"]])
+    ours, theirs = deviations(c), deviations(c, c.structures[name_of(c.rival)])
     at = [a["id"] for a in c.project.atoms if a["shift"] is not None and fixed(a["shift"]) == shift]
     fits = any(near(here, ours[i]) is True and near(there, theirs[i]) is True for i in at)
     return fits or f"should be {[(signed(ours[i]), signed(theirs[i])) for i in at]}"
@@ -467,13 +749,13 @@ def _(c, shift, here, there):
 )
 def _(c, name, status, here, there):
     links = [l for l in c.project.links if c.project.short(l) == name and STATUS[c.language][l["status"]] == status]
-    found = [(c.structure.length(l), c.structures[c.rival["key"]].length(l)) for l in links]
+    found = [(c.structure.length(l), c.structures[name_of(c.rival)].length(l)) for l in links]
     return (int(here), int(there)) in found or f"should be {found}"
 
 
 @rule(r"No correlation separates the two\.", r"Keine Korrelation trennt die beiden\.", "rival")
 def _(c):
-    theirs = c.structures[c.rival["key"]]
+    theirs = c.structures[name_of(c.rival)]
     most = lambda l: (l["reach"] or [0, USUAL[l["kind"]]])[1]
     lengths = [(c.structure.length(l), theirs.length(l), most(l)) for l in c.project.links if l["status"] != "rejected"]
     return not any(a != b and max(a, b) > m for a, b, m in lengths) or "some do"
@@ -488,12 +770,16 @@ def _(c):
 
 
 @rule(
-    r"In brackets: also fits other protons that lie in the same place\. \* Outside the range in which nine of ten measured shifts lie\.",
-    r"In Klammern: passt auch zu anderen Protonen an derselben Stelle\. \* Außerhalb des Bereichs, in dem neun von zehn gemessenen Verschiebungen liegen\.",
+    r"In brackets: also fits other protons that lie in the same place\. \* Outside the range in which nine of ten measured shifts lie\. Proton shifts are those of the atom list, by which correlations are named here; the text for journals takes them from the 1H spectrum where a signal was analysed, a few hundredths beside\.",
+    r"In Klammern: passt auch zu anderen Protonen an derselben Stelle\. \* Außerhalb des Bereichs, in dem neun von zehn gemessenen Verschiebungen liegen\. Die Protonenverschiebungen sind die der Atomliste, nach denen hier auch die Korrelationen heißen; der Text für Zeitschriften nimmt sie aus dem 1H-Spektrum, wo ein Signal ausgewertet ist, wenige Hundertstel daneben\.",
     "assignment",
 )
 def _(c):
-    return True
+    # That these are the shifts of the list is compared row by row; this is about how far the others may lie.
+    for r in c.project.all("range"):
+        inside = [s for a in c.project.atoms for s in a["proton_shifts"] if r["to"] <= s <= r["from"]]
+        if r["multiplet"] and len(inside) == 1 and abs(r["multiplet"]["shift"] - inside[0]) > 0.05:
+            return f"{r['multiplet']['shift']} and {inside[0]} are more than a few hundredths apart"
 
 
 @rule(
@@ -512,6 +798,26 @@ def _(c):
 def _(c, who):
     origin = c.project.state["sample"]["formula_origin"]
     return equal(who, {"en": "A person", "de": "ein Mensch"}[c.language] if origin["from"] == "human" else origin.get("model"))
+
+
+@rule(r"The molecular formula comes from (.*)\.", r"Die Summenformel stammt aus: (.*)\.", "inputs")
+def _(c, by):
+    return equal(by, c.project.state["sample"]["formula_origin"].get("by"))
+
+
+@rule(
+    r"Taken over from (.*), with hydrogens and hybridisation: (\d+) of (\d+) atoms\.",
+    r"Aus (.*) übernommen, mit Wasserstoffen und Hybridisierung: (\d+) von (\d+) Atomen\.",
+    "inputs",
+)
+def _(c, by, n, total):
+    taken = [a for a in c.project.atoms if a["origin"] == {"from": "imported", "by": by}]
+    return equal([n, total], [str(len(taken)), str(len(c.project.atoms))])
+
+
+@rule(r"(\d+) correlations? comes? from the imported record\.", r"(\d+) Korrelation(?:en)? stamm(?:en|t) aus dem eingelesenen Datensatz\.", "inputs")
+def _(c, n):
+    return equal(n, sum(l["origin"]["from"] == "imported" for l in c.project.links))
 
 
 def atoms_said(c, words, part):
@@ -577,6 +883,8 @@ def same(now, was):
 
 @rule(r"Correlations that went into the search: (\d+) HMBC and (\d+) COSY\.", r"In die Suche eingegangene Korrelationen: (\d+) HMBC und (\d+) COSY\.", "inputs")
 def _(c, hmbc, cosy):
+    if not c.project.run:
+        return "there was no search"
     return (int(hmbc), int(cosy)) == (len(c.used("hmbc")), len(c.used("cosy"))) or f"should be {len(c.used('hmbc'))} and {len(c.used('cosy'))}"
 
 
@@ -612,7 +920,7 @@ def _(c, said):
 )
 def _(c):
     c.seen[("decision", "bredt on")] += 1
-    return c.project.settings()["bredt"]
+    return c.project.settings()["bredt"] and c.project.run is not None or "there was no search, or the rule was switched off"
 
 
 @rule(
@@ -716,6 +1024,24 @@ def compare_choice(c, name, part, read, now, was, who, why):
 @decision(r"(.*?) carries (.*? hydrogens?)(?:; the app had chosen (.*?))?", r"(.*?) trägt (.*? Wasserstoffe?)(?:; die App hatte (.*?) gewählt)?")
 def _(c, name, now, was, who, why):
     return compare_choice(c, name, "hydrogens", allowed, now, was, who, why)
+
+
+@decision(r"(\S+(?: \([\d.]+\))?) has ((?:\d(?:, | or )?)+) bonds", r"(\S+(?: \([\d.]+\))?) hat ((?:\d(?:, | oder )?)+) Bindungen")
+def _(c, name, now, who, why):
+    atom = atom_called(c, name)
+    if not atom or not atom["valence"] or not decided(atom["valence"]["origin"]):
+        return "nobody decided that"
+    c.seen[("decision", "valence")] += 1
+    return first_wrong(equal(allowed(now), atom["valence"]["allowed"]), signature(c, atom["valence"]["origin"], atom["valence"]["basis"], who, why))
+
+
+@decision(r"(.*?) carries the charge ([+-]\d)", r"(.*?) trägt die Ladung ([+-]\d)")
+def _(c, name, charge, who, why):
+    atom = atom_called(c, name)
+    if not atom:
+        return "no such atom"
+    c.seen[("decision", "charge")] += 1
+    return first_wrong(equal(int(charge), atom["charge"]), signature(c, atom["origin"], said_once(c.project.reasons.get(atom["id"])), who, why))
 
 
 @decision(r"(.*?) is (sp\d?(?: or sp\d?)*)(?:; the app had chosen (.*?))?", r"(.*?) ist (sp\d?(?: oder sp\d?)*)(?:; die App hatte (.*?) gewählt)?")

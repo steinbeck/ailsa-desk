@@ -5,13 +5,15 @@ import { entityOf, peakOf, showPeak, useCrop } from "../../core/evidence";
 import { useProject } from "../../core/project";
 import { pick } from "../../core/selection";
 import { goTo } from "../../core/stage";
+import type { Candidate } from "../../generated/Candidate";
+import type { CandidateAtom } from "../../generated/CandidateAtom";
 import type { EngineRecord } from "../../generated/EngineRecord";
 import type { Report } from "../../generated/Report";
 import { type Key, ppm, said, tr, useT } from "../../i18n";
 import { Button } from "../../parts";
 import { Icon } from "../../parts/icons";
-import { describeLink } from "../LinksTable";
-import { chosenBy, correlationName } from "./words";
+import { describeLink } from "../LinkBar";
+import { chosenBy, correlationName, signed } from "./words";
 
 /** Cards at once: each has a picture of its own, and nobody compares forty of them. */
 const MOST = 8;
@@ -41,6 +43,13 @@ function useEngine(run: string | null): EngineRecord | null {
 export function Evidence({ shown, report, close }: { shown: Shown; report: Report; close: () => void }) {
   const t = useT();
   const engine = useEngine(report.searches.find(s => s.basis)?.id ?? null);
+  const [all, setAll] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another statement starts folded again
+  useEffect(() => setAll(false), [shown]);
+  // A statement about shifts rests on all carbons at once: they are one table, not a card each.
+  const compared = shown.refs.filter(id => report.structure?.atoms.some(a => a.id === id && a.predicted !== null));
+  const shifts = compared.length > 1 ? compared : [];
+  const cards = shown.refs.filter(id => !shifts.includes(id));
   return (
     <section className="evidence" aria-label={t("evidence.title")} aria-live="polite">
       <header>
@@ -50,16 +59,80 @@ export function Evidence({ shown, report, close }: { shown: Shown; report: Repor
         </Button>
       </header>
       <ul>
-        {shown.refs.slice(0, MOST).map(id => (
+        {shifts.length > 0 ? (
+          <li>
+            <ShiftCard ids={shifts} report={report} />
+          </li>
+        ) : null}
+        {cards.slice(0, all ? undefined : MOST).map(id => (
           <li key={id}>
             <Card id={id} report={report} engine={engine} />
           </li>
         ))}
-        {shown.refs.length > MOST ? (
-          <li className="small soft evidence-more">{t("evidence.more", { n: shown.refs.length - MOST })}</li>
+        {!all && cards.length > MOST ? (
+          <li className="evidence-more">
+            <Button small onPress={() => setAll(true)}>
+              {t("evidence.all", { n: cards.length - MOST })}
+            </Button>
+          </li>
         ) : null}
       </ul>
     </section>
+  );
+}
+
+/** Measured and predicted shift of each carbon, here and in the rival; a row leads to its signal. */
+function ShiftCard({ ids, report }: { ids: readonly string[]; report: Report }) {
+  const t = useT();
+  const entities = useProject(s => s.entities);
+  const at = (c: Candidate | undefined | null, id: string) => c?.atoms.find(a => a.id === id) ?? null;
+  const rival = report.rival?.candidate;
+  const difference = (a: CandidateAtom | null) =>
+    a?.predicted != null ? `${ppm(a.predicted, 1)} (${a.deviation === null ? "–" : signed(a.deviation)})` : "–";
+  return (
+    <article className="evidence-card evidence-shifts">
+      <table>
+        <caption className="small soft">{t("evidence.shifts")}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t("evidence.measured")}</th>
+            <th scope="col">{t("evidence.here")}</th>
+            {rival ? <th scope="col">{t("evidence.there")}</th> : null}
+          </tr>
+        </thead>
+        <tbody>
+          {ids.map(id => {
+            const here = at(report.structure, id);
+            const peak = peakOf(entities, id);
+            const measured = here?.observed == null ? "–" : ppm(here.observed);
+            return (
+              <tr key={id}>
+                <th scope="row">
+                  {peak ? (
+                    <button
+                      type="button"
+                      className="claim"
+                      onClick={() => {
+                        showPeak(peak);
+                        goTo("spectra");
+                      }}
+                    >
+                      {measured}
+                    </button>
+                  ) : (
+                    measured
+                  )}
+                </th>
+                <td className={here?.outside ? "attention" : ""}>{difference(here)}</td>
+                {rival ? (
+                  <td className={at(rival, id)?.outside ? "attention" : ""}>{difference(at(rival, id))}</td>
+                ) : null}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </article>
   );
 }
 
@@ -91,7 +164,11 @@ function Card({ id, report, engine }: { id: string; report: Report; engine: Engi
     name = entity.shift === null ? entity.label : `${ppm(entity.shift)} ppm`;
     lines.push(said(entity.hydrogens.basis), said(entity.hybrid.basis));
   } else if (entity.type === "peak") {
-    name = entity.at.map(v => ppm(v)).join(" / ");
+    // The proton first, as in the names of correlations.
+    name = [...entity.at]
+      .reverse()
+      .map(v => ppm(v))
+      .join(" / ");
     if (entity.snr !== null) lines.push(t("peak.snr", { n: Math.round(entity.snr) }));
   } else if ("basis" in entity && typeof entity.basis === "object") {
     name = report.assumptions.filter(a => a.id === id).map(a => said(a.text))[0] ?? id;
@@ -170,7 +247,10 @@ function SearchCard({ report, id }: { report: Report; id: string }) {
                 : tr("evidence.answer", { n: part.solutions, s: part.seconds.toFixed(2) })}
               {part.message ? ` (${part.message})` : ""}
             </summary>
-            <pre className="selectable">{part.lines.map(l => l.text).join("\n")}</pre>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long input has to be scrolled with the keyboard as well */}
+            <pre className="selectable" tabIndex={0}>
+              {part.lines.map(l => l.text).join("\n")}
+            </pre>
           </details>
         ))}
         {bonds ? (

@@ -35,6 +35,15 @@ pub struct LongLink {
     pub text: Text,
 }
 
+/// A correlation that keeps to a reach of its own in every search. It is never one of those allowed to be long.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct OwnReach {
+    pub id: Id,
+    pub text: Text,
+    /// Bonds between the nuclei, from and to.
+    pub reach: [u8; 2],
+}
+
 /// The result with a number of long correlations allowed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Stage {
@@ -62,6 +71,19 @@ pub struct Stability {
     pub refused: Option<Text>,
     /// With none, one and two long correlations.
     pub stages: Vec<Stage>,
+    /// Correlations in use that have no part in this question.
+    pub own: Vec<OwnReach>,
+}
+
+/// Correlations in use whose reach somebody set to other than the usual numbers of bonds.
+pub fn own_reach(state: &State, posed: &Posed) -> Vec<OwnReach> {
+    let used = posed.problem.links.iter().filter(|l| l.used && l.kind != LinkKind::OneBond);
+    used.filter_map(|l| {
+        let (from, to) = l.reach?;
+        let link = state.get::<Link>(&Id::from(l.id.as_str()))?;
+        Some(OwnReach { id: link.id.clone(), text: Text::same(name_of_link(state, link)), reach: [from, to] })
+    })
+    .collect()
 }
 
 fn with_long(posed: &Posed, n: u8) -> String {
@@ -131,7 +153,7 @@ pub fn look(app: &App, state: &State) -> Result<Stability, Refusal> {
     let posed = pose(state);
     let refused = applies(&posed).err();
     if refused.is_some() {
-        return Ok(Stability { refused, stages: Vec::new() });
+        return Ok(Stability { refused, stages: Vec::new(), own: Vec::new() });
     }
     let mut stages: Vec<Stage> = Vec::new();
     for allowed in 0..=MOST {
@@ -172,13 +194,13 @@ pub fn look(app: &App, state: &State) -> Result<Stability, Refusal> {
                 stage.long = long_in(state, &posed.problem, &stored, first);
             }
             if let Some(present) = stages.first().and_then(|s| s.first.as_ref()) {
-                stage.stays = stage.first.as_ref().map(|f| f.key == present.key);
-                stage.place = list.items.iter().find(|c| c.key == present.key).map(|c| c.rank);
+                stage.stays = stage.first.as_ref().map(|f| f.same(present));
+                stage.place = list.items.iter().find(|c| c.same(present)).map(|c| c.rank);
             }
         }
         stages.push(stage);
     }
-    Ok(Stability { refused: None, stages })
+    Ok(Stability { refused: None, stages, own: own_reach(state, &posed) })
 }
 
 fn tell(app: &App, job: u64, done: usize, of: usize, n: u8) {
@@ -186,7 +208,7 @@ fn tell(app: &App, job: u64, done: usize, of: usize, n: u8) {
         1 => text!("one long-range coupling", "eine Fernkopplung"),
         n => text!("{} long-range couplings", "{} Fernkopplungen"; n),
     };
-    let state = JobState::Running { done: done as u64, total: Some(of as u64), text: Some(text) };
+    let state = JobState::Running { done: done as u64, total: Some(of as u64), text: Some(text), time: None };
     app.tell(Event::Job { job, kind: JOB.into(), about: None, state });
 }
 

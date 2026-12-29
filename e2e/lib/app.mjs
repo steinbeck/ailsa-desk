@@ -1,5 +1,6 @@
 /** Starts the installed app like a user, with one addition: a port on this computer through which the page can be operated. */
-import { spawn } from "node:child_process";
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -36,7 +37,7 @@ const freePort = () =>
   });
 
 /** `files` are handed over on the command line, as the system does after a double click. */
-export async function startApp({ program, data = newData(), files = [], switches = [] }) {
+export async function startApp({ program, data = newData(), files = [], switches = [], env = {} }) {
   const wanted = await freePort();
   // Chromium writes down what it asks of the network, on every system.
   const asked = join(mkdtempSync(join(tmpdir(), "ailsa network ")), "asked.json");
@@ -48,7 +49,7 @@ export async function startApp({ program, data = newData(), files = [], switches
     ...files,
   ];
   const began = Date.now();
-  const child = spawn(program, args, { stdio: ["ignore", "ignore", "pipe"] });
+  const child = spawn(program, args, { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, ...env } });
   let words = "";
   child.stderr.on("data", d => {
     words += d;
@@ -101,6 +102,15 @@ export async function startApp({ program, data = newData(), files = [], switches
       await browser.close().catch(() => {});
       return how;
     },
+    /** Gives the project a name without the dialog of the system. The page ignores answers it did not ask for. */
+    save: path =>
+      page.evaluate(where => {
+        const request = { id: 900_000_001, method: "project.save_as", params: { path: where } };
+        const json = new TextEncoder().encode(JSON.stringify(request));
+        const frame = new Uint8Array(json.length + 1);
+        frame.set(json, 1);
+        window.ailsaDesk.send(frame);
+      }, path),
     kill: () => child.kill("SIGKILL"),
     over,
     /** Every host Chromium wanted something from so far. Core, Python and engines are not seen here, see linux/alone.sh. */
@@ -110,4 +120,31 @@ export async function startApp({ program, data = newData(), files = [], switches
       return [...new Set([...found].map(m => m[1]))].sort();
     },
   };
+}
+
+/** Ends the core of a running app as a crash would: at once, without asking. Returns the number of its process. */
+export async function endCore(app) {
+  const pid = app.corePid?.() ?? corePid(app.data);
+  assert.ok(pid, "the process of the core is not to be found");
+  process.kill(pid, "SIGKILL");
+  return pid;
+}
+
+/** The core has the data folder of its app on its command line. */
+function corePid(data) {
+  const windows = process.platform === "win32";
+  const list = windows
+    ? JSON.parse(
+        execFileSync("powershell", [
+          "-NoProfile",
+          "-Command",
+          "ConvertTo-Json -InputObject @(Get-CimInstance Win32_Process -Filter \"Name='ailsa-desk-core.exe'\" | Select-Object ProcessId, CommandLine)",
+        ]).toString() || "[]",
+      ).map(p => [p.ProcessId, p.CommandLine])
+    : execFileSync("ps", ["-A", "-ww", "-o", "pid=,command="])
+        .toString()
+        .split("\n")
+        .map(line => /^\s*(\d+) (.*)$/.exec(line)?.slice(1) ?? [0, ""]);
+  const [pid] = list.find(([, command]) => command?.includes("ailsa-desk-core") && command.includes(data)) ?? [];
+  return Number(pid) || null;
 }

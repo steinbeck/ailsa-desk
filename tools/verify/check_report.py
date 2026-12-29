@@ -15,7 +15,7 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
-from report_project import DEFAULTS, STATUS, USUAL, Project, Structure, decided, fixed, signed
+from report_project import DEFAULTS, STATUS, USUAL, Project, Structure, decided, fixed, name_of, signed
 from report_rules import RULES
 
 class Page(HTMLParser):
@@ -60,10 +60,12 @@ HEADINGS = {
     "What is open": "open", "Was offen ist": "open",
     "What has to be known about it": "checks", "Was man dazu wissen muss": "checks",
     "Strongest rival": "rival", "Stärkster Rivale": "rival",
+    "Attempt to refute it": "review", "Versuch, es zu widerlegen": "review",
     "Assignment": "assignment", "Zuordnung": "assignment",
     "Spectra": "spectra", "Spektren": "spectra",
     "Correlations": "correlations", "Korrelationen": "correlations",
     "What went into the search": "inputs", "Was in die Suche einging": "inputs",
+    "What is entered so far": "inputs", "Was bisher eingetragen ist": "inputs",
     "How it was found": "method", "Wie es gefunden wurde": "method",
 }  # fmt: skip
 
@@ -77,14 +79,19 @@ class Case:
         sdf = folder / f"{name}.sdf"
         if sdf.exists() and self.project.atoms:
             records = [r for r in sdf.read_text().split("$$$$\n") if r.strip()]
-            self.structures = {s.key: s for s in (Structure(r, self.project) for r in records)}
+            self.structures = {(s.key, s.smiles): s for s in (Structure(r, self.project) for r in records)}
         ranking = self.project.ranking()
         best = ranking["best"] if ranking else []
-        wanted = (self.project.conclusion or {}).get("key") or (best[0]["key"] if best else None)
+        # Without a conclusion the report speaks of the structure the file came with, otherwise of the first candidate.
+        self.brought = None if (self.project.conclusion or {}).get("key") else self.project.brought()
+        own = next((k for k, s in self.structures.items() if s.bonds == self.brought), None)
+        first = own if self.brought is not None else name_of(best[0]) if best else None
+        concluded = self.project.conclusion or {}
+        wanted = (concluded["key"], concluded["smiles"]) if concluded.get("key") else first
         self.best = best
-        self.ranked = next((c for c in best if c["key"] == wanted), None) if self.project.run else None
+        self.ranked = next((c for c in best if name_of(c) == wanted), None) if self.project.run else None
         self.structure = self.structures.get(wanted) if self.ranked else None
-        self.rival = next((c for c in best if c["key"] != wanted), None) if self.ranked else None
+        self.rival = next((c for c in best if name_of(c) != wanted), None) if self.ranked else None
         self.failed = []
         self.seen = Counter()
         self.usual = ""
@@ -161,11 +168,13 @@ class Case:
         self.seen[where] += 1
         # What a statement rests on stands in brackets behind it.
         refs = None
-        if where in ("support", "open") and (m := re.search(r" \[([^\[\]]*)\]$", text)):
+        if where in ("support", "open", "review") and (m := re.search(r" \[([^\[\]]*)\]$", text)):
             text, refs = text[: m.start()], m[1]
         fitting = [(m, check) for r, place, check in RULES if place in (None, where.split(":")[0]) and (m := r[self.language].fullmatch(text))]
         if where in ("support", "open"):
             self.statement(where, text, refs, known=bool(fitting))
+        if where == "review" and not fitting:
+            return self.finding(text, refs)
         if not fitting:
             if where not in ("support", "open"):
                 self.fail(f"no rule knows this sentence ({where}): {text}")
@@ -188,18 +197,38 @@ class Case:
             self.fail(f"not in the conclusion ({where}): {text}")
             return
         self.seen[(where, found[0]["text"])] += 1
+        if text in both and not known:
+            self.fail(f"a sentence of the app that no rule knows ({where}): {text}")
         if text not in both and known:
             self.fail(f"a sentence of the app in the wrong language or without translation ({where}): {text}")
+        self.evidence(where, text, refs, self.names(found[0]["refs"]))
+
+    def names(self, refs):
+        """How the report calls the things a statement rests on."""
         names = {}
-        for i in found[0]["refs"]:
+        for i in refs:
             e = self.project.state.get(i)
             if e and e["type"] == "link":
                 names[i] = self.project.short(e)
             elif e and e["type"] == "atom":
                 names[i] = e["label"] if e["shift"] is None else f"{e['label']} {fixed(e['shift'])}"
+            elif e and e["type"] == "peak":
+                kind = {"carbon": "13C", "proton": "1H"}.get(k := self.project.state[e["spectrum"]]["kind"], k.upper())
+                names[i] = f"{kind} {' / '.join(fixed(x) for x in reversed(e['at']))}"
             elif e and e["type"] == "run":
                 place = [r["id"] for r in self.project.all("run")].index(i) + 1
                 names[i] = f"{'search' if self.language == 'en' else 'Suche'} {place}"
+        return names
+
+    def finding(self, text, refs):
+        """What a second AI found, word for word."""
+        found = [f for r in self.project.reviews for f in r["findings"] if f["text"] == text]
+        if not found:
+            return self.fail(f"no second AI said this: {text}")
+        self.seen[("review", text)] += 1
+        self.evidence("review", text, refs, self.names(found[0]["refs"]))
+
+    def evidence(self, where, text, refs, names):
         if (refs is None) != (not names):
             self.fail(f"evidence missing or invented ({where}): {text}: {refs}")
         elif refs and (answer := self.compare_list(refs, list(names.values()))) is not True:
@@ -266,6 +295,8 @@ class Case:
         name = f"{kind} {proton} / {other}"
         links = [l for l in p.links if p.short(l) == name]
         problems = []
+        # Two cross-peaks of a record may say the same: each has a line of its own.
+        links = [l for l in links if not self.seen[("correlation", l["id"])]] or links
         for link in links:
             peak = p.state.get(link["peak"] or "")
             n = self.structure.length(link) if self.structure else None
@@ -316,11 +347,21 @@ class Case:
             for s in (p.conclusion or {}).get(where, []):
                 if self.seen[(where, s["text"])] != 1:
                     self.fail(f"statement of the conclusion missing or repeated ({where}): {s['text']}")
+        for review in p.reviews:
+            for finding in review["findings"]:
+                if not self.seen[("review", finding["text"])]:
+                    self.fail(f"what a second AI found is missing: {finding['text']}")
+        if self.seen["verdict"] != len(p.reviews):
+            self.fail(f"{self.seen['verdict']} verdicts of a second AI in the report, {len(p.reviews)} in the project")
+        if p.conclusion and self.seen["checked"] != 1:
+            self.fail("the report does not say whether a second AI has checked the conclusion")
         # Every decision has its line: this counts them, the rules above compared their words.
         expected = Counter()
         for atom in p.atoms:
             expected["hydrogens"] += decided(atom["hydrogens"]["origin"])
             expected["hybrid"] += decided(atom["hybrid"]["origin"])
+            expected["valence"] += bool(atom["valence"] and decided(atom["valence"]["origin"]))
+            expected["charge"] += atom["charge"] != 0
             was = p.proposed["atom"].get(atom["id"])
             changed = not was or any(was[k] != atom[k] for k in ("shift", "proton_shifts"))
             expected["atom"] += decided(atom["origin"]) and changed
@@ -333,7 +374,10 @@ class Case:
         s = p.settings()
         for key in ("extra_lsd", "forbidden_rings", "manual_lsd", "long_range"):
             expected[key] = int(bool(s[key]))
-        expected["bredt off"], expected["bredt on"] = int(not s["bredt"]), int(s["bredt"])
+        searched = bool(p.run or self.ranked or "InChIKey" in text)
+        expected["bredt off"], expected["bredt on"] = int(not s["bredt"]), int(s["bredt"] and searched)
+        if searched == any(h in text for h in ("What is entered so far", "Was bisher eingetragen ist")):
+            self.fail("the heading says the wrong thing about whether there was a search")
         for key, n in expected.items():
             if self.seen[("decision", key)] != n:
                 self.fail(f"decisions of the kind “{key}”: {self.seen[('decision', key)]} in the report, {n} in the project")
@@ -360,6 +404,48 @@ class Case:
                     self.fail(f"begins with a comma: {text}")
 
 
+def journal_text(folder, name):
+    """List and table of the text for journals have to name every proton with one shift, and what overlaps as overlapped."""
+    # A text for journals is written from the entries as they are now.
+    project = Project(folder / f"{name}.ailsadesk", as_concluded=False)
+    listed, failed = (folder / f"{name}-acs.txt").read_text(), []
+    rows, position = [], None
+    for line in (folder / f"{name}-jnp.txt").read_text().splitlines():
+        cells = line.split("\t")
+        if len(cells) > 3 and cells[0] != "position":
+            position = cells[0] or position
+            if m := re.match(r"(\d+\.\d\d)(?:, (\w+))?", cells[2]):
+                rows.append((position, m[1], m[2] == "ovl"))
+    protons = [(project.position(a["id"]), s) for a in project.atoms for s in a["proton_shifts"]]
+    if Counter(p for p, _ in protons) != Counter(r[0] for r in rows):
+        failed.append(f"the table has the protons {Counter(r[0] for r in rows)}, the atom list {Counter(p for p, _ in protons)}")
+    entries = []
+    for text in re.findall(r"(\d+\.\d\d(?:–\d+\.\d\d)?) \(([^)]*)\)", (listed.split("1H NMR") + [""])[1].split("\n")[0]):
+        high, _, low = text[0].partition("–")
+        entries.append((float(high), float(low or high), bool(low), re.findall(r"H-([\w′']+)", text[1]), text))
+    for position, shift, overlapped in rows:
+        there = [e for e in entries if position in e[3] and (e[1] - 0.02 <= float(shift) <= e[0] + 0.02 if e[2] else text_of(e) == shift)]
+        if len(there) != 1:
+            failed.append(f"H-{position} at {shift} of the table stands {len(there)} times in the list")
+        elif overlapped != (len(there[0][3]) > 1 and there[0][2]) and overlapped:
+            failed.append(f"H-{position} at {shift} is overlapped in the table and alone in the list")
+    for e in entries:
+        inside = [r for r in rows if r[0] in e[3] and e[1] - 0.02 <= float(r[1]) <= e[0] + 0.02]
+        if not e[3] and protons:
+            failed.append(f"no proton belongs to {e[4]}")
+        if len(inside) > 1 and any(not r[2] for r in inside) and e[2]:
+            failed.append(f"{e[4]} holds several signals, and the table does not say so")
+    formula = re.search(r"H(\d+)", project.state["sample"]["formula"])
+    total = sum(int(n) for e in entries for n in re.findall(r"\b(\d+)H\b", e[4][1]))
+    if entries and total != int(formula[1]):
+        failed.append(f"the list adds up to {total} H")
+    return failed, len(rows) + len(entries)
+
+
+def text_of(entry):
+    return entry[4][0]
+
+
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     names = sorted(p.stem for p in folder.glob("truth-*.ailsadesk"))
@@ -367,6 +453,12 @@ if __name__ == "__main__":
         sys.exit(f"no projects in {folder}")
     bad = 0
     for name in names:
+        if (folder / f"{name}-acs.txt").exists():
+            failed, count = journal_text(folder, name)
+            bad += len(failed)
+            print(f"{'FAILED ' if failed else 'ok     '} {name}, text for journals: {count} signals")
+            for words in failed:
+                print(f"      - {words}")
         for language in ("en", "de"):
             case = Case(folder, name, language)
             failed = case.run()

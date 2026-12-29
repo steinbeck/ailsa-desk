@@ -43,6 +43,39 @@ impl Input {
     }
 }
 
+/// What [`Engine::unavailable`] says if the program is not where it should be.
+pub const MISSING: &str = "the engine is missing";
+
+/// Why an engine cannot work on a problem, known before it is started. The words here are for the record; the app has its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(tag = "what", rename_all = "snake_case")]
+pub enum Unable {
+    #[error("the engine takes {most} atoms at most, the problem has {has}")]
+    TooManyAtoms { most: usize, has: usize },
+    /// More statements than fit into one input.
+    #[error("the engine takes {most} commands at most, the problem needs {has}")]
+    TooManyStatements { most: usize, has: usize },
+    /// `bonds` if the element is known, but not with so many.
+    #[error("the engine does not know the element {element}{} ({label})", bonds.map(|v| format!(" with valence {v}")).unwrap_or_default())]
+    UnknownElement { element: String, bonds: Option<u8>, label: String },
+    /// Such an atom has double bonds, or the engine does not take it: N and P with five bonds, S with six.
+    #[error("the engine takes {element} with {bonds} bonds only if it has double bonds ({label})")]
+    WithoutDoubleBonds { element: String, bonds: u8, label: String },
+    /// An entry names one of several equal atoms, and there is no way to tell the engine which.
+    #[error("the engine cannot tell {label} from equal atoms, because no other atom carries a proton")]
+    EqualAtoms { label: String },
+    #[error("the engine knows no charged atoms")]
+    Charged,
+    #[error("{text}")]
+    Other { text: String },
+}
+
+impl From<String> for Unable {
+    fn from(text: String) -> Self {
+        Self::Other { text }
+    }
+}
+
 /// The parts of a problem an engine may or may not be able to use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -139,7 +172,8 @@ fn part_of(statement: &Statement) -> Part {
         Statement::Equivalent { .. } => Part::Symmetry,
         Statement::Extra => Part::Extra,
         Statement::Hydrogens { .. } => Part::Hydrogens,
-        Statement::Hybridisation { .. } => Part::Hybridisation,
+        // Double bonds and bonds are counted together: what an engine knows about one it knows about the other.
+        Statement::Hybridisation { .. } | Statement::Valence { .. } => Part::Hybridisation,
     }
 }
 
@@ -187,7 +221,7 @@ pub trait Engine: Sync {
     fn unavailable(&self) -> Option<String>;
 
     /// What it will be given. An error means that it cannot work on this problem at all.
-    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String>;
+    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, Unable>;
 
     /// Splits a problem into several of which the engine can be told more, if it receives something in a weaker form. Each
     /// solution of the problem must be a solution of one of them, and theirs must be solutions of the problem. A part may be

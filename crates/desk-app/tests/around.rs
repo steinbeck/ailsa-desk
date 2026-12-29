@@ -237,3 +237,71 @@ fn killed_at_any_moment_nothing_confirmed_is_lost() {
     }
     assert!(confirmed.len() > 150, "only {} steps in all", confirmed.len());
 }
+
+/// Killed while the person's file is written: the file is always whole, every step is there, and nothing of the app stays in
+/// their folder once the project was opened and saved again.
+#[test]
+fn killed_while_saving_the_folder_of_the_person_stays_clean() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let file = folder.path().join("case.ailsadesk");
+    let hidden = || {
+        let names = std::fs::read_dir(folder.path()).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap());
+        names.filter(|n| n != "case.ailsadesk").collect::<Vec<_>>()
+    };
+    let mut confirmed = 0;
+    let mut left = 0;
+    for round in 0..30_u64 {
+        let mut core = Core::start(data.path());
+        if round == 0 {
+            core.ask("project.new", &Value::Null).unwrap();
+            let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/example/example-1.zip");
+            core.ask("run", &json!({ "command": { "cmd": "data.import", "args": { "paths": [example] } } })).unwrap();
+            core.ask("project.save_as", &json!({ "path": file })).unwrap();
+        } else {
+            desk_core::store::Store::look(&file).unwrap().check().unwrap();
+            left += hidden().len();
+            core.ask("project.open", &json!({ "path": file })).unwrap();
+            assert_eq!(hidden(), Vec::<String>::new(), "round {round}");
+        }
+        let steps = core.ask("journal", &json!({})).unwrap().as_array().unwrap().len();
+        assert!(steps >= confirmed, "round {round}: {steps} of {confirmed}");
+        confirmed = steps;
+        let note = json!({ "command": { "cmd": "notes.add", "args": { "about": null, "text": format!("{round}") } } });
+        core.ask("run", &note).unwrap();
+        confirmed += 1;
+        let request = json!({ "id": core.next, "method": "project.save", "params": null });
+        write_frame(&mut core.input, &Frame::Json(request)).unwrap();
+        std::thread::sleep(Duration::from_micros(round * 7919 % 60_000));
+        core.child.kill().unwrap();
+        core.child.wait().unwrap();
+    }
+    println!("{left} files were left behind and cleared away");
+    // Nor do the copies of the sessions that were killed stand on the start screen for ever.
+    let mut core = Core::start(data.path());
+    core.ask("project.open", &json!({ "path": file })).unwrap();
+    core.ask("project.close", &Value::Null).unwrap();
+    assert_eq!(core.ask("projects", &Value::Null).unwrap()["unsaved"], json!([]));
+    assert_eq!(std::fs::read_dir(data.path().join("working")).unwrap().count(), 0);
+}
+
+/// The start page may ask twice at once. Whoever looks whether a project is in use must not make it look so to the other.
+#[test]
+fn an_interrupted_project_is_offered_to_everyone_who_asks() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut core = Core::start(folder.path());
+    core.ask("project.new", &Value::Null).unwrap();
+    core.ask("run", &set_formula("C1H4")).unwrap();
+    core.child.kill().unwrap();
+    core.child.wait().unwrap();
+    let (app, _events) = app(folder.path());
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                for round in 0..200 {
+                    let list = ask(&app, "projects", Value::Null);
+                    assert_eq!(list["unsaved"][0]["interrupted"], true, "round {round}: {list}");
+                }
+            });
+        }
+    });
+}

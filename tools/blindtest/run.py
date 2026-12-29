@@ -174,7 +174,7 @@ def play(core_command, env, case, out, minutes):
         core.ask("project.new")
         core.run("data.import", paths=[str(case)])
         core.run("sample.set", formula=info["formula"], solvent=info["solvent"])
-        core.ask("project.save_as", {"path": str(out / "case.ailsadesk")})
+        core.ask("project.save_as", {"path": str(out / "case.ailsadesk"), "replace": True})
         needs = core.ask("ai.needs", {"service": "claude_code"})
         core.run("consent.give", recipient=needs["recipient"], address=needs["address"], kinds=needs["kinds"])
         began = time.monotonic()

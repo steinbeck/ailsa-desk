@@ -32,11 +32,15 @@ exhaustive: if the right structure is missing from its list, an entry of yours e
    with evidence, otherwise leave alternatives.
 4. Hybridisation: decide it only where the shift leaves no doubt. Between about 90 and 115 ppm sp2 and sp3 (acetals, anomeric carbons) are both
    possible. The generator does not know shifts: a ketone at 200 ppm has to be stated as a bond to an oxygen, once.
+   The same holds for the number of bonds of S, N and P: with oxygen in the formula a sulfur can be that of a sulfoxide (4) or sulfone (6), a
+   nitrogen that of a nitro group or N-oxide (5), and no spectrum here shows it. Leave several numbers open with `valence`, or state one with
+   the reason. If nobody says anything, the usual number is an assumption and has to be named in `open`.
 5. `links.propose` for COSY, then HMBC. Go through what is ambiguous or held back where it matters. Protons closer than the digital
    resolution cannot be told apart: keep both atoms named.
 6. `search.start`, read what has to be said about the result, and act on it. Typical turns:
    - Nothing fits: `why_nothing`, then look at the entries it names in the spectrum. Usually one of them reaches four bonds or belongs to a
-     neighbouring signal.
+     neighbouring signal. If it names two atoms with other hydrogens, look at the multiplicity of both signals again before you hold back a
+     correlation.
    - Too many: which evidence is not yet used? COSY, clear correlations, neighbours that follow from shifts beyond doubt. Do not invent entries to
      get a small number.
    - The first candidates are not separated: which correlation would separate them? Look for exactly that one.

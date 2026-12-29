@@ -1,8 +1,12 @@
 //! Fragments written as text: SMILES as people type it, with the part of SMARTS that a fragment can hold.
 //!
 //! What is not written stays open: `C` is a carbon with any number of hydrogens, `[CH3]` a methyl group.
+//!
+//! A fragment holds no charges. A nitro group written with them, `[N+](=O)[O-]`, is read as N(=O)=O, the way the search writes
+//! it; the same holds for N-oxides, sulfoxides and their like. Any other charge is refused: left out in silence, it would change
+//! what the fragment says, and `CC(=O)[O-]` would be in every ester.
 
-use crate::formula::is_known_element;
+use crate::formula::{group, is_known_element};
 use crate::graph::AROMATIC;
 use crate::problem::FragmentAtom;
 use serde::{Deserialize, Serialize};
@@ -14,13 +18,14 @@ pub struct Pattern {
     pub bonds: Vec<(usize, usize, u8)>,
     /// What the text says and a fragment does not hold.
     pub ignored: Vec<Ignored>,
+    /// N⁺–O⁻ or its like became a double bond without charges.
+    pub rewritten: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Ignored {
     Stereo,
-    Charge,
     Isotope,
 }
 
@@ -40,6 +45,9 @@ pub enum PatternError {
     /// A small letter outside a ring that is written in full.
     #[error("“{0}” stands for an atom of an aromatic ring, and the ring is missing")]
     NoRing(String),
+    /// A charge that is not half of N⁺–O⁻ or its like.
+    #[error("the charge in “{text}” at place {at} does not fit into a fragment")]
+    Charge { text: String, at: usize },
 }
 
 fn unknown<T>(text: &str, at: usize) -> Result<T, PatternError> {
@@ -51,6 +59,9 @@ struct Reader {
     at: usize,
     pattern: Pattern,
     aromatic: Vec<bool>,
+    charges: Vec<i32>,
+    /// The bracket of each atom with a charge and where it stands.
+    charged: Vec<(usize, String, usize)>,
 }
 
 impl Reader {
@@ -104,6 +115,7 @@ impl Reader {
         let hybrid = if flat { vec![2] } else { hybrid };
         self.pattern.atoms.push(FragmentAtom { element, hybrid, hydrogens, is: None });
         self.aromatic.push(aromatic);
+        self.charges.push(0);
         self.pattern.atoms.len() - 1
     }
 
@@ -141,7 +153,7 @@ impl Reader {
                 None => return self.odd(start),
             }
         };
-        let (mut hydrogens, mut hybrid) = (Vec::new(), Vec::new());
+        let (mut hydrogens, mut hybrid, mut charge) = (Vec::new(), Vec::new(), 0i32);
         loop {
             match self.peek() {
                 None => return Err(PatternError::Open),
@@ -151,10 +163,11 @@ impl Reader {
                     self.at += 1;
                     self.ignore(Ignored::Stereo);
                 }
-                Some('+' | '-') => {
+                // `+2` and `++` are the same.
+                Some(sign @ ('+' | '-')) => {
                     self.at += 1;
-                    self.number(1);
-                    self.ignore(Ignored::Charge);
+                    let size = self.number(1).and_then(|n| i32::try_from(n).ok()).unwrap_or(1);
+                    charge += if sign == '+' { size } else { -size };
                 }
                 Some('H') => {
                     self.at += 1;
@@ -182,7 +195,32 @@ impl Reader {
             list.sort_unstable();
             list.dedup();
         }
-        Ok(self.put(element, aromatic, hydrogens, hybrid))
+        let atom = self.put(element, aromatic, hydrogens, hybrid);
+        if charge != 0 {
+            self.charges[atom] = charge;
+            self.charged.push((atom, self.chars[start..self.at].iter().collect(), start + 1));
+        }
+        Ok(atom)
+    }
+
+    /// Turns N⁺–O⁻ and its like into double bonds. A charge that is left has no place in a fragment.
+    fn settle_charges(&mut self) -> Result<(), PatternError> {
+        // Which hybridisation an atom has depends on the way to write it, so one that was stated cannot be carried over.
+        let plain = |atoms: &[FragmentAtom], i: usize| atoms[i].hybrid.is_empty();
+        for bond in self.pattern.bonds.iter_mut().filter(|b| b.2 == 1) {
+            let (plus, minus) = if self.charges[bond.0] > 0 { (bond.0, bond.1) } else { (bond.1, bond.0) };
+            let element = |i: usize| self.pattern.atoms[i].element.as_deref().unwrap_or("*");
+            let partners = group(element(plus), if element(plus) == "S" { 4 } else { 5 }).map_or(&[][..], |g| g.0);
+            let suits = plain(&self.pattern.atoms, plus) && plain(&self.pattern.atoms, minus);
+            if suits && self.charges[plus] > 0 && self.charges[minus] == -1 && partners.contains(&element(minus)) {
+                self.charges[plus] -= 1;
+                self.charges[minus] = 0;
+                bond.2 = 2;
+                self.pattern.rewritten = true;
+            }
+        }
+        let left = self.charged.iter().find(|(atom, _, _)| self.charges[*atom] != 0);
+        left.map_or(Ok(()), |(_, text, at)| Err(PatternError::Charge { text: text.clone(), at: *at }))
     }
 
     /// Names the whole bracket: a single character would tell nobody anything.
@@ -218,8 +256,15 @@ impl Reader {
 
 /// Reads `[CH3]C(=O)O`, `c1ccccc1`, `[#6]~[CH2]`.
 pub fn read(text: &str) -> Result<Pattern, PatternError> {
-    let mut r =
-        Reader { chars: text.trim().chars().collect(), at: 0, pattern: Pattern::default(), aromatic: Vec::new() };
+    let chars = text.trim().chars().collect();
+    let mut r = Reader {
+        chars,
+        at: 0,
+        pattern: Pattern::default(),
+        aromatic: Vec::new(),
+        charges: Vec::new(),
+        charged: Vec::new(),
+    };
     let mut last: Option<usize> = None;
     let mut branches: Vec<Option<usize>> = Vec::new();
     let mut rings: Vec<(u32, usize, Option<u8>)> = Vec::new();
@@ -289,6 +334,7 @@ pub fn read(text: &str) -> Result<Pattern, PatternError> {
         let element = r.pattern.atoms[alone].element.clone().unwrap_or_default();
         return Err(PatternError::NoRing(element.to_lowercase()));
     }
+    r.settle_charges()?;
     Ok(r.pattern)
 }
 
@@ -350,9 +396,35 @@ mod tests {
 
     #[test]
     fn what_a_fragment_does_not_hold_is_named() {
-        let nitro = read("[N+](=O)[O-]").unwrap();
-        assert_eq!(nitro.ignored, [Ignored::Charge]);
         assert_eq!(read("C/C=C/[C@@H](O)[13CH3]").unwrap().ignored, [Ignored::Stereo, Ignored::Isotope]);
+    }
+
+    #[test]
+    fn charges_become_double_bonds_or_are_refused() {
+        let same = |charged: &str, plain: &str| {
+            let (a, b) = (read(charged).unwrap(), read(plain).unwrap());
+            assert!((&a.atoms, &a.bonds) == (&b.atoms, &b.bonds) && a.ignored.is_empty(), "{charged}: {a:?}");
+            assert!(a.rewritten && !b.rewritten, "{charged}");
+        };
+        same("C[N+](=O)[O-]", "CN(=O)=O");
+        same("C[N+]([O-])=O", "CN(=O)=O");
+        same("[O-][N+](C)(C)C", "O=N(C)(C)C");
+        same("C[S+]([O-])C", "CS(=O)C");
+        same("C[S+2]([O-])([O-])C", "CS(=O)(=O)C");
+        same("C[S++]([O-])([O-])C", "CS(=O)(=O)C");
+        same("C[S+]([NH-])C", "CS(=[NH])C");
+        same("C[P+](C)(C)[O-]", "CP(C)(C)=O");
+        same("c1cc[n+]([O-])cc1", "c1ccn(=O)cc1");
+        let refused = |text: &str, bracket: &str, at: usize| {
+            assert_eq!(read(text).unwrap_err(), PatternError::Charge { text: bracket.into(), at }, "{text}");
+        };
+        refused("CC(=O)[O-]", "[O-]", 7);
+        refused("C[N+](C)(C)C", "[N+]", 2);
+        refused("CN=[N+]=[N-]", "[N+]", 4);
+        refused("C[N+](=O)O", "[N+]", 2);
+        refused("[CH2-][P+](C)(C)C", "[CH2-]", 1);
+        refused("C[S+2]([O-])C", "[S+2]", 2);
+        refused("C[N^2+](=O)[O-]", "[N^2+]", 2);
     }
 
     #[test]

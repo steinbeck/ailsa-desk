@@ -10,13 +10,13 @@ export const doubtTexts = define({
   },
   "doubts.more": {
     en: "{n} more things to know",
-    de: "{n} weitere Hinweise",
-    one: { en: "1 more thing to know", de: "1 weiterer Hinweis" },
+    de: "{n} weitere Punkte",
+    one: { en: "1 more thing to know", de: "1 weiterer Punkt" },
   },
   "doubts.some": {
     en: "{n} things to know",
-    de: "{n} Hinweise",
-    one: { en: "1 thing to know", de: "1 Hinweis" },
+    de: "{n} Punkte zum Ergebnis",
+    one: { en: "1 thing to know", de: "1 Punkt zum Ergebnis" },
   },
   "doubts.nothing": {
     en: "As soon as a search has a result, this is where everything is listed that speaks against it or that it cannot say.",
@@ -36,8 +36,25 @@ export const doubtTexts = define({
   "doubts.blame": { en: "Why nothing fits", de: "Warum nichts passt" },
   "doubts.blaming": { en: "Leaving out one entry after the other…", de: "Lässt einen Eintrag nach dem anderen weg…" },
   "doubts.blameAlone": {
-    en: "Without any one of these, something fits. At least one of them is wrong or reaches further than assumed:",
-    de: "Ohne einen einzelnen davon passt etwas. Mindestens einer ist falsch oder reicht weiter als angenommen:",
+    en: "Without any one of these, something fits. It may be wrong or reach further than assumed:",
+    de: "Ohne einen einzelnen davon passt etwas. Er kann falsch sein oder weiter reichen als angenommen:",
+  },
+  "doubts.blameAtoms": {
+    en: "Or two atoms are not what was assumed. With these changes something fits, and every correlation stays:",
+    de: "Oder zwei Atome sind nicht, was angenommen wurde. Mit diesen Änderungen passt etwas, und jede Korrelation bleibt:",
+  },
+  "doubts.blameAtomsMore": {
+    en: "and {n} further pairs of atoms",
+    de: "und {n} weitere Paare von Atomen",
+    one: { en: "and 1 further pair of atoms", de: "und 1 weiteres Paar von Atomen" },
+  },
+  "doubts.blameNoAtoms": {
+    en: "Other hydrogens or another hybridisation of two atoms would not help; every pair was tried.",
+    de: "Andere Wasserstoffzahlen oder Hybridisierungen zweier Atome würden nicht helfen; jedes Paar wurde versucht.",
+  },
+  "doubts.blameSomeAtoms": {
+    en: "A wrong number of hydrogens or a wrong hybridisation may be the reason as well. There was no time to try every pair of atoms.",
+    de: "Auch eine falsche Wasserstoffzahl oder Hybridisierung kann der Grund sein. Für jedes Paar von Atomen reichte die Zeit nicht.",
   },
   "doubts.blameTogether": {
     en: "Only without all of a group does something fit:",
@@ -56,8 +73,7 @@ export const doubtTexts = define({
   },
   "doubts.correlation": { en: "Correlation", de: "Korrelation" },
   "doubts.strength": { en: "Peak / noise", de: "Signal / Rauschen" },
-  "doubts.usual": { en: "2–3 bonds", de: "2–3 Bindungen" },
-  "doubts.usualCosy": { en: "Neighbours", de: "Nachbarn" },
+  "doubts.usual": { en: "2–3 bonds (COSY 3)", de: "2–3 Bindungen (COSY 3)" },
   "doubts.upTo": { en: "Up to {n}", de: "Bis zu {n}" },
   "doubts.notUsed": { en: "Not used", de: "Nicht benutzt" },
   "doubts.atLeast": { en: "≥ {n}", de: "≥ {n}" },
@@ -100,6 +116,7 @@ export const doubtTexts = define({
   },
   "conclude.now": { en: "Your conclusion", de: "Dein Schluss" },
   "conclude.byAi": { en: "Conclusion of the AI", de: "Schluss der KI" },
+  "conclude.refuted": { en: "Refuted by a second AI:", de: "Von einer zweiten KI widerlegt:" },
   "conclude.place": { en: "Candidate {n}", de: "Kandidat {n}" },
   "conclude.withdraw": { en: "Withdraw", de: "Zurückziehen" },
   "conclude.proposed": { en: "Proposed", de: "Vorgeschlagen" },

@@ -14,7 +14,7 @@ use case_engine::insight::{
 };
 use case_engine::lsd::Lsd;
 use case_engine::problem::{
-    AtomSet, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec, Statement,
+    AtomSet, AtomSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec, Statement,
 };
 use case_engine::search::{Cancel, Candidate, Limits, Outcome, SearchResult, search_with};
 use common::{LIMITS, Naive, atom, bond, cases, drawn, held, hmbc, is_right, link, program, round, with};
@@ -140,7 +140,11 @@ fn two_weak_peaks_that_exclude_each_other() {
     assert_eq!(without(Group::Links), Answer::Fits);
     assert_eq!(without(Group::Bonds), Answer::Nothing);
     assert_eq!(without(Group::Everything), Answer::Fits);
-    assert!(found.runs <= p.statements().len(), "{} runs", found.runs);
+    // Every pair of atoms takes one run; the questions about statements no more than there are statements.
+    let decided = p.atoms.iter().filter(|a| a.hydrogens.len() == 1 || a.hybrid.len() == 1).count();
+    assert!(found.atoms.complete);
+    let runs = found.runs - decided * (decided - 1) / 2;
+    assert!(runs <= p.statements().len(), "{runs} runs");
 
     // The contradictory set is one: nothing fits it. And nothing in it is superfluous.
     let core = found.core.unwrap();
@@ -185,6 +189,32 @@ fn three_wrong_peaks_at_once() {
     assert!(sets.contains(&["hmbc-1-10", "hmbc-2-13", "hmbc-12-14"].map(String::from).to_vec()), "{sets:?}");
     // Sets of three that include bonds were not tried, and the answer says so.
     assert!(!found.together.complete && !found.complete);
+}
+
+#[test]
+fn two_hydrogen_counts_exchanged_are_found_although_every_correlation_is_true() {
+    let Some(desk) = Desk::new() else { return };
+    // CH 8 and CH2 9 taken for each other; the balance still agrees. Then the same with the sp2 carbon 5 and the CH 8.
+    let mut hydrogens = round(6);
+    (hydrogens.atoms[7].hydrogens, hydrogens.atoms[8].hydrogens) = (vec![2], vec![1]);
+    let mut hybrid = round(6);
+    (hybrid.atoms[4].hybrid, hybrid.atoms[7].hybrid) = (vec![3], vec![2]);
+    for (p, right) in [(hydrogens, [(7, 1, 3), (8, 2, 3)]), (hybrid, [(4, 1, 2), (7, 1, 3)])] {
+        let found = desk.conflict(&p, Vec::new());
+        assert_eq!(found.whole, Some(Answer::Nothing));
+        let pairs: Vec<Vec<(usize, u8, u8)>> = found
+            .atoms
+            .list
+            .iter()
+            .map(|pair| pair.iter().map(|c| (c.atom, c.hydrogens, c.hybrid)).collect())
+            .collect();
+        assert!(pairs.contains(&right.to_vec()), "{pairs:?}");
+        assert!(found.atoms.complete);
+    }
+    // Where the atoms are right and a correlation is wrong, that correlation is still named.
+    let p = with(round(6), vec![link(LinkKind::Hmbc, 14, 5)]);
+    let found = desk.conflict(&p, Vec::new());
+    assert!(names(&found.singles.list).contains(&"hmbc-14-5".to_owned()));
 }
 
 #[test]
@@ -681,15 +711,23 @@ proptest! {
         open in any::<bool>(),
         ring in prop::option::of(3u8..6),
         limit in prop_oneof![Just(20_000u32), Just(40)],
-        equal in 0u8..4,
+        equal in 0u8..6,
     ) {
         let Some(desk) = Desk::new() else { return Ok(()) };
         let c = |n: u8, h: u8, y: u8| atom("C", &format!("C{n}"), Some(f64::from(n)), &[h], &[y]);
         let other = |e: &str, n: u8, h: u8, y: u8| atom(e, &format!("{e}{n}"), None, &[h], &[y]);
+        let loose = |e: &str, n: u8, others: &[u8]| {
+            AtomSpec { or_valences: others.to_vec(), ..atom(e, &format!("{e}{n}"), None, &[0], &[2, 3]) }
+        };
+        let nitro = AtomSpec { valence: Some(5), ..other("N", 4, 0, 2) };
         let (atoms, hydrogens) = match equal {
             // Two or three atoms that are the same to LSD as long as no entry tells them apart.
             0 => (vec![c(1, 3, 3), c(2, 2, 3), c(3, 2, 3), other("O", 4, 0, 3), other("O", 5, 0, 3), c(6, 3, 3), other("O", 7, 0, 3)], 10),
             1 => (vec![c(1, 2, 2), c(2, 2, 3), c(3, 1, 2), other("N", 4, 0, 2), other("N", 5, 0, 2), c(6, 3, 3), other("O", 7, 0, 3)], 8),
+            // How many bonds S has is open: thioether, sulfoxide or sulfone, with two equal oxygens.
+            4 => (vec![c(1, 3, 3), c(2, 2, 3), c(3, 2, 3), loose("O", 4, &[]), loose("O", 5, &[]), loose("S", 6, &[4, 6]), c(7, 3, 3)], 10),
+            // A nitrogen of a nitro group beside one that may be: in some combinations both are the same to LSD.
+            5 => (vec![c(1, 3, 3), c(2, 2, 3), c(3, 3, 3), nitro, loose("N", 5, &[5]), loose("O", 6, &[]), loose("O", 7, &[])], 8),
             _ => (vec![c(1, 0, 2), c(2, 1, 3), c(3, 2, 3), c(4, 3, 3), c(5, 3, 3), c(6, 3, 3), other("O", 7, 0, 2)], 12),
         };
         let mut p = Problem { atoms, hydrogens: Some(hydrogens), long_range: tolerance, long_range_reach: 4, ..Problem::default() };
@@ -698,7 +736,7 @@ proptest! {
         p.rules = rule.into_iter().collect();
         p.fragments = fragment.into_iter().collect();
         p.forbidden_rings = ring.into_iter().collect();
-        if equivalent {
+        if equivalent && equal != 5 {
             p.atoms[3].class = Some(7);
             p.atoms[4].class = Some(7);
         }
@@ -712,7 +750,7 @@ proptest! {
         let lsd = search_with(&desk.engine, &p, folder.path(), Limits { solutions: limit, ..LIMITS }, &desk.cancel, &|_| {});
         let names = |r: &SearchResult| r.candidates.iter().map(|c| c.identity.clone()).collect::<BTreeSet<_>>();
         // Which of two equal oxygens is which is no question as long as nobody asks it: LSD then lists one of both ways.
-        let same = |a: &SearchResult, b: &SearchResult| names(a) == names(b) && (equal < 2 || all_of(a) == all_of(b));
+        let same = |a: &SearchResult, b: &SearchResult| names(a) == names(b) && (!matches!(equal, 2 | 3) || all_of(a) == all_of(b));
         if lsd.outcome == Outcome::SolutionLimit && limit == 40 {
             prop_assert!(all_of(&lsd).is_subset(&all_of(&naive)));
         } else {

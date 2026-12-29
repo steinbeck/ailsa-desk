@@ -75,7 +75,8 @@ fn peaks_of_a_mass_spectrum_are_its_own_points() {
     }
     let before = picked.len();
     let weak = x.iter().zip(&heights).filter(|(v, _)| **v > 250.0).max_by(|a, b| a.1.total_cmp(b.1)).unwrap();
-    let id = b.run(Command::PeaksAdd { spectrum: spectrum.id, at: vec![weak.0 + 0.2], snap: true }).remove(0);
+    let id =
+        b.run(Command::PeaksAdd { spectrum: spectrum.id, at: vec![weak.0 + 0.2], snap: true, reach: None }).remove(0);
     assert_eq!(b.get::<Peak>(&id).at[0], *weak.0);
     assert_eq!(peaks(&b).len(), before + 1);
 }
@@ -94,7 +95,7 @@ fn a_mass_gives_formulas_and_a_formula_explains_masses() {
     assert_eq!(bad.err().unwrap().code, "invalid");
 
     let spectrum = b.spectrum(SpectrumKind::MassSpectrum);
-    b.run(Command::PeaksAdd { spectrum: spectrum.id, at: vec![195.0877], snap: true });
+    b.run(Command::PeaksAdd { spectrum: spectrum.id, at: vec![195.0877], snap: true, reach: None });
     assert_eq!(b.ask("hints", json!(null))[0]["fits"], Value::Null, "nothing to compare with yet");
     let mass = ExactMass { mz: 195.0877, ion: "[M+H]+".into(), tolerance_ppm: 5.0 };
     b.run(Command::SampleSet {

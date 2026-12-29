@@ -27,6 +27,32 @@ export function grouped(spectra: readonly Spectrum[], arrangement: Arrangement):
   return [...groups.values()];
 }
 
+/** `1H` and `1H (2)` measure the same thing. */
+const plain = (label: string): string => label.replace(/ \(\d+\)$/, "");
+
+/**
+ * Names for spectra in one picture. A label is enough while every one stands for another experiment; the same experiment on two
+ * samples needs what tells them apart: where it came from, else the title in the file, else its folder.
+ */
+export function tellingNames(
+  spectra: readonly Spectrum[],
+  sources: readonly { id: string; name: string }[],
+): ReadonlyMap<string, string> {
+  const names = new Map(spectra.map(s => [s.id, s.label]));
+  for (const s of spectra) {
+    const same = spectra.filter(o => plain(o.label) === plain(s.label));
+    if (same.length < 2) continue;
+    const ways: ((o: Spectrum) => string)[] = [
+      o => sources.find(f => f.id === o.source)?.name.replace(/\.(zip|jdf|jdx|dx)$/i, "") ?? "",
+      o => o.title?.split("\n")[0]?.trim() ?? "",
+      o => o.path,
+    ];
+    const way = ways.find(name => new Set(same.map(name)).size === same.length && same.every(o => name(o) !== ""));
+    if (way) names.set(s.id, `${plain(s.label)} · ${way(s)}`);
+  }
+  return names;
+}
+
 /** True if at least two of the spectra have the same axes. */
 export const canShare = (spectra: readonly Spectrum[]): boolean => grouped(spectra, "over").length < spectra.length;
 

@@ -1,9 +1,11 @@
 //! Searches: the explicit ones, kept in the project, and the one that follows every change.
 
-use crate::app::{App, Event, JobState, lock};
+use crate::app::{App, Elapsed, Event, JobState, lock};
 use crate::engines;
+use crate::reasons;
 use crate::settings::LiveLimits;
 use case_engine::check::Violation;
+use case_engine::engine::Unable;
 use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search_with};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
@@ -35,6 +37,9 @@ pub struct StoredCandidates {
     /// Entries that exclude each other all by themselves, by the names the engine crate gives them.
     #[serde(default)]
     pub clash: Vec<String>,
+    /// Why the engine could not work on the problem, or on some readings of it.
+    #[serde(default)]
+    pub unable: Option<Unable>,
 }
 
 impl StoredCandidates {
@@ -45,6 +50,7 @@ impl StoredCandidates {
             unused: engines::unused(&result.unused),
             by_hand: posed.by_hand.is_some(),
             clash: result.clash,
+            unable: result.unable,
         }
     }
 
@@ -83,6 +89,7 @@ fn reason(v: &Violation) -> String {
         Violation::Atoms => "atoms".into(),
         Violation::Ring { size } => format!("ring:{size}"),
         Violation::Symmetry { class } => format!("equivalent:{class}"),
+        Violation::Valence { element } => format!("valence:{element}"),
     }
 }
 
@@ -163,7 +170,9 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
     let (job, cancel) = app.begin_job("search", Some(run.clone()));
     let app = Arc::clone(app);
     std::thread::spawn(move || {
-        let result = run_engine(&app, &posed, limits(&settings), &cancel, &|p| {
+        let limits = limits(&settings);
+        let limit = limits.time.as_secs_f64();
+        let result = run_engine(&app, &posed, limits, &cancel, &|p| {
             app.tell(Event::Job {
                 job,
                 kind: "search".into(),
@@ -171,7 +180,8 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
                 state: JobState::Running {
                     done: p.combinations_done as u64,
                     total: Some(p.combinations as u64),
-                    text: Some(text!("{} ⟨solution|solutions⟩ so far", "bisher {} ⟨Lösung|Lösungen⟩"; p.solutions)),
+                    text: Some(before_check(p.solutions)),
+                    time: Some(Elapsed { seconds: p.seconds, limit }),
                 },
             });
         });
@@ -188,6 +198,15 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
         app.end_job(job, "search", Some(run), state);
     });
     Ok(receipt)
+}
+
+/// What an engine lists are assignments of the signals; which structures they are, and whether they satisfy everything, is found
+/// out afterwards.
+fn before_check(solutions: u32) -> Text {
+    text!(
+        "{} ⟨solution|solutions⟩ so far, before the check", "bisher {} ⟨Lösung|Lösungen⟩, noch vor der Prüfung";
+        solutions
+    )
 }
 
 fn run_engine(
@@ -223,6 +242,24 @@ fn note_failure(app: &App, result: &SearchResult) {
     if matches!(result.outcome, Outcome::Failed | Outcome::Refused | Outcome::NotRun) {
         let code = format!("{:?}", result.outcome);
         crate::diagnostics::note(app, "engine", &code, result.message.as_deref().unwrap_or("no message"), &[]);
+    }
+}
+
+/// Why there is no result, if that is no matter of the entries. What the entries have to do with it stands in the list of doubts.
+fn trouble(result: &SearchResult) -> Option<Text> {
+    if let Some(why) = &result.unable {
+        return Some(reasons::unable(why));
+    }
+    let said = result.message.as_deref()?;
+    match result.outcome {
+        Outcome::NotRun if said == case_engine::engine::MISSING => Some(text!(
+            "The program that searches is missing. It comes with the app: install the app again.",
+            "Das Programm, das sucht, fehlt. Es kommt mit der App: Installiere sie noch einmal."
+        )),
+        // The words of the program itself; whoever reports the fault needs them.
+        Outcome::NotRun | Outcome::Failed => Some(Text::same(said)),
+        Outcome::Refused if said.starts_with("error") => Some(Text::same(said)),
+        _ => None,
     }
 }
 
@@ -343,8 +380,8 @@ fn summary(outcome: Outcome, n: usize) -> Text {
             "Suche durch die Zeitgrenze beendet; bisher {} ⟨Struktur|Strukturen⟩, es kann mehr geben"; n
         ),
         Outcome::SolutionLimit => text!(
-            "Search stopped at the largest number of solutions; {} ⟨structure|structures⟩ so far, there are more",
-            "Suche bei der größten Lösungszahl beendet; bisher {} ⟨Struktur|Strukturen⟩, es gibt mehr"; n
+            "Search stopped at the largest number of solutions; {} ⟨structure|structures⟩ so far, there may be more",
+            "Suche bei der größten Lösungszahl beendet; bisher {} ⟨Struktur|Strukturen⟩, es kann mehr geben"; n
         ),
         Outcome::CombinationLimit => text!(
             "Not every combination was searched; {} ⟨structure|structures⟩ so far",
@@ -354,7 +391,10 @@ fn summary(outcome: Outcome, n: usize) -> Text {
             "Search cancelled; {} ⟨structure|structures⟩ until then", "Suche abgebrochen; bis dahin {} ⟨Struktur|Strukturen⟩"; n
         ),
         Outcome::Refused => {
-            text!("Search not possible: the input was rejected", "Suche nicht möglich: Eingabe abgelehnt")
+            text!(
+                "The search could not begin; the doubts say why",
+                "Die Suche konnte nicht beginnen; warum, steht bei den Zweifeln"
+            )
         }
         Outcome::Failed => text!("Search failed", "Suche fehlgeschlagen"),
         Outcome::NotRun => text!("The search was not started", "Die Suche wurde nicht gestartet"),
@@ -421,20 +461,20 @@ pub enum LiveState {
     /// No atoms yet.
     Idle,
     /// The atoms do not add up to the formula, so that every structure would be of another compound.
-    Unlike {
-        text: Text,
-    },
+    Unlike { text: Text },
     /// Switched off in the settings; nothing is known about the problem as it is now.
     Off,
     /// The LSD input was written by hand. It is searched on demand only, and the result does not follow the entries.
     ByHand,
-    Searching,
+    /// Told again every second: the time used, and what was found so far.
+    Searching { time: Elapsed, text: Option<Text> },
     Done {
         outcome: SearchOutcome,
         structures: u32,
         assignments: u32,
         seconds: f64,
-        message: Option<String>,
+        /// Why there is no result, unless the entries are to blame.
+        message: Option<Text>,
     },
 }
 
@@ -466,6 +506,15 @@ impl LiveSearch {
     fn tell(&self, app: &App, live: Live) {
         lock(&self.inner).told = Some(live.clone());
         app.tell(Event::Live { live });
+    }
+
+    /// The same, unless another problem has taken over in the meantime.
+    fn tell_of(&self, app: &App, live: Live) {
+        let mut inner = lock(&self.inner);
+        if inner.problem == live.problem {
+            inner.told = Some(live.clone());
+            app.tell(Event::Live { live });
+        }
     }
 
     /// The state at this moment, a search still going on included.
@@ -547,12 +596,14 @@ impl LiveSearch {
             let limits = Limits {
                 time: Duration::from_secs(u64::from(inner.limits.seconds)),
                 solutions: inner.limits.solutions,
-                combinations: 12,
+                combinations: 200,
                 parallel: 2,
             };
             (cancel, limits)
         };
-        self.tell(app, Live { problem: problem.clone(), state: LiveState::Searching });
+        let limit = limits.time.as_secs_f64();
+        let begun = LiveState::Searching { time: Elapsed { seconds: 0.0, limit }, text: None };
+        self.tell(app, Live { problem: problem.clone(), state: begun });
         let app = Arc::clone(app);
         std::thread::spawn(move || {
             // Several changes in a row lead to one search.
@@ -560,7 +611,16 @@ impl LiveSearch {
             if cancel.is_cancelled() {
                 return;
             }
-            let result = run_engine(&app, &posed, limits, &cancel, &|_| {});
+            let told = AtomicU64::new(0);
+            let result = run_engine(&app, &posed, limits, &cancel, &|p| {
+                // Most searches end within a second, and nobody reads faster than that.
+                if p.seconds as u64 > told.load(Ordering::Relaxed) && !cancel.is_cancelled() {
+                    told.store(p.seconds as u64, Ordering::Relaxed);
+                    let time = Elapsed { seconds: p.seconds, limit };
+                    let state = LiveState::Searching { time, text: Some(before_check(p.solutions)) };
+                    app.live.tell_of(&app, Live { problem: problem.clone(), state });
+                }
+            });
             note_failure(&app, &result);
             let live = Live {
                 problem: problem.clone(),
@@ -569,8 +629,7 @@ impl LiveSearch {
                     structures: count(result.candidates.len()),
                     assignments: count(result.assignments()),
                     seconds: result.seconds,
-                    // The list of doubts names the entries better than the engine its atoms.
-                    message: result.message.clone().filter(|_| result.clash.is_empty()),
+                    message: trouble(&result),
                 },
             };
             let stored = Arc::new(StoredCandidates::of(&posed, posed.atoms.clone(), result));

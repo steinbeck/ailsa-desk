@@ -117,10 +117,19 @@ pub fn read(app: &App, drawn: &Drawn) -> Result<Structure, Refusal> {
         Drawn::Mol(mol) => mol.clone(),
     };
     let unreadable = |detail: String| {
+        let detail = detail.trim_end_matches('.');
+        // The sentences the service has of its own; what a library says stays as it is.
+        let german = match detail {
+            "the InChI cannot be read" => "Der InChI lässt sich nicht lesen",
+            "the SMILES cannot be read" => "Das SMILES lässt sich nicht lesen",
+            "the molblock cannot be read or has no atoms" => {
+                "Die Zeichnung lässt sich nicht lesen oder hat keine Atome"
+            }
+            other => other,
+        };
         Refusal::invalid(text!(
-            "This is not a structure that can be read: {}.",
-            "Das ist keine lesbare Struktur: {}.";
-            detail.trim_end_matches('.')
+            "This is not a structure that can be read: {detail}.",
+            "Das ist keine lesbare Struktur: {german}."
         ))
     };
     let answer = app.chem.call("mol.layout", json!({ "mol": mol }), Duration::from_secs(20)).map_err(|e| match e {
@@ -309,7 +318,7 @@ fn place_among(app: &App, state: &State, posed: &Posed, ways: &[Structure], idea
     let identity = ways.first().map(Structure::identity);
     if stored.candidates.iter().any(|c| Some(&c.identity) == identity.as_ref()) {
         idea.verdict = IdeaVerdict::Among;
-        let same = |c: &&Candidate| c.key == idea.structure.key;
+        let same = |c: &&Candidate| c.same(&idea.structure);
         idea.structure.rank = ranked.and_then(|l| l.items.iter().find(same).map(|c| c.rank)).unwrap_or(0);
     } else if outcome.is_complete() && !stored.by_hand {
         // Two ways to the same answer that disagree: worth knowing for whoever looks for the fault. The structure itself

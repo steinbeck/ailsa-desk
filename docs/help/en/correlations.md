@@ -22,7 +22,17 @@ The same kinds of line are used in the spectra.
 
 ## Change a correlation
 
-Click a circle; the buttons at the bottom say what you can do. With the keyboard: arrow keys to move, `U` to use, `H` to hold back, `X` to reject. In an empty field `U` adds a correlation, a double-click does the same.
+Click a field; the buttons at the bottom say what you can do. That works for HMBC, COSY and HSQC alike. If a field holds several, the next click takes the next one. With the keyboard: arrow keys to move, `U` to use, `H` to hold back, `X` to reject. In an empty field `U` adds a correlation, a double-click does the same.
+
+You can give a **reason**, before you press a button or afterwards. It stands with the correlation, in the record and in the report. What was measured stays beside it.
+
+In a spectrum the same keys work for a cross-peak you have chosen; the right mouse button offers them too, also with a reason.
+
+## Table or list
+
+**List** shows all correlations one below the other: signal, atoms, state, and where each comes from. A click on a column head sorts, a second one turns the order round. Arrow keys go from line to line, Enter chooses, with Shift several.
+
+What you choose is marked everywhere: in the table, in the structure, and in every spectrum at the shifts of its atoms.
 
 ## Weak or doubtful?
 

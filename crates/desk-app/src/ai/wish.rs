@@ -4,20 +4,21 @@
 use crate::output::signals::reach;
 use crate::scale::in_words;
 use desk_core::exec::kind_name;
+use desk_core::guard::Objection;
 use desk_core::model::{
     Altered, Atom, Choice, ConclusionKind, Entity, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus, PeakRole,
     Sample, SearchSettings, Spectrum, Verdict,
 };
 use desk_core::state::{Change, State};
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 
 /// More than this nobody reads before pressing a button; the rest is counted.
 pub const MOST: usize = 6;
 
 /// The atom as the list of atoms names it: by its shift, or by its label if it has none.
 fn atom(state: &State, id: &Id) -> String {
-    state.get::<Atom>(id).map_or_else(|| "?".into(), |a| a.shift.map_or_else(|| a.label.clone(), |s| format!("{s:.2}")))
+    state.get::<Atom>(id).map_or_else(|| "?".into(), |a| a.shift.map_or_else(|| a.label.clone(), ppm))
 }
 
 /// The protons of an atom by their shifts, or the atom itself.
@@ -26,7 +27,7 @@ fn protons(state: &State, id: &Id) -> String {
     if shifts.is_empty() {
         return atom(state, id);
     }
-    shifts.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(", ")
+    shifts.iter().map(|s| ppm(*s)).collect::<Vec<_>>().join(", ")
 }
 
 fn ends(state: &State, link: &Link) -> String {
@@ -48,7 +49,7 @@ fn what(state: &State, entity: &Entity) -> Text {
             Text::same(format!("{kind} {}", ends(state, l)))
         }
         Entity::Atom(a) => match a.shift {
-            Some(shift) => text!("{} at {shift:.2} ppm", "{} bei {shift:.2} ppm"; a.element),
+            Some(shift) => text!("{} at {} ppm", "{} bei {} ppm"; a.element, ppm(shift)),
             None => Text::same(a.label.clone()),
         },
         Entity::Bond(b) => {
@@ -61,7 +62,7 @@ fn what(state: &State, entity: &Entity) -> Text {
             let at = in_words(of.map_or(&[], |s| &s.axes), &p.at);
             text!("signal at {at}, {spectrum}", "Signal bei {at}, {spectrum}")
         }
-        Entity::Range(r) => text!("integral {:.2}–{:.2} ppm", "Integral {:.2}–{:.2} ppm"; r.from, r.to),
+        Entity::Range(r) => text!("integral {}–{} ppm", "Integral {}–{} ppm"; ppm(r.from), ppm(r.to)),
         Entity::Rule(r) => {
             let atoms = r.atoms.iter().map(|id| atom(state, id)).collect::<Vec<_>>().join(", ");
             text!("rule about the neighbours of {atoms}", "Regel zu den Nachbarn von {atoms}")
@@ -175,10 +176,17 @@ fn in_atom(state: &State, before: &Atom, after: &Atom) -> Vec<Altered> {
         list.push(altered(what(), hybrid(&before.hybrid), hybrid(&after.hybrid)));
     }
     let shift = |s: Option<f64>| {
-        s.map_or_else(|| text!("no shift", "keine Verschiebung"), |s| Text::same(format!("{s:.2} ppm")))
+        s.map_or_else(|| text!("no shift", "keine Verschiebung"), |s| Text::same(format!("{} ppm", ppm(s))))
     };
     if before.shift != after.shift {
         list.push(altered(what(), shift(before.shift), shift(after.shift)));
+    }
+    if before.equivalent != after.equivalent {
+        let count = |of: &Atom| match of.equivalent {
+            Some(_) => text!("one of several equivalent atoms", "eines von mehreren gleichwertigen Atomen"),
+            None => text!("a single atom", "ein einzelnes Atom"),
+        };
+        list.push(altered(what(), count(before), count(after)));
     }
     if before.charge != after.charge {
         let charge = |c: i8| text!("charge {c:+}", "Ladung {c:+}");
@@ -262,10 +270,17 @@ fn in_search(before: &SearchSettings, after: &SearchSettings) -> Vec<Altered> {
     all.into_iter().filter(|(differs, ..)| *differs).map(|(_, what, old, new)| altered(what, old, new)).collect()
 }
 
-/// The entry that already speaks about the same two atoms, if somebody wants to add another one beside it.
-fn present<'a>(state: &'a State, new: &Link) -> Option<&'a Link> {
-    let same = |a: &[Id], b: &[Id]| a.iter().any(|id| b.contains(id));
-    state.all::<Link>().find(|l| l.id != new.id && l.kind == new.kind && same(&l.a, &new.a) && same(&l.b, &new.b))
+/// What the person decided about two atoms, against what the AI wants to use between them, whichever correlation it takes for it.
+fn against(state: &State, other: &Link, wanted: &Link) -> Altered {
+    let (thing, claim) = (Entity::Link(other.clone()), Entity::Link(wanted.clone()));
+    let there = state.get::<Link>(&other.id).is_some();
+    let before = if there { says(&thing) } else { text!("removed by you", "von Dir gelöscht") };
+    let mut after = says(&claim);
+    let meant = ends(state, wanted);
+    if meant != ends(state, other) {
+        after = Text::new(format!("{}, {meant}", after.en), format!("{}, {meant}", after.de));
+    }
+    altered(what(state, &thing), before, after)
 }
 
 /// Something else than what is told in detail, such as the protons of an atom or a line of the input.
@@ -281,11 +296,7 @@ fn one(state: &State, change: &Change) -> Vec<Altered> {
     match (change.before.as_deref(), change.after.as_deref()) {
         (Some(before), None) => vec![altered(what(state, before), says(before), text!("removed", "gelöscht"))],
         (None, Some(after)) => {
-            let before = match after {
-                Entity::Link(l) => present(state, l).map(|l| says(&Entity::Link(l.clone()))),
-                _ => None,
-            };
-            let before = before.unwrap_or_else(|| text!("not there", "nicht vorhanden"));
+            let before = text!("not there", "nicht vorhanden");
             vec![altered(what(state, after), before, says(after))]
         }
         (Some(old @ Entity::Atom(before)), Some(Entity::Atom(after))) => {
@@ -316,9 +327,17 @@ fn one(state: &State, change: &Change) -> Vec<Altered> {
     }
 }
 
-/// The changes in words, and how many more there are.
-pub fn changes(state: &State, refused: &[Change]) -> (Vec<Altered>, u32) {
-    let mut all: Vec<Altered> = refused.iter().flat_map(|c| one(state, c)).collect();
+/// What was refused in words, first what the person decided otherwise, and how many more changes there are.
+pub fn changes(state: &State, refused: &Objection) -> (Vec<Altered>, u32) {
+    let mut rest = refused.changes.as_slice();
+    let mut all = Vec::new();
+    if let (Some(other), [first, others @ ..]) = (&refused.other, rest)
+        && let Some(Entity::Link(wanted)) = first.after.as_deref()
+    {
+        all.push(against(state, other, wanted));
+        rest = others;
+    }
+    all.extend(rest.iter().flat_map(|c| one(state, c)));
     let more = all.len().saturating_sub(MOST);
     all.truncate(MOST);
     (all, u32::try_from(more).unwrap_or(u32::MAX))

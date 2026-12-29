@@ -67,15 +67,19 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `projects` | | `recent` and `unsaved`: lists of `Known` |
 | `project.new` | | `Saved` |
 | `project.open` | `path` | |
-| `project.save` | | `Saved`; writes the user's file now instead of at the next quiet moment |
-| `project.save_as` | `path` | `Saved`; the project belongs to the new file from now on |
-| `project.save_copy` | `path` | |
+| `project.save` | `protected`, optional | `Saved`; writes the user's file now instead of at the next quiet moment |
+| `project.save_as` | `path`, `replace`, `protected`, both optional | `Saved`; the project belongs to the new file from now on |
+| `project.save_copy` | `path`, `replace`, `protected`, both optional | |
 | `project.resume` | `path` | `Saved`; opens a working copy whose last steps never reached a file |
 | `project.forget_unsaved` | `path` | deletes such a working copy |
 | `project.forget_recent` | `path` | removes it from the list, not from the disk |
 | `project.close` | | |
 | `snapshot` | | `Snapshot`: all entities, last step, what undo and redo would do, damage, the running search |
 | `example.open` | | like `run` with `data.import` for the supplied example |
+
+A name without the ending `.ailsadesk` gets it. If a file with the final name exists, `save_as` and `save_copy` refuse with the code
+`exists`, and if it is write-protected with `protected`; the text is the question for the person. After a yes the same request is sent
+again with `replace: true` or `protected: true`. In `Saved`, `protected` says that the automatic saving has stopped at such a file.
 
 ### Changing it
 
@@ -97,18 +101,21 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | Method | Parameters | Answer |
 |---|---|---|
 | `candidates` | `run`, `most` (24, at most 200) | `CandidateList`: structures with predicted shifts and deviations |
-| `checks` | `run` | list of `Check`: what the result rests on and what speaks against it |
-| `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare` |
+| `checks` | `run` | list of `Check`: what the result rests on and what speaks against it. It is about the candidate of the standing conclusion, or else about the first |
+| `conclusion.draft` | `key`: name of the candidate (below), optional | `Draft` for the command `conclusion.declare`, with the doubts about this candidate |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
 | `rounds` | | `Round[]`, oldest first: each search with what changed since the one before, how many structures dropped out or are new, and whether its entries are those of now |
-| `stability` | | `Stability`: the result with none, one and two long-range couplings, and whether the first candidate stays first |
+| `stability` | | `Stability`: the result with none, one and two long-range couplings, whether the first candidate stays first, and the correlations with a reach of their own, which have no part in it |
 | `stability.start` | | makes the searches that are missing for it, as a job of the kind `stability` |
 | `compare` | `shown`: two or more `Candidate`s as drawn | `Compared`: correlations with a different number of bonds in them, those that separate them first, and the bonds not all of them have |
 | `shared` | | `Shared` or null: what all candidates of the present entries have in common, and the correlations that would divide them |
 | `idea` | `text`: SMILES or InChI, or `mol`: atoms and bonds | `Idea`: whether this structure satisfies the entries, its place among the candidates, what excludes it, its deviation from the shifts |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |
+
+A candidate is named by its `key`, a space and its `smiles`: tautomers can share an InChIKey. The `key` alone will do as long as only one
+candidate has it. While a search is running, `live` and the events of its job tell the seconds used and allowed.
 
 ### Proposals
 
@@ -143,6 +150,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `spectrum.preview` | `spectrum`, `recipe`: `Recipe`, `want` | raw data: result of settings that are only being tried out |
 | `spectrum.suggest` | `spectrum`, `recipe`, optional | `Suggestion`: usual settings; with a recipe only its phases are determined anew |
 | `spectrum.scans` | `spectrum`, `after`, optional | `Scans`: the single spectra of a mass spectrometry run; empty for files with one spectrum |
+| `spectra.words` | `after`, optional | list of `SpectrumWords`: for each spectrum what it was recognised by and what the reader remarks, in both languages; `serious` remarks belong at the spectrum itself |
 | `spectrum.resolution` | `spectrum`, `after`, optional | `Resolved`: resolution as measured, not as stored |
 | `peaks.preview` | `spectrum`, `min_snr`, `region`, optional | what `peaks.pick` would find |
 | `reference.signals` | `nucleus` | list of `KnownSignal`: shifts of solvents and standards |
@@ -151,9 +159,10 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 | `report.html` | `language`, `paper`: `a4` or `letter` | `html`: the report as one document without script and addresses, to be printed or saved |
 | `engine.record` | `run` (none: the present entries) | `EngineRecord`: what the engine was given, line by line with the entity each line was written for, and how it ended |
 | `journal_text` | `style`, `positions` | `JournalText`: text for the supporting information, and what does not add up |
-| `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format |
+| `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format. `Text` if the file could not hold everything, otherwise null |
 | `project.save_clean` | `path` | `Cleaned`: writes a copy without AI transcripts and names from the files; what may still name something |
-| `import.report` | `source` | what was found in an imported folder, and what could not be read and why |
+| `import.report` | `source` | `ImportReport`: what was found in an imported folder, what could not be read and why, and files opened together with it that failed |
+| `record.structure` | | `FromFile` or null: the structure of the NMReDATA record the project began with, with the assignment of the project |
 
 ### Formula and other spectra
 
@@ -161,7 +170,7 @@ Types in capitals are in `ui/src/generated/`, written from the Rust types.
 |---|---|---|
 | `formula.ions` | | the usual ions, `[M+H]+` and others |
 | `formula.suggest` | `mz`, `ion`, `tolerance_ppm`; `elements`, `most` (200), optional | formulas that fit the mass, with deviation and remarks; formulas left out are counted |
-| `hints` | `after`, optional | marked peaks of mass, infrared and UV spectra with what they may mean; the search does not use them |
+| `hints` | `after`, optional | marked peaks of mass, infrared and UV spectra (not Raman) with what they may mean; the search does not use them |
 
 ### AI
 

@@ -12,6 +12,7 @@ import type { Isomers } from "../generated/Isomers";
 import type { SearchSettings } from "../generated/SearchSettings";
 import type { UnusedPart } from "../generated/UnusedPart";
 import { type Key, said, tr, useT } from "../i18n";
+import { RunGoing } from "../insight/Going";
 import { Button } from "../parts";
 import { NumberLine, OnOff } from "../parts/fields";
 import { useConditions } from "./data";
@@ -147,7 +148,7 @@ function Engines({ chosen }: { chosen: string }) {
                   <span className="small attention">{t("search.unusedNow", { list: unchecked })}</span>
                 ) : null}
                 {checked ? <span className="small soft">{t("search.checkedNow", { list: checked })}</span> : null}
-                {e.refuses ? <span className="small alarm">{e.refuses}</span> : null}
+                {e.refuses ? <span className="small alarm">{said(e.refuses)}</span> : null}
               </span>
             </Radio>
           );
@@ -224,9 +225,7 @@ export function StartSearch({ label, byHand = false }: { label: string; byHand?:
   const t = useT();
   const runs = useAll("run");
   const live = useProject(s => s.live);
-  const jobs = useProject(s => s.jobs);
   const last = runs.findLast(r => r.manual_input === byHand);
-  const job = [...jobs.values()].find(j => j.kind === "search" && j.about === last?.id);
   const running = last?.state === "running";
   return (
     <section className="start-search">
@@ -242,11 +241,11 @@ export function StartSearch({ label, byHand = false }: { label: string; byHand?:
           <Button onPress={() => void attempt(run("search.cancel", { run: last.id }))}>{t("search.stop")}</Button>
         ) : null}
         <p aria-live="polite">
-          {running
-            ? job?.state.is === "running" && job.state.text
-              ? said(job.state.text)
-              : t("search.running")
-            : null}
+          {running && last ? (
+            <>
+              {t("search.running")} <RunGoing run={last.id} />
+            </>
+          ) : null}
         </p>
       </div>
       {last && !running ? <LastSearch last={last} old={live !== null && live.problem !== last.problem} /> : null}
@@ -279,7 +278,7 @@ function LastSearch({ last, old }: { last: EngineRun; old: boolean }) {
           {last.manual_input ? `, ${t("search.byHand")}` : ""})
         </span>
       </p>
-      {last.combinations.length === 1 && last.combinations[0]?.message ? (
+      {last.outcome === "failed" && last.combinations[0]?.message ? (
         <p className="selectable">{last.combinations[0].message}</p>
       ) : null}
       {unchecked ? <p className="attention">{t("search.unusedNow", { list: unchecked })}</p> : null}

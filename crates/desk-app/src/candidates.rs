@@ -3,10 +3,11 @@
 use crate::app::{App, lock};
 use crate::chem::ChemError;
 use crate::search::StoredCandidates;
-use case_engine::graph::Structure;
+use case_engine::graph::{Node, Structure};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
-use desk_core::exec::{Done, Refusal};
+use desk_core::exec::{Done, Refusal, which_one};
+use desk_core::model::named::{self, Named};
 use desk_core::model::{Actor, Atom, EngineRun, Id, Kind, Origin, Ranked, Ranking};
 use desk_core::state::State;
 use desk_core::text;
@@ -42,7 +43,8 @@ pub struct CandidateList {
 pub struct Candidate {
     /// Place in the ranking, 0 without one.
     pub rank: u32,
-    /// InChIKey; the constitution written as text if there is none.
+    /// InChIKey; the constitution written as text if there is none. Tautomers can share it: a candidate is named by `key`, a
+    /// space and `smiles`.
     pub key: String,
     pub smiles: String,
     /// Assignments of the signals that give this structure.
@@ -60,6 +62,34 @@ pub struct Candidate {
     pub compared: u32,
     pub atoms: Vec<CandidateAtom>,
     pub bonds: Vec<CandidateBond>,
+}
+
+impl Named for Candidate {
+    fn key(&self) -> &str {
+        &self.key
+    }
+
+    fn smiles(&self) -> &str {
+        &self.smiles
+    }
+}
+
+impl Candidate {
+    /// Whether both are one structure, however its double bonds are drawn. Tautomers are two.
+    pub fn same(&self, other: &Self) -> bool {
+        self.is_called(&other.name()) || self.constitution() == other.constitution()
+    }
+
+    fn constitution(&self) -> String {
+        let node = |a: &CandidateAtom| Node { element: a.element.clone(), hydrogens: a.h, charge: a.charge };
+        let bonds = self.bonds.iter().map(|b| (b.a as usize, b.b as usize, b.order));
+        Structure::new(self.atoms.iter().map(node).collect(), bonds, false).identity()
+    }
+}
+
+/// The candidate somebody names: by InChIKey, and by SMILES as well where tautomers share it.
+pub fn find<'a>(list: &'a [Candidate], name: &str) -> Result<Option<&'a Candidate>, Refusal> {
+    named::find(list, name).map_err(which_one)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -382,6 +412,7 @@ pub(crate) fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Resu
     #[derive(Deserialize)]
     struct Place {
         id: usize,
+        charge: i8,
         x: f64,
         y: f64,
     }
@@ -405,18 +436,20 @@ pub(crate) fn drawn(app: &App, stored: &StoredCandidates, s: &Structure) -> Resu
         .map_err(|e| chem_refusal(&e))?;
     let layout: Layout = serde_json::from_value(answer)
         .map_err(|e| chem_refusal(&ChemError::Call { kind: "shape".into(), message: e.to_string() }))?;
-    let places: HashMap<usize, (f64, f64)> = layout.atoms.iter().map(|p| (p.id, (p.x, p.y))).collect();
+    let places: HashMap<usize, &Place> = layout.atoms.iter().map(|p| (p.id, p)).collect();
     let atoms = s
         .nodes
         .iter()
         .enumerate()
         .map(|(i, n)| {
-            let (x, y) = places.get(&(i + 1)).copied().unwrap_or_default();
+            let place = places.get(&(i + 1));
+            let (x, y) = place.map(|p| (p.x, p.y)).unwrap_or_default();
             CandidateAtom {
                 id: s.assigned.then(|| stored.atoms.get(i).cloned()).flatten(),
                 element: n.element.clone(),
                 h: n.hydrogens,
-                charge: n.charge,
+                // From where the bonds are from: a nitro group is searched with five bonds and drawn with charges.
+                charge: place.map_or(n.charge, |p| p.charge),
                 x,
                 y,
                 observed: None,

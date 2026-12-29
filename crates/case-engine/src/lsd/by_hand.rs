@@ -5,7 +5,7 @@
 
 use super::Lsd;
 use super::input::ring_file;
-use crate::engine::{Abilities, End, Engine, Input, Line, Part, Task};
+use crate::engine::{Abilities, End, Engine, Input, Line, Part, Task, Unable};
 use crate::graph::Structure;
 use crate::problem::{Assignment, AtomSpec, Problem};
 use serde::{Deserialize, Serialize};
@@ -146,6 +146,7 @@ fn atoms(text: &str) -> Result<(Problem, Assignment), ByHandError> {
             hybrid: vec![hybrid],
             charge,
             valence: special.map(|(_, _, valence)| *valence),
+            or_valences: Vec::new(),
             class: None,
         };
         if found.insert(number, (atom, hydrogens, hybrid)).is_some() {
@@ -213,7 +214,7 @@ impl Engine for ByHand {
         self.lsd.unavailable()
     }
 
-    fn input(&self, _: &Problem, _: &Assignment, _: u32) -> Result<Input, String> {
+    fn input(&self, _: &Problem, _: &Assignment, _: u32) -> Result<Input, Unable> {
         Ok(self.input.clone())
     }
 

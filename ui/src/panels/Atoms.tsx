@@ -1,18 +1,30 @@
 /** The spine of the case: every atom, named by its shift, with what is known and what is open. */
 import { useMemo, useState } from "react";
-import { Input, Label, TextField, ToggleButton, ToggleButtonGroup } from "react-aria-components";
+import { Input, Label, TextField } from "react-aria-components";
+import { roman, unusualBonds } from "../core/bonds";
 import { run } from "../core/client";
-import { balance, doubleBondEquivalents, hydrogensName, parseFormula, prettyFormula, subscript } from "../core/formula";
+import {
+  balance,
+  doubleBondEquivalents,
+  doubleBonds,
+  hasCharge,
+  hydrogensName,
+  parseFormula,
+  prettyIon,
+  subscript,
+  withCharge,
+} from "../core/formula";
 import { attempt } from "../core/notice";
 import { inOrder, useAll, useIsPast, useSample } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Hybrid } from "../generated/Hybrid";
 import type { Link } from "../generated/Link";
-import { ppm, said, useT } from "../i18n";
+import { ppm, useT } from "../i18n";
 import { Button, Disclose, Section } from "../parts";
 import { Icon } from "../parts/icons";
 import { BondBar, useBonded } from "./Bonds";
+import { EditAtom } from "./EditAtom";
 
 /** A correlation that fits several atoms is one correlation, not several. */
 export function isAmbiguous(link: Link): boolean {
@@ -51,9 +63,17 @@ export function AtomsPanel() {
         </ul>
       )}
       <BondBar />
+      <TooManyMark atoms={ordered} links={links} />
       <BalanceLine atoms={ordered} />
     </Section>
   );
+}
+
+/** What the exclamation mark behind a number of partners says, wherever one is on show. */
+export function TooManyMark({ atoms, links }: { atoms: readonly Atom[]; links: readonly Link[] }) {
+  const t = useT();
+  if (!atoms.some(a => tooManyPartners(a, partnersOf(a.id, links)))) return null;
+  return <p className="too-many small attention">{t("atoms.tooManyMark")}</p>;
 }
 
 function SampleLine() {
@@ -61,16 +81,20 @@ function SampleLine() {
   const past = useIsPast();
   const sample = useSample();
   const [text, setText] = useState<string | null>(null);
-  const formula = sample?.formula ?? "";
+  const charge = sample?.charge ?? 0;
+  const formula = withCharge(sample?.formula ?? "", charge);
   const commit = () => {
-    if (text !== null && text.replace(/\s/g, "") !== formula) void attempt(run("sample.set", { formula: text }));
+    if (text !== null && text.replace(/\s/g, "") !== formula.replace(/\s/g, "")) {
+      // A formula without a sign is that of a neutral substance.
+      void attempt(run("sample.set", { formula: text, ...(hasCharge(text) ? {} : { charge: 0 }) }));
+    }
     setText(null);
   };
   return (
     <div className="sample">
       <TextField
         isReadOnly={past}
-        value={text ?? prettyFormula(formula)}
+        value={text ?? prettyIon(sample?.formula ?? "", charge)}
         onChange={setText}
         onFocus={() => setText(formula)}
         onBlur={commit}
@@ -83,6 +107,7 @@ function SampleLine() {
         <Input className="field formula" placeholder={t("sample.formulaHint")} spellCheck={false} />
       </TextField>
       {past ? null : <Solvent />}
+      {text === null ? null : <p className="small soft formula-ion">{t("sample.formulaIon")}</p>}
     </div>
   );
 }
@@ -151,10 +176,14 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
   const t = useT();
   const lit = useLit().has(atom.id);
   const near = useHoverLit().has(atom.id);
-  const open = atom.hydrogens.allowed.length > 1 || atom.hybrid.allowed.length > 1;
+  const open = [atom.hydrogens, atom.hybrid, atom.valence].some(c => c !== null && c.allowed.length > 1);
   const many = tooManyPartners(atom, partners);
   const kind = hydrogensName(atom.element, atom.hydrogens.allowed);
-  const hybrid = atom.hybrid.allowed.join(" / ");
+  const bonds = roman(atom);
+  const charge =
+    atom.charge === 0 ? "" : `${Math.abs(atom.charge) > 1 ? Math.abs(atom.charge) : ""}${atom.charge > 0 ? "+" : "−"}`;
+  // S(VI) says all there is to say about its double bonds.
+  const hybrid = unusualBonds(atom) === null ? atom.hybrid.allowed.join(" / ") : "";
   const bonded = useBonded(atom.id);
   return (
     <li
@@ -185,10 +214,13 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
           }
         }}
       >
-        <span className="atom-shift">{atom.shift === null ? atom.element : ppm(atom.shift)}</span>
-        <span className="atom-kind">{kind}</span>
+        <span className="atom-shift">{atom.shift === null ? bonds || atom.element : ppm(atom.shift)}</span>
+        <span className="atom-kind">
+          {kind}
+          {charge ? <sup>{charge}</sup> : null}
+        </span>
         <span className="atom-hybrid soft">
-          {hybrid} {bonded}
+          {atom.shift === null ? "" : bonds} {hybrid} {bonded}
         </span>
         <span className="atom-label soft">{atom.label}</span>
         <span
@@ -209,6 +241,7 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
       </button>
       <Disclose
         label={t("atoms.edit", { label: atom.label })}
+        beside
         button={
           <Button look="quiet" small className="atom-edit" aria-label={t("atoms.edit", { label: atom.label })}>
             <Icon name="more" />
@@ -221,114 +254,6 @@ function AtomRow({ atom, partners }: { atom: Atom; partners: readonly Link[] }) 
   );
 }
 
-const HYBRIDS: Hybrid[] = ["sp3", "sp2", "sp"];
-
-function Several<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly { key: T; text: string }[];
-  value: readonly T[];
-  onChange: (value: T[]) => void;
-}) {
-  return (
-    <div className="line">
-      <span className="line-label">{label}</span>
-      <ToggleButtonGroup
-        aria-label={label}
-        className="segments"
-        selectionMode="multiple"
-        disallowEmptySelection
-        selectedKeys={value}
-        onSelectionChange={keys => onChange([...keys] as T[])}
-      >
-        {options.map(o => (
-          <ToggleButton key={o.key} id={o.key} className="segment">
-            {o.text}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
-    </div>
-  );
-}
-
-function EditAtom({ atom, close }: { atom: Atom; close: () => void }) {
-  const t = useT();
-  const [name, setName] = useState(atom.label);
-  const [shift, setShift] = useState(atom.shift === null ? "" : ppm(atom.shift));
-  const [hydrogens, setHydrogens] = useState(atom.hydrogens.allowed.map(String));
-  const [hybrid, setHybrid] = useState<Hybrid[]>(atom.hybrid.allowed);
-  const [why, setWhy] = useState("");
-  const most =
-    atom.element === "C" ? 4 : atom.element === "N" ? 3 : atom.element === "O" || atom.element === "S" ? 2 : 1;
-  const save = async () => {
-    const value = shift.trim() === "" ? null : Number(shift.replace(",", "."));
-    const done = await attempt(
-      run("atoms.set", { atom: atom.id, shift: value, hydrogens: hydrogens.map(Number), hybrid }, why || undefined),
-    );
-    if (!done) return;
-    const label = name.trim();
-    if (label && label !== atom.label && !(await attempt(run("atoms.name", { atom: atom.id, label })))) return;
-    close();
-  };
-  return (
-    <form
-      className="form"
-      onSubmit={e => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <h3>{atom.label}</h3>
-      <TextField className="line" value={name} onChange={setName}>
-        <Label className="line-label">{t("atoms.name")}</Label>
-        <Input className="field short" maxLength={12} />
-      </TextField>
-      <TextField className="line" value={shift} onChange={setShift}>
-        <Label className="line-label">{t("atoms.shift")}</Label>
-        <Input className="field short" inputMode="decimal" />
-      </TextField>
-      <Several
-        label={t("atoms.hydrogens")}
-        options={Array.from({ length: most + 1 }, (_, h) => ({
-          key: String(h),
-          text: hydrogensName(atom.element, [h]),
-        }))}
-        value={hydrogens}
-        onChange={setHydrogens}
-      />
-      <Several
-        label={t("atoms.hybrid")}
-        options={HYBRIDS.map(h => ({ key: h, text: h }))}
-        value={hybrid}
-        onChange={setHybrid}
-      />
-      <p className="small soft hint-text">{t("atoms.severalHint")}</p>
-      {said(atom.hydrogens.basis) ? <p className="small">{said(atom.hydrogens.basis)}</p> : null}
-      <TextField className="line" value={why} onChange={setWhy}>
-        <Label className="line-label">{t("atoms.why")}</Label>
-        <Input className="field" />
-      </TextField>
-      <div className="form-end">
-        <Button
-          look="quiet"
-          onPress={async () => {
-            if (await attempt(run("atoms.remove", { atoms: [atom.id] }))) close();
-          }}
-        >
-          {t("atoms.remove")}
-        </Button>
-        <Button look="primary" type="submit">
-          {t("apply")}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 function AddAtom() {
   const t = useT();
   const add = (element: string, hydrogens: number[], hybrid: Hybrid[]) =>
@@ -337,7 +262,7 @@ function AddAtom() {
     <Disclose
       label={t("atoms.add")}
       button={
-        <Button look="quiet" small aria-label={t("atoms.add")} hint={t("atoms.add")}>
+        <Button look="quiet" small className="atom-add" aria-label={t("atoms.add")} hint={t("atoms.add")}>
           <Icon name="add" />
         </Button>
       }
@@ -346,7 +271,7 @@ function AddAtom() {
         <div className="form">
           <h3>{t("atoms.add")}</h3>
           <div className="choices">
-            {["C", "N", "O", "S", "F", "Cl", "Br"].map(element => (
+            {["C", "N", "O", "S", "P", "F", "Cl", "Br", "I", "Si", "B"].map(element => (
               <Button
                 key={element}
                 onPress={async () => {
@@ -392,6 +317,18 @@ function BalanceLine({ atoms }: { atoms: readonly Atom[] }) {
   if (hydrogens[0] > 0) missing.push(`${hydrogens[0]} H`);
   if (hydrogens[1] < 0) surplus.push(`${-hydrogens[1]} H`);
   const fine = missing.length === 0 && surplus.length === 0;
+  const doubles = doubleBonds(counts, sample?.charge ?? 0, atoms);
+  const { beyond } = doubles;
+  const settled = doubles.least === doubles.most && beyond !== null;
+  // Without all atoms there is nothing to compare yet.
+  const trouble =
+    atoms.length === 0 || elements.length > 0
+      ? null
+      : doubles.least > doubles.room
+        ? t("atoms.tooManyDoubles", { n: doubles.least - (doubles.room - dbe), m: dbe })
+        : settled && !Number.isInteger(doubles.least)
+          ? t("atoms.oddDoubles")
+          : null;
   return (
     <footer className="balance small" aria-live="polite">
       {atoms.length === 0 ? null : fine ? (
@@ -406,7 +343,14 @@ function BalanceLine({ atoms }: { atoms: readonly Atom[] }) {
             .join("; ")}
         </span>
       )}
-      <span className="soft">{t("atoms.dbe", { n: dbe })}</span>
+      {trouble ? <span className="attention">{trouble}</span> : null}
+      <span className="soft">
+        {t("atoms.dbe", { n: dbe })}
+        {settled && atoms.length > 0 && elements.length === 0 && !trouble
+          ? t("atoms.dbeMade", { doubles: doubles.least - beyond.n, rings: doubles.room - doubles.least }) +
+            (beyond.n > 0 ? t("atoms.dbeBeyond", { n: beyond.n, what: beyond.at.join(", ") }) : "")
+          : ""}
+      </span>
     </footer>
   );
 }

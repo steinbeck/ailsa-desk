@@ -3,21 +3,32 @@
  *
  *   node e2e/run.mjs --app <program> --out <folder> [--only <part of a flow's name>] [--python <python>]
  *     [--packages <folder>] [--next <folder>]      for the flow of the update: the packages and the next version of them
+ *     [--stand-ins <folder>]      with `fake-claude` of crates/desk-ai-check, which plays Claude Code in the flows with an AI
  *
  * Every file in e2e/flows is one flow: it exports `title` and a function that gets the tools below. A flow starts the app
  * itself, with a data folder of its own. The first step that fails ends its flow; the others still run. The exit code tells
  * whether all went well, `results.json` and the pictures tell the rest.
  */
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { sleep, startApp } from "./lib/app.mjs";
 
 const { values: given } = parseArgs({
   options: Object.fromEntries(
-    ["app", "out", "only", "python", "packages", "next"].map(name => [name, { type: "string" }]),
+    ["app", "out", "only", "python", "packages", "next", "stand-ins"].map(name => [name, { type: "string" }]),
   ),
 });
 if (!given.app || !given.out) throw new Error("--app and --out are needed");
@@ -32,6 +43,26 @@ const desk = async (...words) => {
   const { stdout } = await run(python, [join(here, "lib", "desk.py"), ...words.map(String)], { timeout: 90_000 });
   return stdout.trim();
 };
+
+/**
+ * A `claude` that does what a script says, first on the search path of the app and of nothing else. Each flow gets a
+ * fresh copy: macOS ends a program whose file was written over after it had run.
+ */
+function standInFor() {
+  if (!given["stand-ins"]) return null;
+  const exe = process.platform === "win32" ? ".exe" : "";
+  const folder = mkdtempSync(join(tmpdir(), "stand-in-"));
+  const claude = join(folder, `claude${exe}`);
+  copyFileSync(join(resolve(given["stand-ins"]), `fake-claude${exe}`), claude);
+  chmodSync(claude, 0o755);
+  const script = join(folder, "script.json");
+  const path = Object.keys(process.env).find(name => name.toUpperCase() === "PATH") ?? "PATH";
+  return {
+    env: { [path]: `${folder}${delimiter}${process.env[path] ?? ""}`, FAKE_CLAUDE: script },
+    /** What it says and does from its next start on. */
+    play: turns => writeFileSync(script, JSON.stringify(turns)),
+  };
+}
 
 const results = [];
 /** Written after every flow, also after one that was left out: the file is the evidence, and a gap in it has to be seen. */
@@ -51,17 +82,19 @@ for (const name of names.sort()) {
   mkdirSync(folder, { recursive: true });
   const steps = [];
   const running = [];
+  const standIn = standInFor();
   let pictures = 0;
   const tools = {
     desk,
     folder,
     python,
     program: given.app,
+    standIn,
     packages: given.packages && resolve(given.packages),
     next: given.next && resolve(given.next),
     example: resolve(here, "..", "resources", "example", "example-1.zip"),
     async start(options = {}) {
-      const app = await startApp({ program: given.app, ...options });
+      const app = await startApp({ program: given.app, env: standIn?.env, ...options });
       running.push(app);
       return app;
     },

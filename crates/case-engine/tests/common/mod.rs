@@ -1,7 +1,7 @@
 //! What several tests share: the example solved by hand, the engines, and a third engine that tries everything.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stderr)]
 
-use case_engine::engine::{Abilities, End, Engine, Input, Part, Task};
+use case_engine::engine::{Abilities, End, Engine, Input, Part, Task, Unable};
 use case_engine::graph::Structure;
 use case_engine::problem::{Assignment, AtomSpec, BondSpec, LinkKind, LinkSpec, Problem};
 use case_engine::search::Limits;
@@ -34,6 +34,7 @@ pub fn atom(element: &str, label: &str, shift: Option<f64>, hydrogens: &[u8], hy
         hybrid: hybrid.to_vec(),
         charge: 0,
         valence: None,
+        or_valences: Vec::new(),
         class: None,
     }
 }
@@ -166,7 +167,7 @@ impl Engine for Naive {
         None
     }
 
-    fn input(&self, _: &Problem, _: &Assignment, _: u32) -> Result<Input, String> {
+    fn input(&self, _: &Problem, _: &Assignment, _: u32) -> Result<Input, Unable> {
         Ok(Input::default())
     }
 
@@ -180,14 +181,12 @@ impl Engine for Naive {
             .zip(&task.assignment.hydrogens)
             .zip(&pi)
             .map(|((a, h), pi)| {
-                let valence = if a.element == "C" {
-                    4
-                } else if a.element == "N" {
-                    3
-                } else {
-                    2
+                let usual = match a.element.as_str() {
+                    "C" => 4,
+                    "N" | "P" => 3,
+                    _ => 2,
                 };
-                valence - h - pi
+                a.valence.unwrap_or(usual) - h - pi
             })
             .collect();
         let n = room.len();

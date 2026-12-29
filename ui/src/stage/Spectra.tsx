@@ -12,11 +12,13 @@ import {
 import { actionForKey, keyHint } from "../core/actionList";
 import { Refused, run } from "../core/client";
 import { attempt } from "../core/notice";
-import { useAll } from "../core/project";
+import { useAll, useProject } from "../core/project";
+import type { Remark } from "../generated/Remark";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
+import { Icon } from "../parts/icons";
 import { useBench, usePreview } from "../spectrum/bench";
 import { fetchAhead, useSpectrumData } from "../spectrum/data";
 import { Legend } from "../spectrum/Legend";
@@ -25,6 +27,8 @@ import { usualLevel } from "../spectrum/level";
 import { PhaseLines } from "../spectrum/PhaseLines";
 import { Plot1D } from "../spectrum/Plot1D";
 import { Plot2D } from "../spectrum/Plot2D";
+import { savePicture } from "../spectrum/picture";
+import { useWarnings } from "../spectrum/remarks";
 import { SignalMenu } from "../spectrum/SignalMenu";
 import { isUseful, TOOLS } from "../spectrum/spectrumActions";
 import { useLayers } from "../spectrum/useLayers";
@@ -62,6 +66,7 @@ export function Spectra() {
   const panel = useViews(s => s.panel);
   const touched = useViews(s => s.active);
   const arrangement = useViews(s => s.arrangement);
+  const warnings = useWarnings();
   const visible = shown.map(id => spectra.find(s => s.id === id)).filter(s => s !== undefined);
   // The first spectrum worth looking at: the carbons are counted before anything else.
   useEffect(() => {
@@ -80,8 +85,9 @@ export function Spectra() {
   if (spectra.length === 0) return <p className="empty soft">{t("spectra.none")}</p>;
   // Keys work while a spectrum has the focus; which ones, says the common list of actions.
   const onKeyDown = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).tagName === "INPUT") return;
-    const action = actionForKey(e, "spectrum");
+    if (e.defaultPrevented || (e.target as HTMLElement).tagName === "INPUT") return;
+    // A cross-peak that is chosen stands for its correlation, which has keys of its own.
+    const action = actionForKey(e, "spectrum") ?? actionForKey(e, "correlation");
     if (!action || action.can?.() === false) return;
     e.preventDefault();
     void action.act();
@@ -106,6 +112,13 @@ export function Spectra() {
                 onClick={e => show(s.id, e.metaKey || e.ctrlKey || e.shiftKey)}
               >
                 {s.label}
+                {warnings.has(s.id) ? (
+                  <>
+                    {" "}
+                    <Icon name="warning" />
+                    <span className="visually-hidden">{t("spectra.warned")}</span>
+                  </>
+                ) : null}
               </button>
             </li>
           ))}
@@ -155,7 +168,7 @@ export function Spectra() {
       <div className="spectra-body">
         <div className="plots" data-count={groups.length}>
           {groups.map(group => (
-            <Plot key={group[0]?.id} group={group} companions={spectra} />
+            <Plot key={group[0]?.id} group={group} companions={spectra} warnings={warnings} />
           ))}
         </div>
         {active ? <Workbench spectrum={active} /> : null}
@@ -166,10 +179,19 @@ export function Spectra() {
 }
 
 /** One picture: a spectrum, or several with the same axes. */
-function Plot({ group, companions }: { group: readonly Spectrum[]; companions: readonly Spectrum[] }) {
+function Plot({
+  group,
+  companions,
+  warnings,
+}: {
+  group: readonly Spectrum[];
+  companions: readonly Spectrum[];
+  warnings: ReadonlyMap<string, readonly Remark[]>;
+}) {
   const t = useT();
   const touched = useViews(s => s.active);
   const arrangement = useViews(s => s.arrangement);
+  const past = useProject(s => s.past !== null);
   const spectrum = (group.find(s => s.id === touched) ?? group[0]) as Spectrum;
   const viewKey = group[0]?.id ?? spectrum.id;
   const { data: used, failure } = useSpectrumData(spectrum);
@@ -194,6 +216,7 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
     <section
       className="plot-frame"
       aria-label={spectrum.label}
+      data-id={spectrum.id}
       data-preview={preview ? true : undefined}
       onPointerDownCapture={() => activate(spectrum.id)}
       onFocusCapture={() => activate(spectrum.id)}
@@ -241,8 +264,20 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
           <Button look="quiet" small hint="F" onPress={() => lookAtAll(viewKey)}>
             {t("spectra.all")}
           </Button>
+          <Button
+            look="quiet"
+            small
+            hint={t("picture.save", { what: spectrum.label })}
+            isDisabled={preview !== null || past}
+            onPress={() => void savePicture(spectrum)}
+          >
+            {t("picture.button")}
+          </Button>
         </span>
       </header>
+      {group.map(s => (
+        <Warning key={s.id} spectrum={s} remarks={warnings.get(s.id) ?? []} named={group.length > 1} />
+      ))}
       {doubt && !preview ? (
         <p className="plot-doubt small attention">
           {said(doubt)}
@@ -287,5 +322,33 @@ function Plot({ group, companions }: { group: readonly Spectrum[]; companions: r
         <div className="plot" aria-busy="true" />
       )}
     </section>
+  );
+}
+
+/** Half a spectrum looks like a spectrum: what is wrong with it stands above it, the rest one press away. */
+function Warning({ spectrum, remarks, named }: { spectrum: Spectrum; remarks: readonly Remark[]; named: boolean }) {
+  const t = useT();
+  const first = remarks[0];
+  if (!first) return null;
+  return (
+    <p className="plot-warning small attention" role="note">
+      <Icon name="warning" />
+      <span>
+        {named ? <strong>{spectrum.label}: </strong> : null}
+        {said(first.text)}
+      </span>
+      {remarks.length > 1 ? (
+        <Button
+          look="quiet"
+          small
+          onPress={() => {
+            activate(spectrum.id);
+            openPanel("about");
+          }}
+        >
+          {t("spectra.moreWarnings", { n: remarks.length - 1 })}
+        </Button>
+      ) : null}
+    </p>
   );
 }

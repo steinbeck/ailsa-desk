@@ -58,7 +58,11 @@ pub struct Blame {
     pub together: Vec<Vec<Culprit>>,
     /// Entries that exclude each other whatever the others say.
     pub core: Vec<Culprit>,
-    /// Every question was answered in time.
+    /// Something fits and every entry stays if these atoms are what is said here; two at a time.
+    pub atoms: Vec<Vec<Culprit>>,
+    /// Every pair of atoms was looked at.
+    pub all_atoms: bool,
+    /// Every question about entries was answered in time.
     pub complete: bool,
 }
 
@@ -84,7 +88,7 @@ pub(crate) fn with_lab<T>(
     let lab = Lab {
         engine: &lsd,
         folder: scratch.path(),
-        limits: Limits { time: PATIENCE, solutions: 3000, combinations: 24, parallel: parallel() },
+        limits: Limits { time: PATIENCE, solutions: 3000, combinations: 200, parallel: parallel() },
         cancel: &cancel,
     };
     work(&lab).map_err(|e| trouble(&e))
@@ -128,8 +132,35 @@ pub fn blame(app: &App, state: &State) -> Result<Blame, Refusal> {
         alone: found.singles.list.iter().map(name).collect(),
         together: found.together.list.iter().map(|g| g.iter().map(name).collect()).collect(),
         core: found.core.iter().flat_map(|c| &c.statements).map(name).collect(),
+        atoms: found.atoms.list.iter().map(|pair| pair.iter().map(|c| instead(&posed, c)).collect()).collect(),
+        all_atoms: found.atoms.complete,
         complete: found.complete,
     })
+}
+
+/// `C5: CH instead of CH2`.
+fn instead(posed: &Posed, changed: &insight::Changed) -> Culprit {
+    let spec = &posed.problem.atoms[changed.atom];
+    let hydrogens = |h: u8| match h {
+        0 => spec.element.clone(),
+        1 => format!("{}H", spec.element),
+        n => format!("{}H{n}", spec.element),
+    };
+    let hybrid = |y: u8| ["", "sp", "sp²", "sp³"].get(usize::from(y)).copied().unwrap_or("").to_owned();
+    let (mut now, mut was) = (Vec::new(), Vec::new());
+    if !spec.hydrogens.contains(&changed.hydrogens) {
+        now.push(hydrogens(changed.hydrogens));
+        was.extend(spec.hydrogens.first().map(|h| hydrogens(*h)));
+    }
+    if !spec.hybrid.contains(&changed.hybrid) {
+        now.push(hybrid(changed.hybrid));
+        was.extend(spec.hybrid.first().map(|y| hybrid(*y)));
+    }
+    let (label, now, was) = (&spec.label, now.join(", "), was.join(", "));
+    Culprit {
+        id: posed.atoms.get(changed.atom).cloned(),
+        text: text!("{label}: {now} instead of {was}", "{label}: {now} statt {was}"),
+    }
 }
 
 /// `HMBC H-9 – 5 (0.93/163.11)`.
@@ -193,6 +224,19 @@ pub(crate) fn culprit(state: &State, posed: &Posed, statement: &Statement) -> Cu
             id: posed.atoms.get(*atom).cloned(),
             text: text!("hybridisation of {}", "Hybridisierung von {}"; label(*atom)),
         },
+        Statement::Valence { element } => {
+            let atoms = &posed.problem.atoms;
+            let members: Vec<usize> = (0..atoms.len())
+                .filter(|i| atoms[*i].element == *element && atoms[*i].charge == 0 && atoms[*i].or_valences.is_empty())
+                .collect();
+            Culprit {
+                id: members.first().and_then(|i| posed.atoms.get(*i).cloned()),
+                text: crate::bonds::settled(
+                    element,
+                    &members.iter().map(|i| (label(*i), atoms[*i].valence)).collect::<Vec<_>>(),
+                ),
+            }
+        }
         Statement::Bredt => {
             Culprit { id: None, text: text!("no double bonds at bridgeheads", "keine Doppelbindungen am Brückenkopf") }
         }

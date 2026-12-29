@@ -3,35 +3,89 @@
  * place where a cross-peak would lie, so what is missing can be seen as well as what is there.
  */
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
-import { actionForKey, keyHint } from "../core/actionList";
+import { Radio, RadioGroup } from "react-aria-components";
+import { create } from "zustand";
+import { actionForKey } from "../core/actionList";
 import { run } from "../core/client";
+import { chosenLinks, judge } from "../core/links";
 import { attempt } from "../core/notice";
-import { inOrder, useAll, useIsPast } from "../core/project";
-import { hover, pick, useHoverLit, useLit } from "../core/selection";
+import { inOrder, useAll, useProject } from "../core/project";
+import { hover, pick, useHoverLit, useLit, useSelection } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Link } from "../generated/Link";
+import type { LinkKind } from "../generated/LinkKind";
 import type { LinkStatus } from "../generated/LinkStatus";
-import { ppm, said, tr, useT } from "../i18n";
-import { isAmbiguous, partnersOf, tooManyPartners } from "../panels/Atoms";
-import { Button } from "../parts";
+import { ppm, useT } from "../i18n";
+import { partnersOf, TooManyMark, tooManyPartners } from "../panels/Atoms";
+import { describeLink, Legend, LinkBar, LinkMark } from "./LinkBar";
+import { LinksList } from "./LinksList";
 
 interface Cell {
-  own: boolean;
   hmbc: Link | null;
   cosy: Link | null;
+  /** The correlation over one bond, on the diagonal. */
+  one: Link | null;
 }
 
-function usualReach(link: Link): boolean {
-  return link.reach === null || link.reach[1] <= 3;
+/** What a cell can hold, in the order in which clicks go through it. */
+const inCell = (cell: Cell | null): Link[] => (cell ? [cell.hmbc, cell.cosy, cell.one].filter(l => l !== null) : []);
+
+const useShown = create<{ as: "table" | "list"; kind: LinkKind | "all" }>(() => ({ as: "table", kind: "all" }));
+
+/** The correlations as a cross table or as a list, with what can be done with the chosen ones below. */
+export function Links() {
+  const t = useT();
+  const { as, kind } = useShown();
+  const links = useAll("link");
+  const entities = useProject(s => s.entities);
+  const picked = useSelection(s => s.picked);
+  const chosen = chosenLinks(picked, entities);
+  const kinds = (["one_bond", "hmbc", "cosy"] as const).filter(k => links.some(l => l.kind === k));
+  return (
+    <div className="links">
+      <div className="links-head">
+        <RadioGroup
+          className="segments small"
+          aria-label={t("links.as")}
+          orientation="horizontal"
+          value={as}
+          onChange={v => useShown.setState({ as: v as "table" | "list" })}
+        >
+          <Radio value="table" className="segment segment-radio">
+            {t("links.asTable")}
+          </Radio>
+          <Radio value="list" className="segment segment-radio">
+            {t("links.asList")}
+          </Radio>
+        </RadioGroup>
+        {as === "list" && kinds.length > 1 ? (
+          <RadioGroup
+            className="segments small"
+            aria-label={t("links.kinds")}
+            orientation="horizontal"
+            value={kind}
+            onChange={v => useShown.setState({ kind: v as LinkKind | "all" })}
+          >
+            {(["all", ...kinds] as const).map(k => (
+              <Radio key={k} value={k} className="segment segment-radio">
+                {`${k === "all" ? t("links.all") : t(`kind.${k}`)} (${countOf(links, k)})`}
+              </Radio>
+            ))}
+          </RadioGroup>
+        ) : null}
+      </div>
+      <div className="scroll">
+        {as === "list" && links.length > 0 ? <LinksList kind={kind === "all" ? null : kind} /> : <LinksTable />}
+      </div>
+      {chosen.length > 0 ? <LinkBar links={chosen} /> : <Legend />}
+    </div>
+  );
 }
 
-export function describeLink(link: Link): string {
-  const status = tr(`links.${link.status}`);
-  const further = usualReach(link) || !link.reach ? "" : `, ${tr("links.further", { n: link.reach[1] })}`;
-  return `${status}${further}${isAmbiguous(link) ? `, ${tr("links.either")}` : ""}`;
-}
+const countOf = (links: readonly Link[], kind: LinkKind | "all") =>
+  kind === "all" ? links.length : links.filter(l => l.kind === kind).length;
 
-export function LinksTable() {
+function LinksTable() {
   const t = useT();
   const atoms = useAll("atom");
   const links = useAll("link");
@@ -52,7 +106,7 @@ export function LinksTable() {
       const key = `${row} ${column}`;
       let cell = map.get(key);
       if (!cell) {
-        cell = { own: row === column, hmbc: null, cosy: null };
+        cell = { hmbc: null, cosy: null, one: null };
         map.set(key, cell);
       }
       return cell;
@@ -61,6 +115,7 @@ export function LinksTable() {
       for (const a of link.a) {
         for (const b of link.b) {
           if (link.kind === "hmbc") at(a, b).hmbc = link;
+          if (link.kind === "one_bond") at(a, b).one = link;
           if (link.kind === "cosy") {
             at(a, b).cosy = link;
             at(b, a).cosy = link;
@@ -72,7 +127,6 @@ export function LinksTable() {
   }, [links]);
   const [focus, setFocus] = useState<[number, number]>([0, 0]);
   const grid = useRef<HTMLTableElement>(null);
-  const picked = useLit();
 
   if (rows.length === 0 || columns.length === 0) return <p className="empty soft">{t("links.none")}</p>;
 
@@ -100,78 +154,84 @@ export function LinksTable() {
       move(...step);
       return;
     }
-    const link = cells.get(`${rows[r]?.id} ${columns[c]?.id}`)?.hmbc;
-    if ((e.key === "Enter" || e.key === " ") && link) {
+    const here = inCell(cells.get(`${rows[r]?.id} ${columns[c]?.id}`) ?? null);
+    if ((e.key === "Enter" || e.key === " ") && here.length > 0) {
       e.preventDefault();
-      pick(link.id);
+      pickNext(here);
       return;
     }
+    const { picked } = useSelection.getState();
+    const link = here.find(l => picked.has(l.id)) ?? here[0];
     // The keys of the actions for the picked correlation, here for the cell with the focus.
     const wanted = actionForKey(e, "correlation")?.id.match(/^link\.(used|held|rejected)$/)?.[1] as
       | LinkStatus
       | undefined;
     if (wanted && link) {
       e.preventDefault();
-      void attempt(run("links.set", { links: [link.id], status: wanted }));
+      void judge([link], wanted);
     } else if (wanted && rows[r] && columns[c] && rows[r] !== columns[c]) {
       e.preventDefault();
       void attempt(run("links.add", { kind: "hmbc", a: [rows[r].id], b: [columns[c].id], status: wanted }));
     }
   };
 
-  const chosen = links.find(l => picked.has(l.id) && l.kind === "hmbc") ?? null;
   return (
-    <div className="links">
-      <div className="scroll">
-        <table ref={grid} className="grid" role="grid" aria-label={t("links.tableLabel")} onKeyDown={onKeyDown}>
-          <thead>
-            <tr>
-              <td />
-              {columns.map(c => (
-                <ColumnHead key={c.id} atom={c} />
+    <>
+      <table ref={grid} className="grid" role="grid" aria-label={t("links.tableLabel")} onKeyDown={onKeyDown}>
+        <thead>
+          <tr>
+            <td />
+            {columns.map(c => (
+              <ColumnHead key={c.id} atom={c} />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, r) => (
+            <tr key={row.id}>
+              <RowHead atom={row} />
+              {columns.map((column, c) => (
+                <GridCell
+                  key={column.id}
+                  cell={cells.get(`${row.id} ${column.id}`) ?? null}
+                  row={row}
+                  column={column}
+                  place={`${r} ${c}`}
+                  current={focus[0] === r && focus[1] === c}
+                  onFocus={() => setFocus([r, c])}
+                />
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, r) => (
-              <tr key={row.id}>
-                <RowHead atom={row} />
-                {columns.map((column, c) => (
-                  <GridCell
-                    key={column.id}
-                    cell={cells.get(`${row.id} ${column.id}`) ?? null}
-                    row={row}
-                    column={column}
-                    place={`${r} ${c}`}
-                    current={focus[0] === r && focus[1] === c}
-                    onFocus={() => setFocus([r, c])}
-                  />
-                ))}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" className="grid-foot">
-                {t("atoms.partners")}
-              </th>
-              {columns.map(c => {
-                const partners = partnersOf(c.id, links);
-                const many = tooManyPartners(c, partners);
-                return (
-                  <td key={c.id} className={`grid-foot ${many ? "attention" : ""}`}>
-                    {partners.length || ""}
-                    {many ? "!" : ""}
-                  </td>
-                );
-              })}
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <LinkBar link={chosen} />
-    </div>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" className="grid-foot">
+              {t("atoms.partners")}
+            </th>
+            {columns.map(c => {
+              const partners = partnersOf(c.id, links);
+              const many = tooManyPartners(c, partners);
+              return (
+                <td key={c.id} className={`grid-foot ${many ? "attention" : ""}`}>
+                  {partners.length || ""}
+                  {many ? "!" : ""}
+                </td>
+              );
+            })}
+          </tr>
+        </tfoot>
+      </table>
+      <TooManyMark atoms={columns} links={links} />
+    </>
   );
+}
+
+/** One click chooses what is in a cell; where there are several, the next click takes the next one. */
+function pickNext(here: readonly Link[]): void {
+  const { picked } = useSelection.getState();
+  const next = here[(here.findIndex(l => picked.has(l.id)) + 1) % here.length];
+  if (next) pick(next.id);
 }
 
 function ColumnHead({ atom }: { atom: Atom }) {
@@ -227,8 +287,10 @@ function GridCell({
   const lit = useLit();
   const link = cell?.hmbc ?? null;
   const own = row.id === column.id;
+  const here = inCell(cell);
   const parts: string[] = [];
-  if (own) parts.push("HSQC");
+  if (cell?.one) parts.push(`HSQC ${describeLink(cell.one)}`);
+  else if (own) parts.push("HSQC");
   if (link) parts.push(`HMBC ${describeLink(link)}`);
   if (cell?.cosy) parts.push(`COSY ${describeLink(cell.cosy)}`);
   const name = `${row.shift === null ? row.label : ppm(row.shift)} / ${column.proton_shifts.map(s => ppm(s)).join(", ") || column.label}: ${parts.join("; ") || "–"}`;
@@ -239,14 +301,14 @@ function GridCell({
       className="grid-cell"
       data-cell={place}
       data-own={own || undefined}
-      data-lit={(link && lit.has(link.id)) || undefined}
-      data-cross={(!link && (lit.has(row.id) || lit.has(column.id))) || undefined}
+      data-lit={here.some(l => lit.has(l.id)) || undefined}
+      data-cross={(here.length === 0 && (lit.has(row.id) || lit.has(column.id))) || undefined}
       tabIndex={current ? 0 : -1}
       aria-label={name}
       title={name}
       onFocus={onFocus}
-      onClick={() => link && pick(link.id)}
-      onPointerEnter={() => hover(link?.id ?? null)}
+      onClick={() => pickNext(here)}
+      onPointerEnter={() => hover(here[0]?.id ?? null)}
       onPointerLeave={() => hover(null)}
       onDoubleClick={() => {
         if (!link && !own)
@@ -255,102 +317,5 @@ function GridCell({
     >
       <LinkMark link={link} cosy={cell?.cosy ?? null} own={own} />
     </td>
-  );
-}
-
-/** The kind of line tells how certain a link is. */
-export function LinkMark({ link, cosy, own = false }: { link: Link | null; cosy?: Link | null; own?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className="mark" aria-hidden="true">
-      {own ? <path d="M3 21 L21 3" className="mark-own" /> : null}
-      {cosy ? <path d="M4 21 H20" className="mark-cosy" data-status={cosy.status} /> : null}
-      {link ? (
-        <g
-          data-status={link.status}
-          data-far={!usualReach(link) || undefined}
-          data-either={isAmbiguous(link) || undefined}
-        >
-          <rect x="5.5" y="3.5" width="13" height="13" rx="6.5" className="mark-hmbc" />
-          {isAmbiguous(link) && link.status === "used" ? <circle cx="12" cy="10" r="3" className="mark-core" /> : null}
-          {link.status === "rejected" ? <path d="M5 17 L19 3" className="mark-strike" /> : null}
-        </g>
-      ) : null}
-    </svg>
-  );
-}
-
-function LinkBar({ link }: { link: Link | null }) {
-  const t = useT();
-  const past = useIsPast();
-  if (!link) return <Legend />;
-  const set = (status: LinkStatus) => void attempt(run("links.set", { links: [link.id], status }));
-  return (
-    <div className="link-bar" role="toolbar" aria-label={t("stage.links")}>
-      <LinkMark link={link} />
-      <span>{describeLink(link)}</span>
-      {said(link.basis) ? <span className="soft small">{said(link.basis)}</span> : null}
-      <span className="link-actions" hidden={past}>
-        <Button small isDisabled={link.status === "used"} onPress={() => set("used")} hint={keyHint("link.used")}>
-          {t("links.use")}
-        </Button>
-        <Button small isDisabled={link.status === "held"} onPress={() => set("held")} hint={keyHint("link.held")}>
-          {t("links.hold")}
-        </Button>
-        <Button
-          small
-          isDisabled={link.status === "rejected"}
-          onPress={() => set("rejected")}
-          hint={keyHint("link.rejected")}
-        >
-          {t("links.reject")}
-        </Button>
-        <Button
-          small
-          onPress={() =>
-            void attempt(
-              run("links.set", { links: [link.id], status: "used", reach: usualReach(link) ? [2, 4] : [2, 3] }),
-            )
-          }
-        >
-          {usualReach(link) ? t("links.reachFour") : t("links.reachUsual")}
-        </Button>
-      </span>
-    </div>
-  );
-}
-
-function Legend() {
-  const t = useT();
-  const sample = (status: LinkStatus, reach: [number, number] | null = null): Link => ({
-    id: status,
-    kind: "hmbc",
-    peak: null,
-    a: [],
-    b: [],
-    status,
-    reach,
-    basis: { en: "", de: "" },
-    origin: { from: "human" },
-  });
-  return (
-    <div className="link-bar small soft">
-      {(["used", "held", "rejected"] as const).map(s => (
-        <span key={s} className="legend">
-          <LinkMark link={sample(s)} /> {t(`links.${s}`)}
-        </span>
-      ))}
-      <span className="legend">
-        <LinkMark link={sample("used", [2, 4])} /> {t("links.further", { n: 4 })}
-      </span>
-      <span className="legend">
-        <LinkMark link={{ ...sample("used"), a: ["1", "2"] }} /> {t("links.either")}
-      </span>
-      <span className="legend">
-        <LinkMark link={null} own /> HSQC
-      </span>
-      <span className="legend">
-        <LinkMark link={null} cosy={sample("used")} /> COSY
-      </span>
-    </div>
   );
 }

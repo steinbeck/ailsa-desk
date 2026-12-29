@@ -208,6 +208,17 @@ fn several_records_in_one_file() {
     assert_eq!(nmredata::open(&source, &finds[1]).unwrap(), nmredata::parse(ETHANOL).unwrap());
 }
 
+/// The last line of a record says that it is whole.
+#[test]
+fn a_record_cut_short_says_so() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/nmredata/eugenol/Classics_Eugenol.nmredata.sdf");
+    let whole = std::fs::read_to_string(path).unwrap();
+    let said = |text: &str| nmredata::parse(text).unwrap().remarks.iter().any(|r| r.contains("ends within the record"));
+    assert!(!said(&whole));
+    let half = whole.find("<NMREDATA_2D_13C_NJ_1H").unwrap() + 300;
+    assert!(said(&whole[..half]));
+}
+
 #[test]
 fn an_sd_file_without_nmredata_is_left_alone() {
     let plain = ETHANOL.split(">  <").next().unwrap().to_owned() + "> <NAME>\nethanol\n\n$$$$\n";
@@ -255,6 +266,17 @@ fn free_text_cannot_break_the_file() {
     assert_eq!(again.spectra[0].pulse_sequence.as_deref(), Some("zg30"));
     assert_eq!(again.other, [("NOTE".to_owned(), "one\ntwo".to_owned())]);
     assert_eq!(again.to_sdf().unwrap(), text);
+    // The title is the first line of the record; found by the fuzzer.
+    for (title, kept) in
+        [("$$$$", ""), ("$$$$ Brucine", "Brucine"), ("> <NMREDATA_LEVEL>", "<NMREDATA_LEVEL>"), ("M  END", "M END")]
+    {
+        let mut titled = record.clone();
+        titled.structure.title = title.into();
+        let text = titled.to_sdf().unwrap();
+        let again = nmredata::parse(&text).unwrap();
+        assert_eq!(again.structure.title, kept, "{title}");
+        assert_eq!(again.structure.atoms.len(), record.structure.atoms.len());
+    }
 }
 
 fn label() -> impl Strategy<Value = String> {

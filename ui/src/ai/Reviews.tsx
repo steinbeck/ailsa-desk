@@ -3,7 +3,9 @@ import { isLive, useRun } from "../core/ai";
 import { useAll, useIsPast } from "../core/project";
 import { pickMany } from "../core/selection";
 import { goTo, openDialog } from "../core/stage";
+import { gravest } from "../core/verdict";
 import type { Conclusion } from "../generated/Conclusion";
+import type { ReviewVerdict } from "../generated/ReviewVerdict";
 import { type Key, useT } from "../i18n";
 import { Button } from "../parts";
 import { Prose } from "../parts/Prose";
@@ -12,6 +14,15 @@ import "./ai.css";
 
 /** In the narrow column beside the conclusion this many are shown; the candidates below have to stay in sight. */
 const BRIEF = 2;
+
+/** What second AIs made of a conclusion. */
+export function useVerdict(of: Conclusion | undefined): ReviewVerdict | null {
+  return gravest(
+    useAll("review")
+      .filter(r => r.of === of?.id)
+      .map(r => r.verdict),
+  );
+}
 
 export function Reviews({ of, brief = false }: { of: Conclusion; brief?: boolean }) {
   const t = useT();
@@ -49,6 +60,7 @@ export function Reviews({ of, brief = false }: { of: Conclusion; brief?: boolean
           ) : null}
         </div>
       ))}
+      {reviews.length === 0 ? <p className="small">{t("report.checked.none")}</p> : null}
       {failed ? <p className="small">{t("ai.reviewNone")}</p> : null}
       {past ? null : (
         <Button small isDisabled={live} onPress={() => openDialog("ai", "review")}>

@@ -105,6 +105,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_five_goes_up() {
+        assert_eq!((ppm(1.085).as_str(), ppm(2.675).as_str(), ppm(-0.005).as_str()), ("1.09", "2.68", "-0.01"));
+        assert_eq!((ppm(1.0849).as_str(), ppm(163.11).as_str(), fixed(29.65, 1).as_str()), ("1.08", "163.11", "29.7"));
+    }
+
+    #[test]
     fn words_go_with_the_number_before_them() {
         let said = |n: &str| agree(format!("Search finished: {n} ⟨structure fits|structures fit⟩."));
         assert_eq!(said("1"), "Search finished: 1 structure fits.");
@@ -125,11 +131,5 @@ mod tests {
         for text in ["⟨a|b⟩", "sample ⟨a|b⟩", "1 ⟨a⟩", "1 ⟨a|b", "1⟨a|b⟩", "a | b ⟩ ⟨", ""] {
             assert_eq!(agree(text.into()), text);
         }
-    }
-
-    #[test]
-    fn a_five_goes_up() {
-        assert_eq!((ppm(1.085).as_str(), ppm(2.675).as_str(), ppm(-0.005).as_str()), ("1.09", "2.68", "-0.01"));
-        assert_eq!((ppm(1.0849).as_str(), ppm(163.11).as_str(), fixed(29.65, 1).as_str()), ("1.08", "163.11", "29.7"));
     }
 }

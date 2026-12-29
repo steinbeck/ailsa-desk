@@ -1,11 +1,13 @@
 //! Running an engine for a problem: all combinations of open alternatives, side by side, with a clock and a way to stop.
 
 use crate::check::{Violation, violation};
-use crate::engine::{End, Engine, Input, Task, Unused};
+use crate::engine::{End, Engine, Input, Task, Unable, Unused};
 use crate::graph::Structure;
+use crate::groups::with_groups;
 use crate::lsd::Lsd;
 use crate::problem::{Assignment, Combination, Combinations, Problem, Statement};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -91,6 +93,9 @@ pub struct CombinationResult {
     pub kept: u32,
     pub seconds: f64,
     pub message: Option<String>,
+    /// Why the engine could not be given this combination at all.
+    #[serde(default)]
+    pub unable: Option<Unable>,
     pub input: Input,
     /// Runs for the parts of the problem that took the place of one for the whole, because that one did not finish. 0: none.
     #[serde(default)]
@@ -122,6 +127,9 @@ pub struct SearchResult {
     /// Entries that exclude each other all by themselves, by id, if the engine found such a contradiction while reading.
     #[serde(default)]
     pub clash: Vec<String>,
+    /// Why the engine could not work on the problem, or on some of the combinations.
+    #[serde(default)]
+    pub unable: Option<Unable>,
 }
 
 impl SearchResult {
@@ -138,6 +146,7 @@ impl SearchResult {
             seconds: 0.0,
             message: Some(message.into()),
             clash: Vec::new(),
+            unable: None,
         }
     }
 
@@ -193,9 +202,14 @@ pub(crate) fn explore(
     let combinations = if abilities.assigns_atoms {
         problem.combinations(limits.combinations)
     } else {
-        // Such an engine sees the formula only, which is the same for every combination.
-        let open = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
-        Combinations { list: vec![Combination { assignment: open, choices: Vec::new() }], ..Combinations::default() }
+        // Such an engine sees the formula only, which is the same for every combination with the same numbers of bonds.
+        let (readings, all) = problem.readings();
+        let list = readings.into_iter().map(|r| Combination {
+            assignment: Assignment { hydrogens: Vec::new(), hybrid: Vec::new() },
+            choices: r.choices,
+            valences: r.valences,
+        });
+        Combinations { list: list.collect(), more: !all, ..Combinations::default() }
     };
     let ended = |outcome, message: String| SearchResult {
         skipped: combinations.skipped,
@@ -204,16 +218,24 @@ pub(crate) fn explore(
         ..SearchResult::without_run(outcome, message)
     };
     // What the engine cannot work on at all is said first: an unknown element also has no combination.
-    let none = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
-    let first = combinations.list.first().map_or(&none, |c| &c.assignment);
-    if let Err(why) = engine.input(problem, first, limits.solutions) {
-        return ended(Outcome::Refused, why);
+    let told = |c: &Combination| engine.input(&problem.with_valences(&c.valences), &c.assignment, limits.solutions);
+    let unable = if combinations.list.is_empty() {
+        let none = Assignment { hydrogens: Vec::new(), hybrid: Vec::new() };
+        engine.input(problem, &none, limits.solutions).err()
+    } else {
+        let mut why = None;
+        combinations.list.iter().all(|c| told(c).map_err(|e| why.get_or_insert(e)).is_err()).then_some(why).flatten()
+    };
+    if let Some(why) = unable {
+        return SearchResult { unable: Some(why.clone()), ..ended(Outcome::Refused, why.to_string()) };
     }
     if combinations.list.is_empty() {
-        return ended(
-            Outcome::Refused,
-            "no combination of the alternatives agrees with formula, valences and links".into(),
-        );
+        // Whoever stopped looking has not shown that there is none.
+        return if combinations.more {
+            ended(Outcome::CombinationLimit, "no combination of the alternatives was found within the limit".into())
+        } else {
+            ended(Outcome::Refused, "no combination of the alternatives agrees with formula, valences and links".into())
+        };
     }
     if let Some(why) = engine.unavailable() {
         return ended(Outcome::NotRun, why);
@@ -234,6 +256,8 @@ pub(crate) fn explore(
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(combination) = combinations.list.get(i) else { return };
+                    // From here on the numbers of bonds are no question any more.
+                    let problem = &problem.with_valences(&combination.valences);
                     let tally = &tallies[i];
                     let job = Job { engine, problem, combination, deadline, limits, cancel, permits: &permits, tally };
                     let result = job.run(&folder.join(format!("{:03}", i + 1)), &found);
@@ -260,8 +284,10 @@ pub(crate) fn explore(
     let results: Vec<CombinationResult> =
         results.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner).into_iter().flatten().collect();
     let found = found.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
-    // The worst news decides: one combination cut short makes the whole answer incomplete.
-    let worst = results.iter().map(|r| r.outcome).filter(|o| !o.is_complete()).max();
+    // The worst news decides: one combination cut short makes the whole answer incomplete. One the engine cannot be told of was
+    // not searched, which says nothing against the others.
+    let counts = |r: &CombinationResult| if r.unable.is_some() { Outcome::CombinationLimit } else { r.outcome };
+    let worst = results.iter().map(counts).filter(|o| !o.is_complete()).max();
     let outcome = match worst {
         Some(worst) => worst,
         None if combinations.skipped > 0 || combinations.more => Outcome::CombinationLimit,
@@ -277,10 +303,11 @@ pub(crate) fn explore(
         outcome,
         message: results
             .iter()
-            .filter(|r| r.outcome == worst.unwrap_or(outcome))
+            .filter(|r| counts(r) == worst.unwrap_or(outcome))
             .find_map(|r| r.message.clone())
             // A contradiction in one of several combinations is no news.
             .filter(|_| worst.is_some() || total == 1),
+        unable: results.iter().find_map(|r| r.unable.clone()),
         combinations: results,
         skipped: combinations.skipped,
         uncounted: combinations.more,
@@ -318,13 +345,30 @@ fn blame(
     };
     let tried = AtomicUsize::new(0);
     let contradict = |entries: &[Statement]| {
-        let others = problem.statements().into_iter().filter(|s| !entries.contains(s));
-        let only = Problem { long_range: 0, ..others.fold(problem.clone(), |p, s| p.without(&s)) };
+        let (numbers, others): (Vec<Statement>, Vec<Statement>) = problem
+            .statements()
+            .into_iter()
+            .filter(|s| !entries.contains(s))
+            .partition(|s| matches!(s, Statement::Valence { .. }));
+        let without = |p: Problem, list: &[Statement]| list.iter().fold(p, |p, s| p.without(s));
+        let only = Problem { long_range: 0, ..without(problem.clone(), &others) };
+        // Without the usual number of bonds there are more ways to read the atoms, and all of them have to fail.
+        let open = (!numbers.is_empty()).then(|| {
+            let open = without(only.clone(), &numbers);
+            let all = open.combinations(MOST_READINGS);
+            (open, all)
+        });
+        let (only, combinations) = match &open {
+            Some((_, all)) if all.skipped > 0 || all.more => return false,
+            Some((open, all)) => (open, &all.list[..]),
+            None => (&only, combinations),
+        };
         combinations.iter().all(|combination| {
+            let only = &only.with_valences(&combination.valences);
             let folder = folder.join(format!("blame-{}", tried.fetch_add(1, Ordering::Relaxed)));
-            let Ok(input) = engine.input(&only, &combination.assignment, 1) else { return false };
+            let Ok(input) = engine.input(only, &combination.assignment, 1) else { return false };
             let task = Task {
-                problem: &only,
+                problem: only,
                 assignment: &combination.assignment,
                 input: &input,
                 folder: &folder,
@@ -337,8 +381,15 @@ fn blame(
             std::fs::create_dir_all(&folder).is_ok() && matches!(engine.run(&task, &mut |_| {}), End::Contradiction(_))
         })
     };
-    let mut entries = engine.blamed(problem, words);
-    if entries.is_empty() || entries.len() > 6 || !contradict(&entries) {
+    let named = engine.blamed(problem, words);
+    if named.is_empty() || named.len() > 6 {
+        return Vec::new();
+    }
+    // A number of bonds nobody has stated may be what is wrong: with three neighbours sulfur is no thioether.
+    let mut entries = problem.statements();
+    entries.retain(|s| matches!(s, Statement::Valence { .. }));
+    entries.extend(named);
+    if !contradict(&entries) {
         return Vec::new();
     }
     let mut i = 0;
@@ -353,6 +404,9 @@ fn blame(
     }
     entries.iter().map(ToString::to_string).collect()
 }
+
+/// More ways to read the atoms than this are not gone through to find out what is to blame.
+const MOST_READINGS: usize = 24;
 
 /// For a problem as a whole that could be split. Measured on 2026-12-28 with LSD: with one long coupling somewhere the example
 /// takes 0.02 s, a natural product of 25 heavy atoms more than ten minutes, its parts one after the other 15 s. With a proton on
@@ -444,14 +498,16 @@ impl Job<'_> {
             kept: 0,
             seconds: 0.0,
             message: None,
+            unable: None,
             input: Input::default(),
             exact_runs: 0,
         };
         match self.engine.input(self.problem, &self.combination.assignment, self.limits.solutions) {
             Ok(input) => result.input = input,
-            Err(message) => {
+            Err(why) => {
                 result.outcome = Outcome::Refused;
-                result.message = Some(message);
+                result.message = Some(why.to_string());
+                result.unable = Some(why);
                 return result;
             }
         }
@@ -562,7 +618,7 @@ impl Job<'_> {
                 }
                 solved
             }
-            Err(message) => nothing(End::Failed(message)),
+            Err(why) => nothing(End::Failed(why.to_string())),
         }
     }
 
@@ -629,7 +685,14 @@ impl Kept {
         self.solutions += 1;
         match violation(problem, &s) {
             Some(v) => *self.removed.entry(v).or_default() += 1,
-            None => self.keep(s, None),
+            None => {
+                // Shown as a sulfoximine, not as the ylide that is the same compound.
+                let placed = match with_groups(&s) {
+                    Ok(Cow::Owned(placed)) => Some(placed),
+                    _ => None,
+                };
+                self.keep(placed.unwrap_or(s), None);
+            }
         }
     }
 

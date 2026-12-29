@@ -13,6 +13,7 @@ import type { Origin } from "./Origin";
 import type { Position } from "./Position";
 import type { Program } from "./Program";
 import type { ReviewPart } from "./ReviewPart";
+import type { ReviewVerdict } from "./ReviewVerdict";
 import type { Rival } from "./Rival";
 import type { SearchPart } from "./SearchPart";
 import type { Share } from "./Share";
@@ -62,7 +63,15 @@ usual_mean: number | null,
 /**
  * Carbons outside the usual range that right structures of this size often have.
  */
-usual_outside: number | null, rival: Rival | null, reviews: Array<ReviewPart>, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, 
+usual_outside: number | null, rival: Rival | null, reviews: Array<ReviewPart>, 
+/**
+ * The gravest verdict of a second AI on the conclusion; none if nobody has checked it.
+ */
+verdict: ReviewVerdict | null, judgements: Array<JudgementPart>, positions: Array<Position>, correlations: Array<Correlation>, 
+/**
+ * There was a search, kept or following every change.
+ */
+searched: boolean, 
 /**
  * What the app chose or a file brought along, in whole sentences.
  */

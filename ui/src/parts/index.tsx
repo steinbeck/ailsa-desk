@@ -39,16 +39,19 @@ export function Button({
 export function Disclose({
   label,
   button,
+  beside = false,
   children,
 }: {
   label: string;
   button: ReactNode;
+  /** To the right of the button, for a long form: there it has the whole height of the window. */
+  beside?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   return (
     <DialogTrigger>
       {button}
-      <Popover className="popover" placement="bottom start" offset={4}>
+      <Popover className="popover" placement={beside ? "right top" : "bottom start"} offset={4}>
         <Dialog className="dialog" aria-label={label}>
           {({ close }) => children(close)}
         </Dialog>

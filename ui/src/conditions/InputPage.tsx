@@ -62,7 +62,7 @@ function Generated({
   const t = useT();
   const n = input.combinations.length;
   const lsd = input.engine === "lsd";
-  if (input.problem) return <p className="soft">{t("input.nothing", { why: input.problem })}</p>;
+  if (input.problem) return <p className="soft">{t("input.nothing", { why: said(input.problem) })}</p>;
   return (
     <>
       <div className="input-bar">

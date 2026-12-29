@@ -18,7 +18,7 @@ How to read it:
 | 2 | [Solved by hand](#2-solved-by-hand) | partly |
 | 3 | [Solved by an AI, watched and corrected](#3-solved-by-an-ai-watched-and-corrected) | partly |
 | 4 | [Other AI services](#4-other-ai-services) | partly |
-| 5 | [Blind test](#5-blind-test) | open |
+| 5 | [Blind test](#5-blind-test) | partly |
 | 6 | [File formats](#6-file-formats) | partly |
 | 7 | [When something goes wrong](#7-when-something-goes-wrong) | partly |
 | 8 | [Speed](#8-speed) | partly |
@@ -110,9 +110,13 @@ small task ([#7](https://github.com/steinbeck/ailsa-desk/pull/7)).
 Ten compounds whose structure the AI is not told, chosen by rule, graded by a separate script, all runs reported. Mark: eight of ten in first
 place. If it is missed, the causes are examined, and a second measurement uses new cases.
 
-**Evidence.** The protocol was frozen before the first run, with hashes of cases and keys: [BLIND-TEST.md](BLIND-TEST.md).
+**Evidence.** The protocol was frozen before the first run, with hashes of cases and keys: [BLIND-TEST.md](BLIND-TEST.md). Set A was
+measured on 2026-12-29 at `86f7526`: ten of ten solved, each in first place, no run broken off. Cases, conditions and hashes:
+[BLIND-TEST-RESULTS.md](BLIND-TEST-RESULTS.md).
 
-**State: open.** No run has been made.
+**State: partly.** The mark is reached. But the same model solved eight of the ten from the formula and the shifts alone, by its own account mostly
+because it recognised the compounds. So the test does not show what the spectra and the app contribute. Keys and transcripts are not published yet; until then nobody
+outside can check the grading. No reviewer has looked at this point.
 
 ## 6. File formats
 
@@ -134,8 +138,8 @@ None disagreed. mzML: every point of 14,034 spectra from three instruments equal
 an independent parser; both repeated by a reviewer. Own processing against vendors' spectra: [processing.md](dev/processing.md).
 
 **State: partly.** Of the 26 behaviours about opening files the reviewer passed 12. An earlier form of this comparison had missed that raw data
-of two makers were shown with a mirrored axis; the reviewer found it, `d1736db` mends it, and the comparison now covers it. Not mended yet are, among
-others, 2D spectra of some sizes that are not drawn: see [file-formats.md](file-formats.md#known-errors). nmrML comes from two
+of two makers were shown with a mirrored axis; the reviewer found it, `d1736db` mends it, and the comparison now covers it. The other errors the reviewer
+found in opening files are mended as well, but no reviewer has looked at them again. nmrML comes from two
 laboratories instead of three; for UV/Vis no real file was found. What was never seen in a real file is listed in
 [#39](https://github.com/steinbeck/ailsa-desk/issues/39).
 

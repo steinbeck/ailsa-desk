@@ -8,6 +8,15 @@ export const reportTexts = define({
   "report.nothing_fits": { en: "No structure found fits the data", de: "Keine gefundene Struktur passt zu den Daten" },
   "report.not_enough_data": { en: "The data are not sufficient", de: "Die Daten reichen nicht aus" },
   "report.not_concluded": { en: "No conclusion yet", de: "Noch kein Schluss gezogen" },
+  "report.from_file": { en: "Structure from the file", de: "Struktur aus der Datei" },
+  "report.fromFileText": {
+    en: "Shown is the structure the opened file came with. No conclusion has been drawn yet.",
+    de: "Zu sehen ist die Struktur, die in der geöffneten Datei stand. Ein Schluss ist noch nicht gezogen.",
+  },
+  "report.fromFileFound": {
+    en: "The search finds it as well, on place {place} of {n}.",
+    de: "Auch die Suche findet sie, auf Platz {place} von {n}.",
+  },
   "report.notConcludedText": {
     en: "Shown is the first of {n} candidates. That is an order, not a result.",
     de: "Zu sehen ist der erste von {n} Kandidaten. Das ist eine Reihenfolge, kein Ergebnis.",
@@ -37,10 +46,6 @@ export const reportTexts = define({
   "report.deviationText": {
     en: "{mean} ppm mean, {largest} ppm largest",
     de: "{mean} ppm mittlere, {largest} ppm größte",
-  },
-  "report.outside": {
-    en: "{n} of {m} ⟨carbon|carbons⟩ outside the usual range",
-    de: "{n} von {m} ⟨Kohlenstoff|Kohlenstoffen⟩ außerhalb des üblichen Bereichs",
   },
   "report.place": { en: "Among the candidates", de: "Unter den Kandidaten" },
   "report.placeText": { en: "no. {rank} of {n}", de: "Nr. {rank} von {n}" },
@@ -101,6 +106,23 @@ export const reportTexts = define({
     de: "Keine Korrelation trennt die beiden.",
   },
   "report.review": { en: "Attempt to refute it", de: "Versuch, es zu widerlegen" },
+  "report.refuted": { en: "Refuted: {what}", de: "Widerlegt: {what}" },
+  "report.checked.none": {
+    en: "No second AI has checked this conclusion.",
+    de: "Keine zweite KI hat diesen Schluss geprüft.",
+  },
+  "report.checked.holds": {
+    en: "A second AI tried to refute this conclusion and did not succeed. That is no proof.",
+    de: "Eine zweite KI hat versucht, diesen Schluss zu widerlegen, ohne Erfolg. Das ist kein Beweis.",
+  },
+  "report.checked.objections": {
+    en: "A second AI has objections to this conclusion. They stand under “Attempt to refute it”.",
+    de: "Eine zweite KI hat Einwände gegen diesen Schluss. Sie stehen unter „Versuch, es zu widerlegen“.",
+  },
+  "report.checked.refuted": {
+    en: "A second AI finds that this conclusion contradicts the data. Its reasons stand under “Attempt to refute it”.",
+    de: "Eine zweite KI findet, dass dieser Schluss den Daten widerspricht. Ihre Gründe stehen unter „Versuch, es zu widerlegen“.",
+  },
   "report.review.holds": { en: "It was not refuted.", de: "Es wurde nicht widerlegt." },
   "report.review.objections": { en: "Objections remain.", de: "Einwände bleiben." },
   "report.review.refuted": { en: "It contradicts the data.", de: "Es widerspricht den Daten." },
@@ -112,6 +134,10 @@ export const reportTexts = define({
   "report.predicted": { en: "Predicted", de: "Vorhersage" },
   "report.deviationShort": { en: "Deviation", de: "Abweichung" },
   "report.overlapped": { en: "overlapped", de: "überlagert" },
+  "report.shiftsFrom": {
+    en: "Proton shifts are those of the atom list. The text for journals takes them from the ¹H spectrum where a signal was analysed.",
+    de: "Die Protonenverschiebungen sind die der Atomliste. Der Text für Zeitschriften nimmt sie aus dem ¹H-Spektrum, wo ein Signal ausgewertet ist.",
+  },
   "report.correlations": { en: "Correlations", de: "Korrelationen" },
   "report.correlationsNotUsed": {
     en: "Held back, rejected or violated ({n})",
@@ -123,6 +149,7 @@ export const reportTexts = define({
   "report.status": { en: "Status", de: "Status" },
   "report.bonds": { en: "Bonds", de: "Bindungen" },
   "report.why": { en: "Why", de: "Warum" },
+  "report.inputsSoFar": { en: "What is entered so far", de: "Was bisher eingetragen ist" },
   "report.inputs": { en: "What went into the search", de: "Was in die Suche einging" },
   "report.decided": {
     en: "Entered, changed or confirmed by a person or an AI:",
@@ -161,7 +188,7 @@ export const reportTexts = define({
     en: "cancelled after {n} ⟨structure|structures⟩",
     de: "nach {n} ⟨Struktur|Strukturen⟩ abgebrochen",
   },
-  "report.outcome.refused": { en: "input rejected", de: "Eingabe abgelehnt" },
+  "report.outcome.refused": { en: "could not begin", de: "konnte nicht beginnen" },
   "report.outcome.failed": { en: "failed", de: "fehlgeschlagen" },
   "report.outcome.not_run": { en: "not started", de: "nicht gestartet" },
   "report.method": { en: "How it was found", de: "Wie es gefunden wurde" },
@@ -195,16 +222,20 @@ export const reportTexts = define({
     en: "{n} ⟨bond|bonds⟩ in the structure, more than usual",
     de: "{n} ⟨Bindung|Bindungen⟩ in der Struktur, mehr als üblich",
   },
-  "evidence.more": {
-    en: "{n} ⟨more; it is|more; they are⟩ marked in the spectra and in the table.",
-    de: "{n} ⟨weitere; sie ist|weitere; sie sind⟩ in den Spektren und in der Tabelle markiert.",
-  },
+  "evidence.all": { en: "Show {n} more", de: "{n} weitere zeigen" },
+  "evidence.shifts": { en: "Measured and predicted ¹³C shifts", de: "Gemessene und vorhergesagte ¹³C-Verschiebungen" },
+  "evidence.measured": { en: "Measured", de: "Gemessen" },
+  "evidence.here": { en: "Predicted here", de: "Hier vorhergesagt" },
+  "evidence.there": { en: "In the rival", de: "Im Rivalen" },
   "evidence.engine": { en: "In the input of the engine", de: "In der Eingabe der Engine" },
   "evidence.notInEngine": { en: "Not given to the engine", de: "Der Engine nicht mitgeteilt" },
   "evidence.answer": {
-    en: "{n} solutions in {s} s",
-    de: "{n} Lösungen in {s} s",
-    one: { en: "1 solution in {s} s", de: "1 Lösung in {s} s" },
+    en: "{n} assignments of the signals in {s} s, before the check",
+    de: "{n} Zuordnungen der Signale in {s} s, vor der Prüfung",
+    one: {
+      en: "1 assignment of the signals in {s} s, before the check",
+      de: "1 Zuordnung der Signale in {s} s, vor der Prüfung",
+    },
   },
   "evidence.solution": {
     en: "The structure in the numbering of the engine",
@@ -217,6 +248,10 @@ export const reportTexts = define({
   "export.pdfFailed": { en: "The PDF could not be made: {why}", de: "Das PDF ließ sich nicht erzeugen: {why}" },
   "export.fileReport": { en: "report", de: "Bericht" },
   "export.journal": { en: "Text for a journal…", de: "Text für eine Zeitschrift…" },
+  "picture.button": { en: "Picture…", de: "Bild…" },
+  "picture.save": { en: "Picture of {what} (SVG, PNG)…", de: "Bild von {what} (SVG, PNG)…" },
+  "picture.spectrum": { en: "the spectrum", de: "dem Spektrum" },
+  "picture.all": { en: "Pictures of the spectra", de: "Bilder der Spektren" },
   "export.more": { en: "Save…", de: "Sichern…" },
   "export.shifts": { en: "Table of shifts (CSV)", de: "Tabelle der Verschiebungen (CSV)" },
   "export.structure": { en: "This structure (SDF, SMILES)", de: "Diese Struktur (SDF, SMILES)" },

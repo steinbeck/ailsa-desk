@@ -246,12 +246,78 @@ fn what_a_person_set_aside_does_not_come_back_as_something_new() {
     assert_eq!(code(by_ai(&mut desk, add(Hmbc, &[&x], &[&z], Used, None))), "human_decision");
 }
 
+fn ends(link: &Id, a: Option<&[&Id]>, b: Option<&[&Id]>, status: Option<LinkStatus>) -> Command {
+    let ids = |list: Option<&[&Id]>| list.map(|l| l.iter().map(|i| (*i).clone()).collect());
+    Command::LinksSet { links: vec![link.clone()], status, a: ids(a), b: ids(b), reach: None }
+}
+
+/// A correlation of the AI's own is no way around it either.
+#[test]
+fn what_a_person_set_aside_does_not_come_back_by_changing_another_one() {
+    use LinkKind::Hmbc;
+    use LinkStatus::{Held, Rejected, Used};
+    let ways: [fn(&Id) -> Command; 4] = [
+        |h| status(h, Held),
+        |h| status(h, Rejected),
+        |h| Command::LinksSet { links: vec![h.clone()], status: None, a: None, b: None, reach: Some([2, 4]) },
+        |h| Command::LinksRemove { links: vec![h.clone()] },
+    ];
+    for (n, aside) in ways.into_iter().enumerate() {
+        let (mut desk, [x, y, z], h, _) = by_a_person();
+        // Before the person decides, the AI has one that leaves open which of two it is, and two between other atoms.
+        let ai_adds =
+            |desk: &mut Desk, a: &[&Id], b: &[&Id], s| by_ai(desk, add(Hmbc, a, b, s, None)).unwrap().created.remove(0);
+        let either = ai_adds(&mut desk, &[&x], &[&y, &z], Used);
+        let elsewhere = ai_adds(&mut desk, &[&y], &[&z], Held);
+        let waiting = ai_adds(&mut desk, &[&x], &[&z], Held);
+        by_hand(&mut desk, aside(&h));
+        for round_about in [
+            ends(&either, None, Some(&[&z]), None),
+            ends(&elsewhere, Some(&[&x]), None, Some(Used)),
+            ends(&elsewhere, Some(&[&x, &y]), None, Some(Used)),
+            status(&waiting, Used),
+        ] {
+            let refused = by_ai(&mut desk, round_about.clone());
+            assert_eq!(code(refused), "human_decision", "{n}: {round_about:?}");
+            // The question has to be about what the person decided, not about something beside it.
+            let objection = desk.objected().unwrap();
+            let other = objection.other.as_ref().map(|l| &l.id);
+            assert_eq!((other, objection.step), (Some(&h), desk.journal().last_step()), "{n}: {round_about:?}");
+        }
+        // Turned away from the pair, or left as open as it was, it says nothing against the person.
+        by_ai(&mut desk, ends(&either, None, Some(&[&y, &z]), Some(Used))).unwrap();
+        by_ai(&mut desk, ends(&either, Some(&[&x, &y]), None, None)).unwrap();
+        by_ai(&mut desk, ends(&either, Some(&[&x]), Some(&[&y]), None)).unwrap();
+        by_ai(&mut desk, ends(&elsewhere, None, None, Some(Used))).unwrap();
+    }
+}
+
+/// Twice the same atom is a statement about the atom: what a person said of it would hold twice.
+#[test]
+fn an_atom_a_person_described_is_not_doubled_unasked() {
+    let twice = |atom: &Id, count: u8| Command::AtomsSetEquivalents { atom: atom.clone(), count };
+    let mut desk = desk();
+    let own = by_hand(&mut desk, atom(128.0, vec![1])).created.remove(0);
+    assert_eq!(code(by_ai(&mut desk, twice(&own, 2))), "human_decision");
+    let theirs = by_ai(&mut desk, atom(115.0, vec![1])).unwrap().created.remove(0);
+    by_ai(&mut desk, twice(&theirs, 2)).unwrap();
+    // One field is enough, and a third one says as much as a second.
+    by_hand(&mut desk, set(&theirs, Some(vec![1, 2]), None));
+    assert_eq!(code(by_ai(&mut desk, twice(&theirs, 3))), "human_decision");
+    // With agreement it is done, and taking back what the AI added needs no other one.
+    informed(&mut desk);
+    desk.guard().agree(Some((ai(), twice(&own, 2))));
+    by_ai(&mut desk, twice(&own, 2)).unwrap();
+    assert_eq!(desk.state().all::<Atom>().count(), 4);
+    by_ai(&mut desk, twice(&own, 1)).unwrap();
+}
+
 #[test]
 fn the_usual_value_is_a_decision_too_where_it_says_something() {
     let (mut desk, [x, ..], h, _) = by_a_person();
     let loose = Command::LinksSet { links: vec![h], status: None, a: None, b: None, reach: Some([2, 4]) };
     assert_eq!(code(by_ai(&mut desk, loose)), "human_decision");
-    let change = |charge: Option<i8>, valence: Option<u8>| Command::AtomsSet {
+    let change = |charge: Option<i8>, valence: Option<Vec<u8>>| Command::AtomsSet {
         atom: x.clone(),
         shift: None,
         hydrogens: None,

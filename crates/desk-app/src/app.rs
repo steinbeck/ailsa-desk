@@ -12,7 +12,7 @@ use desk_core::state::State;
 use desk_core::store::StoreError;
 use desk_core::text;
 use desk_core::text::Text;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -85,10 +85,25 @@ pub enum Event {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "is", rename_all = "snake_case")]
 pub enum JobState {
-    Running { done: u64, total: Option<u64>, text: Option<Text> },
+    Running {
+        done: u64,
+        total: Option<u64>,
+        text: Option<Text>,
+        /// How long it has been going, for work with a limit.
+        time: Option<Elapsed>,
+    },
     Finished,
     Cancelled,
-    Failed { text: Text },
+    Failed {
+        text: Text,
+    },
+}
+
+/// Time used and time allowed, in seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+pub struct Elapsed {
+    pub seconds: f64,
+    pub limit: f64,
 }
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -142,9 +157,13 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
         StoreError::Damaged(what) => text!(
             "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
         ),
-        StoreError::Io(what) => text!(
-            "The project file cannot be opened ({}).", "Die Projektdatei lässt sich nicht öffnen ({})."; what
-        ),
+        StoreError::Io(_) | StoreError::Full => {
+            let why = e.reason();
+            Text::new(
+                format!("The project file cannot be opened: {}.", why.en),
+                format!("Die Projektdatei lässt sich nicht öffnen: {}.", why.de),
+            )
+        }
     };
     Refusal { code: "cannot_open".into(), text }
 }
@@ -279,7 +298,9 @@ impl App {
             Command::PeaksPick { spectrum, min_snr, region } => {
                 return measure::pick(self, actor, why, spectrum, *min_snr, region.as_ref());
             }
-            Command::PeaksAdd { spectrum, at, snap } => return measure::add(self, actor, why, spectrum, at, *snap),
+            Command::PeaksAdd { spectrum, at, snap, reach } => {
+                return measure::add(self, actor, why, spectrum, at, *snap, reach.as_deref());
+            }
             Command::PeaksMove { peak, at } => return measure::move_to(self, actor, why, peak, at),
             Command::RangesAdd { spectrum, from, to, protons } => {
                 return measure::range_add(self, actor, why, spectrum, (*from, *to), *protons);
@@ -357,7 +378,7 @@ impl App {
             job,
             kind: kind.to_owned(),
             about,
-            state: JobState::Running { done: 0, total: None, text: None },
+            state: JobState::Running { done: 0, total: None, text: None, time: None },
         });
         (job, cancel)
     }

@@ -103,8 +103,8 @@ Everything described on this page can be tried out. That does not mean that it i
   ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
 <!-- known gaps: end -->
 
-These are limits, not errors. Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); errors in reading files stand in
-[docs/file-formats.md](docs/file-formats.md#known-errors). What the reviewers found is summed up in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
+These are limits, not errors. Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
+[docs/file-formats.md](docs/file-formats.md). What the reviewers found is summed up in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
 
 ## For whom
 

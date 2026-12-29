@@ -53,11 +53,19 @@
   display: flex;
   gap: 4px;
 }
+/* Several long answers stand below the text instead of beside it. */
+.doubt:has(.doubt-actions > :nth-child(3)) .doubt-actions {
+  grid-column: 2 / -1;
+}
 .culprits li {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 30px;
+}
+.culprits .plain-link + .plain-link {
+  padding-left: 10px;
+  border-left: 1px solid var(--rule);
 }
 .plain-link {
   min-height: 24px;

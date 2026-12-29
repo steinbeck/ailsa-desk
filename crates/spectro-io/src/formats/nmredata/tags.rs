@@ -10,6 +10,8 @@ use std::collections::{HashMap, HashSet};
 /// The lines that belong to one record.
 pub(super) struct Raw<'a> {
     lines: Vec<&'a str>,
+    /// The line that ends a record is there.
+    ended: bool,
     /// A molfile without tags that follows the record: the same structure in space (version 2.0).
     model: Option<Vec<&'a str>>,
 }
@@ -27,7 +29,7 @@ pub(super) fn records(text: &str) -> Vec<Raw<'_>> {
     let mut records: Vec<Raw> = Vec::new();
     let mut after_record = false;
     let mut lines = Vec::new();
-    for line in text.split('\n').chain(["$$$$"]) {
+    for (line, ended) in text.split('\n').map(|line| (line, true)).chain([("$$$$", false)]) {
         if !line.starts_with("$$$$") {
             lines.push(line);
             continue;
@@ -35,7 +37,7 @@ pub(super) fn records(text: &str) -> Vec<Raw<'_>> {
         let part = std::mem::take(&mut lines);
         let mut found = false;
         if part.iter().any(|l| l.starts_with('>') && l.contains("<NMREDATA_")) {
-            records.push(Raw { lines: part, model: None });
+            records.push(Raw { lines: part, ended, model: None });
             found = true;
         } else if after_record
             && part.iter().any(|l| l.starts_with("M  END"))
@@ -55,6 +57,9 @@ pub(super) fn read(path: &str, raw: &Raw) -> Result<Record> {
     let end = end.unwrap_or(raw.lines.len());
     let (molfile, rest) = raw.lines.split_at(end);
     record.structure = structure::read(path, molfile, &mut remarks)?;
+    if !raw.ended {
+        remarks.push("The file ends within the record: lists at its end may be incomplete.".to_owned());
+    }
     if rest.len() > MOST_LINES {
         let message = format!("a record with more than {MOST_LINES} lines is not read");
         return Err(Error::new(ErrorKind::TooLarge, path, message));

@@ -36,6 +36,7 @@ fn proposed() -> (Desk, Id) {
                 status: LinkStatus::Held,
                 reach: None,
                 basis: Text::new("269 × noise, 27 %: may span four bonds", "269 × Rauschen, 27 %: kann weiter reichen"),
+                measured: Text::default(),
                 origin: Origin::computed("proposal", "HMBC"),
             });
             Ok(Done::with(Text::same("proposed"), vec![id]))
@@ -57,13 +58,21 @@ fn what_was_measured_stays_until_somebody_gives_another_reason() {
     let (mut desk, link) = proposed();
     let (_, basis) = set(&mut desk, &link, Some(LinkStatus::Used), None, "");
     assert_eq!(basis.en, "269 × noise, 27 %: may span four bonds");
+    let measured = |desk: &Desk| desk.state().get::<Link>(&link).unwrap().measured.en.clone();
+    assert_eq!(measured(&desk), "");
     let (_, basis) = set(&mut desk, &link, Some(LinkStatus::Rejected), None, "noise");
     assert_eq!(basis, Text::same("noise"));
+    assert_eq!(measured(&desk), "269 × noise, 27 %: may span four bonds");
+    // A second reason replaces the first, not the measurement; and without a change of the status it can be given as well.
+    let (said, basis) = set(&mut desk, &link, None, None, "noise beside a methyl");
+    assert_eq!((said.en.ends_with("reason changed"), basis), (true, Text::same("noise beside a methyl")));
+    assert_eq!(measured(&desk), "269 × noise, 27 %: may span four bonds");
     // A longer reach leaves the reason for the status; the opposite status has lost it.
     let (_, basis) = set(&mut desk, &link, None, Some([2, 4]), "");
-    assert_eq!(basis, Text::same("noise"));
+    assert_eq!(basis, Text::same("noise beside a methyl"));
     let (_, basis) = set(&mut desk, &link, Some(LinkStatus::Used), None, "");
-    assert!(basis.is_empty(), "{basis:?}");
+    assert_eq!(basis.en, "269 × noise, 27 %: may span four bonds");
+    assert_eq!(measured(&desk), "");
 }
 
 #[test]

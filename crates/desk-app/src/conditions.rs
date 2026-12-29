@@ -184,7 +184,7 @@ pub struct EngineInput {
     pub combinations: Vec<Vec<String>>,
     pub skipped: u32,
     /// Why there is no input.
-    pub problem: Option<String>,
+    pub problem: Option<Text>,
     pub by_hand: Option<InputByHand>,
 }
 

@@ -1,8 +1,8 @@
 /** Drawing a conclusion: what it says, what it rests on, and what it has to admit. */
 import { useEffect, useState } from "react";
 import { Checkbox, Radio, RadioGroup } from "react-aria-components";
-import { Reviews } from "../ai/Reviews";
-import { useCandidates } from "../core/candidates";
+import { Reviews, useVerdict } from "../ai/Reviews";
+import { nameOf, useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
 import { useAll, useIsPast } from "../core/project";
@@ -39,7 +39,7 @@ function ConcludeForm() {
   const [kind, setKind] = useState<ConclusionKind>(
     items.length === 0 ? "nothing_fits" : tied ? "undecided" : "proposal",
   );
-  const [key, setKey] = useState<string>(wanted ?? items[0]?.key ?? "");
+  const [key, setKey] = useState<string>(wanted ?? (items[0] ? nameOf(items[0]) : ""));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [own, setOwn] = useState("");
@@ -111,7 +111,7 @@ function ConcludeForm() {
           value={key}
           onChange={setKey}
           options={items.slice(0, 12).map((c, i) => ({
-            key: c.key,
+            key: nameOf(c),
             text: t("conclude.candidate", { n: i + 1, mean: c.mean === null ? "–" : ppm(c.mean, 1), smiles: c.smiles }),
           }))}
         />
@@ -181,13 +181,21 @@ export function ConclusionNow() {
   const t = useT();
   const past = useIsPast();
   const now = useConclusion();
-  const place = useCandidates(s => (now?.key ? (s.list?.items.findIndex(c => c.key === now.key) ?? -1) : -1));
+  const place = useCandidates(s => s.list?.items.findIndex(c => c.key === now?.key && c.smiles === now.smiles) ?? -1);
+  const refuted = useVerdict(now) === "refuted";
   if (!now) return null;
+  const what = place >= 0 ? t("conclude.place", { n: place + 1 }) : t(`conclude.${now.kind}`);
   return (
-    <div className="conclusion" data-kind={now.kind}>
+    <div className="conclusion" data-kind={now.kind} data-refuted={refuted || undefined}>
       <p>
         <span className="small soft">{t(now.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</span>{" "}
-        <strong>{place >= 0 ? t("conclude.place", { n: place + 1 }) : t(`conclude.${now.kind}`)}</strong>
+        {refuted ? (
+          <>
+            <strong className="alarm">{t("conclude.refuted")}</strong> <s>{what}</s>
+          </>
+        ) : (
+          <strong>{what}</strong>
+        )}
       </p>
       <Reviews of={now} brief />
       <div className="conclusion-end">

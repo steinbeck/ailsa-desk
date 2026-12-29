@@ -19,11 +19,14 @@ Linux)
 *)
   folder="$LOCALAPPDATA/Programs/ailsa-desk"
   MSYS_NO_PATHCONV=1 "$folder/Uninstall Ailsa-Desk.exe" /S
-  for _ in $(seq 60); do [ -d "$folder" ] || break; sleep 1; done
-  sleep 2
-  left=$(find "$LOCALAPPDATA/Programs" "$APPDATA" "$USERPROFILE/Desktop" -iname '*ailsa*' -not -path '*/Windows/Recent/*' 2> /dev/null)
-  for key in 'HKCU\Software\Classes' 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall'; do
-    left+=$(MSYS_NO_PATHCONV=1 reg query "$key" /s /f ailsa 2> /dev/null | grep -i ailsa)
+  # The program goes on by itself and removes shortcuts and registry last, so wait until nothing is there any more.
+  for _ in $(seq 40); do
+    left=$(find "$LOCALAPPDATA/Programs" "$APPDATA" "$USERPROFILE/Desktop" -iname '*ailsa*' -not -path '*/Windows/Recent/*' 2> /dev/null)
+    for key in 'HKCU\Software\Classes' 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall'; do
+      left+=$(MSYS_NO_PATHCONV=1 reg query "$key" /s /f ailsa 2> /dev/null | grep -i ailsa)
+    done
+    [ -n "$left" ] || break
+    sleep 2
   done
   ;;
 esac

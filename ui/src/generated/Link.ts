@@ -20,10 +20,16 @@ a: Array<Id>,
  */
 b: Array<Id>, status: LinkStatus, 
 /**
- * Bonds between the coupled nuclei, `[2, 3]` for HMBC and `[3, 3]` for COSY unless stated otherwise.
+ * Bonds between the coupled nuclei if they are others than the usual `[2, 3]` for HMBC and `[3, 3]` for COSY. The usual
+ * ones are never written here: "an ordinary correlation" is no promise that it cannot be a long one.
  */
 reach: [number, number] | null, 
 /**
  * Why the status is what it is.
  */
-basis: Text, origin: Origin, };
+basis: Text, 
+/**
+ * What was measured, while `basis` is a reason somebody gave: a reason does not make the measurement untrue. Empty as long
+ * as `basis` says it itself.
+ */
+measured?: Text, origin: Origin, };

@@ -2,10 +2,10 @@
  * The example solved by an AI while a person watches: paused once, a correlation changed by hand, continued.
  *
  * With `AILSA_DESK_REAL_AI=1` the Claude Code of this computer does it; that uses the quota of whoever is signed in there. Otherwise
- * the first `claude` on the path is taken, which has to be the stand-in of `crates/desk-ai-check` (see `skip`).
+ * the stand-in of `crates/desk-ai-check` plays it (`--stand-ins`).
  */
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, until } from "../lib/app.mjs";
 
@@ -14,10 +14,11 @@ export const title = "An AI solves the example, a person corrects it";
 const REAL = process.env.AILSA_DESK_REAL_AI === "1";
 const RIGHT = "CC1CCC2(C)C(=O)c3ccoc3CC12C";
 
-export const skip = () =>
-  REAL || process.env.FAKE_CLAUDE ? null : "neither the real Claude Code nor the stand-in was asked for";
+export const skip = ({ standIn }) =>
+  REAL || standIn ? null : "neither the real Claude Code nor the stand-in was asked for";
 
-export default async function flow({ start, step, shot, folder }) {
+export default async function flow({ start, step, shot, folder, standIn }) {
+  if (!REAL) standIn.play(JSON.parse(readFileSync(join(import.meta.dirname, "..", "lib", "ai-script.json"), "utf8")));
   const app = await start();
   const { page } = app;
   const bar = page.locator(".ai-bar");
@@ -134,8 +135,10 @@ export default async function flow({ start, step, shot, folder }) {
       /held back|zurückgehalten/.test((await cell().getAttribute("aria-label")) ?? ""),
     );
     await shot(page, "changed");
+    // Read before it goes on: the view follows the AI, and the table may be gone at once.
+    const label = await cell().getAttribute("aria-label");
     await button(/^(Continue|Weiter)$/).click();
-    return cell().getAttribute("aria-label");
+    return label;
   });
 
   await step("the AI goes on to the end", async () => {

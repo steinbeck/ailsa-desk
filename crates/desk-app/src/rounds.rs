@@ -7,6 +7,7 @@ use crate::app::App;
 use crate::candidates::constitutions;
 use crate::insight::name_of_link;
 use desk_core::exec::Refusal;
+use desk_core::model::named::Named;
 use desk_core::model::{
     Actor, Atom, Bond, EngineRun, Fragment, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus, NeighbourRule,
     Ranking, RunState, SearchOutcome,
@@ -51,6 +52,7 @@ pub struct Round {
     pub state: RunState,
     pub outcome: SearchOutcome,
     pub structures: u32,
+    pub seconds: f64,
     /// Correlations that were allowed to span more bonds than usual.
     pub long_range: u8,
     /// The entries were the same as they are now.
@@ -99,7 +101,7 @@ pub fn list(app: &App) -> Result<Vec<Round>, Refusal> {
                         .all::<Ranking>()
                         .filter(|k| k.run == run.id)
                         .last()
-                        .and_then(|k| k.best.first().map(|c| c.key.clone())),
+                        .and_then(|k| k.best.first().map(Named::name)),
                     run: run.clone(),
                 })
             })
@@ -127,6 +129,7 @@ pub fn list(app: &App) -> Result<Vec<Round>, Refusal> {
             state: k.run.state,
             outcome: k.run.outcome,
             structures: k.run.structures,
+            seconds: k.run.seconds,
             long_range: k.run.settings.long_range,
             current: k.run.problem == present.fingerprint(),
             changes,
@@ -204,8 +207,11 @@ fn kind_of(a: &Atom) -> Text {
     if a.charge != 0 {
         words.push_str(&format!(", {:+}", a.charge));
     }
-    match a.valence {
-        Some(v) => text!("{}, {} ⟨bond|bonds⟩", "{}, {} ⟨Bindung|Bindungen⟩"; words, v),
+    match &a.valence {
+        Some(v) => {
+            let v = desk_core::exec::bonds_named(&v.allowed);
+            Text::new(format!("{words}, {} bonds", v.en), format!("{words}, {} Bindungen", v.de))
+        }
         None => Text::same(words),
     }
 }
@@ -236,7 +242,7 @@ fn between(a: &State, b: &State) -> Vec<Shift> {
     };
     compare::<Atom>(states, |e| &e.id, |_| true, atom, atom_differs, &mut list);
     let link_differs = |x: &Link, y: &Link| {
-        let reach = |l: &Link| l.reach.unwrap_or(if l.kind == LinkKind::Cosy { [3, 3] } else { [2, 3] });
+        let reach = |l: &Link| l.reach.unwrap_or(l.kind.usual_reach());
         if reach(x) != reach(y) {
             return Some(
                 text!(" up to {} bonds instead of {}", " bis zu {} Bindungen statt {}"; reach(y)[1], reach(x)[1]),

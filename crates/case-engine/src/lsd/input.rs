@@ -1,7 +1,7 @@
 //! Writing LSD input files.
 
-use crate::engine::{Input, Line};
-use crate::formula::is_known_element;
+use crate::engine::{Input, Line, Unable};
+use crate::formula::{group, is_known_element};
 use crate::problem::{
     Assignment, AtomSet, AtomSpec, BondSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem,
 };
@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 const MOST_ATOMS: usize = 99;
 const MOST_LINKS: usize = 100;
 const MOST_LISTS: usize = 19;
+pub(super) const MOST_COMMANDS: usize = 300;
 /// Carbons whose shifts differ by more than this, in ppm, are not equivalent.
 const SAME_SHIFT: f64 = 0.2;
 /// More than any way through a molecule LSD can take.
@@ -78,6 +79,7 @@ pub fn write(problem: &Problem, assignment: &Assignment, max_solutions: u32) -> 
         }
         w.say(&format!("BOND {} {}", bond.a + 1, bond.b + 1), &bond.id);
     }
+    w.groups();
     w.rules();
     w.filters();
     for line in problem.extra_lsd.lines().filter(|l| !l.trim().is_empty()) {
@@ -92,22 +94,34 @@ fn symbol(element: &str, valence: Option<u8>) -> String {
 }
 
 /// Why LSD cannot take the atoms of a problem, or `None` if it can.
-pub(super) fn unknown_atom(problem: &Problem) -> Option<String> {
+pub(super) fn unknown_atom(problem: &Problem) -> Option<Unable> {
     const SPECIAL: [(&str, u8); 4] = [("N", 5), ("P", 5), ("S", 4), ("S", 6)];
     if problem.atoms.len() > MOST_ATOMS {
-        return Some(format!("LSD takes {MOST_ATOMS} atoms at most, the problem has {}", problem.atoms.len()));
+        return Some(Unable::TooManyAtoms { most: MOST_ATOMS, has: problem.atoms.len() });
     }
     let known = |a: &&AtomSpec| match a.valence {
         Some(v) => SPECIAL.contains(&(a.element.as_str(), v)),
         None => is_known_element(&a.element) && a.element != "H",
     };
     let odd = problem.atoms.iter().find(|a| !known(a))?;
-    let valence = odd.valence.map(|v| format!(" with valence {v}")).unwrap_or_default();
-    Some(format!("LSD does not know the element {}{valence} ({})", odd.element, odd.label))
+    Some(Unable::UnknownElement { element: odd.element.clone(), bonds: odd.valence, label: odd.label.clone() })
+}
+
+/// An atom with more bonds than LSD has places for neighbours: four. It takes N and P with five bonds only with a double bond
+/// (error 215), S with six only with two of them (error 216).
+pub(super) fn impossible_atom(problem: &Problem, assignment: &Assignment) -> Option<Unable> {
+    let mut atoms = problem.atoms.iter().zip(&assignment.hybrid);
+    let (odd, _) = atoms.find(|(a, y)| match a.valence {
+        Some(5) => **y == 3,
+        Some(6) => **y > 1,
+        _ => false,
+    })?;
+    let (element, label) = (odd.element.clone(), odd.label.clone());
+    Some(Unable::WithoutDoubleBonds { element, bonds: odd.valence?, label })
 }
 
 /// Why the entries cannot be told without losing structures, or `None` if they can.
-pub(super) fn cannot_tell_apart(problem: &Problem, assignment: &Assignment) -> Option<String> {
+pub(super) fn cannot_tell_apart(problem: &Problem, assignment: &Assignment) -> Option<Unable> {
     let w = Writer {
         problem,
         hydrogens: &assignment.hydrogens,
@@ -123,10 +137,7 @@ pub(super) fn cannot_tell_apart(problem: &Problem, assignment: &Assignment) -> O
         return None;
     }
     let lost = w.told_apart().into_iter().find(|i| w.partner(*i).is_none())?;
-    Some(format!(
-        "LSD cannot tell {} from equal atoms, because no other atom carries a proton",
-        problem.atoms[lost].label
-    ))
+    Some(Unable::EqualAtoms { label: problem.atoms[lost].label.clone() })
 }
 
 /// The longest reach of a link if LSD needs an exception for it. It takes a COSY link of up to four bonds as it stands.
@@ -386,6 +397,24 @@ impl Writer<'_> {
         Some(n)
     }
 
+    /// An unusual number of bonds stands for a group with double bonds to certain elements. LSD can be told that there are such
+    /// neighbours, not that the double bonds lead there; the check sees to that.
+    fn groups(&mut self) {
+        for (i, atom) in self.problem.atoms.iter().enumerate() {
+            let Some((partners, least)) = atom.valence.and_then(|v| group(&atom.element, v)) else { continue };
+            let all: Vec<String> = (0..self.problem.atoms.len())
+                .filter(|j| *j != i && partners.contains(&self.problem.atoms[*j].element.as_str()))
+                .map(|j| (j + 1).to_string())
+                .collect();
+            let from = format!("atom:{i}");
+            if all.is_empty() {
+                self.note(&from, "nothing here the double bonds of this atom could lead to; checked afterwards");
+            } else if let Some(l) = self.list(&format!("LIST * {}", all.join(" ")), &from) {
+                self.say(&format!("PROP {} {least} L{l} +", i + 1), &from);
+            }
+        }
+    }
+
     fn rules(&mut self) {
         for rule in &self.problem.rules {
             let numbers = |list: &[usize]| list.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(" ");
@@ -449,7 +478,16 @@ impl Writer<'_> {
         let element = self.problem.atoms.get(atom).map(|a| &a.element);
         part.element.as_ref().is_none_or(|e| Some(e) == element)
             && fits(&part.hydrogens, self.hydrogens)
-            && fits(&part.hybrid, self.hybrid)
+            && (self.depends_on_drawing(part) || fits(&part.hybrid, self.hybrid))
+    }
+
+    /// Whether the hybridisation a part of a fragment asks for depends on how the structure is written: the nitrogen of a nitro
+    /// group is sp2 with charges and sp without. LSD knows one of the two.
+    fn depends_on_drawing(&self, part: &FragmentAtom) -> bool {
+        let both_ways = |a: &AtomSpec| a.charge != 0 || (a.element == "N" && a.valence == Some(5));
+        !part.hybrid.is_empty()
+            && part.element.as_ref().is_none_or(|e| matches!(e.as_str(), "N" | "O" | "P" | "S"))
+            && self.problem.atoms.iter().any(both_ways)
     }
 
     /// LSD's symbol for all atoms of an element: `P5` if that is their valence, `None` if they differ in it.
@@ -478,7 +516,12 @@ impl Writer<'_> {
             // An element with atoms of different valence has no common symbol; "any atom" is the weaker statement then.
             let symbols: Vec<Option<String>> =
                 fragment.atoms.iter().map(|a| a.element.as_ref().and_then(|e| self.symbol(e))).collect();
-            let vague = fragment.atoms.iter().zip(&symbols).any(|(a, s)| a.element.is_some() && s.is_none());
+            let mut told = fragment.clone();
+            for part in told.atoms.iter_mut().filter(|a| self.depends_on_drawing(a)) {
+                part.hybrid.clear();
+            }
+            let vague = told != *fragment
+                || fragment.atoms.iter().zip(&symbols).any(|(a, s)| a.element.is_some() && s.is_none());
             // Told which atom a part of the fragment is, LSD does not ask any more whether it can be, nor whether another
             // part is that atom already.
             let named: Vec<usize> = fragment.atoms.iter().filter_map(|a| a.is).collect();
@@ -496,13 +539,13 @@ impl Writer<'_> {
                 }
                 let what = match (orders, vague) {
                     (true, _) => "bond orders",
-                    (_, true) => "some of its elements",
+                    (_, true) => "what each of its atoms is",
                     _ => "that its atoms cannot be these",
                 };
                 self.note(&fragment.id, &format!("LSD is not told {what}; checked afterwards"));
             }
             let name = format!("fragment_{}", clean(&fragment.id));
-            self.files.insert(name.clone(), fragment_file(fragment, &symbols));
+            self.files.insert(name.clone(), fragment_file(&told, &symbols));
             self.say(&format!("DEFF F{number} \"{name}\""), &fragment.id);
             terms.push(format!("{}F{number}", if fragment.required { "" } else { "NOT " }));
             number += 1;

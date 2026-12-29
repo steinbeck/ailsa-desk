@@ -9,7 +9,7 @@ import type { Spectrum } from "../generated/Spectrum";
 import { look, show } from "../spectrum/views";
 import { type Data, request } from "./client";
 import { useProject } from "./project";
-import { pick } from "./selection";
+import { pick, pickMany } from "./selection";
 
 type Entities = ReadonlyMap<string, Entity>;
 
@@ -45,6 +45,23 @@ export function showPeak(peak: Peak): void {
   if (second && first) look(spectrum.id, { x: second, y: first });
   else if (first) look(spectrum.id, { x: first, y: null });
   pick(peak.id);
+}
+
+/** The same for several peaks: the part of the spectrum of the first one that holds all of its peaks. */
+export function showPeaks(ids: string[]): void {
+  const entities = useProject.getState().entities;
+  const peaks = ids.map(id => entityOf(entities, id, "peak")).filter(p => p !== null);
+  const spectrum = entityOf(entities, peaks[0]?.spectrum ?? null, "spectrum");
+  if (!spectrum) return;
+  show(spectrum.id, false);
+  const parts = peaks.filter(p => p.spectrum === spectrum.id).map(p => around(spectrum, p));
+  const [first, second] = (parts[0] ?? []).map((_, axis): [number, number] => {
+    const ends = parts.flatMap(part => part[axis] ?? []);
+    return [Math.max(...ends), Math.min(...ends)];
+  });
+  if (second && first) look(spectrum.id, { x: second, y: first });
+  else if (first) look(spectrum.id, { x: first, y: null });
+  pickMany(ids);
 }
 
 /** A small picture of the spectrum around a peak, drawn by the core. */

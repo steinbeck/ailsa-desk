@@ -11,6 +11,7 @@ import type { Range } from "../generated/Range";
 import type { Spectrum } from "../generated/Spectrum";
 import { ppm } from "../i18n";
 import { AssignHere, assign, chosenAtom } from "./AssignHere";
+import { AtomLines } from "./AtomLines";
 import { AxisLine, axisName } from "./AxisLine";
 import { askHere } from "./ask";
 import { Crosshair } from "./Crosshair";
@@ -18,7 +19,8 @@ import { useColours } from "./colours";
 import type { SpectrumData } from "./data";
 import { GazeFrame } from "./GazeFrame";
 import { INTEGRAL_ROOM, Integrals } from "./Integrals";
-import { common, type Layer, STROKES } from "./layers";
+import { coveredBy } from "./integral";
+import { common, type Layer, STROKES, tellingNames } from "./layers";
 import { Measure, type Stretch } from "./Measure";
 import {
   arriveSoon,
@@ -26,12 +28,11 @@ import {
   moveSignal,
   openMenu,
   pickSignals,
-  removeChosen,
   stayWhereItWas,
   USUAL_THRESHOLD,
   useMarking,
 } from "./marking";
-import { digitsOf, drawPoints, fitted, isNmr, reachOf, shareBelow, topNear, usualThreshold } from "./other";
+import { AIM, digitsOf, drawPoints, fitted, isNmr, reachOf, shareBelow, topNear, usualThreshold } from "./other";
 import { PeakLabels } from "./PeakLabels";
 import { Pivot } from "./Pivot";
 import type { Place } from "./place";
@@ -75,7 +76,9 @@ export function Plot1D({
   const x = seen?.x ?? whole(frame);
   const gain = useViews(s => s.level[id]) ?? 1;
   const tool = useViews(s => s.tool);
-  const integrals = useAll("range").some(r => r.spectrum === id);
+  const allRanges = useAll("range");
+  const ranges = useMemo(() => allRanges.filter(r => r.spectrum === id), [allRanges, id]);
+  const names = tellingNames([spectrum, ...others.map(o => o.spectrum)], useAll("source"));
   const area = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height: full, ratio } = useSize(area);
@@ -102,9 +105,19 @@ export function Plot1D({
   const extra = stacked ? room - SLOT_ROOM : 0;
   const slot = (full - extra) / (stacked ? others.length + 1 : 1);
   const height = slot + extra;
-  const numbers = integrals || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0;
+  const numbers = ranges.length > 0 || tool === "integral" || tool === "multiplet" ? INTEGRAL_ROOM : 0;
   const depth = Math.max(slot * (preview && nmr ? 0.3 : shareBelow(data)), numbers);
   const { base, scale } = fitted(data, height, room, depth, gain, preview || undefined);
+  // How much of the height above zero the highest signal of each spectrum fills; the rest is room for names and numbers. A
+  // saved picture has less such room and needs it to cut off the same lines.
+  const fills = [
+    (height - room - depth) / (height - depth),
+    ...others.map(o => {
+      if (!stacked) return (height - room - depth) / (height - depth);
+      const below = Math.max(slot * shareBelow(o.data), numbers);
+      return (slot - SLOT_ROOM - below) / (slot - below);
+    }),
+  ];
   const [left, right] = x;
   const place: Place = useMemo(
     () => ({ x: [left, right], width, height, base, scale }),
@@ -185,9 +198,14 @@ export function Plot1D({
         const snr = Math.max(3, Math.abs(value) / (data.noise || 1));
         void attempt(run("peaks.pick", { spectrum: id, min_snr: snr, region: [[next[0], next[1]]] }));
       } else if (tool === "integral" || tool === "multiplet") {
-        void attempt(run("ranges.add", { spectrum: id, from: next[0], to: next[1] })).then(done => {
-          const made = done?.created[0];
-          if (!made) return;
+        // The signal may have its integral already. Its limits move then; a second one would count its protons twice.
+        const known = tool === "multiplet" ? coveredBy(ranges, next[0], next[1]) : undefined;
+        const work = known
+          ? run("ranges.set", { range: known.id, from: next[0], to: next[1] })
+          : run("ranges.add", { spectrum: id, from: next[0], to: next[1] });
+        void attempt(work).then(done => {
+          const made = known?.id ?? done?.created[0];
+          if (!done || !made) return;
           if (tool === "multiplet") void analyse(made);
           else pick(made);
         });
@@ -200,12 +218,17 @@ export function Plot1D({
         askHere({ kind: "reference", spectrum: id, at: [at], x: toPixel(x, width, at), y: py });
       }
       if (tool === "peak")
-        // Outside NMR signals may lie much closer than the core would look: what is seen here decides.
+        // What a person can aim at decides how far to look: a pixel may cover sixty points of the spectrum.
         void attempt(
           run(
             "peaks.add",
             nmr || event.shiftKey
-              ? { spectrum: id, at: [fromPixel(x, width, px)], snap: !event.shiftKey }
+              ? {
+                  spectrum: id,
+                  at: [fromPixel(x, width, px)],
+                  snap: !event.shiftKey,
+                  reach: [reachOf(x, width, AIM)],
+                }
               : { spectrum: id, at: [top(px, 8)], snap: false },
           ),
         );
@@ -213,9 +236,8 @@ export function Plot1D({
     measure: (a, b) => setStretch([a, b]),
     move: px => moveCursor(axis.nucleus ? { [axis.nucleus]: fromPixel(x, width, px) } : {}),
     leave: () => moveCursor({}),
-    back: () => {
-      if (tool === "zoom") lookBack(viewKey);
-    },
+    mayBeDouble: () => tool !== "zoom" && (useViews.getState().back[viewKey]?.length ?? 0) > 0,
+    back: () => lookBack(viewKey),
   };
   // Only signals are looked for above a height; the box for them hangs from the edge the lines point to.
   const asked = useMarking(s => s.threshold[id]);
@@ -254,8 +276,6 @@ export function Plot1D({
       "+": () => setLevel(id, gain * 1.25),
       "=": () => setLevel(id, gain * 1.25),
       "-": () => setLevel(id, gain / 1.25),
-      Delete: () => void removeChosen(id),
-      Backspace: () => void removeChosen(id),
       Enter: () => {
         if (tool === "peak")
           void pickSignals(id, useMarking.getState().threshold[id] ?? usualThreshold(data, USUAL_THRESHOLD));
@@ -285,6 +305,7 @@ export function Plot1D({
         ref={area}
         className="plot-area"
         data-tool={tool}
+        data-fills={fills.map(f => Math.min(1, Math.max(0.05, f)).toFixed(3)).join(" ")}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a spectrum is operated with the keyboard
         tabIndex={0}
         role="application"
@@ -304,11 +325,12 @@ export function Plot1D({
                 >
                   <path d={`M0 0H${width}`} />
                   <text x={6} y={15}>
-                    {o.spectrum.label}
+                    {names.get(o.spectrum.id)}
                   </text>
                 </g>
               ))
             : null}
+          <AtomLines x={{ axis, span: x, length: width }} y={null} height={full} />
           <Integrals
             id={id}
             data={data}

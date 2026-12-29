@@ -4,6 +4,8 @@
 //! the program. Without it the tests say so and pass, except in CI, where `AILSA_DESK_REQUIRE_ENGINES` makes them fail.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stderr)]
 
+mod common;
+
 use case_engine::problem::{AtomSpec, BondSpec, LinkKind, LinkSpec, Problem};
 use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search};
 use std::path::PathBuf;
@@ -44,6 +46,7 @@ fn atoms() -> Vec<AtomSpec> {
         hybrid,
         charge: 0,
         valence: None,
+        or_valences: Vec::new(),
         class: None,
     };
     let mut atoms: Vec<AtomSpec> = SHIFTS
@@ -259,11 +262,28 @@ fn endings_are_told_apart() {
     let folder = tempfile::tempdir().unwrap();
     let long = Limits { time: Duration::from_secs(60), ..short };
     let stopped = search(&open, &lsd, folder.path(), long, &cancel, &|p| {
-        if p.solutions > 0 {
+        // Not only when the first structure is there: on a busy machine that may take longer than the limit.
+        if p.seconds > 0.2 {
             cancel.cancel();
         }
     });
     assert_eq!(stopped.outcome, Outcome::Cancelled);
+
+    // Whoever stops a search with a long list of solutions does not wait until all of it is read. A chain of twenty carbons
+    // has more than a hundred thousand after three seconds.
+    let carbon = |n: usize| common::atom("C", &format!("C{n}"), None, &[if n == 1 || n == 20 { 3 } else { 2 }], &[3]);
+    let chain = Problem { atoms: (1..21).map(carbon).collect(), hydrogens: Some(42), ..Problem::default() };
+    let cancel = Cancel::default();
+    let folder = tempfile::tempdir().unwrap();
+    let pressed = std::sync::Mutex::new(None);
+    search(&chain, &lsd, folder.path(), long, &cancel, &|p| {
+        if p.seconds > 2.5 && !cancel.is_cancelled() {
+            *pressed.lock().unwrap() = Some(std::time::Instant::now());
+            cancel.cancel();
+        }
+    });
+    let waited = pressed.lock().unwrap().unwrap().elapsed();
+    assert!(waited < Duration::from_secs(3), "{waited:?} after it was stopped");
 
     // The engine rejects a line it does not know.
     let mut unknown = round1();

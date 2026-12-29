@@ -94,8 +94,9 @@ pub fn add(
         a: a.to_vec(),
         b: b.to_vec(),
         status,
-        reach,
+        reach: reach.filter(|r| *r != kind.usual_reach()),
         basis: Text::same(cx.why.trim()),
+        measured: Text::default(),
         origin: cx.origin(),
     };
     let id = link.id.clone();
@@ -135,8 +136,8 @@ pub fn set(
         if let Some(b) = b {
             link.b.clone_from(b);
         }
-        if reach.is_some() {
-            link.reach = reach;
+        if let Some(wanted) = reach {
+            link.reach = (wanted != link.kind.usual_reach()).then_some(wanted);
         }
         check(tx, link.kind, &link.a, &link.b, link.reach)?;
         let turned = status.is_some_and(|s| s != link.status);
@@ -145,10 +146,13 @@ pub fn set(
         }
         let why = cx.why.trim();
         if !why.is_empty() {
+            if !link.basis.is_written() {
+                link.measured = std::mem::take(&mut link.basis);
+            }
             link.basis = Text::same(why);
         } else if turned && link.basis.is_written() {
             // The reason somebody gave for the opposite. What was measured stays true, whatever becomes of the status.
-            link.basis = Text::default();
+            link.basis = std::mem::take(&mut link.measured);
         }
         link.origin = cx.origin();
         lines.push(describe(tx, &link).en);

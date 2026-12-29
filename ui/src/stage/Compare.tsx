@@ -4,12 +4,14 @@
  */
 import { useEffect, useState } from "react";
 import { Radio, RadioGroup } from "react-aria-components";
-import { useCandidates } from "../core/candidates";
-import { inOrder, useAll } from "../core/project";
+import { nameOf, useCandidates } from "../core/candidates";
+import { inOrder, useAll, useProject } from "../core/project";
 import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import { ppm, useT } from "../i18n";
+import { Behind } from "../insight/Behind";
+import { CarbonsCompared } from "../insight/CarbonsCompared";
 import { useCompared } from "../insight/compare";
 import { IdeaPanel } from "../insight/IdeaPanel";
 import { useIdea } from "../insight/idea";
@@ -20,26 +22,31 @@ import { Structure } from "../molecule/Structure";
 
 export function Compare() {
   const t = useT();
-  const { list, chosen } = useCandidates();
+  const { list, chosen, problem } = useCandidates();
+  // Until the search for the present entries has ended, everything here still belongs to those before.
+  const stale = useProject(s => problem !== null && s.live?.problem !== problem);
   const items = list?.items ?? [];
   // Without a choice the first two are compared: what separates them is the question that matters most.
   const chosenOnes =
-    chosen.length > 0 ? chosen.map(k => items.find(c => c.key === k)).filter(c => c !== undefined) : items.slice(0, 2);
+    chosen.length > 0
+      ? chosen.map(name => items.find(c => nameOf(c) === name)).filter(c => c !== undefined)
+      : items.slice(0, 2);
   const idea = useIdea(s => s.idea);
   const own = idea && idea.verdict !== "other_atoms" ? idea.structure : null;
+  const isOwn = (c: Candidate) => own !== null && nameOf(c) === nameOf(own);
   // One's own structure stands beside the candidates unless it is one of those shown already.
-  const picked = own && !chosenOnes.some(c => c.key === own.key) ? [...chosenOnes.slice(0, 2), own] : chosenOnes;
+  const picked = own && !chosenOnes.some(isOwn) ? [...chosenOnes.slice(0, 2), own] : chosenOnes;
   const total = list?.total ?? 0;
   const [wish, setWish] = useState<"few" | "all" | null>(null);
   // Whoever picks candidates or tests a structure wants to see these.
-  const picking = `${chosen.join()} ${own?.key ?? ""}`;
+  const picking = `${chosen.join()} ${own ? nameOf(own) : ""}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is picked decides anew
   useEffect(() => setWish(null), [picking]);
   // With more candidates than the list holds, a pair of them says little.
   const view = total < 2 ? "few" : (wish ?? (chosen.length === 0 && !own && total > items.length ? "all" : "few"));
   const compared = useCompared(view === "few" ? picked : []);
   // One's own structure keeps its name wherever it stands: its place may still be that among earlier candidates.
-  const names = picked.map(c => (c.key !== own?.key && c.rank > 0 ? t("pair.number", { n: c.rank }) : t("idea.name")));
+  const names = picked.map(c => (!isOwn(c) && c.rank > 0 ? t("pair.number", { n: c.rank }) : t("idea.name")));
   const atoms = inOrder(useAll("atom")).filter(a => a.element === "C" && a.shift !== null);
   if (atoms.length === 0) return <p className="empty soft">{t("candidates.chooseTwo")}</p>;
   const of = (c: Candidate, atom: Atom) => c.atoms.find(a => a.id === atom.id) ?? null;
@@ -49,8 +56,9 @@ export function Compare() {
   };
   const rows = picked.length > 1 ? [...atoms].sort((a, b) => spread(b) - spread(a)) : atoms;
   return (
-    <div className="scroll compare">
+    <div className="scroll compare" data-stale={stale || undefined}>
       <IdeaPanel />
+      {stale ? <p className="attention compare-stale">{t("candidates.stale")}</p> : null}
       {total > 1 ? (
         <div className="compare-view">
           <RadioGroup
@@ -78,7 +86,7 @@ export function Compare() {
             style={{ gridTemplateColumns: `repeat(${picked.length}, minmax(0, 1fr))` }}
           >
             {picked.map((c, i) => (
-              <figure key={`${c.key} ${c.smiles}`}>
+              <figure key={nameOf(c)}>
                 <Structure
                   candidate={c}
                   label={
@@ -91,14 +99,11 @@ export function Compare() {
                   maxScale={1.7}
                 />
                 <figcaption>
-                  <span className={c.key === own?.key ? "idea-name small" : "small soft"}>{names[i]}</span>
+                  <span className={isOwn(c) ? "idea-name small" : "small soft"}>{names[i]}</span>
                   {c.mean !== null ? <strong>{t("candidates.mean", { mean: ppm(c.mean, 1) })}</strong> : null}
-                  {c.outside > 0 ? (
-                    <span className={c.outside > (list?.usual_outside ?? 0) ? "attention small" : "soft small"}>
-                      {t("candidates.outside", { n: c.outside, m: c.compared })}
-                    </span>
-                  ) : null}
-                  {c.rank > 0 ? <JudgeLine candidate={c.key} /> : null}
+                  <CarbonsCompared candidate={c} usual={list?.usual_outside ?? 0} />
+                  <Behind candidate={c} />
+                  {c.rank > 0 ? <JudgeLine candidate={nameOf(c)} /> : null}
                 </figcaption>
               </figure>
             ))}
@@ -115,7 +120,7 @@ export function Compare() {
                 <tr>
                   <th scope="col">{t("compare.observed")}</th>
                   {picked.map(c => (
-                    <th scope="col" key={`${c.key} ${c.smiles}`}>
+                    <th scope="col" key={nameOf(c)}>
                       {t("compare.predicted")}
                     </th>
                   ))}
@@ -126,7 +131,7 @@ export function Compare() {
                   <CompareRow
                     key={atom.id}
                     atom={atom}
-                    cells={picked.map(c => ({ key: `${c.key} ${c.smiles}`, atom: of(c, atom) }))}
+                    cells={picked.map(c => ({ key: nameOf(c), atom: of(c, atom) }))}
                   />
                 ))}
               </tbody>

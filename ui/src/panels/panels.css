@@ -30,7 +30,7 @@
 }
 .atom-main {
   display: grid;
-  grid-template-columns: 50px minmax(38px, auto) 1fr auto 24px;
+  grid-template-columns: minmax(50px, auto) minmax(38px, auto) 1fr auto 24px;
   align-items: baseline;
   gap: 6px;
   flex: 1;
@@ -89,6 +89,9 @@
   border-top: 1px solid var(--rule);
   background: var(--mark-soft);
 }
+.too-many {
+  padding: 0 12px 7px;
+}
 .balance {
   display: flex;
   flex-direction: column;
@@ -121,10 +124,38 @@
 .field.short {
   width: 96px;
 }
+/* In a low window the form scrolls, and its buttons stay in sight. */
+.popover:has(> .dialog > .form) {
+  overflow: auto;
+}
 .form-end {
+  position: sticky;
+  bottom: 0;
   display: flex;
   justify-content: space-between;
-  margin-top: 4px;
+  margin: 4px -14px -12px;
+  padding: 8px 14px 12px;
+  background: var(--panel-raised);
+}
+.formula-ion {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+}
+/* Beside the answers it belongs to, and closer to them than the next question. */
+.reason {
+  margin-block: -5px 0;
+  margin-inline-start: 120px;
+}
+.bond-words {
+  padding: 0;
+  list-style: none;
+}
+.bond-words [data-chosen] {
+  color: var(--ink);
+}
+.form .set-line {
+  grid-template-columns: 112px 1fr;
+  gap: 4px 8px;
 }
 .choices {
   display: flex;
@@ -305,6 +336,23 @@
   background: var(--panel-raised);
   box-shadow: inset 3px 0 0 var(--mark);
 }
+/* What the opened file says stands apart from what the search says. */
+.from-file {
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel-raised);
+}
+.from-file h3 {
+  font-size: inherit;
+  font-weight: 600;
+}
+.from-file .button {
+  margin-inline-start: -8px;
+}
+.from-file-warning .icon {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
 .candidate-text {
   display: flex;
   flex-direction: column;
@@ -363,6 +411,16 @@
   padding: 3px 10px;
   border-inline-start: 5px solid var(--mark);
   background: var(--mark-soft);
+}
+/* A conclusion that was refuted does not look like one that holds: no ground, a broken edge, and the words say it. */
+.conclusion[data-refuted] {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--alarm);
+  background: none;
+}
+.candidate-concluded[data-refuted] {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--alarm);
 }
 .conclusion-end {
   display: flex;

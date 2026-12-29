@@ -3,9 +3,12 @@
 //! Every committed step is on disk before anyone sees it as done, so a crash loses nothing that was confirmed.
 
 use crate::journal::Entry;
+use crate::text;
+use crate::text::Text;
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -51,6 +54,28 @@ pub enum StoreError {
     Damaged(String),
     #[error("the project file cannot be written or read: {0}")]
     Io(String),
+    #[error("the disk is full")]
+    Full,
+}
+
+impl StoreError {
+    /// For people, as part of a sentence: without the words of the database, which knows one language, and without paths.
+    pub fn reason(&self) -> Text {
+        match self {
+            Self::NotAProject => text!("this is not an Ailsa-Desk project", "das ist kein Ailsa-Desk-Projekt"),
+            Self::TooNew { .. } => {
+                text!("it comes from a newer version of the app", "es stammt aus einer neueren Fassung der App")
+            }
+            Self::Old { .. } => {
+                text!("it comes from an older version of the app", "es stammt aus einer älteren Fassung der App")
+            }
+            Self::Damaged(_) => text!("the project file is damaged", "die Projektdatei ist beschädigt"),
+            Self::Io(_) => {
+                text!("the app cannot write to its own folder", "die App kann nicht in ihren eigenen Ordner schreiben")
+            }
+            Self::Full => text!("the disk is full", "der Datenträger ist voll"),
+        }
+    }
 }
 
 impl From<rusqlite::Error> for StoreError {
@@ -58,6 +83,7 @@ impl From<rusqlite::Error> for StoreError {
         match e.sqlite_error_code() {
             Some(rusqlite::ErrorCode::NotADatabase) => Self::NotAProject,
             Some(rusqlite::ErrorCode::DatabaseCorrupt) => Self::Damaged(e.to_string()),
+            Some(rusqlite::ErrorCode::DiskFull) => Self::Full,
             _ => Self::Io(e.to_string()),
         }
     }
@@ -191,6 +217,27 @@ impl Store {
     pub fn check(&self) -> Result<()> {
         let said: String = self.db.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
         if said == "ok" { Ok(()) } else { Err(StoreError::Damaged(said)) }
+    }
+
+    /// Whether everything in this project is also in `other`, which may have gone on from there. Only for the present format,
+    /// whose steps have checksums. Words of an AI count as well: they come without a step.
+    pub fn is_contained_in(&self, other: &Self) -> Result<bool> {
+        if self.format < 2 || other.format < 2 {
+            return Ok(false);
+        }
+        let rows = |store: &Self, sql: &str| -> Result<HashSet<String>> {
+            let mut statement = store.db.prepare(sql)?;
+            let rows = statement.query_map([], |r| r.get(0))?;
+            Ok(rows.collect::<std::result::Result<_, _>>()?)
+        };
+        for sql in
+            ["SELECT step || ' ' || sha256 FROM journal", "SELECT run || ' ' || line || ' ' || json FROM transcript"]
+        {
+            if !rows(self, sql)?.is_subset(&rows(other, sql)?) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Version of the format of this file.

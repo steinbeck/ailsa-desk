@@ -1,6 +1,7 @@
 //! Which engine searches, what it can use, and an LSD input written by a person in place of the generated one.
 
 use crate::app::App;
+use crate::reasons;
 use case_engine::engine::{Engine, Part, Unused};
 use case_engine::formula::Formula;
 use case_engine::lsd::{ByHand, ByHandError, Lsd};
@@ -98,16 +99,24 @@ pub fn atoms_of_text(state: &State, posed: &Posed, engine: &ByHand) -> Vec<Id> {
 }
 
 /// What the engine would be given for one of the combinations of open alternatives, without needing the program.
-pub fn generated(posed: &Posed, combination: Option<usize>) -> Result<case_engine::engine::Input, String> {
+pub fn generated(posed: &Posed, combination: Option<usize>) -> Result<case_engine::engine::Input, Text> {
     let engine = at(&posed.engine, Path::new(""));
     if !engine.abilities().assigns_atoms {
         let open = case_engine::problem::Assignment { hydrogens: vec![], hybrid: vec![] };
-        return engine.input(&posed.problem, &open, 0);
+        let (readings, _) = posed.problem.readings();
+        let one = readings.get(combination.unwrap_or(0)).map_or(&[][..], |r| &r.valences);
+        return engine.input(&posed.problem.with_valences(one), &open, 0).map_err(|e| reasons::unable(&e));
     }
     let place = combination.unwrap_or(0);
     let list = posed.problem.combinations(place + 1).list;
-    let one = list.get(place).ok_or("no combination of the alternatives agrees with formula, valences and links")?;
-    engine.input(&posed.problem, &one.assignment, posed.max_solutions)
+    let one = list.get(place).ok_or_else(|| {
+        text!(
+            "Hydrogens, hybridisation and correlations leave no way to join these atoms.",
+            "Wasserstoffe, Hybridisierung und Korrelationen lassen keinen Weg, diese Atome zu verbinden."
+        )
+    })?;
+    let input = engine.input(&posed.problem.with_valences(&one.valences), &one.assignment, posed.max_solutions);
+    input.map_err(|e| reasons::unable(&e))
 }
 
 /// A person's text stands in for everything the project says, which an AI could not know from what it is shown.
@@ -146,7 +155,7 @@ pub struct EngineInfo {
     /// What the project says now and this engine would leave aside.
     pub unused: Vec<UnusedPart>,
     /// Why it cannot work on this project at all.
-    pub refuses: Option<String>,
+    pub refuses: Option<Text>,
 }
 
 pub fn list(app: &App, state: &State) -> Vec<EngineInfo> {

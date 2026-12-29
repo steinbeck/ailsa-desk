@@ -4,6 +4,12 @@ import { chromium } from "@playwright/test";
 
 export const ADDRESS = process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/";
 
+/** Contours are drawn with WebGL: by the graphics card of a Mac, in software where there is none, as in CI. */
+export const DRAWING =
+  process.platform === "darwin"
+    ? ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"]
+    : ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"];
+
 let failed = 0;
 export function check(what, fine, detail = "") {
   if (!fine) failed++;
@@ -12,7 +18,7 @@ export function check(what, fine, detail = "") {
 export const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
 
 export async function start({ scheme = "light", locale = "en-GB", width = 1280, height = 800, ratio = 1 } = {}) {
-  const browser = await chromium.launch({ args: ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
+  const browser = await chromium.launch({ args: DRAWING });
   const page = await (
     await browser.newContext({
       viewport: { width, height },
@@ -60,6 +66,54 @@ export function project(page, kind) {
     const { entities, steps } = useProject.getState();
     return { list: allOf(entities, kind), steps: steps.length, last: steps.at(-1)?.text.en };
   }, kind);
+}
+
+/** Carries out a command and gives the ids of what it made. */
+export function command(page, cmd, args) {
+  return page.evaluate(async ({ cmd, args }) => (await (await import("/src/core/client.ts")).run(cmd, args)).created, {
+    cmd,
+    args,
+  });
+}
+
+/** Waits until the search for the present entries has ended and its candidates are there. */
+export function searched(page) {
+  return until(page, async () => {
+    const { useProject } = await import("/src/core/project.ts");
+    const { useCandidates } = await import("/src/core/candidates.ts");
+    const { live } = useProject.getState();
+    return (
+      live?.state.is === "done" && (live.state.structures === 0 || useCandidates.getState().problem === live.problem)
+    );
+  });
+}
+
+/** The example with formula, atoms and correlations as the app proposes them, in a new project. */
+/** `unseen`: 13C signals to be taken for impurities as well, as happens to a weak carbon. */
+export async function workedExample(page, unseen = []) {
+  // Without the tour, which may be half done from an earlier time.
+  if (!unseen.length) await page.locator(".start").waitFor();
+  await page.evaluate(async () => {
+    const { request } = await import("/src/core/client.ts");
+    await request("project.new");
+    await request("example.open");
+  });
+  await until(page, async () => {
+    const { useProject } = await import("/src/core/project.ts");
+    const kinds = [...useProject.getState().entities.values()].map(e => e.kind);
+    return ["carbon", "cosy", "hmbc"].every(k => kinds.includes(k));
+  });
+  await command(page, "sample.set", { formula: "C14H18O2" });
+  const spectra = Object.fromEntries((await project(page, "spectrum")).list.map(s => [s.kind, s.id]));
+  await command(page, "peaks.pick", { spectrum: spectra.carbon, min_snr: 8 });
+  const foreign = p => [29.71, ...unseen].some(x => Math.abs(p.at[0] - x) < 0.05);
+  const grease = (await project(page, "peak")).list.filter(foreign).map(p => p.id);
+  await command(page, "peaks.set_role", { peaks: grease, role: "impurity" });
+  await command(page, "atoms.propose", {});
+  for (const kind of ["cosy", "hmbc"])
+    await command(page, "links.propose", { spectrum: spectra[kind], tolerance_indirect: 0, tolerance_proton: 0 });
+  await searched(page);
+  return spectra;
 }
 
 /** Where a value lies on the plot, in pixels of the page. */

@@ -3,4 +3,4 @@
 /**
  * What the report says at its head.
  */
-export type Headline = "proposal" | "undecided" | "nothing_fits" | "not_enough_data" | "not_concluded";
+export type Headline = "proposal" | "undecided" | "nothing_fits" | "not_enough_data" | "not_concluded" | "from_file";

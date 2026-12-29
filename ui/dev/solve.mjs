@@ -1,8 +1,9 @@
 // Development only: solves the example with nothing but clicks and keys, one picture per step.  node dev/solve.mjs <folder>
 import { chromium } from "@playwright/test";
+import { DRAWING } from "./operate.mjs";
 
 const out = process.argv[2];
-const browser = await chromium.launch({ args: ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ args: DRAWING });
 const page = await browser.newPage({
   viewport: { width: 1280, height: 800 },
   colorScheme: "light",
@@ -24,7 +25,8 @@ const press = async name => {
 };
 const t0 = Date.now();
 await page.goto(process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/");
-await page.getByRole("button", { name: "Try the example" }).click();
+// The second name is that of a data folder in which the tour has been begun before.
+await page.getByRole("button", { name: /^(Try the example|From the beginning)$/ }).click();
 await page.waitForSelector(".chip");
 // While the tour leads, the line at the top is silent.
 await page.getByRole("button", { name: "Leave the tour" }).click();
@@ -67,7 +69,7 @@ await shot("links");
 await page.getByRole("tab", { name: "Doubts" }).click();
 await page.locator(".whatif tbody .button").first().waitFor();
 await shot("doubts");
-await page.getByRole("button", { name: "Search with one long-range coupling" }).click();
+await page.getByRole("button", { name: "Search with long-range couplings" }).click();
 await page.waitForTimeout(2500);
 await shot("long-range");
 await page.getByRole("tab", { name: "Compare" }).click();
@@ -89,4 +91,12 @@ await page.getByRole("tab", { name: "Spectra" }).click();
 await page.locator(".chip", { hasText: "HMBC" }).click();
 await page.waitForTimeout(1500);
 await shot("dark-hmbc");
+// Where it has to end: the structure of the example first, with its usual deviation.
+const first = page.locator(".candidate").first();
+const drawn = await first
+  .locator("[aria-label]")
+  .evaluateAll(all => all.map(e => e.getAttribute("aria-label")).join(" "));
+const fine = drawn.includes("CC1CCC2(C)C(=O)c3ccoc3CC12C") && (await first.textContent()).includes("1.9 ppm");
+console.log(fine ? "solved: the right structure is first" : `NOT solved: ${drawn}`);
 await browser.close();
+process.exit(fine ? 0 : 1);

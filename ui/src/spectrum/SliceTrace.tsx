@@ -62,7 +62,7 @@ export function SliceTrace({
       const slice = place && sliceOf(data, top ? "x" : "y", place[top ? 0 : 1]);
       if (name.current) {
         name.current.textContent = slice
-          ? `${axisName(across?.nucleus ?? null, "ppm")} ${ppm(slice.at, across?.nucleus === "1H" ? 2 : 1)}`
+          ? `${axisName(across?.nucleus ?? null, across?.unit ?? "ppm")} ${ppm(slice.at, across?.nucleus === "1H" ? 2 : 1)}`
           : "";
       }
       if (!slice) return;

@@ -7,7 +7,7 @@ use crate::model::{
 use crate::state::Transaction;
 use crate::text;
 use crate::text::Text;
-use case_engine::formula::Formula;
+use case_engine::formula::{Formula, split_charge};
 
 pub fn project_set(tx: &mut Transaction<'_>, title: &Option<String>, remarks: &Option<String>) -> Result {
     let mut project = tx.get::<Project>(&"project".into()).cloned().unwrap_or_else(|| Project {
@@ -30,6 +30,21 @@ pub fn project_set(tx: &mut Transaction<'_>, title: &Option<String>, remarks: &O
     }))
 }
 
+/// `+1`, `-1`, `0`.
+fn signed(charge: i8) -> String {
+    if charge == 0 { "0".into() } else { format!("{charge:+}") }
+}
+
+/// `C5H14NO+`, `C4H4O4 2-`, as people write it and [`split_charge`] reads it.
+pub fn with_charge(formula: &str, charge: i8) -> String {
+    let sign = if charge < 0 { '-' } else { '+' };
+    match charge.unsigned_abs() {
+        0 => formula.to_owned(),
+        1 => format!("{formula}{sign}"),
+        n => format!("{formula} {n}{sign}"),
+    }
+}
+
 pub fn sample_set(
     tx: &mut Transaction<'_>,
     cx: &Context<'_>,
@@ -40,20 +55,36 @@ pub fn sample_set(
 ) -> Result {
     let mut sample = tx.get(&"sample".into()).cloned().unwrap_or_else(|| tx.base().sample());
     let mut said = Vec::new();
+    let (formula, written) = match formula {
+        Some(text) => {
+            let (text, written) = split_charge(text);
+            (Some(text), written)
+        }
+        None => (None, None),
+    };
+    let charge = charge.or(written);
     if let Some(charge) = charge {
+        if !(-4..=4).contains(&charge) {
+            return Err(Refusal::invalid(text!(
+                "Ions with charges from -4 to +4 are supported.",
+                "Unterstützt werden Ionen mit Ladungen von -4 bis +4."
+            )));
+        }
+        if charge != sample.charge || formula.is_none() {
+            said.push(text!("charge {}", "Ladung {}"; signed(charge)));
+        }
         sample.charge = charge;
-        said.push(text!("charge {}", "Ladung {}"; charge));
     }
     if let Some(text) = formula {
-        if text.trim().is_empty() {
+        if text.is_empty() {
             sample.formula = String::new();
             sample.formula_origin = None;
             said.push(text!("no formula", "keine Summenformel"));
         } else {
-            let parsed = Formula::parse(text).map_err(|e| match e {
+            let parsed = Formula::parse(&text).map_err(|e| match e {
                 case_engine::formula::FormulaError::Syntax(t) => Refusal::invalid(text!(
-                    "“{}” is not a molecular formula. Write it like C10H14O2.",
-                    "„{}“ ist keine Summenformel. Schreibweise: C10H14O2.";
+                    "“{}” is not a molecular formula. Write it like C10H14O2, an ion like C5H14NO+.",
+                    "„{}“ ist keine Summenformel. Schreibweise: C10H14O2, für ein Ion C5H14NO+.";
                     t
                 )),
                 case_engine::formula::FormulaError::Element(e) => Refusal::invalid(text!(
@@ -62,22 +93,36 @@ pub fn sample_set(
                     e
                 )),
             })?;
-            let twice = parsed.unsaturation_doubled(i32::from(sample.charge));
-            if twice < 0 || twice % 2 != 0 {
-                return Err(Refusal::invalid(text!(
-                    "No closed-shell molecule has the formula {}: the number of hydrogens does not fit the valences.",
-                    "Kein geschlossenschaliges Molekül hat die Formel {}: Die Zahl der Wasserstoffe passt nicht zu den Wertigkeiten.";
-                    parsed
-                )));
-            }
             sample.formula = parsed.to_string();
             sample.formula_origin = Some(cx.origin());
-            said.push(text!("formula {}", "Summenformel {}"; sample.formula));
+            said.push(text!("formula {}", "Summenformel {}"; with_charge(&sample.formula, sample.charge)));
+        }
+    }
+    if let Ok(formula) = Formula::parse(&sample.formula)
+        && (charge.is_some() || !said.is_empty())
+    {
+        let twice = formula.unsaturation_doubled(i32::from(sample.charge));
+        if twice < 0 || twice % 2 != 0 {
+            let shown = with_charge(&sample.formula, sample.charge);
+            return Err(Refusal::invalid(if sample.charge == 0 {
+                text!(
+                    "No closed-shell molecule has the formula {}: the number of hydrogens does not fit the valences. If it is an ion, write its charge behind it, as in {}+.",
+                    "Kein geschlossenschaliges Molekül hat die Formel {}: Die Zahl der Wasserstoffe passt nicht zu den Wertigkeiten. Ist es ein Ion, schreib die Ladung dahinter, etwa {}+.";
+                    shown, shown
+                )
+            } else {
+                text!(
+                    "No closed-shell ion has the formula {}: the number of hydrogens does not fit the valences and the charge.",
+                    "Kein geschlossenschaliges Ion hat die Formel {}: Die Zahl der Wasserstoffe passt nicht zu Wertigkeiten und Ladung.";
+                    shown
+                )
+            }));
         }
     }
     if let Some(solvent) = solvent {
         let solvent = solvent.trim();
         sample.solvent = (!solvent.is_empty()).then(|| solvent.to_owned());
+        sample.solvent_origin = sample.solvent.as_ref().map(|_| cx.origin());
         said.push(text!("solvent {}", "Lösungsmittel {}"; solvent));
     }
     if let Some(mass) = exact_mass {
@@ -177,6 +222,7 @@ pub fn kind_name(kind: SpectrumKind) -> &'static str {
         SpectrumKind::Other2d => "2D",
         SpectrumKind::MassSpectrum => "MS",
         SpectrumKind::Infrared => "IR",
+        SpectrumKind::Raman => "Raman",
         SpectrumKind::UvVis => "UV/Vis",
         SpectrumKind::Unknown => "?",
     }

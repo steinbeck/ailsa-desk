@@ -4,7 +4,7 @@
 
 mod common;
 
-use case_engine::engine::{Abilities, End, Engine, Input, Part, Task};
+use case_engine::engine::{Abilities, End, Engine, Input, Part, Task, Unable};
 use case_engine::graph::Structure;
 use case_engine::problem::{Assignment, Problem};
 use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search_with};
@@ -28,7 +28,7 @@ impl Engine for Staged {
     fn unavailable(&self) -> Option<String> {
         None
     }
-    fn input(&self, problem: &Problem, _: &Assignment, _: u32) -> Result<Input, String> {
+    fn input(&self, problem: &Problem, _: &Assignment, _: u32) -> Result<Input, Unable> {
         let weakened = if problem.extra_lsd.is_empty() { vec!["whole".to_owned()] } else { Vec::new() };
         Ok(Input { weakened, ..Input::default() })
     }

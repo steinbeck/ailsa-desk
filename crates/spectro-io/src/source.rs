@@ -35,11 +35,52 @@ pub struct Entry {
     pub bytes: u64,
 }
 
+/// Something in a source that is not followed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftOut {
+    pub path: String,
+    pub why: &'static str,
+}
+
+const LINK: &str = "a link to another place; links are not followed";
+const CLOSED: &str = "you have no permission to read it";
+/// Spectra full of zeros pack well, a measurement stopped early even a hundredfold. Beyond this size and ratio it is a trap: it
+/// would cost memory and minutes and hold nothing.
+const LARGE: u64 = 64 << 20;
+const MOST_RATIO: u64 = 200;
+
+/// What the system says, without its numbers and in words that can be translated.
+fn why(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => "it does not exist".to_owned(),
+        std::io::ErrorKind::PermissionDenied => "you have no permission to read it".to_owned(),
+        _ => format!("the system reports an error ({e})"),
+    }
+}
+
+fn why_not_unpacked(e: &zip::result::ZipError) -> String {
+    use zip::result::ZipError;
+    match e {
+        ZipError::UnsupportedArchive(ZipError::PASSWORD_REQUIRED) | ZipError::InvalidPassword => {
+            "the archive is protected with a password; unpack it first".to_owned()
+        }
+        ZipError::CompressionMethodNotSupported(_) | ZipError::UnsupportedArchive(_) => {
+            "the archive uses a kind of compression this program does not know; unpack it first".to_owned()
+        }
+        ZipError::Io(e) => format!("cannot be read: {}", why(e)),
+        _ => "this is not a ZIP archive, or its end is missing".to_owned(),
+    }
+}
+
 pub trait Source: Send + Sync {
     /// Name for people: the folder or file name without its path.
     fn name(&self) -> &str;
     /// All files, sorted by path.
     fn entries(&self) -> &[Entry];
+    /// What is there but was not looked at, and why.
+    fn left_out(&self) -> &[LeftOut] {
+        &[]
+    }
     /// Whole content of one file.
     fn read(&self, path: &str) -> Result<Vec<u8>>;
     /// At most `max` bytes from the start of a file, for recognising formats.
@@ -82,16 +123,17 @@ pub fn open(path: &Path) -> Result<Box<dyn Source>> {
 pub fn open_with(path: &Path, limits: Limits) -> Result<Box<dyn Source>> {
     let name = path.file_name().map_or_else(|| "data".to_owned(), |n| n.to_string_lossy().into_owned());
     let meta = std::fs::metadata(path)
-        .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {e}")))?;
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {}", why(&e))))?;
     if meta.is_dir() {
         return Ok(Box::new(FolderSource::new(path, name, limits)?));
     }
     let mut file = std::fs::File::open(path)
-        .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {e}")))?;
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {}", why(&e))))?;
     let mut magic = [0u8; 4];
     let got = file.read(&mut magic).unwrap_or(0);
     if got == 4 && (magic == *b"PK\x03\x04" || magic == *b"PK\x05\x06") {
-        file.rewind().map_err(|e| Error::new(ErrorKind::NotAccessible, &name, e.to_string()))?;
+        file.rewind()
+            .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be read: {}", why(&e))))?;
         return Ok(Box::new(ZipSource::new(file, name, limits)?));
     }
     Ok(Box::new(SingleFile::new(path, name, meta.len(), limits)))
@@ -101,6 +143,7 @@ struct FolderSource {
     root: PathBuf,
     name: String,
     entries: Vec<Entry>,
+    left_out: Vec<LeftOut>,
     limits: Limits,
 }
 
@@ -108,11 +151,23 @@ impl FolderSource {
     fn new(root: &Path, name: String, limits: Limits) -> Result<Self> {
         let root = root
             .canonicalize()
-            .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {e}")))?;
+            .map_err(|e| Error::new(ErrorKind::NotAccessible, &name, format!("cannot be opened: {}", why(&e))))?;
         let mut entries = Vec::new();
+        let mut left_out = Vec::new();
         let mut open = vec![(root.clone(), String::new(), 0usize)];
         while let Some((dir, prefix, depth)) = open.pop() {
-            let Ok(list) = std::fs::read_dir(&dir) else { continue };
+            let list = match std::fs::read_dir(&dir) {
+                Ok(list) => list,
+                // On the Mac the person decides for some folders whether a program may look into them.
+                Err(e) if prefix.is_empty() => {
+                    let what = format!("cannot be read: {}", why(&e));
+                    return Err(Error::new(ErrorKind::NotAccessible, &name, what));
+                }
+                Err(_) => {
+                    left_out.push(LeftOut { path: prefix, why: CLOSED });
+                    continue;
+                }
+            };
             for item in list.flatten() {
                 let file_name = item.file_name().to_string_lossy().into_owned();
                 if file_name == ".DS_Store" || file_name == "__MACOSX" || file_name.starts_with("._") {
@@ -124,6 +179,7 @@ impl FolderSource {
                 if kind.is_symlink() {
                     let inside = item.path().canonicalize().is_ok_and(|t| t.starts_with(&root) && t.is_file());
                     if !inside {
+                        left_out.push(LeftOut { path, why: LINK });
                         continue;
                     }
                 }
@@ -146,7 +202,14 @@ impl FolderSource {
             }
         }
         entries.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(Self { root, name, entries, limits })
+        left_out.sort_by(|a, b| a.path.cmp(&b.path));
+        if entries.is_empty()
+            && let Some(closed) = left_out.iter().find(|l| l.why == CLOSED)
+        {
+            let what = "cannot be read: you have no permission to read it";
+            return Err(Error::new(ErrorKind::NotAccessible, format!("{name}/{}", closed.path), what));
+        }
+        Ok(Self { root, name, entries, left_out, limits })
     }
 
     fn locate(&self, path: &str) -> Result<PathBuf> {
@@ -163,6 +226,9 @@ impl Source for FolderSource {
     }
     fn limits(&self) -> Limits {
         self.limits
+    }
+    fn left_out(&self) -> &[LeftOut] {
+        &self.left_out
     }
     fn entries(&self) -> &[Entry] {
         &self.entries
@@ -229,12 +295,12 @@ impl Source for SingleFile {
 
 fn read_bounded(file: &Path, shown: &str, limit: u64) -> Result<Vec<u8>> {
     let open = std::fs::File::open(file)
-        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {}", why(&e))))?;
     let mut bytes = Vec::new();
     let got = open
         .take(limit + 1)
         .read_to_end(&mut bytes)
-        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {}", why(&e))))?;
     if got as u64 > limit {
         return Err(Error::new(ErrorKind::TooLarge, shown, format!("the file is larger than {limit} bytes")));
     }
@@ -243,16 +309,17 @@ fn read_bounded(file: &Path, shown: &str, limit: u64) -> Result<Vec<u8>> {
 
 fn head_of(file: &Path, shown: &str, max: usize) -> Result<Vec<u8>> {
     let open = std::fs::File::open(file)
-        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {}", why(&e))))?;
     let mut bytes = Vec::new();
     open.take(max as u64)
         .read_to_end(&mut bytes)
-        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {}", why(&e))))?;
     Ok(bytes)
 }
 
 fn opened(file: &Path, shown: &str) -> Result<std::fs::File> {
-    std::fs::File::open(file).map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))
+    std::fs::File::open(file)
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {}", why(&e))))
 }
 
 fn stream_file(file: &Path, shown: &str, limit: u64, work: &mut dyn FnMut(&mut dyn Read) -> Result<()>) -> Result<()> {
@@ -265,7 +332,7 @@ fn range_of(file: &Path, shown: &str, start: u64, len: usize) -> Result<Vec<u8>>
     let mut bytes = Vec::new();
     open.seek(std::io::SeekFrom::Start(start))
         .and_then(|_| open.take(len as u64).read_to_end(&mut bytes))
-        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {e}")))?;
+        .map_err(|e| Error::new(ErrorKind::NotAccessible, shown, format!("cannot be read: {}", why(&e))))?;
     Ok(bytes)
 }
 
@@ -290,6 +357,7 @@ impl<R: Read> Read for Bounded<R> {
 struct ZipSource {
     name: String,
     entries: Vec<Entry>,
+    left_out: Vec<LeftOut>,
     index: BTreeMap<String, usize>,
     archive: Mutex<zip::ZipArchive<std::fs::File>>,
     limits: Limits,
@@ -297,8 +365,7 @@ struct ZipSource {
 
 impl ZipSource {
     fn new(file: std::fs::File, name: String, limits: Limits) -> Result<Self> {
-        let mut archive = zip::ZipArchive::new(file)
-            .map_err(|e| Error::malformed(&name, format!("this ZIP archive cannot be opened: {e}")))?;
+        let mut archive = zip::ZipArchive::new(file).map_err(|e| Error::malformed(&name, why_not_unpacked(&e)))?;
         if archive.len() > limits.entries {
             return Err(Error::new(
                 ErrorKind::TooLarge,
@@ -307,16 +374,19 @@ impl ZipSource {
             ));
         }
         let mut entries = Vec::new();
+        let mut left_out = Vec::new();
         let mut index = BTreeMap::new();
         let mut total = 0u64;
         for i in 0..archive.len() {
-            let item = archive
-                .by_index_raw(i)
-                .map_err(|e| Error::malformed(&name, format!("the archive's directory is damaged: {e}")))?;
-            if item.is_dir() || item.is_symlink() {
+            let item = archive.by_index_raw(i).map_err(|e| Error::malformed(&name, why_not_unpacked(&e)))?;
+            if item.is_dir() {
                 continue;
             }
             let raw_name = item.name().map_or_else(|_| String::new(), |n| n.into_owned());
+            if item.is_symlink() {
+                left_out.push(LeftOut { path: clean_name(&raw_name).unwrap_or_else(|| name.clone()), why: LINK });
+                continue;
+            }
             let Some(path) = clean_name(&raw_name) else {
                 return Err(Error::new(
                     ErrorKind::Hostile,
@@ -326,6 +396,13 @@ impl ZipSource {
             };
             if path.split('/').any(|p| p == "__MACOSX" || p == ".DS_Store" || p.starts_with("._")) {
                 continue;
+            }
+            if item.size() > LARGE && item.size() / item.compressed_size().max(1) > MOST_RATIO {
+                let message = format!(
+                    "the archive contains a file that unpacks to more than {MOST_RATIO} times its size, {} bytes, and is not opened",
+                    item.size()
+                );
+                return Err(Error::new(ErrorKind::Hostile, &name, message));
             }
             total = total.saturating_add(item.size());
             if total > limits.total_bytes {
@@ -342,7 +419,7 @@ impl ZipSource {
             }
         }
         entries.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(Self { name, entries, index, archive: Mutex::new(archive), limits })
+        Ok(Self { name, entries, left_out, index, archive: Mutex::new(archive), limits })
     }
 
     /// Opens one file of the archive. The archive stays locked until `work` is done.
@@ -351,7 +428,7 @@ impl ZipSource {
             return Err(Error::new(ErrorKind::NotAccessible, path, "there is no such file"));
         };
         let mut archive = self.archive.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut item = archive.by_index(i).map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))?;
+        let mut item = archive.by_index(i).map_err(|_| Error::malformed(path, "the archive is damaged"))?;
         work(&mut item)
     }
 
@@ -359,9 +436,7 @@ impl ZipSource {
         // The declared size is not trusted: the actual output is bounded as well.
         let mut bytes = Vec::new();
         self.with(path, |item| {
-            item.take(limit + 1)
-                .read_to_end(&mut bytes)
-                .map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))
+            item.take(limit + 1).read_to_end(&mut bytes).map_err(|_| Error::malformed(path, "the archive is damaged"))
         })?;
         let over = bytes.len() as u64 > limit;
         bytes.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
@@ -375,6 +450,9 @@ impl Source for ZipSource {
     }
     fn limits(&self) -> Limits {
         self.limits
+    }
+    fn left_out(&self) -> &[LeftOut] {
+        &self.left_out
     }
     fn entries(&self) -> &[Entry] {
         &self.entries
@@ -402,7 +480,7 @@ impl Source for ZipSource {
             let mut bytes = Vec::new();
             std::io::copy(&mut item.take(start), &mut std::io::sink())
                 .and_then(|_| item.take(len as u64).read_to_end(&mut bytes))
-                .map_err(|e| Error::malformed(path, format!("cannot be unpacked: {e}")))?;
+                .map_err(|_| Error::malformed(path, "the archive is damaged"))?;
             Ok(bytes)
         })
     }

@@ -7,13 +7,14 @@ mod common;
 use common::{Session, keep, session};
 use desk_app::conclude::{Draft, Offered};
 use desk_app::output::html::{Paper, document};
+use desk_app::output::journal::Style;
 use desk_app::output::{Export, content};
 use desk_app::rpc::{Reply, handle};
 use desk_core::command::Command;
 use desk_core::exec::Done;
 use desk_core::model::{
-    Actor, AiRole, AiRun, AiState, Atom, AtomSet, ConclusionKind, Count, Hybrid, Id, Kind, Link, LinkKind, LinkStatus,
-    Peak, PeakRole, Ranking, SpectrumKind, Statement, Usage,
+    Actor, AiRole, AiRun, AiState, Atom, AtomSet, Conclusion, ConclusionKind, Count, Hybrid, Id, Kind, Link, LinkKind,
+    LinkStatus, Peak, PeakRole, Ranking, ReviewVerdict, SpectrumKind, Statement, Usage,
 };
 use desk_core::text::{Language, Text};
 use serde_json::json;
@@ -105,6 +106,22 @@ fn helper(s: &Session) -> Actor {
     Actor::Ai { run: recorded.unwrap().created[0].to_string(), model: "model-x".into() }
 }
 
+/// What a second AI made of the conclusion.
+fn reviewed(s: &Session, ai: &Actor, verdict: ReviewVerdict, findings: &[(&str, Vec<Id>)]) {
+    let Actor::Ai { run, .. } = ai else { panic!() };
+    s.app
+        .with_desk(|desk| {
+            let told = desk.journal().last_step();
+            desk.guard().saw(run, told);
+            Ok(())
+        })
+        .unwrap();
+    let conclusion = s.app.state().unwrap().all::<Conclusion>().last().unwrap().id.clone();
+    let findings = findings.iter().map(|(text, refs)| Statement { text: (*text).into(), refs: refs.clone() }).collect();
+    let command = Command::ReviewRecord { conclusion, verdict, findings };
+    s.app.run(ai, command, Some("Looked at everything.".into())).unwrap();
+}
+
 fn solved(s: &Session) {
     let done = s.solve();
     run(s, Command::CandidatesRank { run: done.id }, "");
@@ -123,6 +140,11 @@ fn write(s: &Session, name: &str) -> String {
     if let Ok(Reply::Json(list)) = handle(&s.app, "report", json!({})) {
         keep(&format!("truth-{name}.json"), list.to_string().as_bytes());
     }
+    for (style, name_of) in [(Style::Acs, "acs"), (Style::JNatProd, "jnp")] {
+        if let Ok(bytes) = content(&s.app, &Export::Journal { style, positions: true }, "txt") {
+            keep(&format!("truth-{name}-{name_of}.txt"), &bytes);
+        }
+    }
     for (export, what) in [(Export::Structures { key: None }, "sdf"), (Export::Nmredata { key: None }, "nmredata.sdf")]
     {
         if let Ok(bytes) = content(&s.app, &export, "sdf") {
@@ -130,6 +152,23 @@ fn write(s: &Session, name: &str) -> String {
         }
     }
     en
+}
+
+/// The signals of the 1H spectrum were integrated by the app, in stretches that hold several of them, and none was analysed.
+#[test]
+fn integrated_by_the_app() {
+    let Some(s) = begun() else { return };
+    let proton = s.spectrum(SpectrumKind::Proton).id;
+    run(&s, Command::RangesDetect { spectrum: proton, min_snr: 8.0 }, "");
+    let done = s.search();
+    run(&s, Command::CandidatesRank { run: done.id }, "");
+    write(&s, "integrated");
+    let text = content(&s.app, &Export::Journal { style: Style::Acs, positions: true }, "txt").unwrap();
+    let text = String::from_utf8(text).unwrap();
+    // The doublet of 18 Hz was integrated in two parts with its shift between them; a methyl singlet and a CH2 share a stretch.
+    for part in ["2.85 (1H, H-10)", "1.28–1.06 (m, 4H, H-11, H-12)", "0.93 (3H, H-13)"] {
+        assert!(text.contains(part), "{part} is missing in {text}");
+    }
 }
 
 /// Nobody changed what the app proposed; the conclusion is English, one report German.
@@ -209,6 +248,7 @@ fn decided_by_people_and_ai() {
     by_ai(atom_set(atom(107.20), None, Some(vec![Hybrid::Sp2])), "the proton at 6.64 ppm sits at a double bond");
     solved(&s);
     conclude(&s, 1, Language::En, &[]);
+    reviewed(&s, &ai, ReviewVerdict::Objections, &[("The peak at 29.71 ppm is not explained.", vec![])]);
     write(&s, "decided");
 }
 
@@ -219,7 +259,65 @@ fn another_candidate_than_the_first() {
     run(&s, search(json!({ "long_range": 1 })), "");
     solved(&s);
     conclude(&s, 2, Language::En, &[]);
-    write(&s, "second");
+    // Two looked at it. The graver verdict counts, whichever came last.
+    let peak = hmbc(&s, 57.93, 19.70).id;
+    let ai = helper(&s);
+    reviewed(&s, &ai, ReviewVerdict::Refuted, &[("The first candidate explains the shifts far better.", vec![peak])]);
+    reviewed(&s, &ai, ReviewVerdict::Holds, &[]);
+    let page = write(&s, "second");
+    assert!(page.contains("<h1>Refuted: Proposed structure</h1>"), "a refuted conclusion looks like one that holds");
+}
+
+/// Slips and liberties: a shift typed wrongly, one taken away, a correlation held to two bonds, one allowed to be long by the settings,
+/// tries that were taken back, and a second candidate concluded on.
+#[test]
+fn everything_that_makes_a_result_doubtful() {
+    let Some(s) = begun() else { return };
+    let (narrow, far) = (hmbc(&s, 57.93, 19.70), hmbc(&s, 163.11, 17.83));
+    let (typed, bare) = (s.atom(117.32).id, s.atom(47.54).id);
+    let shift = |atom, shift| Command::AtomsSet {
+        atom,
+        shift: Some(shift),
+        hydrogens: None,
+        hybrid: None,
+        charge: None,
+        valence: None,
+        proton_shifts: None,
+    };
+    run(&s, shift(typed, 139.0), "");
+    run(&s, Command::AtomsClearShift { atoms: vec![bare] }, "");
+    run(&s, set(&narrow, Some(LinkStatus::Used), Some([2, 2])), "");
+    run(&s, set(&far, Some(LinkStatus::Used), None), "");
+    run(&s, search(json!({ "long_range": 1 })), "");
+    run(&s, set(&far, Some(LinkStatus::Rejected), None), "");
+    s.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
+    solved(&s);
+    conclude(&s, 2, Language::De, &[]);
+    let said = write(&s, "doubtful");
+    for part in [
+        "C4 139.00 (signal 117.3",
+        "1 of 14 carbons has no shift",
+        "held to fewer bonds",
+        "The settings let",
+        "taken back",
+    ] {
+        assert!(said.contains(part), "{part}");
+    }
+}
+
+/// A quaternary carbon was taken for an impurity: only its cross-peaks still tell of it.
+#[test]
+fn a_carbon_was_overlooked() {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return;
+    }
+    s.work_through_without(&[117.32]);
+    solved(&s);
+    conclude(&s, 1, Language::En, &[]);
+    let said = write(&s, "overlooked");
+    assert!(said.contains("Strong cross-peaks belong to no atom of the list: 4 at 117."));
 }
 
 /// After a search all atoms were taken back: there is nothing left that a report could show.
@@ -257,10 +355,76 @@ fn changed_after_the_conclusion() {
     write(&s, "changed");
 }
 
+/// A project that began with a record, before anybody has concluded anything: the structure is that of the file.
+#[test]
+fn began_with_a_record() {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return;
+    }
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../spectro-io/tests/data/nmredata/eugenol");
+    run(&s, Command::DataImport { paths: vec![folder.into()] }, "");
+    let done = s.search();
+    run(&s, Command::CandidatesRank { run: done.id }, "");
+    let report = write(&s, "record");
+    assert!(report.contains("Shown is the structure the opened file came with."));
+}
+
 /// Before any search.
 #[test]
 fn nothing_was_searched() {
     let Some(s) = begun() else { return };
     let _ = s.spectrum(SpectrumKind::Cosy);
     write(&s, "begun");
+}
+
+/// Entered by hand, without a spectrum: the methyl carbons with their shifts and the other atoms, nothing said about bonds.
+fn by_hand(formula: &str, carbons: &[(f64, u8)], others: &[&str]) -> Option<(Session, Vec<Id>)> {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return None;
+    }
+    run(&s, serde_json::from_value(json!({ "cmd": "sample.set", "args": { "formula": formula } })).unwrap(), "");
+    let add = |element: &str, shift: Option<f64>, hydrogens: Vec<u8>, hybrid: Vec<Hybrid>| {
+        let element = element.to_owned();
+        let atom = Command::AtomsAdd { element, shift, hydrogens, hybrid, peak: None, proton_shifts: vec![] };
+        run(&s, atom, "").remove(0)
+    };
+    let mut ids: Vec<Id> = carbons.iter().map(|(ppm, h)| add("C", Some(*ppm), vec![*h], vec![Hybrid::Sp3])).collect();
+    ids.extend(others.iter().map(|e| match *e {
+        "N" => add("N", None, vec![0, 1, 2], vec![Hybrid::Sp2, Hybrid::Sp3]),
+        e => add(e, None, vec![0, 1], vec![Hybrid::Sp2, Hybrid::Sp3]),
+    }));
+    Some((s, ids))
+}
+
+fn also(atom: &Id, args: serde_json::Value) -> Command {
+    let mut all = json!({ "atom": atom });
+    all.as_object_mut().unwrap().extend(args.as_object().unwrap().clone());
+    serde_json::from_value(json!({ "cmd": "atoms.set", "args": all })).unwrap()
+}
+
+/// N,N-dimethylmethanesulfonamide: the bonds of sulfur are stated, those of nitrogen assumed, and the report tells one from the
+/// other.
+#[test]
+fn bonds_stated_and_bonds_assumed() {
+    let Some((s, ids)) = by_hand("C3H9NO2S", &[(37.8, 3), (37.9, 3), (34.3, 3)], &["S", "N", "O", "O"]) else { return };
+    run(&s, also(&ids[3], json!({ "valence": [6] })), "strong bands at 1320 and 1150 in the infrared");
+    run(&s, Command::CandidatesRank { run: s.search().id }, "");
+    conclude(&s, 1, Language::De, &[]);
+    let page = write(&s, "sulfonamide");
+    assert!(page.contains("S1 has 6 bonds") && page.contains("N1 was taken with 3 bonds"), "{page}");
+}
+
+/// The cation of choline chloride.
+#[test]
+fn a_cation() {
+    let carbons = [(54.1, 3), (54.2, 3), (54.3, 3), (55.8, 2), (67.6, 2)];
+    let Some((s, ids)) = by_hand("C5H14NO+", &carbons, &["N", "O"]) else { return };
+    run(&s, also(&ids[5], json!({ "charge": 1, "hydrogens": [0], "hybrid": ["sp3"] })), "sharp lines, no exchange");
+    run(&s, Command::CandidatesRank { run: s.search().id }, "");
+    conclude(&s, 1, Language::En, &[]);
+    assert!(write(&s, "cation").contains("N1 carries the charge +1"));
 }

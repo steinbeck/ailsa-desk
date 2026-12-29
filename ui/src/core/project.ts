@@ -5,6 +5,7 @@ import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
 import type { Change } from "../generated/Change";
 import type { Conclusion } from "../generated/Conclusion";
+import type { Consent } from "../generated/Consent";
 import type { EngineRun } from "../generated/EngineRun";
 import type { Entity } from "../generated/Entity";
 import type { Event as CoreEvent } from "../generated/Event";
@@ -20,6 +21,7 @@ import type { Sample } from "../generated/Sample";
 import type { Saved } from "../generated/Saved";
 import type { SearchSettings } from "../generated/SearchSettings";
 import type { Snapshot } from "../generated/Snapshot";
+import type { SourceFiles } from "../generated/SourceFiles";
 import type { Spectrum } from "../generated/Spectrum";
 import type { Step } from "../generated/Step";
 import type { Text } from "../generated/Text";
@@ -165,6 +167,7 @@ interface ByKind {
   outcome: Conclusion;
   ai_run: AiRun;
   review: Review;
+  consent: Consent;
   bond: Bond;
   rule: NeighbourRule;
   fragment: Fragment;
@@ -173,6 +176,7 @@ interface ByKind {
   range: Range;
   run: EngineRun;
   judgement: Judgement;
+  source: SourceFiles;
 }
 
 const cache = new WeakMap<ReadonlyMap<string, Entity>, Map<Kind, Entity[]>>();

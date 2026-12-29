@@ -47,6 +47,8 @@ engines or Python.
   typable, live regions for results. Controls come from `react-aria-components`.
 - **1280 × 800** has to be enough.
 - Numbers use a decimal point in both languages, as in the literature; shifts of 1H and 13C with two digits.
+- A button that asks the core for something new needs an action in the search (`core/caseActions.ts` for what acts on a choice), or
+  `tests/actions.test.ts` wants to know why not.
 - Words that go with a number stand right behind it in both forms: `{n} ⟨structure fits|structures fit⟩`. The core does the same in
   `text!("{} ⟨peak|peaks⟩", …)`. Where the whole sentence changes, an entry has a form of its own, `one`.
 
@@ -74,9 +76,10 @@ npm --prefix ui run dev                               # http://127.0.0.1:5199
 node ui/dev/solve.mjs /tmp                            # solves the example with clicks, one picture per step
 ```
 
-`check-processing.mjs`, `check-signals.mjs`, `check-views.mjs`, `check-other-spectra.mjs`, `check-import.mjs` and `check-head.mjs` in `ui/dev/`
-operate everything that is done with spectra, with mouse and keyboard, and say what they expected. `AILSA_DESK_PAGE` names
-another address than the usual one. Restart Vite before them: after an edit the page may hold a module twice.
+`check-atoms.mjs`, `check-processing.mjs`, `check-signals.mjs`, `check-views.mjs`, `check-other-spectra.mjs`, `check-import.mjs` and
+`check-head.mjs`, `check-correlations.mjs` in `ui/dev/` operate everything that is done with atoms and spectra, with mouse and keyboard, and say what they
+expected. `check-doubts.mjs`, `check-insight.mjs` and `check-candidates.mjs` do the same for what is said beside a result; CI runs them, and
+`solve.mjs`, with the development server. `AILSA_DESK_PAGE` names another address than the usual one. Restart Vite before them: after an edit the page may hold a module twice.
 
 `AILSA_DESK_LSD`, `AILSA_DESK_CHEM_RUNTIME` and `AILSA_DESK_EXAMPLE` say where engine, chemistry runtime and example are. Look at
 the pictures after every change, in light and dark, English and German. `npm run check` has to be clean.

@@ -62,6 +62,13 @@ to its peak and saves the PDF through the dialog of the system. The PDF is kept 
 `report_rules.py` that works it out again from the journal of the project; a sentence without a rule is an error, and so is a
 decision the report does not name. A new sentence needs a new rule. CI runs it after the tests on Linux.
 
+## Pictures of spectra from the window
+
+`ui/src/spectrum/picture.ts` turns what the stage shows into a `PictureWish`: section, lowest contour or magnification, stacked traces and
+the shape of the frame. The core draws it, in the colours for paper. Traces laid over each other are drawn one below the other.
+`ui/dev/check-pictures.mjs` saves pictures by hand and compares them with the stage. While processing is tried out, or an earlier step is
+looked at, no picture is offered: the file would show something else than the stage.
+
 ## Text for journals
 
 `output/journal.rs`. The patterns come from author guidelines and published articles:
@@ -73,6 +80,10 @@ decision the report does not name. A new sentence needs a new rule. CI runs it a
 | Wiley | Eur. J. Org. Chem. 2021, doi:10.1002/ejoc.202100323 |
 | J. Nat. Prod. | author guidelines; table as in doi:10.1021/acs.jnatprod.3c00051 |
 
+- Which proton belongs to which integral is decided in one place, `signals::Stretch`; list, table and NMReDATA use it. A signal alone in
+  its stretch has the shift of its multiplet if that was analysed, else the one of the atom list. The middle of a stretch is the shift
+  of nothing. Several signals in one stretch are written with its limits, `m` and all their positions, and as `ovl` in the table. Two
+  stretches with a signal in the gap between them are the lines of that signal.
 - 1H with two digits, 13C with one; two where two signals would otherwise read the same.
 - A multiplet that cannot be resolved is written with its limits, a signal below another one as `ovl`.
 - The calculated mass is that of the ion, without the electron it lacks.
@@ -87,10 +98,20 @@ CSV (RFC 4180, decimal point, several values in a field separated by semicolons)
 
 ## NMReDATA
 
-`output/nmredata.rs` on top of `spectro_io::formats::nmredata`. Written are structure, assignment, multiplets and the
-correlations in use; those held back or rejected are left out, because the format cannot say that they are doubtful. A record
-that is opened gives atoms, correlations, formula and solvent, all marked as imported. Its structure becomes a fragment that is
-switched off: visible, but no condition. Correlations over more than the usual number of bonds in it are held back.
+`output/nmredata.rs` and `output/original.rs` on top of `spectro_io::formats::nmredata`. A record that is opened gives atoms, correlations,
+formula and solvent, all marked as imported. Its structure becomes a fragment that is switched off, and the window shows it as
+"Structure from the file". Correlations over more than the usual number of bonds in it are held back.
+
+Which structure is written: the one asked for, the one concluded, otherwise the one from the opened record as long as every atom of
+the project is one of its atoms. If there is none of these, nothing is written (`no_conclusion`); the first candidate is an order and
+no result, and the assignment would belong to another structure.
+
+Written are structure, assignment, multiplets and the correlations in use. Correlations held back or rejected are left out, because the
+format cannot say that they are doubtful; those held back only because they are long in the very structure that is written stay. If the
+project began with a record, its lists are the starting point: labels are renamed, correlations removed since are taken out, new ones are
+added, and lists of experiments the search does not use stay as they are. The structure
+of the record is written as it stood in the file, with wedges, drawn hydrogens, SMILES and InChI, because the project knows only the
+constitution. What the file cannot hold is the answer of `export`.
 
 ## A copy to pass on
 

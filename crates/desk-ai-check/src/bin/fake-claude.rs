@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::io::{BufRead as _, Write as _};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::Duration;
 
 fn log(what: &Value) {
@@ -224,9 +224,14 @@ impl Session {
                 // As if it were thinking, so that somebody who watches has time to act.
                 let end = std::time::Instant::now() + Duration::from_millis(ms);
                 while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
-                    if self.input.recv_timeout(left).is_ok_and(|message| self.take(&message)) {
-                        self.aborted("aborted_streaming");
-                        return None;
+                    match self.input.recv_timeout(left) {
+                        Ok(message) if self.take(&message) => {
+                            self.aborted("aborted_streaming");
+                            return None;
+                        }
+                        // The app is gone. Whoever stays keeps its files in use.
+                        Err(RecvTimeoutError::Disconnected) => std::process::exit(0),
+                        _ => {}
                     }
                 }
             } else if step["hang"] == true {

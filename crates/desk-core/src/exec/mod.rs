@@ -1,6 +1,7 @@
 //! Carrying out commands: from a [`Command`] and a state to a set of changes.
 
 pub(crate) mod atoms;
+pub(crate) mod bonds;
 mod conclude;
 mod links;
 mod misc;
@@ -12,8 +13,9 @@ mod signals;
 pub use atoms::in_order;
 
 pub use atoms::next_label;
-pub use conclude::consent as take_down_consent;
-pub use misc::{free_label, kind_name};
+pub use bonds::{named as bonds_named, next_charge, possible as possible_bonds, unusual as unusual_bonds};
+pub use conclude::{consent as take_down_consent, which_one};
+pub use misc::{free_label, kind_name, with_charge};
 pub use rules::rule_sentence;
 
 use crate::command::Command;
@@ -113,10 +115,11 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
             atoms::add(tx, cx, element, *shift, hydrogens, hybrid, proton_shifts, peak)
         }
         Command::AtomsSet { atom, shift, hydrogens, hybrid, charge, valence, proton_shifts } => {
-            atoms::set(tx, cx, atom, *shift, hydrogens, hybrid, *charge, *valence, proton_shifts)
+            atoms::set(tx, cx, atom, *shift, hydrogens, hybrid, *charge, valence, proton_shifts)
         }
         Command::AtomsName { atom, label } => atoms::name(tx, atom, label),
         Command::AtomsRenumber {} => atoms::renumber(tx),
+        Command::AtomsClearShift { atoms } => atoms::clear_shift(tx, cx, atoms),
         Command::AtomsSetEquivalents { atom, count } => atoms::set_equivalents(tx, cx, atom, *count),
         Command::AtomsRemove { atoms } => atoms::remove(tx, atoms),
 
@@ -194,6 +197,11 @@ pub(crate) fn list(names: &[String]) -> Text {
         [a, b, c] => text!("{}, {} and {}", "{}, {} und {}"; a, b, c),
         [a, b, rest @ ..] => text!("{}, {} and {} more", "{}, {} und {} weitere"; a, b, rest.len()),
     }
+}
+
+/// True if something else names this entity: a correlation, a rule, a note.
+fn is_mentioned(tx: &Transaction<'_>, id: &Id) -> bool {
+    tx.base().entities().any(|e| tx.exists(e.id()) && crate::refs::refers_to(e, id))
 }
 
 /// Removes entities together with everything that would point to nothing without them.

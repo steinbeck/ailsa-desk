@@ -35,6 +35,9 @@ pub fn dimensions(m: &Measurement, part: &str) -> Option<u8> {
     there.iter().copied().find(|n| *n == m.dimensions()).or_else(|| there.first().copied())
 }
 
+const DERIVED: &str = "the parameters saved with the spectrum (procs) are missing; the axis was derived from the frequency of the transmitter and may be shifted; compare with the solvent";
+const EDITOR: &str = "the parameters saved with the spectrum (procs) are missing; the axis comes from the settings of the editor (proc), which may belong to another spectrum; compare with the solvent";
+
 impl<'a> Plan<'a> {
     pub fn new(measurement: &'a Measurement<'a>, part: &str) -> Result<Self> {
         let m = measurement;
@@ -52,19 +55,13 @@ impl<'a> Plan<'a> {
                 "the processing parameters are missing; without them the spectrum cannot be read",
             ));
         }
-        if unsaved {
-            remarks.push(
-                "the parameters saved with the spectrum (procs) are missing; those of the editor (proc) were used"
-                    .to_owned(),
-            );
-        }
         if m.acqus.is_empty() {
             remarks.push(
                 "the parameters of the measurement (acqus) are not there; solvent, pulse sequence and kind of experiment are unknown. Open the folder of the whole measurement if you have it"
                     .to_owned(),
             );
         }
-        let (proc2s, _) = if dimensions == 2 {
+        let (proc2s, unsaved2) = if dimensions == 2 {
             parameters(m.source, &folder, ["proc2s", "proc2"])
         } else {
             (Params::default(), false)
@@ -107,10 +104,10 @@ impl<'a> Plan<'a> {
             Self { measurement, real, imaginary, numbers, shape, tile, axes: Vec::new(), experiment, remarks };
         let [rows, columns] = shape;
         if dimensions == 2 {
-            let axis = plan.indirect_axis(rows, &proc2s);
+            let axis = plan.indirect_axis(rows, &proc2s, unsaved2);
             plan.axes.push(axis);
         }
-        let mut direct = plan.shift_axis(columns, &procs, &m.acqus);
+        let mut direct = plan.shift_axis(columns, &procs, &m.acqus, unsaved);
         direct.nucleus = m.direct_nucleus().or_else(|| procs.text("AXNUC").and_then(nucleus));
         plan.axes.push(direct);
         Ok(plan)
@@ -124,19 +121,20 @@ impl<'a> Plan<'a> {
         &self.experiment
     }
 
-    fn indirect_axis(&mut self, rows: usize, proc2s: &Params) -> Axis {
+    fn indirect_axis(&mut self, rows: usize, proc2s: &Params, unsaved: bool) -> Axis {
         let m = self.measurement;
         let kind = m.verdict(2, &Params::default()).indirect;
         if kind == Indirect::Series {
-            return Axis::new(rows, Domain::Time, Unit::Points, 0.0, 1.0);
+            self.remarks.push(format!("a series of {rows} one-dimensional spectra"));
+            return Axis::rows(rows);
         }
         if proc2s.integer("FT_mod") == Some(0) {
             self.remarks.push(
                 "only the direct dimension is transformed; the rows are increments, not a second frequency".to_owned(),
             );
-            return Axis::new(rows, Domain::Time, Unit::Points, 0.0, 1.0);
+            return Axis::rows(rows);
         }
-        let mut axis = self.shift_axis(rows, proc2s, &m.acqu2s);
+        let mut axis = self.shift_axis(rows, proc2s, &m.acqu2s, unsaved);
         axis.nucleus = m.indirect_nucleus().or_else(|| proc2s.text("AXNUC").and_then(nucleus));
         if let (Indirect::Coupling, Unit::Ppm, Some(sf)) = (kind, axis.unit, axis.reference_mhz) {
             axis.unit = Unit::Hertz;
@@ -148,13 +146,27 @@ impl<'a> Plan<'a> {
     }
 
     /// Axis from the processing parameters. The first point lies at `OFFSET`; what is missing or absurd is taken from the
-    /// measurement.
-    fn shift_axis(&mut self, size: usize, procs: &Params, acqus: &Params) -> Axis {
+    /// measurement. `unsaved`: the parameters are those of the editor, set last for whatever spectrum. In 31 of 76 folders with
+    /// both files their offset is another one, by up to 100 ppm; the frequency of the transmitter is off by 0.04 ppm in the middle, but by 10 to 90 on some old consoles.
+    fn shift_axis(&mut self, size: usize, procs: &Params, acqus: &Params, unsaved: bool) -> Axis {
         let carrier = acqus.positive("SFO1").or_else(|| acqus.positive("BF1"));
+        // The width in ppm is what the user set; the one in Hz is not always kept up to date, see the reader of raw data.
+        let measured = acqus.positive("SW").zip(carrier).map(|(ppm, mhz)| ppm * mhz).or(acqus.positive("SW_h"));
+        let nothing = Params::default();
+        let derived = unsaved && carrier.is_some() && measured.is_some();
+        let procs = if derived { &nothing } else { procs };
+        let said = match (unsaved, derived) {
+            (false, _) => None,
+            (true, true) => Some(DERIVED),
+            (true, false) => Some(EDITOR),
+        };
+        if let Some(said) = said.filter(|s| !self.remarks.iter().any(|r| r == s)) {
+            self.remarks.push(said.to_owned());
+        }
         let plausible = |sf: &f64| carrier.is_none_or(|c| (c / sf - 1.0).abs() < 2e-3);
         let stated = procs.positive("SF");
         let reference = stated.filter(plausible).or_else(|| acqus.positive("BF1").filter(plausible)).or(carrier);
-        let width = procs.positive("SW_p").or_else(|| acqus.positive("SW_h"));
+        let width = procs.positive("SW_p").or(measured);
         let (Some(sf), Some(width)) = (reference, width) else {
             self.remarks.push(
                 "reference frequency or spectral width are not stated; the axis counts points instead of ppm"
@@ -175,6 +187,9 @@ impl<'a> Plan<'a> {
         // another spectrometer, so is the other.
         let offset = procs.number("OFFSET").filter(|o| o.abs() < 1e6 && reference == stated);
         let first = offset.unwrap_or_else(|| {
+            if derived {
+                return carrier.map_or(0.0, |c| (c - sf) / sf * 1e6) + ppm / 2.0;
+            }
             self.remarks.push("the position of the first point (OFFSET) is missing or belongs to a wrong reference frequency; the axis was derived from the frequency of the transmitter".to_owned());
             carrier.map_or(0.0, |c| (c - sf) / sf * 1e6) + ppm / 2.0
         });

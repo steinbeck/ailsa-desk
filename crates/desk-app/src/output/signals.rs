@@ -14,6 +14,7 @@ use desk_core::model::{
 };
 use desk_core::problem_of::pose;
 use desk_core::state::{Change, State};
+use desk_core::text::ppm;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -36,8 +37,11 @@ pub struct Case {
     pub found: Option<(Arc<StoredCandidates>, SearchOutcome)>,
     /// Why there are no candidates or no ranking.
     pub trouble: Option<desk_core::text::Text>,
-    /// The structure spoken of: the proposed one, otherwise the first of the list.
+    /// The structure spoken of: the proposed one, without a conclusion the one the opened file came with, otherwise the first
+    /// of the list.
     pub chosen: Option<Candidate>,
+    /// It came with the opened file; no search has found it.
+    pub from_file: bool,
 }
 
 /// What a conclusion was drawn from. Whoever changes any of it later changes the case, not what was concluded.
@@ -139,13 +143,30 @@ fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> 
         Some(Err(refusal)) => (None, Some(refusal.text)),
         None => (None, None),
     };
-    let wanted = key.or(conclusion.as_ref().and_then(|c| c.key.as_deref()));
-    let chosen = list.as_ref().and_then(|l| match wanted {
-        Some(key) => l.items.iter().find(|c| c.key == key),
-        None => l.items.first(),
-    });
+    let concluded = conclusion.as_ref().and_then(Conclusion::structure);
+    let wanted = key.or(concluded.as_deref());
+    let chosen = match (&list, wanted) {
+        (Some(l), Some(name)) => crate::candidates::find(&l.items, name)?,
+        (Some(l), None) => l.items.first(),
+        (None, _) => None,
+    };
+    let mut chosen = chosen.cloned();
+    let mut trouble = trouble;
+    let mut from_file = false;
+    if wanted.is_none() {
+        match super::original::structure(app, &state) {
+            Ok(None) => {}
+            Ok(Some(mut own)) => {
+                // Its place in the list, if the search found it as well.
+                own.rank = list.as_ref().and_then(|l| l.items.iter().find(|c| c.same(&own))).map_or(0, |c| c.rank);
+                (chosen, from_file) = (Some(own), true);
+            }
+            // Another structure must not take its place.
+            Err(refusal) => (chosen, trouble) = (None, Some(refusal.text)),
+        }
+    }
     let outdated = outdated && run.is_some();
-    Ok(Case { conclusion, outdated, chosen: chosen.cloned(), list, found, trouble, run, state })
+    Ok(Case { conclusion, outdated, chosen, from_file, list, found, trouble, run, state })
 }
 
 /// Number of bonds between the atoms of a structure.
@@ -210,11 +231,7 @@ impl Paths {
 
 /// Bonds between the coupled nuclei that count as usual.
 pub fn usual_reach(kind: LinkKind) -> [u8; 2] {
-    match kind {
-        LinkKind::OneBond => [1, 1],
-        LinkKind::Hmbc => [2, 3],
-        LinkKind::Cosy => [3, 3],
-    }
+    kind.usual_reach()
 }
 
 /// Usual reach of a correlation, or the one stated for it.
@@ -295,10 +312,102 @@ pub fn proton_spectrum(state: &State) -> Option<&Spectrum> {
     state.all::<Spectrum>().find(|s| s.kind == SpectrumKind::Proton)
 }
 
-/// All positions, numbered as in the structure.
-pub fn positions(case: &Case) -> Vec<Position> {
-    let state = &case.state;
-    let paths = case.chosen.as_ref().map(Paths::of);
+/// How far a signal of the atom list may lie outside of a stretch that belongs to it. The shift was read from a cross-peak, the
+/// limits from the lines of the 1H spectrum.
+pub const BESIDE: f64 = 0.02;
+/// Widest gap between two stretches that are the lines of one signal: a doublet of 18 Hz at 300 MHz has its middle there.
+const GAP: f64 = 0.05;
+
+/// A stretch of the 1H spectrum with the signals in it. The only place that says which proton belongs to which integral, so that
+/// lists and tables cannot disagree.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stretch {
+    /// Limits, high shift first.
+    pub from: f64,
+    pub to: f64,
+    /// Integral in protons.
+    pub protons: Option<f64>,
+    /// Pattern and couplings, if the stretch was analysed as a whole.
+    pub multiplet: Option<desk_core::model::Multiplet>,
+    /// More than one if the lines of a signal were integrated in parts.
+    pub ranges: Vec<Id>,
+    /// Signals of the atom list: the first of the equivalent atoms, and the shift there.
+    pub signals: Vec<(Id, f64)>,
+}
+
+impl Stretch {
+    /// The shift of a signal: the one measured here if nothing else lies here, otherwise that of the atom list. The middle of a
+    /// stretch is the shift of nothing.
+    pub fn shift_of(&self, listed: f64) -> f64 {
+        match (&self.multiplet, self.signals.len()) {
+            (Some(m), 1) => m.shift,
+            _ => listed,
+        }
+    }
+
+    pub fn overlapped(&self) -> bool {
+        self.signals.len() > 1
+    }
+}
+
+/// The integrated stretches of the 1H spectrum from high to low shift, with the signals of these groups of equivalent atoms.
+fn stretches(state: &State, groups: &[Vec<&Atom>]) -> Vec<Stretch> {
+    let Some(spectrum) = proton_spectrum(state) else { return Vec::new() };
+    let mut found: Vec<(Stretch, Vec<Id>)> = state
+        .all::<Range>()
+        .filter(|r| r.spectrum == spectrum.id)
+        .map(|r| {
+            let stretch = Stretch {
+                from: r.from.max(r.to),
+                to: r.from.min(r.to),
+                protons: r.protons,
+                multiplet: r.multiplet.clone(),
+                ranges: vec![r.id.clone()],
+                signals: Vec::new(),
+            };
+            (stretch, r.atoms.clone())
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.from.total_cmp(&a.0.from));
+    let signals = groups.iter().flat_map(|g| g[0].proton_shifts.iter().map(move |s| (g, *s)));
+    for (group, shift) in signals {
+        let away = |s: &Stretch| (s.to - shift).max(shift - s.from).max(0.0);
+        // Where somebody said whose integral it is, that counts.
+        let named = |names: &[Id]| group.iter().any(|a| names.contains(&a.id));
+        let nearest = |all: &[(Stretch, Vec<Id>)], only_named: bool| {
+            let fits =
+                |(_, (s, names)): &(usize, &(Stretch, Vec<Id>))| away(s) <= BESIDE && (!only_named || named(names));
+            let by_distance = |a: &(usize, &(Stretch, Vec<Id>)), b: &(usize, &(Stretch, Vec<Id>))| {
+                away(&a.1.0).total_cmp(&away(&b.1.0))
+            };
+            all.iter().enumerate().filter(fits).min_by(by_distance).map(|(i, _)| i)
+        };
+        // In a gap between two stretches it is the middle of a signal whose lines were integrated one by one.
+        let above = found.iter().rposition(|(s, _)| s.to > shift);
+        if let Some(i) = above
+            && let Some((below, _)) = found.get(i + 1)
+            && below.from < shift
+            && found[i].0.to - below.from <= GAP
+            && found[i].0.signals.is_empty()
+            && below.signals.is_empty()
+        {
+            let (below, names) = found.remove(i + 1);
+            let (stretch, own) = &mut found[i];
+            stretch.to = below.to;
+            stretch.protons = stretch.protons.zip(below.protons).map(|(a, b)| a + b);
+            stretch.multiplet = None;
+            stretch.ranges.extend(below.ranges);
+            own.extend(names);
+        }
+        if let Some(i) = nearest(&found, true).or_else(|| nearest(&found, false)) {
+            found[i].0.signals.push((group[0].id.clone(), shift));
+        }
+    }
+    found.into_iter().map(|f| f.0).collect()
+}
+
+/// Atoms by signal: equivalent ones together.
+fn groups_of(state: &State) -> Vec<Vec<&Atom>> {
     let mut groups: Vec<Vec<&Atom>> = Vec::new();
     for atom in state.all::<Atom>() {
         let same = |g: &&mut Vec<&Atom>| {
@@ -309,36 +418,34 @@ pub fn positions(case: &Case) -> Vec<Position> {
             None => groups.push(vec![atom]),
         }
     }
+    groups
+}
+
+/// All positions, numbered as in the structure.
+pub fn positions(case: &Case) -> Vec<Position> {
+    let state = &case.state;
+    let paths = case.chosen.as_ref().map(Paths::of);
+    let groups = groups_of(state);
+    let stretches = stretches(state, &groups);
     let name_of = |id: &Id| {
         let group = groups.iter().find(|g| g.iter().any(|a| a.id == *id))?;
         Some(group_name(group))
     };
-    let ranges: Vec<&Range> = match proton_spectrum(state) {
-        Some(spectrum) => state.all::<Range>().filter(|r| r.spectrum == spectrum.id).collect(),
-        None => Vec::new(),
-    };
-    let inside = |r: &Range, shift: f64| shift >= r.from.min(r.to) - 0.005 && shift <= r.from.max(r.to) + 0.005;
     let mut out: Vec<Position> = groups
         .iter()
         .map(|group| {
             let atom = group[0];
             let mine: Vec<Id> = group.iter().map(|a| a.id.clone()).collect();
             let protons = atom.proton_shifts.iter().map(|shift| {
-                let named = ranges.iter().find(|r| r.atoms.iter().any(|a| mine.contains(a)) && inside(r, *shift));
-                let range = named.or_else(|| ranges.iter().find(|r| inside(r, *shift)));
-                // How many different signals lie in the stretch, this one included.
-                let shared = range.map_or(0, |r| {
-                    let all = groups.iter().flat_map(|g| g[0].proton_shifts.iter().map(move |s| (g[0].id.clone(), *s)));
-                    all.filter(|(_, s)| inside(r, *s)).count()
-                });
-                let multiplet = range.filter(|_| shared == 1).and_then(|r| r.multiplet.as_ref());
+                let here = stretches.iter().find(|s| s.signals.iter().any(|(a, at)| *a == atom.id && at == shift));
+                let alone = here.filter(|s| !s.overlapped()).and_then(|s| s.multiplet.as_ref());
                 ProtonSignal {
                     listed: *shift,
-                    shift: multiplet.map_or(*shift, |m| m.shift),
-                    pattern: multiplet.map(|m| m.pattern.clone()),
-                    couplings: multiplet.map(|m| m.couplings.clone()).unwrap_or_default(),
-                    overlapped: shared > 1,
-                    range: range.map(|r| r.id.clone()),
+                    shift: here.map_or(*shift, |s| s.shift_of(*shift)),
+                    pattern: alone.map(|m| m.pattern.clone()),
+                    couplings: alone.map(|m| m.couplings.clone()).unwrap_or_default(),
+                    overlapped: here.is_some_and(Stretch::overlapped),
+                    range: here.and_then(|s| s.ranges.first().cloned()),
                 }
             });
             let partners = |kind: LinkKind| partners(state, kind, &mine, paths.as_ref(), &name_of);
@@ -411,67 +518,87 @@ fn partners(
     (sure, unsure)
 }
 
-/// A signal of the 1H spectrum as journals want it.
+/// A signal of the 1H spectrum as journals want it, or several that lie in one stretch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Multiplet {
+    /// Shift of the signal, the same as in the table; for several the middle of the stretch, which is only there for the order.
     pub shift: f64,
-    /// Limits, high shift first; written for multiplets that cannot be resolved.
+    /// Limits, high shift first; written for multiplets that cannot be resolved and for several signals in one stretch.
     pub from: f64,
     pub to: f64,
     pub pattern: Option<String>,
     pub couplings: Vec<f64>,
-    /// Integral as measured, in protons.
+    /// Integral as measured, in protons; from the atom list where nothing was integrated.
     pub protons: Option<f64>,
     pub positions: Vec<String>,
-    pub range: Option<Id>,
+    pub ranges: Vec<Id>,
+    /// The shifts in it, if there are several.
+    pub overlapped: Vec<f64>,
 }
 
-/// The integrated stretches of the 1H spectrum from high to low shift; without any, the shifts of the atom list.
+impl Multiplet {
+    /// Only its limits can be stated.
+    pub fn is_wide(&self) -> bool {
+        self.from - self.to > 0.015
+            && match self.pattern.as_deref() {
+                Some(pattern) => pattern == "m",
+                // Neither analysed nor known from the atom list: nobody can say where in it the signal lies.
+                None => self.positions.is_empty(),
+            }
+    }
+}
+
+/// The signals of the 1H spectrum from high to low shift: the integrated stretches, and what the atom list holds beside them.
 pub fn multiplets(state: &State, positions: &[Position]) -> Vec<Multiplet> {
-    let spectrum = proton_spectrum(state).map(|s| s.id.clone());
-    let mut out: Vec<Multiplet> = state
-        .all::<Range>()
-        .filter(|r| Some(&r.spectrum) == spectrum.as_ref())
-        .map(|r| {
-            let (from, to) = (r.from.max(r.to), r.from.min(r.to));
-            let here = positions.iter().filter(|p| {
-                let named = p.atoms.iter().any(|a| r.atoms.contains(a));
-                named || (r.atoms.is_empty() && p.protons.iter().any(|h| h.range.as_ref() == Some(&r.id)))
-            });
+    let groups = groups_of(state);
+    let stretches = stretches(state, &groups);
+    let name_of = |id: &Id| positions.iter().find(|p| p.atoms.contains(id)).map(|p| p.name.clone());
+    let mut out: Vec<Multiplet> = stretches
+        .iter()
+        .map(|s| {
+            let several = s.overlapped();
+            let known = s.multiplet.as_ref();
             Multiplet {
-                shift: r.multiplet.as_ref().map_or((from + to) / 2.0, |m| m.shift),
-                from,
-                to,
-                pattern: r.multiplet.as_ref().map(|m| m.pattern.clone()),
-                couplings: r.multiplet.as_ref().map(|m| m.couplings.clone()).unwrap_or_default(),
-                protons: r.protons,
-                positions: sorted_names(here.map(|p| p.name.clone())),
-                range: Some(r.id.clone()),
+                shift: match s.signals.as_slice() {
+                    [(_, listed)] => s.shift_of(*listed),
+                    [] => known.map_or((s.from + s.to) / 2.0, |m| m.shift),
+                    _ => (s.from + s.to) / 2.0,
+                },
+                from: s.from,
+                to: s.to,
+                // A pattern read off several signals together belongs to none of them.
+                pattern: if several { Some("m".into()) } else { known.map(|m| m.pattern.clone()) },
+                couplings: known.filter(|_| !several).map(|m| m.couplings.clone()).unwrap_or_default(),
+                protons: s.protons,
+                positions: sorted_names(s.signals.iter().filter_map(|(a, _)| name_of(a))),
+                ranges: s.ranges.clone(),
+                overlapped: if several { s.signals.iter().map(|x| x.1).collect() } else { Vec::new() },
             }
         })
         .collect();
-    if out.is_empty() {
-        for p in positions {
-            let one = (p.protons.len() == 1).then(|| p.hydrogens.first().copied()).flatten();
-            for h in &p.protons {
-                let protons = one.map_or(1.0, f64::from) * p.atoms.len() as f64;
-                // Different protons in one place are one signal of the list.
-                if let Some(same) = out.iter_mut().find(|m| (m.shift - h.shift).abs() < 0.005) {
-                    same.protons = same.protons.map(|n| n + protons);
-                    same.positions = sorted_names(same.positions.drain(..).chain([p.name.clone()]));
-                    continue;
-                }
-                out.push(Multiplet {
-                    shift: h.shift,
-                    from: h.shift,
-                    to: h.shift,
-                    pattern: None,
-                    couplings: Vec::new(),
-                    protons: Some(protons),
-                    positions: vec![p.name.clone()],
-                    range: None,
-                });
+    let covered =
+        |atom: &Id, shift: f64| stretches.iter().any(|s| s.signals.iter().any(|(a, x)| a == atom && *x == shift));
+    for p in positions {
+        let one = (p.protons.len() == 1).then(|| p.hydrogens.first().copied()).flatten();
+        for h in p.protons.iter().filter(|h| !p.atoms.first().is_some_and(|a| covered(a, h.listed))) {
+            let protons = one.map_or(1.0, f64::from) * p.atoms.len() as f64;
+            // Different protons that read the same are one signal of the list; the table has them with the same number.
+            if let Some(same) = out.iter_mut().find(|m| m.ranges.is_empty() && ppm(m.shift) == ppm(h.shift)) {
+                same.protons = same.protons.map(|n| n + protons);
+                same.positions = sorted_names(same.positions.drain(..).chain([p.name.clone()]));
+                continue;
             }
+            out.push(Multiplet {
+                shift: h.shift,
+                from: h.shift,
+                to: h.shift,
+                pattern: None,
+                couplings: Vec::new(),
+                protons: Some(protons),
+                positions: vec![p.name.clone()],
+                ranges: Vec::new(),
+                overlapped: Vec::new(),
+            });
         }
     }
     out.sort_by(|a, b| b.shift.total_cmp(&a.shift));

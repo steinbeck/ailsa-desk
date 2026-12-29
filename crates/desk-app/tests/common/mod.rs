@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 use desk_app::app::{App, Event, Places};
+use desk_app::candidates::Candidate;
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::model::{
@@ -64,6 +65,11 @@ impl Session {
 
     /// Formula, 13C peaks, atoms, integrals and the correlations of COSY and HMBC as the app proposes them.
     pub fn work_through(&self) {
+        self.work_through_without(&[]);
+    }
+
+    /// The same with some 13C signals taken for impurities, as happens to a weak quaternary carbon.
+    pub fn work_through_without(&self, unseen: &[f64]) {
         self.import();
         self.run(Command::SampleSet {
             formula: Some("C14H18O2".into()),
@@ -78,7 +84,7 @@ impl Session {
         let foreign: Vec<Id> = state
             .all::<Peak>()
             .filter(|p| p.spectrum == carbon && p.role == PeakRole::Signal)
-            .filter(|p| SHIFTS.iter().all(|s| (s - p.at[0]).abs() > 0.06))
+            .filter(|p| SHIFTS.iter().all(|s| (s - p.at[0]).abs() > 0.06 || unseen.contains(s)))
             .map(|p| p.id.clone())
             .collect();
         if !foreign.is_empty() {
@@ -100,6 +106,12 @@ impl Session {
         there
     }
 
+    pub fn has_chem(&self) -> bool {
+        let there = self.app.places.chem.is_some();
+        assert!(there || std::env::var_os("AILSA_DESK_REQUIRE_CHEM").is_none(), "the chemistry is missing");
+        there
+    }
+
     /// Integrals, multiplets, the C=O a person sees at once, and a search.
     pub fn solve(&self) -> EngineRun {
         let proton = self.spectrum(SpectrumKind::Proton).id;
@@ -118,6 +130,11 @@ impl Session {
                 Some("199.95 ppm is typical of C=O".into()),
             )
             .unwrap();
+        self.search()
+    }
+
+    /// A search with the entries as they are, to its end.
+    pub fn search(&self) -> EngineRun {
         let run = self.run(Command::SearchStart { long_range: None }).unwrap().remove(0);
         let end = Instant::now() + Duration::from_secs(60);
         loop {
@@ -179,10 +196,60 @@ const STRETCHES: [(f64, f64, f64); 10] = [
     (0.885, 0.835, 3.0),
 ];
 
+/// Searches for the present entries and waits for the result.
+pub fn settled(s: &Session) {
+    s.app.live.once(&s.app);
+    let wanted = desk_core::problem_of::pose(&s.app.state().unwrap()).fingerprint();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while s.app.live.now().is_none_or(|(live, _)| live.problem != wanted) {
+        assert!(std::time::Instant::now() < end);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 /// Writes a file where `AILSA_DESK_LOOK` says, for looking at it.
 pub fn keep(name: &str, content: &[u8]) {
     if let Some(folder) = std::env::var_os("AILSA_DESK_LOOK").map(PathBuf::from) {
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join(name), content).unwrap();
     }
+}
+
+/// Shortest paths between all atoms of a drawing, by the method of Floyd and Warshall.
+fn paths(c: &Candidate) -> Vec<Vec<u32>> {
+    let n = c.atoms.len();
+    let mut d = vec![vec![999; n]; n];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[i] = 0;
+    }
+    for b in &c.bonds {
+        d[b.a as usize][b.b as usize] = 1;
+        d[b.b as usize][b.a as usize] = 1;
+    }
+    for k in 0..n {
+        for i in 0..n {
+            for j in 0..n {
+                d[i][j] = d[i][j].min(d[i][k] + d[k][j]);
+            }
+        }
+    }
+    d
+}
+
+/// Bonds between the nuclei of a correlation, counted on the drawing.
+pub fn length(c: &Candidate, link: &Link) -> Option<u32> {
+    let d = paths(c);
+    let at = |ids: &[Id]| -> Vec<usize> {
+        (0..c.atoms.len()).filter(|i| c.atoms[*i].id.as_ref().is_some_and(|id| ids.contains(id))).collect()
+    };
+    let proton = |i: &usize| c.atoms[*i].h > 0;
+    // To the proton on the atom, and for COSY from the other proton as well.
+    let further = if link.kind == LinkKind::Cosy { 2 } else { 1 };
+    let from: Vec<usize> = at(&link.a).into_iter().filter(|i| link.kind != LinkKind::Cosy || proton(i)).collect();
+    let to: Vec<usize> = at(&link.b).into_iter().filter(proton).collect();
+    from.iter()
+        .flat_map(|a| to.iter().map(move |b| (a, b)))
+        .filter(|(a, b)| a != b)
+        .map(|(a, b)| d[*a][*b] + further)
+        .min()
 }

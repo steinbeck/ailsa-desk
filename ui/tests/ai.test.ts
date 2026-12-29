@@ -74,3 +74,11 @@ test("a wish is told in the language of the window", () => {
   expect(wishWords(wish)).toBe("HMBC 163.11 / 0.93: zurückgehalten → verwendet. It is strong.");
   expect(wishWords({ ...wish, changes: [], why: null })).toBe("Das hat ein Mensch entschieden.");
 });
+
+test("of several verdicts on a conclusion the gravest counts", async () => {
+  const { gravest } = await import("../src/core/verdict");
+  expect(gravest([])).toBeNull();
+  expect(gravest(["holds"])).toBe("holds");
+  expect(gravest(["refuted", "holds"])).toBe("refuted");
+  expect(gravest(["holds", "objections"])).toBe("objections");
+});

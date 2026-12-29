@@ -1,10 +1,10 @@
 //! One run of LSD: write the files, start, watch the clock, read the list.
 
 use super::by_hand::refuse_harm;
-use super::input::{cannot_tell_apart, unknown_atom};
+use super::input::{MOST_COMMANDS, cannot_tell_apart, impossible_atom, unknown_atom};
 use super::split::split;
 use super::{blamed, read_report, read_solutions, write};
-use crate::engine::{Abilities, End, Engine, Input, Part, Task};
+use crate::engine::{Abilities, End, Engine, Input, MISSING, Part, Task, Unable};
 use crate::graph::Structure;
 use crate::problem::{Assignment, Problem, Statement};
 use crate::process;
@@ -16,6 +16,11 @@ use std::time::{Duration, Instant};
 
 const INPUT: &str = "problem.lsd";
 const SOLUTIONS: &str = "problem.sol";
+/// The list is written by then, and reading it takes about as long as writing it. What was found in time is still taken over, but not
+/// for much longer than somebody asked for.
+const READING: Duration = Duration::from_millis(1500);
+/// The same for somebody who pressed "Stop" and waits.
+const READING_STOPPED: Duration = Duration::from_millis(400);
 
 /// LSD at a place on the disk.
 #[derive(Debug, Clone)]
@@ -46,18 +51,25 @@ impl Lsd {
             return Ok(if report.contradiction { End::Contradiction(error) } else { End::Refused(error) });
         }
         let mut solutions = 0u32;
+        let (ended, mut cut) = (Instant::now(), None);
         let list = std::fs::File::open(task.folder.join(SOLUTIONS)).map_err(|e| format!("no list of solutions: {e}"));
         let broken = list
             .and_then(|list| {
                 read_solutions(BufReader::new(list), task.problem, task.assignment, |s| {
                     solutions += 1;
                     take(s);
-                    true
+                    cut = if task.cancel.is_cancelled() {
+                        (ended.elapsed() > READING_STOPPED).then_some(End::Cancelled)
+                    } else {
+                        (Instant::now() > task.deadline.max(ended) + READING).then_some(End::TimeLimit)
+                    };
+                    cut.is_none()
                 })
             })
             .err();
         task.found.store(solutions, Ordering::Relaxed);
-        Ok(match stop {
+        // The rest of the list is unknown, so the search is incomplete even if LSD came to its end.
+        Ok(match stop.or(cut) {
             Some(end) => end,
             None if solutions > task.max_solutions => End::SolutionLimit,
             None => match (broken, report.solutions) {
@@ -82,11 +94,11 @@ impl Engine for Lsd {
     }
 
     fn unavailable(&self) -> Option<String> {
-        (!self.program.is_file()).then(|| "the engine is missing".into())
+        (!self.program.is_file()).then(|| MISSING.into())
     }
 
-    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String> {
-        if let Some(why) = unknown_atom(problem) {
+    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, Unable> {
+        if let Some(why) = unknown_atom(problem).or_else(|| impossible_atom(problem, assignment)) {
             return Err(why);
         }
         if let Some(why) = cannot_tell_apart(problem, assignment) {
@@ -95,7 +107,12 @@ impl Engine for Lsd {
         // Lines added by hand are read by LSD like the others.
         refuse_harm(&problem.extra_lsd).map_err(|e| e.to_string())?;
         // One more than wanted: only then can a complete list be told from one cut short.
-        Ok(write(problem, assignment, max_solutions.saturating_add(1)))
+        let input = write(problem, assignment, max_solutions.saturating_add(1));
+        let has = input.lines.iter().filter(|l| !l.text.starts_with(';')).count();
+        if has > MOST_COMMANDS {
+            return Err(Unable::TooManyStatements { most: MOST_COMMANDS, has });
+        }
+        Ok(input)
     }
 
     fn split(&self, problem: &Problem, assignment: &Assignment) -> Option<Vec<Problem>> {

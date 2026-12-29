@@ -3,11 +3,10 @@ import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
-import { useHoverLit, useLit } from "../core/selection";
-import type { Atom } from "../generated/Atom";
 import type { Spectrum } from "../generated/Spectrum";
 import { ppm } from "../i18n";
 import { AssignHere } from "./AssignHere";
+import { AtomLines } from "./AtomLines";
 import { AxisLine, axisName } from "./AxisLine";
 import { askHere } from "./ask";
 import { setTraces, useBench } from "./bench";
@@ -15,11 +14,13 @@ import { Crosshair } from "./Crosshair";
 import { type Colours, useColours } from "./colours";
 import { type SpectrumData, useSpectrumData } from "./data";
 import { GazeFrame } from "./GazeFrame";
+import { JudgeHere } from "./JudgeHere";
 import type { Layer } from "./layers";
 import { usualLevel } from "./level";
 import { Map2D } from "./Map2D";
 import { Measure, type Stretch } from "./Measure";
-import { arriveSoon, chosenIn, moveSignal, openMenu, removeChosen, stayWhereItWas, useMarking } from "./marking";
+import { arriveSoon, chosenIn, moveSignal, openMenu, stayWhereItWas, useMarking } from "./marking";
+import { AIM, reachOf } from "./other";
 import { PeakMarks } from "./PeakMarks";
 import { nearestTop2D } from "./place";
 import { RealResolution } from "./RealResolution";
@@ -116,8 +117,9 @@ export function Plot2D({
     click: (px, py, event) => {
       setStretch(null);
       const at = [fromPixel(y, height, py), fromPixel(x, width, px)];
-      if (tool === "peak") void attempt(run("peaks.add", { spectrum: id, at, snap: !event.shiftKey }));
-      const reach = [Math.abs(y[1] - y[0]) * (10 / height), Math.abs(x[1] - x[0]) * (10 / width)] as const;
+      const reach = [reachOf(y, height, AIM), reachOf(x, width, AIM)] as const;
+      if (tool === "peak")
+        void attempt(run("peaks.add", { spectrum: id, at, snap: !event.shiftKey, reach: [...reach] }));
       const top = () => nearestTop2D(data.values, [yAxis, xAxis], at as [number, number], reach);
       if (tool === "reference") askHere({ kind: "reference", spectrum: id, at: top(), x: px, y: py });
       if (tool === "slice") {
@@ -138,9 +140,8 @@ export function Plot2D({
       moveCursor({});
       movePlace(null);
     },
-    back: () => {
-      if (tool === "zoom") lookBack(viewKey);
-    },
+    mayBeDouble: () => tool !== "zoom" && (useViews.getState().back[viewKey]?.length ?? 0) > 0,
+    back: () => lookBack(viewKey),
   };
   useZoomBy(viewKey, factor =>
     set(zoomed(x, (x[0] + x[1]) / 2, factor, xAxis), zoomed(y, (y[0] + y[1]) / 2, factor, yAxis), true),
@@ -196,8 +197,6 @@ export function Plot2D({
       ArrowRight: () => push(1, 0) || slide(1, 0) || set([x[0] + w * step, x[1] + w * step], y, false),
       ArrowUp: () => push(0, -1) || slide(0, -1) || set(x, [y[0] - h * step, y[1] - h * step], false),
       ArrowDown: () => push(0, 1) || slide(0, 1) || set(x, [y[0] + h * step, y[1] + h * step], false),
-      Delete: () => void removeChosen(id),
-      Backspace: () => void removeChosen(id),
       ContextMenu: () => {
         const { peaks: ids } = chosenIn(id);
         const box = area.current?.getBoundingClientRect();
@@ -254,7 +253,7 @@ export function Plot2D({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a spectrum is operated with the keyboard
         tabIndex={0}
         role="application"
-        aria-label={`${spectrum.label}, ${axisName(yAxis.nucleus, "ppm")} ${ppm(y[0], 1)} – ${ppm(y[1], 1)}, ${axisName(xAxis.nucleus, "ppm")} ${ppm(x[0])} – ${ppm(x[1])}`}
+        aria-label={`${spectrum.label}, ${axisName(yAxis.nucleus, yAxis.unit)} ${ppm(y[0], 1)} – ${ppm(y[1], 1)}, ${axisName(xAxis.nucleus, xAxis.unit)} ${ppm(x[0])} – ${ppm(x[1])}`}
         onKeyDown={onKeyDown}
         onBlur={region.stop}
         {...pointer}
@@ -262,7 +261,11 @@ export function Plot2D({
         {under ? <Map2D layer={under} x={x} y={y} width={width} height={height} ratio={ratio} areas /> : null}
         <Map2D layer={{ spectrum, data }} x={x} y={y} width={width} height={height} ratio={ratio} />
         <svg className="overlay" width={width} height={height} aria-hidden="true">
-          <AtomLines xAxis={xAxis} yAxis={yAxis} x={x} y={y} width={width} height={height} />
+          <AtomLines
+            x={{ axis: xAxis, span: x, length: width }}
+            y={{ axis: yAxis, span: y, length: height }}
+            height={height}
+          />
           {kept && slicing ? (
             <g className="bench-lines">
               <path d={`M0 ${toPixel(y, height, kept[0]).toFixed(1)}H${width}`} />
@@ -317,12 +320,13 @@ export function Plot2D({
         />
         <ReferenceHere spectrum={spectrum} />
         <AssignHere spectrum={spectrum} />
+        <JudgeHere spectrum={spectrum} />
       </div>
       <div className="plot-right">
-        <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, "ppm")} />
+        <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, yAxis.unit)} />
       </div>
       <div className="plot-bottom">
-        <AxisLine span={x} length={width} side="bottom" name={axisName(xAxis.nucleus, "ppm")} />
+        <AxisLine span={x} length={width} side="bottom" name={axisName(xAxis.nucleus, xAxis.unit)} />
       </div>
     </div>
   );
@@ -418,50 +422,6 @@ function BenchLines({ id, x, y, width, height }: { id: string; x: Span; y: Span;
             <path key={t.at} d={t.along === 1 ? `M0 ${at.toFixed(1)}H${width}` : `M${at.toFixed(1)} 0V${height}`} />
           );
         })}
-    </g>
-  );
-}
-
-/** Shifts of the chosen atoms as lines across the spectrum: where their correlations have to lie. */
-function AtomLines({
-  xAxis,
-  yAxis,
-  x,
-  y,
-  width,
-  height,
-}: {
-  xAxis: Axis;
-  yAxis: Axis;
-  x: Span;
-  y: Span;
-  width: number;
-  height: number;
-}) {
-  const atoms = useAll("atom");
-  const lit = useLit();
-  const near = useHoverLit();
-  const lines: { key: string; d: string; lit: boolean }[] = [];
-  const add = (atom: Atom, value: number, vertical: boolean) => {
-    const at = vertical ? toPixel(x, width, value) : toPixel(y, height, value);
-    if (at < 0 || at > (vertical ? width : height)) return;
-    lines.push({
-      key: `${atom.id} ${vertical} ${value}`,
-      d: vertical ? `M${at.toFixed(1)} 0V${height}` : `M0 ${at.toFixed(1)}H${width}`,
-      lit: lit.has(atom.id),
-    });
-  };
-  for (const atom of atoms) {
-    if (!lit.has(atom.id) && !near.has(atom.id)) continue;
-    if (xAxis.nucleus === "1H") for (const s of atom.proton_shifts) add(atom, s, true);
-    if (yAxis.nucleus === "1H") for (const s of atom.proton_shifts) add(atom, s, false);
-    if (yAxis.nucleus === "13C" && atom.element === "C" && atom.shift !== null) add(atom, atom.shift, false);
-  }
-  return (
-    <g className="atom-lines">
-      {lines.map(l => (
-        <path key={l.key} d={l.d} data-lit={l.lit || undefined} />
-      ))}
     </g>
   );
 }

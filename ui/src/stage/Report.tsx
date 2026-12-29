@@ -5,16 +5,20 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useCandidates } from "../core/candidates";
 import { Refused, request } from "../core/client";
-import { hydrogensName, prettyFormula } from "../core/formula";
-import { useProject } from "../core/project";
+import { hydrogensName, prettyIon } from "../core/formula";
+import { useIsPast, useProject } from "../core/project";
 import { hover, pickMany, useHoverLit, useLit } from "../core/selection";
+import { openDialog } from "../core/stage";
 import type { Check } from "../generated/Check";
 import type { Claim } from "../generated/Claim";
 import type { Correlation } from "../generated/Correlation";
 import type { Position } from "../generated/Position";
 import type { Report as ReportData } from "../generated/Report";
+import type { ReviewVerdict } from "../generated/ReviewVerdict";
 import { type Key, ppm, said, useT } from "../i18n";
+import { CarbonsCompared } from "../insight/CarbonsCompared";
 import { Structure } from "../molecule/Structure";
+import { Button } from "../parts";
 import { Evidence, type Shown } from "./report/Evidence";
 import { SaveBar } from "./report/SaveBar";
 import { chosenBy, correlationName, otherSide, protonSide, signed, whoIs } from "./report/words";
@@ -75,6 +79,7 @@ export function Report() {
           <Checks checks={report.checks} show={show} />
           <Reviews report={report} show={show} />
           <RivalPart report={report} show={show} />
+          <Judgements report={report} />
           <Assignment report={report} show={show} />
           <Correlations report={report} show={show} />
           <Inputs report={report} show={show} />
@@ -104,7 +109,7 @@ function Head({ report }: { report: ReportData }) {
   const { structure, place, mass } = report;
   const facts: [string, ReactNode][] = [];
   if (report.formula) {
-    const formula = prettyFormula(report.formula);
+    const formula = prettyIon(report.formula, report.charge);
     const n = report.unsaturation;
     facts.push([t("report.formula"), n === null ? formula : t("report.formulaText", { formula, n })]);
   }
@@ -128,12 +133,9 @@ function Head({ report }: { report: ReportData }) {
             {t("report.usual", { usual: ppm(report.usual_mean, 1) })}
           </span>
         )}
-        {structure.outside > 0 ? (
-          <span className={structure.outside > (report.usual_outside ?? 0) ? "attention" : "soft"}>
-            <br />
-            {t("report.outside", { n: structure.outside, m: structure.compared })}
-          </span>
-        ) : null}
+        <span className="report-compared">
+          <CarbonsCompared candidate={structure} usual={report.usual_outside ?? 0} />
+        </span>
       </>,
     ]);
   }
@@ -158,8 +160,19 @@ function Head({ report }: { report: ReportData }) {
   return (
     <header className="report-head">
       {report.title ? <p className="soft">{report.title}</p> : null}
-      <h1>{t(`report.${report.headline}` as Key)}</h1>
+      <h1>
+        {report.verdict === "refuted"
+          ? t("report.refuted", { what: t(`report.${report.headline}` as Key) })
+          : t(`report.${report.headline}` as Key)}
+      </h1>
       {who ? <p className="soft">{t("report.drew", { who })}</p> : null}
+      {report.conclusion ? <Checked verdict={report.verdict} /> : null}
+      {report.headline === "from_file" ? (
+        <p>
+          {t("report.fromFileText")}
+          {place ? ` ${t("report.fromFileFound", { place: place[0], n: place[1] })}` : ""}
+        </p>
+      ) : null}
       {report.headline === "not_concluded" ? (
         <p>{structure ? t("report.notConcludedText", { n: place?.[1] ?? 1 }) : t("report.nothing")}</p>
       ) : null}
@@ -255,6 +268,22 @@ function Checks({ checks, show }: { checks: readonly Check[]; show: Show }) {
   );
 }
 
+/** Whether a second AI has checked the conclusion, with the way to have it done. */
+function Checked({ verdict }: { verdict: ReviewVerdict | null }) {
+  const t = useT();
+  const past = useIsPast();
+  return (
+    <p className={verdict === "objections" || verdict === "refuted" ? "attention" : "soft"}>
+      {t(`report.checked.${verdict ?? "none"}`)}{" "}
+      {verdict === null && !past ? (
+        <Button look="quiet" small onPress={() => openDialog("ai", "review")}>
+          {t("ai.review")}
+        </Button>
+      ) : null}
+    </p>
+  );
+}
+
 function Reviews({ report, show }: { report: ReportData; show: Show }) {
   const t = useT();
   if (report.reviews.length === 0) return null;
@@ -272,6 +301,27 @@ function Reviews({ report, show }: { report: ReportData; show: Show }) {
           </ul>
         </div>
       ))}
+    </Part>
+  );
+}
+
+/** What people and the AI thought of single candidates, with the reason each of them gave. */
+function Judgements({ report }: { report: ReportData }) {
+  const t = useT();
+  if (report.judgements.length === 0) return null;
+  return (
+    <Part title={t("judge.title")}>
+      <ul className="claims report-judgements">
+        {report.judgements.map(j => (
+          <li key={j.id} className="judged" data-verdict={j.verdict}>
+            <div>
+              <strong>{t(j.verdict === "favoured" ? "judge.favoured" : "judge.rejected")}</strong> {j.reason}{" "}
+              <span className="soft">({j.by.from === "human" ? t("report.person") : whoIs(j.by)})</span>
+              <p className="small soft selectable">{j.smiles}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </Part>
   );
 }
@@ -407,6 +457,7 @@ function Assignment({ report, show }: { report: ReportData; show: Show }) {
           })}
         </tbody>
       </table>
+      <p className="small soft report-note">{t("report.shiftsFrom")}</p>
     </Part>
   );
 }
@@ -487,7 +538,7 @@ function CorrelationTable({ rows, show }: { rows: readonly Correlation[]; show: 
 function Inputs({ report, show }: { report: ReportData; show: Show }) {
   const t = useT();
   return (
-    <Part title={t("report.inputs")}>
+    <Part title={t(report.searched ? "report.inputs" : "report.inputsSoFar")}>
       <ul className="claims">
         {report.given.map((claim, i) => (
           <ClaimLine key={i} claim={claim} show={show} />

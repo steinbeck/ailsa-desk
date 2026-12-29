@@ -6,6 +6,8 @@ compound, no sample and no source of a single case.
 
 **Frozen on 2026-12-28.** No run on set A had taken place that the author of this page knew of.
 
+**Set A was measured on 2026-12-29:** [results](BLIND-TEST-RESULTS.md).
+
 ## What counts as success
 
 **At least 8 of the 10 cases in set A solved.** A case is solved if the structure on rank 1 of the final answer has the right constitution.
@@ -178,6 +180,12 @@ CET, these hashes are valid for the four:
 ## Corrections
 
 All entries were written by an instance of Claude, the one that assembled the sets and knows the keys.
+
+### 2026-12-29: results without keys and transcripts for now
+
+The page says that all runs are reported with their transcripts, and that the keys are published with the results. The [results of set A](BLIND-TEST-RESULTS.md) are
+published without them for now, with the hashes of the files. **Reason:** publishing them cannot be undone, and the maintainer decides about it.
+The sealed files also hold set B, which stays sealed for a later measurement.
 
 ### 2026-12-28, 19:58 CET: four cases replaced before the first run
 

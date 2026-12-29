@@ -117,7 +117,7 @@ pub(super) fn read(path: &str, lines: &[&str], remarks: &mut Vec<String>) -> Res
     structure.title = title.to_owned();
     structure.spatial = spatial || structure.atoms.iter().any(|a| a.position[2].abs() > 1e-6);
     if structure.atoms.len() > 1 && structure.atoms.windows(2).all(|w| w[0].position == w[1].position) {
-        remarks.push("All atoms of the structure lie at the same point; it has to be drawn anew.".to_owned());
+        remarks.push("All atoms of the structure lie at the same point; the file holds no drawing of it.".to_owned());
     }
     Ok(structure)
 }
@@ -564,7 +564,10 @@ pub(super) fn write(structure: &Structure, out: &mut String) -> Result<(), Strin
     count_hydrogens(&mut plain, &extras, &mut Vec::new());
     let used = used_valence(structure);
 
-    let title: String = structure.title.chars().map(|c| if c.is_control() { ' ' } else { c }).take(80).collect();
+    let title: String = structure.title.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    // As the first line of a record, `$$$$` would end it, `>` begin a tag, and `M  END` end the drawing.
+    let title = title.trim_start_matches(['>', '$', ' ']).replacen("M  ", "M ", usize::from(title.contains("M  END")));
+    let title: String = title.chars().take(80).collect();
     let dimension = if structure.spatial { "3D" } else { "2D" };
     // Program name and dimension in fixed columns; the date is left out so that the same record gives the same file.
     let _ = write!(out, "{}\n  AilsaDsk          {dimension}\n\n", title.trim());

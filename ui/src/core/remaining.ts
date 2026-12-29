@@ -39,6 +39,8 @@ export function remaining(state: LiveState | null): Remaining {
     case "combination_limit":
       return { key: "remains.combinations", values: { n }, tone: "attention", more: "remains.incomplete" };
     case "refused":
+      // A reason that has nothing to do with the entries stands below.
+      if (state.message) return { key: "remains.cannot", tone: "alarm" };
       return { key: "remains.refused", tone: "alarm", more: "remains.refusedText" };
     case "not_run":
       return { key: "remains.notRun", tone: "alarm" };

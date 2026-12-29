@@ -17,6 +17,7 @@ const paths = {
   first: "M4 3.5v9M12 3.5L6.5 8l5.5 4.5",
   earlier: "M10 3.5L5.5 8l4.5 4.5",
   later: "M6 3.5L10.5 8 6 12.5",
+  warning: "M8 2.6l6.2 10.8H1.8zM8 6.6v3.2M8 11.6h.01",
   more: "M3.6 8h.01M8 8h.01M12.4 8h.01",
 } as const;
 

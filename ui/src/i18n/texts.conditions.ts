@@ -143,10 +143,10 @@ export const conditionTexts = define({
   },
   "search.limits": { en: "Limits of a search you start", de: "Grenzen einer gestarteten Suche" },
   "search.time": { en: "Time", de: "Zeit" },
-  "search.solutions": { en: "Solutions", de: "Lösungen" },
+  "search.solutions": { en: "Solutions before the check", de: "Lösungen vor der Prüfung" },
   "search.solutionsHint": {
-    en: "Every assignment of the signals counts. If the limit is reached, the result says so.",
-    de: "Jede Zuordnung der Signale zählt einzeln. Wird die Grenze erreicht, sagt es das Ergebnis.",
+    en: "A solution is one assignment of the signals; one structure can have many. If the limit is reached, the result says so.",
+    de: "Eine Lösung ist eine Zuordnung der Signale; eine Struktur kann viele haben. Wird die Grenze erreicht, sagt es das Ergebnis.",
   },
   "search.combinations": { en: "Combinations", de: "Kombinationen" },
   "search.combinationsHint": {
@@ -156,6 +156,7 @@ export const conditionTexts = define({
   "search.start": { en: "Search with these conditions", de: "Mit diesen Bedingungen suchen" },
   "search.stop": { en: "Stop", de: "Anhalten" },
   "search.running": { en: "Searching…", de: "Suche läuft…" },
+  "search.going": { en: "{s} s of at most {limit} s", de: "{s} s von höchstens {limit} s" },
   "search.last": { en: "Last search", de: "Letzte Suche" },
   "search.old": { en: "The entries have changed since.", de: "Die Einträge haben sich seitdem geändert." },
   "search.oldText": { en: "The text has changed since.", de: "Der Text hat sich seitdem geändert." },
@@ -182,8 +183,8 @@ export const conditionTexts = define({
     de: "Surge bekommt keine Datei, nur diese Befehlszeile. Für die LSD-Eingabe wähle LSD als Engine.",
   },
   "input.nothing": {
-    en: "There is no input: {why}.",
-    de: "Es gibt keine Eingabe: {why}.",
+    en: "There is no input. {why}",
+    de: "Es gibt keine Eingabe. {why}",
   },
   "input.active": { en: "This input was written by hand", de: "Diese Eingabe ist von Hand geschrieben" },
   "input.activeText": {

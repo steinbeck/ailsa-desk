@@ -35,7 +35,7 @@ pub trait Engine: Sync {
     fn name(&self) -> &'static str;
     fn abilities(&self) -> Abilities;
     fn unavailable(&self) -> Option<String>;
-    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String>;
+    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, Unable>;
     fn run(&self, task: &Task<'_>, take: &mut dyn FnMut(Structure)) -> End;
     // Optional; the default says that nothing can be split.
     fn split(&self, problem: &Problem, assignment: &Assignment) -> Option<Vec<Problem>>;
@@ -46,17 +46,19 @@ pub trait Engine: Sync {
 |---|---|
 | `abilities` | `uses`: the parts of a problem it can use, at least in a weaker form. Everything else appears in `SearchResult::unused`, with a note whether the check of the app covers it. `assigns_atoms`: node `i` of a structure is atom `i` of the problem. |
 | `unavailable` | A reason if it cannot run here, usually because the program is missing. The search then ends as `not_run`. |
-| `input` | What the engine will be given, as lines for people to read: an input file, a command line. Each line names the statement it came from. `weakened` lists the ids of statements passed on in a weaker form or not at all. An error means the engine cannot work on this problem (no formula, charged atoms); the search ends as `refused` with this text. |
+| `input` | What the engine will be given, as lines for people to read: an input file, a command line. Each line names the statement it came from. `weakened` lists the ids of statements passed on in a weaker form or not at all. `Unable` says why the engine cannot work on this problem: too many atoms, an element it does not know, charges. Use the variant that fits, not `Other`: the app turns each into a sentence for a chemist (`desk-app/src/reasons.rs`). If all combinations are refused, the search ends as `refused`; if only some are, they count as not searched, never as "nothing fits". |
 | `run` | Runs once and hands each structure to `take`. |
 | `split` | If the engine gets a weaker statement than the problem makes, the problems with stronger statements that make up the whole: a proton on atom 9 *or* 10 becomes one with 9 and one with 10. A part may still contain a weaker statement and is then split again. The search gives the whole two seconds; if that is not enough, it runs the parts side by side and shares the time out among them until all are done. Every solution has to be a solution of one of them, and theirs have to be solutions of the problem. |
 | `blamed` | Optional. The entries an explanation of a contradiction is about, as a guess. The search tells the engine these alone; only if they still contradict each other, and none of them can be left out, does the person read their names. |
 
 ### Atoms, hydrogens, open alternatives
 
-Hydrogen counts and hybridisations may be open in a problem. For an engine with `assigns_atoms`, the search calls `input` and
-`run` once for each combination that agrees with formula and valences; `assignment` holds the values, so the engine never sees
-an open question. An engine without `assigns_atoms` is run once with an empty `assignment`; its structures are compared with
-the problem by kinds of atoms (as many CH3, CH2 ... as required). Links, bonds and rules name atoms and cannot be checked then.
+Hydrogen counts, hybridisations and the numbers of bonds of S, N and P may be open in a problem. For an engine with `assigns_atoms`, the
+search calls `input` and `run` once for each combination that agrees with formula and valences; `assignment` holds the values, and
+`AtomSpec::valence` the number of bonds, so the engine never sees an open question. An engine without `assigns_atoms` is run once for each
+way to read the numbers of bonds, with an empty `assignment`; its structures are compared with the problem by kinds of atoms (as many
+CH3, CH2 ... as required). A number of bonds other than the usual one stands for a group (`formula::group`); an engine that cannot say
+where double bonds lead lists more, and the check removes the rest. Links, bonds and rules name atoms and cannot be checked then.
 They are reported as unused and unchecked, and the functions in `insight` refuse such an engine.
 
 ### Ending
