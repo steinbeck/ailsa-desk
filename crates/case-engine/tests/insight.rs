@@ -6,7 +6,7 @@
 mod common;
 
 use case_engine::check::violation;
-use case_engine::engine::Engine;
+use case_engine::engine::{Abilities, End, Engine, Input, Task, Unable};
 use case_engine::graph::Structure;
 use case_engine::insight::{
     Answer, Conflict, ConflictOptions, Group, Lab, Obstacle, Reading, Verdict, assumptions, common as shared, compare,
@@ -14,7 +14,7 @@ use case_engine::insight::{
 };
 use case_engine::lsd::Lsd;
 use case_engine::problem::{
-    AtomSet, AtomSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec, Statement,
+    Assignment, AtomSet, AtomSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec, Statement,
 };
 use case_engine::search::{Cancel, Candidate, Limits, Outcome, SearchResult, search_with};
 use common::{LIMITS, Naive, atom, bond, cases, drawn, held, hmbc, is_right, link, program, round, with};
@@ -143,10 +143,10 @@ fn two_weak_peaks_that_exclude_each_other() {
     assert_eq!(without(Group::Links), Answer::Fits);
     assert_eq!(without(Group::Bonds), Answer::Nothing);
     assert_eq!(without(Group::Everything), Answer::Fits);
-    // Every pair of atoms takes one run; the questions about statements no more than there are statements.
+    // Every atom and every pair of atoms takes one run; the questions about statements no more than there are statements.
     let decided = p.atoms.iter().filter(|a| a.hydrogens.len() == 1 || a.hybrid.len() == 1).count();
     assert!(found.atoms.complete);
-    let runs = found.runs - decided * (decided - 1) / 2;
+    let runs = found.runs - decided - decided * (decided - 1) / 2;
     assert!(runs <= p.statements().len(), "{runs} runs");
 
     // The contradictory set is one: nothing fits it. And nothing in it is superfluous.
@@ -198,11 +198,7 @@ fn three_wrong_peaks_at_once() {
 #[test]
 fn one_change_that_is_enough_is_named_once() {
     let Some(desk) = Desk::new() else { return };
-    // CH 8 taken for a carbon without hydrogen; the furan oxygen may carry the hydrogen that is left over.
-    let mut p = round(6);
-    p.atoms[7].hydrogens = vec![0];
-    p.atoms[15].hydrogens = vec![0, 1];
-    let found = desk.conflict(&p, Vec::new());
+    let found = desk.conflict(&one_atom_wrong(), Vec::new());
     assert_eq!(found.whole, Some(Answer::Nothing));
     let changes: Vec<Vec<(usize, u8)>> =
         found.atoms.list.iter().map(|l| l.iter().map(|c| (c.atom, c.hydrogens)).collect()).collect();
@@ -210,6 +206,64 @@ fn one_change_that_is_enough_is_named_once() {
     for (i, one) in changes.iter().enumerate() {
         assert!(!changes[..i].contains(one), "twice: {changes:?}");
         assert!(i == 0 || !one.contains(&(7, 1)), "more than needed: {changes:?}");
+    }
+}
+
+/// The example with CH 8 taken for a carbon without hydrogen, and an oxygen that may carry the one left over.
+fn one_atom_wrong() -> Problem {
+    let mut p = round(6);
+    p.atoms[7].hydrogens = vec![0];
+    p.atoms[15].hydrogens = vec![0, 1];
+    p
+}
+
+/// LSD, but its time is up as soon as two atoms are open: what a busy computer does to a larger molecule.
+struct Hurried(Lsd);
+
+impl Engine for Hurried {
+    fn name(&self) -> &'static str {
+        self.0.name()
+    }
+    fn abilities(&self) -> Abilities {
+        self.0.abilities()
+    }
+    fn unavailable(&self) -> Option<String> {
+        self.0.unavailable()
+    }
+    fn input(&self, problem: &Problem, assignment: &Assignment, most: u32) -> Result<Input, Unable> {
+        self.0.input(problem, assignment, most)
+    }
+    fn blamed(&self, problem: &Problem, words: &str) -> Vec<Statement> {
+        self.0.blamed(problem, words)
+    }
+    fn run(&self, task: &Task<'_>, take: &mut dyn FnMut(Structure)) -> End {
+        let open = task.problem.atoms.iter().filter(|a| a.hydrogens.len() > 2).count();
+        if open > 1 { End::TimeLimit } else { self.0.run(task, take) }
+    }
+}
+
+#[test]
+fn one_change_that_is_enough_is_found_without_time_for_pairs() {
+    let Some(desk) = Desk::new() else { return };
+    let engine = Hurried(Lsd::new(&program("AILSA_DESK_LSD").unwrap()));
+    let lab = Lab { engine: &engine, ..desk.lab() };
+    let found = conflict(&lab, &one_atom_wrong(), &ConflictOptions::default(), &|_| {}).unwrap();
+    assert_eq!(found.whole, Some(Answer::Nothing));
+    let changes: Vec<Vec<(usize, u8)>> =
+        found.atoms.list.iter().map(|l| l.iter().map(|c| (c.atom, c.hydrogens)).collect()).collect();
+    assert_eq!(changes, [[(7, 1)]]);
+    assert!(!found.atoms.complete, "no pair was answered");
+}
+
+/// However short the time is: either the change is named, or it is said that not everything was tried.
+#[test]
+fn a_deadline_that_is_too_short_is_admitted() {
+    let Some(desk) = Desk::new() else { return };
+    for time in [1, 20, 60, 150, 400, 1000] {
+        let lab = Lab { limits: Limits { time: Duration::from_millis(time), ..LIMITS }, ..desk.lab() };
+        let found = conflict(&lab, &one_atom_wrong(), &ConflictOptions::default(), &|_| {}).unwrap();
+        let named = found.atoms.list.iter().any(|l| l.len() == 1 && l[0].atom == 7);
+        assert!(named || !found.atoms.complete, "{time} ms: {:?} {:?}", found.whole, found.atoms);
     }
 }
 

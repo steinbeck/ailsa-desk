@@ -61,7 +61,7 @@ pub struct Blame {
     pub core: Vec<Culprit>,
     /// Something fits and every entry stays if these atoms are what is said here: one that is enough by itself, or two.
     pub atoms: Vec<Vec<Culprit>>,
-    /// Every pair of atoms was looked at.
+    /// Every atom by itself and every pair of atoms was looked at.
     pub all_atoms: bool,
     /// Every question about entries was answered in time.
     pub complete: bool,

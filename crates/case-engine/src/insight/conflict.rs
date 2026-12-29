@@ -15,7 +15,7 @@
 //! 4. **Whole groups**, last, because by then most answers follow from what is known: a structure found once answers all
 //!    later questions about sets of statements it satisfies.
 
-use super::exchange::{Changed, exchanges};
+use super::exchange::{Changed, exchanges, single};
 use super::{Bench, InsightError, Lab, Obstacle, obstacles};
 use crate::check::violated;
 use crate::problem::{LinkKind, LinkSpec, Problem, Statement};
@@ -159,9 +159,15 @@ pub fn conflict(
         found.complete = true;
         return Ok(found);
     }
+    let mut alone = Listed::default();
     found.singles = probe.singles();
     tell(&mut found);
     if whole == Answer::Nothing {
+        // Before what takes long: few runs, and the simplest explanation of all.
+        alone = single(&bench, problem, options);
+        // The pairs are still to come.
+        found.atoms = Listed { list: alone.list.clone(), complete: false };
+        tell(&mut found);
         found.core = Some(probe.core());
         tell(&mut found);
     }
@@ -174,7 +180,7 @@ pub fn conflict(
     }
     if whole == Answer::Nothing {
         let core = found.core.as_ref().map_or(&[][..], |c| &c.statements);
-        found.atoms = exchanges(&bench, problem, core, options);
+        found.atoms = exchanges(&bench, problem, core, alone, options);
         tell(&mut found);
     }
     found.groups = probe.groups();

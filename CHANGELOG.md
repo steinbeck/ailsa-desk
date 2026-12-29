@@ -27,6 +27,7 @@ Corrections of what the final review of 0.1.0 found, all of it small. **The firs
 - The message about a damaged project no longer covers the buttons at the lower edge. It stands below the bar at the top and can be closed; the
   warning sign beside *Save as…* brings it back, and the record keeps it.
 - "Why nothing fits" names a change of one atom once and as what it is. It had listed the same change several times and called it a pair.
+  Each atom is tried by itself before pairs are, and if the time was not enough for all, that is said also where something was found.
 - Where no structure fits, the line at the top leads to the reason instead of staying empty.
 - Messages about files that cannot be written or read, about the reference database, archives, pictures and the AI ended in English words of
   the system when the app was set to German, such as "No such file or directory (os error 2)". The reason is now said in both languages; a

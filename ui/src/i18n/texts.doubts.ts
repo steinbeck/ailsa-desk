@@ -64,6 +64,10 @@ export const doubtTexts = define({
     en: "A wrong number of hydrogens or a wrong hybridisation may be the reason as well. There was no time to try every pair of atoms.",
     de: "Auch eine falsche Wasserstoffzahl oder Hybridisierung kann der Grund sein. Für jedes Paar von Atomen reichte die Zeit nicht.",
   },
+  "doubts.blameMoreAtoms": {
+    en: "There was no time to try every atom and every pair of atoms. There may be more of these, also simpler ones.",
+    de: "Nicht jedes Atom und nicht jedes Paar von Atomen wurde geprüft; dafür reichte die Zeit nicht. Es kann weitere solche Änderungen geben, auch einfachere.",
+  },
   "doubts.blameTogether": {
     en: "Only without all of a group does something fit:",
     de: "Nur ohne alle einer Gruppe passt etwas:",

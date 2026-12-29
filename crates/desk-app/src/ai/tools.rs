@@ -278,6 +278,10 @@ const QUESTIONS: &[Question] = &[
             if blame.atoms.is_empty() {
                 let which = if blame.all_atoms { "No" } else { "Not all were tried, but so far no" };
                 out.push_str(&format!("{which} pair of atoms with other hydrogens or hybridisation helps.\n"));
+            } else if !blame.all_atoms {
+                out.push_str(
+                    "Not every atom and pair of atoms was tried; there may be more of these, also simpler ones.\n",
+                );
             }
             if out.is_empty() {
                 out.push_str("No entry could be made out.\n");
