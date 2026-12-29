@@ -62,7 +62,7 @@ the state before 0.1.1 were therefore played in turns on four of these computers
 
 - It did not become more frequent, and it hits any part of the work: import, spectra, conclusion. The median of every part is 50 or 51 ms.
 - The browser names no script for these blocks. In the four rounds over 300 ms the thread waited for 366 to 1104 ms in the part concerned
-  and computed for 242 to 524 ms, as always. So there is nothing to divide. Whether it waited for the graphics or for the processor was not
+  and computed for 242 to 524 ms, which is between 0.8 and 1.5 times the usual. So there is nothing to divide. Whether it waited for the graphics or for the processor was not
   found out.
 - In all four the two further rounds stayed at or below 112 ms.
 
