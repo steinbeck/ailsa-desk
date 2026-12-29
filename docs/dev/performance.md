@@ -44,6 +44,27 @@ development shell; the packaged app has not been measured again on a fresh copy.
   if it takes more than 1.6 times as long as it should.
 - **Blocks.** The browser reports frames that took longer than 50 ms (`long-animation-frame`), with the script responsible. The flow
   first blocks the window for 120 ms on purpose and fails if that is not reported. It counts from the moment the window can be used.
+- **Three rounds when a block is too long.** On the rented computers the limit is 300 ms instead of 100. If a part of the work exceeds it,
+  everything is played twice more with a fresh app, and the middle one of the three values counts for this part. `speed.json` holds all
+  values, and for each part how long the thread of the page was busy and how much of that it computed (`busy`, `computed`).
+
+## Blocks on the Mac of the CI
+
+On 2026-12-29 the flow failed there twice, with 326 and 339 ms, while an M2 with the same package showed nothing over 50 ms. Version 0.1.0 and
+the state before 0.1.1 were therefore played in turns on four of these computers (Apple M1, virtual, 3 threads), 76 rounds each:
+
+| | 0.1.0 | before 0.1.1 |
+|---|---|---|
+| longest block of a round, median | 60 ms | 56 ms |
+| rounds with a block over 100 ms | 9 | 10 |
+| rounds with a block over 300 ms | 3 | 1 |
+| longest of all | 859 ms | 328 ms |
+
+- It did not become more frequent, and it hits any part of the work: import, spectra, conclusion. The median of every part is 50 or 51 ms.
+- The browser names no script for these blocks. In the four rounds over 300 ms the thread waited for 366 to 1104 ms in the part concerned
+  and computed for 242 to 524 ms, as always. So there is nothing to divide. Whether it waited for the graphics or for the processor was not
+  found out.
+- In all four the two further rounds stayed at or below 112 ms.
 
 ## What was changed for it
 
