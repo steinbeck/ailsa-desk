@@ -61,13 +61,7 @@ pub(super) fn exchanges(
         }
     });
     let complete = answers.iter().all(Result::is_ok);
-    let mut list: Vec<Vec<Changed>> = answers.into_iter().filter_map(|a| a.ok().flatten()).collect();
-    // Every pair with an atom that is enough by itself comes to that one change, and what adds to it says nothing new.
-    list.sort();
-    list.dedup();
-    let all = list.clone();
-    let enough = |of: &Vec<Changed>| all.iter().any(|l| l.len() < of.len() && l.iter().all(|c| of.contains(c)));
-    list.retain(|l| !enough(l));
+    let mut list = needed(answers.into_iter().filter_map(|a| a.ok().flatten()).collect());
     // The simplest explanation first: one atom, two atoms taken for each other, then other hydrogens, then another hybridisation.
     let was =
         |c: &Changed| (problem.atoms[c.atom].hydrogens.first().copied(), problem.atoms[c.atom].hybrid.first().copied());
@@ -77,6 +71,17 @@ pub(super) fn exchanges(
         (pair.len(), !swapped, pair.iter().filter(|c| other_hybrid(problem, c)).count())
     });
     Listed { list, complete }
+}
+
+/// Each change once, and none that says more than needed: every pair with an atom that is enough by itself comes to that one change,
+/// or adds something to it that changes nothing.
+fn needed(mut list: Vec<Vec<Changed>>) -> Vec<Vec<Changed>> {
+    list.sort();
+    list.dedup();
+    let all = list.clone();
+    let enough = |of: &Vec<Changed>| all.iter().any(|l| l.len() < of.len() && l.iter().all(|c| of.contains(c)));
+    list.retain(|l| !enough(l));
+    list
 }
 
 fn other_hybrid(problem: &Problem, changed: &Changed) -> bool {
@@ -109,4 +114,17 @@ fn named(problem: &Problem, statements: &[Statement]) -> Vec<usize> {
         }
     }
     atoms
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Changed, needed};
+
+    #[test]
+    fn what_is_enough_is_said_once_and_without_more() {
+        let to = |atom, hydrogens| Changed { atom, hydrogens, hybrid: 3 };
+        let (one, more, pair) = (vec![to(7, 1)], vec![to(3, 2), to(7, 1)], vec![to(3, 2), to(7, 2)]);
+        let list = needed(vec![more, one.clone(), pair.clone(), one.clone(), pair.clone()]);
+        assert_eq!(list, [pair, one], "the other change of the same atom needs its partner");
+    }
 }
