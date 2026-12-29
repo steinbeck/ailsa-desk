@@ -97,7 +97,7 @@ const main = define({
     en: "! More HMBC partners than a methyl group can have (4): what is beyond that reaches further or is none.",
     de: "! Mehr HMBC-Partner, als eine Methylgruppe haben kann (4): Was darüber ist, reicht weiter oder ist keiner.",
   },
-  "atoms.doubtful": { en: "{n} doubtful ⟨one|ones⟩ besides", de: "dazu {n} ⟨zweifelhafter|zweifelhafte⟩" },
+  "atoms.doubtful": { en: "{n} ⟨doubtful one|doubtful ones⟩ besides", de: "dazu {n} ⟨zweifelhafter|zweifelhafte⟩" },
   "atoms.doubtfulMark": {
     en: "After the +: doubtful partners, held back as noise or for less than a tenth of the strongest signal.",
     de: "Nach dem +: zweifelhafte Partner, zurückgehalten als Rauschen oder mit weniger als einem Zehntel des stärksten Signals.",
