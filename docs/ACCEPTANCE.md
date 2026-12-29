@@ -147,6 +147,10 @@ place. If it is missed, the causes are examined, and a second measurement uses n
 measured on 2026-12-29 at `86f7526`: ten of ten solved, each in first place, no run broken off. Cases, conditions and hashes:
 [BLIND-TEST-RESULTS.md](BLIND-TEST-RESULTS.md).
 
+An instance of Claude that had taken no part graded set A again with a script of its own and agrees in all cases, with the application and in the control. It found five faults in
+what the pages said, which are corrected and [listed there](BLIND-TEST-RESULTS.md#second-grading). The weightiest: in one case the right structure was in second place of the
+program's own ranking, and the AI chose it over the first. It is a model of the same family, worked on the same computer and did not check everything, so it does not stand in for a check from outside.
+
 **State: partly.** Done, graded and reported, and the mark is reached. But the same model solved eight of the ten from the formula and the shifts alone, by its own account mostly
 because it recognised the compounds. So the test does not show what the spectra and the app contribute. Keys and transcripts are not published yet; until then nobody
 outside can check the grading. A reviewer confirmed what can be seen without them: the protocol was committed
