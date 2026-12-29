@@ -223,7 +223,8 @@ fn mark(copy: &Path) -> Option<File> {
 /// project. None if another process is working on the copy.
 fn left_behind(copy: &Path) -> Option<bool> {
     match File::open(mark_of(copy)) {
-        Ok(file) => file.try_lock().ok().map(|()| true),
+        // Shared: two that look at the same time must not take each other for somebody at work.
+        Ok(file) => file.try_lock_shared().ok().map(|()| true),
         Err(_) => Some(false),
     }
 }

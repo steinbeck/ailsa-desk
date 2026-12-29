@@ -277,3 +277,25 @@ fn killed_while_saving_the_folder_of_the_person_stays_clean() {
     }
     println!("{left} files were left behind and cleared away");
 }
+
+/// The start page may ask twice at once. Whoever looks whether a project is in use must not make it look so to the other.
+#[test]
+fn an_interrupted_project_is_offered_to_everyone_who_asks() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut core = Core::start(folder.path());
+    core.ask("project.new", &Value::Null).unwrap();
+    core.ask("run", &set_formula("C1H4")).unwrap();
+    core.child.kill().unwrap();
+    core.child.wait().unwrap();
+    let (app, _events) = app(folder.path());
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                for round in 0..200 {
+                    let list = ask(&app, "projects", Value::Null);
+                    assert_eq!(list["unsaved"][0]["interrupted"], true, "round {round}: {list}");
+                }
+            });
+        }
+    });
+}

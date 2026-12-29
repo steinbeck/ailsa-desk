@@ -46,6 +46,8 @@ readable.
 
 ### Fixed
 
+- After a crash the offer to go on where the work stopped was sometimes missing. The work was safe, but nothing led to it.
+- After a quick restart of the app, programs from outside sometimes took it for not running until it was started again.
 - 2D spectra whose size is no power of two stayed empty: all that Mnova writes from JEOL data, many NMRPipe files and strips from
   TopSpin. Spectra of any size are drawn now, also on computers whose graphics card is missing or refuses.
 - A click with the tool Peaks in a spectrum shown as a whole landed in the noise beside the line. It now looks as far as you can aim, and

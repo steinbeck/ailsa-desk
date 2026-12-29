@@ -41,11 +41,20 @@ jobs:
           pattern: next-${{ inputs.name }}
           path: next
           merge-multiple: true
+      # Missing for a release as well; what needs an AI is left out then, and the results say so.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: stand-ins-${{ inputs.name }}
+          path: stand-ins
+          merge-multiple: true
       - name: Install
         run: |
           program=$(e2e/systems/install.sh packages)
           echo "$program"
           echo "PROGRAM=$program" >> "$GITHUB_ENV"
+          folder=$(dirname "$program")
+          [ "$RUNNER_OS" = macOS ] && folder=${program%/Contents/*}
+          if find "$folder" -iname '*fake-claude*' | grep .; then echo "a tool of the tests is in the package" >&2; exit 1; fi
       # Only now, so that the app cannot lean on anything that comes with the test tools.
       - name: Test tools
         run: |
@@ -63,6 +72,7 @@ jobs:
         run: |
           mkdir -p e2e-results
           operate=(node e2e/run.mjs --app "$PROGRAM" --python python --packages packages)
+          [ -d stand-ins ] && operate+=(--stand-ins stand-ins)
           next=(); [ -f next/update.json ] && next=(--next next)
           if [ "$RUNNER_OS" != Linux ]; then
             "${operate[@]}" --out e2e-results "${next[@]}"

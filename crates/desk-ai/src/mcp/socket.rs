@@ -24,17 +24,14 @@ pub(crate) struct Listener {
     #[cfg(windows)]
     inner: interprocess::local_socket::tokio::Listener,
     pub address: String,
-    notice: PathBuf,
 }
 
+/// The file with the address stays: between looking whether it is still ours and removing it, an app started anew may have
+/// written its own there, and would then not be found. An address where nobody listens says the same as none.
+#[cfg(unix)]
 impl Drop for Listener {
     fn drop(&mut self) {
-        #[cfg(unix)]
         let _ = std::fs::remove_file(&self.address);
-        // Another window of the app may have put its own address there.
-        if std::fs::read_to_string(&self.notice).is_ok_and(|a| a == self.address) {
-            let _ = std::fs::remove_file(&self.notice);
-        }
     }
 }
 
@@ -46,13 +43,12 @@ fn random() -> String {
     uuid::Uuid::new_v4().simple().to_string()
 }
 
-fn publish(data: &Path, address: &str) -> io::Result<PathBuf> {
+fn publish(data: &Path, address: &str) -> io::Result<()> {
     use std::io::Write as _;
     let mut file = tempfile::NamedTempFile::new_in(data)?;
     file.write_all(address.as_bytes())?;
-    let path = notice(data);
-    file.persist(&path).map_err(|e| e.error)?;
-    Ok(path)
+    file.persist(notice(data)).map_err(|e| e.error)?;
+    Ok(())
 }
 
 #[cfg(unix)]
@@ -80,8 +76,8 @@ impl Listener {
         std::fs::set_permissions(&unborn, std::fs::Permissions::from_mode(0o600))?;
         std::fs::rename(&unborn, &path)?;
         let address = path.to_string_lossy().into_owned();
-        let notice = publish(data, &address)?;
-        Ok(Self { inner, address, notice })
+        publish(data, &address)?;
+        Ok(Self { inner, address })
     }
 
     pub async fn accept(&self) -> io::Result<Box<dyn Duplex>> {
@@ -127,8 +123,8 @@ impl Listener {
             .name(address.as_str().to_fs_name::<GenericFilePath>()?)
             .security_descriptor(only_owner)
             .create_tokio()?;
-        let notice = publish(data, &address)?;
-        Ok(Self { inner, address, notice })
+        publish(data, &address)?;
+        Ok(Self { inner, address })
     }
 
     pub async fn accept(&self) -> io::Result<Box<dyn Duplex>> {
@@ -169,6 +165,28 @@ mod tests {
                 assert!(Path::new(&listener.address).exists(), "{} is gone", listener.address);
                 std::os::unix::net::UnixStream::connect(&listener.address).unwrap();
             }
+        }
+    }
+
+    /// Restarted quickly, the new app writes down its address while the old one is still leaving.
+    #[test]
+    fn an_app_that_leaves_does_not_take_the_address_of_the_next_with_it() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let _inside = runtime.enter();
+        let data = tempfile::tempdir().unwrap();
+        for round in 0..3000 {
+            let old = Listener::open(data.path()).unwrap();
+            let together = std::sync::Barrier::new(2);
+            let new = std::thread::scope(|s| {
+                s.spawn(|| {
+                    together.wait();
+                    drop(old);
+                });
+                let _inside = runtime.enter();
+                together.wait();
+                Listener::open(data.path()).unwrap()
+            });
+            assert_eq!(address_in(data.path()).as_deref(), Some(new.address.as_str()), "round {round}");
         }
     }
 }
