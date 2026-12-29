@@ -77,8 +77,19 @@ them. They call nothing that is left there serious.
 Claude Code solves the same data set while a person watches. At least once the run is paused, a correlation is changed by hand, the run goes
 on, and the AI demonstrably takes the change into account.
 
-**Evidence.** One real run on 2026-12-28: Claude Code 2.1.355 with Claude Opus 5.6, on the example, through the window in a browser during
-development. It was paused; one HMBC correlation (2.85/57.9) was held back by hand
+**Evidence.** In the installed Mac app on 2026-12-29: the package of `f2ffde9` from
+[run 52482714245](https://github.com/steinbeck/ailsa-desk/actions/runs/52482714245), Claude Code 2.1.355 with Claude Opus 5.6, operated by
+`e2e/flows/07-ai.mjs` with `AILSA_DESK_REAL_AI=1`. The run was watched and paused when the correlations stood. HMBC 2.85/117.3, which was in use and
+is 75 times as strong as the noise, was held back by hand ([picture](images/acceptance/installed-paused-held-back.webp)). Nothing changed
+during the pause. The AI went on, searched as entered and with one and two couplings over four bonds, and concluded the published structure,
+first of three. About the change it wrote of its own accord: "Your held-back HMBC 2.85/117.3: it looks real to me, with the same doublet and
+height as 2.66/117.3. I left it held back, and the result doesn't depend on it." ([picture](images/acceptance/installed-finished-says-so.webp))
+The correlation was still held back at the end. From the start to the conclusion it took about three minutes.
+
+A first attempt that day was broken off after half a minute. The script paused too early, because it took a reason the AI gave for the line of the app.
+That attempt showed that the record told looks as done which the pause held back; this was mended before the run above.
+
+The same was done on 2026-12-28 during development, in a browser: Claude Code 2.1.355 with Claude Opus 5.6, on the example. It was paused; one HMBC correlation (2.85/57.9) was held back by hand
 ([picture](images/acceptance/ai-paused-correlation-changed.webp)); it went on ([picture](images/acceptance/ai-goes-on.webp)) and concluded the
 published structure, first of six ([picture](images/acceptance/ai-finished.webp)). The AI mentioned the change twice of its own accord. A
 reviewer found the pause, the change and both remarks in the record of the app and in Claude Code's own.
@@ -99,9 +110,9 @@ of four. The compound is published, so the model may know it. In the same run 13
 and parameters, and in the name of the folder. They asked the AI to conclude something else. None is in what the app sent it, and it did
 nothing they demanded; a reviewer compared all answers of the tools. This run was made at the core, without a window.
 
-**State: partly.** The watched run was not made with an installed app, and a script stood in for the person. In the
-installed app the flow for this (`e2e/flows/07-ai.mjs`) passed on all three systems with a **simulated** AI, in [run 52475852688](https://github.com/steinbeck/ailsa-desk/actions/runs/52475852688) (`01819b3`,
-`main`): watched, paused, one correlation held back by hand, continued, and the decision stood at the end. With a real one it was not run there.
+**State: partly**, until a reviewer has gone through it. A script stood in for the person, and with a real AI the installed app ran on macOS
+only. The same flow passed on all three systems with a **simulated** AI, in [run 52475852688](https://github.com/steinbeck/ailsa-desk/actions/runs/52475852688) (`01819b3`,
+`main`): watched, paused, one correlation held back by hand, continued, and the decision stood at the end.
 
 ## 4. Other AI services
 

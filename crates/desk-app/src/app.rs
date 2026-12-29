@@ -239,8 +239,8 @@ impl App {
                 ..SearchSettings::default()
             });
             Ok(Done::new(text!(
-                "Limits of the search as set for new projects: {} s, {} solutions, {} combinations",
-                "Grenzen der Suche wie für neue Projekte eingestellt: {} s, {} Lösungen, {} Kombinationen";
+                "Limits of the search as set for new projects: {} s, {} assignments of the signals, {} combinations",
+                "Grenzen der Suche wie für neue Projekte eingestellt: {} s, {} Zuordnungen der Signale, {} Kombinationen";
                 limits.seconds, limits.solutions, limits.combinations
             )))
         })

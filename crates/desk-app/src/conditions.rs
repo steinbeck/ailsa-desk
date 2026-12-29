@@ -252,7 +252,7 @@ fn named(state: &State, posed: &Posed, line: &Line) -> InputLine {
             setting(text!("correlations that may reach further", "Korrelationen, die weiter reichen dürfen"))
         }
         "max_solutions" => setting(text!(
-            "one more than the largest number of solutions, to notice a list cut short",
+            "one more than the largest number of assignments, to notice a list cut short",
             "eine mehr als die größte Lösungszahl, um eine abgeschnittene Liste zu bemerken"
         )),
         from => {
