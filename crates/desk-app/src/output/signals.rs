@@ -224,7 +224,9 @@ impl Paths {
     /// The shortest way a correlation can mean. An atom and its own proton count only if nothing else is possible.
     pub fn shortest(&self, link: &Link) -> Option<u8> {
         let pairs: Vec<(&Id, &Id)> = link.a.iter().flat_map(|a| link.b.iter().map(move |b| (a, b))).collect();
-        let others: Vec<(&Id, &Id)> = pairs.iter().copied().filter(|(a, b)| a != b).collect();
+        // Between equivalent atoms an HSQC peak means each with its own proton, not one with that of the other.
+        let own = link.kind == LinkKind::OneBond;
+        let others: Vec<(&Id, &Id)> = pairs.iter().copied().filter(|(a, b)| (a == b) == own).collect();
         let pairs = if others.is_empty() { pairs } else { others };
         pairs.into_iter().filter_map(|(a, b)| self.span(link.kind, a, b)).min()
     }

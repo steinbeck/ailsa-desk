@@ -9,7 +9,7 @@ use desk_core::command::Command;
 use desk_core::desk::Receipt;
 use desk_core::exec::Refusal;
 use desk_core::model::named::Named;
-use desk_core::model::{Actor, Conclusion, Id, Link, LinkKind, LinkStatus, Peak};
+use desk_core::model::{Actor, Conclusion, Id, Link, LinkKind, LinkStatus};
 use desk_core::problem_of::present_ranking;
 use desk_core::state::State;
 use desk_core::text;
@@ -215,27 +215,14 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
             true,
         ));
     }
-    let always = [checks::CheckKind::ConstitutionOnly, checks::CheckKind::Tried];
+    use checks::CheckKind::{ConstitutionOnly, StrongRejected, Tried};
     let about = checks::Result { outcome: result.outcome, stored: result.stored, ranked: result.ranked, about: key };
     for check in checks::list(app, state, &about) {
-        if check.weight != Weight::Note || always.contains(&check.kind) {
-            open.push(offer(check.text, check.refs, check.weight == Weight::Objection));
+        // Whoever reads the conclusion has to know what was struck out, with a reason or without.
+        let struck = check.kind == StrongRejected;
+        if check.weight != Weight::Note || struck || [ConstitutionOnly, Tried].contains(&check.kind) {
+            open.push(offer(check.text, check.refs, check.weight == Weight::Objection || struck));
         }
-    }
-    // A strong correlation that was struck out by hand is an open question for whoever reads the conclusion.
-    let struck: Vec<&Link> = state
-        .all::<Link>()
-        .filter(|l| l.status == LinkStatus::Rejected && l.origin.is_decision())
-        .filter(|l| l.peak.as_ref().and_then(|p| state.get::<Peak>(p)).and_then(|p| p.snr).is_some_and(|s| s > 30.0))
-        .collect();
-    for link in struck {
-        let name = name_of_link(state, link);
-        let why = if link.basis.is_empty() { text!("no reason given", "ohne Begründung") } else { link.basis.clone() };
-        open.push(offer(
-            Text::new(format!("Rejected: {name} ({}).", why.en), format!("Verworfen: {name} ({}).", why.de)),
-            vec![link.id.clone()],
-            false,
-        ));
     }
     Draft { support, open, run }
 }

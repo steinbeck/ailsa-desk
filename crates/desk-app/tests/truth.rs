@@ -291,6 +291,7 @@ fn everything_that_makes_a_result_doubtful() {
     run(&s, search(json!({ "long_range": 1 })), "");
     run(&s, set(&far, Some(LinkStatus::Rejected), None), "");
     s.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
+    run(&s, set(&hmbc(&s, 142.80, 107.20), Some(LinkStatus::Rejected), None), "");
     solved(&s);
     conclude(&s, 2, Language::De, &[]);
     let said = write(&s, "doubtful");
@@ -300,6 +301,7 @@ fn everything_that_makes_a_result_doubtful() {
         "held to fewer bonds",
         "The settings let",
         "taken back",
+        "with a strong cross-peak was rejected",
     ] {
         assert!(said.contains(part), "{part}");
     }
