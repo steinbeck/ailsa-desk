@@ -76,7 +76,7 @@ the same as from single exceptions called by hand. 60,000 random problems agree 
 two entries are enough for it, the app names them, after trying that they really are enough and that neither can be left out. *Why:*
 "the input was rejected" sounds like a fault of the program and hides the best explanation there is.
 
-**D-96 "Why nothing fits" also opens the atoms, two at a time.** A wrong number of hydrogens never comes alone, because the formula
+**D-120 "Why nothing fits" also opens the atoms, two at a time.** A wrong number of hydrogens never comes alone, because the formula
 fixes the sum, and sp2 atoms come in pairs. So every pair of decided atoms is opened, and the answer names what they would have to be.
 Two atoms simply taken for each other come first. If the time was not enough for all pairs, the app says so. *Why:* with two counts
 exchanged and every correlation true, the app blamed only correlations, and offered to hold them back. *Evidence:* 17 of 17 exchanges
