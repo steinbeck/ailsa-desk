@@ -79,8 +79,13 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq rpm > /dev/null; fi
           if [ "$RELEASE" != true ]; then
-            openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/throwaway.pem"
-            export AILSA_DESK_UPDATE_KEYS=$(openssl pkey -in "$RUNNER_TEMP/throwaway.pem" -pubout -outform DER | tail -c 32 | base64)
+            # Without a slash: on Windows the shell takes a key that begins with one for a path and hands on "C:/Program Files/Git/...".
+            key=/
+            while [[ $key == */* ]]; do
+              openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/throwaway.pem"
+              key=$(openssl pkey -in "$RUNNER_TEMP/throwaway.pem" -pubout -outform DER | tail -c 32 | base64)
+            done
+            export AILSA_DESK_UPDATE_KEYS=$key
           fi
           npm run pack
           ls -l dist
