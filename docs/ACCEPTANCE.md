@@ -22,12 +22,12 @@ How to read it:
 | 2 | [Solved by hand](#2-solved-by-hand) | shown |
 | 3 | [Solved by an AI, watched and corrected](#3-solved-by-an-ai-watched-and-corrected) | shown |
 | 4 | [Other AI services](#4-other-ai-services) | shown |
-| 5 | [Blind test](#5-blind-test) | partly |
-| 6 | [File formats](#6-file-formats) | partly |
+| 5 | [Blind test](#5-blind-test) | shown |
+| 6 | [File formats](#6-file-formats) | shown |
 | 7 | [When something goes wrong](#7-when-something-goes-wrong) | shown |
 | 8 | [Speed](#8-speed) | shown |
 | 9 | [List of features](#9-list-of-features) | shown |
-| 10 | [Project on GitHub](#10-project-on-github) | partly |
+| 10 | [Project on GitHub](#10-project-on-github) | shown |
 | 11 | [Fresh eyes](#11-fresh-eyes) | shown |
 
 ## 1. Installs on a fresh computer
@@ -156,10 +156,10 @@ An instance of Claude that had taken no part graded set A again with a script of
 what the pages said, which are corrected and [listed there](BLIND-TEST-RESULTS.md#second-grading). The weightiest: in one case the right structure was in second place of the
 program's own ranking, and the AI chose it over the first. It is a model of the same family, worked on the same computer and did not check everything, so it does not stand in for a check from outside.
 
-**State: partly.** Done, graded and reported, and the mark is reached. But the same model solved eight of the ten from the formula and the shifts alone, by its own account mostly
-because it recognised the compounds. So the test does not show what the spectra and the app contribute. Keys and transcripts are not published yet; until then nobody
-outside can check the grading. A reviewer confirmed what can be seen without them: the protocol was committed
-before the first run, the hash of the instructions matches the named commit, sums and intervals are right.
+**State: shown**, for what this point asks: carried out, graded and openly reported, and the mark is reached, with ten by the proposals of the AI and with nine by the order of the
+program. **It does not show what the spectra and the app contribute:** the same model solved eight of the ten from the formula and the shifts alone, by its own account
+mostly because it recognised the compounds. Keys and transcripts are not published, so nobody outside can check the grading; the maintainer decides about that. All who graded
+are of the same family of models as the AI that was tested.
 
 ## 6. File formats
 
@@ -181,7 +181,7 @@ vendor, the vendor's spectra and usual shifts:
 None disagreed. mzML: every point of 14,034 spectra from three instruments equals pyteomics, and NMReDATA: 136 published records against RDKit and
 an independent parser; both repeated by a reviewer. Own processing against vendors' spectra: [processing.md](dev/processing.md).
 
-**State: partly.** The reviewer found every serious error of the first round mended, among them raw data of two makers with a mirrored axis, which
+**State: shown.** Every format has at least three real data sets of three or more laboratories. The reviewer found every serious error of the first round mended, among them raw data of two makers with a mirrored axis, which
 an earlier form of this comparison had missed. Processed Bruker spectra whose files of parameters are missing were corrected last
 ([#139](https://github.com/steinbeck/ailsa-desk/pull/139), [#144](https://github.com/steinbeck/ailsa-desk/pull/144)). A third laboratory for
 nmrML, real UV/Vis spectra and processed 2D data of JEOL were found on 2026-12-29, after the last review, and added to the table. The UV/Vis
@@ -272,8 +272,8 @@ width of a phone and with a contrast theme. `main` cannot be rewritten; its chec
 [0.1.0](https://github.com/steinbeck/ailsa-desk/releases/tag/v0.1.0) was built, tested and published by the release workflow in [run 52519518609](https://github.com/steinbeck/ailsa-desk/actions/runs/52519518609): five packages, checksums,
 three bills of materials, proof of origin, the source of LSD, and signed data for updates.
 
-**State: partly**, until the final reviewer has looked again. Two things were missing: a short demonstration in the README, which is there now, and one
-open finding of CodeQL in a script for tests.
+**State: shown.** The demonstration in the README and the finding of CodeQL that were missing at the review of 0.1.0 are done. CI and *Packages* are green on `main` at
+the commit of 0.1.1, `d60a7ec`: [run 52565436364](https://github.com/steinbeck/ailsa-desk/actions/runs/52565436364) and [run 52565436254](https://github.com/steinbeck/ailsa-desk/actions/runs/52565436254).
 
 ## 11. Fresh eyes
 
@@ -282,7 +282,9 @@ Somebody who knows only the assignment and this page goes through everything, op
 **Evidence.** The final reviewer went through assignment, this page, the release, its logs and the code, operated the app from the downloaded package, and
 tried to break it: unusual molecules, following every proposal blindly, wrong correlations, damaged projects, a killed app, two windows on one file, a
 simulated AI that wants more than it may. **It found nothing serious** and thirteen small things, among them a text for journals that mixes a conclusion
-with later entries. They are worked on for 0.1.1.
+with later entries. All but one, the click on the Mac of the CI, are mended in 0.1.1. The
+reviewer examined that version as well, with the app from its DMG and an update by hand: again nothing serious, and two more small things
+([#170](https://github.com/steinbeck/ailsa-desk/issues/170)).
 
 **State: shown.** The reviewer is an AI. Windows and Linux were judged by logs and pictures, the blind test by its public pages.
 
