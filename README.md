@@ -185,6 +185,9 @@ the one we built, and how to open it without switching off any protection.
 
 ## First structure
 
+**[Your first structure in ten minutes](docs/first-structure.md)** ([Deutsch](docs/first-structure.de.md)): every step with what you should see, and
+what to do if you do not. In short:
+
 1. Start the app and choose **Try the example**: six spectra of a natural product, C14H18O2. A tour of about ten minutes explains each
    step; you can leave it at any time.
 2. Enter the formula at the top left.

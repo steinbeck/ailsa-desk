@@ -1,4 +1,4 @@
-// Takes the pictures of README and website: solves the example with clicks and shows five views, light and dark. The section
+// Takes the pictures of README and website: solves the example with clicks and shows eight views, light and dark. The section
 // of the HMBC for the head of the website comes from the core as SVG (chart.svg).
 //   node dev/pictures.mjs <folder>        (AILSA_DESK_PAGE as for the other scripts)
 import { writeFileSync } from "node:fs";
@@ -35,6 +35,9 @@ await page.waitForSelector(".chip");
 await page.locator(".formula").fill("C14H18O2");
 await page.keyboard.press("Enter");
 await step(/Pick above/);
+// For the page about the first structure, as the three at the end.
+await step("Look at them");
+await take("first-signals");
 for (let i = 0; i < 4 && (await offered(/is impurity/)); i++) await step(/is impurity/);
 await step("Propose atoms");
 await step(/Propose correlations from COSY/);
@@ -67,8 +70,8 @@ await settled();
 await view("Correlations");
 await take("correlations");
 await view("Doubts");
-await page.locator(".whatif tbody .button").first().waitFor({ timeout: 60000 });
-await page.locator(".whatif").scrollIntoViewIfNeeded();
+await page.locator(".whatif:not(.stability) tbody .button").first().waitFor({ timeout: 60000 });
+await page.locator(".whatif:not(.stability)").scrollIntoViewIfNeeded();
 await take("doubts");
 await view("Compare");
 await page.waitForTimeout(500);
@@ -78,8 +81,16 @@ await page.getByRole("dialog").getByRole("list").first().waitFor();
 await page.waitForTimeout(500);
 await take("ai");
 await page.keyboard.press("Escape");
+await page.locator("#side-right").getByRole("button", { name: "Conclude…" }).click();
+await page.getByRole("dialog").getByText("Still open").waitFor();
+await take("first-conclusion");
+await page.getByRole("button", { name: "Record conclusion" }).click();
+await page.locator(".conclusion").waitFor();
+await view("Report");
+await page.getByRole("heading", { name: "Proposed structure" }).waitFor();
+await take("first-report");
 check(
   "the right structure comes first",
-  /1\.9 ppm/.test((await page.locator(".candidate-text").first().textContent()) ?? ""),
+  /1\.9 ppm/.test((await page.locator(".candidate").first().textContent()) ?? ""),
 );
 await finish(browser);

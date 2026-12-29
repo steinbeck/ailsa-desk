@@ -8,6 +8,7 @@ readable.
 
 ### Added
 
+- A page that leads from the download to the report in ten minutes, in English and German.
 - The search for actions finds what stood only on buttons before: calling signals solvent or impurity, proposing correlations, allowing
   four bonds, adding an atom, favouring or rejecting a candidate, taking back a single step.
 - Correlations as a list beside the cross table: HSQC, HMBC and COSY with signal, atoms, state and origin, sorted by any column.
