@@ -43,7 +43,7 @@ pub struct Scans {
 /// Table of contents of the run a mass spectrum was taken from; empty for files with a single spectrum.
 pub fn scans(app: &App, state: &State, id: &Id) -> Result<Scans, Refusal> {
     let spectrum = state.get::<Spectrum>(id).ok_or_else(|| Refusal::not_found(id))?;
-    let (source, finds) = app.stored_source(&spectrum.source)?;
+    let (source, finds) = app.stored_source(spectrum)?;
     let is_run = finds.iter().any(|f| f.path == spectrum.path && f.format == spectro_io::Format::MzMl);
     if !is_run {
         return Ok(Scans { scans: Vec::new(), total: 0, remarks: Vec::new() });

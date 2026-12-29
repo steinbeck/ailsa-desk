@@ -3,10 +3,10 @@
 
 mod bench;
 
-use bench::empty;
+use bench::{empty, example, example_archive};
 use desk_app::spectra::{ImportReport, SpectrumWords};
 use desk_core::command::Command;
-use desk_core::model::{SourceFiles, Spectrum};
+use desk_core::model::{SourceFiles, Spectrum, SpectrumKind};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -184,4 +184,42 @@ fn what_is_not_there_is_said_once() {
     let text = b.attempt(desk_core::command::Command::DataImport { paths }).unwrap_err().text;
     assert_eq!(text.en, "“Messung” cannot be opened: it does not exist.");
     assert_eq!(text.de, "„Messung“ lässt sich nicht öffnen: es ist nicht vorhanden.");
+}
+
+/// As after the rescue of a damaged project: the files of one spectrum are gone, those of the others are there.
+#[test]
+fn a_spectrum_whose_files_are_lost_says_so_and_what_helps() {
+    let b = example();
+    let file = b.folder.path().join("example.ailsadesk");
+    b.app.save_as(&file).unwrap();
+    let (carbon, proton) = (b.spectrum(SpectrumKind::Carbon), b.spectrum(SpectrumKind::Proton));
+    let source: SourceFiles = b.get(&carbon.source);
+    let own = source.files.iter().filter(|f| f.path.starts_with(&format!("{}/", carbon.path))).collect::<Vec<_>>();
+    assert!(!own.is_empty() && own.len() < source.files.len(), "{} of {}", own.len(), source.files.len());
+    let db = rusqlite::Connection::open(&file).unwrap();
+    for file in own {
+        db.execute("DELETE FROM files WHERE sha256 = ?1", [&file.sha256]).unwrap();
+    }
+    drop(db);
+    b.app.finish();
+    b.app.open_project(&file).unwrap();
+
+    let refusal = b.app.spectrum_data(&carbon.id).unwrap_err();
+    assert_eq!(refusal.code, "lost");
+    // Looking is no change, so nothing is said about one.
+    assert!(!refusal.text.en.contains("change") && !refusal.text.de.contains("Änderung"), "{refusal}");
+    assert!(refusal.text.en.contains("lost") && refusal.text.en.contains("Open the original again"), "{refusal}");
+    assert!(refusal.text.de.contains("verloren") && refusal.text.de.contains("Öffne das Original"), "{refusal}");
+    b.app.spectrum_data(&proton.id).expect("the files of this one are there");
+    let clean = b.folder.path().join("clean.ailsadesk");
+    let refusal = desk_app::output::clean::save(&b.app, &clean).unwrap_err();
+    assert!(
+        refusal.text.en.contains("copy was not made") && refusal.text.en.contains("Open the originals"),
+        "{refusal}"
+    );
+
+    // What the sentence promises.
+    b.run(Command::DataImport { paths: vec![example_archive().to_string_lossy().into_owned()] });
+    b.app.spectrum_data(&carbon.id).expect("the original has them");
+    desk_app::output::clean::save(&b.app, &clean).expect("nothing is missing any more");
 }

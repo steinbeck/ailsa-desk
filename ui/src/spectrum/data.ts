@@ -115,6 +115,8 @@ export function useSpectrumData(spectrum: Spectrum | null): { data: SpectrumData
     failure: null,
   });
   const name = spectrum ? versionOf(spectrum) : "";
+  // Files that were lost come back when the original is taken in again.
+  const sources = useProject(s => allOf(s.entities, "source").length);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `name` stands for everything that matters of the spectrum
   useEffect(() => {
     if (!spectrum) return;
@@ -126,7 +128,7 @@ export function useSpectrumData(spectrum: Spectrum | null): { data: SpectrumData
     return () => {
       current = false;
     };
-  }, [name]);
+  }, [name, sources]);
   // While a new version is on its way the old picture stays, so that nothing flickers.
   return spectrum && state.data?.id === spectrum.id
     ? state

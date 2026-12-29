@@ -7,7 +7,7 @@ import { AboutWindow } from "./around/About";
 import { ActionSearch } from "./around/ActionSearch";
 import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
-import { Messages, SaveWord } from "./around/Messages";
+import { DamageSign, Messages, SaveWord } from "./around/Messages";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
 import { UpdateNews, UpdateWindow } from "./around/Update";
@@ -113,7 +113,6 @@ export function App() {
 function Workplace() {
   const t = useT();
   const view = useStage(s => s.view);
-  const damage = useProject(s => s.damage);
   const past = useProject(s => s.past);
   const spectra = usePreferences(s => s.spectra_appearance);
   const { open, width } = useColumns();
@@ -187,12 +186,6 @@ function Workplace() {
           <RecordPanel />
         </Safe>
       </aside>
-      {damage ? (
-        <div className="notice alarm" role="alert">
-          <p>{said(damage)}</p>
-          <Button onPress={() => void saveAs()}>{t("save.as")}</Button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -210,9 +203,12 @@ function SaveState() {
   if (!saved || (empty && !saved.name)) return null;
   if (!saved.name) {
     return (
-      <Button look="quiet" small hint={t("save.unnamed")} onPress={() => void saveAs()}>
-        {t("save.as")}
-      </Button>
+      <>
+        <DamageSign />
+        <Button look="quiet" small hint={t("save.unnamed")} onPress={() => void saveAs()}>
+          {t("save.as")}
+        </Button>
+      </>
     );
   }
   const name = saved.name.replace(/\.ailsadesk$/i, "");

@@ -11,6 +11,10 @@ readable.
 - Mac: LSD and Surge in the package are the files that `engines/SOURCES.json` names. In 0.1.0 packing had signed them again, which changed
   their checksums, not what they do.
 - `SHA256SUMS` has a proof of its origin, like all other files of a release.
+- The message about a damaged project no longer covers the buttons at the lower edge. It stands below the bar at the top and can be closed; the
+  warning sign beside *Save as…* brings it back, and the record keeps it.
+- A spectrum whose files were lost with a damaged project says so, and that opening the original again brings it back. It said that a change
+  had not been saved. The other spectra of the same import can be seen again; before, one lost file took all of them away.
 
 ## [0.1.0] - 2026-12-29
 

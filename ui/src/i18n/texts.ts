@@ -39,6 +39,7 @@ const main = define({
   "save.done": { en: "Saved", de: "Gesichert" },
   "save.pending": { en: "Saving…", de: "Wird gesichert…" },
   "save.failed": { en: "Not saved", de: "Nicht gesichert" },
+  "save.damaged": { en: "Damaged file", de: "Beschädigte Datei" },
   "save.replace": { en: "Replace", de: "Ersetzen" },
   "save.replaceProtected": { en: "Replace all the same", de: "Trotzdem ersetzen" },
   "start.title": { en: "Which structure fits your spectra?", de: "Welche Struktur passt zu Deinen Spektren?" },

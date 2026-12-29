@@ -12,7 +12,7 @@ use crate::spectra::FINDS;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
 use desk_core::model::{EngineRun, SourceFiles};
-use desk_core::store::{Store, sha256_hex};
+use desk_core::store::{Store, StoreError, sha256_hex};
 use desk_core::text;
 use desk_core::text::Text;
 use serde::{Deserialize, Serialize};
@@ -278,6 +278,16 @@ fn failed(why: &dyn std::fmt::Display) -> Refusal {
     }
 }
 
+fn lost() -> Refusal {
+    Refusal {
+        code: "lost".into(),
+        text: text!(
+            "The cleaned copy was not made: imported files are lost because the project file was damaged. Open the originals again.",
+            "Die bereinigte Kopie wurde nicht angelegt: Eingelesene Dateien sind verloren, weil die Projektdatei beschädigt war. Öffne die Originale noch einmal."
+        ),
+    }
+}
+
 /// The same numbers before and after, for every part of every spectrum.
 fn compare(before: &MemorySource, after: &MemorySource, old: &[Find], new: &[Find]) -> Result<(), String> {
     for (a, b) in old.iter().zip(new).filter(|(a, _)| a.format != Format::NmreData) {
@@ -344,7 +354,10 @@ fn make(app: &App, path: &Path) -> Result<Cleaned, Refusal> {
             let (mut before, mut after) = (Vec::new(), Vec::new());
             let mut changed = BTreeMap::new();
             for file in &source.files {
-                let content = desk.store().file(&file.sha256)?;
+                let content = desk.store().file(&file.sha256).map_err(|e| match e {
+                    StoreError::Damaged(_) => lost(),
+                    e => e.into(),
+                })?;
                 let new = without_names(&file.path, &content);
                 cleaned.files += u32::from(new.is_some());
                 let kept = new.as_ref().unwrap_or(&content);
