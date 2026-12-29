@@ -103,7 +103,8 @@ export default async function flow({ start, step, shot, folder, standIn }) {
   let before = "";
   await step("it is watched, and paused when the correlations are there", async () => {
     // The view goes along with the AI, so the record tells how far it is.
-    const there = async () => (await record()).some(line => /HMBC.*(correlations|Korrelationen)/s.test(line));
+    // Its reasons may speak of correlations long before there are any, so the line of the app counts.
+    const there = async () => (await record()).some(line => /HMBC: \d+ (correlations?|Korrelation(en)?)\b/.test(line));
     for (const ends = Date.now() + 900_000; !(await there()); await sleep(100)) {
       assert.ok(Date.now() < ends, "no correlations after a quarter of an hour");
       // It may ask something before it gets that far.

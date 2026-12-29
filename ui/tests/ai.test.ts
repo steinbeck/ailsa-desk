@@ -43,6 +43,19 @@ test("words that are withdrawn take only themselves away", () => {
   expect(useAi.getState().said.map(s => s.text)).toEqual(["Stays."]);
 });
 
+test("a look is told when it has happened, not while the run is paused", () => {
+  const looks = () => useAi.getState().said.flatMap(s => (s.look ? [s.look.call] : []));
+  const look = (call: string) => hear({ is: "call", call, tool: "peaks_look", input: { spectrum: "s2" } });
+  hear({ is: "state", state: { state: "paused" } } as RunEvent);
+  look("c1");
+  look("c2");
+  expect(looks()).toEqual([]);
+  hear({ is: "call_ended", call: "c1", is_error: false });
+  // The run was ended before the second.
+  hear({ is: "call_ended", call: "c2", is_error: true });
+  expect(looks()).toEqual(["c1"]);
+});
+
 test("each window of the plan keeps its latest share", () => {
   const plan = (window: string, used: number | null) =>
     hear({ is: "plan", plan: { window, used, resets_at: null, paid_extra: false } });

@@ -75,7 +75,10 @@ export function follow(on: boolean): void {
   if (on) catchUp();
 }
 
-/** Changes under way, by the name of the call: one that is refused leaves no step and would otherwise go unseen. */
+/**
+ * Calls under way, by their name. A change that is refused leaves no step and would otherwise go unseen; a look is told once it
+ * has happened, for while the run is paused the calls of the last answer wait.
+ */
 const pending = new Map<string, Look>();
 
 function addLook(look: Look): void {
@@ -114,15 +117,17 @@ function hear(run: string, news: RunEvent): void {
         retrying: false,
         said: closed(s.said),
       }));
-      if (isLook(news.tool)) addLook(look);
-      else if (!isQuestion(news.tool)) pending.set(news.call, look);
+      if (!isQuestion(news.tool)) pending.set(news.call, look);
       break;
     }
     case "call_ended": {
       useAi.setState({ tool: null });
-      const change = pending.get(news.call);
+      const call = pending.get(news.call);
       pending.delete(news.call);
-      if (change && news.is_error) addLook({ ...change, refused: true });
+      if (!call) break;
+      if (isLook(call.tool)) {
+        if (!news.is_error) addLook(call);
+      } else if (news.is_error) addLook({ ...call, refused: true });
       break;
     }
     case "delivered":
@@ -191,14 +196,20 @@ function spokenIn(line: Line, wished: boolean): Pick<Said, "by" | "text"> | null
 export function looksIn(run: string, lines: readonly Line[]): ReadonlyMap<number, Look> {
   const looks = new Map<number, Look>();
   const changes = new Map<string, Look>();
+  const lineOf = new Map<string, number>();
   for (const line of lines) {
     if (line.line === "call") {
       const look = { run, call: line.call, tool: line.tool, input: line.input };
-      if (isLook(line.tool)) looks.set(line.n, look);
-      else if (!isQuestion(line.tool)) changes.set(line.call, look);
+      if (isLook(line.tool)) {
+        looks.set(line.n, look);
+        lineOf.set(line.call, line.n);
+      } else if (!isQuestion(line.tool)) changes.set(line.call, look);
     } else if (line.line === "result" && line.is_error) {
       const change = changes.get(line.call);
       if (change) looks.set(line.n, { ...change, refused: true });
+      // Nothing was seen: the run ended before, or what it asked for does not exist.
+      const look = lineOf.get(line.call);
+      if (look !== undefined) looks.delete(look);
     }
   }
   return looks;
