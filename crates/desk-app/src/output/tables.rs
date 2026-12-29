@@ -139,7 +139,7 @@ fn molfile(c: &Candidate, title: &str) -> Option<String> {
 }
 
 fn names(state: &State) -> BTreeMap<String, String> {
-    state.all::<Atom>().map(|a| (a.id.to_string(), ascii(&super::signals::position_name(a)))).collect()
+    state.all::<Atom>().map(|a| (a.id.to_string(), ascii(&super::signals::position_name(state, a)))).collect()
 }
 
 /// The candidates with coordinates. `ASSIGNMENT` holds a line for each atom: number in the molfile, position, observed and

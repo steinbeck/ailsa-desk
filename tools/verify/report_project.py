@@ -15,7 +15,8 @@ STATUS = {
 
 
 # What a conclusion is drawn from.
-SETTLED = ("atom", "link", "bond", "rule", "fragment", "search", "peak", "range")
+# What a structure follows from. Integrals, lines of the 1H spectrum, other spectra and names are those of today.
+SETTLED = ("atom", "link", "bond", "rule", "fragment", "search", "peak")
 
 
 def fixed(value, digits=2):
@@ -31,7 +32,8 @@ def signed(value):
 
 
 class Project:
-    def __init__(self, path):
+    def __init__(self, path, as_declared=False):
+        """With `as_declared` the names and protons are those of the conclusion as well: its sentences speak of them."""
         with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
             self.journal = [json.loads(e) for (e,) in db.execute("SELECT entry FROM journal ORDER BY step")]
         self.fold(len(self.journal))
@@ -39,18 +41,27 @@ class Project:
         standing = [c for c in self.all("outcome") if not c["withdrawn"]]
         self.conclusion = standing[-1] if standing else None
         self.reviews = [r for r in self.all("review") if self.conclusion and r["of"] == self.conclusion["id"]]
-        self.changed_since = False
+        self.changed_since, self.renamed, self.protons_moved = False, {}, 0
         if self.conclusion:
             # All outputs show the entries a conclusion was drawn from, whatever became of them.
             name = self.conclusion["id"]
             made = [k for k, e in enumerate(self.journal) for c in e["changes"] if c["id"] == name and c["before"] is None]
             self.fold(made[-1] + 1)
-            then = {i: e for i, e in self.state.items() if e["type"] in SETTLED}
-            bare = lambda entries: {i: without_maker(e) for i, e in entries.items() if e["type"] in SETTLED}
-            self.changed_since = bare(then) != bare(now)
-            if not self.changed_since:
+            then = self.state
+            counts = lambda e: e["type"] in SETTLED and not (e["type"] == "peak" and beside(now.get(e["spectrum"])))
+            old, self.protons_moved = follow(then, now)
+            bare = lambda entries: {i: essence(e, entries) for i, e in entries.items() if counts(e)}
+            self.changed_since = bare(old) != bare(now)
+            self.renamed = {e["label"]: now[i]["label"] for i, e in then.items() if e["type"] == "atom" and i in now and now[i]["label"] != e["label"]}
+            if as_declared:
+                self.state = {**{i: e for i, e in now.items() if not counts(e)}, **{i: e for i, e in then.items() if counts(e)}}
+            elif self.changed_since:
+                given = {i: now[i]["label"] for i, e in then.items() if e["type"] == "atom" and i in now and now[i].get("named")}
+                old = {i: {**e, "label": given.get(i, e["label"])} if e["type"] == "atom" else e for i, e in old.items()}
+                self.renamed = {then[i]["label"]: name for i, name in given.items() if then[i]["label"] != name}
+                self.state = {**{i: e for i, e in now.items() if not counts(e)}, **{i: e for i, e in old.items() if counts(e)}}
+            else:
                 self.fold(len(self.journal))
-            self.state = {**{i: e for i, e in now.items() if e["type"] not in SETTLED}, **then}
         self.atoms = self.all("atom")
         self.links = [l for l in self.all("link") if l["kind"] != "one_bond"]
         self.run = self.basis()
@@ -143,7 +154,11 @@ class Project:
 
     def position(self, name):
         atom = self.state[name]
-        return (atom["label"][1:] if atom["element"] == "C" else atom["label"]).replace("'", "′")
+        label = atom["label"][1:] if atom["element"] == "C" else atom["label"]
+        # C-3a is position 3a, unless there is a C3a as well.
+        if re.match(r"-\d", label) and not any(a["label"] == "C" + label[1:] for a in self.all("atom")):
+            label = label[1:]
+        return label.replace("'", "′")
 
     def called(self, name):
         atom = self.state[name]
@@ -193,6 +208,43 @@ def without_maker(value):
     if not isinstance(value, dict):
         return value
     return {k: without_maker(v) for k, v in value.items() if k not in ("origin", "basis", "measured")}
+
+
+def essence(entry, entries):
+    """The same without names, and shifts as far as anybody reads them."""
+    value = without_maker(entry)
+    if entry["type"] == "atom":
+        group = entry["equivalent"]
+        value = {k: v for k, v in value.items() if k not in ("label", "named")}
+        value["equivalent"] = sorted(i for i, e in entries.items() if group and e["type"] == "atom" and e["equivalent"] == group)
+        value["proton_shifts"] = [round(s, 5) for s in entry["proton_shifts"]]
+    if entry["type"] == "peak":
+        value["at"] = [round(x, 5) for x in entry["at"]]
+    return value
+
+
+def beside(spectrum):
+    """A spectrum no correlation and no carbon comes from: 1H in one dimension, or no NMR at all."""
+    return bool(spectrum) and len(spectrum["axes"]) == 1 and spectrum["axes"][0]["nucleus"] in (None, "1H")
+
+
+def follow(then, now):
+    """The entries of then with their protons where a new reference has put them. Carbons that moved with one stay where they were."""
+    moved = {}
+    for i, e in then.items():
+        if e["type"] == "spectrum" and i in now:
+            moved[i] = [b - a if x["nucleus"] == "1H" else 0 for a, b, x in zip(e["reference"], now[i]["reference"], e["axes"])]
+    went = [round(b - a, 5) for i, e in then.items() if e["type"] == "atom" and i in now for a, b in zip(e["proton_shifts"], now[i]["proton_shifts"])]
+    by = max((x for m in moved.values() for x in m), key=lambda x: (went.count(round(x, 5)), abs(x)), default=0)
+    by = by if went.count(round(by, 5)) > went.count(0) or not by else 0
+    out = {}
+    for i, e in then.items():
+        if e["type"] == "atom":
+            e = {**e, "proton_shifts": [s + by for s in e["proton_shifts"]]}
+        elif e["type"] == "peak" and e["spectrum"] in moved:
+            e = {**e, "at": [x + m for x, m in zip(e["at"], moved[e["spectrum"]] + [0, 0])]}
+        out[i] = e
+    return out, by
 
 
 def decided(origin):

@@ -47,6 +47,10 @@ pub struct Case {
     pub from_file: bool,
     /// Step of the conclusion, if entries were changed since. The entries here are those of then.
     pub changed_since: Option<u64>,
+    /// Atoms with another name than at the time of the conclusion, whose sentences use the earlier one: both names.
+    pub renamed: Vec<(String, String)>,
+    /// How far the shifts of the protons have moved since with a new reference, in ppm.
+    pub protons_moved: f64,
 }
 
 impl Case {
@@ -61,21 +65,13 @@ impl Case {
     }
 }
 
-/// What a conclusion was drawn from. Whoever changes any of it later changes the case, not what was concluded.
-const SETTLED: [Kind; 8] =
-    [Kind::Atom, Kind::Link, Kind::Bond, Kind::Rule, Kind::Fragment, Kind::Search, Kind::Peak, Kind::Range];
+/// What a conclusion was drawn from. Whoever changes any of it later changes the case, not what was concluded. Integrals, the peaks
+/// of the 1H spectrum, names, notes and other spectra are not among it: no structure follows from them, and a text for journals
+/// asks for them when the conclusion is long drawn.
+const SETTLED: [Kind; 7] = [Kind::Atom, Kind::Link, Kind::Bond, Kind::Rule, Kind::Fragment, Kind::Search, Kind::Peak];
 
-/// The entries every output has to show: those the standing conclusion was drawn from, without one those of today. If they were
-/// changed since, the step of the conclusion is returned as well. Searches, reviews and judgements that came later belong to it.
-fn as_concluded(app: &App) -> Result<(Arc<State>, Option<u64>), Refusal> {
-    Ok(match entries_then(app)? {
-        Some((step, state)) => (state, Some(step)),
-        None => (app.state()?, None),
-    })
-}
-
-/// What an entry says, without who made it, for what reason and what was measured for it.
-fn said(entity: Option<&Entity>) -> Option<Value> {
+/// What an entry says, without its name, who made it, for what reason and what was measured for it.
+fn said(state: &State, entity: Option<&Entity>) -> Option<Value> {
     fn bare(value: &mut Value) {
         if let Value::Object(map) = value {
             for name in ["origin", "basis", "measured"] {
@@ -84,46 +80,204 @@ fn said(entity: Option<&Entity>) -> Option<Value> {
             map.values_mut().for_each(bare);
         }
     }
-    let mut value = serde_json::to_value(entity?).ok()?;
+    let entity = entity?;
+    let mut value = serde_json::to_value(entity).ok()?;
     bare(&mut value);
+    if let (Entity::Atom(atom), Value::Object(map)) = (entity, &mut value) {
+        map.retain(|field, _| field != "label" && field != "named");
+        // Equivalent atoms share a word that changes with their numbers. What counts is which atoms they are.
+        let together = state.all::<Atom>().filter(|a| atom.equivalent.is_some() && a.equivalent == atom.equivalent);
+        map.insert("equivalent".into(), together.map(|a| a.id.to_string()).collect::<Vec<_>>().into());
+    }
     Some(value)
+}
+
+/// Equal but for the last digits, which a new reference leaves behind.
+fn alike(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => x == y || x.as_f64().zip(y.as_f64()).is_some_and(|(x, y)| near(x, y)),
+        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(x, y)| alike(x, y)),
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len() && x.iter().all(|(k, x)| y.get(k).is_some_and(|y| alike(x, y)))
+        }
+        _ => a == b,
+    }
+}
+
+fn near(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-6
+}
+
+/// How far the axes were moved by a new reference between two states, as far as the entries of then have to follow. Shifts of
+/// protons do, because stretches and lines of the 1H spectrum are those of today, and nothing is concluded from their absolute
+/// place. A carbon whose shift has moved is another matter: the order of the candidates rests on it.
+struct Moved {
+    axes: BTreeMap<(Id, usize), f64>,
+    /// What the shifts of the protons in the atom list went along with.
+    protons: f64,
+}
+
+impl Moved {
+    fn between(then: &State, now: &State) -> Self {
+        let both: Vec<(&Atom, &Atom)> = then.all::<Atom>().filter_map(|a| Some((a, now.get::<Atom>(&a.id)?))).collect();
+        let carbons: Vec<f64> = both.iter().filter_map(|(a, b)| Some(b.shift? - a.shift?)).collect();
+        let mut axes = BTreeMap::new();
+        let mut of_protons = vec![0.0];
+        for (was, is) in then.all::<Spectrum>().filter_map(|s| Some((s, now.get::<Spectrum>(&s.id)?))) {
+            for (i, (a, b)) in was.reference.iter().zip(&is.reference).enumerate() {
+                let by = b - a;
+                let proton = is.axes.get(i).is_some_and(|x| x.nucleus.as_deref() == Some("1H"));
+                if near(by, 0.0) || (!proton && carbons.iter().any(|c| near(*c, by))) {
+                    continue;
+                }
+                axes.insert((is.id.clone(), i), by);
+                if proton {
+                    of_protons.push(by);
+                }
+            }
+        }
+        // The spectra can be moved together, and the atoms with them, or one alone.
+        let went = |by: f64| {
+            let pairs = both.iter().flat_map(|(a, b)| a.proton_shifts.iter().zip(&b.proton_shifts));
+            pairs.filter(|(a, b)| near(*b - *a, by)).count()
+        };
+        let protons = of_protons.into_iter().rev().max_by_key(|by| went(*by)).unwrap_or_default();
+        Self { axes, protons }
+    }
+
+    /// An entry of then, at its place on the axes of today.
+    fn follow(&self, entity: &mut Entity) {
+        match entity {
+            Entity::Atom(a) => a.proton_shifts.iter_mut().for_each(|s| *s += self.protons),
+            Entity::Peak(p) => {
+                for (i, at) in p.at.iter_mut().enumerate() {
+                    *at += self.axes.get(&(p.spectrum.clone(), i)).copied().unwrap_or_default();
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The standing conclusion's step, the entries it was drawn from, and those of today.
+struct Concluded {
+    step: u64,
+    then: State,
+    now: Arc<State>,
+}
+
+impl Concluded {
+    fn of(app: &App) -> Result<Option<Self>, Refusal> {
+        let now = app.state()?;
+        let Some(conclusion) = now.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned() else {
+            return Ok(None);
+        };
+        app.with_desk(|desk| {
+            let made = |e: &&Entry| e.changes.iter().any(|c| c.id == conclusion.id && c.before.is_none());
+            let step = desk.journal().entries().iter().rfind(made).map(|e| e.step);
+            Ok(step.map(|step| Self { step, then: desk.journal().state_at(step), now }))
+        })
+    }
+
+    fn settled(&self, e: &Entity) -> bool {
+        match e {
+            // Another formula is another case; an exact mass added later only supports it.
+            Entity::Sample(_) => {
+                let (a, b) = (self.then.sample(), self.now.sample());
+                (a.formula, a.charge) != (b.formula, b.charge)
+            }
+            // Lines of the 1H spectrum come with the integrals, bands and masses with other spectra.
+            Entity::Peak(p) => {
+                let spectrum = self.now.get::<Spectrum>(&p.spectrum).or_else(|| self.then.get(&p.spectrum));
+                spectrum.is_none_or(|s| match s.axes.as_slice() {
+                    [axis] => axis.nucleus.as_deref().is_some_and(|n| n != "1H"),
+                    _ => true,
+                })
+            }
+            _ => SETTLED.contains(&e.kind()),
+        }
+    }
+
+    /// The case with the entries of the conclusion; none if they are still the same.
+    fn put_back(&self) -> Option<Arc<State>> {
+        let (then, now) = (&self.then, &self.now);
+        let moved = Moved::between(then, now);
+        let mut back: Vec<Change> = then
+            .entities()
+            .chain(now.entities().filter(|e| then.get_entity(e.id()).is_none()))
+            .filter(|e| self.settled(e))
+            .map(|e| {
+                let mut after = then.get_entity(e.id()).cloned();
+                if let Some(entity) = &mut after {
+                    moved.follow(Arc::make_mut(entity));
+                }
+                Change { id: e.id().clone(), before: now.get_entity(e.id()).cloned(), after }
+            })
+            .filter(|c| c.before != c.after)
+            .collect();
+        // Who entered something and why is no part of what a structure follows from.
+        let same = |c: &Change| match (said(now, c.before.as_deref()), said(then, c.after.as_deref())) {
+            (Some(a), Some(b)) => alike(&a, &b),
+            (a, b) => a == b,
+        };
+        if back.iter().all(same) {
+            return None;
+        }
+        self.rename(&mut back);
+        Some(now.imagined(&back).map_or_else(|| Arc::clone(now), Arc::new))
+    }
+
+    /// Names somebody gave since are kept, unless two atoms would then have the same. The numbers of the app belong to its list of
+    /// atoms: with another list they can mean another atom.
+    fn rename(&self, back: &mut [Change]) {
+        let given = |a: &Atom| self.now.get::<Atom>(&a.id).filter(|n| n.named).map(|n| n.label.clone());
+        let names = self.then.all::<Atom>().map(|a| given(a).unwrap_or_else(|| a.label.clone()));
+        if names.collect::<BTreeSet<_>>().len() < self.then.all::<Atom>().count() {
+            return;
+        }
+        for change in back {
+            if let Some(entity) = &mut change.after
+                && let Entity::Atom(atom) = Arc::make_mut(entity)
+                && let Some(name) = given(atom)
+            {
+                (atom.label, atom.named) = (name, true);
+            }
+        }
+    }
 }
 
 /// The step of the standing conclusion if the entries it was drawn from have changed since, and the case with those entries.
 pub fn entries_then(app: &App) -> Result<Option<(u64, Arc<State>)>, Refusal> {
-    let now = app.state()?;
-    let Some(conclusion) = now.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned() else { return Ok(None) };
-    let drawn = app.with_desk(|desk| {
-        let made = |e: &&Entry| e.changes.iter().any(|c| c.id == conclusion.id && c.before.is_none());
-        let step = desk.journal().entries().iter().rfind(made).map(|e| e.step);
-        Ok(step.map(|s| (s, desk.journal().state_at(s))))
-    })?;
-    let Some((step, then)) = drawn else { return Ok(None) };
-    let settled = |e: &Entity| {
-        // Another formula is another case; an exact mass added later only supports it.
-        let other_formula = || {
-            let (a, b) = (then.sample(), now.sample());
-            (a.formula, a.charge) != (b.formula, b.charge)
+    Ok(Concluded::of(app)?.and_then(|c| Some((c.step, c.put_back()?))))
+}
+
+fn renamed(then: &State, now: &State) -> Vec<(String, String)> {
+    let names = |a: &Atom| Some((a.label.clone(), now.get::<Atom>(&a.id)?.label.clone()));
+    then.all::<Atom>().filter_map(names).filter(|(was, is)| was != is).collect()
+}
+
+/// A sentence from before with the names of today, and the names that were replaced in it.
+pub fn in_new_names<'a>(text: &str, renamed: &'a [(String, String)]) -> (String, Vec<&'a (String, String)>) {
+    let (mut out, mut used) = (String::new(), Vec::new());
+    let inside = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '′');
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let begins = !out.chars().next_back().is_some_and(inside);
+        let fits = |(was, _): &&(String, String)| {
+            rest.strip_prefix(was.as_str()).is_some_and(|after| !after.chars().next().is_some_and(inside))
         };
-        SETTLED.contains(&e.kind()) || (e.kind() == Kind::Sample && other_formula())
-    };
-    let back: Vec<Change> = then
-        .entities()
-        .chain(now.entities().filter(|e| then.get_entity(e.id()).is_none()))
-        .filter(|e| settled(e))
-        .map(|e| Change {
-            id: e.id().clone(),
-            before: now.get_entity(e.id()).cloned(),
-            after: then.get_entity(e.id()).cloned(),
-        })
-        .filter(|c| c.before != c.after)
-        .collect();
-    // Who entered something and why is no part of what a structure follows from.
-    if back.iter().all(|c| said(c.before.as_deref()) == said(c.after.as_deref())) {
-        return Ok(None);
+        if begins && let Some(pair) = renamed.iter().filter(fits).max_by_key(|(was, _)| was.len()) {
+            out += &pair.1;
+            rest = &rest[pair.0.len()..];
+            if !used.contains(&pair) {
+                used.push(pair);
+            }
+        } else {
+            out.push(first);
+            rest = &rest[first.len_utf8()..];
+        }
     }
-    let state = now.imagined(&back).map_or(now, Arc::new);
-    Ok(Some((step, state)))
+    (out, used)
 }
 
 /// The search a conclusion rests on. An older version wrote down a ranking only, and for a conclusion without a candidate whichever
@@ -148,7 +302,16 @@ fn basis(app: &App, state: &State, c: &Conclusion) -> Result<Option<EngineRun>, 
 /// Gathers everything; the only way to a case, so that all outputs show the same entries. `key` asks for a certain candidate,
 /// `most` is the number of candidates listed.
 pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal> {
-    let (state, changed_since) = as_concluded(app)?;
+    // The entries every output has to show: those the standing conclusion was drawn from, without one those of today. Searches,
+    // reviews and judgements that came later belong to it.
+    let concluded = Concluded::of(app)?;
+    let then = concluded.as_ref().and_then(|c| Some((c.step, c.put_back()?)));
+    let (state, changed_since) = match then {
+        Some((step, state)) => (state, Some(step)),
+        None => (app.state()?, None),
+    };
+    let protons_moved = concluded.as_ref().map_or(0.0, |c| Moved::between(&c.then, &c.now).protons);
+    let renamed = concluded.map(|c| renamed(&c.then, &state)).unwrap_or_default();
     let conclusion = state.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned();
     let present = || present_runs(&state).into_iter().rfind(|r| r.structures > 0).cloned();
     let run = match &conclusion {
@@ -213,7 +376,20 @@ pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal
         }
     }
     let outdated = outdated && run.is_some();
-    Ok(Case { conclusion, outdated, chosen, from_file, list, found, trouble, run, state, changed_since })
+    Ok(Case {
+        conclusion,
+        outdated,
+        chosen,
+        from_file,
+        list,
+        found,
+        trouble,
+        run,
+        state,
+        changed_since,
+        renamed,
+        protons_moved,
+    })
 }
 
 /// Number of bonds between the atoms of a structure.
@@ -329,9 +505,13 @@ pub struct Position {
     pub uncertain: bool,
 }
 
-/// `C7` is position 7; other elements keep their symbol.
-pub fn position_name(atom: &Atom) -> String {
+/// `C7` is position 7; other elements keep their symbol. `C-3a` is position 3a, unless another atom is that already: while somebody
+/// renames one after the other, `C-5` and `C5` can be there at once.
+pub fn position_name(state: &State, atom: &Atom) -> String {
     let digits = atom.label.strip_prefix(&atom.element).filter(|_| atom.element == "C").unwrap_or(&atom.label);
+    let taken = |d: &str| state.all::<Atom>().any(|a| a.label.strip_prefix(&atom.element) == Some(d));
+    let plain = |d: &&str| d.starts_with(|c: char| c.is_ascii_digit()) && !taken(d);
+    let digits = digits.strip_prefix('-').filter(plain).unwrap_or(digits);
     digits.replace('\'', "′")
 }
 
@@ -478,7 +658,7 @@ pub fn positions(case: &Case) -> Vec<Position> {
     let stretches = stretches(state, &groups);
     let name_of = |id: &Id| {
         let group = groups.iter().find(|g| g.iter().any(|a| a.id == *id))?;
-        Some(group_name(group))
+        Some(group_name(state, group))
     };
     let mut out: Vec<Position> = groups
         .iter()
@@ -501,7 +681,7 @@ pub fn positions(case: &Case) -> Vec<Position> {
             let ((hmbc, hmbc_unsure), (cosy, cosy_unsure)) = (partners(LinkKind::Hmbc), partners(LinkKind::Cosy));
             let fit = case.chosen.as_ref().and_then(|c| c.atoms.iter().find(|a| a.id.as_ref() == Some(&atom.id)));
             Position {
-                name: group_name(group),
+                name: group_name(state, group),
                 element: atom.element.clone(),
                 shift: atom.shift,
                 peak: atom.peak.clone(),
@@ -530,8 +710,8 @@ pub fn positions(case: &Case) -> Vec<Position> {
     out
 }
 
-fn group_name(group: &[&Atom]) -> String {
-    sorted_names(group.iter().map(|a| position_name(a))).join(", ")
+fn group_name(state: &State, group: &[&Atom]) -> String {
+    sorted_names(group.iter().map(|a| position_name(state, a))).join(", ")
 }
 
 /// Partners of the protons at `mine` by the correlations in use: certain ones, and those that may belong to other protons.

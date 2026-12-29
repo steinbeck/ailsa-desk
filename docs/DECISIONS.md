@@ -362,7 +362,11 @@ has only the report can see that. *Rejected:* showing the newest entries with a 
 which would take a person's judgement away; files with the newest entries, as in 0.1.0: a reviewer got a table with a correlation the
 structure of the conclusion contradicts. *Price:* whoever wants the newest entries in a file has to conclude again or withdraw the
 conclusion, and a CSV or SMILES file does not say itself that there are later entries. Pictures of spectra show the stage, not a
-conclusion.
+conclusion. *What does not count:* integrals and multiplets, peaks of the 1H spectrum and of other methods, names, notes, and a new
+reference that moves no carbon. No structure follows from them, and the text for journals asks for integrals and names when the
+conclusion is drawn already; they are always those of today. If a carbon has another shift, the earlier one stays, because the order of the
+candidates rests on it. Numbers the app gives belong to its list of atoms, so with another list the earlier ones stay as well. Sentences
+of the conclusion are not rewritten; the report says behind them which atoms were renamed.
 
 **D-92 Every sentence of a report is checked against its project, and an unknown one is an error.** `tools/verify/check_report.py`
 reads the project with its own code. *Why:* a reviewer found that the report named wrong protons, left out lines written by hand and

@@ -916,6 +916,9 @@ pub fn reference(
                 if moved.iter().any(|(s, i)| *s == range.spectrum && *i == 0) {
                     range.from += by;
                     range.to += by;
+                    if let Some(multiplet) = &mut range.multiplet {
+                        multiplet.shift += by;
+                    }
                     tx.put(range);
                 }
             }

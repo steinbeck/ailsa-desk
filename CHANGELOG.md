@@ -14,9 +14,12 @@ Corrections of what the final review of 0.1.0 found, most of it small. **The fir
 
 - The text for journals, the table of shifts, SDF, SMILES, NMReDATA and the drawing hold the entries your conclusion was drawn from, as
   the report does. Before, they mixed the conclusion with entries changed later. If there are later ones, the app says so. If you changed
-  anything after a conclusion, please export these files again.
+  anything after a conclusion, please export these files again. Integrals, multiplets and names of atoms you add after the conclusion
+  appear in all of them and are no such change.
 - A conclusion drawn before entries were changed says so where it stands, and no longer "This structure fits best". That its structure is
   no longer among the candidates is said beside it and under *Doubts*, also where nothing fits at all.
+- A new reference for the 1H spectrum moves the shifts of analysed multiplets too. They had stayed behind in the text for journals.
+- An atom called `C-3a` is position 3a in tables and lists, no longer "-3a".
 - An AI could bring back an integral you had removed, or an atom without a shift such as an oxygen. It has to ask now. Integrals are
   recognised by their stretch, atoms without a shift by their number.
 - In UV/Vis and IR curves whose values lie mostly near the top, or mostly near the bottom, valleys were taken for bands: by the search, by a

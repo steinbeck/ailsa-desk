@@ -403,6 +403,29 @@ fn changed_after_the_conclusion() {
     write(&s, "changed");
 }
 
+/// After the conclusion the 1H spectrum is integrated and atoms get the names of the literature, as a text for journals needs it.
+#[test]
+fn integrated_and_named_after_the_conclusion() {
+    let Some(s) = begun() else { return };
+    let done = s.search();
+    run(&s, Command::CandidatesRank { run: done.id }, "");
+    conclude(&s, 1, Language::En, &["C4 is the only carbon left for this place."]);
+    let proton = s.spectrum(SpectrumKind::Proton).id;
+    for range in run(&s, Command::RangesDetect { spectrum: proton.clone(), min_snr: 8.0 }, "") {
+        let _ = s.app.run(&Actor::Human, Command::RangesAnalyse { range }, None);
+    }
+    for (shift, label) in [(117.32, "C-3a"), (163.11, "C-7a"), (17.83, "C-13"), (28.54, "C-8a")] {
+        run(&s, Command::AtomsName { atom: s.atom(shift).id, label: label.into() }, "");
+    }
+    run(&s, Command::SpectrumReference { spectrum: proton, dimension: 0, from: 7.26, to: 7.27, linked: true }, "");
+    let page = write(&s, "named");
+    assert!(page.contains("C4 is the only carbon left for this place. (Renamed since: C4 is now C-3a.)"), "{page}");
+    // The same with an entry that counts.
+    run(&s, set(&hmbc(&s, 142.80, 107.20), Some(LinkStatus::Held), None), "is that one real?");
+    let page = write(&s, "named-changed");
+    assert!(page.contains("(Renamed since: C4 is now C-3a.)"), "{page}");
+}
+
 /// A project that began with a record, before anybody has concluded anything: the structure is that of the file.
 #[test]
 fn began_with_a_record() {
