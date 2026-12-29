@@ -15,7 +15,7 @@ The first preview. It is a prototype: check its results, and expect errors.
 - **Blind test:** an AI solved 10 of 10 cases with the app. The same model solved 8 of them from the formula and the shifts alone, so the test
   does not show how well it does with unknown compounds ([results](docs/BLIND-TEST-RESULTS.md)).
 - **Review:** six reviewers, instances of Claude that built nothing of the app, went through the [162 behaviours](features.json) it is meant to
-  show. They confirmed 72 in the first round and 137 of the 162 in the end. What is missing stands under
+  show. They confirmed 72 in the first round and 142 of the 162 in the end. What is missing stands under
   [known gaps](#known-gaps), the figures for each area in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md#9-list-of-features).
 
 ### Added
@@ -86,7 +86,8 @@ The first preview. It is a prototype: check its results, and expect errors.
 
 **Everything around**
 
-- A tour through the example, help, a search for actions, English and German, light and dark.
+- A tour through the example, a page that leads from the download to the report in ten minutes, help, a search for actions, English and German, light
+  and dark.
 - Updates: the app asks once whether it may look for new versions. What it loads is checked against a signature of our own.
 
 ### Corrected before the release

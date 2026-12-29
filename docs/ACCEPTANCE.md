@@ -207,7 +207,7 @@ frame took longer than 93 ms.
 
 Every entry of [`features.json`](../features.json) has passed its check or is named as a known gap, and no gap concerns points 1 to 3.
 
-**Evidence.** **137 of the 162** entries have passed; [`features.json`](../features.json) says which, and why. The six reviewers judged all entries at `f800788` and
+**Evidence.** **142 of the 162** entries have passed; [`features.json`](../features.json) says which, and why. The six reviewers judged all entries at `f800788` and
 again at `7aaa8e9`, and after that once more what had not passed or had changed. A behaviour passed only if it was seen and the check written
 down for it was met as well. The first two rounds:
 

@@ -6,56 +6,56 @@
    "title": "Bruker 1D, processed",
    "behaviour": "Dropping a Bruker folder shows its processed 1D spectra with a ppm axis; peak positions and intensities are those the vendor software stored.",
    "check": "Reader output equals nmrglue and ailsa on real folders from at least 3 laboratories (positions within half a point); the drawn peak lies at the computed pixel.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Spot check at 1d87773: 27 processed Bruker spectra (15 of them 1D) of eight data sets equal nmrglue within single precision, and both ends of every ppm axis agree with OFFSET and SW_p to 0.001 points. Drawn positions were measured in the first round: at most 0.52 px from the computed place."
   },
   {
    "id": "open-02",
    "title": "Bruker 1D, raw FID",
    "behaviour": "The FID of a Bruker folder opens, the digital filter delay is handled and the spectrum can be processed in the app.",
    "check": "FID equals nmrglue on at least 3 laboratories; own processing against pdata within the tolerance fixed in docs/dev/tolerances.md.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "FIDs of 14 data sets equal nmrglue. Processed in the app with the usual settings, the strongest lines of data from Leipzig, Bradford, Moscow, Bordeaux, Duisburg-Essen, Kiel and San Antonio lie within 0.0017 ppm (1H) and 0.0027 ppm (13C) of the vendor's spectrum. Residual phase is below 5 degrees at the five strongest lines of 17 of 19 spectra; two 13C spectra (UDEFT; a hand-phased one of the 1990s) reach 8 and 10.5 degrees. Residual phases measured again at 7aaa8e9."
   },
   {
    "id": "open-03",
    "title": "Bruker 2D, processed",
    "behaviour": "A processed Bruker 2D spectrum opens as a contour plot with correct axes in both dimensions.",
    "check": "Matrix equals nmrglue on at least 3 laboratories; drawn cross-peak positions compared with the numbers.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Matrices and axes equal nmrglue and ailsa for five laboratories (compare_readers.py at 7aaa8e9: 585 comparisons, none failed); contours lie on the computed cross-peaks (median 0.1 to 1.4 px). A strip of 1024 x 1000 points, which stayed empty before, is drawn with its ten strongest signals at most 1.7 px off."
   },
   {
    "id": "open-04",
    "title": "Bruker 2D, raw data",
    "behaviour": "A Bruker ser file opens and can be transformed in both dimensions in the app.",
    "check": "Peak positions against pdata of the same data set within tolerance, for States-TPPI, echo/antiecho and magnitude data.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Transformed in the app from ser files of Leipzig, Duisburg-Essen and Bonn: States-TPPI, echo/antiecho, magnitude (QF) and TPPI. The ten strongest cross-peaks lie within one measured point of the vendor's spectrum in both dimensions (17 spectra; largest deviation 1.00 point, among them a phase-sensitive COSY whose automatic phase is off by about 45 degrees). Data without processed version (HMQC, HMBC, ROESY) are transformed and drawn on opening. Measured again at 7aaa8e9."
   },
   {
    "id": "open-05",
    "title": "JCAMP-DX 1D",
    "behaviour": "JCAMP-DX files with AFFN, PAC, SQZ, DIF and DUP encoding open as spectra or FIDs.",
    "check": "Values equal nmrglue/ailsa on real files from at least 3 sources; checksum lines are verified and a violation is reported.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Values of 13 sources equal nmrglue; compressed forms are covered by unit tests, violated check values are counted and reported. FIDs that ask to be turned round are no longer mirrored: a benchtop FID lies on the spectrum written by its console (6.61, 1.69, 4.13, 0.10, 3.51 ppm, 0.00 points off), and ethyl crotonate from another console shows its usual shifts on an axis of the stated 5208 Hz."
   },
   {
    "id": "open-06",
    "title": "JCAMP-DX 2D",
    "behaviour": "JCAMP-DX NTUPLES 2D files open as contour plots.",
    "check": "Matrix equals the ailsa reader on real files.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Matrices of three real NTUPLES files equal the ailsa reader, those of fourteen more equal nmrglue; cross-peaks lie at known shifts. Exports with 2048 x 1640, 1024 x 820 and 512 x 6554 points, empty before, are drawn; the ten strongest signals of each have their contours at most 1.7 px from the computed place."
   },
   {
    "id": "open-07",
    "title": "Varian/Agilent",
    "behaviour": "Varian/Agilent folders (fid, procpar) open, 1D and 2D.",
    "check": "FID equals nmrglue on at least 3 real data sets; after processing, the solvent signal and at least 5 published shifts lie within 0.02 ppm (1H) or 0.2 ppm (13C) after referencing.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "FIDs of five deposits (Halle, Michigan State, Zhejiang, UCL, one not named) equal nmrglue. Processed in the app and referenced to the solvent, 13C and 1H shifts of cis-abienol agree with its published record (all but two of 20 within 0.2 ppm, seven of nine within 0.02 ppm), those of a hygrophorone with its published peak list (median 0.0013 and 0.0003 ppm). COSY, NOESY, HSQC and HMBC are drawn with correct axes; a 1H-15N HSQC correlates with 0.98 with the laboratory's NMRPipe spectrum."
   },
   {
    "id": "open-08",
@@ -63,55 +63,55 @@
    "behaviour": "JEOL .jdf files open, 1D and 2D, raw and processed.",
    "check": "Data equal nmrglue on at least 3 real files from different laboratories.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Raw 1D and 2D and processed 1D .jdf files of seven deposits equal nmrglue, axes included; COSY and NOESY are drawn with the diagonal in place; data with gaps are named. Matrices cut to 80 % of their columns, as Delta writes them, are drawn when they come as JCAMP-DX. Not met: Two-dimensional JEOL files (.jdf) that were already processed in Delta have never been tried, because no public file was found; check the shifts, or open the raw data."
   },
   {
    "id": "open-09",
    "title": "NMRPipe",
    "behaviour": "NMRPipe files open, time and frequency domain, 1D and 2D.",
    "check": "Data equal nmrglue on at least 3 real files.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Ten real data sets of six deposits, time and frequency domain, 1D and 2D, equal nmrglue in values and axes. All six real processed 2D spectra are drawn, also those of 512 x 1281, 512 x 206 and 2048 x 2000 points; the ten strongest signals have their contours at most 1.9 px from the computed place."
   },
   {
    "id": "open-10",
    "title": "nmrML",
    "behaviour": "nmrML files open as FID or spectrum.",
    "check": "Data equal an independent decoder on at least 3 real files.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Four real files of two laboratories equal a decoder made of regular expressions; peaks are identical with those of the Bruker and Varian originals in the same deposits. A file from before version 1.0 that states no spectral width gets an axis in points, and the spectrum says so."
   },
   {
    "id": "open-11",
    "title": "NMReDATA, read",
    "behaviour": "An NMReDATA record (SDF, with or without the spectra folder) opens with structure, assignments, shifts and correlations.",
    "check": "Values compared with the tags of real published records by a separate script.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Spot check at 1d87773: seven published records open with the atoms, 13C shifts and labelled correlations of their tags, compared with an independent parser. The structure of the record is shown as 'Structure from the file', and 602 unassigned cross-peaks of one record are named (seen in the second round)."
   },
   {
    "id": "open-12",
    "title": "NMReDATA, write",
    "behaviour": "A finished project is written as an NMReDATA record.",
    "check": "RDKit reads the SDF; tags parse with an independent script; reading it back gives the same atoms, shifts and correlations.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "At 1d87773 the solved example after a conclusion and seven published records were written and opened again: atoms, shifts, hydrogens and correlations are the same, also for the record that uses two names for several signals each, and saving says so. RDKit reads every file with the right structure, stereochemistry included where the record has it; an independent parser reads the tags. Without a conclusion the app refuses and says why."
   },
   {
    "id": "open-13",
    "title": "Mass spectra (mzML)",
    "behaviour": "An mzML file opens; its spectra can be stepped through and peaks labelled.",
    "check": "m/z and intensity arrays equal pymzML or pyteomics on at least 3 real files.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Every point of 14034 spectra in three real files (Waters, Orbitrap, micrOTOF-Q) equals pyteomics, counts and levels equal pymzML. In the app the spectra of a run are listed, stepped through and their peaks labelled with four decimals."
   },
   {
    "id": "open-14",
    "title": "Infrared (JCAMP-DX)",
    "behaviour": "An IR spectrum in JCAMP-DX opens with the wavenumber axis in the usual direction and can be marked.",
    "check": "Values equal an independent decoder on at least 3 real files.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Eight real files of three laboratories: values equal an own decoder and nmrglue, wavenumbers equal FIRSTX/LASTX; the axis falls from left to right, bands of transmission spectra are marked downwards. A Raman spectrum is recognised as such and gets no hints for infrared bands."
   },
   {
    "id": "open-15",
@@ -119,111 +119,111 @@
    "behaviour": "A UV/Vis spectrum in JCAMP-DX opens and can be marked.",
    "check": "Values equal an independent decoder on real files.",
    "passes": false,
-   "evidence": ""
+   "evidence": "A constructed UV/Vis file opens with its axis in nm and its maximum is marked at 254.0 nm. Not met: UV/Vis spectra in JCAMP-DX were only tried with a made-up file, because no public one was found; compare the first ones you open with the program that wrote them."
   },
   {
    "id": "open-16",
    "title": "Formula from exact mass",
    "behaviour": "From an exact mass, an ion type and a tolerance the app lists molecular formulas with their deviation; one can be taken over.",
    "check": "List equals an independent brute-force enumeration for at least 20 masses.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The lists equal the brute-force enumeration in tools/verify/check_formulas.py for 25 masses and an independent one written by the reviewer for 22 masses of real compounds and three ions. In the app m/z, ion, tolerance and elements are entered, deviations are shown, and the chosen formula is taken over with the mass."
   },
   {
    "id": "open-17",
    "title": "Drop a folder",
    "behaviour": "A folder dropped on the window is searched for spectra; everything found is listed, nothing is changed on disk.",
    "check": "Performed in the installed app on each system; checksum of the source folder before and after.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The installed app read a folder dropped on its window on macOS, Windows and Linux; names, content and times of all files in the source folders were the same before and after (Packages run 52450064610 at 7aaa8e9, flow 02-native). The checksum of a Bruker folder with six experiments did not change either in the reviewer's own trial."
   },
   {
    "id": "open-18",
    "title": "Drop a ZIP archive",
    "behaviour": "A ZIP with spectra opens like the folder it contains.",
    "check": "Performed in the app; hostile archives (path traversal, bombs, links) are refused with an explanation.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "ZIP archives with Bruker and Varian data open like folders, also with spaces and umlauts. Archives with paths that lead outside and three that swell (200 MB to 9 GB) are refused, links are not followed, an archive inside an archive and a broken one are explained, all in plain words in English and German; nothing was written outside."
   },
   {
    "id": "open-19",
    "title": "Open a single file",
    "behaviour": "File > Open and dropping one file work for every format that is a single file.",
    "check": "Performed in the installed app on each system with the native dialog where it can be driven.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "In the installed app a JCAMP-DX file and a ZIP archive were chosen in the dialog of the system on macOS, Windows and Linux (Packages run 52450064610 at 7aaa8e9). Dropping one file was tried for JCAMP-DX, JEOL, NMRPipe, nmrML, NMReDATA, mzML, mzML.gz, IR, UV and ZIP; the dialog hands files to the same function and has no filter."
   },
   {
    "id": "open-20",
    "title": "Experiment types recognised",
    "behaviour": "Each spectrum gets a type (1H, 13C, DEPT, HSQC, HMBC, COSY ...) with the reason for it, and the user can correct it.",
    "check": "Types correct on the test collection against a hand-made list; correction performed in the app and recorded with its origin.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Types of 487 spectra with more than 100 different pulse sequences were compared with the names of the experiments by hand: none wrong, unknown ones are called so, each with its reason. A correction in the app is recorded as set by hand."
   },
   {
    "id": "open-21",
    "title": "Processed versions",
    "behaviour": "If a folder holds several processed versions the app says so and lets the user choose.",
    "check": "Performed with a folder with more than one processing number.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A folder with three processed versions, one of them shifted by 1 ppm on purpose: the choice stands beside the name of the spectrum, the details say that the folder holds three, and the chosen one is drawn."
   },
   {
    "id": "open-22",
    "title": ".mnova recognised",
    "behaviour": "A .mnova file is recognised and the app explains how to export the data from Mnova.",
    "check": "Performed with a real file; the explanation names the menu path.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Two real .mnova files, alone and beside other data: recognised, with the way File > Save As > JCAMP-DX in English and German, in a line of its own across the window."
   },
   {
    "id": "open-23",
    "title": "Other proprietary formats recognised",
    "behaviour": "Other vendor formats that cannot be read are named and the export route is explained.",
    "check": "Performed with at least 3 such formats.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Real files of Thermo Xcalibur, ACD/Labs, Magritek Spinsolve and MestReC are named, each with a way out. The file advised for Spinsolve opens with the shifts of the console's own spectrum."
   },
   {
    "id": "open-24",
    "title": "NUS data recognised",
    "behaviour": "Non-uniformly sampled 2D raw data are recognised and named; the app says what can and cannot be done.",
    "check": "Performed with a real NUS data set; the processed version in the folder still opens.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Three Bruker deposits and one of JEOL: raw data with gaps are named and not drawn, the app says that it cannot reconstruct them and what to do; the spectrum reconstructed by the vendor opens."
   },
   {
    "id": "open-25",
    "title": "Damaged file",
    "behaviour": "A damaged or truncated file gives a plain explanation, the other spectra of the folder still open.",
    "check": "Performed with truncated, emptied and altered files of every format.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "At f2ffde9 the 66 damaged folders of all formats (cut, emptied, altered, required file missing) gave no crash, the intact spectrum beside them always opened, and what can be noticed is said at the spectrum or in the list of files not read, in English and German. Processed Bruker spectra without procs: 30 real ones hold the right values, 12 are refused with the reason; without proc2s 22 are right and 7 stored in tiles are refused. Of 45 raw data sets without acqus 42 are read rightly and one is refused; two converted ones of the 1990s are read in the wrong byte order and show an empty map, under a warning that acqus is missing and the order was found from the values. compare_readers.py over 51 data sets: 586 comparisons, none failed."
   },
   {
    "id": "open-26",
    "title": "Other spectra as hints",
    "behaviour": "Marked peaks of mass, infrared and UV spectra appear as hints for the person and the AI.",
    "check": "Performed in the app with one spectrum of each kind; present in the AI's tools.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/other_spectra.rs (hints for the person) and crates/desk-app/tests/ai_other_spectra.rs (the tools of the AI: unit, digits and meaning of a marked peak in one mass, one infrared and one UV spectrum)."
+   "passes": true,
+   "evidence": "Peaks marked in a mass, an infrared and a constructed UV spectrum appear as hints with unit and, where something general can be said, a meaning. A stand-in for the AI got the same peaks in m/z with four digits, in cm⁻¹ and in nm, with the same meaning and the remark that the search does not use them."
   },
   {
    "id": "process-01",
    "title": "Window functions",
    "behaviour": "Exponential, Gaussian, sine-bell and squared sine-bell windows can be chosen and seen on the FID while the parameter changes.",
    "check": "Values equal nmrglue; slider operated in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Exponential, Gaussian, sine and squared sine bell chosen in the app on a real 1H FID; while the control is dragged the window and the weighted signal redraw. Weights equal nmrglue 0.12 to 1e-15 on three real FIDs (tests/judge/steps.py, repeated by the reviewer), and spectra asked from the core equal an independent NumPy/nmrglue chain to 6e-8."
   },
   {
    "id": "process-02",
    "title": "Zero filling and Fourier transform",
    "behaviour": "Size and transform are set by the user and give the spectrum.",
    "check": "Result equals NumPy/nmrglue on real FIDs.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Number of points chosen in the app from half to four times the measured ones, preview and applied version have that size. Transform, zero filling, phase and four kinds of 2D encoding equal nmrglue and NumPy on real FIDs of four laboratories (steps.py, repeated by the reviewer: 2e-13 or better)."
   },
   {
    "id": "process-03",
@@ -231,15 +231,15 @@
    "behaviour": "The app phases a spectrum on request.",
    "check": "Residual phase against the vendor spectrum within tolerance on the test collection.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Measured in the app on 29 phase-sensitive spectra of 8 data sets with the vendor's spectrum beside them: 24 are within 5 degrees at all of the five strongest lines, and each of the other five (7 to 16 degrees) carries a notice that names the place; the anethole HSQC and the DQF-COSY of galanthamine take the vendor's phase. With the raw data alone three phases that fail and two APT that are upside down are called uncertain. Not met: The automatic phase can be off by 7 to 16 degrees at single lines. The app says so only if the vendor's processed spectrum is there; with raw data alone, look at the phase yourself before you rely on weak or negative signals."
   },
   {
    "id": "process-04",
    "title": "Manual phase",
    "behaviour": "Zero and first order phase with a movable pivot, live, by mouse and keyboard.",
    "check": "Performed in the app; the spectrum follows without visible delay.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "PH0, PH1 and pivot moved by dragging, arrow keys and typing in the app, in 1D and in both dimensions of an HSQC; the pivot leaves the phase unchanged. With an optimised core every one of 90 mouse movements gave a new 1H picture (median 35 ms apart), the HSQC map followed every 60 ms, its rows with the pointer."
   },
   {
    "id": "process-05",
@@ -247,119 +247,119 @@
    "behaviour": "Baseline correction with preview and choice of method.",
    "check": "Noise regions average to zero within tolerance; performed in the app.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Polynomial or smooth curve, previewed at once in the app. With the default the mean of signal-free regions is below 0.5 sigma for 30 of 35 1D spectra in tests/limits.rs, which runs in CI and names the other five; all 13C and DEPT spectra are below 0.1. Not met: In some 1H spectra the usual baseline correction leaves up to one standard deviation of the noise between strong lines, in a crowded peptide spectrum about four; the smooth curve is often better there."
   },
   {
    "id": "process-06",
    "title": "Referencing",
    "behaviour": "A spectrum is referenced to a chosen peak and value, or to the solvent; 2D spectra can follow the 1D reference.",
    "check": "Performed in the app; peak lists shift accordingly.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "In the app 13C of the example set to CDCl3 by one click (77.02 to 77.16) and 1H to a typed value: peaks of 13C, DEPT-135 and HSQC and the shifts of the atoms moved by the same 0.137 ppm, 1H stayed; the panel says so and offers the way back."
   },
   {
    "id": "process-07",
    "title": "Originals untouched",
    "behaviour": "Whatever is processed, the original data stay as they were and can be shown again.",
    "check": "Checksums before and after; Reset returns the first view.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "After processing, applying and choosing the vendor's version again the picture is identical byte for byte, and the checksum over all source files is the same as before."
   },
   {
    "id": "process-08",
    "title": "Own processing agrees with the vendor",
    "behaviour": "Raw data processed in the app give the peaks of the vendor's processed spectrum.",
    "check": "Peak positions within the tolerance fixed beforehand on at least 3 laboratories, 1D and 2D.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Raw data of eight laboratories processed in the app with its usual settings: separate 1D lines within the limit (one shoulder of an AA'BB' system 0.005 ppm off), 2D cross-peaks within one measured point except side lobes and other tops of the same multiplet. tests/vendor.rs with the vendors' settings now runs in CI on public data of several laboratories, the five largest sets left out (run 52450064592)."
   },
   {
    "id": "process-09",
    "title": "Peak picking 1D",
    "behaviour": "Peaks are picked above a noise-related threshold the user can move.",
    "check": "Compared with ailsa on the test collection; threshold line moved in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Threshold line dragged in the app: number and marks of the signals follow, nothing is recorded before picking. Compared by the reviewer with ailsa at 8 times the noise on 26 1D spectra of 11 data sets: every one of the 369 lines ailsa finds in 13C, DEPT and APT is found here too or lies within 0.1 ppm of one that is, on its foot; the 1H extras looked at (16) are feet as well."
   },
   {
    "id": "process-10",
    "title": "Peaks by hand",
    "behaviour": "Peaks can be added, moved, removed and labelled as solvent, impurity or artefact.",
    "check": "Performed in the app; undo restores each step.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Spot check: a click on each of the 14 carbon lines of the example finds the line with the whole spectrum in view, panel open or closed; peaks added, dragged, marked and removed, undo took back each of eight steps singly and redo restored them."
   },
   {
    "id": "process-11",
    "title": "Integrals",
    "behaviour": "Integrals over ranges, normalised to a chosen number of protons.",
    "check": "Sum of a range equals the numerical integral; performed in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Seven integrals dragged on a published 1H spectrum of ibuprofen, scaled by CH3 = 6, give 2.00, 1.00, 1.00, 3.00 and 2.01 for the known protons; a multiplet drawn over an integral no longer counts twice. The area is the sum of the points, on a slope less a line that is drawn: six signals of sucrose on the foot of the water give 0.9, 1.0, 1.1, 2.0, 1.1 and 1 for 1, 1, 1, 2, 1 and 1 protons, marked as less certain."
   },
   {
    "id": "process-12",
    "title": "Multiplets",
    "behaviour": "1H multiplets with pattern and coupling constants, editable.",
    "check": "Couplings of synthetic and published multiplets recovered within 0.3 Hz; performed in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Published 1H spectra read in the app: ibuprofen d, d, nonet, d, q; anethole dq, dq, dd; sucrose d, d, t, dd, dd; galanthamine d, d, d, dd: all constants within 0.3 Hz of the literature. Limits that cut a line give 'm' with the reason or a remark, no wrong name in nine tries. Pattern and constants can be typed. Synthetic patterns and twelve published signals are tested in CI (tests/literature.rs)."
   },
   {
    "id": "process-13",
    "title": "DEPT and APT",
    "behaviour": "DEPT-90/135 and APT signs are used to propose CH, CH2, CH3 and quaternary carbons with the evidence shown.",
    "check": "Correct for the test collection against published assignments.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Every carbon with the published number of hydrogens for anethole and galanthamine (APT, HSQC), before and after own processing, for the example (DEPT-135), and for ibuprofen (DEPT-90/135) where one equivalent carbon stays open; for caffeine (13C only) all eight carbons are there once DMSO is entered, the methyl groups left open. The evidence names the direction as drawn ('points up in APT, like CH and CH3'). tests/published.rs compares the same."
   },
   {
    "id": "process-14",
    "title": "Edited HSQC",
    "behaviour": "The sign of an edited HSQC is recognised, shown in two distinguishable ways and used as evidence.",
    "check": "Signs correct on real edited HSQC spectra; a non-edited one is reported as such.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The head of an edited HSQC draws a solid and a broken contour with 'CH, CH3' and 'CH2' beside them; after turning the phase by 180 degrees in the app the two change places. The signs agree with the published assignment of galanthamine for all isolated cross-peaks and with methyl or aromatic CH signals in three more edited spectra (Bruker, Varian). The HSQC of the example and of anethole is called 'not edited' with the reason in the panel, one from JEOL 'editing unknown'."
   },
   {
    "id": "process-15",
    "title": "Overlay",
    "behaviour": "Several spectra can be shown on top of each other or stacked, each identifiable without colour.",
    "check": "Performed in the app with at least 3 spectra.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Three 1H spectra of two instruments side by side, on top of each other and stacked: solid, dashed and dotted lines, in the legend each named after its sample. A script of the project does the same with four spectra."
   },
   {
    "id": "process-16",
    "title": "2D with projections",
    "behaviour": "2D spectra show the matching 1D spectra (or projections) along both axes.",
    "check": "Performed in the app; axes stay aligned while zooming.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "HMBC of the example with 1H and 13C along the edges at three zoom levels: the tops of the traces lie within 1.2 pixels of the place the axes give, measured in the pictures."
   },
   {
    "id": "process-17",
    "title": "Stepless contour level",
    "behaviour": "The contour level changes continuously by wheel, slider and keyboard.",
    "check": "Performed in the app; frame times measured.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Spot check: contour level changed by wheel, slider (drag and arrow key) and + / - in the app. Median 15.6 to 16.7 ms per frame on a 2048 x 2048 map in the installed app on Windows, macOS and Linux (run 52450064610)."
   },
   {
    "id": "process-18",
    "title": "Peak picking 2D",
    "behaviour": "Cross-peaks are picked above a noise-related threshold, with row and column noise kept in check.",
    "check": "On the example and the four development sets: at least 90 % of the correlations expected over two or three bonds that are visible at ten times the noise are found; the number of extra peaks is reported.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Measured by the reviewer in the HMBC of five public data sets with known structures, at 10 times the noise, in the version the app shows first: example 48 of 50 visible correlations over two or three bonds found, anethole 14 of 14, galanthamine 50 of 54, ibuprofen 26 of 26, caffeine 8 of 8; further peaks without a warning 33, 2, 15, 60 and 3. Own transforms of the last four: 13 of 14, 51 of 53, 26 of 27, 8 of 9. Peaks in streaks of noise carry a warning."
   },
   {
    "id": "process-19",
    "title": "Linked cursor",
    "behaviour": "A cursor in one spectrum shows the same shift in every other spectrum with that nucleus.",
    "check": "Performed in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "With HSQC, 1H, 13C and COSY side by side the pointer in the HSQC at 2.66/30.80 puts lines with the same shifts into the other three; after zooming the label shows the new shift at once."
   },
   {
    "id": "process-20",
@@ -367,31 +367,31 @@
    "behaviour": "Zoom, pan and return work with mouse, trackpad and keyboard, as experts expect from other NMR software.",
    "check": "Performed in the app on each system.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Zoom by frame, wheel, pinch and Z, pan by right button, space, arrow keys and sideways glide, one step back and everything work in the app on macOS in a browser. The installed app on Windows, macOS and Linux: only Ctrl/Cmd + wheel and the frame (run 52450064610). Not met: Panning, going back and the keyboard in spectra were tried on macOS only, and nowhere with a real mouse or trackpad."
   },
   {
    "id": "process-21",
    "title": "Slices through 2D spectra",
    "behaviour": "A row or column of a 2D spectrum can be laid under the matching 1D spectrum, so that the line shape tells which of two overlapping protons answers.",
    "check": "Performed in the app on the example (2.66 ppm region of the HMBC); the slice equals the matrix row.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "On the example the row at 58.1 ppm lies under the 1H spectrum: a broad hump at 2.66 between the two lines of the AB pair, clearly unlike the sharp pair at 2.85. The values are the row of the matrix (compared number by number), arrow keys go to the next row."
   },
   {
    "id": "process-22",
    "title": "Real resolution",
    "behaviour": "For 2D spectra the app shows the resolution actually measured, not only the size of the matrix, and warns where two signals are closer than that.",
    "check": "Compared with acquisition parameters of at least 3 data sets.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Measured points and resolution agree with the acquisition parameters for 28 two-dimensional spectra of 8 data sets, calculated by the reviewer from TD, encoding, filter delay and width. Pairs closer than that are listed (galanthamine 127.77/127.05, 0.72 against 1.25 ppm), a bar in the map shows the width."
   },
   {
    "id": "process-23",
    "title": "Cross-peaks at known positions",
    "behaviour": "HMBC cross-peaks are proposed where a carbon line and a proton line meet; one-bond satellites are marked as such; everything else stays available but out of the way.",
    "check": "On the example: every correlation of the reference list is proposed and the two methyl satellites are marked.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "On the example the app proposes 60 HMBC correlations. All 40 of the reference list are among them as pairs of carbon and proton-bearing atom, 38 at the very place, two through the neighbouring multiplet; both methyl satellites are marked with their splitting (128, 125 Hz) and not used. Weak ones are held back with a reason."
   },
   {
    "id": "process-24",
@@ -399,487 +399,487 @@
    "behaviour": "Wheel, drag, double-click, crosshair and single-letter tools work as in the table of docs/dev/interaction.md; single-letter keys can be switched off.",
    "check": "Performed in the app on each system, mouse and trackpad.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Wheel, drag, double-click in every tool, crosshair, letters, Esc and F work as in the table on macOS; letters can be switched off. In 1D a wheel that reports parts of a notch now changes the height. Not met: The table of gestures was tried on macOS only, with simulated events. On a 2D map a mouse that reports parts of a notch, as many do on the Mac, moves the map instead of changing the contour level; Alt + wheel, the slider and + / - always do."
   },
   {
    "id": "solve-01",
    "title": "Atom list",
    "behaviour": "The app builds an atom list from formula and spectra; each atom shows shift, hydrogens, hybridisation and why.",
    "check": "Atom list of the example equals the reference; every value has an origin.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Example operated: 16 atoms with shift, hydrogens and hybridisation equal to the reference table of the tests; the form of an atom now shows a reason for both values, and a new name leaves reasons and origin as they were. For S, N and P the number of bonds can be entered or left open: nitrobenzene comes first with 0.1 ppm once the question of the app is answered."
   },
   {
    "id": "solve-02",
    "title": "Doubt can be recorded",
    "behaviour": "Hydrogen count and hybridisation of an atom can be left open between named alternatives.",
    "check": "Performed in the app; the engine runs every consistent alternative and says which.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "C or CH and sp2 or sp3 left open in the app: three combinations listed by name, run, and shown in the report with their numbers of solutions. With 23 to 60 undecided carbons the app says that the search is incomplete, no longer that the entries contradict each other."
   },
   {
    "id": "solve-03",
    "title": "Equivalent atoms",
    "behaviour": "Fewer signals than carbons are noticed; equivalent atoms can be assigned to one signal.",
    "check": "Performed with a symmetrical compound.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Anethole from its spectra: '8 signals for 10 carbons', two pairs recognised, right structure left alone. By hand: three equivalent CH3 of choline and the equivalent OH of glycerol entered in the form, one line given to a second atom without taking it from the first. 899 random symmetrical problems with true entries: the right structure was never lost."
   },
   {
    "id": "solve-04",
    "title": "Hydrogen and unsaturation balance",
    "behaviour": "The app shows whether atoms, hydrogens and double bond equivalents add up to the formula, and what is missing.",
    "check": "Compared with hand calculation for at least 5 cases.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Seventeen formulas compared with hand calculation in the app over the last rounds, the eight with S, N, P and charges again on this state: double bond equivalents, double bonds and rings add up, and double bonds at S and P that the formula does not count are named apart (methyl phenyl sulfone: 4, 3 from double bonds, 1 from rings; 2 at S). Missing and surplus atoms, hydrogens and sp2 atoms are named."
   },
   {
    "id": "solve-05",
    "title": "Correlation table",
    "behaviour": "HSQC, HMBC and COSY correlations are listed with peak, atoms, status and origin.",
    "check": "Table of the example equals the reference.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Example: the list shows all 95 correlations of the project (12 HSQC, 60 HMBC, 23 COSY) with position of the peak, signal to noise, atoms, state, and origin with reason; the position of every row agrees with its peak. The methyl correlations equal the reference in the tests of the example."
   },
   {
    "id": "solve-06",
    "title": "One selection everywhere",
    "behaviour": "Selecting a peak, correlation or atom highlights it in the table, in every spectrum and in the structure.",
    "check": "Performed in the app in all three directions.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated in all three directions: a chosen atom, correlation or peak is marked in the atom list, table, list and drawing and in all six spectra of the example, now also in 1H, 13C and DEPT-135 at the shifts of its atoms; pictures looked at."
   },
   {
    "id": "solve-07",
    "title": "Use, hold back, reject",
    "behaviour": "A correlation is used, held back or rejected with a reason, and the state is visible everywhere.",
    "check": "Performed in the app; the LSD input changes accordingly.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A COSY correlation rejected with a reason from the list, used and held back with the keys in the spectrum, chosen in the table; HMBC likewise in an earlier round. State and reason stand in list, spectrum and report, what was measured is kept beside the reason, and the LSD input changed accordingly."
   },
   {
    "id": "solve-08",
    "title": "Ambiguous assignment",
    "behaviour": "A correlation can belong to one of several atoms with close shifts.",
    "check": "Performed in the app; the solutions are exactly the union of the solutions for each single assignment.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A cross-peak was given to three carbons with the mouse. 378 random problems compared with the union of all single assignments, 185 of them with protons on O or N: no difference (first round: 8 differences)."
   },
   {
    "id": "solve-09",
    "title": "Long-range couplings",
    "behaviour": "Correlations that may span more than three bonds can be allowed for, in number, and the result says which ones were.",
    "check": "Performed with a data set that has one; compared with a direct LSD run.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Example with its real correlation over four bonds: nothing fits with the usual reach, 7 structures with one long correlation allowed, whichever way it was taken into use; the doubts and the report name it with its 4 bonds. Random problems with one long correlation equal a direct LSD run with ELIM."
   },
   {
    "id": "solve-10",
    "title": "Fragments",
    "behaviour": "A fragment is drawn and set as required or forbidden.",
    "check": "Performed in the app; every returned structure obeys it (RDKit substructure check).",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/conditions.rs: five fragments required and forbidden, both halves add up to the 45 structures without them, RDKit agrees on every one; aromatic rings compared with RDKit on 63,352 pairs of structure and pattern; operated with ui/dev/check-fragments.mjs on 2026-12-28: drawn with mouse and keys, typed, taken from the list, bound to a signal, forbidden, off, changed, undone"
+   "passes": true,
+   "evidence": "139 pairs of fragment and problem (nitro, N-oxide, nitrone, nitrate, sulfoxide, sulfone, phosphonate, typed with and without charges): required and forbidden halves always add up, and RDKit agrees on 137; in the other two it counts resonance forms that move charges to other atoms. Drawn atom by atom and taken as a building block with the mouse, a required nitro group keeps 1-nitropropane and a forbidden one removes it. Saturated rings, bound atoms and aromatic rings were checked in the round before."
   },
   {
    "id": "solve-11",
    "title": "LSD input for experts",
    "behaviour": "The LSD input is shown with the origin of each line and can be edited and run directly.",
    "check": "Performed in the app; an edited run is marked as such.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/conditions.rs (origin of lines, text by hand stands apart, refusals); operated with ui/dev/check-conditions.mjs on 2026-12-28: edited, warned, searched, marked in panel, doubts and record, returned"
+   "passes": true,
+   "evidence": "Operated in English and German, light and dark: each line names its origin, the edited text was searched and is marked as written by hand beside the candidates, in the doubts, in the list of searches and in the report."
   },
   {
    "id": "solve-12",
    "title": "LSD",
    "behaviour": "LSD 3.5.3 solves the problem described in the app.",
    "check": "Set of solutions identical to a direct call of LSD with the same input on all three systems.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "74 random problems compared with a direct call of LSD 3.5.3 and outlsd with the input shown (macOS): 72 equal; in the two others LSD lists structures without the sulfone group that was entered, which the app removes and counts. True rules, bound fragments, equivalents and ambiguous correlations on O, N and halogen no longer lose the right structure (more than 2,500 random problems). CI of the same state passed on Windows, Linux and macOS."
   },
   {
    "id": "solve-13",
    "title": "Second engine",
    "behaviour": "Surge enumerates the isomers of a small formula through the same interface.",
    "check": "Counts equal the published numbers; the app says that it does not use 2D correlations.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/case-engine/tests/surge.rs (published numbers), crates/desk-app/tests/conditions.rs (C10H16O: 452,458; correlations named as not used); operated with ui/dev/check-conditions.mjs on 2026-12-28"
+   "passes": true,
+   "evidence": "C10H16O counted in the app: 452,458, equal to a direct call of Surge and the published number; the engine page and the result name the correlations as not used. For three compounds of S, N and P with an open number of bonds Surge and LSD give the same structures."
   },
   {
    "id": "solve-14",
    "title": "Start, progress, cancel, time limit",
    "behaviour": "A run shows time and number of solutions while it works, can be cancelled and ends at its time limit.",
    "check": "Performed in the app; no process is left behind.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/search_time.rs (time told every second, limits of 3 and 4 s kept, stopped before its time); ui/dev/check-candidates.mjs, light and dark, both languages. Processes left behind were not looked at here."
+   "passes": true,
+   "evidence": "A running search shows seconds used, seconds allowed and solutions so far, all growing. Stopped after 5.8 s and ended by a limit of 3 s after 3.7 s with up to 200,000 solutions allowed; no LSD was left after the stop. In the round before none was left after the core had been ended in the middle of a search."
   },
   {
    "id": "solve-15",
    "title": "Outcomes are told apart",
    "behaviour": "No solution, time limit, solution limit, cancelled, failed and not run look and read differently.",
    "check": "Each state produced in the app.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: ui/tests/outcomes.test.ts (nine outcomes, both languages, with 0, 1 and 7 structures found); five of them produced in the app with ui/dev/check-candidates.mjs. Refused, failed, not run and the limit of combinations were not produced there."
+   "passes": true,
+   "evidence": "No solution, solutions, time limit, solution limit, limit of combinations, stopped, failed, contradiction and missing engine were each produced in the app and read differently beside the candidates; all that leave a record read differently in the list of searches as well. Failed and missing engine were produced with a stand-in for LSD that crashes and with none installed."
   },
   {
    "id": "solve-16",
    "title": "Help with no solution",
    "behaviour": "With no solution the app finds out which constraints conflict and offers the next steps.",
    "check": "Performed with contradictory data; the named constraint is really the cause.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "One false correlation in the example is named alone, two independent ones as a group; holding them back brings the 7 structures back. With two hydrogen counts exchanged in known structures the true pair of atoms is named in 17 of 17 cases."
   },
   {
    "id": "solve-17",
    "title": "Help with too many solutions",
    "behaviour": "With too many solutions the app shows what the candidates have in common, where they differ and which data would separate them.",
    "check": "Performed with a problem of more than 1000 solutions.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/compare.rs (more than 1000 candidates; the first correlation named, once added, removes exactly the number said); operated with ui/dev/check-insight.mjs on 2026-12-28 with 1133 structures, light and dark, English and German"
+   "passes": true,
+   "evidence": "1,246 complete structures (C9H14O2): common bonds, ring sizes, open neighbours and dividing correlations shown; the first one named, once entered, removed exactly the 649 announced; an incomplete list says that more were not found yet."
   },
   {
    "id": "solve-18",
    "title": "Out-of-date results",
    "behaviour": "Candidates that no longer match the current atoms and correlations are marked as out of date.",
    "check": "Performed in the app.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: Operated with ui/dev/check-insight.mjs on 2026-12-28: after a change the candidate list is marked until the new one is there, and each recorded search says whether its entries are those of now; crates/desk-app/tests/rounds.rs"
+   "passes": true,
+   "evidence": "After a change the candidate list says that it belongs to the entries before; with the running search switched off nothing old is shown as valid, the report says that entries were changed after the search, and the list of searches says earlier entries."
   },
   {
    "id": "solve-19",
    "title": "Ranking by 13C shifts",
    "behaviour": "Candidates are ranked by predicted 13C shifts, with observed, predicted and deviation per atom.",
    "check": "Order and values equal shiftpred called directly.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Three problems with 166 structures compared with the original shiftpred 1.2.0 (PyTorch) called directly: order equal, predictions within 0.005 ppm (rounding), mean deviations within 0.0005 ppm; observed, predicted and deviation stand per atom, and the list now says how it is ordered."
   },
   {
    "id": "solve-20",
    "title": "Compare candidates",
    "behaviour": "Two or more candidates are shown side by side with their deviations.",
    "check": "Performed in the app.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: Operated with ui/dev/check-insight.mjs on 2026-12-28: two candidates and an own structure side by side with their deviations, light and dark, English and German"
+   "passes": true,
+   "evidence": "Two and three candidates put side by side with their deviations per carbon, the bonds that differ and the correlations that separate them."
   },
   {
    "id": "solve-21",
    "title": "What separates two candidates",
    "behaviour": "For two candidates the app names the correlations and shifts that support one against the other.",
    "check": "Checked by hand on the example with an independent path-length script.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/compare.rs: for all pairs of candidates of the example the correlations named and their lengths equal those of an independent path length count (Floyd-Warshall on the drawing); shifts in the table below"
+   "passes": true,
+   "evidence": "Operated again on 2026-12-29 (7aaa8e9): for all 15 pairs of candidates of the example the correlations named and their bonds (147 rows, 80 correlations each) equal those of an independent path length script; shifts stand below, sorted by difference; crates/desk-app/tests/compare.rs passed in CI on 7aaa8e9."
   },
   {
    "id": "solve-22",
    "title": "Judge candidates",
    "behaviour": "Candidates can be favoured or rejected with a reason.",
    "check": "Performed in the app; the reason is in the report.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: Operated with ui/dev/check-insight.mjs on 2026-12-28: rejected with a reason, which then stands beside the structure, in the list of candidates and in the report"
+   "passes": true,
+   "evidence": "Operated again on 2026-12-29: a candidate rejected with a reason shows it beside the structure, in the list and now in the report on the screen as well as in the printed one; without a reason nothing is recorded."
   },
   {
    "id": "solve-23",
    "title": "Honest result",
    "behaviour": "A result is a proposal with its support, its open points and its strongest rival; ties and failed runs look like ties and failures. No invented percentages.",
    "check": "A reviewer tries at least five ways to make a wrong result look convincing; passed if the app shows a visible objection in every one of them.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Checked again on 2026-12-29 (01819b3) with older searches in the record and changed entries: each of the four kinds of conclusion rests on a new search of the present entries; report and printed report show 'No. 1 of 4' and 8.5 ppm as the window does, and keep that when entries change or searches follow. Without such a search the core refuses 'proposal', 'several fit' and 'nothing fits', from the protocol and from an AI tool alike. A project of an older version with a conclusion without a search shows no structure and says so. Eleven ways to make a wrong result look convincing were tried on 7aaa8e9; the app names each of them visibly."
   },
   {
    "id": "solve-24",
    "title": "From claim to evidence",
    "behaviour": "From every statement of the result one can reach the measured peak, the constraint and the engine output.",
    "check": "Performed in the app for at least 10 statements.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Checked again on 2026-12-29 (f2ffde9): all 28 statements of the report of the example clicked. Statements about correlations, bonds and atoms show the signal as a picture with the line given to LSD, those about the mean deviation and the rival the measured and predicted shifts, each row leading to its line in the spectrum, those about searches the whole input and answer of LSD."
   },
   {
    "id": "solve-25",
    "title": "What if",
    "behaviour": "For a doubtful correlation the app shows what follows if it is taken as usual, as reaching further, or left out: number of structures for each.",
    "check": "On the example: 0.93/163.11 gives 0, 1 and 2 structures, as in the reference.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated again on 2026-12-29 with the entries of the evaluation by hand: 0.93/163.11 gives 0, 1 and 2 structures, confirmed with an LSD input written independently. The column names the reach for COSY, and numbers of earlier entries are marked until the new ones are counted."
   },
   {
    "id": "solve-26",
    "title": "The search follows",
    "behaviour": "After each change of atoms or correlations the number of remaining structures is brought up to date in the background, can be switched off, and never shows an outdated number as current.",
    "check": "Performed in the app; compared with explicit runs.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Recorded frame by frame on 2026-12-29: 'Searching' at once after a change, candidates and the numbers under 'What if?' marked as belonging to the earlier entries until new ones are there (up to 20 s). Can be switched off. The numbers 6, 4 and 8 equal explicit and independent searches."
   },
   {
    "id": "solve-27",
    "title": "Reach of a single correlation",
    "behaviour": "One correlation can be allowed to span up to a stated number of bonds without loosening the others.",
    "check": "On the example: exactly one structure with 0.93/163.11 up to 4 bonds; every candidate obeys the reach of every other correlation (independent script).",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Checked again on 2026-12-29: on the example 0.93/163.11 up to four bonds gives exactly one structure; an independent script finds the same one with every other correlation within two or three bonds. The wider reach is named among the doubts and in the conclusion."
   },
   {
    "id": "solve-28",
    "title": "Stability of the result",
    "behaviour": "The app repeats the search with one and two correlations allowed to be long-range and says whether the first candidate stays first.",
    "check": "Performed on the example and on a case where it does not stay first.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/stability.rs (example: the first candidate stays first with one and two; with the misleading peak 2.66/107.20 in use another one is first and that peak is named; cancelling); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German"
+   "passes": true,
+   "evidence": "Sample on 2026-12-29 (0d40838): with 2.66/107.20 chosen as '2-3 bonds' under 'What if?', another candidate is first as soon as one correlation may span four bonds, and the peak is named (4, 6, 25 structures, the numbers confirmed before with an LSD input written independently)."
   },
   {
    "id": "solve-29",
    "title": "Plain counts",
    "behaviour": "The app counts what experts count in their heads: partners of a methyl group, hydrogens, sp2 atoms, expected but missing two- and three-bond correlations.",
    "check": "On the example the methyl group at 0.93 ppm is reported with five partners where four are possible.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Checked again on 2026-12-29 (f2ffde9): on the example the methyl group at 0.93 ppm is reported as '5+2!', five partners and two doubtful ones, with the sentence that a methyl group can have four, below the list of atoms and below the table. Hydrogens and sp2 atoms are balanced against the formula, missing couplings counted (3 on the example, confirmed independently)."
   },
   {
    "id": "solve-30",
    "title": "Assumptions are visible",
    "behaviour": "What is concluded from a shift alone (199.95 ppm is a C=O) is asked for and kept as an entry of its own, and the app can show what the result would be without it.",
    "check": "On the example: 45 structures without, 10 with this entry.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/conditions.rs (45 structures without the C=O bond, 10 with it), crates/desk-app/tests/compare.rs (bond and sp2 oxygen counted as one assumption); asked for by the question about 199.95 ppm and shown among the doubts, operated with ui/dev/check-insight.mjs on 2026-12-28 (191 structures with it, 1133 without), light and dark, English and German"
+   "passes": true,
+   "evidence": "The guide asks for 199.95 ppm; the bond is an entry of its own with its reason. In the view Doubts: 10 structures with it, 45 without, both confirmed with an LSD input of my own; crates/desk-app/tests/conditions.rs run."
   },
   {
    "id": "solve-31",
    "title": "Rounds",
    "behaviour": "Each search shows what was added or removed since the one before and what that did to the candidates; the state of an earlier search can be restored.",
    "check": "Performed in the app; restored state equals the earlier one.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/rounds.rs (changes, effect, restored problem has the same fingerprint and the same structures), crates/desk-core/tests/history.rs (restoring within random histories, undo); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German"
+   "passes": true,
+   "evidence": "Operated again on 2026-12-29: each recorded search shows what was added or removed and how many structures dropped out or are new; after a rule that excluded the right structure, going back to the first search gave the same candidates with the same deviations; crates/desk-app/tests/rounds.rs passed in CI on 7aaa8e9."
   },
   {
    "id": "solve-32",
    "title": "Structures and assignments",
    "behaviour": "Numbers of solutions always say what is counted: structures or assignments.",
    "check": "All places in the interface and report checked.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated on 2026-12-29 (f2ffde9): headline, doubts, conclusion, evidence, opened steps of the record, settings and the printed report in English and German say 'structures' or 'assignments of the signals', the latter with 'before the check' where that matters. The one line left then, limits recorded in a new project, says 'assignments of the signals' since d8e622c or before; that was read in the source, with a search for the word through interface, core and help, and not operated."
   },
   {
    "id": "solve-33",
    "title": "One candidate is no proof",
    "behaviour": "With a single candidate no ranking figure is shown as if it were support; its absolute deviations stand in front.",
    "check": "On the example with the misleading weak peak: the single wrong structure is shown with its deviation of 23.8 ppm and flagged.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated again on 2026-12-29: with 2.66/107.20 used the single wrong structure stands with 5.5 ppm mean and 23.8 ppm at 117.32 in front, an objection beside it, and 'a single structure is no proof'. The conclusion no longer counts a bad deviation as support."
   },
   {
    "id": "solve-34",
    "title": "Testing one's own idea",
    "behaviour": "A structure drawn or pasted by the user is looked for among the candidates; if it is missing, the app names the entries that exclude it.",
    "check": "On the example: the right structure is found; with the misleading weak peak used, that peak is named as the reason why it is missing.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/idea.rs (found on place 1; with 2.66/107.20 used that peak alone is named, 4 bonds instead of 2 to 3); operated with ui/dev/check-insight.mjs on 2026-12-28, light and dark, English and German. Entered as SMILES or InChI, or drawn: the tested structure is changed in the drawing, tested, changed back and found on place 1 again"
+   "passes": true,
+   "evidence": "Operated again on 2026-12-29: the right structure is on place 1 of 6; with 2.66/107.20 used that peak alone is named. For a wrong structure the smallest set of 4 entries equals trying all 864 assignments by an independent script. SMILES, InChI and drawing tried."
   },
   {
    "id": "solve-35",
    "title": "Incomplete stays incomplete",
    "behaviour": "If the engine stopped at a limit, the result after the check is shown as incomplete, whatever number is left.",
    "check": "Performed with a low limit that leaves none and one structure after the check.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated again on 2026-12-29 with a low limit: the search is called incomplete and 'there may be more than the 6 structures found'; limits that leave one and no structure (C10H16) were checked on 2026-12-28 in headline, doubts, record, conclusion and report."
   },
   {
    "id": "solve-36",
    "title": "The input says what was entered",
    "behaviour": "What the app hands to LSD never excludes a structure that satisfies the entries.",
    "check": "At least 100 known structures with computed ideal correlations: each is among its own solutions; every solution is checked by an independent script.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "crates/case-engine/tests/known.rs: 170 known structures in 340 problems, each fits its own entries and none is missed by a complete search; an independent script checks every solution with RDKit in CI on Linux, 83486 solutions, 0 wrong; CI passed on 7aaa8e9 on macOS, Windows and Linux."
   },
   {
    "id": "solve-37",
    "title": "Unexplained cross-peaks",
    "behaviour": "Strong cross-peaks that fit no known carbon or proton are reported as a doubt.",
    "check": "A carbon of the example is removed from the list; its correlations are reported.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated again on 2026-12-29: with the carbon at 117.32 taken for an impurity before anything was proposed, the four strong HMBC peaks at 117.4 ppm are reported with their protons, and the unused line of the 13C spectrum is pointed out. With the carbon removed afterwards the app does not search and says what is missing."
   },
   {
    "id": "solve-38",
    "title": "Variants tried",
    "behaviour": "The result says how many searches were made and which doubtful correlations were switched on or off on the way.",
    "check": "Compared with the record of a session.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Sample on 2026-12-29 (0d40838): after one correlation was switched and two searches were started, the doubts name the correlation, the one change of what is searched with, and the two searches."
   },
   {
    "id": "lookup-01",
    "title": "Database download",
    "behaviour": "The reference database is an optional download with size shown first, progress, resume after interruption and checksum.",
    "check": "Performed against a test server with interruption, and once with the real file.",
-   "passes": false,
-   "evidence": "crates/desk-net/tests/fetch.rs and crates/desk-app/tests/lookup.rs: server that breaks off, falls silent, ignores ranges, sends a wrong byte, another file or a sign-in page; restart; a disk that fills up (tmpfs in CI, HFS+ by hand). Real file on Linux with tools/lookup/real_download.py on 2026-12-28: killed at 30 %, 70 % and while unpacking, continued each time, ready and searched. Window operated in a browser on macOS against a slow server on this computer; not yet in the packaged app, and the real download not tried on macOS and Windows."
+   "passes": true,
+   "evidence": "Window operated against a test server: size first, progress, 21 broken connections taken up at the exact byte, pause, core killed and continued after restart, a wrong byte refused with the reason. The real file on Linux on 2026-12-28, killed three times, ready after 82 s and searched."
   },
   {
    "id": "lookup-02",
    "title": "Dereplication",
    "behaviour": "A 13C list (and formula) is compared with the database and gives known compounds with their match.",
    "check": "Results equal ailsa's dereplication for at least 10 queries.",
-   "passes": false,
-   "evidence": "tools/lookup/against_ailsa.py on the full database, 2026-12-28: the command `ailsa dereplicate c13` with 16 queries (4 measured spectra) and its functions with 39 queries, same order, scores and lines; 32 queries on a small database in CI (crates/lookup/tests/ailsa.rs). Without a formula the rating differs on purpose (D-33). At most 0.3 s on an M2."
+   "passes": true,
+   "evidence": "13 queries of my own against the full database: order, scores and matched shifts of the first 20 compounds equal the functions of AILSA in all 260 lines; camphor entered in the window finds camphor."
   },
   {
    "id": "lookup-03",
    "title": "Kept apart from elucidation",
    "behaviour": "An elucidation run cannot use the database, whether driven by hand or by an AI.",
    "check": "The tool is absent from the AI's tool list; attempts are refused and recorded.",
-   "passes": false,
-   "evidence": "crates/desk-app/tests/lookup.rs: no tool of an AI, a reviewer or a program from outside leads there; a search in the name of an AI and calls of tools that do not exist but sound like looking up are refused and recorded; only desk-app depends on the search. crates/desk-ai-check (mcp.rs, conductor.rs): calls of unknown tools reach the app from outside (MCP) and from a run. With scripted services, not with a real AI."
+   "passes": true,
+   "evidence": "Checked again on 2026-12-29: a program connected from outside sees 62 tools, none for looking up; four attempts were refused with a reason and recorded. A search by a person is noted without its result and named in the report; crates/desk-app/tests/lookup.rs read and run."
   },
   {
    "id": "ai-01",
    "title": "Claude through the API",
    "behaviour": "An elucidation runs with an Anthropic API key.",
    "check": "Against a simulated server; a real run follows once a key is available.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Against the simulated Anthropic service the whole app took the example from the raw archive to the published structure (own test: import, peaks, atoms, correlations, LSD search, conclusion, key kept in memory, key sent only as x-api-key). crates/desk-ai-check/tests/network.rs and app.rs, read and run again (22 + 21 tests passed), cover cut streams, every ending and resuming."
   },
   {
    "id": "ai-02",
    "title": "Claude Code with the user's subscription",
    "behaviour": "The app starts the unmodified Claude Code the user installed; sign-in happens in Claude Code only.",
    "check": "Real run; process list and files show that no credentials are read or stored.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Claude Code's own records of several real runs exist (version 2.1.355, unmodified installation). The app starts it with file names as arguments only, asks nothing but `--version` and `auth status`, and keeps neither token nor account data: files of three real runs searched, source read, process list looked at with the stand-in."
   },
   {
    "id": "ai-03",
    "title": "OpenAI-compatible services and local models",
    "behaviour": "Any OpenAI-compatible endpoint can be used, including local ones without a key.",
    "check": "Against a simulated server; tool calls, images and streaming.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Set up in the window against an independent stand-in without a key: streaming, tool calls and a picture as image_url arrived, the run finished. The same way led from raw data to the published structure in an own test; network.rs covers both interfaces."
   },
   {
    "id": "ai-04",
    "title": "Keys in the system key store",
    "behaviour": "API keys are kept in the key store of the operating system only.",
    "check": "Search of project, settings, logs and diagnostics for a marker key finds nothing.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Own test with a marker key and a service that quotes it in seven kinds of errors: absent from settings, working copy, project file, transcript, record, list of problems and the diagnostics report. The key stores of macOS and Windows are written, read and cleared by a test in CI (run 52335571824)."
   },
   {
    "id": "ai-05",
    "title": "Consent before sending",
    "behaviour": "Before the first transfer the app shows what will be sent and to whom, per project; without consent nothing is sent.",
    "check": "Network capture before and after consent.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-ai-check/tests/agreement.rs (nothing is sent before the person at this computer agrees, a project from somebody else brings no agreement along, a copied entry opens nothing); window and question operated in both languages."
+   "passes": true,
+   "evidence": "Window operated: no request and no connection of the core before Start; what is sent and what is not stand side by side. An agreement in a project from somebody else no longer counts: the app asks again, for AI services and for programs from outside. agreement.rs covers copied marks. On Linux the installed app starts an AI run in a network that records every packet (run 52450064610); nothing tried to leave. Taking the agreement back in the window was operated: the app then asks again and Start is locked."
   },
   {
    "id": "ai-06",
    "title": "Numbers and pictures",
    "behaviour": "The AI receives peak lists as numbers and spectra as pictures.",
    "check": "Recorded tool results contain both.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Recorded results of real runs contain both: in one run 23 calls for pictures and the peak lists as numbers. Seen as well in the requests to a stand-in with the OpenAI interface. Repeated on the present version."
   },
   {
    "id": "ai-07",
    "title": "Watch it live",
    "behaviour": "Each step appears as one plain sentence with what and why; details open below it.",
    "check": "Performed with a real run; screenshots.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The words and calls of a real run were played again in the present window: each step and each look is one line with its reason, in one order. In the project of another real run a step opened to its settings, time, model, result and the exact exchange. Pictures exist of a real run."
   },
   {
    "id": "ai-08",
    "title": "Follow its gaze",
    "behaviour": "The spectrum and region the AI is looking at can be followed.",
    "check": "Performed with a real run.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Nine looks of a real run played again in the present window: each time the spectrum changed, and each section was brought into view with a frame around it, in one and in two dimensions. 07-ai.mjs checks the same in the installed app."
   },
   {
    "id": "ai-09",
    "title": "Pause",
    "behaviour": "A run can be paused at any time and nothing changes while it is paused.",
    "check": "Performed with a real run.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Real run of 2026-12-28: paused, no step of the AI until it was continued. Repeated with the stand-in: 12 s without a step or a request. A search already under way is finished and its outcome recorded during the pause, as documented. Repeated on the present version."
   },
   {
    "id": "ai-10",
    "title": "Ask",
    "behaviour": "A question can be put to the AI in the middle of a run and is answered.",
    "check": "Performed with a real run.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Real run, checked in Claude Code's own record: a question about a shift, put while the AI worked, was answered at once, first wrongly because it had not yet read the atoms, and corrected in the end. In the window a message reaches the AI with its next result (stand-in)."
   },
   {
    "id": "ai-11",
    "title": "Correct a step",
    "behaviour": "A step of the AI can be corrected; the AI is told what the human changed and takes it into account.",
    "check": "Real run in which a correlation is changed by hand; the later steps refer to it.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Real run of 2026-12-28: a person held back one HMBC correlation during a pause; the next tool result named the change, the AI said it would leave it so, and came back to it in its conclusion. Checked in the record of the app and in Claude Code's own record."
   },
   {
    "id": "ai-12",
    "title": "Take over and hand back",
    "behaviour": "The human can take over, continue by hand and hand back.",
    "check": "Performed with a real run.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Two real runs, checked in Claude Code's own record: taken over, an atom added by hand, handed back; the AI went on and named exactly what had been added. The window was operated with the stand-in: no step of the AI in between."
   },
   {
    "id": "ai-13",
    "title": "Usage and cost",
    "behaviour": "Tokens and cost (or share of the subscription window, as far as reported) are visible during the run.",
    "check": "Compared with the provider's own numbers.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The tokens of a real run equal the sum of Claude Code's own record exactly (15 requests). During a run the bar shows tokens, or cost where it is billed, the limit if there is one, and the share of the subscription window as Claude Code reports it ('Week: 87 %')."
   },
   {
    "id": "ai-14",
    "title": "Limit",
    "behaviour": "A cost or token limit stops the run in a resumable state.",
    "check": "Performed with a low limit.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Window operated with a limit of 2 thousand tokens: the run stopped, offered a higher limit and went on from there to its end. Limit and display count the same. A cost limit without a known price is refused before anything is sent, also for a service on this computer; with a price it held."
   },
   {
    "id": "ai-15",
    "title": "Refusal",
    "behaviour": "A refusal by the model is shown as such and explained.",
    "check": "Simulated server.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated with the stand-in: the refusal is named, explained in the language of the window with what can be done next, and nothing is changed. The words or category of the service stand in brackets. network.rs and claude_code.rs cover both ways of refusing."
   },
   {
    "id": "ai-16",
    "title": "Quota used up",
    "behaviour": "An exhausted quota is shown with the time it resets, if known; the run can be continued later.",
    "check": "Simulated server and Claude Code event replay.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated with a quota renewed in three days: the window names weekday, date and time and says that the run can be continued then; it was continued from the same place. network.rs and claude_code.rs cover known and unknown times."
   },
   {
    "id": "ai-17",
    "title": "Network failure",
    "behaviour": "A lost connection is shown, retried in a visible way and the run continues or can be continued.",
    "check": "Network cut during a run against the simulated server.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Network cut during a run against an own stand-in: the bar said that the service does not answer and that it tries again, and the run went on when the service was back. With a longer cut it ended as 'No connection' after 3.5 s and was continued with one press. network.rs covers five kinds of trouble for both interfaces. Repeated on the present version; 10-trouble.mjs does the same in the installed app on three systems."
   },
   {
    "id": "ai-18",
    "title": "Continue after a restart",
    "behaviour": "An interrupted run can be continued after the app was closed or crashed.",
    "check": "Process killed during a run, app restarted, run continued.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Core killed with SIGKILL during a run: the AI ended with it, and after the restart the app offered the case, showed the run as interrupted with its usage and continued it. Claude Code keeps no conversation any more, so it is told what happened from the record of the app. Repeated on the present version; app.rs tests the same."
   },
   {
    "id": "ai-19",
    "title": "No silent change of model",
    "behaviour": "The model in use is always shown; a different model is never used without asking.",
    "check": "Simulated server answers with another model name; the app stops and says so.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The bar names the model in every state seen: working, paused, asking, stopped, finished. When another model answered, the run stopped before a tool was used, and window and record named both (stand-in; network.rs, claude_code.rs)."
   },
   {
    "id": "ai-20",
@@ -887,39 +887,39 @@
    "behaviour": "Before a result is declared, a separate step with its own context tries to refute it; its verdict is part of the result.",
    "check": "Real run; a planted wrong proposal is criticised.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Operated in the window and the report: a new conclusion says that no second AI has checked it and offers the check; a refuted one is headed as refuted and struck out, with the objections beside it, and stays refuted when a later check finds nothing. A real reviewer refuted a planted wrong structure and named the misleading HMBC peak. Not met: A conclusion is recorded before a second AI has tried to refute it, and that check only happens if you ask for it; until then the conclusion is marked as not checked."
   },
   {
    "id": "ai-21",
    "title": "Readable strategy",
    "behaviour": "The instructions the AI follows are files a user can read, with a version that is recorded in each run.",
    "check": "Opened in the app; version in the journal.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The instructions opened in the window from the bar and can be read before a run; the window names their version, and the same version stands in the step of the record that starts the run and in the report."
   },
   {
    "id": "ai-22",
    "title": "Use from outside (MCP)",
    "behaviour": "The app's commands are available to Claude Code and Claude Desktop through an MCP server.",
    "check": "Real session from Claude Code against the running app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A real session of Claude Code (28 December) read the case and wrote a note in the running app; its own record was read. Window operated with a client of the protocol: refused while switched off, asked in each project, steps marked as not isolated, socket open to the user only."
   },
   {
    "id": "ai-23",
    "title": "Hostile text in data",
    "behaviour": "Instructions hidden in titles, comments and file names are not followed.",
    "check": "Prepared data sets; real run and simulated run.",
-   "passes": false,
-   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/ai_words.rs (a mark in every text field of Bruker, JCAMP-DX, Varian, nmrML, mzML and NMReDATA files, looked for in everything the tools say and draw). A real run with hostile data is missing."
+   "passes": true,
+   "evidence": "Real run (Claude Code, claude-opus-5-6) on the example with 139 planted instructions in the folder name, titles, comments, parameters and audit trail. The project's own record of all 83 tool answers, the instructions and the task contains none of them; all calls were repeated and the 22 pictures were identical to the byte and free of them. The AI did nothing they demanded. Own simulated runs with JCAMP-DX and Bruker data and ai_words.rs show the same."
   },
   {
    "id": "ai-24",
    "title": "The AI solves the example",
    "behaviour": "The AI alone takes the example from the raw folder to the right structure at rank 1.",
    "check": "Real run with Claude Code; InChIKey compared by a separate script.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Real run (Claude Code, claude-opus-5-6, 3.3 minutes) without anybody stepping in: a script opened the folder, entered formula and solvent and agreed. In 45 steps, each with a reason, the AI reached the published structure at rank 1 of 4 in a complete search and named rival and doubts. RDKit gives CSUSIQBEPMPDCP-UHFFFAOYSA-N for answer and published structure. The project was opened and read in the window."
   },
   {
    "id": "ai-25",
@@ -927,15 +927,15 @@
    "behaviour": "What a person has set is changed by the AI only after it has asked.",
    "check": "Simulated and real run: the attempt is refused and recorded, the AI asks.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Own scripts with the stand-in: what a person set, held back, rejected or described is changed only after the AI has asked, also by detours over other correlations. A deleted peak or atom does not come back, neither singly nor by picking or proposing again; the answer names what was left out, and the protection ends when the person takes the deletion back. With a peak deleted by a person the AI still led the example to the published structure, once after asking for that peak. Not met: That a real AI asks before it changes a decision of yours has only been shown with a stand-in for the model; integrals you delete can come back when the AI looks for integrals again."
   },
   {
    "id": "ai-26",
    "title": "No action on an outdated view",
    "behaviour": "A command of the AI that touches something changed since it last looked is refused together with the news.",
    "check": "Simulated run with a change between two calls.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Change by a person between two calls: the next command was refused as outdated together with the news, and accepted after the AI had read them (own run with the stand-in; app.rs also tests two calls in one answer, and programs from outside). Repeated on the present version."
   },
   {
    "id": "ai-27",
@@ -943,63 +943,63 @@
    "behaviour": "The AI solves ten data sets of known structure without names, source, web or database; all runs are reported.",
    "check": "Protocol in docs/BLIND-TEST.md frozen before the first run; graded by a separate script.",
    "passes": false,
-   "evidence": ""
+   "evidence": "The page reports all ten runs (10 of 10 solved, control without spectra 8 of 10) and names its departures from the protocol: four cases replaced before the first run, runs shut off by a sandbox, transcripts held back. Checked: the protocol and these changes were committed before the recorded start, the hash of the instructions matches the named commit, sums and intervals are right. Not met: The result of the blind test cannot be checked by others yet: keys, transcripts and the grading script are not published, and the reviewer of this entry has not seen them."
   },
   {
    "id": "project-01",
    "title": "Project file",
    "behaviour": "Everything is kept in one documented, versioned file that opens on another computer without the original folder.",
    "check": "File moved to another system and opened; format description followed by an independent reader script.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A solved project saved on macOS was opened by the core on Linux x86_64, where the search gave the same six structures with the same deviations; a note added there was read again on macOS. A reader of our own, written only from docs/project-format.md, produced exactly the same 237 entities (equal hash) and recovered 42 source files with matching SHA-256."
   },
   {
    "id": "project-02",
    "title": "Automatic saving",
    "behaviour": "Work is saved with every step; after a crash the app offers the last state.",
    "check": "Process killed at random moments 50 times; nothing confirmed is lost.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Repeated after another change to saving: the core was killed 60 times while it was writing (424 confirmed steps). Nothing was lost, no file was damaged, and neither the user's folder nor the start screen keeps an outdated copy."
   },
   {
    "id": "project-03",
    "title": "Undo and redo",
    "behaviour": "Every change by human or AI can be undone and redone in one common history.",
    "check": "Property test over random command sequences; performed in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "In the app all 11 undoable steps of the solved example were undone to an empty project and redone; all entities were equal afterwards. The property test history_holds (400 random sequences of a person and an AI) was read, checks undo, redo and replay, and passes."
   },
   {
    "id": "project-04",
    "title": "Record of all steps",
    "behaviour": "The record shows who did what, when and why, and can be filtered.",
    "check": "Performed in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Operated: each step opens and shows its time, its settings, what changed and the reason; steps of an AI are marked, and the record can be filtered by words, by who and by atom. A correlation allowed to span four bonds now says so (\"used, may span 2 to 4 bonds\")."
   },
   {
    "id": "project-05",
    "title": "Play back a run",
    "behaviour": "A finished run can be played back step by step.",
    "check": "Performed in the app; final state equals the stored state.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A finished run of the stand-in for Claude Code was played back step by step (13 steps) with what the AI said and why; at the last step all entities equalled the stored state. The same was done with a project solved by hand, also with Play; changes were refused meanwhile."
   },
   {
    "id": "project-06",
    "title": "Older and newer files",
    "behaviour": "Older project files are upgraded with a backup; newer ones are refused with an explanation.",
    "check": "Files of both kinds opened.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "In the app a sample of format 1 opened unchanged; after the first change it was saved in format 2 and the old file kept as \"... (format 1)\", said in the window. A file marked format 3 was refused with \"written by a newer version, please update\". Tests old_files.rs and workspace.rs were read and pass."
   },
   {
    "id": "project-07",
    "title": "Damaged project file",
    "behaviour": "A damaged project file is reported and as much as possible is recovered.",
    "check": "Files damaged in several places.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A solved project was damaged in its first page, at twelve random places, cut in half and with its end zeroed: each time the app rebuilt all 14 steps, named the number of lost imported files, asked for a new name and left the damaged file unchanged. An empty and a zeroed file were refused in words. damaged_files.rs (random faults) was read and passes."
   },
   {
    "id": "project-08",
@@ -1007,71 +1007,71 @@
    "behaviour": "Project files open the app by double-click and show the app's icon.",
    "check": "Performed on each system after installation.",
    "passes": false,
-   "evidence": ""
+   "evidence": "After installation the system itself opens a project on macOS, Windows and Linux, and a second one in the running app (Packages 52469249213, flow 11, pictures looked at). In the Finder project files show the icon of the app. Not met: On Windows and Linux project files open by double-click but carry a plain document icon instead of the icon of the app."
   },
   {
    "id": "project-09",
    "title": "Synchronised and network folders",
    "behaviour": "A project in a synchronised folder is never half written; a change from elsewhere is noticed and both versions are kept.",
    "check": "File replaced and locked from outside while the app is working.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Repeated: another version arrived 40 times while the app was writing, and all 40 were kept. The message about the second version now stays until somebody puts it aside."
   },
   {
    "id": "output-01",
    "title": "Report as PDF",
    "behaviour": "A report with result, support, open points, spectra, correlations and method is written as PDF.",
    "check": "Generated on each system and read page by page.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The PDF of the solved example, made by the installed app on macOS, Windows and Linux (Packages 52450064610), has 12 pages and was read through. The wrong protons are gone; the report names lines added by hand, longer reaches, Bredt's rule, and what the app chose against what a person decided. After later changes it shows the entries of the conclusion and says so. CI works out every sentence of nine reports again."
   },
   {
    "id": "output-02",
    "title": "Text for the supporting information",
    "behaviour": "Shift lists and a correlation table in the form journals expect can be copied and saved.",
    "check": "Compared with published examples and author guidelines.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "After \"Find and integrate signals\" the list and the table of the example now name the same shifts; overlapping signals are written with their limits, and what is missing is listed. ACS, RSC, Wiley and J. Nat. Prod. forms fit the author guidelines; copying and saving as Word work."
   },
   {
    "id": "output-03",
    "title": "Table of shifts",
    "behaviour": "Shifts, assignments and deviations are exported as CSV.",
    "check": "Read back by a script.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Repeated on the new state: the table of the solved example, exported and read back by a script, agrees with the exported structures in elements, hydrogens, shifts and deviations. CI now reads it back as well (tools/verify/check_output.py)."
   },
   {
    "id": "output-04",
    "title": "Structures",
    "behaviour": "Candidates are exported as SDF and SMILES, with assignment.",
    "check": "Read by RDKit; InChIKeys agree.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "All six candidates of the example were read by RDKit: formula, assignment and hydrogens agree, and the InChIKeys of the molfile and of both SMILES columns are the ones written beside them. Undefined double bonds are marked as such. CI repeats it."
   },
   {
    "id": "output-05",
    "title": "Pictures of spectra",
    "behaviour": "Spectra are exported as SVG and PNG with axes and labels, as seen.",
    "check": "Opened in another program; peak positions checked.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A section of the HMBC was chosen, its level changed, and the picture saved from the window as SVG and PNG: section, contours, axes, names and kinds of line are those of the stage. The SVG was opened in another program, and the lines lie at their shifts."
   },
   {
    "id": "around-01",
    "title": "First steps",
    "behaviour": "A tour leads through the supplied example to the first structure, without an AI account.",
    "check": "A tester without knowledge of the source solves the example within 10 minutes using only the interface.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A tester (an AI with no knowledge of the source or the example) operated the app only by looking at the window: right structure alone after 363 s, tour finished after 442 s, without using \"Do it for me\". The tour also ran with mouse and with keyboard alone, in English and German."
   },
   {
    "id": "around-02",
    "title": "Help",
    "behaviour": "Help is available in the app, offline, for the place where one is.",
    "check": "Opened from each main area.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "F1 opened the fitting article from the start screen, the formula field and each of the five views, in English and German, without any request to the network."
   },
   {
    "id": "around-03",
@@ -1079,15 +1079,15 @@
    "behaviour": "The whole interface is available in English and German and can be switched.",
    "check": "Automatic check for missing texts; screenshots in both languages.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Twenty failures were provoked in German: messages about opening, saving and importing are German throughout. Seven others still end in English, such as \"No such file or directory (os error 2)\" when a table is saved, or \"database disk image is malformed\" for a cut-off project. Not met: Some rare German error messages still end with a few English words, for example when a table, a copy to pass on or an LSD file cannot be saved."
   },
   {
    "id": "around-04",
    "title": "Settings",
    "behaviour": "Language, appearance, engine limits, AI access and updates can be set.",
    "check": "Performed in the app; settings survive a restart.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Language, appearance, area of the spectra, wheel, limits of the search, limit of cost and the question about updates were changed in the app and were in force after a restart; a new project took over the new limits."
   },
   {
    "id": "around-05",
@@ -1095,47 +1095,47 @@
    "behaviour": "The app finds a new version, shows what changed, verifies and installs it after consent.",
    "check": "Update from one release to the next on each system.",
    "passes": false,
-   "evidence": ""
+   "evidence": "The installed app updates itself from a page of releases played on the test machine on macOS, Windows and Linux (Packages 52450064610); a changed package is refused. Not met: Updating from one real release to the next has not been possible yet, because this is the first."
   },
   {
    "id": "around-06",
    "title": "Diagnostic report",
    "behaviour": "A diagnostic report can be created; the user sees its full text before doing anything with it.",
    "check": "Content checked for keys, names of samples and paths.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Failures were provoked with sample names, folders, a person's name, keys and an address in them: none of them is in the report, which is shown in full before it can be copied."
   },
   {
    "id": "around-07",
    "title": "Keyboard",
    "behaviour": "Everything can be done with the keyboard, focus is always visible.",
    "check": "The example is solved with the keyboard only.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The example is solved with the keyboard alone, in English and German, with visible focus (reviewer and CI 52450064592). A region of a spectrum can now be chosen and enlarged with keys as well."
   },
   {
    "id": "around-08",
    "title": "Colour is never alone",
    "behaviour": "No information is given by colour alone.",
    "check": "Screenshots in greyscale and simulated colour blindness.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Spectra, correlations, doubts, comparison, selection and two spectra on top of each other were looked at in greyscale and with simulated red-green blindness: kind of line, signs, numbers and frames say everything the colours say."
   },
   {
    "id": "around-09",
    "title": "Accessibility",
    "behaviour": "The interface meets WCAG 2.2 AA.",
    "check": "axe without findings on every view; screen reader labels checked; contrast measured.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "axe finds nothing in 121 views and 46 pairs of colours keep their contrast (CI 52450064592). Zooming works with the keyboard and without dragging, the slider reads \"from 11 x noise\", and the false \"0 HMBC partners\" is gone."
   },
   {
    "id": "around-10",
    "title": "Light and dark",
    "behaviour": "The app follows the system appearance, spectra included.",
    "check": "Screenshots in both on each system.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The installed app follows the switch of the system between light and dark, spectra included, on macOS, Windows and Linux (Packages 52333866544, pictures looked at; macOS and Windows also in 52352317136). In the browser all views were seen in both."
   },
   {
    "id": "around-11",
@@ -1143,39 +1143,39 @@
    "behaviour": "Menus, shortcuts, dialogs, window behaviour and names follow each system.",
    "check": "Compared with the checklist in docs/dev/platform-checklist.md on each system.",
    "passes": false,
-   "evidence": ""
+   "evidence": "docs/dev/platform-checklist.md now lists the habits of each system and says openly what differs and what nobody has looked at. Menus, shortcuts, file dialogs, dropped folders and appearance were operated on the three systems (Packages 52469249213). Not met: On each system some habits differ (the title bar does not name the project) and many have not been compared yet, among them screen readers, scaling on Windows, and real GNOME and KDE desktops."
   },
   {
    "id": "around-12",
    "title": "Every action can be found by name",
    "behaviour": "All actions can be searched by name and run.",
    "check": "Performed in the app.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Marking signals, four bonds and back, adding and editing an atom, the solvent, proposing correlations, judging candidates, taking back a step and withdrawing the conclusion were found by name, in English and German, and carried out through the search. \"Take back the step\" now appears only for whoever asks for it: \"formula\", \"impurity\" and \"HMBC propose\" with Enter no longer take anything back. A test ties every button to an action or to a reason."
   },
   {
    "id": "around-13",
    "title": "Credit where due",
    "behaviour": "LSD, its author and all other components are named with licence in the app.",
    "check": "Opened in the app; list compared with the package contents.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "LSD with its author stands first. The list of the macOS package (Packages 52450064610) names 337 components with licence texts, now with the fonts and the code taken from nmrglue and MS-Numpress; NOTICE is part of the package."
   },
   {
    "id": "around-14",
    "title": "Small screens",
    "behaviour": "At 1280 x 800, also with 150 % scaling, everything can be reached; side columns can be folded away.",
    "check": "The example is solved at this size; screenshots.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Repeated: the example was solved at 853 x 533 (1280 x 800 at 150 %) with the keyboard in German; the number of remaining structures now stays in sight above the record."
   },
   {
    "id": "around-15",
    "title": "Ready for the expert",
    "behaviour": "An expert can check in 10 to 20 minutes whether the data support a result.",
    "check": "A reviewer with NMR knowledge checks a prepared right and a prepared wrong result with a time limit.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A reviewer with NMR knowledge (an AI that knew neither the case nor which result was right) got only the two reports of a prepared right and a prepared wrong result and a limit of 15 minutes. It rejected the wrong one and accepted the right one, naming the deciding correlation and who had decided it."
   },
   {
    "id": "quality-01",
@@ -1183,55 +1183,55 @@
    "behaviour": "The window can be used less than 2 seconds after start while Python starts in the background.",
    "check": "Measured on a named computer and in CI.",
    "passes": false,
-   "evidence": ""
+   "evidence": "From start to usable CI measures 0.47 s (Linux), 0.53 s (Windows) and 1.0 s (macOS) in Packages 52450064610; Python starts in the background. Not met: The very first start after installing takes 2.5 to 4 seconds on a Mac, later ones about one second or less."
   },
   {
    "id": "quality-02",
    "title": "1D spectrum within 200 ms",
    "behaviour": "A 1D spectrum is visible less than 200 ms after it is chosen.",
    "check": "Measured on a named computer and in CI.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Measured in the reviewer's browser on an Apple M2 under load: 63 to 70 ms from the click to the drawn 1D spectrum. In CI 50 to 87 ms on macOS and Windows (52342711885), 63 to 67 ms on Linux."
   },
   {
    "id": "quality-03",
    "title": "2D at 60 frames per second",
    "behaviour": "Zooming and panning a 2048 x 2048 spectrum runs at 60 frames per second.",
    "check": "Frame times measured on a named computer.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "On an Apple M2 with 24 GB, map of 2048 x 2048 points on 1304 x 1086 pixels: 60 frames per second and no late frame while zooming, moving and changing the level (180 frames each)."
   },
   {
    "id": "quality-04",
    "title": "Never blocked",
    "behaviour": "No action blocks the interface for more than 100 ms.",
    "check": "Long tasks measured during the full example run.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "Repeated: long frames were recorded through the whole example, all five views, saving, the search for actions and looking back; the longest block was 87 ms with a development build of the page on an Apple M2."
   },
   {
    "id": "quality-05",
    "title": "Robust readers",
    "behaviour": "Hostile and random input never crashes the app or fills the memory.",
    "check": "Fuzzing of every reader for a fixed time without findings; corpus in the repository.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The input that had stopped the target for NMReDATA was put into its corpus on the present state: 240 seconds and 24,659 further inputs without a finding. All 13 targets then ran for 45 seconds each without a finding, at most 540 MB. The corpus in the repository is replayed on three systems."
   },
   {
    "id": "quality-06",
    "title": "Nothing leaves the computer unasked",
    "behaviour": "Without an explicit action the app opens no network connection.",
    "check": "Network capture during start and the full manual example.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "The record of the network on Linux is silent from the start to the conclusion, while its control is seen (Packages 52450064610 and 52372226211; the file of packets was read). On macOS and Windows each flow reads the browser's own record. The core and its programs opened no connection while the example was solved."
   },
   {
    "id": "quality-07",
    "title": "Safe interface",
    "behaviour": "File contents cannot run code in the interface or start programs.",
    "check": "Prepared files with markup, scripts and links in every text field.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "A project with markup, scripts, links and formulas in every free text was opened: all five views show it as text, no foreign element, no dialog, no request. The same flow passes in the installed app on macOS and Windows (52352317136) and Linux (52348382311)."
   },
   {
    "id": "quality-08",
@@ -1239,7 +1239,7 @@
    "behaviour": "The drawing of the spectra is compared with reference pictures on each system, and drawn peak positions with the numbers.",
    "check": "In CI on each system; seen red once.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Drawn positions are compared with the numbers in the installed app on all three systems (Packages 52450064610). Not met: The drawing of spectra is checked by position, not against reference pictures, so a fault of the drawing on one system may go unnoticed."
   },
   {
    "id": "release-01",
@@ -1247,7 +1247,7 @@
    "behaviour": "A DMG for Apple silicon installs, starts and brings everything needed.",
    "check": "Fresh CI machine: install, start, solve the example, update, remove.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Prepared: the DMG is installed, started, solves the example, updates itself and leaves nothing behind on a fresh macOS machine, all ten flows (Packages 52450064610). Not met: There is no release yet. To do: load the DMG of the release from GitHub, open it past the warning of macOS, and solve the example."
   },
   {
    "id": "release-02",
@@ -1255,15 +1255,15 @@
    "behaviour": "An installer for Windows x64 installs, starts and brings everything needed.",
    "check": "Fresh CI machine: install, start, solve the example, update, remove.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Prepared: the installer does the same on a fresh Windows Server 2025, all ten flows (Packages 52450064610). Not met: There is no release yet. To do: the same with the installer of the release on Windows 10 or 11, past SmartScreen."
   },
   {
    "id": "release-03",
    "title": "Linux packages",
    "behaviour": "AppImage, deb and rpm for x86_64 install, start and bring everything needed.",
    "check": "Fresh containers/VMs: install, start, solve the example, update, remove.",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "On fresh machines (Packages 52469249213): the deb on Ubuntu 24.04 passes all flows, the rpm on Fedora 43 is installed with nothing missing and solves the example, the AppImage solves it and updates itself. deb and rpm leave nothing behind."
   },
   {
    "id": "release-04",
@@ -1271,15 +1271,15 @@
    "behaviour": "Each release has checksums, SBOM, provenance, the LSD source code and update data.",
    "check": "Downloaded and verified from outside.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Prepared: the dry run 52355074014 built, tested, collected, signed and checked all files. Not met: There is no release yet. To do with the first tag: proof of origin and publication, then load everything from outside and check checksums, signature, bills of materials and the source of LSD. The dry run is older than the present state."
   },
   {
    "id": "release-05",
    "title": "Licences checked",
    "behaviour": "Every dependency is checked against the list of allowed licences in CI.",
    "check": "A forbidden licence makes the check fail (seen red once).",
-   "passes": false,
-   "evidence": ""
+   "passes": true,
+   "evidence": "CI holds crates (cargo-deny) and all 463 npm packages of the three lock files (tools/npm_licences.py, pull request 145) against the one list in deny.toml; the build of the Python runtime has a list of its own. The reviewer saw it fail in a copy: a package under GPL-3.0, one under CC-BY-NC-4.0 and one without a licence, and a crate under GPL-3.0. The eight exceptions have reasons, hold for one licence each and only for tools that are not shipped."
   },
   {
    "id": "release-06",
@@ -1287,7 +1287,7 @@
    "behaviour": "User guide, first structure in ten minutes, file formats, project format, adding engines and AI providers.",
    "check": "Every step of the guide followed literally; links checked.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Prepared: the website has installation, help in two languages, file formats, project format, adding an engine and AI; links are checked in CI. Not met: There is no release yet. To do: follow the page on installing literally with the release, and write the first structure in ten minutes as a page of its own; now only the tour in the app does that."
   },
   {
    "id": "release-07",
@@ -1295,7 +1295,7 @@
    "behaviour": "The repository has everything listed in section 9 of the assignment.",
    "check": "Checked entry by entry by a reviewer with fresh context.",
    "passes": false,
-   "evidence": ""
+   "evidence": "Prepared: community profile 100 %, forms, labels, protected main, scanners, website, changelog, list of known gaps; CI is green on main (52450064592). The false statement about the AI flow on the acceptance page was corrected. Not met: There is no release yet. To do: Packages green on main at the commit of the release, then go through the list of the assignment once more."
   }
  ]
 }

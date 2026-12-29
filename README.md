@@ -83,7 +83,7 @@ Everything described on this page can be tried out. That does not mean that it i
 - **Shown:** the packages install on fresh build machines with macOS, Windows and Linux, solve the supplied example by hand and with a
   simulated AI, survive what can go wrong, update and are removed again.
 - **Reviewed:** six reviewers, instances of Claude that built nothing of the app, held it against [162 behaviours](features.json) it is meant to
-  show. They confirmed 72 in the first round and 137 of the 162 in the end. They call nothing of the rest serious; it stands
+  show. They confirmed 72 in the first round and 142 of the 162 in the end. They call nothing of the rest serious; it stands
   under [known gaps](#known-gaps).
 - **Measured:** the atoms and correlations the app proposes, taken over without a look, excluded the right structure in 7 of 15 test cases with
   known structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through them.
@@ -185,6 +185,9 @@ will therefore warn when you open the app for the first time. [docs/install.md](
 the one we built, and how to open it without switching off any protection.
 
 ## First structure
+
+**[Your first structure in ten minutes](docs/first-structure.md)** ([Deutsch](docs/first-structure.de.md)): every step with what you should see, and
+what to do if you do not. In short:
 
 1. Start the app and choose **Try the example**: six spectra of a natural product, C14H18O2. A tour of about ten minutes explains each
    step; you can leave it at any time.

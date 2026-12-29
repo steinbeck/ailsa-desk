@@ -28,7 +28,7 @@ ADDRESS = "https://steinbeck.github.io/ailsa-desk/"
 
 # Section, file in the repository, address on the site. Files below docs/dev that are not named here follow in the order of
 # their titles.
-USE = [("docs/install.md", "install"), ("docs/file-formats.md", "file-formats"), ("docs/project-format.md", "project-format")]
+USE = [("docs/install.md", "install"), ("docs/first-structure.md", "first-structure"), ("docs/file-formats.md", "file-formats"), ("docs/project-format.md", "project-format")]
 DEVELOP = [
     ("docs/dev/README.md", "develop"),
     ("CONTRIBUTING.md", "develop/contributing"),
@@ -50,6 +50,8 @@ PROJECT = [
     ("SECURITY.md", "project/security"),
     ("CODE_OF_CONDUCT.md", "project/conduct"),
 ]
+# Among the articles of the help in that language, right after the first; the site has German pages nowhere else.
+TRANSLATED = {"de": [("docs/first-structure.de.md", "help/de/first-structure")]}
 LANGUAGES = {"en": "English", "de": "Deutsch"}
 HELP = {"en": "help", "de": "help/de"}
 WORDS = {
@@ -109,6 +111,7 @@ def collect() -> list[Page]:
         if articles:
             # The first article is what one sees when opening the help.
             articles[0].address = folder
+            articles[1:1] = [load(*entry, "help", language) for entry in TRANSLATED.get(language, [])]
         pages += articles
     named = {source for source, _ in DEVELOP}
     rest = [f for f in sorted((ROOT / "docs/dev").glob("*.md")) if f.relative_to(ROOT).as_posix() not in named]
@@ -174,6 +177,20 @@ class Writer:
             self.problems.append(f"{page.source}: {target} leads nowhere")
         return f"{SOURCE}/{'tree' if place.is_dir() else 'blob'}/main/{source}{end}"
 
+    def image(self, page: Page, target: str) -> str:
+        source = normpath((PurePosixPath(page.source).parent / unquote(target)).as_posix())
+        if not (ROOT / source).is_file():
+            self.problems.append(f"{page.source}: there is no picture {target}")
+        if source.endswith("-light.webp"):
+            self.asset(source.replace("-light.webp", "-dark.webp"))
+        return way(page.address, "") + self.asset(source)
+
+    @staticmethod
+    def both(match: re.Match[str]) -> str:
+        """A picture of the app in the colours the reader has chosen. On GitHub the light one is shown."""
+        dark = f'<source media="(prefers-color-scheme: dark)" srcset="{match[2]}-dark.webp">'
+        return f'<picture class="shot">{dark}{match[1]} width="2560" height="1600" loading="lazy"></picture>'
+
     def headings(self, page: Page) -> None:
         taken: set[str] = set()
         tokens = self.markdown.parse(page.text)
@@ -190,7 +207,9 @@ class Writer:
                 token.attrSet("id", next(names)[1])
             closed: list[bool] = []
             for child in token.children or []:
-                if child.type == "link_open":
+                if child.type == "image":
+                    child.attrs["src"] = self.image(page, str(child.attrs["src"]))
+                elif child.type == "link_open":
                     target = self.link(page, str(child.attrs["href"]))
                     closed.append(target is None)
                     if target is None:
@@ -202,6 +221,7 @@ class Writer:
                     child.tag = "b"
         body = self.markdown.renderer.render(tokens, self.markdown.options, {})
         body = re.sub(r"<table>.*?</table>", readable_table, body, flags=re.S)
+        body = re.sub(r'<p>(<img src="([^"]*)-light\.webp"[^>]*?) */?></p>', self.both, body)
         # Wide tables scroll in themselves, reachable by keyboard; the page never does.
         frame = f'<div class="wide" role="group" aria-label="{WORDS[page.language]["table"]}" tabindex="0"><table>'
         body = body.replace("<table>", frame).replace("</table>", "</table></div>")
@@ -209,10 +229,10 @@ class Writer:
 
     def frame(self, address: str, title: str, content: str, language: str = "en", section: str = "", about: str = "") -> str:
         def nav(text: str, target: str, of: str) -> str:
-            here = ' aria-current="true"' if of == section else ""
+            here = ' aria-current="true"' if of == ("first" if address.endswith("first-structure") else section) else ""
             return f'<a href="{way(address, target)}"{here}>{text}</a>'
 
-        links = [nav("Install", "install", "use"), nav("Help", "help", "help"), nav("Develop", "develop", "develop")]
+        links = [nav("Install", "install", "use"), nav("First structure", "first-structure", "first"), nav("Help", "help", "help"), nav("Develop", "develop", "develop")]
         links += [nav("Project", "project/roadmap", "project"), f'<a href="{SOURCE}">GitHub</a>']
         template = (HERE / "frame.html").read_text("utf-8")
         values = {
@@ -242,9 +262,13 @@ class Writer:
             entries = "\n".join(f'<li><a href="#{name}">{html.escape(text)}</a></li>' for name, text in top)
             contents = f'<nav class="contents" aria-labelledby="here"><h2 id="here">{words["here"]}</h2><ol>{entries}</ol></nav>'
         other_language = ""
-        if page.section == "help":
+        if page.section in ("help", "use"):
             for code, name in LANGUAGES.items():
+                # `help/en/a.md` and `help/de/a.md`, or `a.md` and `a.de.md`.
+                plain = page.source.removesuffix(f".{page.language}.md").removesuffix(".md")
                 twin = self.by_source.get(page.source.replace(f"/help/{page.language}/", f"/help/{code}/"))
+                if twin is page or not twin:
+                    twin = self.by_source.get(f"{plain}.md" if code == "en" else f"{plain}.{code}.md")
                 if code != page.language and twin:
                     place = way(page.address, twin.address)
                     other_language = f'<p class="language"><a href="{place}" lang="{code}" hreflang="{code}">{name}</a></p>'
