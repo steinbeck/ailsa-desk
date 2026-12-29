@@ -1,7 +1,7 @@
 # Ailsa-Desk
 
 A desktop app for working out the structure of a compound from its NMR spectra (computer-assisted structure elucidation,
-CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
+CASE). For macOS, Windows and Linux, free and open source under the MIT licence; two parts have [terms of their own](#licence).
 
 **[Website with installation, help and documentation](https://steinbeck.github.io/ailsa-desk/)**
 
@@ -234,4 +234,10 @@ Please never attach unpublished spectra to a public issue.
 
 ## Licence
 
-[MIT](LICENSE). LSD is under the GPL, see above; its source code comes with every release.
+[MIT](LICENSE) for everything written for this app. Two parts it ships have terms of their own:
+
+- **LSD** is under the GPL, see above; its source code comes with every release.
+- **The weights for predicting 13C shifts** were trained on [nmrshiftdb2](https://nmrshiftdb.nmr.uni-koeln.de), whose licence asks that software built on it is open source and
+  names it. This app is and does. Whoever wants to build the weights into closed software has to ask nmrshiftdb2 first.
+
+[NOTICE](NOTICE) lists everything else.
