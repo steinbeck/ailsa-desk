@@ -6,6 +6,8 @@ readable.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-29
+
 ### Added
 
 - If a file with the molecular formula lies beside the spectra, the app offers the formula. It looks for a small text file that holds nothing
@@ -304,6 +306,7 @@ For everybody who built the app from source before. **These concern work you may
 Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
 [file-formats.md](docs/file-formats.md).
 
-[Unreleased]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.1...main
+[Unreleased]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.2...main
+[0.1.2]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/steinbeck/ailsa-desk/releases/tag/v0.1.0
