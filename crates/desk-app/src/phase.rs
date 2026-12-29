@@ -227,6 +227,7 @@ fn agreement(own: &Dataset, theirs: &Dataset) -> Option<f64> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use spectro_dsp::DimRecipe;

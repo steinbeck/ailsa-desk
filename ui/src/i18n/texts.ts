@@ -273,8 +273,8 @@ const main = define({
   },
   "spectra.notEdited": { en: "not edited", de: "nicht editiert" },
   "spectra.notEditedWhy": {
-    en: "The pulse sequence does not tell CH₂ from CH and CH₃ by the sign. Negative lines are side lobes or a wrong phase.",
-    de: "Die Pulsfolge unterscheidet CH₂ nicht am Vorzeichen von CH und CH₃. Negative Linien sind Nebenmaxima oder eine falsche Phase.",
+    en: "The pulse sequence does not tell CH₂ from CH and CH₃ by the sign. Negative lines are side lobes, folded signals or a wrong phase.",
+    de: "Die Pulsfolge unterscheidet CH₂ nicht am Vorzeichen von CH und CH₃. Negative Linien sind Nebenmaxima, eingefaltete Signale oder eine falsche Phase.",
   },
   "spectra.editedUnknown": { en: "editing unknown", de: "Editierung unbekannt" },
   "spectra.editedUnknownWhy": {

@@ -8,7 +8,7 @@ const TWO = "CH₂";
 /** In words, for the panel beside the spectrum. Null for spectra in which nobody asks. */
 export function useEditing(spectrum: Spectrum, chUp: boolean | null): { short: string; long: string } | null {
   const t = useT();
-  if (spectrum.kind !== "hsqc" && spectrum.kind !== "hmqc") return null;
+  if (spectrum.kind !== "hsqc") return null;
   if (spectrum.edited === null) return { short: t("spectra.editedUnknown"), long: t("spectra.editedUnknownWhy") };
   if (!spectrum.edited) return { short: t("spectra.notEdited"), long: t("spectra.notEditedWhy") };
   if (chUp === null) return { short: t("spectra.edited"), long: t("spectra.editedUnsure") };
