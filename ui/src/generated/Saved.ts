@@ -16,4 +16,8 @@ up_to_date: boolean,
 /**
  * Why it could not be written. The steps are safe in the app's own folder.
  */
-problem: Text | null, };
+problem: Text | null, 
+/**
+ * The file is write-protected. It is only replaced after `project.save` with `protected`.
+ */
+protected: boolean, };

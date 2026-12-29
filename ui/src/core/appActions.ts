@@ -7,7 +7,17 @@ import { said, tr } from "../i18n";
 import { joinName, joinPicked, pickedPair } from "../panels/Bonds";
 import { beginTour, resumeTour } from "../tour/state";
 import { type Action, provideActions } from "./actionList";
-import { openExample, openProject, openSpectra, save, saveAs, saveCopy } from "./actions";
+import {
+  oneDialog,
+  openExample,
+  openFiles,
+  openName,
+  openProject,
+  openSpectra,
+  save,
+  saveAs,
+  saveCopy,
+} from "./actions";
 import { request, run } from "./client";
 import { attempt } from "./notice";
 import { lookBack, toPresent } from "./past";
@@ -22,16 +32,43 @@ const inPresent = () => useProject.getState().past === null;
 const isOpen = () => useProject.getState().status === "open";
 const atoms = () => allOf(useProject.getState().entities, "atom");
 
+/** Names under which people look for the way to single files. */
+const FILES = ["file", "Datei", "zip", "jcamp", "jdx", "jdf", "mzml"];
+
 const file: Action[] = [
   {
     id: "spectra.open",
     group: "file",
-    name: () => tr("start.openFolder"),
+    name: openName,
     keys: "Mod+O",
-    also: ["import", "importieren", "load data", "Daten laden", "Ordner", "folder", "zip", "re", ".open"],
+    also: [
+      "import",
+      "importieren",
+      "load data",
+      "Daten laden",
+      "Ordner",
+      "folder",
+      "re",
+      ".open",
+      "Spektren",
+      "spectra",
+    ].concat(oneDialog ? FILES : []),
     can: inPresent,
     act: openSpectra,
   },
+  ...(oneDialog
+    ? []
+    : [
+        {
+          id: "spectra.files",
+          group: "file" as const,
+          name: () => tr("start.openFiles"),
+          keys: "Mod+I",
+          also: ["import", "importieren", "load data", "Daten laden", "Spektren", "spectra", ...FILES],
+          can: inPresent,
+          act: openFiles,
+        },
+      ]),
   {
     id: "project.open",
     group: "file",

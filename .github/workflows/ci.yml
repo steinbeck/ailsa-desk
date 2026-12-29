@@ -87,6 +87,9 @@ jobs:
           sudo mkdir /mnt/small
           sudo mount -t tmpfs -o size=24m,mode=1777 tmpfs /mnt/small
           echo "AILSA_DESK_SMALL_DISK=/mnt/small" >> "$GITHUB_ENV"
+      - name: Keep what the tests write, for the checks below
+        if: runner.os == 'Linux'
+        run: echo "AILSA_DESK_LOOK=$RUNNER_TEMP/look" >> "$GITHUB_ENV"
       - run: cargo test --workspace --locked --no-fail-fast
         env:
           AILSA_DESK_KNOWN_OUT: ${{ github.workspace }}/solutions.txt
@@ -102,6 +105,12 @@ jobs:
         run: |
           python -m pip install --quiet --require-hashes --only-binary :all: -r tests/engines/requirements.txt
           python tests/engines/known/check_known.py tests/engines/known/known.txt solutions.txt
+      - name: Compare every sentence of the reports with its project
+        if: matrix.name == 'Linux'
+        run: python tools/verify/check_report.py "$AILSA_DESK_LOOK"
+      - name: Read the exported files with RDKit
+        if: matrix.name == 'Linux'
+        run: python tools/verify/check_output.py "$AILSA_DESK_LOOK"
 
   interface:
     name: Interface
@@ -234,6 +243,8 @@ jobs:
           persist-credentials: false
       - name: Links between the pages, methods of the protocol
         run: python3 tools/docs.py
+      - name: The known gaps are the same everywhere
+        run: python3 tools/gaps.py
       - name: Rules of the prepared maintenance
         run: python3 -m unittest discover -s tools/maintenance
 

@@ -8,6 +8,15 @@ export const reportTexts = define({
   "report.nothing_fits": { en: "No structure found fits the data", de: "Keine gefundene Struktur passt zu den Daten" },
   "report.not_enough_data": { en: "The data are not sufficient", de: "Die Daten reichen nicht aus" },
   "report.not_concluded": { en: "No conclusion yet", de: "Noch kein Schluss gezogen" },
+  "report.from_file": { en: "Structure from the file", de: "Struktur aus der Datei" },
+  "report.fromFileText": {
+    en: "Shown is the structure the opened file came with. No conclusion has been drawn yet.",
+    de: "Zu sehen ist die Struktur, die in der geöffneten Datei stand. Ein Schluss ist noch nicht gezogen.",
+  },
+  "report.fromFileFound": {
+    en: "The search finds it as well, on place {place} of {n}.",
+    de: "Auch die Suche findet sie, auf Platz {place} von {n}.",
+  },
   "report.notConcludedText": {
     en: "Shown is the first of {n} candidates. That is an order, not a result.",
     de: "Zu sehen ist der erste von {n} Kandidaten. Das ist eine Reihenfolge, kein Ergebnis.",
@@ -20,8 +29,14 @@ export const reportTexts = define({
     en: "There is no structure to report yet. The report fills as the case grows.",
     de: "Noch gibt es keine Struktur zu berichten. Der Bericht füllt sich mit dem Fall.",
   },
-  "report.by": { en: "by {who}", de: "von {who}" },
+  "report.drew": { en: "{who} drew this conclusion.", de: "{who} hat diesen Schluss gezogen." },
+  "report.drewPerson": { en: "A person", de: "Ein Mensch" },
+  "report.decidedBy": { en: "decided by {who}: {why}", de: "entschieden von {who}: {why}" },
+  "report.noReason": { en: "no reason given", de: "ohne Begründung" },
   "report.human": { en: "a person", de: "einem Menschen" },
+  "report.person": { en: "a person", de: "ein Mensch" },
+  "report.asTheApp": { en: "{who}, as the app", de: "{who}, wie die App" },
+  "report.unlikeTheApp": { en: "{who}; the app: {was}", de: "{who}; die App: {was}" },
   "report.formula": { en: "Formula", de: "Summenformel" },
   "report.formulaText": {
     en: "{formula}, {n} ⟨ring or double bond|rings and double bonds⟩",
@@ -44,8 +59,8 @@ export const reportTexts = define({
   },
   "report.search": { en: "Search", de: "Suche" },
   "report.complete": {
-    en: "complete: these are all structures that fit",
-    de: "vollständig: das sind alle passenden Strukturen",
+    en: "complete: these are all structures that fit the entries",
+    de: "vollständig: das sind alle Strukturen, die zu den Einträgen passen",
   },
   "report.incomplete": {
     en: "incomplete: other structures may fit as well",
@@ -62,6 +77,10 @@ export const reportTexts = define({
   "report.outdated": {
     en: "Entries were changed after the search this result comes from.",
     de: "Nach der Suche, aus der dieses Ergebnis stammt, wurden Einträge geändert.",
+  },
+  "report.changedSince": {
+    en: "Entries were changed after this conclusion was drawn. The report shows them as they were then; the conclusion says nothing about the changes.",
+    de: "Nach diesem Schluss wurden Einträge geändert. Der Bericht zeigt sie so, wie sie damals waren; über die Änderungen sagt der Schluss nichts.",
   },
   "report.mass": { en: "Exact mass", de: "Exakte Masse" },
   "report.massText": {
@@ -113,10 +132,18 @@ export const reportTexts = define({
   "report.status": { en: "Status", de: "Status" },
   "report.bonds": { en: "Bonds", de: "Bindungen" },
   "report.why": { en: "Why", de: "Warum" },
-  "report.assumptions": { en: "Entered assumptions", de: "Eingetragene Annahmen" },
-  "report.assumptionsNone": {
-    en: "Nothing but the spectra and the formula went into the search.",
-    de: "In die Suche gingen nur Spektren und Summenformel ein.",
+  "report.inputs": { en: "What went into the search", de: "Was in die Suche einging" },
+  "report.decided": {
+    en: "Entered, changed or confirmed by a person or an AI:",
+    de: "Von einem Menschen oder einer KI eingetragen, geändert oder bestätigt:",
+  },
+  "report.decidedNone": {
+    en: "No person and no AI entered, changed or confirmed anything else.",
+    de: "Kein Mensch und keine KI hat sonst etwas eingetragen, geändert oder bestätigt.",
+  },
+  "report.statusOfApp": {
+    en: "The app chose the status unless somebody else is named.",
+    de: "Den Status hat die App gewählt, wo niemand anders genannt ist.",
   },
   "report.searches": { en: "Searches", de: "Suchläufe" },
   "report.searchText": { en: "{engine}: {outcome}", de: "{engine}: {outcome}" },
@@ -148,9 +175,12 @@ export const reportTexts = define({
   "report.outcome.not_run": { en: "not started", de: "nicht gestartet" },
   "report.method": { en: "How it was found", de: "Wie es gefunden wurde" },
   "report.steps": {
-    en: "{n} steps by {who}",
-    de: "{n} Schritte von {who}",
-    one: { en: "1 step by {who}", de: "1 Schritt von {who}" },
+    en: "{n} steps of the record by {who}, requests for proposals included",
+    de: "{n} Schritte im Verlauf von {who}, angeforderte Vorschläge eingeschlossen",
+    one: {
+      en: "1 step of the record by {who}, requests for proposals included",
+      de: "1 Schritt im Verlauf von {who}, angeforderte Vorschläge eingeschlossen",
+    },
   },
   "report.noAi": { en: "No AI took part.", de: "Keine KI war beteiligt." },
   "report.programs": { en: "Programs", de: "Programme" },

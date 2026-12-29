@@ -18,6 +18,8 @@ Choose a spectrum with the buttons above. With Ctrl, Cmd or Shift held, a second
 
 If you are used to CcpNmr, let the wheel zoom instead: [Mouse and keys](action:keys).
 
+A triangle at a name means that the spectrum is not what it looks like: the file is incomplete or damaged, or its axis is uncertain. The reason stands above the spectrum, further remarks under **Details**, **About**.
+
 ## Signals
 
 With the tool **Peaks** (`K`) a click sets the nearest maximum, with Shift exactly where you click; dragging picks everything in the box. Lines of the solvent are recognised and struck through. They stay visible and do not count.

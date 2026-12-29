@@ -7,6 +7,7 @@ import { AboutWindow } from "./around/About";
 import { ActionSearch } from "./around/ActionSearch";
 import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
+import { Messages, SaveWord } from "./around/Messages";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
 import { UpdateNews, UpdateWindow } from "./around/Update";
@@ -17,9 +18,9 @@ import { onDrop, saveAs } from "./core/actions";
 import { isLive, useRun } from "./core/ai";
 import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
+import { useFollowFile } from "./core/fromFile";
 import { moment } from "./core/measure";
 import { useMenuAndKeys } from "./core/menu";
-import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
@@ -42,6 +43,7 @@ import { RemainsPanel } from "./panels/Remains";
 import { Start } from "./panels/Start";
 import { Button } from "./parts";
 import { Icon } from "./parts/icons";
+import { Question } from "./parts/Question";
 import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
@@ -99,6 +101,7 @@ export function App() {
       <DiagnosticsWindow />
       <UpdateWindow />
       <ConcludeWindow />
+      <Question />
       <JournalWindow />
       <ConditionsWindow />
       <AiStartWindow />
@@ -119,6 +122,7 @@ function Workplace() {
   useFollowChecks();
   useFollowConditions();
   useFollowIdea();
+  useFollowFile();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape is a shortcut for the whole window
     <div
@@ -133,6 +137,7 @@ function Workplace() {
     >
       <div className="head" data-help="question">
         <TopBar />
+        <Messages />
         <VisitorQuestion />
         {past === null ? <Tour /> : <Playback />}
       </div>
@@ -210,20 +215,19 @@ function SaveState() {
       </Button>
     );
   }
-  const state = saved.problem ? "save.failed" : saved.up_to_date ? "save.done" : "save.pending";
+  const name = saved.name.replace(/\.ailsadesk$/i, "");
   return (
     <span className="save-state" data-problem={saved.problem ? true : undefined}>
-      <span className="save-name">{saved.name.replace(/\.ailsadesk$/i, "")}</span>
-      <span className="save-word" role={saved.problem ? "alert" : undefined}>
-        {saved.problem ? said(saved.problem) : t(state)}
+      <span className="save-name" title={name}>
+        {name}
       </span>
+      <SaveWord />
     </span>
   );
 }
 
 function TopBar() {
   const t = useT();
-  const { text: notice, news } = useNotice();
   const canUndo = useProject(s => s.undo);
   const canRedo = useProject(s => s.redo);
   const touring = useTouring() !== null;
@@ -267,14 +271,6 @@ function TopBar() {
           <Icon name="help" />
         </Button>
       </span>
-      {notice ? (
-        <p className="notice-line" data-news={news || undefined} role={news ? "status" : "alert"}>
-          {notice}
-          <Button look="quiet" small aria-label={t("close")} onPress={dismiss}>
-            <Icon name="close" />
-          </Button>
-        </p>
-      ) : null}
     </div>
   );
 }

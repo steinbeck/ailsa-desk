@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Reviews } from "../ai/Reviews";
 import { act } from "../core/actionList";
+import { openBonds, others, settleBonds } from "../core/bondWords";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
+import { parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
-import { useAll, useProject } from "../core/project";
+import { useAll, useProject, useSample } from "../core/project";
 import { hover, pick, pickMany, useLit } from "../core/selection";
 import type { Blame } from "../generated/Blame";
 import type { Check } from "../generated/Check";
@@ -76,6 +78,7 @@ function CheckItem({ check }: { check: Check }) {
             {t("doubts.useLsd")}
           </Button>
         ) : null}
+        {check.kind === "bonds_assumed" ? <OtherBonds atoms={check.refs} /> : null}
         {check.kind === "written_by_hand" ? (
           <Button small onPress={() => act("input.back")}>
             {t("input.back")}
@@ -88,6 +91,26 @@ function CheckItem({ check }: { check: Check }) {
         ) : null}
       </span>
     </li>
+  );
+}
+
+/** Two answers to an assumption: search the rest as well, or say that it is known. */
+function OtherBonds({ atoms }: { atoms: readonly string[] }) {
+  const t = useT();
+  const all = useAll("atom");
+  const formula = parseFormula(useSample()?.formula ?? "");
+  const these = all.filter(a => atoms.includes(a.id));
+  const [first] = these;
+  if (!first || !formula) return null;
+  return (
+    <>
+      <Button small onPress={() => void attempt(openBonds(these, formula, t("guide.bondsReason")))}>
+        {t("guide.bondsDo", { what: others(first.element) })}
+      </Button>
+      <Button look="quiet" small onPress={() => void attempt(settleBonds(these))}>
+        {t("atoms.bondsKnown")}
+      </Button>
+    </>
   );
 }
 

@@ -7,7 +7,7 @@ import type { Baseline } from "../generated/Baseline";
 import type { DimRecipe } from "../generated/DimRecipe";
 import type { Spectrum } from "../generated/Spectrum";
 import type { Window } from "../generated/Window";
-import { count, ppm, useT } from "../i18n";
+import { count, ppm, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Dial } from "../parts/Dial";
@@ -17,6 +17,7 @@ import {
   bench,
   clearBench,
   discard,
+  keepPhase,
   measuredPoints,
   phaseAutomatically,
   type RecordedSignal,
@@ -123,7 +124,8 @@ function Settings({ spectrum }: { spectrum: Spectrum }) {
           </Button>
         </div>
         <p className="small soft">{t("process.untouched")}</p>
-        {two ? (
+        {/* From one spectrum of a series to the next there is nothing to process. */}
+        {two && spectrum.axes[0]?.unit !== "row" ? (
           <ToggleButtonGroup
             className="segments"
             aria-label={t("process.axis")}
@@ -133,7 +135,7 @@ function Settings({ spectrum }: { spectrum: Spectrum }) {
           >
             {[1, 0].map(k => (
               <ToggleButton key={k} id={String(k)} className="segment">
-                F{k + 1} {axisName(spectrum.axes[k]?.nucleus ?? null, "ppm")}
+                F{k + 1} {axisName(spectrum.axes[k]?.nucleus ?? null, spectrum.axes[k]?.unit ?? "ppm")}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
@@ -325,6 +327,7 @@ function PhaseBlock({
   return (
     <section className="block">
       <h4>{t("process.phase")}</h4>
+      <PhaseDoubt spectrum={spectrum} />
       {magnitudeOnly ? (
         <p className="small soft">{t("process.magnitudeOnly")}</p>
       ) : two ? (
@@ -389,6 +392,32 @@ function PhaseBlock({
         </>
       )}
     </section>
+  );
+}
+
+/** What the app thinks of the phase it found: of the version in use, or of the one just tried. */
+function PhaseDoubt({ spectrum }: { spectrum: Spectrum }) {
+  const t = useT();
+  const { doubt, note, touched } = useBench();
+  const used = spectrum.versions.find(v => v.recipe)?.doubt ?? null;
+  const now = touched ? doubt : (used ?? doubt);
+  const block = useRef<HTMLDivElement>(null);
+  // Whoever comes from the notice at the spectrum should not have to look for this.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each spectrum, not whenever the doubt changes
+  useEffect(() => {
+    // the braces matter: newer browsers return a promise here, which is no clean-up
+    block.current?.closest("section")?.scrollIntoView({ block: "nearest" });
+  }, [spectrum.id]);
+  if (!now) return touched && note ? <p className="small soft">{said(note)}</p> : null;
+  return (
+    <div className="phase-doubt" ref={block}>
+      <p className="small attention">{said(now)}</p>
+      {!touched && used ? (
+        <Button small onPress={() => void keepPhase(spectrum)}>
+          {t("process.phaseKeep")}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 

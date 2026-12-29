@@ -173,8 +173,12 @@ passes for "no solution".
   there. Give the location first: `PATH "/absolute/path/share/lsd/Filters"` ✓.
 - **`PART 1`** writes incomplete structures. `outlsd 5` refuses them.
 - Duplicates are removed by InChI (`DUPL 2`, the default). In all test cases the solutions are distinct as canonical SMILES, too;
-  alternating double bonds of a benzene ring are not counted twice. In a cyclobutadiene both ways to place them come out; the
-  app takes them as one candidate (`Structure::identity`).
+  alternating double bonds of a benzene ring are not counted twice. In a cyclobutadiene both ways to place them come out, with
+  different assignments; the app takes them as one candidate (`Structure::identity`).
+- **Of the ways to place the double bonds LSD lists one** ✓, whatever `DUPL` says, and the numbers of the atoms decide which. For a ring
+  S(=O)(=N)–CH=CH–CH=CH with all bonds given it writes S=N in one numbering and S=C with N=C in another. Whoever looks at bond orders in a
+  solution has to ask whether *any* placement would do. The app does so for the groups of S, N and P (`groups.rs`); before, 1 in 2100
+  random problems with such atoms had lost a structure, and this ring was lost in 4 of 12 numberings.
 
 ## Symmetric molecules: a known gap
 

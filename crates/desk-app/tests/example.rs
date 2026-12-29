@@ -336,7 +336,7 @@ fn what_has_to_be_said_beside_the_result_is_said() {
     let said = |outcome: SearchOutcome, mean: f64| {
         let state = s.app.state().unwrap();
         let ranked = ranked(&stored, mean);
-        checks::list(&s.app, &state, &checks::Result { outcome, stored: &stored, ranked: &ranked })
+        checks::list(&s.app, &state, &checks::Result { outcome, stored: &stored, ranked: &ranked, about: None })
     };
     let kinds = |list: &[Check]| list.iter().map(|c| c.kind).collect::<Vec<_>>();
 

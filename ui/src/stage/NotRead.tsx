@@ -34,7 +34,7 @@ function useReports(): readonly Report[] {
       return { id, name, ...(await answer) };
     });
     Promise.all(asked).then(
-      all => current && setReports(all.filter(r => r.recognised.length + r.damaged.length > 0)),
+      all => current && setReports(all.filter(r => count(r) > 0)),
       () => {},
     );
     return () => {
@@ -44,10 +44,14 @@ function useReports(): readonly Report[] {
   return reports;
 }
 
+function count(r: ImportReport): number {
+  return r.recognised.length + r.damaged.length + r.others.length;
+}
+
 export function NotRead() {
   const t = useT();
   const reports = useReports();
-  const n = reports.reduce((sum, r) => sum + r.recognised.length + r.damaged.length, 0);
+  const n = reports.reduce((sum, r) => sum + count(r), 0);
   if (n === 0) return null;
   return (
     <Disclose
@@ -60,17 +64,26 @@ export function NotRead() {
     >
       {() => (
         <div className="not-read-list">
-          {reports.map(r => (
+          {/* Whole files that were chosen and are not there: nobody would look for them under the name of another one. */}
+          {reports.some(r => r.others.length > 0) ? (
+            <section>
+              <h3>{t("import.others")}</h3>
+              {reports.flatMap(r => r.others.map((u, i) => <Unopened key={`${r.id} ${i} ${u.path}`} file={u} />))}
+            </section>
+          ) : null}
+          {reports.filter(hasParts).map(r => (
             <section key={r.id}>
               <h3>{t("import.from", { name: r.name })}</h3>
               {/* Several files of one program need its advice only once. */}
-              {[...new Set(r.recognised.map(u => u.what))].map(program => (
-                <Recognised key={program} program={program} files={r.recognised.filter(u => u.what === program)} />
+              {[...new Set(r.recognised.map(u => said(u.what)))].map(program => (
+                <Recognised
+                  key={program}
+                  program={program}
+                  files={r.recognised.filter(u => said(u.what) === program)}
+                />
               ))}
               {r.damaged.map((u, i) => (
-                <p key={`${i} ${u.path}`}>
-                  <span className="file-name">{u.path}</span> <span className="soft">{u.what}</span>
-                </p>
+                <Unopened key={`${i} ${u.path}`} file={u} />
               ))}
               {r.ignored > 0 ? <p className="small soft">{t("import.ignored", { n: r.ignored })}</p> : null}
             </section>
@@ -79,6 +92,21 @@ export function NotRead() {
         </div>
       )}
     </Disclose>
+  );
+}
+
+function hasParts(r: ImportReport): boolean {
+  return r.recognised.length + r.damaged.length > 0;
+}
+
+function Unopened({ file }: { file: Unread }) {
+  return (
+    <div>
+      <p>
+        <span className="file-name">{file.path}</span> <span className="soft">{said(file.what)}</span>
+      </p>
+      {file.advice ? <p className="small">{said(file.advice)}</p> : null}
+    </div>
   );
 }
 

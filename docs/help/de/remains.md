@@ -19,6 +19,10 @@ Sie sind danach geordnet, wie gut ihre vorhergesagten ¹³C-Verschiebungen zu De
 
 Bei richtigen Strukturen liegt die mittlere Abweichung oft um 2 ppm. Ist schon die erste viel schlechter, steht die richtige Struktur vielleicht gar nicht in der Liste.
 
+## Struktur aus der Datei
+
+Hast Du einen Datensatz mit einer Struktur geöffnet (NMReDATA), steht diese Struktur über den Kandidaten. Die App sagt, ob Deine Einträge sie zulassen und wo sie in der Liste steht. Die Suche kennt sie nicht: Findet sie die Struktur ebenfalls, spricht das für sie. Sprechen Einträge dagegen, sieh sie Dir an, bevor Du entscheidest, was von beidem falsch ist.
+
 ## Ausschalten
 
 Bei großen Molekülen kann die Suche nach jeder Änderung lästig sein. Schalte sie in den [Einstellungen](action:settings) aus oder ändere ihre Grenzen, und suche, wann Du willst.

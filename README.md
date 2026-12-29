@@ -66,16 +66,35 @@ The pictures show the supplied example, measured by Miguel Gilabert, National Un
 
 ## State of the work
 
-| | |
-|---|---|
-| **Works on the main branch** | Reading Bruker, JCAMP-DX, Varian/Agilent, JEOL, NMRPipe and nmrML; mass (mzML), IR and UV spectra as hints; formulas from an exact mass; processing raw data; peaks, integrals, multiplets; atoms and correlations; search with LSD or Surge and exact check of each structure; rules, known bonds, the LSD input line by line; ranking, comparison, what-if, test of a structure of your own; record, undo, project file; separate search for known compounds; tour through the example and help, English and German |
-| **Just added, hardly tried yet** | AI runs with Claude Code, the Claude API, services with the interface of OpenAI and local models; packages and updates for all three systems |
-| **In the works** | report, tables, structures and NMReDATA (written by the core, not yet offered in the window), fragments, looking back at every step |
-| **Not planned for now** | stereochemistry, reconstruction of non-uniformly sampled data, Macs with Intel processor, Windows on ARM |
+Everything described on this page can be tried out. How far it has been checked:
 
-[`features.json`](features.json) lists every behaviour the first version must show, with the way to check it. An entry counts as done
-only after somebody other than its author has seen it in the running app; `python3 tools/features.py summary` counts them. Known gaps are
-[issues](https://github.com/steinbeck/ailsa-desk/issues), the order of work is in the [roadmap](ROADMAP.md).
+- On macOS, Windows and Linux the packages are installed on fresh machines, solve the supplied example, update and are removed again.
+- Six reviewers, instances of Claude that built nothing of it, held the app against [162 behaviours](features.json) it is meant to show: 72
+  passed, 90 did not. The findings are being worked on, and a second review follows.
+- What has been shown so far and what has not is in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md), the order of work in the [roadmap](ROADMAP.md).
+
+### Known gaps
+
+<!-- known gaps: begin, from changes/known-gaps.json -->
+- Only the constitution is proposed. Stereochemistry is not determined.
+- The rules for proposing atoms and correlations rest on few examples. Look at each doubtful one yourself: one wrong correlation
+  can exclude the right structure. ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
+- How often an AI finds the right structure of an unknown compound has not been measured yet.
+- Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
+  a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
+- Non-uniformly sampled 2D data are recognised, but not reconstructed.
+  ([#42](https://github.com/steinbeck/ailsa-desk/issues/42))
+- The app was tried on build machines, hardly on ordinary computers. ([#49](https://github.com/steinbeck/ailsa-desk/issues/49))
+- The very first start after installing takes 2.5 to 4 seconds on a Mac, later ones about half a second.
+- There is no version for Macs with an Intel processor or for Windows on ARM.
+  ([#48](https://github.com/steinbeck/ailsa-desk/issues/48))
+- The app is not signed by Apple or Microsoft, so both systems warn at the first start. On Windows with Smart App Control it
+  cannot be opened. How to check the download and open it: <https://steinbeck.github.io/ailsa-desk/install/>
+  ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
+<!-- known gaps: end -->
+
+These are limits, not errors. Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
+[docs/file-formats.md](docs/file-formats.md). What the reviewers found is summed up in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
 
 ## For whom
 

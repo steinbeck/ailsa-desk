@@ -43,6 +43,8 @@ You need not save. Every step is on disk before the app shows it as done, even i
 
 **Save as…** gives the project a name and a place. From then on the app keeps that file up to date. It may lie in a synchronised folder: it is always written as a whole. If the file was changed elsewhere in the meantime, both versions are kept.
 
+A write-protected file is not touched. The app says so and offers to replace it all the same or to save under another name. Rights, labels and links to the file stay as they are.
+
 If a project comes from an older version of the app, the old file is kept beside the new one. If a file is damaged, the app puts everything readable together in a new project and says what is missing; the damaged file stays as it is.
 
 A project is one file (`.ailsadesk`) with the spectra, all steps and all results. Pass it on, and the other person can follow every decision.

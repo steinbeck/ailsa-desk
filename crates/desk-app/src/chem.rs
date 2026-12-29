@@ -2,6 +2,7 @@
 //!
 //! The service starts in the background and is started again if it dies; it keeps no state.
 
+use leash::Leash;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
@@ -78,6 +79,8 @@ struct Waiting {
 
 struct Running {
     child: Child,
+    /// It ends by itself when its input closes, but not in the middle of a long calculation.
+    _leash: Leash,
     input: ChildStdin,
 }
 
@@ -137,7 +140,8 @@ impl Chem {
         };
         let shared = Arc::clone(&self.shared);
         std::thread::spawn(move || listen(BufReader::new(output), &shared));
-        *running = Some(Running { child, input });
+        let leash = Leash::on(child.id());
+        *running = Some(Running { child, _leash: leash, input });
         Ok(())
     }
 

@@ -5,8 +5,9 @@ use crate::model::{
     Atom, AtomSet, Bond, Count, Fragment, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus, NeighbourRule,
 };
 use crate::state::State;
+use crate::text;
 use crate::text::Text;
-use case_engine::formula::Formula;
+use case_engine::formula::{self, Formula};
 use case_engine::problem as engine;
 use std::collections::BTreeMap;
 
@@ -24,6 +25,8 @@ pub struct Posed {
     /// How many atoms of each element the list has more (or, negative, fewer) than the formula, apart from hydrogen. As long as this is
     /// not empty, every structure found would have another formula than the compound.
     pub unlike_formula: BTreeMap<String, i64>,
+    /// Charge of the atoms together and that of the substance, if they differ.
+    pub unlike_charge: Option<(i32, i32)>,
 }
 
 impl Posed {
@@ -41,6 +44,12 @@ impl Posed {
             atom.shift = None;
             atom.label = String::new();
         }
+        if let Some(charge) = self.unlike_charge {
+            return hash(
+                serde_json::to_vec(&(imposed, &self.atoms, &self.engine, &self.unlike_formula, charge))
+                    .unwrap_or_default(),
+            );
+        }
         if self.unlike_formula.is_empty() {
             return hash(serde_json::to_vec(&(imposed, &self.atoms, &self.engine)).unwrap_or_default());
         }
@@ -49,8 +58,17 @@ impl Posed {
 
     /// What keeps this from being searched, for people. A text written by hand is searched whatever the formula says.
     pub fn unlike(&self) -> Option<Text> {
-        if self.by_hand.is_some() || self.unlike_formula.is_empty() || self.atoms.is_empty() {
+        if self.by_hand.is_some() || self.atoms.is_empty() {
             return None;
+        }
+        if self.unlike_formula.is_empty() {
+            return self.unlike_charge.map(|(atoms, substance)| {
+                text!(
+                    "The atoms carry a charge of {} together, the substance {}. Give the charge to an atom: in cations mostly to a nitrogen, in anions to an oxygen. The charge of the substance is written behind the formula.",
+                    "Die Atome tragen zusammen die Ladung {}, die Substanz {}. Gib die Ladung einem Atom, in Kationen meist einem Stickstoff, in Anionen einem Sauerstoff. Die Ladung der Substanz steht hinter der Summenformel.";
+                    signed(atoms), signed(substance)
+                )
+            });
         }
         let list = |more: bool| {
             let part = self.unlike_formula.iter().filter(|(_, n)| (**n > 0) == more);
@@ -76,6 +94,17 @@ impl Posed {
     }
 }
 
+fn signed(charge: i32) -> String {
+    if charge == 0 { "0".into() } else { format!("{charge:+}") }
+}
+
+/// Without a formula nobody has said what the charge is; then only what the atoms say counts.
+fn unlike_charge(state: &State) -> Option<(i32, i32)> {
+    let sample = state.sample();
+    let (atoms, substance) = (state.all::<Atom>().map(|a| i32::from(a.charge)).sum(), i32::from(sample.charge));
+    (!sample.formula.is_empty() && atoms != substance).then_some((atoms, substance))
+}
+
 /// Nothing without a formula: then there is nothing to compare with.
 fn unlike_formula(state: &State) -> BTreeMap<String, i64> {
     let Ok(formula) = Formula::parse(&state.sample().formula) else { return BTreeMap::new() };
@@ -88,6 +117,19 @@ fn unlike_formula(state: &State) -> BTreeMap<String, i64> {
     }
     difference.retain(|element, n| element != "H" && *n != 0);
     difference
+}
+
+/// The number of bonds as engines take it, `None` for the usual one, and further ones if the question is open.
+fn bonds_of(atom: &Atom) -> (Option<u8>, Vec<u8>) {
+    let others = formula::other_valences(&atom.element);
+    // A charge settles it: N+ has four bonds.
+    if atom.charge != 0 {
+        return (None, Vec::new());
+    }
+    match atom.valence.as_ref().map_or(&[][..], |c| &c.allowed) {
+        [] => (None, Vec::new()),
+        [first, rest @ ..] => (Some(*first).filter(|v| others.contains(v)), rest.to_vec()),
+    }
 }
 
 /// Hybridisation as engines count it: 1 for sp, 2 for sp2, 3 for sp3.
@@ -110,14 +152,16 @@ pub fn pose(state: &State) -> Posed {
     let mut classes: BTreeMap<&str, u32> = BTreeMap::new();
     let specs = atoms
         .iter()
-        .map(|a| engine::AtomSpec {
+        .map(|a| (a, bonds_of(a)))
+        .map(|(a, bonds)| engine::AtomSpec {
             element: a.element.clone(),
             label: a.label.clone(),
             shift: a.shift,
             hydrogens: a.hydrogens.allowed.clone(),
             hybrid: a.hybrid.allowed.iter().map(|h| number(*h)).collect(),
             charge: a.charge,
-            valence: a.valence,
+            valence: bonds.0,
+            or_valences: bonds.1,
             class: a.equivalent.as_deref().map(|name| {
                 let next = u32::try_from(classes.len()).unwrap_or(u32::MAX);
                 *classes.entry(name).or_insert(next)
@@ -198,6 +242,7 @@ pub fn pose(state: &State) -> Posed {
     };
     Posed {
         unlike_formula: unlike_formula(state),
+        unlike_charge: unlike_charge(state),
         problem,
         atoms: atoms.iter().map(|a| a.id.clone()).collect(),
         engine: settings.engine,

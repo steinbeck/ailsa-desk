@@ -39,12 +39,16 @@ const main = define({
   "save.done": { en: "Saved", de: "Gesichert" },
   "save.pending": { en: "Saving…", de: "Wird gesichert…" },
   "save.failed": { en: "Not saved", de: "Nicht gesichert" },
+  "save.replace": { en: "Replace", de: "Ersetzen" },
+  "save.replaceProtected": { en: "Replace all the same", de: "Trotzdem ersetzen" },
   "start.title": { en: "Which structure fits your spectra?", de: "Welche Struktur passt zu Deinen Spektren?" },
   "start.lead": {
     en: "Drop the folder from the spectrometer here. Nothing leaves this computer.",
     de: "Zieh den Ordner vom Spektrometer hierher. Nichts verlässt diesen Rechner.",
   },
   "start.openFolder": { en: "Open spectra…", de: "Spektren öffnen…" },
+  "start.openDirectory": { en: "Open folder…", de: "Ordner öffnen…" },
+  "start.openFiles": { en: "Open files…", de: "Dateien öffnen…" },
   "start.openProject": { en: "Open project…", de: "Projekt öffnen…" },
   "start.example": { en: "Try the example", de: "Beispiel ausprobieren" },
   "start.exampleText": {
@@ -62,6 +66,10 @@ const main = define({
 
   "sample.formula": { en: "Molecular formula", de: "Summenformel" },
   "sample.formulaHint": { en: "Formula, e.g. C14H18O2", de: "Formel, z. B. C14H18O2" },
+  "sample.formulaIon": {
+    en: "For a salt the ion alone, its charge at the end: C5H14NO+",
+    de: "Bei einem Salz nur das Ion, die Ladung am Ende: C5H14NO+",
+  },
 
   "atoms.title": { en: "Atoms", de: "Atome" },
   "atoms.add": { en: "Add atom", de: "Atom hinzufügen" },
@@ -95,6 +103,48 @@ const main = define({
   "atoms.edit": { en: "Edit {label}", de: "{label} bearbeiten" },
   "atoms.hydrogens": { en: "Hydrogens", de: "Wasserstoffe" },
   "atoms.hybrid": { en: "Hybridisation", de: "Hybridisierung" },
+  "atoms.notANumber": { en: "“{text}” is not a number.", de: "„{text}“ ist keine Zahl." },
+  "atoms.equivalents": { en: "Equivalent atoms", de: "Gleichwertige Atome" },
+  "atoms.equivalentsMany": {
+    en: "{n} atoms with one signal; what you change here holds for all of them",
+    de: "{n} Atome mit einem Signal; was Du hier änderst, gilt für alle",
+  },
+  "atoms.bonds": { en: "Bonds", de: "Bindungen" },
+  "atoms.bondsAssumed": {
+    en: "Assumed, because nobody has said so: {what}.",
+    de: "Angenommen, weil es niemand gesagt hat: {what}.",
+  },
+  "atoms.bondsKnown": { en: "I know that", de: "Das weiß ich" },
+  "atoms.hybridOfGroup": {
+    en: "follows from the number of bonds",
+    de: "folgt aus der Zahl der Bindungen",
+  },
+  "atoms.charge": { en: "Charge", de: "Ladung" },
+  "atoms.dbeMade": {
+    en: ": {doubles} from double bonds, {rings} from rings",
+    de: ": {doubles} aus Doppelbindungen, {rings} aus Ringen",
+  },
+  "atoms.tooManyDoubles": {
+    en: "The hybridisations ask for {n} ⟨double bond|double bonds⟩; the formula allows {m} for double bonds and rings together.",
+    de: "Die Hybridisierungen verlangen {n} ⟨Doppelbindung|Doppelbindungen⟩; die Formel lässt für Doppelbindungen und Ringe zusammen {m} zu.",
+  },
+  "atoms.oddDoubles": {
+    en: "The number of sp² atoms is odd: one of them has no partner for its double bond.",
+    de: "Die Zahl der sp²-Atome ist ungerade: Einem fehlt der Partner für die Doppelbindung.",
+  },
+  "bonds.outS": { en: "no sulfoxide, no sulfone", de: "kein Sulfoxid, kein Sulfon" },
+  "bonds.outN": { en: "no nitro group, no N-oxide", de: "keine Nitrogruppe, kein N-Oxid" },
+  "bonds.outP": { en: "no phosphate, no phosphine oxide", de: "kein Phosphat, kein Phosphanoxid" },
+  "bonds.othersS": { en: "sulfoxide and sulfone", de: "Sulfoxid und Sulfon" },
+  "bonds.othersN": { en: "nitro group and N-oxide", de: "Nitrogruppe und N-Oxid" },
+  "bonds.othersP": { en: "phosphate and phosphine oxide", de: "Phosphat und Phosphanoxid" },
+  "bonds.S2": { en: "thiol, thioether, thiophene", de: "Thiol, Thioether, Thiophen" },
+  "bonds.S4": { en: "sulfoxide", de: "Sulfoxid" },
+  "bonds.S6": { en: "sulfone, sulfonamide, sulfate", de: "Sulfon, Sulfonamid, Sulfat" },
+  "bonds.N3": { en: "amine, amide, imine, pyridine", de: "Amin, Amid, Imin, Pyridin" },
+  "bonds.N5": { en: "nitro group, N-oxide", de: "Nitrogruppe, N-Oxid" },
+  "bonds.P3": { en: "phosphine, phosphite", de: "Phosphan, Phosphit" },
+  "bonds.P5": { en: "phosphate, phosphonate, phosphine oxide", de: "Phosphat, Phosphonat, Phosphanoxid" },
   "atoms.severalHint": {
     en: "Choose more than one to leave the question open. Every combination that fits the formula is searched.",
     de: "Wähle mehrere aus, um die Frage offenzulassen. Durchsucht wird jede Kombination, die zur Formel passt.",
@@ -277,6 +327,22 @@ const main = define({
     de: "Wasserstoff an O oder N zeigen die Kohlenstoffspektren nicht. Oder trägt ein Kohlenstoff mehr als eingetragen?",
   },
   "guide.heteroDo": { en: "{list} may carry H", de: "{list}: H möglich" },
+  "guide.charge": { en: "Which atom carries the charge {charge}?", de: "Welches Atom trägt die Ladung {charge}?" },
+  "guide.chargeWhy": {
+    en: "In cations it is mostly a nitrogen with four bonds, in anions an oxygen with one.",
+    de: "In Kationen ist es meist ein Stickstoff mit vier Bindungen, in Anionen ein Sauerstoff mit einer.",
+  },
+  "guide.bonds": {
+    en: "{list}: taken with {n} bonds, {what}. Is that so?",
+    de: "{list}: mit {n} Bindungen angenommen, {what}. Stimmt das?",
+  },
+  "guide.bondsWhy": {
+    en: "The formula would allow it, and the NMR spectra do not show it.",
+    de: "Die Formel ließe es zu, und die NMR-Spektren zeigen es nicht.",
+  },
+  "guide.bondsDo": { en: "Search {what} as well", de: "Auch {what} suchen" },
+  "guide.bondsKnown": { en: "Yes, I know that", de: "Ja, das weiß ich" },
+  "guide.bondsReason": { en: "the formula leaves it open", de: "die Formel lässt es offen" },
   "guide.left": { en: "{n} ⟨structure is|structures are⟩ left.", de: "Übrig: {n} ⟨Struktur|Strukturen⟩." },
   "guide.leftOne": {
     en: "One structure is no proof. See what speaks against it before you write down what you claim.",

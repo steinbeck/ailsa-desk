@@ -17,10 +17,11 @@ use case_engine::graph::{Node, Structure};
 use case_engine::insight::{Lab, Verdict, hypothesis};
 use case_engine::lsd::Lsd;
 use case_engine::problem::{
-    AtomSet, AtomSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec,
+    AtomSet, AtomSpec, BondSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec,
 };
 use case_engine::search::{Cancel, Limits, Outcome, search_with};
 use common::{atom, drawn, program};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -30,6 +31,10 @@ struct Known {
     name: String,
     problem: Problem,
     truth: Structure,
+    /// Every constitution that fits, for problems small enough to try everything.
+    answer: BTreeSet<String>,
+    /// Constitutions no entry excludes, but in which carbons with different shifts would be equivalent.
+    maybe: BTreeSet<String>,
 }
 
 fn numbers<T: std::str::FromStr>(text: &str) -> Vec<T> {
@@ -39,16 +44,25 @@ fn numbers<T: std::str::FromStr>(text: &str) -> Vec<T> {
 fn read(text: &str) -> Vec<Known> {
     let mut list: Vec<Known> = Vec::new();
     for line in text.lines() {
+        if line.starts_with('#') {
+            continue;
+        }
         let fields: Vec<&str> = line.split(' ').collect();
         let maybe = |k: usize| (fields[k] != "-").then(|| fields[k].parse::<u8>().unwrap());
         if fields[0] == "case" {
             let problem = Problem { long_range_reach: 4, ..Problem::default() };
             let name = format!("{} ({})", fields[1], fields[2]);
-            list.push(Known { name, problem, truth: Structure::new(vec![], [], true) });
+            let truth = Structure::new(vec![], [], true);
+            list.push(Known { name, problem, truth, answer: BTreeSet::new(), maybe: BTreeSet::new() });
             continue;
         }
-        let Some(Known { problem: p, truth, .. }) = list.last_mut() else { continue };
-        let id = format!("{}-{}", fields[0], p.links.len() + p.rules.len() + p.fragments.len());
+        let Some(Known { problem: p, truth, answer, maybe: unlikely, .. }) = list.last_mut() else { continue };
+        let bond = |text: &str| {
+            let (pair, order) = text.split_once(':').unwrap();
+            let (x, y) = pair.split_once('-').unwrap();
+            (x.parse().unwrap(), y.parse().unwrap(), order.parse().unwrap())
+        };
+        let id = format!("{}-{}", fields[0], p.links.len() + p.rules.len() + p.fragments.len() + p.bonds.len());
         match fields[0] {
             "atom" => p.atoms.push(AtomSpec {
                 element: fields[1].into(),
@@ -58,6 +72,7 @@ fn read(text: &str) -> Vec<Known> {
                 hybrid: numbers(fields[4]),
                 hydrogens: numbers(fields[5]),
                 shift: maybe(6).map(f64::from),
+                or_valences: Vec::new(),
                 class: maybe(7).map(u32::from),
             }),
             "hydrogens" => p.hydrogens = Some(fields[1].parse().unwrap()),
@@ -83,19 +98,23 @@ fn read(text: &str) -> Vec<Known> {
                 of: match fields[4] {
                     "element" => AtomSet::Element(fields[5].into()),
                     "hybrid" => AtomSet::Hybrid(maybe(5).unwrap()),
+                    "atoms" => AtomSet::Atoms(numbers(fields[5])),
                     _ => AtomSet::CarbonWithHydrogens(maybe(5).unwrap()),
                 },
             }),
+            "bond" => p.bonds.push(BondSpec { id, a: fields[1].parse().unwrap(), b: fields[2].parse().unwrap() }),
             "fragment" => {
-                let (bonds, atoms): (Vec<&str>, Vec<&str>) = fields[2..].iter().partition(|f| f.contains("0-1"));
+                let (bonds, atoms): (Vec<&str>, Vec<&str>) =
+                    fields[2..].iter().partition(|f| f.starts_with(|c: char| c.is_ascii_digit()));
                 let any = |text: &str| if text == "-" { vec![] } else { numbers(text) };
                 let atoms = atoms.iter().map(|a| {
-                    let [element, hybrid, hydrogens] = a.split(':').collect::<Vec<_>>()[..] else { panic!("{line}") };
+                    let parts: Vec<&str> = a.split(':').collect();
+                    let [element, hybrid, hydrogens, ..] = parts[..] else { panic!("{line}") };
                     FragmentAtom {
-                        element: Some(element.into()),
+                        element: (element != "*").then(|| element.into()),
                         hybrid: any(hybrid),
                         hydrogens: any(hydrogens),
-                        is: None,
+                        is: parts.get(3).filter(|i| **i != "-").map(|i| i.parse().unwrap()),
                     }
                 });
                 p.fragments.push(FragmentSpec {
@@ -103,7 +122,7 @@ fn read(text: &str) -> Vec<Known> {
                     name: String::new(),
                     required: fields[1] == "required",
                     atoms: atoms.collect(),
-                    bonds: vec![(0, 1, bonds[0].split(':').nth(1).unwrap().parse().unwrap())],
+                    bonds: bonds.iter().map(|b| bond(b)).collect(),
                 });
             }
             "truth" => {
@@ -111,12 +130,16 @@ fn read(text: &str) -> Vec<Known> {
                 let nodes = p.atoms.iter().zip(hydrogens);
                 let nodes =
                     nodes.map(|(a, hydrogens)| Node { element: a.element.clone(), hydrogens, charge: a.charge });
-                let bonds = fields[2..].iter().map(|b| {
-                    let (pair, order) = b.split_once(':').unwrap();
-                    let (x, y) = pair.split_once('-').unwrap();
-                    (x.parse().unwrap(), y.parse().unwrap(), order.parse().unwrap())
+                *truth = Structure::new(nodes.collect(), fields[2..].iter().map(|b| bond(b)), true);
+            }
+            "answer" | "maybe" => {
+                let nodes = fields[1].split(',').map(|text| {
+                    let (element, hydrogens) = text.split_at(text.len() - 1);
+                    Node { element: element.into(), hydrogens: hydrogens.parse().unwrap(), charge: 0 }
                 });
-                *truth = Structure::new(nodes.collect(), bonds, true);
+                let isomer = Structure::new(nodes.collect(), fields[2..].iter().map(|b| bond(b)), false);
+                let list = if fields[0] == "answer" { &mut *answer } else { &mut *unlikely };
+                assert!(list.insert(isomer.identity()), "{line}: twice in the answer");
             }
             other => panic!("unknown line {other}"),
         }
@@ -150,6 +173,90 @@ fn unknown_atoms_are_refused_by_name() {
     chain[99].hydrogens = vec![3];
     let (outcome, message) = ask(chain, 202);
     assert!(outcome == Outcome::Refused && message.contains("99"), "{message}");
+}
+
+/// A name for each atom that tells what the entries say of it. A carbon has a shift and with it a number of its own; two
+/// oxygens that every entry treats alike get the same name, because nobody can say which is which.
+fn names(p: &Problem) -> Vec<String> {
+    let mut sides: Vec<Vec<usize>> = Vec::new();
+    sides.extend(p.links.iter().flat_map(|l| [l.a.clone(), l.b.clone()]));
+    sides.extend(p.bonds.iter().flat_map(|b| [vec![b.a], vec![b.b]]));
+    for r in &p.rules {
+        sides.push(r.atoms.clone());
+        if let AtomSet::Atoms(of) = &r.of {
+            sides.push(of.clone());
+        }
+    }
+    sides.extend(p.fragments.iter().flat_map(|f| &f.atoms).filter_map(|a| a.is).map(|i| vec![i]));
+    let name = |(i, atom): (usize, &AtomSpec)| {
+        let about: Vec<String> = (0..sides.len()).filter(|k| sides[*k].contains(&i)).map(|k| k.to_string()).collect();
+        let own = if atom.element == "C" { i.to_string() } else { String::new() };
+        format!("{}#{own}/{:?}/{}", atom.element, atom.class, about.join("+"))
+    };
+    p.atoms.iter().enumerate().map(name).collect()
+}
+
+fn named(s: &Structure, names: &[String]) -> String {
+    let mut s = s.clone();
+    s.nodes.iter_mut().zip(names).for_each(|(node, name)| node.element.clone_from(name));
+    s.identity()
+}
+
+/// Problems with several equal heteroatoms, whose answer was worked out without LSD and without any code of ours, see
+/// `make_complete.py`. Nothing may be missing and nothing too much.
+#[test]
+fn small_problems_have_exactly_the_answer_found_by_trying_everything() {
+    let Some(lsd) = program("AILSA_DESK_LSD") else { return };
+    let engine = Lsd::new(&lsd);
+    // Another file of the same kind for a longer run.
+    let path = std::env::var("AILSA_DESK_COMPLETE")
+        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/engines/known/complete.txt").into());
+    let cases = read(&std::fs::read_to_string(path).unwrap());
+    assert!(cases.len() >= 600);
+    let folder = tempfile::tempdir().unwrap();
+    let limits = Limits { time: Duration::from_secs(30), solutions: 50_000, combinations: 24, parallel: 1 };
+    let next = AtomicUsize::new(0);
+    let wrong = Mutex::new(Vec::new());
+    let workers = std::thread::available_parallelism().map_or(2, |n| n.get().min(16));
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(case) = cases.get(i) else { return };
+                    let own = folder.path().join(i.to_string());
+                    std::fs::create_dir_all(&own).unwrap();
+                    let found = search_with(&engine, &case.problem, &own, limits, &Cancel::default(), &|_| {});
+                    let there: BTreeSet<String> = found.candidates.iter().map(|c| c.identity.clone()).collect();
+                    let names = names(&case.problem);
+                    let mut all = found.candidates.iter().flat_map(|c| &c.assignments);
+                    let numbered =
+                        case.truth.nodes.is_empty() || all.any(|s| named(s, &names) == named(&case.truth, &names));
+                    if !found.outcome.is_complete()
+                        || !numbered
+                        || !case.answer.is_subset(&there)
+                        || !there.is_subset(&(&case.answer | &case.maybe))
+                    {
+                        let missing = case.answer.difference(&there).count();
+                        let more =
+                            there.iter().filter(|s| !case.answer.contains(*s) && !case.maybe.contains(*s)).count();
+                        let what = format!(
+                            "{}: {:?}, {} of {} missing, {more} too many, right numbers there: {numbered} {:?}\n{}",
+                            case.name,
+                            found.outcome,
+                            missing,
+                            case.answer.len(),
+                            found.message,
+                            found.combinations.first().map(|c| c.input.text()).unwrap_or_default()
+                        );
+                        wrong.lock().unwrap().push(what);
+                    }
+                }
+            });
+        }
+    });
+    let wrong = wrong.into_inner().unwrap();
+    assert!(wrong.is_empty(), "{} of {}:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
 }
 
 #[test]

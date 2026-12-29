@@ -48,6 +48,14 @@ result can tell (number of structures, candidates, doubts) is left out and said 
 and nothing has to be drawn twice. *Rejected:* a search for each step while playing (minutes for a long case); undoing step by step (it
 would write into the record).
 
+**D-63 The person's file is exchanged, not overwritten.** A complete copy is made in the app's own folder, written beside the file, and then
+the two change places in one step (`renameat2`, `renamex_np`, `ReplaceFile`). Only then the version that was there is looked at: if it is
+not the one the app knew, it goes back and ours gets a name of its own. *Why:* looking first and replacing afterwards leaves a gap in which
+a synchronisation loses its version without a word. The project is not held meanwhile, so nobody waits for a slow server. *Left over:*
+sticks and most servers cannot exchange files. There the file is looked at directly before it is replaced; the gap is one call to the
+system wide. *Rejected:* a lock file (synchronisations and other programs do not know it); writing into the existing file (half a file
+after a crash).
+
 **D-06 Some statements LSD cannot express are checked afterwards.** LSD has no way to say "this proton belongs to C-9 or
 C-10", and its tolerance for long couplings (`ELIM`) applies to all correlations together. LSD receives the weaker
 statement; the app removes candidates that violate the exact one and reports the number. *Evidence:* evaluation by hand:
@@ -69,8 +77,34 @@ two entries are enough for it, the app names them, after trying that they really
 **D-45 LSD is told apart equal heteroatoms where an entry names one of them.** By a correlation that says nothing, see
 `docs/dev/lsd-behaviour.md`. *Why:* without it, a rule such as "this oxygen carries the methyl group" could lose the right structure
 without a message. *Evidence:* found by comparing LSD with a program that tries everything on two million random inputs; ten of
-690,000 complete runs had missed something, and none of 350,000 afterwards. *Rejected:* giving the atom the symbol of another element (few to choose from, and
+690,000 complete runs had missed something, and none of 350,000 afterwards. A reviewer found the same fault independently with known
+structures. `tests/engines/known/complete.txt` holds 1,280 problems with several equal heteroatoms and their complete answers, worked out
+with Surge and RDKit and without any code of ours; 90,000 more of the kind agree as well. They also showed that "a proton on one of these
+equivalent atoms" was told to LSD as "on each of them" where the symmetry moves the other end of the correlation, too. *Rejected:* giving the atom the symbol of another element (few to choose from, and
 fragments and lists by element would no longer fit); leaving the rule to the check afterwards (LSD would not even list the structure).
+
+**D-46 The number of bonds of S, N and P is an entry that can stay open.** Nobody has to know in advance that a sulfur is that of a
+sulfone: with 2, 4 or 6 bonds allowed the search goes through the readings for which the formula has the oxygens and nitrogens, as it
+does with hydrogens and hybridisation. A number other than the usual one stands for a group (S(IV) with one double bond to O or N,
+S(VI) with two, N(V) and P(V) with one), and structures without that group are removed. Nitro groups and N-oxides are written with five
+bonds and without charges for the search and drawn with them. *Why:* the app took N with three bonds, S with two, and did not say so. A
+nitro compound entered with perfect data gave two wrong structures and no objection. *Evidence:* for 25 compounds with N and O, opening
+the question took 1.2 to 1.8 times the combinations and hardly more time. For 122,000 random problems with such
+atoms LSD and a program that tries everything found the same structures. *Rejected:* to open it always (caffeine: 7 combinations become
+19, with 24 as the limit); a list of functional groups to tick (it is the same question in more words, and the list is never complete);
+charges for nitro groups in the engine (two atoms would have to change together).
+
+**D-47 What nobody has said is called an assumption.** A proposal leaves the number open for up to two atoms of an element. Beyond that, and
+for atoms entered by hand, the usual number is used, and the next question, the doubts, the list of assumptions and the conclusion say
+so until a person answers "I know that" or lets the others be searched. Charges are never guessed in silence: the charge of an ion
+stands behind its formula, and without an atom that carries it nothing is searched.
+
+**D-48 One guard ends what a killed core leaves running.** The core starts its own program a second time as `guard` and tells it over a
+pipe which programs it starts: engines, the chemistry service, Claude Code. When the pipe closes, whatever the reason, the guard ends
+what is left, and itself. The next start of the core puts away the folders of killed searches. *Why:* LSD went on for hours at full
+load and filled the disk with 17 MB per second. *Evidence:* `crates/desk-app/tests/orphans.rs` kills the real program during a search, on all
+three systems. *Rejected:* `PR_SET_PDEATHSIG` on Linux and a job object on Windows, because macOS has neither and three ways would have
+to be tested; a guard for each program, because it doubles the time of a run that needs ten milliseconds.
 
 ## Interface
 
@@ -131,6 +165,13 @@ decides after the search. *Evidence:* the same answer as RDKit in 63,352 compari
 rings of three and four, eight patterns). Two kinds are left out because the difference is meant: RDKit also calls rings with a C=C
 pointing outwards aromatic (2,3-dimethylidene-2,3-dihydrofuran) and finds benzene in bicyclo[2.2.2]octatrienes. *Price:* systems that
 are aromatic only as a whole, such as azulene, are not found; draw them with "any bond".
+
+**D-49 A fragment with bond orders is in a structure if one drawing of the structure contains it as a whole.** *Why:* where the double
+bonds of a benzene ring stand is a matter of the drawing, so the answer must not depend on it; but taking each bond by itself for single
+or double found cyclohexane in benzene, and forbidding a saturated ring removed toluene. *Evidence:* 5,310 answers of RDKit about 52
+structures in every way to draw them and 59 fragments (`tests/engines/known/fragments.txt`), 290 of them different before. *Price:* "C-C-C"
+is in propenylbenzene but not in benzene, and cyclooctatetraene contains the chain of alternating bonds although its bonds do not
+alternate at will; both follow from the same rule.
 
 **D-38 The skeletons that come with LSD are read where LSD is installed.** 481 terpene skeletons by Jean-Marc Nuzillard, offered by
 name. *Why:* the files are part of LSD (GPL) and stay in its package; the app reads them like any other data and copies nothing into
@@ -249,6 +290,19 @@ of the app. *Rejected:* asking figshare for the newest file and its checksum, as
 distinct shift counts. *Evidence:* four spectra derived from known compounds: with the allowance the example of the tour was answered
 with a molecule of 83 carbon atoms, without it each of the four came first among 1.1 million (`docs/dev/lookup.md`).
 
+## Report
+
+**D-39 A report shows the entries its conclusion was drawn from.** If somebody changes a correlation afterwards, the report still
+shows the earlier entries and says at its head that there are later ones. *Why:* a conclusion states facts about its entries
+("satisfies all 42 correlations used"); beside newer entries such sentences are false, and nobody who has only the report can see
+that. *Rejected:* showing the newest entries with a warning; withdrawing a conclusion with every change, which would take a person's
+judgement away. *Price:* files exported on their own hold the newest entries.
+
+**D-44 Every sentence of a report is checked against its project, and an unknown one is an error.** `tools/verify/check_report.py`
+reads the project with its own code. *Why:* a reviewer found that the report named wrong protons, left out lines written by hand and
+passed the choices of the app off as those of a person, while all tests were green. They had compared files, not sentences.
+*Price:* a new sentence needs a rule in both languages.
+
 ## Data and rules
 
 **D-20 Repository data are CC0 or CC-BY only.** Test files under the MIT licence may be downloaded by script with a fixed
@@ -286,6 +340,15 @@ the shell itself can be reached from a test; what it does is read from its log a
 **D-83 FFmpeg is the one library under the LGPL that is shipped.** Electron does not start without it. It is a file of its own,
 unchanged and replaceable, its licence text is part of every package, and `desktop/chromium-licences.txt` names its source. The app
 plays no sound and no film. *Rejected:* building Electron without it, which would mean maintaining a browser.
+
+**D-88 What the readers say is translated by a table.** `spectro-io` and `spectro-dsp` know nothing about the app and speak English; the
+project keeps their sentence. `desk-app/src/words.rs` holds the German for each, with what is filled in, and says which ones have to stand
+at the spectrum itself. A test reads the source of both crates and fails if a sentence is missing. *Rejected:* `Text` in the readers
+(they would depend on the core); both languages in the project file (old projects would stay English for good).
+
+**D-89 The structure of an opened record is neither a result nor a condition.** It is shown beside the candidates with what the entries say
+about it, and it is the one written back as long as nobody has concluded another one. Without a conclusion the first candidate is never
+written into a record: a foreign structure with somebody's assignment is an error that no reader of the file could notice.
 
 ## Review of the plan
 

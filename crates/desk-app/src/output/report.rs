@@ -1,6 +1,7 @@
 //! The report: what is claimed, what it rests on, what speaks against it, and how it was found. The interface shows it, the
 //! PDF prints it; both get exactly this.
 
+use super::inputs::{self, History};
 use super::signals::{self, Case, Paths, Position, kind_of, position_name, positions, reach};
 use crate::app::App;
 use crate::candidates::Candidate;
@@ -9,13 +10,12 @@ use crate::engines;
 use desk_core::exec::Refusal;
 use desk_core::journal::EntryKind;
 use desk_core::model::{
-    Actor, AiRun, AiState, Atom, Bond, Conclusion, ConclusionKind, EngineRun, Fragment, FragmentUse, Id, Judgement,
-    Link, LinkKind, LinkStatus, Lookup, NeighbourRule, Origin, Peak, Review, ReviewVerdict, SearchOutcome, Spectrum,
-    Statement, Verdict,
+    Actor, AiRun, AiState, Atom, Conclusion, ConclusionKind, EngineRun, Id, Judgement, Link, LinkKind, LinkStatus,
+    Lookup, Origin, Peak, Review, ReviewVerdict, SearchOutcome, Spectrum, Statement, Verdict,
 };
 use desk_core::state::State;
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -49,6 +49,8 @@ pub enum Headline {
     NotEnoughData,
     /// Nobody has drawn a conclusion; the structure shown is the first of the list and nothing more.
     NotConcluded,
+    /// Nobody has drawn a conclusion; the structure shown is the one the opened file came with.
+    FromFile,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -80,6 +82,9 @@ pub struct Report {
     pub along: bool,
     /// Entries were changed after the search the structure comes from.
     pub outdated: bool,
+    /// Step of the conclusion if entries were changed after it. The report shows them as they were then.
+    #[ts(type = "number | null")]
+    pub changed_since: Option<u64>,
     pub support: Vec<Claim>,
     pub open: Vec<Claim>,
     /// Facts about the result that the app itself states, objections first. Those the conclusion already names are left out.
@@ -94,6 +99,9 @@ pub struct Report {
 
     pub positions: Vec<Position>,
     pub correlations: Vec<Correlation>,
+    /// What the app chose or a file brought along, in whole sentences.
+    pub given: Vec<Claim>,
+    /// What a person or an AI entered, changed or confirmed.
     pub assumptions: Vec<Assumption>,
     pub spectra: Vec<SpectrumPart>,
     pub searches: Vec<SearchPart>,
@@ -175,8 +183,14 @@ pub struct Correlation {
     pub bonds: Option<u8>,
     /// Longer in the structure than it may be.
     pub violated: bool,
+    /// Longer in the structure than such correlations usually are, whether that was allowed or not.
+    pub long: bool,
+    /// Why the status is what it is, without the strength.
     pub basis: Text,
+    /// Who chose the status last.
     pub origin: Origin,
+    /// What the app or a file had proposed; none if somebody added the correlation.
+    pub proposed: Option<LinkStatus>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -186,7 +200,8 @@ pub struct Side {
     pub shift: Option<f64>,
 }
 
-/// Something entered that no correlation says: a bond, a rule, a fragment, an open or decided question about an atom.
+/// Something a person or an AI decided about what is searched: a bond, a rule, a fragment, a condition, a question about an atom,
+/// the choice of a correlation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Assumption {
     pub id: Id,
@@ -258,35 +273,56 @@ fn count(n: usize) -> u32 {
 }
 
 /// `0.93 / 163.11`: a correlation is known by its shifts, proton first as chemists read it.
-fn name_of(correlation: &Correlation) -> String {
+fn name_of(a: &[Side], b: &[Side]) -> String {
     let side = |s: &[Side]| {
-        let mut shifts: Vec<String> = s.iter().filter_map(|s| Some(format!("{:.2}", s.shift?))).collect();
-        shifts.dedup();
-        shifts.join(" or ")
+        let mut names: Vec<String> = s.iter().map(|s| s.shift.map_or_else(|| s.name.clone(), ppm)).collect();
+        names.dedup();
+        names.join(", ")
     };
-    format!("{} / {}", side(&correlation.b), side(&correlation.a))
+    format!("{} / {}", side(b), side(a))
+}
+
+/// `HMBC 0.93 / 163.11`
+pub fn correlation_name(state: &State, link: &Link) -> String {
+    let (a, b) = sides(state, link);
+    format!("{} {}", kind_name(link.kind), name_of(&a, &b))
+}
+
+pub fn kind_name(kind: LinkKind) -> &'static str {
+    match kind {
+        LinkKind::OneBond => "HSQC",
+        LinkKind::Hmbc => "HMBC",
+        LinkKind::Cosy => "COSY",
+    }
 }
 
 fn sides(state: &State, link: &Link) -> (Vec<Side>, Vec<Side>) {
-    let peak = link.peak.as_ref().and_then(|p| state.get::<Peak>(p));
-    let of = |id: &Id, proton: bool, dimension: usize| {
-        let atom = state.get::<Atom>(id)?;
-        let shift = if proton {
-            // Of two different protons at one carbon the one that lies nearest to the peak.
-            let at = peak.and_then(|p| p.at.get(dimension)).copied();
-            let far = |s: &f64| at.map_or(0.0, |at| (s - at).abs());
-            atom.proton_shifts.iter().copied().min_by(|a, b| far(a).total_cmp(&far(b)))
-        } else {
-            atom.shift
-        };
-        Some(Side { atom: id.clone(), name: position_name(atom), shift })
+    let ends = crate::ends::ends(state, link);
+    let side = |ends: Vec<crate::ends::End>| {
+        ends.into_iter()
+            .filter_map(|e| Some((state.get::<Atom>(&e.atom)?, e)))
+            .flat_map(|(atom, e)| {
+                let shifts: Vec<Option<f64>> =
+                    if e.shifts.is_empty() { vec![None] } else { e.shifts.into_iter().map(Some).collect() };
+                shifts.into_iter().map(|shift| Side { atom: atom.id.clone(), name: position_name(atom), shift })
+            })
+            .collect()
     };
-    let a = link.a.iter().filter_map(|id| of(id, link.kind == LinkKind::Cosy, 0)).collect();
-    let b = link.b.iter().filter_map(|id| of(id, true, 1)).collect();
-    (a, b)
+    (side(ends.a), side(ends.b))
 }
 
-fn correlations(case: &Case) -> Vec<Correlation> {
+/// The reason without the strength it often begins with; that has a column of its own.
+fn without_noise(basis: &Text) -> Text {
+    let cut = |words: &str, unit: &str| match words.split_once(unit) {
+        Some((number, rest)) if number.trim().chars().all(|c| c.is_ascii_digit()) => {
+            rest.trim_start_matches([',', ';', ' ']).to_owned()
+        }
+        _ => words.to_owned(),
+    };
+    Text::new(cut(&basis.en, "× noise"), cut(&basis.de, "× Rauschen"))
+}
+
+fn correlations(case: &Case, history: &History) -> Vec<Correlation> {
     let state = &case.state;
     let paths = case.chosen.as_ref().map(Paths::of);
     let mut out: Vec<Correlation> = state
@@ -306,8 +342,10 @@ fn correlations(case: &Case) -> Vec<Correlation> {
                 snr: signals::snr(state, link),
                 bonds,
                 violated: link.status != LinkStatus::Rejected && bonds.is_some_and(|n| n > limits[1]),
-                basis: link.basis.clone(),
+                long: bonds.is_some_and(|n| n > signals::usual_reach(link.kind)[1]),
+                basis: without_noise(&link.basis),
                 origin: link.origin.clone(),
+                proposed: history.proposed(&link.id).map(|p| p.status),
             }
         })
         .collect();
@@ -335,7 +373,7 @@ fn rival(case: &Case, correlations: &[Correlation]) -> Option<Rival> {
             // Both short enough says nothing; both too long by the same number neither.
             (here != there && (here > usual || there > usual)).then(|| Separation {
                 link: c.id.clone(),
-                name: name_of(c),
+                name: name_of(&c.a, &c.b),
                 status: c.status,
                 here,
                 there,
@@ -352,80 +390,6 @@ fn rival(case: &Case, correlations: &[Correlation]) -> Option<Rival> {
         })
         .max_by(|x, y| (x.here.abs() - x.there.abs()).abs().total_cmp(&(y.here.abs() - y.there.abs()).abs()));
     Some(Rival { candidate: other.clone(), separated_by, shift })
-}
-
-fn assumptions(state: &State) -> Vec<Assumption> {
-    let shown = |id: &Id| match state.get::<Atom>(id) {
-        Some(a) => match a.shift {
-            Some(shift) => format!("{shift:.2}"),
-            None => a.label.clone(),
-        },
-        None => id.to_string(),
-    };
-    let mut out = Vec::new();
-    for bond in state.all::<Bond>() {
-        out.push(Assumption {
-            id: bond.id.clone(),
-            text: text!("Bond between {} and {}", "Bindung zwischen {} und {}"; shown(&bond.a), shown(&bond.b)),
-            basis: bond.basis.clone(),
-            by: bond.origin.clone(),
-        });
-    }
-    for rule in state.all::<NeighbourRule>() {
-        let atoms = rule.atoms.iter().map(shown).collect::<Vec<_>>().join(", ");
-        out.push(Assumption {
-            id: rule.id.clone(),
-            text: text!("Rule on the neighbours of {}", "Regel über die Nachbarn von {}"; atoms),
-            basis: rule.basis.clone(),
-            by: rule.origin.clone(),
-        });
-    }
-    for fragment in state.all::<Fragment>().filter(|f| f.mode != FragmentUse::Off) {
-        let text = match fragment.mode {
-            FragmentUse::Forbidden => text!("Fragment “{}” excluded", "Fragment „{}“ ausgeschlossen"; fragment.name),
-            _ => text!("Fragment “{}” required", "Fragment „{}“ verlangt"; fragment.name),
-        };
-        out.push(Assumption {
-            id: fragment.id.clone(),
-            text,
-            basis: fragment.basis.clone(),
-            by: fragment.origin.clone(),
-        });
-    }
-    for atom in state.all::<Atom>() {
-        // What the app proposed from the spectra stands in the table; what somebody decided is an assumption.
-        if atom.hydrogens.origin.is_decision() {
-            let h = atom.hydrogens.allowed.iter().map(u8::to_string).collect::<Vec<_>>();
-            out.push(Assumption {
-                id: atom.id.clone(),
-                text: text!(
-                    "{} carries {} hydrogens", "{} trägt {} Wasserstoffe"; shown(&atom.id), h.join("/")
-                ),
-                basis: atom.hydrogens.basis.clone(),
-                by: atom.hydrogens.origin.clone(),
-            });
-        }
-        if atom.hybrid.origin.is_decision() {
-            let kinds = atom.hybrid.allowed.iter().map(|h| format!("{h:?}").to_lowercase()).collect::<Vec<_>>();
-            out.push(Assumption {
-                id: atom.id.clone(),
-                text: text!("{} is {}", "{} ist {}"; shown(&atom.id), kinds.join("/")),
-                basis: atom.hybrid.basis.clone(),
-                by: atom.hybrid.origin.clone(),
-            });
-        }
-    }
-    let settings = state.search();
-    if !settings.forbidden_rings.is_empty() {
-        let sizes = settings.forbidden_rings.iter().map(u8::to_string).collect::<Vec<_>>().join(", ");
-        out.push(Assumption {
-            id: settings.id.clone(),
-            text: text!("No rings of size {}", "Keine Ringe der Größe {}"; sizes),
-            basis: Text::default(),
-            by: Origin::Human,
-        });
-    }
-    out
 }
 
 fn spectra(state: &State) -> Vec<SpectrumPart> {
@@ -501,11 +465,11 @@ fn known_compounds(state: &State, conclusion: &Id) -> Claim {
 
 /// Puts the report together from the project as it is now.
 pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
-    let case = signals::gather(app, None, signals::FOR_REPORT)?;
+    let (case, changed_since) = signals::as_concluded(app)?;
     let state = &case.state;
     let project = state.get::<desk_core::model::Project>(&"project".into());
     let sample = state.sample();
-    let (step, shares) = app.with_desk(|desk| {
+    let (step, shares, history) = app.with_desk(|desk| {
         let mut shares: BTreeMap<String, Share> = BTreeMap::new();
         for entry in desk.journal().entries().iter().filter(|e| e.kind == EntryKind::Do) {
             let who = match &entry.actor {
@@ -515,14 +479,24 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
             };
             shares.entry(who).or_insert_with(|| Share { who: entry.actor.clone(), steps: 0 }).steps += 1;
         }
-        Ok((desk.journal().last_step(), shares.into_values().collect::<Vec<_>>()))
+        let until = changed_since.unwrap_or(u64::MAX);
+        let history = History::of(desk.journal().entries().iter().take_while(|e| e.step <= until));
+        Ok((desk.journal().last_step(), shares.into_values().collect::<Vec<_>>(), history))
     })?;
     let conclusion: Option<&Conclusion> = case.conclusion.as_ref();
-    let claims = |list: Option<&Vec<Statement>>| list.map(|l| l.iter().map(Claim::from).collect()).unwrap_or_default();
+    // Sentences the app offered are there in both languages; what somebody wrote stays in theirs.
+    let both = conclusion.map(|c| c.both.as_slice()).unwrap_or_default();
+    let claim = |s: &Statement| Claim {
+        text: both.iter().find(|t| t.en == s.text || t.de == s.text).cloned().unwrap_or_else(|| Text::same(&s.text)),
+        refs: s.refs.clone(),
+    };
+    let claims = |list: Option<&Vec<Statement>>| list.map(|l| l.iter().map(claim).collect()).unwrap_or_default();
     let checks = match (&case.found, &case.list) {
-        (Some((stored, outcome)), Some(ranked)) => {
-            checks::list(app, state, &checks::Result { outcome: *outcome, stored, ranked })
-        }
+        (Some((stored, outcome)), Some(ranked)) => checks::list(
+            app,
+            state,
+            &checks::Result { outcome: *outcome, stored, ranked, about: conclusion.and_then(|c| c.key.as_deref()) },
+        ),
         _ => Vec::new(),
     };
     // Whoever drew the conclusion took over most of them as open points, in the language of the moment. Once is enough.
@@ -530,8 +504,10 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         conclusion.iter().flat_map(|c| c.support.iter().chain(&c.open)).map(|s| s.text.trim()).collect();
     let checks: Vec<Check> =
         checks.into_iter().filter(|c| !said.contains(&c.text.en.trim()) && !said.contains(&c.text.de.trim())).collect();
-    let correlations = correlations(&case);
+    let correlations = correlations(&case, &history);
     let place = case.chosen.as_ref().zip(case.list.as_ref()).map(|(c, l)| [c.rank, l.total]);
+    // The structure from the file has a place only if the search found it as well.
+    let place = place.filter(|p| p[0] > 0 || !case.from_file);
     let steps_of = |id: &Id| {
         shares.iter().filter(|s| matches!(&s.who, Actor::Ai { run, .. } if run == id.as_str())).map(|s| s.steps).sum()
     };
@@ -579,6 +555,7 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
             Some(ConclusionKind::Undecided) => Headline::Undecided,
             Some(ConclusionKind::NothingFits) => Headline::NothingFits,
             Some(ConclusionKind::NotEnoughData) => Headline::NotEnoughData,
+            None if case.from_file => Headline::FromFile,
             None => Headline::NotConcluded,
         },
         conclusion: conclusion.map(|c| c.id.clone()),
@@ -588,6 +565,7 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         complete: case.found.as_ref().map(|(_, outcome)| outcome.is_complete()),
         along: case.run.is_none(),
         outdated: case.outdated,
+        changed_since,
         support: claims(conclusion.map(|c| &c.support)),
         open: claims(conclusion.map(|c| &c.open)),
         checks,
@@ -618,7 +596,8 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
             .collect(),
         positions: positions(&case),
         correlations,
-        assumptions: assumptions(state),
+        given: inputs::given(&case, &history),
+        assumptions: inputs::decisions(&case, &history),
         spectra: spectra(state),
         searches: searches(&case),
         ai: state

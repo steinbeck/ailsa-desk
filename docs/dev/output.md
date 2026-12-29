@@ -44,8 +44,23 @@ result with an HTML parser. To look at the pages without the window:
 `e2e/flows/03-solve.mjs` goes the whole way in the installed app: solves the example, draws the conclusion, follows a statement
 to its peak and saves the PDF through the dialog of the system. The PDF is kept with the pictures of the run.
 
-Numbers of bonds in the table of correlations are counted in the structure of the report. Where a correlation fits several
-atoms, the shortest way counts.
+**Every sentence has to be true.** Whoever judges a structure often has nothing but the report. So:
+
+- It shows the entries its conclusion was drawn from. If they were changed later, the journal gives them back and the head says so
+  (`signals::as_concluded`).
+- `output/inputs.rs` says what went into the search and who decided it. What the app proposed (hydrogens, hybridisation, the choice
+  of correlations, Bredt's rule) is told as a choice of the app; what a person or an AI entered, changed or confirmed has a line of
+  its own with the reason and with what the app had proposed. Whoever adds something to `desk_core::problem_of::pose` adds it here.
+- Which proton a correlation means is decided in one place, `ends.rs`. The sides of a COSY say nothing about the axes of its peak.
+- Numbers of bonds are counted in the structure and the assignment that is drawn, in tables and doubts alike. Where a correlation
+  fits several atoms, the shortest way counts. A structure often allows several assignments; what another one would shorten is said.
+- Shifts are rounded by `desk_core::text::ppm` and nowhere else. Proton shifts are those of the atom list; only the text for journals
+  and the lists of NMReDATA take them from the 1H spectrum.
+- Sentences the app offers for a conclusion are kept in both languages (`Conclusion::both`). What somebody wrote stays as it is.
+
+`tools/verify/check_report.py <folder>` takes the reports of `cargo test -p desk-app --test truth` apart. Each sentence has a rule in
+`report_rules.py` that works it out again from the journal of the project; a sentence without a rule is an error, and so is a
+decision the report does not name. A new sentence needs a new rule. CI runs it after the tests on Linux.
 
 ## Text for journals
 
@@ -72,10 +87,20 @@ CSV (RFC 4180, decimal point, several values in a field separated by semicolons)
 
 ## NMReDATA
 
-`output/nmredata.rs` on top of `spectro_io::formats::nmredata`. Written are structure, assignment, multiplets and the
-correlations in use; those held back or rejected are left out, because the format cannot say that they are doubtful. A record
-that is opened gives atoms, correlations, formula and solvent, all marked as imported. Its structure becomes a fragment that is
-switched off: visible, but no condition. Correlations over more than the usual number of bonds in it are held back.
+`output/nmredata.rs` and `output/original.rs` on top of `spectro_io::formats::nmredata`. A record that is opened gives atoms, correlations,
+formula and solvent, all marked as imported. Its structure becomes a fragment that is switched off, and the window shows it as
+"Structure from the file". Correlations over more than the usual number of bonds in it are held back.
+
+Which structure is written: the one asked for, the one concluded, otherwise the one from the opened record as long as every atom of
+the project is one of its atoms. If there is none of these, nothing is written (`no_conclusion`); the first candidate is an order and
+no result, and the assignment would belong to another structure.
+
+Written are structure, assignment, multiplets and the correlations in use. Correlations held back or rejected are left out, because the
+format cannot say that they are doubtful; those held back only because they are long in the very structure that is written stay. If the
+project began with a record, its lists are the starting point: labels are renamed, correlations removed since are taken out, new ones are
+added, and lists of experiments the search does not use stay as they are. The structure
+of the record is written as it stood in the file, with wedges, drawn hydrogens, SMILES and InChI, because the project knows only the
+constitution. What the file cannot hold is the answer of `export`.
 
 ## A copy to pass on
 
@@ -86,4 +111,8 @@ Files of JEOL, NMRPipe, nmrML, mzML and NMReDATA are not changed; the answer say
 
 `tools/verify/check_output.py <folder>` reads all of it with RDKit and the standard modules of Python, compares InChIKeys,
 assignment, sums and the positions of the marks in the SVG. The files come from
-`AILSA_DESK_LOOK=<folder> cargo test -p desk-app --test output`, which needs LSD and the chemistry runtime.
+`AILSA_DESK_LOOK=<folder> cargo test -p desk-app --test output --test pictures --test truth`, which needs LSD and the chemistry
+runtime. CI runs it as well.
+
+A double bond that could be cis or trans is marked as unknown in SDF and NMReDATA. Without that mark other programs read the
+geometry from the drawing, and nobody determined it.

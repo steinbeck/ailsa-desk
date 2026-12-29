@@ -37,14 +37,12 @@ pub struct Receipt {
 
 impl From<StoreError> for Refusal {
     fn from(e: StoreError) -> Self {
-        Self {
-            code: "storage".into(),
-            text: text!(
-                "The change was not saved and therefore not made: {}.",
-                "Die Änderung ließ sich nicht speichern und wurde deshalb nicht ausgeführt: {}.";
-                e
-            ),
-        }
+        let why = e.reason();
+        let text = Text::new(
+            format!("The change was not saved and therefore not made: {}.", why.en),
+            format!("Die Änderung ließ sich nicht speichern und wurde deshalb nicht ausgeführt: {}.", why.de),
+        );
+        Self { code: "storage".into(), text }
     }
 }
 
@@ -119,6 +117,17 @@ impl Desk {
 
     /// Carries out a command, or refuses it and changes nothing.
     pub fn run(&mut self, actor: &Actor, command: Command, why: Option<String>) -> Result<Receipt, Refusal> {
+        self.run_with(actor, command, why, |_, _| {})
+    }
+
+    /// Like [`Self::run`]. `more` adds to what was created what only the caller knows, in the same step.
+    pub fn run_with(
+        &mut self,
+        actor: &Actor,
+        command: Command,
+        why: Option<String>,
+        more: impl FnOnce(&mut Transaction<'_>, &[Id]),
+    ) -> Result<Receipt, Refusal> {
         let why = why.map(|w| w.trim().to_owned()).filter(|w| !w.is_empty());
         self.admit(actor, &command, why.as_deref())?;
         let mut tx = Transaction::new(&self.state);
@@ -130,6 +139,7 @@ impl Desk {
             }
             _ => exec::apply(&mut tx, &command, &cx)?,
         };
+        more(&mut tx, &created);
         let changes = tx.finish();
         self.commit(actor, EntryKind::Do, command.into(), why, text, created, changes)
     }

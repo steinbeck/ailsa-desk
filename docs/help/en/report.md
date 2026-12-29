@@ -4,13 +4,17 @@ order: 10
 places: report, journal
 words: PDF, print, export, supporting information, SI, ACS, RSC, Wiley, J. Nat. Prod., CSV, SDF, SMILES, NMReDATA, Word, share, anonymise
 ---
-The report shows the case as it is now: the structure, what it rests on, what is open, what speaks against it, and how it was found. As long as you have drawn no conclusion, it says so and shows the first candidate. That is an order, not a result.
+The report shows the case as it is now: the structure, what it rests on, what is open, what speaks against it, and how it was found. As long as you have drawn no conclusion, it says so and shows the first candidate, or the structure that stood in the opened file. Neither is a result.
+
+A conclusion rests on the entries it was drawn from. If you change some of them later, the report keeps showing the earlier ones and says so at the top. Draw the conclusion again to report the new state.
 
 ## From a statement to the measurement
 
 Click a statement or a row. At the foot you see the peak in its spectrum, the correlation with its length in the structure, and the line the engine was given for it. From there you get to the spectrum or to the table of correlations.
 
 - **Bonds** are counted between the two nuclei in the structure of the report. If a correlation fits several atoms, the shortest way counts.
+- An **asterisk** marks correlations that are longer there than usual, whether you allowed that or not.
+- **What went into the search** tells the choices of the app from decisions: which hydrogens, hybridisations and correlations it chose by itself, and what you or an AI entered, changed or confirmed, with the reason. Lines you added to the LSD input stand there as well.
 - **Strongest rival** is the best of the other candidates. Beside it stands what separates the two.
 
 ## Text for a journal
@@ -26,7 +30,7 @@ Multiplicities and couplings come from the integrated stretches of the ¹H spect
 | PDF, web page | reading and passing on |
 | CSV | shifts, assignment and deviations in a spreadsheet |
 | SDF, SMILES | structures with assignment in other programs |
-| NMReDATA | databases; holds the correlations in use, not those held back |
+| NMReDATA | databases; holds the structure of your conclusion with its assignment and the correlations in use, not those held back |
 | SVG, PNG | drawing with shifts |
 
 ## Passing a project on

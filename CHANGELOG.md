@@ -13,11 +13,21 @@ readable.
 - The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
 - The model is named in the bar as long as a run is on show; its instructions can be read in the app, with their version, which is
   also in the record.
-- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out.
+- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out. `B` chooses a region with the arrow keys, for every tool.
 - A second AI can be asked to refute the conclusion, beside the conclusion and under *Doubts*, with a model of your choice. Its
   objections stand beside the conclusion and in the report.
 - The AI bar shows how much of your subscription is used, as Claude Code reports it.
 - The limit of an AI run can be changed while it works, and raised to go on when it is reached.
+- Sulfoxides, sulfones, nitro groups, N-oxides and phosphates: the number of bonds of S, N and P can be entered for an atom, or left
+  open so that the search tries each.
+- Salts: write the charge behind the formula of the ion (C5H14NO+) and say which atom carries it.
+- The form of an atom has the number of equivalent atoms, and shows why its hydrogens and its hybridisation were proposed.
+- A line can be given to a second atom without taking it from the first.
+- Below the list of atoms you read whether the hybridisations agree with the double bond equivalents of the formula.
+
+- A project opened from an NMReDATA record shows the structure of the record, whether the entries allow it, and its place among the candidates.
+  The report shows it as well until you draw a conclusion.
+- MestReC files (`.mrc`) are recognised, and the app says how to get the data out of them.
 
 ### Changed
 
@@ -30,14 +40,53 @@ readable.
 
 ### Fixed
 
+- Nitrogen was taken with three bonds and sulfur with two without a word, so a nitro compound or a sulfone was missing among the
+  structures. If the formula allows another number and nobody has said anything, the app now asks, and says so beside the result.
+- Renaming an atom turned its proposed hydrogens and hybridisation into decisions of yours.
+- Proposing atoms again moved a charge you had entered.
+- An AI got mass, infrared and UV spectra as if they were shifts in ppm, a mass cut to two digits. It now gets m/z with four digits, cm⁻¹
+  and nm, and reads what you read beside a peak: the ion of the formula, or that C=O absorbs there. Pictures name these units too.
+- A long message, for example about a project of an older version, lay on top of the AI bar and the name of the project. Messages now have a
+  line of their own below, and in a narrow window the AI bar has one too.
+- The slider for contours and height moves visibly with the arrow keys.
 - Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.
 - FIDs of Oxford Instruments had an axis ten times too wide.
+- **NMReDATA records without a conclusion held the first candidate with an assignment that belongs to another structure.** Now the record holds
+  the structure you concluded, or the one the opened record came with; otherwise nothing is written. If you saved such a record, please
+  save it again.
+- Saving an NMReDATA record lost all lists and correlations if no spectra were in the project. What a file cannot hold is now said.
+- The number of correlations named when a record is opened was too high, and what was left out was not mentioned.
+- Files that are cut short looked complete: the warning stood only under *About*. It now stands at the spectrum and at its name. Empty files
+  were not mentioned at all.
+- One unreadable file among several kept the others from opening.
+- Reasons and remarks about files were in English in the German window.
+- Archives inside archives, links and damaged archives are explained in plain words. A small archive that unpacks to hundreds of megabytes is
+  no longer opened.
+- T1 and diffusion series were shown with an axis in ppm across the series, and one from a Nanalysis spectrometer was transformed across it.
+  An nmrML file without a spectral width got an axis that was made up.
+- Raman spectra were called infrared, and their bands were interpreted as such.
 - A Bruker folder converted from Varian data was listed a second time, as an incomplete Varian measurement.
 - After opening a project again, the task the app gives an AI no longer stands there as words of yours.
 - After a refusal of the model the window says what that means and what you can do, not only the category.
 - The limit in tokens and the number shown count the same.
+- The diagnostic report could contain the name of a folder that could not be opened. Names, addresses and whatever looks like a key are now
+  taken out wherever they stand.
+- The list of components names the fonts and the code taken over from nmrglue, MS-Numpress and AILSA.
+- The report says what went into the search and who decided it: what the app proposed and chose by itself, and what a person or an
+  AI entered, changed or confirmed, each with its reason. Lines added to the LSD input, Bredt's rule and longer reaches are named, in
+  the doubts as well.
+- A report shows the entries its conclusion was drawn from, and says so if they were changed later.
+
+### Fixed
+
+- Report, doubts and NMReDATA sometimes named the wrong proton of a CH2 for a COSY correlation.
+- "All correlations count as couplings over two or three bonds" was said even if one was allowed to span four.
+- SDF and NMReDATA no longer suggest cis or trans where nobody determined it.
+- The sentences of a conclusion appear in the language of the report, in whichever language it was drawn.
+- Using or holding back a correlation without a reason no longer deletes what was measured for it.
+- A shift such as 1.085 is rounded the same way everywhere.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
 - The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
   smaller than usual, and with finely stepped wheels.
@@ -50,6 +99,8 @@ readable.
   now; anything else is shown to you and to nobody else.
 - Claude Code no longer keeps a copy of the conversation and the pictures on your computer. Where you agree, the app now says what Claude
   Code adds by itself.
+- An uncertain automatic phase is said, with a way to the phase tool and a button for "the phase is right". Where the spectrometer's
+  software stored a phase, that one is used instead. An APT is no longer turned upside down by "Automatic".
 
 ## [0.1.0] - not yet released
 
@@ -77,11 +128,18 @@ The first preview. It is a prototype: please check its results, and expect error
   same commands as you, you see each step, can pause it, ask it, correct it and take over. Nothing is sent before you agree in the project;
   titles and file names never are. A second AI tries to refute a conclusion without seeing the reasons for it. Programs from outside
   can use the tools as well (Model Context Protocol), asked about in each project.
+- **Take the results along**: a report in which every statement leads to its peak, as PDF; text for the supporting information in the
+  style of ACS, RSC, Wiley or J. Nat. Prod.; shifts as CSV, structures as SDF and SMILES, NMReDATA to write and to read, pictures of
+  spectra as SVG and PNG, and a copy of the project without names and paths.
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
   earlier one, one project file with everything in it, recovery after a crash and of damaged files.
+- **Your file stays yours**: a version that somebody else saves at the same moment is kept, a write-protected file is only replaced if you
+  say so, and rights, labels and links stay.
 - **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
   reach outside their folder, and nothing connects to the network without being asked.
+- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot reach outside
+  their folder, what they unpack to is limited, and nothing connects to the network without being asked.
 - **Look back**: the project as it was after each step, one by one or played, with what the AI said; the record can be searched by words,
   by person, AI or app, and by atom or signal.
 - **Projects that last**: files of older versions are upgraded, with a copy of the old one; from a damaged file everything readable is
@@ -89,16 +147,28 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Updates**: the app asks once whether it may look for new versions; what it loads is checked against a signature of our own.
 - A tour through the example, help, English and German, light and dark, operation by keyboard.
 
-### Known limits
+### Known gaps
 
-- Constitution only, no stereochemistry.
-- The proposals for atoms and correlations were made with few examples.
-- How often an AI finds the right structure of an unknown compound has not been measured yet. Of the AI services only Claude Code and
-  Ollama were tried for real; the others were tested against a stand-in.
-- Tried on build machines, hardly on ordinary computers. No version for Macs with an Intel processor or Windows on ARM.
-- Non-uniformly sampled 2D data are recognised but not reconstructed.
-- The packages for macOS and Windows are not signed; both systems warn at the first start, and Windows with Smart App Control refuses.
-- [All known gaps](https://github.com/steinbeck/ailsa-desk/issues?q=is%3Aissue+is%3Aopen+label%3A%22known+gap%22)
+<!-- known gaps: begin, from changes/known-gaps.json -->
+- Only the constitution is proposed. Stereochemistry is not determined.
+- The rules for proposing atoms and correlations rest on few examples. Look at each doubtful one yourself: one wrong correlation
+  can exclude the right structure. ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
+- How often an AI finds the right structure of an unknown compound has not been measured yet.
+- Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
+  a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
+- Non-uniformly sampled 2D data are recognised, but not reconstructed.
+  ([#42](https://github.com/steinbeck/ailsa-desk/issues/42))
+- The app was tried on build machines, hardly on ordinary computers. ([#49](https://github.com/steinbeck/ailsa-desk/issues/49))
+- The very first start after installing takes 2.5 to 4 seconds on a Mac, later ones about half a second.
+- There is no version for Macs with an Intel processor or for Windows on ARM.
+  ([#48](https://github.com/steinbeck/ailsa-desk/issues/48))
+- The app is not signed by Apple or Microsoft, so both systems warn at the first start. On Windows with Smart App Control it
+  cannot be opened. How to check the download and open it: <https://steinbeck.github.io/ailsa-desk/install/>
+  ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
+<!-- known gaps: end -->
+
+Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
+[file-formats.md](docs/file-formats.md).
 
 [Unreleased]: https://github.com/steinbeck/ailsa-desk/commits/main
 [0.1.0]: https://github.com/steinbeck/ailsa-desk/releases

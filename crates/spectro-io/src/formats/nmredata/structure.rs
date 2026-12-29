@@ -117,7 +117,7 @@ pub(super) fn read(path: &str, lines: &[&str], remarks: &mut Vec<String>) -> Res
     structure.title = title.to_owned();
     structure.spatial = spatial || structure.atoms.iter().any(|a| a.position[2].abs() > 1e-6);
     if structure.atoms.len() > 1 && structure.atoms.windows(2).all(|w| w[0].position == w[1].position) {
-        remarks.push("All atoms of the structure lie at the same point; it has to be drawn anew.".to_owned());
+        remarks.push("All atoms of the structure lie at the same point; the file holds no drawing of it.".to_owned());
     }
     Ok(structure)
 }

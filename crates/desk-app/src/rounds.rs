@@ -14,7 +14,7 @@ use desk_core::model::{
 use desk_core::problem_of::pose;
 use desk_core::state::State;
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -204,8 +204,11 @@ fn kind_of(a: &Atom) -> Text {
     if a.charge != 0 {
         words.push_str(&format!(", {:+}", a.charge));
     }
-    match a.valence {
-        Some(v) => text!("{}, {} ⟨bond|bonds⟩", "{}, {} ⟨Bindung|Bindungen⟩"; words, v),
+    match &a.valence {
+        Some(v) => {
+            let v = desk_core::exec::bonds_named(&v.allowed);
+            Text::new(format!("{words}, {} bonds", v.en), format!("{words}, {} Bindungen", v.de))
+        }
         None => Text::same(words),
     }
 }
@@ -224,7 +227,7 @@ fn between(a: &State, b: &State) -> Vec<Shift> {
     }
     let atom = |_: &State, e: &Atom| {
         let kind = kind_of(e);
-        let shift = e.shift.map(|s| format!(" ({s:.2})")).unwrap_or_default();
+        let shift = e.shift.map(|s| format!(" ({})", ppm(s))).unwrap_or_default();
         Text::new(format!("{}{shift}: {}", e.label, kind.en), format!("{}{shift}: {}", e.label, kind.de))
     };
     let atom_differs = |x: &Atom, y: &Atom| {

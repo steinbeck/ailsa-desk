@@ -3,8 +3,10 @@
 pub mod clean;
 pub mod engine;
 pub mod html;
+pub mod inputs;
 pub mod journal;
 pub mod nmredata;
+pub mod original;
 pub mod report;
 pub mod rich;
 pub mod signals;
@@ -15,7 +17,7 @@ use crate::candidates::Candidate;
 use crate::picture::{self, PictureWish};
 use desk_core::exec::Refusal;
 use desk_core::text;
-use desk_core::text::Language;
+use desk_core::text::{Language, Text, ppm};
 use journal::Style;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -44,6 +46,20 @@ pub enum Export {
     Structure { key: Option<String> },
 }
 
+/// What a file could not hold, for whoever saves it; none if everything is in it.
+pub type LeftOut = Option<Text>;
+
+/// An assignment without its structure means nothing, and with another one it is wrong.
+fn not_concluded() -> Refusal {
+    Refusal {
+        code: "no_conclusion".into(),
+        text: text!(
+            "A record ties the assignment to one structure, and none has been decided on yet. Draw a conclusion first; then the record holds the structure you name in it.",
+            "Ein Datensatz bindet die Zuordnung an eine Struktur, und noch ist keine festgelegt. Zieh zuerst einen Schluss; der Datensatz enthält dann die Struktur, die Du darin nennst."
+        ),
+    }
+}
+
 fn nothing() -> Refusal {
     Refusal {
         code: "no_result".into(),
@@ -61,7 +77,7 @@ pub fn drawn(candidate: &Candidate) -> desk_render::Drawing {
         charge: a.charge,
         x: a.x,
         y: a.y,
-        name: a.observed.map(|s| format!("{s:.2}")),
+        name: a.observed.map(ppm),
         deviation: a.deviation.filter(|_| a.outside).map(sign),
         outside: a.outside,
         chosen: false,
@@ -129,7 +145,7 @@ pub fn content(app: &App, export: &Export, ending: &str) -> Result<Vec<u8>, Refu
             }
         }
         Export::Nmredata { key } => match ending {
-            "sdf" => Ok(nmredata::write(&signals::gather(app, key.as_deref(), signals::FOR_REPORT)?)?.into_bytes()),
+            "sdf" => Ok(record(app, key.as_deref())?.0.into_bytes()),
             _ => Err(wrong_ending("sdf")),
         },
         Export::Picture { wish } => {
@@ -152,11 +168,30 @@ pub fn content(app: &App, export: &Export, ending: &str) -> Result<Vec<u8>, Refu
     }
 }
 
-/// Writes a file completely or not at all. A file of this name is replaced; the dialog has asked.
-pub fn save(app: &App, export: &Export, path: &Path) -> Result<(), Refusal> {
+/// The case as an NMReDATA record, and what is not in it.
+fn record(app: &App, key: Option<&str>) -> Result<(String, LeftOut), Refusal> {
+    let case = signals::gather(app, key, signals::FOR_REPORT)?;
+    if case.chosen.is_none() {
+        return Err(case.trouble.map_or_else(nothing, |text| Refusal { code: "no_result".into(), text }));
+    }
+    let named = key.is_some() || case.conclusion.as_ref().is_some_and(|c| c.key.is_some());
+    if !named && !case.from_file {
+        return Err(not_concluded());
+    }
+    nmredata::write(&case, original::original(app, &case.state).as_ref())
+}
+
+/// Writes a file completely or not at all, and says what it could not hold. A file of this name is replaced; the dialog has
+/// asked.
+pub fn save(app: &App, export: &Export, path: &Path) -> Result<LeftOut, Refusal> {
     let ending = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let content = content(app, export, &ending)?;
-    write_whole(path, &content)
+    if let (Export::Nmredata { key }, "sdf") = (export, ending.as_str()) {
+        let (sdf, left_out) = record(app, key.as_deref())?;
+        write_whole(path, sdf.as_bytes())?;
+        return Ok(left_out);
+    }
+    write_whole(path, &content(app, export, &ending)?)?;
+    Ok(None)
 }
 
 pub fn write_whole(path: &Path, content: &[u8]) -> Result<(), Refusal> {

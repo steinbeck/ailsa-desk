@@ -488,7 +488,7 @@ p.workbench-body {
 }
 
 .assign {
-  max-width: 330px;
+  max-width: 370px;
   padding: 10px 12px;
 }
 .assign h3 {
@@ -498,6 +498,13 @@ p.workbench-body {
   display: flex;
   flex-direction: column;
   margin-block-start: 6px;
+}
+.assign-list li {
+  display: flex;
+  align-items: center;
+}
+.assign-also {
+  flex: none;
 }
 .assign-atom {
   display: grid;
@@ -719,6 +726,15 @@ p.workbench-body {
 .file-name {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+.phase-doubt {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-block: 4px 8px;
+}
+.phase-doubt p {
+  margin: 0;
 }
 .plot-head .choose-button {
   min-height: 24px;

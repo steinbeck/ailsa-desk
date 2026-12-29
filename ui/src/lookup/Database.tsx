@@ -67,7 +67,7 @@ export function GetDatabase({ status }: { status: LookupStatus }) {
               look="quiet"
               hint={t("lookup.useFileHint")}
               onPress={async () => {
-                const [path] = await shell.pickData(false);
+                const [path] = await shell.pickData("files");
                 if (path) await takeFile(path);
               }}
             >

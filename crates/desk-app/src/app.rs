@@ -142,9 +142,13 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
         StoreError::Damaged(what) => text!(
             "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
         ),
-        StoreError::Io(what) => text!(
-            "The project file cannot be opened ({}).", "Die Projektdatei lässt sich nicht öffnen ({})."; what
-        ),
+        StoreError::Io(_) | StoreError::Full => {
+            let why = e.reason();
+            Text::new(
+                format!("The project file cannot be opened: {}.", why.en),
+                format!("Die Projektdatei lässt sich nicht öffnen: {}.", why.de),
+            )
+        }
     };
     Refusal { code: "cannot_open".into(), text }
 }
@@ -317,6 +321,7 @@ impl App {
             Command::LinksPropose { spectrum, tolerance_indirect, tolerance_proton } => {
                 return propose::links(self, actor, why, spectrum, *tolerance_indirect, *tolerance_proton);
             }
+            Command::ConclusionDeclare { .. } => return crate::conclude::declare(self, actor, command, why),
             _ => {}
         }
         self.change(|desk| desk.run(actor, command, why))

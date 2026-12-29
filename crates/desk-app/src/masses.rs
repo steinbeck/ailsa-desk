@@ -37,7 +37,7 @@ pub struct Scans {
     pub scans: Vec<Scan>,
     #[ts(type = "number")]
     pub total: usize,
-    pub remarks: Vec<String>,
+    pub remarks: Vec<Text>,
 }
 
 /// Table of contents of the run a mass spectrum was taken from; empty for files with a single spectrum.
@@ -59,7 +59,11 @@ pub fn scans(app: &App, state: &State, id: &Id) -> Result<Scans, Refusal> {
         base_peak: s.base_peak,
         total: s.total_intensity,
     });
-    Ok(Scans { scans: scans.collect(), total: run.spectra.len(), remarks: run.remarks.clone() })
+    Ok(Scans {
+        scans: scans.collect(),
+        total: run.spectra.len(),
+        remarks: run.remarks.iter().map(|r| crate::words::said(r)).collect(),
+    })
 }
 
 /// How many atoms of an element a formula may have; no `max` means as many as the mass allows.

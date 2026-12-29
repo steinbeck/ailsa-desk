@@ -26,7 +26,8 @@ pub struct Resolved {
 /// Resolution of each dimension from the raw data; none if the folder holds no raw data to tell it by.
 pub fn of(app: &App, state: &State, id: &Id) -> Result<Option<Vec<Resolved>>, Refusal> {
     let spectrum = state.get::<Spectrum>(id).ok_or_else(|| Refusal::not_found(id))?;
-    if !spectrum.versions.iter().any(|v| v.raw) {
+    // The rows of a series are spectra of their own: nothing has to be told apart along them.
+    if !spectrum.versions.iter().any(|v| v.raw) || spectrum.axes.iter().any(|a| a.unit == "row") {
         return Ok(None);
     }
     let raw = preview::raw_of(app, spectrum)?.1;
