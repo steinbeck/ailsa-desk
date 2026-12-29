@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { keyHint } from "../core/actionList";
 import { run } from "../core/client";
-import { endsOf, grounds, judge } from "../core/links";
+import { allowReach, endsOf, grounds, judge, usualReach } from "../core/links";
 import { attempt } from "../core/notice";
 import { useIsPast, useProject } from "../core/project";
 import type { Link } from "../generated/Link";
@@ -10,10 +10,6 @@ import type { LinkStatus } from "../generated/LinkStatus";
 import { ppm, tr, useT } from "../i18n";
 import { isAmbiguous } from "../panels/Atoms";
 import { Button } from "../parts";
-
-export function usualReach(link: Link): boolean {
-  return link.reach === null || link.reach[1] <= 3;
-}
 
 export function describeLink(link: Link): string {
   const status = tr(`links.${link.status}`);
@@ -84,16 +80,12 @@ function About({ link }: { link: Link }) {
 function Judge({ links, done }: { links: readonly Link[]; done?: () => void }) {
   const t = useT();
   const [why, setWhy] = useState("");
-  const [first] = links as [Link, ...Link[]];
   const give = async (status: LinkStatus | null) => {
     if (!(await judge(links, status, why))) return;
     setWhy("");
     done?.();
   };
-  const oneKind = links.every(l => l.kind === first.kind);
-  // The next bond beyond what is usual: HMBC reaches two or three, COSY three.
-  const least = first.kind === "cosy" ? 3 : 2;
-  const usual = links.every(usualReach);
+  const reach = allowReach(links);
   return (
     <form
       className="link-actions"
@@ -125,18 +117,17 @@ function Judge({ links, done }: { links: readonly Link[]; done?: () => void }) {
           {t(name)}
         </Button>
       ))}
-      {oneKind && first.kind !== "one_bond" ? (
+      {reach ? (
         <Button
           small
           onPress={() => {
-            const reach: [number, number] = [least, usual ? 4 : 3];
             void attempt(
               run("links.set", { links: links.map(l => l.id), status: "used", reach }, why.trim() || undefined),
             );
             setWhy("");
           }}
         >
-          {usual ? t("links.reachFour") : t("links.reachUsual")}
+          {t(links.every(usualReach) ? "links.reachFour" : "links.reachUsual")}
         </Button>
       ) : null}
     </form>

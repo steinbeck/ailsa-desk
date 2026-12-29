@@ -2,14 +2,25 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { actionForKey } from "../core/actionList";
-import { COLUMNS, type Column, chosenLinks, grounds, judge, type Order, type Row, rowsOf, sorted } from "../core/links";
+import {
+  COLUMNS,
+  type Column,
+  chosenLinks,
+  grounds,
+  judge,
+  type Order,
+  type Row,
+  rowsOf,
+  sorted,
+  usualReach,
+} from "../core/links";
 import { useAll, useProject } from "../core/project";
 import { hover, pick, pickMany, useHoverLit, useLit, useSelection } from "../core/selection";
 import type { LinkKind } from "../generated/LinkKind";
 import type { LinkStatus } from "../generated/LinkStatus";
 import { ppm, useT } from "../i18n";
 import { Icon } from "../parts/icons";
-import { LinkMark, usualReach } from "./LinkBar";
+import { LinkMark } from "./LinkBar";
 
 /** Kept while another view is on show. */
 const useOrder = create<Order>(() => ({ by: "kind", down: false }));

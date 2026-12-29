@@ -1,5 +1,6 @@
 /** What separates the structures on the screen and what all candidates share, asked of the core; and judging them. */
 import { useEffect, useState } from "react";
+import { create } from "zustand";
 import { nameOf, useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
@@ -55,6 +56,12 @@ export function useShared(): { shared: Shared | null; busy: boolean } {
 
 export const useJudgement = (name: string): Judgement | null =>
   useAll("judgement").find(j => nameOf(j) === name) ?? null;
+
+/** Asked for from elsewhere: the line of this candidate opens with its question for a reason. */
+export const useAsking = create<{ candidate: string | null; verdict: Verdict }>(() => ({
+  candidate: null,
+  verdict: "favoured",
+}));
 
 /** Favours or rejects a candidate; without a verdict the judgement is taken back. */
 export async function judge(name: string, verdict: Verdict | null, reason: string): Promise<boolean> {

@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./core/appActions";
+import "./core/caseActions";
 import { openPaths } from "./core/actions";
 import { connect } from "./core/project";
 import { shell } from "./core/transport";

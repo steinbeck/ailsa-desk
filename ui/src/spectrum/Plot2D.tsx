@@ -19,7 +19,7 @@ import type { Layer } from "./layers";
 import { usualLevel } from "./level";
 import { Map2D } from "./Map2D";
 import { Measure, type Stretch } from "./Measure";
-import { arriveSoon, chosenIn, moveSignal, openMenu, removeChosen, stayWhereItWas, useMarking } from "./marking";
+import { arriveSoon, chosenIn, moveSignal, openMenu, stayWhereItWas, useMarking } from "./marking";
 import { AIM, reachOf } from "./other";
 import { PeakMarks } from "./PeakMarks";
 import { nearestTop2D } from "./place";
@@ -197,8 +197,6 @@ export function Plot2D({
       ArrowRight: () => push(1, 0) || slide(1, 0) || set([x[0] + w * step, x[1] + w * step], y, false),
       ArrowUp: () => push(0, -1) || slide(0, -1) || set(x, [y[0] - h * step, y[1] - h * step], false),
       ArrowDown: () => push(0, 1) || slide(0, 1) || set(x, [y[0] + h * step, y[1] + h * step], false),
-      Delete: () => void removeChosen(id),
-      Backspace: () => void removeChosen(id),
       ContextMenu: () => {
         const { peaks: ids } = chosenIn(id);
         const box = area.current?.getBoundingClientRect();

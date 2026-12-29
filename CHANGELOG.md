@@ -8,6 +8,8 @@ readable.
 
 ### Added
 
+- The search for actions finds what stood only on buttons before: calling signals solvent or impurity, proposing correlations, allowing
+  four bonds, adding an atom, favouring or rejecting a candidate, taking back a single step.
 - Correlations as a list beside the cross table: HSQC, HMBC and COSY with signal, atoms, state and origin, sorted by any column.
 - A reason for using, holding back or rejecting a correlation. The measurement stays beside it; until now a reason took its place.
 - COSY and HSQC correlations are chosen and switched like those of the HMBC, in the table, in the list and in the spectra.
