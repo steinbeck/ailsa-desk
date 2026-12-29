@@ -10,14 +10,14 @@ use desk_core::model::{
 };
 use desk_core::state::{Change, State};
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 
 /// More than this nobody reads before pressing a button; the rest is counted.
 pub const MOST: usize = 6;
 
 /// The atom as the list of atoms names it: by its shift, or by its label if it has none.
 fn atom(state: &State, id: &Id) -> String {
-    state.get::<Atom>(id).map_or_else(|| "?".into(), |a| a.shift.map_or_else(|| a.label.clone(), |s| format!("{s:.2}")))
+    state.get::<Atom>(id).map_or_else(|| "?".into(), |a| a.shift.map_or_else(|| a.label.clone(), ppm))
 }
 
 /// The protons of an atom by their shifts, or the atom itself.
@@ -26,7 +26,7 @@ fn protons(state: &State, id: &Id) -> String {
     if shifts.is_empty() {
         return atom(state, id);
     }
-    shifts.iter().map(|s| format!("{s:.2}")).collect::<Vec<_>>().join(", ")
+    shifts.iter().map(|s| ppm(*s)).collect::<Vec<_>>().join(", ")
 }
 
 fn ends(state: &State, link: &Link) -> String {
@@ -48,7 +48,7 @@ fn what(state: &State, entity: &Entity) -> Text {
             Text::same(format!("{kind} {}", ends(state, l)))
         }
         Entity::Atom(a) => match a.shift {
-            Some(shift) => text!("{} at {shift:.2} ppm", "{} bei {shift:.2} ppm"; a.element),
+            Some(shift) => text!("{} at {} ppm", "{} bei {} ppm"; a.element, ppm(shift)),
             None => Text::same(a.label.clone()),
         },
         Entity::Bond(b) => {
@@ -61,7 +61,7 @@ fn what(state: &State, entity: &Entity) -> Text {
             let at = in_words(of.map_or(&[], |s| &s.axes), &p.at);
             text!("signal at {at}, {spectrum}", "Signal bei {at}, {spectrum}")
         }
-        Entity::Range(r) => text!("integral {:.2}–{:.2} ppm", "Integral {:.2}–{:.2} ppm"; r.from, r.to),
+        Entity::Range(r) => text!("integral {}–{} ppm", "Integral {}–{} ppm"; ppm(r.from), ppm(r.to)),
         Entity::Rule(r) => {
             let atoms = r.atoms.iter().map(|id| atom(state, id)).collect::<Vec<_>>().join(", ");
             text!("rule about the neighbours of {atoms}", "Regel zu den Nachbarn von {atoms}")
@@ -175,7 +175,7 @@ fn in_atom(state: &State, before: &Atom, after: &Atom) -> Vec<Altered> {
         list.push(altered(what(), hybrid(&before.hybrid), hybrid(&after.hybrid)));
     }
     let shift = |s: Option<f64>| {
-        s.map_or_else(|| text!("no shift", "keine Verschiebung"), |s| Text::same(format!("{s:.2} ppm")))
+        s.map_or_else(|| text!("no shift", "keine Verschiebung"), |s| Text::same(format!("{} ppm", ppm(s))))
     };
     if before.shift != after.shift {
         list.push(altered(what(), shift(before.shift), shift(after.shift)));

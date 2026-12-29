@@ -117,6 +117,10 @@ export const reportTexts = define({
   "report.predicted": { en: "Predicted", de: "Vorhersage" },
   "report.deviationShort": { en: "Deviation", de: "Abweichung" },
   "report.overlapped": { en: "overlapped", de: "überlagert" },
+  "report.shiftsFrom": {
+    en: "Proton shifts are those of the atom list. The text for journals takes them from the ¹H spectrum where a signal was analysed.",
+    de: "Die Protonenverschiebungen sind die der Atomliste. Der Text für Zeitschriften nimmt sie aus dem ¹H-Spektrum, wo ein Signal ausgewertet ist.",
+  },
   "report.correlations": { en: "Correlations", de: "Korrelationen" },
   "report.correlationsNotUsed": {
     en: "Held back, rejected or violated ({n})",
@@ -128,6 +132,7 @@ export const reportTexts = define({
   "report.status": { en: "Status", de: "Status" },
   "report.bonds": { en: "Bonds", de: "Bindungen" },
   "report.why": { en: "Why", de: "Warum" },
+  "report.inputsSoFar": { en: "What is entered so far", de: "Was bisher eingetragen ist" },
   "report.inputs": { en: "What went into the search", de: "Was in die Suche einging" },
   "report.decided": {
     en: "Entered, changed or confirmed by a person or an AI:",
@@ -222,6 +227,10 @@ export const reportTexts = define({
   "export.pdfFailed": { en: "The PDF could not be made: {why}", de: "Das PDF ließ sich nicht erzeugen: {why}" },
   "export.fileReport": { en: "report", de: "Bericht" },
   "export.journal": { en: "Text for a journal…", de: "Text für eine Zeitschrift…" },
+  "picture.button": { en: "Picture…", de: "Bild…" },
+  "picture.save": { en: "Picture of {what} (SVG, PNG)…", de: "Bild von {what} (SVG, PNG)…" },
+  "picture.spectrum": { en: "the spectrum", de: "dem Spektrum" },
+  "picture.all": { en: "Pictures of the spectra", de: "Bilder der Spektren" },
   "export.more": { en: "Save…", de: "Sichern…" },
   "export.shifts": { en: "Table of shifts (CSV)", de: "Tabelle der Verschiebungen (CSV)" },
   "export.structure": { en: "This structure (SDF, SMILES)", de: "Diese Struktur (SDF, SMILES)" },

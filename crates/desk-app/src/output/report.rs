@@ -99,6 +99,8 @@ pub struct Report {
 
     pub positions: Vec<Position>,
     pub correlations: Vec<Correlation>,
+    /// There was a search, kept or following every change.
+    pub searched: bool,
     /// What the app chose or a file brought along, in whole sentences.
     pub given: Vec<Claim>,
     /// What a person or an AI entered, changed or confirmed.
@@ -596,6 +598,7 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
             .collect(),
         positions: positions(&case),
         correlations,
+        searched: case.found.is_some(),
         given: inputs::given(&case, &history),
         assumptions: inputs::decisions(&case, &history),
         spectra: spectra(state),

@@ -12,7 +12,7 @@ import {
 import { actionForKey, keyHint } from "../core/actionList";
 import { Refused, run } from "../core/client";
 import { attempt } from "../core/notice";
-import { useAll } from "../core/project";
+import { useAll, useProject } from "../core/project";
 import type { Remark } from "../generated/Remark";
 import type { Spectrum } from "../generated/Spectrum";
 import { type Key, said, useT } from "../i18n";
@@ -27,6 +27,7 @@ import { usualLevel } from "../spectrum/level";
 import { PhaseLines } from "../spectrum/PhaseLines";
 import { Plot1D } from "../spectrum/Plot1D";
 import { Plot2D } from "../spectrum/Plot2D";
+import { savePicture } from "../spectrum/picture";
 import { useWarnings } from "../spectrum/remarks";
 import { SignalMenu } from "../spectrum/SignalMenu";
 import { isUseful, TOOLS } from "../spectrum/spectrumActions";
@@ -189,6 +190,7 @@ function Plot({
   const t = useT();
   const touched = useViews(s => s.active);
   const arrangement = useViews(s => s.arrangement);
+  const past = useProject(s => s.past !== null);
   const spectrum = (group.find(s => s.id === touched) ?? group[0]) as Spectrum;
   const viewKey = group[0]?.id ?? spectrum.id;
   const { data: used, failure } = useSpectrumData(spectrum);
@@ -213,6 +215,7 @@ function Plot({
     <section
       className="plot-frame"
       aria-label={spectrum.label}
+      data-id={spectrum.id}
       data-preview={preview ? true : undefined}
       onPointerDownCapture={() => activate(spectrum.id)}
       onFocusCapture={() => activate(spectrum.id)}
@@ -259,6 +262,15 @@ function Plot({
           </Button>
           <Button look="quiet" small hint="F" onPress={() => lookAtAll(viewKey)}>
             {t("spectra.all")}
+          </Button>
+          <Button
+            look="quiet"
+            small
+            hint={t("picture.save", { what: spectrum.label })}
+            isDisabled={preview !== null || past}
+            onPress={() => void savePicture(spectrum)}
+          >
+            {t("picture.button")}
           </Button>
         </span>
       </header>

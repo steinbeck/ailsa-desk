@@ -4,7 +4,7 @@
 
 use super::LeftOut;
 use super::original::{BY, Original};
-use super::signals::{Case, multiplets, positions, reach};
+use super::signals::{BESIDE, Case, multiplets, positions, reach};
 use crate::words::Remark;
 use desk_core::exec::Refusal;
 use desk_core::model::{
@@ -230,7 +230,7 @@ fn lists(
 ) -> Vec<SignalList> {
     let state = &case.state;
     let multiplets = multiplets(state, positions);
-    let measured = multiplets.iter().any(|m| m.range.is_some());
+    let measured = multiplets.iter().any(|m| !m.ranges.is_empty());
     let (mut out, written) = original.map(|o| o.lists(case, labels, measured)).unwrap_or_default();
     missing.lists.extend(out.iter().filter(|l| l.larmor_mhz.is_none()).map(name_of));
     out.retain(|l| l.larmor_mhz.is_some());
@@ -238,21 +238,24 @@ fn lists(
 
     if !has(&out, ExperimentKind::Proton) && !multiplets.is_empty() {
         let mut signals = Vec::new();
-        for m in multiplets.iter().filter(|m| m.protons.is_none_or(|n| n >= 0.5)) {
-            let low = m.to.min(m.from) - 0.005;
+        for m in multiplets.iter().filter(|m| !m.positions.is_empty() || m.protons.is_none_or(|n| n >= 0.5)) {
             let mut names: Vec<String> = positions
                 .iter()
                 .filter(|p| m.positions.contains(&p.name))
                 .flat_map(|p| p.atoms.first().and_then(|a| labels.protons.get(a)).into_iter().flatten())
-                .filter(|(_, s)| *s >= low && *s <= m.from + 0.005)
+                .filter(|(_, s)| *s >= m.to - BESIDE && *s <= m.from + BESIDE)
                 .map(|(l, _)| l.clone())
                 .collect();
             names.dedup();
             signals.push(ListedSignal {
-                at: vec![at(Some(m.shift), names)],
+                at: vec![if m.is_wide() {
+                    record::Position { until: Some(m.to), ..at(Some(m.from), names) }
+                } else {
+                    at(Some(m.shift), names)
+                }],
                 multiplicity: m.pattern.clone(),
                 couplings: m.couplings.iter().map(|j| PartnerCoupling { value: *j, with: None }).collect(),
-                nuclei: m.protons.map(f64::round),
+                nuclei: m.protons.map(f64::round).filter(|n| *n > 0.0),
                 ..ListedSignal::default()
             });
         }

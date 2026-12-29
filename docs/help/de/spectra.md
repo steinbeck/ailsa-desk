@@ -20,6 +20,10 @@ Wenn Du CcpNmr gewohnt bist, kann das Mausrad auch zoomen: [Maus und Tasten](act
 
 Ein Dreieck an einem Namen heißt: Das Spektrum ist nicht das, wonach es aussieht. Die Datei ist unvollständig oder beschädigt, oder ihre Achse ist unsicher. Der Grund steht über dem Spektrum, weitere Hinweise unter **Einzelheiten**, **Info**.
 
+## Ein Bild sichern
+
+**Bild…** am Kopf eines Spektrums sichert es so, wie es dort steht: derselbe Ausschnitt, dieselben Höhenlinien oder dieselbe Vergrößerung, mit Achsen und Markierungen. SVG bleibt in jeder Größe scharf und lässt sich bearbeiten; PNG ist 3000 Pixel breit. Spektren, die übereinander liegen, werden untereinander gezeichnet. Alle Spektren stehen auch unter **Sichern…** im [Bericht](report.md).
+
 ## Signale
 
 Mit dem Werkzeug **Signale** (`K`) findet ein Klick den Gipfel des nächsten Signals, mit Umschalt sitzt das Signal genau an der angeklickten Stelle; Ziehen wählt alles im Kasten aus. Wo sich nichts vom Rauschen abhebt, sagt die App das und setzt nichts. Linien des Lösungsmittels werden erkannt und durchgestrichen. Sie bleiben sichtbar und zählen nicht mit.

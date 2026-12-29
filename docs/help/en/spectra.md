@@ -20,6 +20,10 @@ If you are used to CcpNmr, let the wheel zoom instead: [Mouse and keys](action:k
 
 A triangle at a name means that the spectrum is not what it looks like: the file is incomplete or damaged, or its axis is uncertain. The reason stands above the spectrum, further remarks under **Details**, **About**.
 
+## Saving a picture
+
+**Picture…** at the head of a spectrum saves it as it stands there: the same section, the same contours or magnification, with axes and marks. SVG stays sharp at any size and can be edited; PNG is 3000 pixels wide. Spectra on top of each other are drawn one below the other. All spectra are also under **Save…** in the [report](report.md).
+
 ## Signals
 
 With the tool **Peaks** (`K`) a click finds the top of the nearest signal, with Shift the signal is set exactly where you click; dragging picks everything in the box. Where nothing stands out from the noise the app says so and sets nothing. Lines of the solvent are recognised and struck through. They stay visible and do not count.

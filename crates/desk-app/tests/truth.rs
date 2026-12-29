@@ -7,6 +7,7 @@ mod common;
 use common::{Session, keep, session};
 use desk_app::conclude::{Draft, Offered};
 use desk_app::output::html::{Paper, document};
+use desk_app::output::journal::Style;
 use desk_app::output::{Export, content};
 use desk_app::rpc::{Reply, handle};
 use desk_core::command::Command;
@@ -123,6 +124,11 @@ fn write(s: &Session, name: &str) -> String {
     if let Ok(Reply::Json(list)) = handle(&s.app, "report", json!({})) {
         keep(&format!("truth-{name}.json"), list.to_string().as_bytes());
     }
+    for (style, name_of) in [(Style::Acs, "acs"), (Style::JNatProd, "jnp")] {
+        if let Ok(bytes) = content(&s.app, &Export::Journal { style, positions: true }, "txt") {
+            keep(&format!("truth-{name}-{name_of}.txt"), &bytes);
+        }
+    }
     for (export, what) in [(Export::Structures { key: None }, "sdf"), (Export::Nmredata { key: None }, "nmredata.sdf")]
     {
         if let Ok(bytes) = content(&s.app, &export, "sdf") {
@@ -130,6 +136,23 @@ fn write(s: &Session, name: &str) -> String {
         }
     }
     en
+}
+
+/// The signals of the 1H spectrum were integrated by the app, in stretches that hold several of them, and none was analysed.
+#[test]
+fn integrated_by_the_app() {
+    let Some(s) = begun() else { return };
+    let proton = s.spectrum(SpectrumKind::Proton).id;
+    run(&s, Command::RangesDetect { spectrum: proton, min_snr: 8.0 }, "");
+    let done = s.search();
+    run(&s, Command::CandidatesRank { run: done.id }, "");
+    write(&s, "integrated");
+    let text = content(&s.app, &Export::Journal { style: Style::Acs, positions: true }, "txt").unwrap();
+    let text = String::from_utf8(text).unwrap();
+    // The doublet of 18 Hz was integrated in two parts with its shift between them; a methyl singlet and a CH2 share a stretch.
+    for part in ["2.85 (1H, H-10)", "1.28–1.06 (m, 4H, H-11, H-12)", "0.93 (3H, H-13)"] {
+        assert!(text.contains(part), "{part} is missing in {text}");
+    }
 }
 
 /// Nobody changed what the app proposed; the conclusion is English, one report German.

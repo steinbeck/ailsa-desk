@@ -659,8 +659,8 @@ fn cosy(
                 let alike = possible().filter(|r| !std::ptr::eq(*r, p) && weight(r) > 0.33 * weight(p));
                 if alike.filter_map(opposite).filter(|o| sp3(o)).count() >= space {
                     return Some(text!(
-                        "the carbon with the proton at {:.2} has several partners of like strength but room for fewer: one couples over four bonds",
-                        "der Kohlenstoff mit dem Proton bei {:.2} hat mehrere ähnlich starke Partner, aber weniger Plätze: Einer koppelt über vier Bindungen"; q.ppm
+                        "the carbon with the proton at {} has several partners of like strength but room for fewer: one couples over four bonds",
+                        "der Kohlenstoff mit dem Proton bei {} hat mehrere ähnlich starke Partner, aber weniger Plätze: Einer koppelt über vier Bindungen"; ppm(q.ppm)
                     ));
                 }
             }

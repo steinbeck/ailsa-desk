@@ -280,18 +280,6 @@ fn basis(view: &View<'_>, list: &mut Vec<Check>) {
     ));
 }
 
-/// Names and ids of the entries that exclude each other by themselves; `None` if none are known or one is gone by now.
-fn clash(view: &View<'_>) -> Option<(Vec<Text>, Vec<Id>)> {
-    let known = view.posed.problem.statements();
-    let named = view.result.stored.clash.iter().map(|name| {
-        let statement = known.iter().find(|s| s.to_string() == *name)?;
-        Some(crate::insight::culprit(view.state, &view.posed, statement))
-    });
-    let named = named.collect::<Option<Vec<_>>>().filter(|list| !list.is_empty())?;
-    let refs = named.iter().filter_map(|c| c.id.clone()).collect();
-    Some((named.into_iter().map(|c| c.text).collect(), refs))
-}
-
 /// What was imposed on the search beside the spectra, and what a person has to answer for.
 fn conditions(view: &View<'_>, list: &mut Vec<Check>) {
     if view.result.stored.by_hand || !view.result.stored.follows_entries() {
@@ -357,6 +345,18 @@ fn conditions(view: &View<'_>, list: &mut Vec<Check>) {
 /// Whether somebody allowed a correlation to span more bonds than its kind usually does.
 fn reaches_further(link: &Link) -> bool {
     link.reach.is_some_and(|r| r[1] > usual_reach(link.kind)[1])
+}
+
+/// Names and ids of the entries that exclude each other by themselves; `None` if none are known or one is gone by now.
+fn clash(view: &View<'_>) -> Option<(Vec<Text>, Vec<Id>)> {
+    let known = view.posed.problem.statements();
+    let named = view.result.stored.clash.iter().map(|name| {
+        let statement = known.iter().find(|s| s.to_string() == *name)?;
+        Some(crate::insight::culprit(view.state, &view.posed, statement))
+    });
+    let named = named.collect::<Option<Vec<_>>>().filter(|list| !list.is_empty())?;
+    let refs = named.iter().filter_map(|c| c.id.clone()).collect();
+    Some((named.into_iter().map(|c| c.text).collect(), refs))
 }
 
 fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
