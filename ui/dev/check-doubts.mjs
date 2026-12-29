@@ -110,13 +110,12 @@ await page.waitForTimeout(150);
 await searched(page);
 await until(
   page,
-  () => document.querySelector(".doubt-list")?.textContent.match(/no ordinary one|keine gewöhnliche/) != null,
+  () =>
+    document.querySelector(".doubt-list")?.textContent.match(/more bonds than usual|mehr Bindungen gehen als üblich/) !=
+    null,
 );
 check("a coupling allowed over four bonds is named", /0\.93\/163\.\d\d\): 4/.test(await said()));
-check(
-  "the others are told from it",
-  (await said()).includes(word("Every other correlation", "Jede andere Korrelation")),
-);
+check("the others are told from it", /(Except for|Bis auf) HMBC [^.]*0\.93\/163/.test(await said()));
 await list.evaluate(e => e.scrollIntoView());
 await shot("four-bonds");
 check(
