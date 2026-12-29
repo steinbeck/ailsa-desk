@@ -1,7 +1,6 @@
 # Installing Ailsa-Desk
 
-This page describes the first preview, 0.1.0. As long as it is not on the
-[releases page](https://github.com/steinbeck/ailsa-desk/releases), [build the app from source](../CONTRIBUTING.md).
+This page describes the first preview, 0.1.0. The packages are on the [page of the release](https://github.com/steinbeck/ailsa-desk/releases/latest).
 
 | | macOS | Windows | Linux |
 |---|---|---|---|
@@ -23,7 +22,7 @@ app. The warning is right: from the file alone nobody can tell who built it. So 
 
 ### 1. Take the file only from the releases page
 
-`https://github.com/steinbeck/ailsa-desk/releases`. We do not offer it anywhere else.
+<https://github.com/steinbeck/ailsa-desk/releases/latest>. We do not offer it anywhere else.
 
 ### 2. Compare the checksum
 

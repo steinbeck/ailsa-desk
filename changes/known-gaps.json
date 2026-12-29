@@ -77,6 +77,10 @@
           "issue": 50
         },
         {
+          "en": "That a real AI asks before it changes a decision of yours has only been shown with a simulated one. Look at your decisions after a run.",
+          "de": "Dass eine echte KI fragt, bevor sie eine Entscheidung von Dir ändert, ist nur mit einer nachgestellten KI gezeigt. Sieh nach einem Lauf nach Deinen Entscheidungen."
+        },
+        {
           "en": "An AI asks before it brings back what you removed, but the app does not recognise removed integrals and removed atoms without a shift. Look at them after a run.",
           "de": "Eine KI fragt, bevor sie zurückholt, was Du gelöscht hast. Gelöschte Integrale und gelöschte Atome ohne Verschiebung erkennt die App aber nicht wieder. Sieh nach einem Lauf nach ihnen."
         },
@@ -106,8 +110,8 @@
           "issue": 48
         },
         {
-          "en": "The very first start after installing takes 2.5 to 4.5 seconds on a Mac, on one build machine it took 12. Later ones take about a second or less.",
-          "de": "Der allererste Start nach dem Installieren dauert auf dem Mac 2,5 bis 4,5 Sekunden, auf einem Baurechner waren es einmal 12. Spätere dauern etwa eine Sekunde oder weniger."
+          "en": "The very first start after installing takes 2.5 to 5 seconds on a Mac, on one build machine it took 12. Later ones take about a second or less.",
+          "de": "Der allererste Start nach dem Installieren dauert auf dem Mac 2,5 bis 5 Sekunden, auf einem Baurechner waren es einmal 12. Spätere dauern etwa eine Sekunde oder weniger."
         },
         {
           "en": "Updating from one published version to the next could not be tried yet, because this is the first.",
