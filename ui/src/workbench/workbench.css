@@ -450,6 +450,11 @@ p.workbench-body {
   stroke: var(--ink-soft);
   stroke-width: 1.2;
 }
+.integral-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-dasharray: 5 3;
+}
 .integral-limits,
 .integral-grips {
   fill: none;
@@ -488,7 +493,7 @@ p.workbench-body {
 }
 
 .assign {
-  max-width: 330px;
+  max-width: 370px;
   padding: 10px 12px;
 }
 .assign h3 {
@@ -498,6 +503,13 @@ p.workbench-body {
   display: flex;
   flex-direction: column;
   margin-block-start: 6px;
+}
+.assign-list li {
+  display: flex;
+  align-items: center;
+}
+.assign-also {
+  flex: none;
 }
 .assign-atom {
   display: grid;
@@ -550,6 +562,12 @@ p.workbench-body {
   background: none;
   color: var(--ink-soft);
   font: inherit;
+}
+.legend-name {
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .legend-entry:hover {
   background: var(--shallow);
@@ -719,6 +737,15 @@ p.workbench-body {
 .file-name {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+.phase-doubt {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-block: 4px 8px;
+}
+.phase-doubt p {
+  margin: 0;
 }
 .plot-head .choose-button {
   min-height: 24px;

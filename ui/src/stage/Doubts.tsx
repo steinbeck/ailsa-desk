@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Reviews } from "../ai/Reviews";
 import { act } from "../core/actionList";
+import { openBonds, others, settleBonds } from "../core/bondWords";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
+import { parseFormula } from "../core/formula";
 import { attempt } from "../core/notice";
-import { useAll, useProject } from "../core/project";
+import { useAll, useProject, useSample } from "../core/project";
 import { hover, pick, pickMany, useLit } from "../core/selection";
 import type { Blame } from "../generated/Blame";
 import type { Check } from "../generated/Check";
@@ -26,6 +28,8 @@ export function Doubts() {
   const checks = useChecks(s => s.list);
   const nothing = useProject(s => s.live?.state.is === "done" && s.live.state.outcome === "no_solution");
   const links = useAll("link");
+  // The list stays while the search is going on, and belongs to the entries before it.
+  const old = useProject(s => s.live?.state.is === "searching");
   const conclusion = useConclusion();
   return (
     <div className="scroll doubts">
@@ -40,6 +44,7 @@ export function Doubts() {
       {checks.length > 0 ? (
         <section aria-labelledby="doubts-about">
           <h2 id="doubts-about">{t("doubts.about")}</h2>
+          {old ? <p className="attention small">{t("doubts.earlier")}</p> : null}
           <ul className="doubt-list">
             {checks.map(check => (
               <CheckItem key={`${check.kind} ${check.refs[0] ?? ""}`} check={check} />
@@ -76,6 +81,7 @@ function CheckItem({ check }: { check: Check }) {
             {t("doubts.useLsd")}
           </Button>
         ) : null}
+        {check.kind === "bonds_assumed" ? <OtherBonds atoms={check.refs} /> : null}
         {check.kind === "written_by_hand" ? (
           <Button small onPress={() => act("input.back")}>
             {t("input.back")}
@@ -88,6 +94,26 @@ function CheckItem({ check }: { check: Check }) {
         ) : null}
       </span>
     </li>
+  );
+}
+
+/** Two answers to an assumption: search the rest as well, or say that it is known. */
+function OtherBonds({ atoms }: { atoms: readonly string[] }) {
+  const t = useT();
+  const all = useAll("atom");
+  const formula = parseFormula(useSample()?.formula ?? "");
+  const these = all.filter(a => atoms.includes(a.id));
+  const [first] = these;
+  if (!first || !formula) return null;
+  return (
+    <>
+      <Button small onPress={() => void attempt(openBonds(these, formula, t("guide.bondsReason")))}>
+        {t("guide.bondsDo", { what: others(first.element) })}
+      </Button>
+      <Button look="quiet" small onPress={() => void attempt(settleBonds(these))}>
+        {t("atoms.bondsKnown")}
+      </Button>
+    </>
   );
 }
 
@@ -173,6 +199,8 @@ function present(link: Link, left: readonly Left[]): Left | undefined {
   return isUsual(link) ? left.find(l => l.bonds === 3) : left.find(l => l.bonds !== null && l.bonds > 3);
 }
 
+const NOT_ASKED = { of: undefined, answers: new Map<string, WhatIf>() };
+
 function WhatIfTable({ links }: { links: readonly Link[] }) {
   const t = useT();
   const problem = useProject(s => s.live?.problem);
@@ -184,15 +212,22 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
   );
   // A correlation picked anywhere else joins the table: any of them may be doubted.
   const asked = links.filter(l => l.kind !== "one_bond" && lit.has(l.id) && l.status === "used" && isUsual(l));
-  const shown = [...asked.slice(0, 3), ...doubtful];
+  // One that was changed here stays, so that the change can be looked at and taken back in the same place.
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+  const listed = new Set([...asked.slice(0, 3), ...doubtful].map(l => l.id));
+  const shown = links.filter(l => listed.has(l.id) || (changed.has(l.id) && l.status !== "rejected"));
+  // Then a text decides what is searched, and none of these numbers is that of now.
+  const byHand = useProject(s => s.live?.state.is === "by_hand");
   const ids = shown.map(l => l.id).join();
-  const [answers, setAnswers] = useState<ReadonlyMap<string, WhatIf>>(new Map());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `ids` names the correlations, `problem` everything they are counted in
+  const [found, setFound] = useState<{ of: string | undefined; answers: ReadonlyMap<string, WhatIf> }>(NOT_ASKED);
+  const { answers } = found;
+  // Counting takes up to 20 seconds. Until then the numbers are those of earlier entries, and are shown as such.
+  const old = found.of !== problem && answers.size > 0;
   useEffect(() => {
     let current = true;
     if (!ids) return;
     void attempt(askWhatIf(ids.split(","))).then(list => {
-      if (current && list) setAnswers(new Map(list.map(a => [a.link, a])));
+      if (current && list) setFound({ of: problem, answers: new Map(list.map(a => [a.link, a])) });
     });
     return () => {
       current = false;
@@ -207,8 +242,14 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
     <section aria-labelledby="doubts-whatif">
       <h2 id="doubts-whatif">{t("doubts.whatIf")}</h2>
       <p className="small soft">{rows.length > 0 ? t("doubts.whatIfText") : t("doubts.noneHeld")}</p>
+      {byHand ? <p className="attention small">{t("doubts.byHand")}</p> : null}
+      {old ? (
+        <p className="attention small" aria-live="polite">
+          {t("doubts.counting")}
+        </p>
+      ) : null}
       {rows.length > 0 ? (
-        <table className="whatif">
+        <table className="whatif" aria-busy={old} data-earlier={old || undefined}>
           <thead>
             <tr>
               <th scope="col">{t("doubts.correlation")}</th>
@@ -246,7 +287,9 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
                       name={name}
                       bonds={bonds}
                       left={left.find(l => l.bonds === bonds)}
-                      now={now !== undefined && now.bonds === bonds}
+                      now={!byHand && now !== undefined && now.bonds === bonds}
+                      onChange={() => setChanged(new Set([...changed, link.id]))}
+                      old={old}
                     />
                   ))}
                 </tr>
@@ -265,18 +308,30 @@ function Reading({
   bonds,
   left,
   now,
+  old,
+  onChange,
 }: {
   link: Link;
   name: string;
   bonds: number | null;
   left: Left | undefined;
   now: boolean;
+  /** Counted for the entries before the last change. */
+  old: boolean;
+  onChange: () => void;
 }) {
   const t = useT();
   if (!left) return <td className="soft">…</td>;
   // Nothing found by a search that did not end says nothing at all.
   if (!left.complete && left.structures === 0) return <td className="soft">–</td>;
   const number = left.complete ? count(left.structures) : t("doubts.atLeast", { n: left.structures });
+  if (old) {
+    return (
+      <td className="soft">
+        {number} <span className="small">{t("doubts.before")}</span>
+      </td>
+    );
+  }
   const reading = bonds === null ? t("doubts.notUsed") : bonds > 3 ? t("doubts.upTo", { n: bonds }) : t("doubts.usual");
   if (now) {
     return (
@@ -296,7 +351,10 @@ function Reading({
         look="quiet"
         small
         aria-label={t("doubts.choose", { link: name, reading, n: number })}
-        onPress={() => void attempt(run("links.set", change))}
+        onPress={() => {
+          onChange();
+          void attempt(run("links.set", change));
+        }}
       >
         {number}
       </Button>

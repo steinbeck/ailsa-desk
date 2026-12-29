@@ -14,6 +14,20 @@ use ts_rs::TS;
 /// A stretch in each dimension, slowest first, in axis units: 1D `[[200, 160]]`, HMBC `[[13C from, to], [1H from, to]]`.
 pub type Region = Vec<[f64; 2]>;
 
+/// `5` as well as `[3, 5]`.
+fn one_or_more<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Vec<u8>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        One(u8),
+        More(Vec<u8>),
+    }
+    Ok(Option::<Either>::deserialize(from)?.map(|either| match either {
+        Either::One(n) => vec![n],
+        Either::More(list) => list,
+    }))
+}
+
 macro_rules! commands {
     ($( $(#[doc = $doc:literal])+ $name:literal $variant:ident $args:tt $flags:tt ),+ $(,)?) => {
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
@@ -56,7 +70,8 @@ pub struct Spec {
 commands! {
     /// Sets the title or the remarks of the project.
     "project.set" ProjectSet { title: Option<String>, remarks: Option<String> } [human],
-    /// Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass.
+    /// Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass. For a salt give the
+    /// formula of the ion alone, with its charge: `C5H14NO+` for choline.
     /// Fields left out stay as they are.
     "sample.set" SampleSet {
         formula: Option<String>, charge: Option<i8>, solvent: Option<String>, exact_mass: Option<ExactMass>
@@ -82,25 +97,34 @@ commands! {
     /// Picks peaks above a multiple of the noise, in the whole spectrum or a region. Peaks set or judged by a person
     /// or an AI stay. The threshold is relative to the noise, not to the strongest peak.
     "peaks.pick" PeaksPick { spectrum: Id, min_snr: f64, region: Option<Region> } [decision],
-    /// Adds a peak. With `snap` it moves to the nearest maximum.
-    "peaks.add" PeaksAdd { spectrum: Id, at: Vec<f64>, snap: bool } [decision],
-    /// Moves a peak to another position in ppm.
+    /// Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: a distance for each dimension,
+    /// slowest first, in the unit of its axis; left out, some points of the spectrum. Where nothing stands out from the noise
+    /// this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.
+    "peaks.add" PeaksAdd {
+        spectrum: Id, at: Vec<f64>, snap: bool,
+        #[serde(default)]
+        reach: Option<Vec<f64>>
+    } [decision],
+    /// Moves a peak to another position, in the unit of its axis: ppm, outside NMR cm⁻¹, nm or m/z.
     "peaks.move" PeaksMove { peak: Id, at: Vec<f64> } [decision],
     /// Says what peaks are taken for: signal, solvent, impurity, artefact, unsure.
     "peaks.set_role" PeaksSetRole { peaks: Vec<Id>, role: PeakRole } [decision],
     /// Removes peaks and the links taken from them.
     "peaks.remove" PeaksRemove { peaks: Vec<Id> } [decision],
 
-    /// Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for.
+    /// Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for. A signal is integrated once: a
+    /// stretch that is covered already is refused, one that overlaps a little ends where the other one begins.
     "ranges.add" RangesAdd { spectrum: Id, from: f64, to: f64, protons: Option<f64> } [decision],
     /// Finds stretches with signals in a 1H spectrum and integrates them.
     "ranges.detect" RangesDetect { spectrum: Id, min_snr: f64 } [step],
-    /// Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are.
+    /// Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are; with new limits the number
+    /// of protons follows the area.
     "ranges.set" RangesSet {
         range: Id, from: Option<f64>, to: Option<f64>, protons: Option<f64>, multiplet: Option<Multiplet>,
         atoms: Option<Vec<Id>>
     } [decision],
-    /// Determines pattern and coupling constants of a stretch from its peaks.
+    /// Determines pattern and coupling constants of a stretch. A pattern that is not certain is called `m`, with the reason and, if
+    /// the lines are evenly spaced, their distance.
     "ranges.analyse" RangesAnalyse { range: Id } [step],
     /// Sets the scale of the integrals of a spectrum: `range` stands for so many protons, all others follow by their area.
     "ranges.calibrate" RangesCalibrate { range: Id, protons: f64 } [decision],
@@ -120,14 +144,22 @@ commands! {
         element: String, shift: Option<f64>, hydrogens: Vec<u8>, hybrid: Vec<Hybrid>, proton_shifts: Vec<f64>,
         peak: Option<Id>
     } [decision],
-    /// Changes an atom. Fields left out stay as they are; more than one value leaves a question open. `valence` is only
-    /// needed for sulfur with 4 or 6 bonds and nitrogen or phosphorus with 5; the usual value returns to normal.
+    /// Changes an atom. Fields left out stay as they are; more than one value leaves a question open, and every
+    /// combination is searched.
+    /// `valence` is the number of bonds, where more than one is common: 2, 4 (sulfoxide) or 6 (sulfone, sulfonamide) for
+    /// sulfur, 3 or 5 (nitro group, N-oxide; both written with N=O and without charges) for nitrogen, 3 or 5 (phosphate,
+    /// phosphine oxide) for phosphorus. If nobody says anything, the usual number is assumed. `hybrid` speaks about the usual
+    /// number; with 4, 5 or 6 bonds the double bonds follow from the group. `charge` is that of this atom; those of all atoms
+    /// must add up to the charge of the substance. A nitrogen with a charge of +1 has four bonds, an oxygen with -1 has one.
     "atoms.set" AtomsSet {
         atom: Id, shift: Option<f64>, hydrogens: Option<Vec<u8>>, hybrid: Option<Vec<Hybrid>>, charge: Option<i8>,
-        valence: Option<u8>, proton_shifts: Option<Vec<f64>>
+        #[serde(default, deserialize_with = "one_or_more")] valence: Option<Vec<u8>>, proton_shifts: Option<Vec<f64>>
     } [decision],
+    /// Takes the shift from atoms, and with it the signal it came from. The atoms stay, with everything else known about them.
+    "atoms.clear_shift" AtomsClearShift { atoms: Vec<Id> } [decision],
     /// Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring).
-    /// Copies are created or removed accordingly, with the links they share.
+    /// Atoms with the same line are taken for it first, then atoms of the same element about which nothing is known yet, then
+    /// copies are created. With a smaller number the surplus is removed. All of them share the links.
     "atoms.set_equivalents" AtomsSetEquivalents { atom: Id, count: u8 } [decision],
     /// Gives an atom another name, such as its position number in the literature (`C-4a`). Changes nothing else.
     "atoms.name" AtomsName { atom: Id, label: String } [step],
@@ -144,7 +176,9 @@ commands! {
     /// Adds a link. For HMBC and one-bond links `a` is the observed atom, `b` the atom carrying the proton; several
     /// atoms on a side mean "one of these".
     "links.add" LinksAdd { kind: LinkKind, a: Vec<Id>, b: Vec<Id>, status: LinkStatus, reach: Option<[u8; 2]> } [decision],
-    /// Changes links: use, hold or reject them, change the atoms or the number of bonds they may span.
+    /// Changes links: use, hold or reject them, change the atoms or the number of bonds they may span. The usual numbers, 2 to 3
+    /// for HMBC and 3 for COSY, make it an ordinary correlation again, which a search with long-range couplings may stretch.
+    /// Any other numbers hold as they are in every search.
     "links.set" LinksSet {
         links: Vec<Id>, status: Option<LinkStatus>, a: Option<Vec<Id>>, b: Option<Vec<Id>>, reach: Option<[u8; 2]>
     } [decision],

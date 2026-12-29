@@ -102,6 +102,9 @@ fn present(app: &App, state: &State) -> Result<EngineRecord, Refusal> {
         }
     };
     let parts = combinations.list.iter();
-    let parts = parts.map(|c| part(&c.choices, engine.input(&posed.problem, &c.assignment, posed.max_solutions)));
+    let parts = parts.map(|c| {
+        let settled = posed.problem.with_valences(&c.valences);
+        part(&c.choices, engine.input(&settled, &c.assignment, posed.max_solutions))
+    });
     Ok(EngineRecord { run: None, parts: parts.collect(), atoms: posed.atoms.clone() })
 }

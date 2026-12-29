@@ -51,9 +51,124 @@ fn a_peak_set_by_hand_lies_where_the_search_finds_it() {
     let carbon = b.spectrum(SpectrumKind::Carbon);
     let found = b.ask("peaks.preview", json!({ "spectrum": carbon.id, "min_snr": 20.0, "region": [[143.5, 142.0]] }));
     let wanted = found[0]["at"][0].as_f64().unwrap();
-    let id = b.run(Command::PeaksAdd { spectrum: carbon.id, at: vec![wanted + 0.05], snap: true }).remove(0);
+    let id =
+        b.run(Command::PeaksAdd { spectrum: carbon.id, at: vec![wanted + 0.05], snap: true, reach: None }).remove(0);
     let step = (carbon.axes[0].last - carbon.axes[0].first).abs() / (carbon.axes[0].size - 1) as f64;
     assert!((b.get::<Peak>(&id).at[0] - wanted).abs() < 0.1 * step, "{} and {wanted}", b.get::<Peak>(&id).at[0]);
+}
+
+/// The reviewer clicked on the pixel each line is drawn on, with the whole spectrum on 900 pixels. Five of fourteen clicks
+/// landed in the noise beside it, one with S/N 0.
+#[test]
+fn a_click_on_a_line_of_the_whole_spectrum_finds_its_top() {
+    let b = example();
+    let carbon = b.spectrum(SpectrumKind::Carbon);
+    let (first, last) = (carbon.axes[0].first, carbon.axes[0].last);
+    let pixel = (first - last) / 900.0;
+    let lines = b.ask("peaks.preview", json!({ "spectrum": carbon.id, "min_snr": 20.0 }));
+    let lines: Vec<Peak> = serde_json::from_value(lines).unwrap();
+    let lines: Vec<&Peak> = lines.iter().filter(|p| p.role == PeakRole::Signal).collect();
+    assert!(lines.len() >= 14, "{}", lines.len());
+    for line in lines {
+        // the middle of the pixel, up to half a pixel away from the line
+        let at = first - (((first - line.at[0]) / pixel).floor() + 0.5) * pixel;
+        let command = Command::PeaksAdd {
+            spectrum: carbon.id.clone(),
+            at: vec![at],
+            snap: true,
+            reach: Some(vec![12.0 * pixel]),
+        };
+        let peak = b.get::<Peak>(&b.run(command).remove(0));
+        // two lines on neighbouring pixels: the higher one may win
+        assert!(
+            (peak.at[0] - line.at[0]).abs() < 0.02 || peak.snr > line.snr,
+            "{} instead of {}",
+            peak.at[0],
+            line.at[0]
+        );
+        assert_eq!(peak.hint, None);
+        b.run(Command::PeaksRemove { peaks: vec![peak.id] });
+    }
+}
+
+#[test]
+fn no_signal_is_set_in_the_noise_without_a_word() {
+    let b = example();
+    let carbon = b.spectrum(SpectrumKind::Carbon);
+    let steps = b.steps();
+    let add = |spectrum: &Spectrum, at: &[f64], snap: bool, reach: Option<Vec<f64>>| {
+        b.attempt(Command::PeaksAdd { spectrum: spectrum.id.clone(), at: at.to_vec(), snap, reach })
+    };
+    for reach in [None, Some(vec![2.9])] {
+        let refused = add(&carbon, &[185.0], true, reach).unwrap_err();
+        assert_eq!(refused.code, "invalid");
+        assert!(refused.text.en.contains("noise") && refused.text.de.contains("Rauschen"), "{:?}", refused.text);
+    }
+    assert_eq!(add(&carbon, &[142.8], true, Some(vec![0.5, 0.5])).unwrap_err().code, "invalid");
+    assert_eq!(add(&carbon, &[142.8], true, Some(vec![-1.0])).unwrap_err().code, "invalid");
+    assert_eq!(b.steps(), steps);
+    // Exactly here is the decision of the person; the measurement says what it thinks of it.
+    let quiet = add(&carbon, &[185.0], false, None).unwrap().remove(0);
+    let peak = b.get::<Peak>(&quiet);
+    assert_eq!(peak.at, [185.0]);
+    assert!(peak.snr.unwrap() < 3.0 && peak.hint.clone().unwrap().en.contains("noise"), "{peak:?}");
+    // Moved to a line it is as good as any other.
+    b.run(Command::PeaksMove { peak: quiet.clone(), at: vec![142.8] });
+    assert_eq!(b.get::<Peak>(&quiet).hint, None);
+}
+
+#[test]
+fn a_signal_is_integrated_once() {
+    let b = example();
+    let proton = b.spectrum(SpectrumKind::Proton).id;
+    let first = integrate(&b, &proton, 1.12, 1.04);
+    b.run(Command::RangesCalibrate { range: first.clone(), protons: 3.0 });
+    let steps = b.steps();
+    let again =
+        |from: f64, to: f64| b.attempt(Command::RangesAdd { spectrum: proton.clone(), from, to, protons: None });
+    for (from, to) in [(1.12, 1.04), (1.11, 1.05), (1.20, 1.00), (1.04, 1.12), (1.09, 1.00)] {
+        assert_eq!(again(from, to).unwrap_err().code, "invalid", "{from} to {to}");
+    }
+    assert_eq!(b.steps(), steps);
+    // A little too far: it ends where the other one begins.
+    let beside = b.get::<Range>(&again(1.05, 0.90).unwrap().remove(0));
+    assert_eq!((beside.from, beside.to), (1.04, 0.90));
+    // With other limits the number of protons goes with the area.
+    let before = b.get::<Range>(&first);
+    let set = Command::RangesSet {
+        range: first.clone(),
+        from: None,
+        to: Some(1.08),
+        protons: None,
+        multiplet: None,
+        atoms: None,
+    };
+    b.run(set);
+    let after = b.get::<Range>(&first);
+    assert!(after.area < 0.8 * before.area);
+    assert!((after.protons.unwrap() - 3.0 * after.area / before.area).abs() < 0.01, "{after:?}");
+}
+
+#[test]
+fn a_multiplet_says_why_it_has_no_name() {
+    let b = example();
+    let proton = b.spectrum(SpectrumKind::Proton).id;
+    let multiplet = |from: f64, to: f64| {
+        let id = integrate(&b, &proton, from, to);
+        let text = b.app.run(&desk_core::model::Actor::Human, Command::RangesAnalyse { range: id.clone() }, None);
+        let m = b.get::<Range>(&id).multiplet.unwrap();
+        b.run(Command::RangesRemove { ranges: vec![id] });
+        (m, text.unwrap().text)
+    };
+    // the doublet of a methyl group, whole and cut in the middle of a line
+    let (whole, _) = multiplet(0.89, 0.82);
+    assert_eq!((whole.pattern.as_str(), whole.note), ("d", None));
+    let line = whole.shift + whole.couplings[0] / 2.0 / 300.13;
+    let (cut, text) = multiplet(line, 0.82);
+    assert_eq!((cut.pattern.as_str(), cut.couplings.len()), ("m", 0));
+    let note = cut.note.unwrap();
+    assert!(note.en.contains("ends in the middle of a line") && note.de.contains("mitten in einer Linie"), "{note:?}");
+    assert!(text.en.contains(&note.en) && text.de.contains(&note.de), "{text:?}");
 }
 
 #[test]
@@ -100,8 +215,12 @@ fn another_version_has_other_units() {
     recipe.dims[0].window = desk_core::model::Window::Exponential { hz: 6.0 };
     b.run(Command::SpectrumProcess { spectrum: proton.id.clone(), recipe });
     assert!(highest(&b) < 0.7 * height, "broader lines are lower");
-    let again = integrate(&b, &proton.id, 1.12, 1.04);
-    assert_eq!(area(&again), area(&c), "as if integrated anew");
+    let measured = area(&c);
+    b.run(Command::RangesRemove { ranges: vec![c.clone()] });
+    assert_eq!(area(&integrate(&b, &proton.id, 1.12, 1.04)), measured, "as if integrated anew");
+    for _ in 0..2 {
+        b.app.change(|desk| desk.undo(&desk_core::model::Actor::Human)).unwrap();
+    }
     assert_ne!(area(&c), before);
     assert!((area(&c) / area(&a) / ratio - 1.0).abs() < 0.05);
     assert_eq!(b.get::<Range>(&c).protons, Some(3.0));
@@ -121,7 +240,8 @@ fn signals_belong_to_atoms_and_are_released_again() {
     let b = example();
     let (carbon, proton) = (b.spectrum(SpectrumKind::Carbon).id, b.spectrum(SpectrumKind::Proton).id);
     let (ch, quaternary, oxygen) = (atom(&b, "C", &[1]), atom(&b, "C", &[0]), atom(&b, "O", &[0, 1]));
-    let peak = b.run(Command::PeaksAdd { spectrum: carbon.clone(), at: vec![142.8], snap: true }).remove(0);
+    let peak =
+        b.run(Command::PeaksAdd { spectrum: carbon.clone(), at: vec![142.8], snap: true, reach: None }).remove(0);
     let assign = |signal: &Id, atoms: &[&Id]| {
         b.attempt(Command::SignalsAssign {
             signal: signal.clone(),
@@ -143,7 +263,7 @@ fn signals_belong_to_atoms_and_are_released_again() {
     assert_eq!(b.get::<Range>(&range).atoms, std::slice::from_ref(&ch));
     assert_eq!(assign(&range, &[&quaternary]).unwrap_err().code, "invalid");
     // One proton, one shift: a second signal replaces the first.
-    let other = b.run(Command::PeaksAdd { spectrum: proton, at: vec![6.64], snap: true }).remove(0);
+    let other = b.run(Command::PeaksAdd { spectrum: proton, at: vec![6.64], snap: true, reach: None }).remove(0);
     assign(&other, &[&ch]).unwrap();
     let shifts = b.get::<Atom>(&ch).proton_shifts;
     assert!(shifts.len() == 1 && (shifts[0] - 6.64).abs() < 0.02, "{shifts:?}");

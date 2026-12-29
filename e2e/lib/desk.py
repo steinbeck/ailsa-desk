@@ -104,7 +104,9 @@ def keys(combination):
 
 def write(text):
     if MAC:
-        osa(f'tell application "System Events" to keystroke {json.dumps(text, ensure_ascii=False)}')
+        # Pasted, not typed: `keystroke` knows only what is on the keyboard of the system and writes "far" for "für".
+        subprocess.run(["pbcopy"], input=text.encode(), env={**os.environ, "LC_CTYPE": "UTF-8"}, check=True)
+        press("cmd", "v")
     elif WIN:
         command = ["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value $env:TYPED"]
         subprocess.run(command, env={**os.environ, "TYPED": text}, check=True)

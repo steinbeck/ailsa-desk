@@ -1,8 +1,8 @@
 //! Finding out what a source contains.
 
-use crate::bytes::natural;
+use crate::bytes::{file_name, natural};
 use crate::data::{Dataset, Domain};
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::experiment::Experiment;
 use crate::formats;
 use crate::source::Source;
@@ -96,6 +96,12 @@ const READERS: &[Reader] = &[
 /// Lists everything recognisable in a source. Never fails as a whole: damaged parts appear as [`FindStatus::Damaged`].
 pub fn scan(source: &dyn Source) -> Scan {
     let mut finds: Vec<Find> = READERS.iter().flat_map(|reader| (reader.scan)(source)).collect();
+    // What is empty has no content to be recognised by; its name still says what it was meant to be.
+    for entry in source.entries().iter().filter(|e| e.bytes == 0) {
+        let Some(format) = by_name(&entry.path) else { continue };
+        finds.retain(|f| f.path != entry.path);
+        finds.push(empty_file(&entry.path, format));
+    }
     // Stable, so that each reader decides the order of the parts of one measurement.
     finds.sort_by(|a, b| natural(&a.path, &b.path));
     let known: HashSet<&str> = finds.iter().map(|f| f.path.as_str()).collect();
@@ -105,6 +111,33 @@ pub fn scan(source: &dyn Source) -> Scan {
     };
     let ignored = source.entries().iter().filter(|e| !covered(&e.path)).map(|e| e.path.clone()).collect();
     Scan { finds, ignored }
+}
+
+/// The format of a file that is a measurement by itself, by its extension.
+fn by_name(path: &str) -> Option<Format> {
+    let (_, extension) = file_name(path).rsplit_once('.')?;
+    Some(match extension.to_ascii_lowercase().as_str() {
+        "dx" | "jdx" | "jcamp" | "jcm" | "jcampdx" => Format::JcampDx,
+        "jdf" => Format::Jeol,
+        "nmrml" => Format::NmrMl,
+        "mzml" => Format::MzMl,
+        "sdf" | "nmredata" => Format::NmreData,
+        "ft" | "ft1" | "ft2" | "ft3" | "pipe" => Format::NmrPipe,
+        _ => return None,
+    })
+}
+
+fn empty_file(path: &str, format: Format) -> Find {
+    Find {
+        format,
+        path: path.to_owned(),
+        part: String::new(),
+        group: path.to_owned(),
+        domain: Domain::Frequency,
+        dimensions: 1,
+        experiment: Experiment::unknown(),
+        status: FindStatus::Damaged { error: Error::new(ErrorKind::Truncated, path, "the file is empty") },
+    }
 }
 
 /// Reads one find completely.

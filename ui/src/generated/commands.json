@@ -8,7 +8,7 @@
   },
   {
     "name": "sample.set",
-    "text": "Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass. Fields left out stay as they are.",
+    "text": "Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass. For a salt give the formula of the ion alone, with its charge: `C5H14NO+` for choline. Fields left out stay as they are.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -71,14 +71,14 @@
   },
   {
     "name": "peaks.add",
-    "text": "Adds a peak. With `snap` it moves to the nearest maximum.",
+    "text": "Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: a distance for each dimension, slowest first, in the unit of its axis; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.",
     "undoable": true,
     "ai": true,
     "why": true
   },
   {
     "name": "peaks.move",
-    "text": "Moves a peak to another position in ppm.",
+    "text": "Moves a peak to another position, in the unit of its axis: ppm, outside NMR cm⁻¹, nm or m/z.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -99,7 +99,7 @@
   },
   {
     "name": "ranges.add",
-    "text": "Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for.",
+    "text": "Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for. A signal is integrated once: a stretch that is covered already is refused, one that overlaps a little ends where the other one begins.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -113,14 +113,14 @@
   },
   {
     "name": "ranges.set",
-    "text": "Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are.",
+    "text": "Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are; with new limits the number of protons follows the area.",
     "undoable": true,
     "ai": true,
     "why": true
   },
   {
     "name": "ranges.analyse",
-    "text": "Determines pattern and coupling constants of a stretch from its peaks.",
+    "text": "Determines pattern and coupling constants of a stretch. A pattern that is not certain is called `m`, with the reason and, if the lines are evenly spaced, their distance.",
     "undoable": true,
     "ai": true,
     "why": false
@@ -162,14 +162,21 @@
   },
   {
     "name": "atoms.set",
-    "text": "Changes an atom. Fields left out stay as they are; more than one value leaves a question open. `valence` is only needed for sulfur with 4 or 6 bonds and nitrogen or phosphorus with 5; the usual value returns to normal.",
+    "text": "Changes an atom. Fields left out stay as they are; more than one value leaves a question open, and every combination is searched. `valence` is the number of bonds, where more than one is common: 2, 4 (sulfoxide) or 6 (sulfone, sulfonamide) for sulfur, 3 or 5 (nitro group, N-oxide; both written with N=O and without charges) for nitrogen, 3 or 5 (phosphate, phosphine oxide) for phosphorus. If nobody says anything, the usual number is assumed. `hybrid` speaks about the usual number; with 4, 5 or 6 bonds the double bonds follow from the group. `charge` is that of this atom; those of all atoms must add up to the charge of the substance. A nitrogen with a charge of +1 has four bonds, an oxygen with -1 has one.",
+    "undoable": true,
+    "ai": true,
+    "why": true
+  },
+  {
+    "name": "atoms.clear_shift",
+    "text": "Takes the shift from atoms, and with it the signal it came from. The atoms stay, with everything else known about them.",
     "undoable": true,
     "ai": true,
     "why": true
   },
   {
     "name": "atoms.set_equivalents",
-    "text": "Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Copies are created or removed accordingly, with the links they share.",
+    "text": "Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Atoms with the same line are taken for it first, then atoms of the same element about which nothing is known yet, then copies are created. With a smaller number the surplus is removed. All of them share the links.",
     "undoable": true,
     "ai": true,
     "why": true
@@ -211,7 +218,7 @@
   },
   {
     "name": "links.set",
-    "text": "Changes links: use, hold or reject them, change the atoms or the number of bonds they may span.",
+    "text": "Changes links: use, hold or reject them, change the atoms or the number of bonds they may span. The usual numbers, 2 to 3 for HMBC and 3 for COSY, make it an ordinary correlation again, which a search with long-range couplings may stretch. Any other numbers hold as they are in every search.",
     "undoable": true,
     "ai": true,
     "why": true

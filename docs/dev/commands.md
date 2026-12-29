@@ -30,7 +30,7 @@ Undo: yes. AI: no. Reason: no.
 
 ### sample.set
 
-Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass. Fields left out stay as they are.
+Sets what is known about the substance: molecular formula in Hill order, charge, solvent, exact mass. For a salt give the formula of the ion alone, with its charge: `C5H14NO+` for choline. Fields left out stay as they are.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -138,7 +138,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### peaks.add
 
-Adds a peak. With `snap` it moves to the nearest maximum.
+Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: a distance for each dimension, slowest first, in the unit of its axis; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -147,10 +147,11 @@ Undo: yes. AI: yes. Reason: yes.
 | `spectrum` | id |
 | `at` | list of number |
 | `snap` | boolean |
+| `reach` | list of number, *optional* |
 
 ### peaks.move
 
-Moves a peak to another position in ppm.
+Moves a peak to another position, in the unit of its axis: ppm, outside NMR cm⁻¹, nm or m/z.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -184,7 +185,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### ranges.add
 
-Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for.
+Integrates a stretch of a 1D spectrum. `protons` states how many protons it stands for. A signal is integrated once: a stretch that is covered already is refused, one that overlaps a little ends where the other one begins.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -208,7 +209,7 @@ Undo: yes. AI: yes. Reason: no.
 
 ### ranges.set
 
-Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are.
+Changes a stretch: limits, number of protons, multiplet, atoms. Fields left out stay as they are; with new limits the number of protons follows the area.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -223,7 +224,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### ranges.analyse
 
-Determines pattern and coupling constants of a stretch from its peaks.
+Determines pattern and coupling constants of a stretch. A pattern that is not certain is called `m`, with the reason and, if the lines are evenly spaced, their distance.
 
 Undo: yes. AI: yes. Reason: no.
 
@@ -290,7 +291,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### atoms.set
 
-Changes an atom. Fields left out stay as they are; more than one value leaves a question open. `valence` is only needed for sulfur with 4 or 6 bonds and nitrogen or phosphorus with 5; the usual value returns to normal.
+Changes an atom. Fields left out stay as they are; more than one value leaves a question open, and every combination is searched. `valence` is the number of bonds, where more than one is common: 2, 4 (sulfoxide) or 6 (sulfone, sulfonamide) for sulfur, 3 or 5 (nitro group, N-oxide; both written with N=O and without charges) for nitrogen, 3 or 5 (phosphate, phosphine oxide) for phosphorus. If nobody says anything, the usual number is assumed. `hybrid` speaks about the usual number; with 4, 5 or 6 bonds the double bonds follow from the group. `charge` is that of this atom; those of all atoms must add up to the charge of the substance. A nitrogen with a charge of +1 has four bonds, an oxygen with -1 has one.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -301,12 +302,22 @@ Undo: yes. AI: yes. Reason: yes.
 | `hydrogens` | list of integer, *optional* |
 | `hybrid` | list of [Hybrid](#hybrid), *optional* |
 | `charge` | integer, *optional* |
-| `valence` | integer, *optional* |
+| `valence` | list of integer, *optional* |
 | `proton_shifts` | list of number, *optional* |
+
+### atoms.clear_shift
+
+Takes the shift from atoms, and with it the signal it came from. The atoms stay, with everything else known about them.
+
+Undo: yes. AI: yes. Reason: yes.
+
+| Name | Type |
+|---|---|
+| `atoms` | list of id |
 
 ### atoms.set_equivalents
 
-Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Copies are created or removed accordingly, with the links they share.
+Says how many equivalent atoms share the signal of an atom (2 for the CH pairs of a para-substituted ring). Atoms with the same line are taken for it first, then atoms of the same element about which nothing is known yet, then copies are created. With a smaller number the surplus is removed. All of them share the links.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -372,7 +383,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### links.set
 
-Changes links: use, hold or reject them, change the atoms or the number of bonds they may span.
+Changes links: use, hold or reject them, change the atoms or the number of bonds they may span. The usual numbers, 2 to 3 for HMBC and 3 for COSY, make it an ordinary correlation again, which a search with long-range couplings may stretch. Any other numbers hold as they are in every search.
 
 Undo: yes. AI: yes. Reason: yes.
 
@@ -779,8 +790,10 @@ Whether a link takes part in the search.
 | Name | Type | |
 |---|---|---|
 | `shift` | number |  |
-| `pattern` | string | `s`, `d`, `dd`, `t`, `m`, `br s`. |
+| `pattern` | string | `s`, `d`, `dd`, `t`, `nonet`, `m`, `br s`. |
 | `couplings` | list of number | Coupling constants in Hz, largest first. |
+| `spacing` | number, *optional* | Distance of the lines in Hz where it is the same everywhere but no pattern is certain. Not a coupling constant yet. |
+| `note` | [Text](#text), *optional* | Why there is no name, or what is missing in the measurement: a line cut in two, outer lines hidden in the noise. |
 
 ### PeakRole
 
@@ -841,7 +854,7 @@ or: Asymmetrically reweighted penalised least squares.
 
 What was measured.
 
-`"proton"`, `"carbon"`, `"dept45"`, `"dept90"`, `"dept135"`, `"apt"`, `"other1d"`, `"cosy"`, `"tocsy"`, `"noesy"`, `"roesy"`, `"hsqc"`, `"hmqc"`, `"hmbc"`, `"hsqc_tocsy"`, `"inadequate"`, `"other2d"`, `"mass_spectrum"`, `"infrared"`, `"uv_vis"`, `"unknown"`
+`"proton"`, `"carbon"`, `"dept45"`, `"dept90"`, `"dept135"`, `"apt"`, `"other1d"`, `"cosy"`, `"tocsy"`, `"noesy"`, `"roesy"`, `"hsqc"`, `"hmqc"`, `"hmbc"`, `"hsqc_tocsy"`, `"inadequate"`, `"other2d"`, `"mass_spectrum"`, `"infrared"`, `"raman"`, `"uv_vis"`, `"unknown"`
 
 ### Statement
 
@@ -851,6 +864,15 @@ A sentence with the entities it rests on.
 |---|---|
 | `text` | string |
 | `refs` | list of id |
+
+### Text
+
+The same sentence in every language.
+
+| Name | Type |
+|---|---|
+| `en` | string |
+| `de` | string |
 
 ### Verdict
 

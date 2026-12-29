@@ -11,13 +11,20 @@ use desk_core::model::{Actor, Atom, Id, Kind, Multiplet, Origin, Peak, PeakRole,
 use desk_core::text;
 use desk_core::text::{Text, ppm};
 use spectro_dsp::cross_peaks::{CrossHint, CrossOptions};
-use spectro_dsp::integrals::Correction;
+use spectro_dsp::integrals::{foot, integrate};
+use spectro_dsp::multiplets::{Doubt, MultipletOptions, Reading, Remark};
+use spectro_dsp::noise::Noise;
 use spectro_dsp::peaks::{Hint, PeakOptions};
 use spectro_io::Dataset;
 use std::sync::Arc;
 
 fn dsp_refusal(spectrum: &Spectrum, e: &spectro_dsp::Error) -> Refusal {
-    Refusal { code: "not_possible".into(), text: text!("{}: {}.", "{}: {}."; spectrum.label, e) }
+    let why = crate::words::said(&e.to_string());
+    let text = desk_core::text::Text::new(
+        format!("{}: {}.", spectrum.label, why.en),
+        format!("{}: {}.", spectrum.label, why.de),
+    );
+    Refusal { code: "not_possible".into(), text }
 }
 
 fn hint_text(hint: &Hint) -> Text {
@@ -81,7 +88,6 @@ pub fn find(
         )));
     }
     let state = app.state()?;
-    let solvent = solvents::solvent_of(&spectrum, &state);
     let with = format!("S/N ≥ {min_snr}");
     let found: Vec<Peak> = if !marks::is_nmr(&loaded.data) {
         let range = region.and_then(|r| r.first()).map(|[a, b]| (*a, *b));
@@ -110,29 +116,17 @@ pub fn find(
         };
         let nucleus = loaded.data.axes.first().and_then(|a| a.nucleus.clone());
         let lines = spectro_dsp::peaks::pick(&loaded.data, &options).map_err(|e| dsp_refusal(&spectrum, &e))?;
-        let multiplets = if nucleus.as_deref() == Some("13C") {
-            let mhz = loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(0.0);
-            let places: Vec<(f64, f64)> = lines.iter().map(|p| (p.position, p.height)).collect();
-            solvents::multiplets(solvent.as_deref(), &places, mhz)
-        } else {
-            Vec::new()
-        };
+        // In an APT the lines of the solvent may point down.
+        let places: Vec<(f64, f64)> = lines.iter().map(|p| (p.position, p.height.abs())).collect();
+        let mhz = loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(0.0);
+        let carbon = (nucleus.as_deref() == Some("13C")).then_some((places.as_slice(), mhz));
+        let solvent = solvents::of(&state.sample(), spectrum.solvent.as_deref(), carbon);
         lines
             .into_iter()
             .map(|p| {
-                let by_pattern = multiplets.iter().find(|m| (m.middle - p.position).abs() <= m.half_width);
-                let solvent = match by_pattern {
-                    Some(m) => Some((m.of.to_owned(), m.usual)),
-                    // where the pattern was found elsewhere, its usual place is free for the substance
-                    None => solvent_signal(solvent.as_deref(), nucleus.as_deref(), p.position)
-                        .filter(|(_, at)| !multiplets.iter().any(|m| m.usual == *at)),
-                };
                 let hint = p.hints.first().map(hint_text);
-                let (role, hint) = match (solvent, hint) {
-                    (Some((name, at)), _) => (
-                        PeakRole::Solvent,
-                        Some(text!("where {} has its signal ({})", "wo {} sein Signal hat ({})"; name, ppm(at))),
-                    ),
+                let (role, hint) = match (solvent.mark(nucleus.as_deref(), p.position), hint) {
+                    (Some((role, why)), _) => (role, Some(why)),
                     (None, Some(hint)) => (PeakRole::Unsure, Some(hint)),
                     (None, None) => (PeakRole::Signal, None),
                 };
@@ -231,55 +225,6 @@ fn resolution_of(loaded: &Loaded) -> Vec<f64> {
     loaded.data.axes.iter().map(|a| a.step.abs() * 2.5).collect()
 }
 
-/// Nearest maximum (or minimum) uphill from a position.
-fn climb(data: &Dataset, at: &[f64]) -> Vec<f64> {
-    let index = |axis: usize, value: f64| -> usize {
-        let a = &data.axes[axis];
-        a.index(value).round().clamp(0.0, a.size.saturating_sub(1) as f64) as usize
-    };
-    let value = |i: &[usize]| -> f64 {
-        let flat = i.iter().zip(&data.axes).fold(0, |sum, (i, a)| sum * a.size + i);
-        data.block.re.get(flat).copied().unwrap_or(0.0)
-    };
-    let mut here: Vec<usize> = at.iter().enumerate().map(|(d, v)| index(d, *v)).collect();
-    let sign = value(&here).signum();
-    for _ in 0..4000 {
-        let mut best = (value(&here) * sign, here.clone());
-        // Look a little ahead, so that single noisy points do not stop the climb.
-        for d in 0..here.len() {
-            for step in [1usize, 2, 3] {
-                for up in [true, false] {
-                    let mut next = here.clone();
-                    next[d] = if up { next[d].saturating_add(step) } else { next[d].saturating_sub(step) };
-                    if next[d] < data.axes[d].size && value(&next) * sign > best.0 {
-                        best = (value(&next) * sign, next);
-                    }
-                }
-            }
-        }
-        if best.1 == here {
-            break;
-        }
-        here = best.1;
-    }
-    // The top lies between the points: a parabola through the three highest finds it.
-    (0..here.len())
-        .map(|d| {
-            let side = |up: bool| {
-                let mut next = here.clone();
-                next[d] = if up { next[d] + 1 } else { next[d].checked_sub(1)? };
-                (next[d] < data.axes[d].size).then(|| value(&next) * sign)
-            };
-            let middle = value(&here) * sign;
-            let shift = match (side(false), side(true)) {
-                (Some(a), Some(c)) if a - 2.0 * middle + c < 0.0 => 0.5 * (a - c) / (a - 2.0 * middle + c),
-                _ => 0.0,
-            };
-            data.axes[d].value(here[d] as f64 + shift.clamp(-0.5, 0.5))
-        })
-        .collect()
-}
-
 fn height_at(data: &Dataset, at: &[f64]) -> f64 {
     let flat = at.iter().zip(&data.axes).enumerate().fold(0usize, |sum, (d, (v, a))| {
         sum * a.size + place::index(data, d, *v).round().clamp(0.0, a.size.saturating_sub(1) as f64) as usize
@@ -312,6 +257,41 @@ fn shown(at: &[f64], spectrum: &Spectrum) -> String {
     at.iter().map(|v| format!("{v:.digits$}")).collect::<Vec<_>>().join(" / ")
 }
 
+/// Lower than this a peak is not told from the noise.
+const IN_THE_NOISE: f64 = 3.0;
+
+/// What the measurement says against a peak somebody put at a place of their choice.
+fn only_noise(loaded: &Loaded, snr: f64) -> Option<Text> {
+    let hidden = marks::is_nmr(&loaded.data) && loaded.noise.sigma > 0.0 && snr < IN_THE_NOISE;
+    hidden.then(|| text!("in the noise (S/N {:.1})", "im Rauschen (S/N {:.1})"; snr))
+}
+
+/// Top of the signal somebody points at. Refused where nothing stands out from the noise.
+fn top_near(spectrum: &Spectrum, loaded: &Loaded, at: &[f64], reach: Option<&[f64]>) -> Result<Vec<f64>, Refusal> {
+    if let (false, [one]) = (marks::is_nmr(&loaded.data), at) {
+        return Ok(vec![marks::nearest(&loaded.data, *one)]);
+    }
+    // about what a pixel or two of the whole spectrum cover
+    let usual = || loaded.data.axes.iter().map(|a| a.step.abs() * (a.size as f64 / 500.0).max(12.0)).collect();
+    let reach: Vec<f64> = reach.map_or_else(usual, <[f64]>::to_vec);
+    if reach.len() != at.len() || reach.iter().any(|r| !(r.is_finite() && *r >= 0.0)) {
+        return Err(Refusal::invalid(text!(
+            "The reach needs one distance in ppm for each dimension of the spectrum.",
+            "Die Reichweite braucht für jede Dimension des Spektrums einen Abstand in ppm."
+        )));
+    }
+    let found =
+        spectro_dsp::summit::nearest(&loaded.data, at, &reach, loaded.noise).map_err(|e| dsp_refusal(spectrum, &e))?;
+    if found.stands_out {
+        return Ok(found.at);
+    }
+    Err(Refusal::invalid(text!(
+        "Nothing at {} stands out from the noise (S/N {:.1}). Shift + click sets a signal all the same.",
+        "Bei {} hebt sich nichts vom Rauschen ab (S/N {:.1}). Umschalt + Klick setzt trotzdem ein Signal.";
+        shown(at, spectrum), found.snr
+    )))
+}
+
 pub fn add(
     app: &Arc<App>,
     actor: &Actor,
@@ -319,18 +299,16 @@ pub fn add(
     id: &Id,
     at: &[f64],
     snap: bool,
+    reach: Option<&[f64]>,
 ) -> Result<Receipt, Refusal> {
     let (spectrum, loaded) = app.loaded(id)?;
     check_position(&spectrum, &loaded, at)?;
-    let place = match (snap, at) {
-        (true, [one]) if !marks::is_nmr(&loaded.data) => vec![marks::nearest(&loaded.data, *one)],
-        (true, _) => climb(&loaded.data, at),
-        (false, _) => at.to_vec(),
-    };
+    let place = if snap { top_near(&spectrum, &loaded, at, reach)? } else { at.to_vec() };
     let height = height_at(&loaded.data, &place);
     let snr = loaded.noise.ratio(height);
+    let hint = only_noise(&loaded, snr);
     let near = resolution_of(&loaded);
-    let command = Command::PeaksAdd { spectrum: id.clone(), at: at.to_vec(), snap };
+    let command = Command::PeaksAdd { spectrum: id.clone(), at: at.to_vec(), snap, reach: reach.map(<[f64]>::to_vec) };
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
             let known = tx.all::<Peak>().into_iter().find(|k| {
@@ -341,6 +319,15 @@ pub fn add(
                     "There is already a peak at {}.", "Bei {} gibt es schon ein Signal."; shown(&known.at, &spectrum)
                 )));
             }
+            let said = match &hint {
+                Some(hint) => Text::new(
+                    format!("Added a peak at {} in {}, {}", shown(&place, &spectrum), spectrum.label, hint.en),
+                    format!("Signal bei {} in {} gesetzt, {}", shown(&place, &spectrum), spectrum.label, hint.de),
+                ),
+                None => text!(
+                    "Added a peak at {} in {}", "Signal bei {} in {} gesetzt"; shown(&place, &spectrum), spectrum.label
+                ),
+            };
             let peak = Peak {
                 id: tx.new_id(Kind::Peak),
                 spectrum: id.clone(),
@@ -349,15 +336,12 @@ pub fn add(
                 snr: Some(snr),
                 width_hz: None,
                 role: PeakRole::Signal,
-                hint: None,
+                hint,
                 origin: Origin::of(actor),
             };
             let created = vec![peak.id.clone()];
             tx.put(peak);
-            Ok(Done::with(
-                text!("Added a peak at {} in {}", "Signal bei {} in {} gesetzt"; shown(&place, &spectrum), spectrum.label),
-                created,
-            ))
+            Ok(Done::with(said, created))
         })
     })
 }
@@ -370,7 +354,10 @@ pub fn move_to(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id, at: 
     let from = shown(&peak.at, &spectrum);
     peak.at = at.to_vec();
     peak.height = height_at(&loaded.data, at);
-    peak.snr = Some(loaded.noise.ratio(peak.height));
+    let snr = loaded.noise.ratio(peak.height);
+    peak.snr = Some(snr);
+    // what was said against the old place does not hold for the new one
+    peak.hint = only_noise(&loaded, snr);
     peak.origin = Origin::of(actor);
     app.change(|desk| {
         desk.record(actor, Command::PeaksMove { peak: id.clone(), at: at.to_vec() }, why, |tx| {
@@ -381,11 +368,25 @@ pub fn move_to(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id, at: 
     })
 }
 
-/// Area of a stretch in units of the data times ppm.
-fn area(spectrum: &Spectrum, data: &Dataset, from: f64, to: f64) -> Result<f64, Refusal> {
-    spectro_dsp::integrals::integrate(data, from, to, Correction::None)
-        .map(|i| i.area)
-        .map_err(|e| dsp_refusal(spectrum, &e))
+/// Area of a stretch in units of the data times ppm, and the line below the signal that was taken off, if there was a need.
+fn area(
+    spectrum: &Spectrum,
+    data: &Dataset,
+    noise: Noise,
+    from: f64,
+    to: f64,
+) -> Result<(f64, Option<[f64; 2]>), Refusal> {
+    let fail = |e: spectro_dsp::Error| dsp_refusal(spectrum, &e);
+    let line = foot(data, from, to, noise).map_err(fail)?;
+    let measured = integrate(data, from, to, line.unwrap_or_default()).map_err(fail)?;
+    Ok((measured.area, line.map(|_| [measured.offset, measured.offset + measured.slope])))
+}
+
+/// The stretch of an integral that a new one would cover once more: at least half of the shorter one.
+fn covered<'a>(ranges: &[&'a Range], spectrum: &Id, from: f64, to: f64) -> Option<&'a Range> {
+    let common = |r: &Range| r.from.min(from) - r.to.max(to);
+    let mine = ranges.iter().filter(|r| r.spectrum == *spectrum && common(r) >= 0.5 * (r.from - r.to).min(from - to));
+    mine.copied().max_by(|a, b| common(a).total_cmp(&common(b)))
 }
 
 /// Protons per area, from the integrals of a spectrum that have a number.
@@ -409,8 +410,29 @@ pub fn range_add(
     protons: Option<f64>,
 ) -> Result<Receipt, Refusal> {
     let (spectrum, loaded) = app.loaded(id)?;
-    let area = area(&spectrum, &loaded.data, from, to)?;
     let command = Command::RangesAdd { spectrum: id.clone(), from, to, protons };
+    let (mut from, mut to) = (from.max(to), from.min(to));
+    let state = app.state()?;
+    let ranges: Vec<&Range> = state.all::<Range>().filter(|r| r.spectrum == *id).collect();
+    if let Some(known) = covered(&ranges, id, from, to) {
+        return Err(Refusal::invalid(text!(
+            "{} to {} ppm is integrated already, as {} to {}. Change the limits of that integral instead, or its protons count twice.",
+            "{} bis {} ppm ist schon integriert, als {} bis {}. Ändere die Grenzen dieses Integrals, sonst zählen seine Protonen doppelt.";
+            ppm(from), ppm(to), ppm(known.from), ppm(known.to)
+        )));
+    }
+    // What two stretches share would be counted twice as well.
+    let asked = (from, to);
+    for r in &ranges {
+        if r.to < from && r.from > from {
+            from = r.to;
+        }
+        if r.from > to && r.to < to {
+            to = r.from;
+        }
+    }
+    let shortened = (from, to) != asked;
+    let (area, line) = area(&spectrum, &loaded.data, loaded.noise, from, to)?;
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
             // Without a number the scale of the integrals already there applies.
@@ -418,9 +440,10 @@ pub fn range_add(
             let range = Range {
                 id: tx.new_id(Kind::Range),
                 spectrum: id.clone(),
-                from: from.max(to),
-                to: from.min(to),
+                from,
+                to,
                 area,
+                line,
                 protons: protons.filter(|n| *n > 0.0),
                 multiplet: None,
                 atoms: Vec::new(),
@@ -428,10 +451,15 @@ pub fn range_add(
             };
             let created = vec![range.id.clone()];
             tx.put(range);
-            Ok(Done::with(
-                text!("Integrated {} to {} ppm", "{} bis {} ppm integriert"; ppm(from.max(to)), ppm(from.min(to))),
-                created,
-            ))
+            let said = if shortened {
+                text!(
+                    "Integrated {} to {} ppm, up to the integral beside it",
+                    "{} bis {} ppm integriert, bis an das Integral daneben"; ppm(from), ppm(to)
+                )
+            } else {
+                text!("Integrated {} to {} ppm", "{} bis {} ppm integriert"; ppm(from), ppm(to))
+            };
+            Ok(Done::with(said, created))
         })
     })
 }
@@ -455,7 +483,7 @@ pub fn stretches(
     let found = spectro_dsp::peaks::ranges(&loaded.data, &peaks, 12.0).map_err(|e| dsp_refusal(spectrum, &e))?;
     let mut list = Vec::new();
     for (from, to) in found {
-        let area = area(spectrum, &loaded.data, from, to)?;
+        let (area, line) = area(spectrum, &loaded.data, loaded.noise, from, to)?;
         if area > 0.0 {
             list.push(Range {
                 id: Id::from(""),
@@ -463,6 +491,7 @@ pub fn stretches(
                 from,
                 to,
                 area,
+                line,
                 protons: None,
                 multiplet: None,
                 atoms: Vec::new(),
@@ -490,7 +519,7 @@ pub fn ranges_detect(
     let state = app.state()?;
     let sample = state.sample();
     let hydrogens = case_engine::formula::Formula::parse(&sample.formula).ok().map(|f| f.count("H"));
-    let solvent = solvents::solvent_of(&spectrum, &state);
+    let solvent = solvents::of(&sample, spectrum.solvent.as_deref(), None).name;
     let found = stretches(&spectrum, &loaded, solvent.as_deref(), min_snr, hydrogens)?;
     app.change(|desk| {
         desk.record(actor, Command::RangesDetect { spectrum: id.clone(), min_snr }, why, |tx| {
@@ -534,7 +563,12 @@ pub fn range_set(
     if from.is_some() || to.is_some() {
         let (spectrum, loaded) = app.loaded(&range.spectrum)?;
         let (a, b) = (from.unwrap_or(range.from), to.unwrap_or(range.to));
-        range.area = area(&spectrum, &loaded.data, a, b)?;
+        let (area, line) = area(&spectrum, &loaded.data, loaded.noise, a, b)?;
+        // the scale stays, so the number of protons goes with the area
+        if range.area > 0.0 {
+            range.protons = range.protons.map(|n| rounded(n * area / range.area)).filter(|n| *n > 0.0);
+        }
+        (range.area, range.line) = (area, line);
         (range.from, range.to) = (a.max(b), a.min(b));
     }
     if let Some(n) = protons {
@@ -567,16 +601,96 @@ pub fn range_set(
     })
 }
 
+fn pattern_name(r: &Reading) -> String {
+    let couplings: Vec<String> = r.couplings.iter().map(|j| format!("{j:.1}")).collect();
+    if couplings.is_empty() { r.pattern.clone() } else { format!("{} ({} Hz)", r.pattern, couplings.join(", ")) }
+}
+
+/// Why a multiplet has no name.
+fn doubt_text(doubt: &Doubt) -> Text {
+    match doubt {
+        Doubt::Nothing => text!("no line stands out from the noise", "keine Linie hebt sich vom Rauschen ab"),
+        Doubt::TooManyLines { count } => text!(
+            "{} lines, too many for a first-order pattern", "{} Linien, zu viele für ein Muster erster Ordnung"; count
+        ),
+        Doubt::Cut { at } => text!(
+            "the stretch ends in the middle of a line, at {:.3} ppm; move this limit",
+            "der Bereich endet mitten in einer Linie, bei {:.3} ppm; verschiebe diese Grenze"; at
+        ),
+        Doubt::Continues { at } => text!(
+            "a line beside the stretch, at {:.3} ppm, seems to belong to it; move this limit",
+            "eine Linie neben dem Bereich, bei {:.3} ppm, scheint dazuzugehören; verschiebe diese Grenze"; at
+        ),
+        Doubt::NoPattern => {
+            text!("no first-order pattern fits the lines", "kein Muster erster Ordnung passt zu den Linien")
+        }
+        Doubt::Remainder { best, part } => text!(
+            "the best pattern, {}, leaves {:.0} % of the curve unexplained",
+            "das beste Muster, {}, lässt {:.0} % der Kurve unerklärt"; pattern_name(best), 100.0 * part
+        ),
+        Doubt::Faint { best } => text!(
+            "{} would fit, but too many of its lines are lost in the noise",
+            "{} würde passen, aber zu viele seiner Linien gehen im Rauschen unter"; pattern_name(best)
+        ),
+        Doubt::Rivals { first, second } => text!(
+            "{} and {} fit equally well", "{} und {} passen gleich gut"; pattern_name(first), pattern_name(second)
+        ),
+        Doubt::Stray { best, at } => text!(
+            "{} fits, but not the line at {:.3} ppm", "{} passt, aber nicht die Linie bei {:.3} ppm"; pattern_name(best), at
+        ),
+        Doubt::ManyNeighbours { count } => text!(
+            "about {} equal neighbours, more than there are names for",
+            "etwa {} gleiche Nachbarn, mehr, als es Namen gibt"; count
+        ),
+    }
+}
+
+/// What a named pattern lacks.
+fn remark_text(remark: &Remark) -> Text {
+    match remark {
+        Remark::Outside { lines } => {
+            let at = lines.iter().map(|l| format!("{l:.3}")).collect::<Vec<_>>().join(", ");
+            if lines.len() == 1 {
+                text!(
+                    "a line at {} ppm lies outside the stretch and is not in the integral",
+                    "eine Linie bei {} ppm liegt außerhalb des Bereichs und fehlt im Integral"; at
+                )
+            } else {
+                text!(
+                    "lines at {} ppm lie outside the stretch and are not in the integral",
+                    "Linien bei {} ppm liegen außerhalb des Bereichs und fehlen im Integral"; at
+                )
+            }
+        }
+        Remark::Unseen { count, of } => text!(
+            "{} ⟨line is|lines are⟩ too weak to be seen, of {} in all; the heights of the others tell their number",
+            "{} ⟨Linie ist|Linien sind⟩ zu schwach, um sie zu sehen, von insgesamt {}; die Höhen der anderen verraten ihre Zahl";
+            count, of
+        ),
+    }
+}
+
 pub fn range_analyse(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id) -> Result<Receipt, Refusal> {
     let state = app.state()?;
     let mut range = state.get::<Range>(id).cloned().ok_or_else(|| Refusal::not_found(id))?;
     let (spectrum, loaded) = app.loaded(&range.spectrum)?;
-    let options = spectro_dsp::multiplets::MultipletOptions { noise: Some(loaded.noise), usual_width: None };
+    let options = MultipletOptions { noise: Some(loaded.noise), usual_width: None };
     let m = spectro_dsp::multiplets::analyse(&loaded.data, range.from, range.to, &options)
         .map_err(|e| dsp_refusal(&spectrum, &e))?;
-    let text = text!("{} ppm: {} {}", "{} ppm: {} {}"; ppm(m.shift), m.pattern, m
-        .couplings.iter().map(|j| format!("{j:.1} Hz")).collect::<Vec<_>>().join(", "));
-    range.multiplet = Some(Multiplet { shift: m.shift, pattern: m.pattern, couplings: m.couplings });
+    let notes: Vec<Text> = m.doubt.iter().map(doubt_text).chain(m.remarks.iter().map(remark_text)).collect();
+    let join = |of: fn(&Text) -> &str| notes.iter().map(of).collect::<Vec<_>>().join("; ");
+    let note = (!notes.is_empty()).then(|| Text::new(join(|t| &t.en), join(|t| &t.de)));
+    let couplings = m.couplings.iter().map(|j| format!("{j:.1} Hz")).collect::<Vec<_>>().join(", ");
+    let distance = m.spacing.map(|d| text!("lines {:.1} Hz apart", "Linienabstand {:.1} Hz"; d));
+    let say = |of: fn(&Text) -> &str| {
+        let parts = [Some(couplings.as_str()), distance.as_ref().map(of), note.as_ref().map(of)];
+        let parts: Vec<&str> = parts.into_iter().flatten().filter(|p| !p.is_empty()).collect();
+        let more = if parts.is_empty() { String::new() } else { format!(", {}", parts.join("; ")) };
+        format!("{} ppm: {}{more}", ppm(m.shift), m.pattern)
+    };
+    let text = Text::new(say(|t| &t.en), say(|t| &t.de));
+    range.multiplet =
+        Some(Multiplet { shift: m.shift, pattern: m.pattern, couplings: m.couplings, spacing: m.spacing, note });
     app.change(|desk| {
         desk.record(actor, Command::RangesAnalyse { range: id.clone() }, why, |tx| {
             tx.put(range);
@@ -601,8 +715,8 @@ fn measure_again(tx: &mut desk_core::state::Transaction<'_>, spectrum: &Spectrum
         }
     }
     for mut range in tx.all::<Range>().into_iter().filter(|r| r.spectrum == spectrum.id).cloned().collect::<Vec<_>>() {
-        if let Ok(area) = area(spectrum, &data, range.from, range.to) {
-            range.area = area;
+        if let Ok((area, line)) = area(spectrum, &data, noise, range.from, range.to) {
+            (range.area, range.line) = (area, line);
             tx.put(range);
         }
     }
@@ -613,9 +727,10 @@ fn put_version(
     tx: &mut desk_core::state::Transaction<'_>,
     mut spectrum: Spectrum,
     recipe: desk_core::model::Recipe,
+    doubt: Option<Text>,
     made: &Dataset,
 ) {
-    let version = Version { part: OWN.into(), raw: false, recipe: Some(recipe) };
+    let version = Version { part: OWN.into(), raw: false, recipe: Some(recipe), doubt };
     match spectrum.versions.iter_mut().position(|v| v.part == OWN) {
         Some(i) => {
             if let Some(slot) = spectrum.versions.get_mut(i) {
@@ -649,7 +764,8 @@ pub fn process(
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
             let text = text!("Processed {}", "{} verarbeitet"; spectrum.label);
-            put_version(tx, spectrum, recipe.clone(), &made);
+            // whoever chose these settings has seen what they do
+            put_version(tx, spectrum, recipe.clone(), None, &made);
             Ok(Done::new(text))
         })
     })
@@ -671,14 +787,19 @@ pub fn auto_phase(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id) -
         )));
     }
     let unphased = spectro_dsp::Unphased::new(&raw, &recipe).map_err(fail)?;
-    let found = spectro_dsp::autophase::find(&unphased, &recipe).map_err(fail)?;
-    found.apply(&mut recipe);
+    let phased = crate::phase::phase(&unphased, &mut recipe, &|| app.vendor_of(&spectrum));
+    if let Some(e) = phased.failure {
+        return Err(fail(e));
+    }
     let made = spectro_dsp::process(&raw, &recipe).map_err(fail)?;
     let recipe = from_dsp(&recipe);
     app.change(|desk| {
         desk.record(actor, Command::SpectrumAutoPhase { spectrum: id.clone() }, why, |tx| {
-            let text = text!("Phased {} automatically", "{} automatisch phasiert"; spectrum.label);
-            put_version(tx, spectrum.clone(), recipe, &made);
+            let mut text = text!("Phased {} automatically", "{} automatisch phasiert"; spectrum.label);
+            if let Some(more) = phased.doubt.as_ref().or(phased.note.as_ref()) {
+                text = Text::new(format!("{}: {}", text.en, more.en), format!("{}: {}", text.de, more.de));
+            }
+            put_version(tx, spectrum.clone(), recipe, phased.doubt.clone(), &made);
             Ok(Done::new(text))
         })
     })
@@ -696,7 +817,7 @@ pub fn show_version(
     let mut index = spectrum.versions.iter().position(|v| v.part == part);
     if index.is_none() && crate::spectra::is_of_run(part) && app.read_version(&spectrum, part).is_ok() {
         // One entry is enough for the single spectra of a run, however many are looked at.
-        let entry = Version { part: part.to_owned(), raw: false, recipe: None };
+        let entry = Version { part: part.to_owned(), raw: false, recipe: None, doubt: None };
         index = spectrum.versions.iter().position(|v| crate::spectra::is_of_run(&v.part));
         match index.and_then(|i| spectrum.versions.get_mut(i)) {
             Some(slot) => *slot = entry,

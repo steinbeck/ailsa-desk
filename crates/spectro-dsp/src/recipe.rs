@@ -2,7 +2,7 @@
 
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
-use spectro_io::{Dataset, Domain, Encoding2D, ExperimentKind};
+use spectro_io::{Axis, Dataset, Domain, Encoding2D, ExperimentKind, Unit};
 
 /// Weighting of the signal before the transform. `t` is the time since the start of the signal, `AQ` its length.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -129,6 +129,19 @@ impl DimRecipe {
     }
 }
 
+/// Settings for the signal of a single spectrum.
+fn single(axis: &Axis) -> DimRecipe {
+    let hz = match axis.nucleus.as_deref() {
+        // Without a width nobody knows how many Hz that would be.
+        _ if axis.unit == Unit::Points && axis.width_hz.is_none() => 0.0,
+        Some("1H") | Some("19F") => 0.3,
+        Some(_) => 1.0,
+        None => 0.0,
+    };
+    let window = if hz > 0.0 { Window::Exponential { hz } } else { Window::None };
+    DimRecipe { window, ..DimRecipe::default() }
+}
+
 impl Recipe {
     /// Usual settings for the kind of measurement. Phases stay 0; see [`crate::autophase`].
     ///
@@ -141,15 +154,11 @@ impl Recipe {
         }
         let kind = data.experiment.kind;
         match data.axes.as_slice() {
-            [_] => {
-                let hz = match direct.nucleus.as_deref() {
-                    Some("1H") | Some("19F") => 0.3,
-                    Some(_) => 1.0,
-                    None => 0.0,
-                };
-                let window = if hz > 0.0 { Window::Exponential { hz } } else { Window::None };
-                let baseline = Baseline::Polynomial { order: 5 };
-                Ok(Self { dims: vec![DimRecipe { window, ..DimRecipe::default() }], baseline })
+            [_] => Ok(Self { dims: vec![single(direct)], baseline: Baseline::Polynomial { order: 5 } }),
+            // Single spectra side by side.
+            [rows, _] if rows.unit == Unit::Rows => {
+                let dims = vec![DimRecipe { window: Window::None, ..DimRecipe::default() }, single(direct)];
+                Ok(Self { dims, baseline: Baseline::Polynomial { order: 5 } })
             }
             [indirect, _] => {
                 let quadrature = !matches!(indirect.encoding, None | Some(Encoding2D::Qf));

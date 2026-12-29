@@ -102,12 +102,12 @@ const QUESTIONS: &[Question] = &[
     },
     Question {
         name: "peaks.look",
-        text: "Peaks of a spectrum with position, height relative to the noise and role; for 1H also integrals and multiplets.",
+        text: "Peaks of a spectrum with position, height relative to the noise and role; for 1H also integrals and multiplets, for mass and infrared spectra what a position fits, such as an ion of the formula or C=O.",
         input: || {
             json!({ "type": "object", "required": ["spectrum"], "properties": {
             "spectrum": { "type": "string", "description": "Id of a spectrum, such as s2." },
             "region": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-                "description": "Stretch in each dimension, slowest first, in ppm: 1D [[200, 160]], HMBC [[13C from, to], [1H from, to]]." },
+                "description": "Stretch in each dimension, slowest first, in the unit of the axis (ppm; cm⁻¹, nm or m/z outside NMR): 1D [[200, 160]], HMBC [[13C from, to], [1H from, to]]." },
             "min_snr": { "type": "number", "description": "Only peaks at least so many times above the noise." } } })
         },
         answer: |t, input, _| {

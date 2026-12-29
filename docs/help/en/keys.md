@@ -24,6 +24,18 @@ All keys can be [changed or switched off](action:keys). Single letters work only
 
 In the atom list the up and down arrows move from atom to atom, Enter picks one, Ctrl or Cmd and Enter picks another one in addition. In the table of correlations all arrow keys work. Edges of the side columns can be moved with the left and right arrows.
 
+## In a spectrum
+
+| Key | does |
+|---|---|
+| `Z`, with Shift | zoom in, out |
+| arrows | move what you see, with Shift further |
+| `+` and `-` | more or less height, in a map lower or higher contours |
+| `B` | choose a region: arrows to one corner, Enter, arrows to the other, Enter |
+| `F` | everything again |
+
+What becomes of the region depends on the tool, as with the mouse: the basic tool enlarges it, **Peaks** (`K`) picks what lies in it, **Integral** (`I`) integrates it. In a 1D spectrum the lower edge of the box is the threshold for peaks. Enter twice at the same place is a click. While you choose, a line says where you are; Esc stops.
+
 ## Seeing
 
 Light, dark or like the system, and the area of the spectra separately: [Settings](action:settings). If the system asks for more contrast or less motion, the app follows. No information is in colour alone; kinds of line, signs and numbers say the same. Letters grow with the zoom of the window.

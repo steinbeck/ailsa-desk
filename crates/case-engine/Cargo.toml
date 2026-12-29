@@ -9,6 +9,7 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+leash = { path = "../leash" }
 serde.workspace = true
 thiserror.workspace = true
 

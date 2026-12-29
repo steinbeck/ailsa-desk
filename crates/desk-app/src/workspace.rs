@@ -6,6 +6,8 @@
 //! versions are kept.
 
 use crate::app::{App, Event, lock};
+use crate::users_file::{Moment, Put, Stamp, Trouble, apart, clear_leftovers, clear_part, complete, is_protected};
+use crate::users_file::{behind_links, make_writable, part_of, put};
 use desk_core::desk::Desk;
 use desk_core::exec::Refusal;
 use desk_core::mend::mend;
@@ -18,30 +20,17 @@ use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use ts_rs::TS;
 
 const EXTENSION: &str = "ailsadesk";
 /// The user's file follows after this long without a change, and at the latest after `LATEST`.
 const QUIET: Duration = Duration::from_millis(1500);
 const LATEST: Duration = Duration::from_secs(20);
+/// After a failure that may pass by itself, such as a server that does not answer.
+const AGAIN: Duration = Duration::from_secs(30);
 /// A damaged file is read into memory as a whole.
 const LARGEST_DAMAGED: u64 = 2 << 30;
-
-/// Size and time of a file as last seen: enough to notice that somebody else wrote it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-struct Stamp {
-    bytes: u64,
-    modified_ms: u128,
-}
-
-impl Stamp {
-    fn of(path: &Path) -> Option<Self> {
-        let meta = std::fs::metadata(path).ok()?;
-        let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
-        Some(Self { bytes: meta.len(), modified_ms: modified.as_millis() })
-    }
-}
 
 /// Kept beside each working copy.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -66,6 +55,12 @@ struct Card {
     /// The project was put together from a damaged file, and has not been saved under a name since.
     #[serde(default)]
     mended: Option<Text>,
+    /// The person has said that this write-protected file may be replaced.
+    #[serde(default)]
+    over_protection: bool,
+    /// Name under which a file of the person is written at this moment. If it is still set later, the app has crashed.
+    #[serde(default)]
+    part: Option<PathBuf>,
 }
 
 struct Open {
@@ -85,6 +80,8 @@ pub struct Saved {
     pub up_to_date: bool,
     /// Why it could not be written. The steps are safe in the app's own folder.
     pub problem: Option<Text>,
+    /// The file is write-protected. It is only replaced after `project.save` with `protected`.
+    pub protected: bool,
 }
 
 /// A project opened before, or one whose last steps never reached the user's file.
@@ -110,10 +107,34 @@ pub struct Known {
 #[derive(Default)]
 pub struct Workspace {
     open: Mutex<Option<Open>>,
-    /// Since when something waits to be written, and when the last change came.
-    waiting: Mutex<Option<(Instant, Instant)>>,
+    waiting: Mutex<Option<Waiting>>,
     wake: Condvar,
     problem: Mutex<Option<Text>>,
+    /// The last writing ended at a protected file.
+    protected: Mutex<bool>,
+    /// One file of the person at a time, and none while the project is being closed.
+    saving: Mutex<()>,
+}
+
+/// Something waits to be written.
+#[derive(Debug, Clone, Copy)]
+struct Waiting {
+    since: Instant,
+    /// When the last change came.
+    last: Instant,
+    /// Not before this, because it has just failed.
+    again: Option<Instant>,
+}
+
+impl Waiting {
+    fn after(before: Option<Self>, now: Instant) -> Self {
+        Self { since: before.map_or(now, |w| w.since), last: now, again: None }
+    }
+
+    fn is_due(self, now: Instant) -> bool {
+        let passed = |since: Instant| now.saturating_duration_since(since);
+        self.again.map_or(passed(self.last) >= QUIET || passed(self.since) >= LATEST, |again| now >= again)
+    }
 }
 
 fn now() -> String {
@@ -124,10 +145,15 @@ fn name_of(path: &Path) -> String {
     path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
 
-fn storage(e: &dyn std::fmt::Display) -> Refusal {
+/// Something is wrong with the folder of the app itself.
+fn storage(trouble: impl Into<Trouble>) -> Refusal {
+    let why = trouble.into().reason();
     Refusal {
         code: "storage".into(),
-        text: text!("The project could not be saved: {}.", "Das Projekt ließ sich nicht sichern: {}."; e),
+        text: Text::new(
+            format!("The app cannot keep the project in its own folder: {}.", why.en),
+            format!("Die App kann das Projekt nicht in ihrem eigenen Ordner aufheben: {}.", why.de),
+        ),
     }
 }
 
@@ -168,6 +194,16 @@ impl Card {
             opened_at: now(),
             older: None,
             mended: None,
+            over_protection: false,
+            part: None,
+        }
+    }
+
+    /// Clears away what an earlier session of the app was writing when it ended.
+    fn clear_part(&mut self, copy: &Path) {
+        if let Some(part) = self.part.take() {
+            clear_part(&part, &copy.with_extension("whole"), self.seen, self.file.as_deref());
+            let _ = self.write(copy);
         }
     }
 }
@@ -199,18 +235,33 @@ fn about(state: &State) -> (String, String) {
     )
 }
 
-/// Writes a complete copy of a project and puts it in place of the old file in one step.
-fn replace(store: &Store, target: &Path) -> Result<Stamp, StoreError> {
-    let io = |e: std::io::Error| StoreError::Io(e.to_string());
-    let folder = target.parent().ok_or_else(|| StoreError::Io("this place has no folder".into()))?;
-    let temporary = folder.join(format!(".{}.{}.tmp", name_of(target), std::process::id()));
-    let _ = std::fs::remove_file(&temporary);
-    let written = store.copy_to(&temporary).and_then(|()| std::fs::rename(&temporary, target).map_err(io));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&temporary);
+/// A complete copy of the open project, on its way to the person's file.
+struct Whole {
+    path: PathBuf,
+    /// The last step in it.
+    step: u64,
+    /// The working copy it was made of.
+    copy: PathBuf,
+    card: Card,
+}
+
+/// A file of the person that does not open, without the words of the system.
+fn cannot_read(path: &Path, e: &std::io::Error) -> Refusal {
+    let why = match e.kind() {
+        std::io::ErrorKind::NotFound => text!("there is no such file", "diese Datei gibt es nicht"),
+        std::io::ErrorKind::PermissionDenied => {
+            text!("the system does not allow reading it", "das System erlaubt nicht, sie zu lesen")
+        }
+        _ => Trouble::from(e).reason(),
+    };
+    let name = name_of(path);
+    Refusal {
+        code: "cannot_open".into(),
+        text: Text::new(
+            format!("“{name}” cannot be opened: {}.", why.en),
+            format!("„{name}“ lässt sich nicht öffnen: {}.", why.de),
+        ),
     }
-    written?;
-    Stamp::of(target).ok_or_else(|| StoreError::Io("the file vanished after writing".into()))
 }
 
 /// A working copy, ready for work.
@@ -246,17 +297,51 @@ fn back_up(target: &Path, format: i32) -> std::io::Result<PathBuf> {
     Err(std::io::ErrorKind::AlreadyExists.into())
 }
 
-/// `Prüfung (conflict 2026-12-28 13.50).ailsadesk`: a name that does not exist yet.
-fn conflict_name(target: &Path) -> PathBuf {
-    let stem = target.file_stem().map_or_else(|| "project".to_owned(), |s| s.to_string_lossy().into_owned());
+/// `Prüfung (conflict 2026-12-28 13.50.07).ailsadesk`, with a number behind it if that is taken.
+fn conflict_name(target: &Path, n: u32) -> PathBuf {
     let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H.%M.%S").to_string();
-    target.with_file_name(format!("{stem} (conflict {stamp}).{EXTENSION}"))
+    let more = if n == 0 { String::new() } else { format!(" {n}") };
+    apart(target, &format!("conflict {stamp}{more}"))
+}
+
+/// The ending is part of the name. A name with a dot in it is not cut: `Fraction 3.2` is no file of the kind `2`.
+fn with_ending(path: &Path) -> PathBuf {
+    let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION)) {
+        return path;
+    }
+    let mut name = path.into_os_string();
+    name.push(format!(".{EXTENSION}"));
+    name.into()
+}
+
+/// What the person has already said yes to.
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(default)]
+pub struct Agreed {
+    /// The file with this name may be replaced.
+    pub replace: bool,
+    /// Also if it is write-protected. It stays so afterwards.
+    pub protected: bool,
+}
+
+/// The name of a file that is not there any more is no reason to lose the rest.
+fn cannot_save(path: &Path, trouble: Trouble) -> Refusal {
+    let (why, what) = (trouble.reason(), trouble.advice());
+    let name = name_of(path);
+    Refusal {
+        code: if trouble == Trouble::Protected { "protected" } else { "storage" }.into(),
+        text: Text::new(
+            format!("“{name}” cannot be saved: {}. {}", why.en, what.en),
+            format!("„{name}“ lässt sich nicht sichern: {}. {}", why.de, what.de),
+        ),
+    }
 }
 
 impl App {
     fn working_folder(&self) -> Result<PathBuf, Refusal> {
         let folder = self.places.data.join("working");
-        std::fs::create_dir_all(&folder).map_err(|e| storage(&e))?;
+        std::fs::create_dir_all(&folder).map_err(storage)?;
         Ok(folder)
     }
 
@@ -266,14 +351,14 @@ impl App {
         (0..10_000)
             .map(|n| folder.join(format!("{stamp}-{n:04}.{EXTENSION}")))
             .find(|p| !p.exists())
-            .ok_or_else(|| storage(&"too many projects"))
+            .ok_or_else(|| storage(Trouble::Name))
     }
 
     /// Starts a project without a name. Each step is kept from the beginning.
     pub fn new_project(self: &Arc<Self>) -> Result<(), Refusal> {
         let copy = self.fresh_copy()?;
-        let store = Store::create(&copy).map_err(|e| storage(&e))?;
-        let mut desk = Desk::new(store, crate::app::clock()).map_err(|e| storage(&e))?;
+        let store = Store::create(&copy).map_err(storage)?;
+        let mut desk = Desk::new(store, crate::app::clock()).map_err(storage)?;
         self.limit(&mut desk)?;
         let card = Card { step: 0, ..Card::of(&desk) };
         self.take(desk, copy, card)
@@ -296,7 +381,7 @@ impl App {
             Err(e @ StoreError::TooNew { .. }) => return Err(crate::app::cannot_open(&e)),
             Err(e) => e,
         };
-        let damaged = std::fs::read(&copy).map_err(|e| storage(&e))?;
+        let damaged = std::fs::read(&copy).map_err(storage)?;
         let new = self.fresh_copy()?;
         let saved = Store::create(&new).and_then(|store| {
             let mended = mend(&damaged, &store, &now())?;
@@ -318,6 +403,7 @@ impl App {
     /// Opens the user's file. If an earlier session ended before its last steps were written there, those are taken up again.
     pub fn open_project(self: &Arc<Self>, path: &Path) -> Result<(), Refusal> {
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+        File::open(&path).map_err(|e| cannot_read(&path, &e))?;
         // What cannot be opened at all is reported before the open project is put away. A file that does not look like a
         // project may still be one: the first page may be the damaged one.
         match Store::look(&path) {
@@ -332,15 +418,29 @@ impl App {
         if is_open {
             self.finish();
         }
-        let stamp = Stamp::of(&path);
         let copy = self.fresh_copy()?;
-        std::fs::copy(&path, &copy).map_err(|e| storage(&e))?;
+        let mut stamp = Stamp::of(&path);
+        // If somebody writes the file at this moment, half of it would be old.
+        for _ in 0..5 {
+            let _ = std::fs::remove_file(&copy);
+            std::fs::copy(&path, &copy).map_err(|e| {
+                discard(&copy);
+                cannot_read(&path, &e)
+            })?;
+            make_writable(&copy).map_err(storage)?;
+            let after = Stamp::of(&path);
+            if after == stamp {
+                break;
+            }
+            stamp = after;
+        }
         let ready = self.prepare(copy.clone(), false).inspect_err(|_| discard(&copy))?;
         self.finish();
-        for (left, card) in self.cards() {
+        for (left, mut card) in self.cards() {
             if card.file.as_ref() != Some(&path) {
                 continue;
             }
+            card.clear_part(&left);
             if card.step > card.saved_step && card.seen == stamp {
                 drop(ready.desk);
                 discard(&ready.copy);
@@ -365,35 +465,119 @@ impl App {
 
     fn take(self: &Arc<Self>, desk: Desk, copy: PathBuf, card: Card) -> Result<(), Refusal> {
         self.finish();
-        card.write(&copy).map_err(|e| storage(&e))?;
+        card.write(&copy).map_err(storage)?;
         let mark = mark(&copy);
         *lock(&self.workspace.open) = Some(Open { copy, card, mark });
-        *lock(&self.workspace.problem) = None;
+        self.say(None, false);
         self.install(desk);
         self.tell(Event::Saved { saved: self.saved() });
         Ok(())
     }
 
+    /// Says how the last writing went; the window shows it beside the name.
+    fn say(&self, problem: Option<Text>, protected: bool) {
+        *lock(&self.workspace.problem) = problem;
+        *lock(&self.workspace.protected) = protected;
+    }
+
+    /// A complete copy of the open project in the app's own folder, and the last step in it. The project is only held for
+    /// this moment: how long the disk or the server of the person takes, nobody who works has to wait for.
+    fn whole(&self) -> Result<Whole, Trouble> {
+        let open = lock(&self.workspace.open).as_ref().map(|o| (o.copy.clone(), o.card.clone()));
+        let (copy, card) = open.ok_or(Trouble::Gone)?;
+        let made = self.with_desk(|desk| Ok(complete(desk.store(), &copy).map(|p| (p, desk.journal().last_step()))));
+        let (path, step) = made.map_err(|_| Trouble::Gone)?.inspect_err(|e| {
+            self.problems.note("project", "storage", &e.to_string());
+        })?;
+        Ok(Whole { path, step, copy, card })
+    }
+
+    /// Puts the project where the person wants it, with everything that is asked before.
+    fn write(&self, whole: &Whole, target: &Path, known: Option<Stamp>, over: bool) -> Result<Put, Trouble> {
+        let real = behind_links(target);
+        if !over && is_protected(&real) {
+            return Err(Trouble::Protected);
+        }
+        let part = part_of(&real);
+        self.note_part(&whole.copy, Some(part.clone()));
+        let put = put(&whole.path, target, known, &part, &|_: Moment| {});
+        self.note_part(&whole.copy, None);
+        if let Err(e) = &put {
+            self.problems.note("project", "save", &format!("{e:?}"));
+        } else {
+            clear_leftovers(target);
+        }
+        put
+    }
+
+    fn note_part(&self, copy: &Path, part: Option<PathBuf>) {
+        if let Some(open) = lock(&self.workspace.open).as_mut().filter(|o| o.copy == copy) {
+            open.card.part = part;
+            // Without it a crash at the wrong moment leaves a file behind, nothing worse.
+            let _ = open.card.write(&open.copy);
+        }
+    }
+
+    /// Writes to a place the person has chosen. Refuses, with a question for the window, what they have not agreed to.
+    fn write_chosen(
+        &self,
+        whole: &Whole,
+        path: &Path,
+        own: Option<Stamp>,
+        agreed: Agreed,
+    ) -> Result<(Stamp, Option<Text>), Refusal> {
+        let exists = |new: bool| Refusal {
+            code: "exists".into(),
+            text: if new {
+                text!(
+                    "“{}” was written by another program just now. Replace it?",
+                    "„{}“ wurde gerade eben von einem anderen Programm geschrieben. Ersetzen?"; name_of(path)
+                )
+            } else {
+                text!("“{}” exists already. Replace it?", "„{}“ gibt es schon. Ersetzen?"; name_of(path))
+            },
+        };
+        let there = Stamp::of(path);
+        if there.is_some() && !agreed.replace && there != own {
+            return Err(exists(own.is_some()));
+        }
+        // Before a file of an older format gets its copy: a refusal leaves everything as it was.
+        if !agreed.protected && is_protected(&behind_links(path)) {
+            return Err(cannot_save(path, Trouble::Protected));
+        }
+        let kept = self.keep_older(path).map_err(|e| cannot_save(path, e.into()))?;
+        match self.write(whole, path, there, agreed.protected).map_err(|e| cannot_save(path, e))? {
+            Put::Done(stamp) => Ok((stamp, kept)),
+            Put::Changed => Err(exists(true)),
+        }
+    }
+
     /// Gives the project a name and a place, or a new one.
     pub fn save_as(self: &Arc<Self>, path: &Path) -> Result<(), Refusal> {
-        let mut path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
-        if path.extension().is_none_or(|e| !e.eq_ignore_ascii_case(EXTENSION)) {
-            path = PathBuf::from(format!("{}.{EXTENSION}", path.display()));
+        self.save_as_agreed(path, Agreed::default())
+    }
+
+    pub fn save_as_agreed(self: &Arc<Self>, path: &Path, agreed: Agreed) -> Result<(), Refusal> {
+        let path = with_ending(path);
+        {
+            let _alone = lock(&self.workspace.saving);
+            let whole = self.whole().map_err(|e| cannot_save(&path, e))?;
+            let own = whole.card.seen.filter(|_| whole.card.file.as_ref() == Some(&path));
+            let written = self.write_chosen(&whole, &path, own, agreed);
+            let _ = std::fs::remove_file(&whole.path);
+            let (stamp, kept) = written?;
+            if let Some(open) = lock(&self.workspace.open).as_mut().filter(|o| o.copy == whole.copy) {
+                open.card.file = Some(path.clone());
+                open.card.seen = Some(stamp);
+                open.card.saved_step = whole.step;
+                open.card.step = open.card.step.max(whole.step);
+                open.card.older = None;
+                open.card.mended = None;
+                open.card.over_protection = agreed.protected;
+                open.card.write(&open.copy).map_err(storage)?;
+            }
+            self.say(kept, false);
         }
-        let kept = self.keep_older(&path).map_err(|e| storage(&e))?;
-        let (stamp, step) = self.with_desk(|desk| {
-            Ok((replace(desk.store(), &path).map_err(|e| storage(&e))?, desk.journal().last_step()))
-        })?;
-        if let Some(open) = lock(&self.workspace.open).as_mut() {
-            open.card.file = Some(path.clone());
-            open.card.seen = Some(stamp);
-            open.card.saved_step = step;
-            open.card.step = step;
-            open.card.older = None;
-            open.card.mended = None;
-            open.card.write(&open.copy).map_err(|e| storage(&e))?;
-        }
-        *lock(&self.workspace.problem) = kept;
         let (title, formula) = self.state().map(|s| about(&s)).unwrap_or_default();
         self.remember(&path, &title, &formula);
         self.tell(Event::Saved { saved: self.saved() });
@@ -419,7 +603,16 @@ impl App {
 
     /// Writes a copy somewhere else; the project itself stays where it is.
     pub fn save_copy(&self, path: &Path) -> Result<(), Refusal> {
-        self.with_desk(|desk| replace(desk.store(), path).map(|_| ()).map_err(|e| storage(&e)))
+        self.save_copy_agreed(path, Agreed::default())
+    }
+
+    pub fn save_copy_agreed(&self, path: &Path, agreed: Agreed) -> Result<(), Refusal> {
+        let path = with_ending(path);
+        let _alone = lock(&self.workspace.saving);
+        let whole = self.whole().map_err(|e| cannot_save(&path, e))?;
+        let written = self.write_chosen(&whole, &path, None, agreed);
+        let _ = std::fs::remove_file(&whole.path);
+        written.map(|_| ())
     }
 
     /// Called after each step: the working copy has it, the user's file follows.
@@ -440,8 +633,7 @@ impl App {
         };
         if has_file {
             let mut waiting = lock(&self.workspace.waiting);
-            let now = Instant::now();
-            *waiting = Some((waiting.map_or(now, |(since, _)| since), now));
+            *waiting = Some(Waiting::after(*waiting, Instant::now()));
             self.workspace.wake.notify_all();
         }
         self.tell(Event::Saved { saved: self.saved() });
@@ -456,7 +648,7 @@ impl App {
                     let mut waiting = lock(&app.workspace.waiting);
                     loop {
                         match *waiting {
-                            Some((since, last)) if last.elapsed() >= QUIET || since.elapsed() >= LATEST => break,
+                            Some(w) if w.is_due(Instant::now()) => break,
                             _ => {
                                 waiting = app
                                     .workspace
@@ -474,10 +666,23 @@ impl App {
         });
     }
 
-    /// Writes the user's file now, if there is one and it is behind.
+    /// Writes the user's file now, if there is one.
     pub fn write_through(&self) {
-        let Some((target, seen, card)) =
-            lock(&self.workspace.open).as_ref().and_then(|o| Some((o.card.file.clone()?, o.card.seen, o.card.clone())))
+        let _alone = lock(&self.workspace.saving);
+        self.write_now();
+    }
+
+    /// The person has said that the protected file may be replaced, now and as long as they work on it.
+    pub fn write_over_protection(&self) {
+        if let Some(open) = lock(&self.workspace.open).as_mut() {
+            open.card.over_protection = true;
+        }
+        self.write_through();
+    }
+
+    fn write_now(&self) {
+        let Some((target, card)) =
+            lock(&self.workspace.open).as_ref().and_then(|o| Some((o.card.file.clone()?, o.card.clone())))
         else {
             return;
         };
@@ -485,46 +690,79 @@ impl App {
         if card.older.is_some() && card.step <= card.saved_step {
             return;
         }
-        let found = Stamp::of(&target);
-        let changed_elsewhere = found.is_some() && found != seen;
-        let place = if changed_elsewhere { conflict_name(&target) } else { target.clone() };
-        let mut kept = None;
-        let written = self.with_desk(|desk| {
-            Ok(self.keep_older(&place).map_err(|e| StoreError::Io(e.to_string())).and_then(|text| {
-                kept = text;
-                replace(desk.store(), &place).map(|stamp| (stamp, desk.journal().last_step()))
-            }))
-        });
-        let problem = match written {
-            Ok(Ok((stamp, step))) => {
-                if let Some(open) = lock(&self.workspace.open).as_mut() {
-                    open.card.file = Some(place.clone());
-                    open.card.seen = Some(stamp);
-                    open.card.saved_step = step;
-                    let _ = open.card.write(&open.copy);
-                }
-                if changed_elsewhere {
-                    let (title, formula) = self.state().map(|s| about(&s)).unwrap_or_default();
-                    self.remember(&place, &title, &formula);
-                }
-                let conflict = changed_elsewhere.then(|| {
-                    text!(
-                        "“{}” was changed by another program or computer. Your version is now saved as “{}”; the other one is unchanged.",
-                        "„{}“ wurde von einem anderen Programm oder Rechner geändert. Deine Fassung heißt jetzt „{}“, die andere ist unverändert.";
-                        name_of(&target), name_of(&place)
-                    )
-                });
-                conflict.or(kept)
-            }
-            Ok(Err(e)) => Some(text!(
-                "“{}” cannot be written: {}. Your steps are safe in the app and will be saved there as soon as it works again.",
-                "„{}“ lässt sich nicht schreiben: {}. Deine Schritte sind in der App sicher und werden dort gesichert, sobald es wieder geht.";
-                name_of(&target), e
-            )),
-            // No project is open any more.
-            Err(_) => return,
+        let whole = match self.whole() {
+            Ok(whole) => whole,
+            Err(e) => return self.failed(&target, e),
         };
-        *lock(&self.workspace.problem) = problem;
+        let written = self.write_or_keep_both(&whole, &target);
+        let _ = std::fs::remove_file(&whole.path);
+        let (place, stamp, kept) = match written {
+            Ok(written) => written,
+            Err(e) => return self.failed(&target, e),
+        };
+        if let Some(open) = lock(&self.workspace.open).as_mut().filter(|o| o.copy == whole.copy) {
+            open.card.file = Some(place.clone());
+            open.card.seen = Some(stamp);
+            open.card.saved_step = whole.step;
+            open.card.step = open.card.step.max(whole.step);
+            let _ = open.card.write(&open.copy);
+        }
+        let conflict = (place != target).then(|| {
+            let (title, formula) = self.state().map(|s| about(&s)).unwrap_or_default();
+            self.remember(&place, &title, &formula);
+            text!(
+                "“{}” was changed by another program or computer. Your version is now saved as “{}”; the other one is unchanged.",
+                "„{}“ wurde von einem anderen Programm oder Rechner geändert. Deine Fassung heißt jetzt „{}“, die andere ist unverändert.";
+                name_of(&target), name_of(&place)
+            )
+        });
+        self.say(conflict.or(kept), false);
+        self.tell(Event::Saved { saved: self.saved() });
+    }
+
+    /// The person's file, or one beside it if somebody else has written theirs in the meantime.
+    fn write_or_keep_both(&self, whole: &Whole, target: &Path) -> Result<(PathBuf, Stamp, Option<Text>), Trouble> {
+        let there = Stamp::of(target);
+        // A file that is gone is written again; the folder may have been away for a moment.
+        if there.is_none() || there == whole.card.seen {
+            if !whole.card.over_protection && is_protected(&behind_links(target)) {
+                return Err(Trouble::Protected);
+            }
+            let kept = self.keep_older(target)?;
+            if let Put::Done(stamp) = self.write(whole, target, there, whole.card.over_protection)? {
+                return Ok((target.to_owned(), stamp, kept));
+            }
+        }
+        for n in 0..100 {
+            let place = conflict_name(target, n);
+            if let Put::Done(stamp) = self.write(whole, &place, None, false)? {
+                return Ok((place, stamp, None));
+            }
+        }
+        Err(Trouble::Name)
+    }
+
+    fn failed(&self, target: &Path, trouble: Trouble) {
+        let (why, what) = (trouble.reason(), trouble.advice());
+        let name = name_of(target);
+        let safe = if trouble.may_pass() {
+            text!(
+                "Your steps are safe in the app and will be saved there as soon as it works again.",
+                "Deine Schritte sind in der App sicher und werden dort gesichert, sobald es wieder geht."
+            )
+        } else {
+            text!("Your steps are safe in the app.", "Deine Schritte sind in der App sicher.")
+        };
+        let problem = Text::new(
+            format!("“{name}” cannot be saved: {}. {} {}", why.en, what.en, safe.en),
+            format!("„{name}“ lässt sich nicht sichern: {}. {} {}", why.de, what.de, safe.de),
+        );
+        self.say(Some(problem), trouble == Trouble::Protected);
+        if trouble.may_pass() {
+            let now = Instant::now();
+            let mut waiting = lock(&self.workspace.waiting);
+            waiting.get_or_insert(Waiting { since: now, last: now, again: Some(now + AGAIN) });
+        }
         self.tell(Event::Saved { saved: self.saved() });
     }
 
@@ -542,6 +780,7 @@ impl App {
             path: file.map(|f| f.to_string_lossy().into_owned()),
             up_to_date: card.is_some_and(|c| c.file.is_some() && c.saved_step >= c.step),
             problem: lock(&self.workspace.problem).clone(),
+            protected: *lock(&self.workspace.protected),
         }
     }
 
@@ -552,8 +791,9 @@ impl App {
         let behind = lock(&self.workspace.open)
             .as_ref()
             .is_some_and(|o| o.card.file.is_some() && o.card.saved_step < o.card.step);
+        let _alone = lock(&self.workspace.saving);
         if behind {
-            self.write_through();
+            self.write_now();
         }
         self.close();
         *lock(&self.workspace.waiting) = None;
@@ -591,7 +831,8 @@ impl App {
     pub fn unsaved(&self) -> Vec<Known> {
         self.cards()
             .into_iter()
-            .filter(|(_, c)| c.step > c.saved_step)
+            // Also if a crash came in the moment in which the old file was gone and the new one not there yet.
+            .filter(|(_, c)| c.step > c.saved_step || c.file.as_ref().is_some_and(|f| !f.exists()))
             .map(|(copy, c)| Known {
                 name: c.file.as_ref().map(|f| name_of(f)).unwrap_or_default(),
                 interrupted: left_behind(&copy) == Some(true),
@@ -608,10 +849,18 @@ impl App {
     /// Takes up a project from [`App::unsaved`] again.
     pub fn resume(self: &Arc<Self>, copy: &Path) -> Result<(), Refusal> {
         let known = self.cards().into_iter().find(|(p, _)| p == copy);
-        let (copy, mut card) = known.ok_or_else(|| storage(&"it is no longer there"))?;
+        let (copy, mut card) = known.ok_or_else(|| Refusal {
+            code: "missing".into(),
+            text: text!("This project is no longer there.", "Dieses Projekt gibt es nicht mehr."),
+        })?;
+        card.clear_part(&copy);
         let Ready { desk, copy, older, mended } = self.prepare(copy, true)?;
         card.opened_at = now();
         card.older = card.older.or(older);
+        if card.file.as_ref().is_some_and(|f| !f.exists()) {
+            // Nothing of it is in the person's file any more.
+            card.saved_step = 0;
+        }
         if mended.is_some() {
             card = Card { mended, ..Card::of(&desk) };
         }
@@ -622,7 +871,8 @@ impl App {
 
     /// Deletes a project from [`App::unsaved`] for good.
     pub fn forget_unsaved(&self, copy: &Path) {
-        if let Some((copy, _)) = self.cards().into_iter().find(|(p, _)| p == copy) {
+        if let Some((copy, mut card)) = self.cards().into_iter().find(|(p, _)| p == copy) {
+            card.clear_part(&copy);
             discard(&copy);
         }
     }
@@ -669,4 +919,24 @@ fn discard(copy: &Path) {
     let _ = std::fs::remove_file(copy);
     let _ = std::fs::remove_file(Card::path_of(copy));
     let _ = std::fs::remove_file(mark_of(copy));
+    let _ = std::fs::remove_file(copy.with_extension("whole"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_failed_is_tried_again_after_a_while_and_at_once_after_a_change() {
+        let start = Instant::now();
+        let at = |seconds: f64| start + Duration::from_secs_f64(seconds);
+        let first = Waiting::after(None, start);
+        assert!(!first.is_due(at(1.0)) && first.is_due(at(1.6)));
+        // Somebody who never pauses gets their file all the same.
+        let busy = (1..=20).fold(first, |w, second| Waiting::after(Some(w), at(f64::from(second))));
+        assert!(busy.is_due(at(20.1)));
+        let failed = Waiting { since: start, last: start, again: Some(start + AGAIN) };
+        assert!(!failed.is_due(at(29.0)) && failed.is_due(at(30.0)));
+        assert!(Waiting::after(Some(failed), at(5.0)).is_due(at(6.6)));
+    }
 }

@@ -279,47 +279,56 @@ fn individualise(
     }
 }
 
-/// Bonds in six-membered rings of alternating double bonds: single and double are interchangeable there.
-fn alternating(s: &Structure, near: &[Vec<(usize, u8)>]) -> Vec<(usize, usize)> {
-    let mut found = Vec::new();
-    let flat = |i: usize| s.hybrid(near, i) == 2;
-    for a in (0..s.nodes.len()).filter(|i| flat(*i)) {
-        let mut path = vec![a];
-        rings_of_six(near, &flat, &mut path, &mut |ring| {
-            for k in 0..6 {
-                let (x, y) = (ring[k], ring[(k + 1) % 6]);
-                found.push((x.min(y), x.max(y)));
-            }
-        });
+/// Whether the double bonds can be placed so that these bonds have these orders. Every atom keeps as many as it has: that is
+/// another drawing of the same structure. `pi` holds what each atom gives to double and triple bonds.
+fn can_be_drawn(near: &[Vec<(usize, u8)>], pi: &[u8], wanted: &[(usize, usize, u8)]) -> bool {
+    let mut left = pi.to_vec();
+    let mut settled: Vec<(usize, usize)> = Vec::new();
+    for &(a, b, order) in wanted {
+        let more = order - 1;
+        if left[a] < more || left[b] < more {
+            return false;
+        }
+        left[a] -= more;
+        left[b] -= more;
+        settled.push((a.min(b), a.max(b)));
     }
-    found.sort_unstable();
-    found.dedup();
-    found
+    // Only what is connected with these bonds can be drawn differently because of them; the rest stays.
+    let mut touched: Vec<usize> = wanted.iter().flat_map(|w| [w.0, w.1]).filter(|i| pi[*i] > 0).collect();
+    let mut next = 0;
+    while let Some(&at) = touched.get(next) {
+        next += 1;
+        for &(to, _) in &near[at] {
+            if pi[to] > 0 && !touched.contains(&to) {
+                touched.push(to);
+            }
+        }
+    }
+    distribute(near, &touched, &mut left, &mut settled)
 }
 
-fn rings_of_six(
-    near: &[Vec<(usize, u8)>],
-    flat: &impl Fn(usize) -> bool,
-    path: &mut Vec<usize>,
-    report: &mut impl FnMut(&[usize]),
-) {
-    let (first, last) = (path[0], path[path.len() - 1]);
-    if path.len() == 6 {
-        let doubles =
-            (0..6).filter(|k| near[path[*k]].iter().any(|(to, o)| *to == path[(k + 1) % 6] && *o == 2)).count();
-        if near[last].iter().any(|(to, _)| *to == first) && doubles == 3 {
-            report(path);
-        }
-        return;
-    }
-    for i in 0..near[last].len() {
-        let to = near[last][i].0;
-        if to > first && flat(to) && !path.contains(&to) {
-            path.push(to);
-            rings_of_six(near, flat, path, report);
-            path.pop();
+fn distribute(near: &[Vec<(usize, u8)>], atoms: &[usize], left: &mut [u8], settled: &mut Vec<(usize, usize)>) -> bool {
+    let open = |settled: &[(usize, usize)], left: &[u8], i: usize| -> Vec<usize> {
+        let free = |to: &usize| left[*to] > 0 && !settled.contains(&(i.min(*to), i.max(*to)));
+        near[i].iter().map(|(to, _)| *to).filter(free).collect()
+    };
+    // The atom with the fewest ways first: most of the time there is just one.
+    let waiting = atoms.iter().filter(|i| left[**i] > 0).map(|i| (*i, open(settled, left, *i)));
+    let Some((atom, partners)) = waiting.min_by_key(|(_, partners)| partners.len()) else { return true };
+    for to in partners {
+        for more in (1..=left[atom].min(left[to])).rev() {
+            left[atom] -= more;
+            left[to] -= more;
+            settled.push((atom.min(to), atom.max(to)));
+            if distribute(near, atoms, left, settled) {
+                return true;
+            }
+            settled.pop();
+            left[atom] += more;
+            left[to] += more;
         }
     }
+    false
 }
 
 /// Bonds of aromatic rings: rings of five to seven atoms with six electrons that go around, each ring for itself. The answer
@@ -407,9 +416,11 @@ fn small_rings(
 /// Order of a bond in a fragment that has to be part of an aromatic ring.
 pub const AROMATIC: u8 = 4;
 
+/// A fragment is there if one drawing of the structure contains it as a whole. Where the double bonds of a ring stand is a matter of
+/// the drawing, so each single bond of benzene may be a double one, but no drawing has six single bonds.
 fn find_fragment(s: &Structure, fragment: &FragmentSpec) -> bool {
     let near = s.neighbours();
-    let loose = alternating(s, &near);
+    let pi: Vec<u8> = near.iter().map(|list| list.iter().map(|(_, order)| order - 1).sum()).collect();
     let rings = if fragment.bonds.iter().any(|b| b.2 == AROMATIC) { aromatic(s, &near) } else { Vec::new() };
     let hybrids: Vec<u8> = (0..s.nodes.len()).map(|i| s.hybrid(&near, i)).collect();
     let fits = |f: usize, i: usize| {
@@ -424,7 +435,13 @@ fn find_fragment(s: &Structure, fragment: &FragmentSpec) -> bool {
         if order == AROMATIC {
             return rings.contains(&pair);
         }
-        near[i].iter().any(|(to, o)| *to == j && (order == 0 || order == *o || (order < 3 && loose.contains(&pair))))
+        near[i].iter().any(|(to, o)| *to == j && (order == 0 || order == *o || order - 1 <= pi[i].min(pi[j])))
+    };
+    let whole = |placed: &[Option<usize>]| {
+        let stated = fragment.bonds.iter().filter(|(_, _, order)| (1..AROMATIC).contains(order));
+        let wanted: Vec<(usize, usize, u8)> =
+            stated.filter_map(|(a, b, order)| Some((placed[*a]?, placed[*b]?, *order))).collect();
+        wanted.iter().all(|(a, b, order)| near[*a].contains(&(*b, *order))) || can_be_drawn(&near, &pi, &wanted)
     };
     // Visit the fragment's atoms so that each one (but the first) touches an earlier one.
     let mut visit: Vec<usize> = Vec::new();
@@ -439,7 +456,7 @@ fn find_fragment(s: &Structure, fragment: &FragmentSpec) -> bool {
         visit.push(next);
     }
     let mut placed: Vec<Option<usize>> = vec![None; fragment.atoms.len()];
-    place(&visit, 0, &mut placed, s.nodes.len(), &fits, &|f, i, placed: &[Option<usize>]| {
+    place(&visit, 0, &mut placed, s.nodes.len(), &fits, &whole, &|f, i, placed: &[Option<usize>]| {
         fragment.bonds.iter().all(|&(a, b, order)| {
             let other = if a == f {
                 b
@@ -459,13 +476,14 @@ fn place(
     placed: &mut Vec<Option<usize>>,
     n: usize,
     fits: &impl Fn(usize, usize) -> bool,
+    whole: &impl Fn(&[Option<usize>]) -> bool,
     joins: &impl Fn(usize, usize, &[Option<usize>]) -> bool,
 ) -> bool {
-    let Some(&f) = visit.get(depth) else { return true };
+    let Some(&f) = visit.get(depth) else { return whole(placed) };
     for i in 0..n {
         if !placed.contains(&Some(i)) && fits(f, i) && joins(f, i, placed) {
             placed[f] = Some(i);
-            if place(visit, depth + 1, placed, n, fits, joins) {
+            if place(visit, depth + 1, placed, n, fits, whole, joins) {
                 return true;
             }
             placed[f] = None;

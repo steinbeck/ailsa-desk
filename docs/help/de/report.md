@@ -4,7 +4,7 @@ order: 10
 places: report, journal
 words: PDF, drucken, exportieren, Supporting Information, SI, ACS, RSC, Wiley, J. Nat. Prod., CSV, SDF, SMILES, NMReDATA, Word, weitergeben, anonymisieren
 ---
-Der Bericht zeigt den Fall, wie er jetzt ist: die Struktur, worauf sie sich stützt, was offen ist, was dagegen spricht und wie sie gefunden wurde. Solange Du keinen Schluss gezogen hast, steht das dort, und zu sehen ist der erste Kandidat. Das ist eine Reihenfolge, kein Ergebnis.
+Der Bericht zeigt den Fall, wie er jetzt ist: die Struktur, worauf sie sich stützt, was offen ist, was dagegen spricht und wie sie gefunden wurde. Solange Du keinen Schluss gezogen hast, steht das dort, und zu sehen ist der erste Kandidat oder die Struktur, die in der geöffneten Datei stand. Beides ist kein Ergebnis.
 
 Ein Schluss beruht auf den Einträgen, aus denen er gezogen wurde. Änderst Du später etwas daran, zeigt der Bericht weiter die früheren und sagt das oben. Zieh den Schluss noch einmal, um den neuen Stand zu berichten.
 
@@ -30,7 +30,7 @@ Multiplizitäten und Kopplungen stammen aus den integrierten Bereichen des ¹H-S
 | PDF, Webseite | lesen und weitergeben |
 | CSV | Verschiebungen, Zuordnung und Abweichungen in einer Tabellenkalkulation |
 | SDF, SMILES | Strukturen mit Zuordnung in anderen Programmen |
-| NMReDATA | Datenbanken; enthält die verwendeten Korrelationen, nicht die zurückgehaltenen |
+| NMReDATA | Datenbanken; enthält die Struktur Deines Schlusses mit ihrer Zuordnung und die verwendeten Korrelationen, nicht die zurückgehaltenen |
 | SVG, PNG | Zeichnung mit Verschiebungen; Bilder der Spektren, wie Du sie zuletzt gesehen hast |
 
 ## Ein Projekt weitergeben

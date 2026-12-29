@@ -142,9 +142,13 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
         StoreError::Damaged(what) => text!(
             "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
         ),
-        StoreError::Io(what) => text!(
-            "The project file cannot be opened ({}).", "Die Projektdatei lässt sich nicht öffnen ({})."; what
-        ),
+        StoreError::Io(_) | StoreError::Full => {
+            let why = e.reason();
+            Text::new(
+                format!("The project file cannot be opened: {}.", why.en),
+                format!("Die Projektdatei lässt sich nicht öffnen: {}.", why.de),
+            )
+        }
     };
     Refusal { code: "cannot_open".into(), text }
 }
@@ -279,7 +283,9 @@ impl App {
             Command::PeaksPick { spectrum, min_snr, region } => {
                 return measure::pick(self, actor, why, spectrum, *min_snr, region.as_ref());
             }
-            Command::PeaksAdd { spectrum, at, snap } => return measure::add(self, actor, why, spectrum, at, *snap),
+            Command::PeaksAdd { spectrum, at, snap, reach } => {
+                return measure::add(self, actor, why, spectrum, at, *snap, reach.as_deref());
+            }
             Command::PeaksMove { peak, at } => return measure::move_to(self, actor, why, peak, at),
             Command::RangesAdd { spectrum, from, to, protons } => {
                 return measure::range_add(self, actor, why, spectrum, (*from, *to), *protons);

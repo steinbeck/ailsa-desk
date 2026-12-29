@@ -118,6 +118,41 @@ fn links_in_an_archive_are_not_followed() {
     assert_eq!(source.entries().iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), ["1/acqus"]);
     assert!(source.read("1/fid").is_err());
     scan(&*source);
+    // Whoever misses the file learns why.
+    let left: Vec<_> = source.left_out().iter().map(|l| (l.path.as_str(), l.why)).collect();
+    let why = "a link to another place; links are not followed";
+    assert_eq!(left, [("1/fid", why), ("2", why)]);
+}
+
+/// Ninety-six megabytes of zeros in a hundred kilobytes, with limits that would allow them. An aborted measurement is full of
+/// zeros as well, but never so many.
+#[test]
+fn a_file_of_nothing_but_air_is_not_unpacked() {
+    let path = place("air").join("a.zip");
+    archive(&path, |a| {
+        a.start_file("1/fid", SimpleFileOptions::default()).unwrap();
+        let zeros = vec![0u8; 1 << 20];
+        (0..96).for_each(|_| a.write_all(&zeros).unwrap());
+    });
+    let error = open(&path).err().unwrap();
+    assert_eq!(error.kind, ErrorKind::Hostile);
+    assert!(error.message.contains("unpacks to more than 200 times its size"), "{}", error.message);
+    // What packs well but is small stays readable.
+    bomb(&path);
+    assert_eq!(open(&path).unwrap().entries().len(), 1);
+}
+
+#[test]
+fn what_is_wrong_with_an_archive_is_said_in_words_of_our_own() {
+    let folder = place("broken");
+    let path = folder.join("a.zip");
+    bomb(&path);
+    let whole = std::fs::read(&path).unwrap();
+    std::fs::write(&path, &whole[..whole.len() / 2]).unwrap();
+    let error = open(&path).err().unwrap();
+    assert_eq!(error.message, "this is not a ZIP archive, or its end is missing");
+    let error = open(&folder.join("gone.zip")).err().unwrap();
+    assert!(error.message.contains("it does not exist"), "{}", error.message);
 }
 
 #[cfg(unix)]

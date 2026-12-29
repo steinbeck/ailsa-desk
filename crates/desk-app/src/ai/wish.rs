@@ -2,6 +2,7 @@
 //! is now and what it would be. Ids and labels are for tables and programs.
 
 use crate::output::signals::reach;
+use crate::scale::in_words;
 use desk_core::exec::kind_name;
 use desk_core::model::{
     Altered, Atom, Choice, ConclusionKind, Entity, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus, PeakRole,
@@ -55,9 +56,10 @@ fn what(state: &State, entity: &Entity) -> Text {
             text!("bond {one} – {other}", "Bindung {one} – {other}")
         }
         Entity::Peak(p) => {
-            let at = p.at.iter().map(|x| ppm(*x)).collect::<Vec<_>>().join(" / ");
-            let spectrum = state.get::<Spectrum>(&p.spectrum).map_or("", |s| kind_name(s.kind));
-            text!("signal at {at} ppm, {spectrum}", "Signal bei {at} ppm, {spectrum}")
+            let of = state.get::<Spectrum>(&p.spectrum);
+            let spectrum = of.map_or("", |s| kind_name(s.kind));
+            let at = in_words(of.map_or(&[], |s| &s.axes), &p.at);
+            text!("signal at {at}, {spectrum}", "Signal bei {at}, {spectrum}")
         }
         Entity::Range(r) => text!("integral {}–{} ppm", "Integral {}–{} ppm"; ppm(r.from), ppm(r.to)),
         Entity::Rule(r) => {

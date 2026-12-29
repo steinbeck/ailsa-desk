@@ -29,9 +29,10 @@ peak: Id | null,
  */
 proton_shifts: Array<number>, hydrogens: Choice<number>, hybrid: Choice<Hybrid>, charge: number, 
 /**
- * Deviating valence: 4 or 6 for sulfur (sulfoxide, sulfone), 5 for nitrogen and phosphorus.
+ * Number of bonds: 2 for sulfur, 4 in a sulfoxide, 6 in a sulfone; 3 for nitrogen, 5 in a nitro group or an N-oxide; 3 or 5
+ * for phosphorus. More than one leaves the question open. `None`: the usual number, and nobody has said so.
  */
-valence: number | null, 
+valence: Choice<number> | null, 
 /**
  * Atoms with the same value here are equivalent by symmetry and share their signal.
  */

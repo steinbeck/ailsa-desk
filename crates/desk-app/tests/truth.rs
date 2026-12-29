@@ -245,6 +245,43 @@ fn another_candidate_than_the_first() {
     write(&s, "second");
 }
 
+/// Slips and liberties: a shift typed wrongly, one taken away, a correlation held to two bonds, one allowed to be long by the settings,
+/// tries that were taken back, and a second candidate concluded on.
+#[test]
+fn everything_that_makes_a_result_doubtful() {
+    let Some(s) = begun() else { return };
+    let (narrow, far) = (hmbc(&s, 57.93, 19.70), hmbc(&s, 163.11, 17.83));
+    let (typed, bare) = (s.atom(117.32).id, s.atom(47.54).id);
+    let shift = |atom, shift| Command::AtomsSet {
+        atom,
+        shift: Some(shift),
+        hydrogens: None,
+        hybrid: None,
+        charge: None,
+        valence: None,
+        proton_shifts: None,
+    };
+    run(&s, shift(typed, 139.0), "");
+    run(&s, Command::AtomsClearShift { atoms: vec![bare] }, "");
+    run(&s, set(&narrow, Some(LinkStatus::Used), Some([2, 2])), "");
+    run(&s, set(&far, Some(LinkStatus::Used), None), "");
+    run(&s, search(json!({ "long_range": 1 })), "");
+    run(&s, set(&far, Some(LinkStatus::Rejected), None), "");
+    s.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
+    solved(&s);
+    conclude(&s, 2, Language::De, &[]);
+    let said = write(&s, "doubtful");
+    for part in [
+        "C4 139.00 (signal 117.3",
+        "1 of 14 carbons has no shift",
+        "held to fewer bonds",
+        "The settings let",
+        "taken back",
+    ] {
+        assert!(said.contains(part), "{part}");
+    }
+}
+
 /// After a search all atoms were taken back: there is nothing left that a report could show.
 #[test]
 fn nothing_is_left() {
@@ -280,10 +317,76 @@ fn changed_after_the_conclusion() {
     write(&s, "changed");
 }
 
+/// A project that began with a record, before anybody has concluded anything: the structure is that of the file.
+#[test]
+fn began_with_a_record() {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return;
+    }
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../spectro-io/tests/data/nmredata/eugenol");
+    run(&s, Command::DataImport { paths: vec![folder.into()] }, "");
+    let done = s.search();
+    run(&s, Command::CandidatesRank { run: done.id }, "");
+    let report = write(&s, "record");
+    assert!(report.contains("Shown is the structure the opened file came with."));
+}
+
 /// Before any search.
 #[test]
 fn nothing_was_searched() {
     let Some(s) = begun() else { return };
     let _ = s.spectrum(SpectrumKind::Cosy);
     write(&s, "begun");
+}
+
+/// Entered by hand, without a spectrum: the methyl carbons with their shifts and the other atoms, nothing said about bonds.
+fn by_hand(formula: &str, carbons: &[(f64, u8)], others: &[&str]) -> Option<(Session, Vec<Id>)> {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return None;
+    }
+    run(&s, serde_json::from_value(json!({ "cmd": "sample.set", "args": { "formula": formula } })).unwrap(), "");
+    let add = |element: &str, shift: Option<f64>, hydrogens: Vec<u8>, hybrid: Vec<Hybrid>| {
+        let element = element.to_owned();
+        let atom = Command::AtomsAdd { element, shift, hydrogens, hybrid, peak: None, proton_shifts: vec![] };
+        run(&s, atom, "").remove(0)
+    };
+    let mut ids: Vec<Id> = carbons.iter().map(|(ppm, h)| add("C", Some(*ppm), vec![*h], vec![Hybrid::Sp3])).collect();
+    ids.extend(others.iter().map(|e| match *e {
+        "N" => add("N", None, vec![0, 1, 2], vec![Hybrid::Sp2, Hybrid::Sp3]),
+        e => add(e, None, vec![0, 1], vec![Hybrid::Sp2, Hybrid::Sp3]),
+    }));
+    Some((s, ids))
+}
+
+fn also(atom: &Id, args: serde_json::Value) -> Command {
+    let mut all = json!({ "atom": atom });
+    all.as_object_mut().unwrap().extend(args.as_object().unwrap().clone());
+    serde_json::from_value(json!({ "cmd": "atoms.set", "args": all })).unwrap()
+}
+
+/// N,N-dimethylmethanesulfonamide: the bonds of sulfur are stated, those of nitrogen assumed, and the report tells one from the
+/// other.
+#[test]
+fn bonds_stated_and_bonds_assumed() {
+    let Some((s, ids)) = by_hand("C3H9NO2S", &[(37.8, 3), (37.9, 3), (34.3, 3)], &["S", "N", "O", "O"]) else { return };
+    run(&s, also(&ids[3], json!({ "valence": [6] })), "strong bands at 1320 and 1150 in the infrared");
+    run(&s, Command::CandidatesRank { run: s.search().id }, "");
+    conclude(&s, 1, Language::De, &[]);
+    let page = write(&s, "sulfonamide");
+    assert!(page.contains("S1 has 6 bonds") && page.contains("N1 was taken with 3 bonds"), "{page}");
+}
+
+/// The cation of choline chloride.
+#[test]
+fn a_cation() {
+    let carbons = [(54.1, 3), (54.2, 3), (54.3, 3), (55.8, 2), (67.6, 2)];
+    let Some((s, ids)) = by_hand("C5H14NO+", &carbons, &["N", "O"]) else { return };
+    run(&s, also(&ids[5], json!({ "charge": 1, "hydrogens": [0], "hybrid": ["sp3"] })), "sharp lines, no exchange");
+    run(&s, Command::CandidatesRank { run: s.search().id }, "");
+    conclude(&s, 1, Language::En, &[]);
+    assert!(write(&s, "cation").contains("N1 carries the charge +1"));
 }

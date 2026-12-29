@@ -21,7 +21,7 @@ pub enum Hybrid {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 pub struct Choice<T> {
     pub allowed: Vec<T>,
-    /// Why these and no others: `negative in DEPT-135`.
+    /// Why these and no others: `points down in DEPT-135, like CH2`.
     pub basis: Text,
     pub origin: Origin,
 }
@@ -43,6 +43,20 @@ impl<T: Copy + PartialEq> Choice<T> {
     }
 }
 
+/// Projects from before the question could stay open hold a plain number.
+fn number_or_choice<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Choice<u8>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Number(u8),
+        Choice(Choice<u8>),
+    }
+    Ok(Option::<Either>::deserialize(from)?.map(|either| match either {
+        Either::Number(n) => Choice::one(n, Text::default(), Origin::computed("earlier version", "")),
+        Either::Choice(choice) => choice,
+    }))
+}
+
 /// A non-hydrogen atom of the molecule.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 pub struct Atom {
@@ -60,8 +74,10 @@ pub struct Atom {
     pub hydrogens: Choice<u8>,
     pub hybrid: Choice<Hybrid>,
     pub charge: i8,
-    /// Deviating valence: 4 or 6 for sulfur (sulfoxide, sulfone), 5 for nitrogen and phosphorus.
-    pub valence: Option<u8>,
+    /// Number of bonds: 2 for sulfur, 4 in a sulfoxide, 6 in a sulfone; 3 for nitrogen, 5 in a nitro group or an N-oxide; 3 or 5
+    /// for phosphorus. More than one leaves the question open. `None`: the usual number, and nobody has said so.
+    #[serde(default, deserialize_with = "number_or_choice")]
+    pub valence: Option<Choice<u8>>,
     /// Atoms with the same value here are equivalent by symmetry and share their signal.
     pub equivalent: Option<String>,
     /// The label was given by somebody, such as the position in the literature, and stays when atoms are numbered anew.
@@ -80,6 +96,17 @@ pub enum LinkKind {
     Hmbc,
     /// Two protons on neighbouring atoms.
     Cosy,
+}
+
+impl LinkKind {
+    /// Bonds between the coupled nuclei in an ordinary correlation of this kind.
+    pub fn usual_reach(self) -> [u8; 2] {
+        match self {
+            Self::OneBond => [1, 1],
+            Self::Hmbc => [2, 3],
+            Self::Cosy => [3, 3],
+        }
+    }
 }
 
 /// Whether a link takes part in the search.
@@ -107,7 +134,8 @@ pub struct Link {
     /// The atom carrying the (second) proton.
     pub b: Vec<Id>,
     pub status: LinkStatus,
-    /// Bonds between the coupled nuclei, `[2, 3]` for HMBC and `[3, 3]` for COSY unless stated otherwise.
+    /// Bonds between the coupled nuclei if they are others than the usual `[2, 3]` for HMBC and `[3, 3]` for COSY. The usual
+    /// ones are never written here: "an ordinary correlation" is no promise that it cannot be a long one.
     pub reach: Option<[u8; 2]>,
     /// Why the status is what it is.
     pub basis: Text,
@@ -242,7 +270,7 @@ impl Default for SearchSettings {
             // An assumption like any other: made visibly by whoever makes it, never by default.
             forbidden_rings: Vec::new(),
             bredt: true,
-            max_combinations: 24,
+            max_combinations: 1000,
             extra_lsd: String::new(),
             manual_lsd: None,
         }

@@ -20,10 +20,13 @@ import { usualLevel } from "./level";
 import { Map2D } from "./Map2D";
 import { Measure, type Stretch } from "./Measure";
 import { arriveSoon, chosenIn, moveSignal, openMenu, removeChosen, stayWhereItWas, useMarking } from "./marking";
+import { AIM, reachOf } from "./other";
 import { PeakMarks } from "./PeakMarks";
 import { nearestTop2D } from "./place";
 import { RealResolution } from "./RealResolution";
 import { ReferenceHere } from "./ReferenceHere";
+import { RegionMark, RegionWords } from "./RegionHere";
+import { useRegion } from "./region";
 import { SliceTrace } from "./SliceTrace";
 import { type Axis, fromPixel, indexAt, limited, type Span, toPixel, valueAt, whole, zoomed } from "./scale";
 import { drawTrace, largest } from "./trace";
@@ -114,8 +117,9 @@ export function Plot2D({
     click: (px, py, event) => {
       setStretch(null);
       const at = [fromPixel(y, height, py), fromPixel(x, width, px)];
-      if (tool === "peak") void attempt(run("peaks.add", { spectrum: id, at, snap: !event.shiftKey }));
-      const reach = [Math.abs(y[1] - y[0]) * (10 / height), Math.abs(x[1] - x[0]) * (10 / width)] as const;
+      const reach = [reachOf(y, height, AIM), reachOf(x, width, AIM)] as const;
+      if (tool === "peak")
+        void attempt(run("peaks.add", { spectrum: id, at, snap: !event.shiftKey, reach: [...reach] }));
       const top = () => nearestTop2D(data.values, [yAxis, xAxis], at as [number, number], reach);
       if (tool === "reference") askHere({ kind: "reference", spectrum: id, at: top(), x: px, y: py });
       if (tool === "slice") {
@@ -136,17 +140,26 @@ export function Plot2D({
       moveCursor({});
       movePlace(null);
     },
-    back: () => {
-      if (tool === "zoom") lookBack(viewKey);
-    },
+    mayBeDouble: () => tool !== "zoom" && (useViews.getState().back[viewKey]?.length ?? 0) > 0,
+    back: () => lookBack(viewKey),
   };
   useZoomBy(viewKey, factor =>
     set(zoomed(x, (x[0] + x[1]) / 2, factor, xAxis), zoomed(y, (y[0] + y[1]) / 2, factor, yAxis), true),
   );
+  const region = useRegion({
+    view: viewKey,
+    area,
+    handlers,
+    size: [width, height],
+    extent: { is: "plane" },
+    low: height / 2,
+    drawBox: setBox,
+  });
   const pointer = usePointer(area, handlers, setBox, `${x} ${y} ${width} ${height}`);
 
   const peaks = useAll("peak");
   const onKeyDown = (e: KeyboardEvent) => {
+    if (region.onKey(e)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const step = e.shiftKey ? 0.4 : 0.12;
     const [w, h] = [x[1] - x[0], y[1] - y[0]];
@@ -242,8 +255,9 @@ export function Plot2D({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a spectrum is operated with the keyboard
         tabIndex={0}
         role="application"
-        aria-label={`${spectrum.label}, ${axisName(yAxis.nucleus, "ppm")} ${ppm(y[0], 1)} – ${ppm(y[1], 1)}, ${axisName(xAxis.nucleus, "ppm")} ${ppm(x[0])} – ${ppm(x[1])}`}
+        aria-label={`${spectrum.label}, ${axisName(yAxis.nucleus, yAxis.unit)} ${ppm(y[0], 1)} – ${ppm(y[1], 1)}, ${axisName(xAxis.nucleus, xAxis.unit)} ${ppm(x[0])} – ${ppm(x[1])}`}
         onKeyDown={onKeyDown}
+        onBlur={region.stop}
         {...pointer}
       >
         {under ? <Map2D layer={under} x={x} y={y} width={width} height={height} ratio={ratio} areas /> : null}
@@ -279,6 +293,7 @@ export function Plot2D({
           />
           <RealResolution spectrum={spectrum} x={x} y={y} width={width} height={height} />
           <GazeFrame id={id} x={x} y={y} width={width} height={height} />
+          <RegionMark choosing={region.choosing} width={width} height={height} plane />
           {stretch ? (
             <Measure
               stretch={stretch}
@@ -296,14 +311,19 @@ export function Plot2D({
             />
           ) : null}
         </svg>
+        <RegionWords
+          choosing={region.choosing}
+          x={{ axis: xAxis, span: x, length: width }}
+          y={{ axis: yAxis, span: y, length: height }}
+        />
         <ReferenceHere spectrum={spectrum} />
         <AssignHere spectrum={spectrum} />
       </div>
       <div className="plot-right">
-        <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, "ppm")} />
+        <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, yAxis.unit)} />
       </div>
       <div className="plot-bottom">
-        <AxisLine span={x} length={width} side="bottom" name={axisName(xAxis.nucleus, "ppm")} />
+        <AxisLine span={x} length={width} side="bottom" name={axisName(xAxis.nucleus, xAxis.unit)} />
       </div>
     </div>
   );

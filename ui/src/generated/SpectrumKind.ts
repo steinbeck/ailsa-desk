@@ -3,4 +3,4 @@
 /**
  * What was measured.
  */
-export type SpectrumKind = "proton" | "carbon" | "dept45" | "dept90" | "dept135" | "apt" | "other1d" | "cosy" | "tocsy" | "noesy" | "roesy" | "hsqc" | "hmqc" | "hmbc" | "hsqc_tocsy" | "inadequate" | "other2d" | "mass_spectrum" | "infrared" | "uv_vis" | "unknown";
+export type SpectrumKind = "proton" | "carbon" | "dept45" | "dept90" | "dept135" | "apt" | "other1d" | "cosy" | "tocsy" | "noesy" | "roesy" | "hsqc" | "hmqc" | "hmbc" | "hsqc_tocsy" | "inadequate" | "other2d" | "mass_spectrum" | "infrared" | "raman" | "uv_vis" | "unknown";

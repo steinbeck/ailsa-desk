@@ -387,6 +387,17 @@ fn name_of(hydrogens: u8) -> &'static str {
 }
 
 /// What was seen, in the order in which a person would look.
+/// Which way a line points in the picture, and which carbons do so here. `up` is the direction as it was read, after turning the
+/// spectrum over where the shifts ask for it; people see the spectrum as it is.
+fn direction(name: &str, up: bool, turned: bool, like: (&str, &str)) -> Text {
+    let (en, de) = if up != turned { ("up", "oben") } else { ("down", "unten") };
+    Text::new(format!("points {en} in {name}, like {}", like.0), format!("zeigt im {name} nach {de}, wie {}", like.1))
+}
+
+const CH_CH3: (&str, &str) = ("CH and CH3", "CH und CH3");
+const CH2: (&str, &str) = ("CH2", "CH2");
+const C_CH2: (&str, &str) = ("CH2 and C without hydrogen", "CH2 und C ohne Wasserstoff");
+
 fn reasons(e: &Evidence, w: &Weighed, i: usize, count: u8, hydrogens: &[u8]) -> Text {
     let s = &e.signals[i];
     let mut parts = Vec::new();
@@ -401,19 +412,12 @@ fn reasons(e: &Evidence, w: &Weighed, i: usize, count: u8, hydrogens: &[u8]) -> 
             text!("missing in {}", "fehlt im {}"; name)
         } else if v.abs() < 0.15 {
             text!("very weak in {}", "sehr schwach im {}"; name)
-        } else if v > 0.0 {
-            text!("positive in {}", "positiv im {}"; name)
         } else {
-            text!("negative in {}", "negativ im {}"; name)
+            direction(name, v > 0.0, w.turned.dept, if v > 0.0 { CH_CH3 } else { CH2 })
         });
     }
-    if let Some(up) = s.apt {
-        let name = &e.carbon;
-        parts.push(if up > 0.0 {
-            text!("positive in {}", "positiv im {}"; name)
-        } else {
-            text!("negative in {}", "negativ im {}"; name)
-        });
+    if let Some(v) = s.apt {
+        parts.push(direction(&e.carbon, v > 0.0, w.turned.apt, if v > 0.0 { C_CH2 } else { CH_CH3 }));
     }
     if let (Some(v), Some(name)) = (s.dept90, &e.dept90) {
         parts.push(if v.abs() > 0.4 {

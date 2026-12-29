@@ -98,7 +98,7 @@ fn fill(desk: &mut Desk) {
             edited: None,
             non_uniform: false,
             versions: vec![
-                Version { part: "fid".into(), raw: true, recipe: None },
+                Version { part: "fid".into(), raw: true, recipe: None, doubt: None },
                 Version {
                     part: "own".into(),
                     raw: false,
@@ -106,6 +106,7 @@ fn fill(desk: &mut Desk) {
                         dims: vec![dim(Window::Exponential { hz: 1.0 })],
                         baseline: Baseline::Smooth { stiffness: 1e6 },
                     }),
+                    doubt: None,
                 },
             ],
             shown: 1,
@@ -123,7 +124,7 @@ fn fill(desk: &mut Desk) {
             kind: SpectrumKind::Hmbc,
             edited: Some(false),
             non_uniform: true,
-            versions: vec![Version { part: "pdata/1".into(), raw: false, recipe: None }],
+            versions: vec![Version { part: "pdata/1".into(), raw: false, recipe: None, doubt: None }],
             shown: 0,
             axes: vec![axis("13C", 1024, 210.0, 0.0, 125.76), axis("1H", 2048, 10.0, 0.0, 500.13)],
             reference: vec![0.0, 0.0],
@@ -152,13 +153,15 @@ fn fill(desk: &mut Desk) {
             });
         }
         let id = tx.new_id(Kind::Range);
-        let multiplet = Some(Multiplet { shift: 2.85, pattern: "sept".into(), couplings: vec![6.9] });
+        let multiplet =
+            Some(Multiplet { shift: 2.85, pattern: "sept".into(), couplings: vec![6.9], spacing: None, note: None });
         tx.put(Range {
             id,
             spectrum: carbon,
             from: 3.0,
             to: 2.7,
             area: 1.02,
+            line: None,
             protons: Some(1.0),
             multiplet,
             atoms: Vec::new(),

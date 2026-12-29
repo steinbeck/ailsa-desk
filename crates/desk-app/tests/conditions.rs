@@ -336,6 +336,9 @@ fn required_and_forbidden_fragments_are_obeyed() {
         ("[CH3]CO", "[CH3]-[#6]-,:[#8]"),
         ("*1~*~*1", "*1~*~*1"),
         ("O=C1C~C~CO1", "O=[#6]1-,:[#6]~[#6]~[#6]-,:O1"),
+        // A saturated ring is no aromatic one, although each bond of an aromatic ring may be a single one.
+        ("C1CCCCC1", "[#6]1-[#6]-[#6]-[#6]-[#6]-[#6]-1"),
+        ("C1CCCC1", "[#6]1-[#6]-[#6]-[#6]-[#6]-1"),
     ] {
         let drawn: Sketch = ask(&s, "fragments.read", json!({ "text": typed })).unwrap();
         let known = with_pattern(&s, smarts, &all);

@@ -70,7 +70,7 @@ class Project:
                 self.removed.discard(name)
                 if new["type"] == "link" and not decided(new["origin"]):
                     self.proposed["link"][name] = new
-                own = {"peak": ("role", "at"), "atom": ("shift", "proton_shifts", "charge", "valence")}.get(new["type"], ())
+                own = {"peak": ("role", "at"), "atom": ("shift", "proton_shifts", "charge")}.get(new["type"], ())
                 if own and decided(new["origin"]) and (not old or any(old[k] != new[k] for k in own) or new["type"] == "peak"):
                     self.reasons[name] = entry["why"]
                 if new["type"] == "atom":
@@ -102,7 +102,7 @@ class Project:
         for e in self.state.values():
             if e["type"] not in keep or (e["type"] == "link" and e["status"] != "used") or e.get("mode") == "off":
                 continue
-            part = {k: e[k]["allowed"] if k in ("hydrogens", "hybrid") else e[k] for k in keep[e["type"]]}
+            part = {k: e[k]["allowed"] if k in ("hydrogens", "hybrid", "valence") and e[k] else e[k] for k in keep[e["type"]]}
             out[e["id"]] = json.dumps(part, sort_keys=True)
         return out
 
@@ -120,6 +120,14 @@ class Project:
             return self.state[self.conclusion["ranking"]]
         found = [k for k in self.all("ranking") if self.run and k["run"] == self.run["id"]]
         return found[-1] if found else None
+
+    def brought(self):
+        """Bonds of the structure the opened record came with, as long as each atom of the project is one of its atoms."""
+        for drawn in self.all("fragment"):
+            ids = [a["is"] for a in drawn["atoms"]]
+            if drawn["origin"]["from"] == "imported" and set(ids) == {a["id"] for a in self.atoms}:
+                return {frozenset((ids[b["a"]], ids[b["b"]])) for b in drawn["bonds"]}
+        return None
 
     def settings(self):
         return self.run["settings"] if self.run else {**DEFAULTS, **self.state.get("search", {})}

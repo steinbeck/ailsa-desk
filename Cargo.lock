@@ -380,6 +380,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 name = "case-engine"
 version = "0.1.0"
 dependencies = [
+ "leash",
  "proptest",
  "serde",
  "serde_json",
@@ -683,6 +684,7 @@ dependencies = [
  "interprocess",
  "jiff",
  "keyring",
+ "leash",
  "process-wrap",
  "reqwest",
  "serde",
@@ -719,10 +721,12 @@ dependencies = [
  "desk-net",
  "desk-render",
  "jiff",
+ "leash",
  "lookup",
  "md-5",
  "quick-xml",
  "rusqlite",
+ "rustix",
  "schemars",
  "serde",
  "serde_json",
@@ -733,6 +737,7 @@ dependencies = [
  "thiserror",
  "ts-rs",
  "uuid",
+ "winsafe",
  "zip",
 ]
 
@@ -1696,6 +1701,13 @@ dependencies = [
  "euclid",
  "polycool",
  "smallvec",
+]
+
+[[package]]
+name = "leash"
+version = "0.1.0"
+dependencies = [
+ "rustix",
 ]
 
 [[package]]
@@ -3801,6 +3813,12 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
 ]
+
+[[package]]
+name = "winsafe"
+version = "0.0.29"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ef0ffc427f045c0cc9ebffd6f4f91153dcd2a1547b5c3c29ee3f541e16e95c6"
 
 [[package]]
 name = "writeable"

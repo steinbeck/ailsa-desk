@@ -14,6 +14,7 @@ use desk_core::model::{
 };
 use desk_core::problem_of::pose;
 use desk_core::state::{Change, State};
+use desk_core::text::ppm;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -36,8 +37,11 @@ pub struct Case {
     pub found: Option<(Arc<StoredCandidates>, SearchOutcome)>,
     /// Why there are no candidates or no ranking.
     pub trouble: Option<desk_core::text::Text>,
-    /// The structure spoken of: the proposed one, otherwise the first of the list.
+    /// The structure spoken of: the proposed one, without a conclusion the one the opened file came with, otherwise the first
+    /// of the list.
     pub chosen: Option<Candidate>,
+    /// It came with the opened file; no search has found it.
+    pub from_file: bool,
 }
 
 /// What a conclusion was drawn from. Whoever changes any of it later changes the case, not what was concluded.
@@ -144,8 +148,23 @@ fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> 
         Some(key) => l.items.iter().find(|c| c.key == key),
         None => l.items.first(),
     });
+    let mut chosen = chosen.cloned();
+    let mut trouble = trouble;
+    let mut from_file = false;
+    if wanted.is_none() {
+        match super::original::structure(app, &state) {
+            Ok(None) => {}
+            Ok(Some(mut own)) => {
+                // Its place in the list, if the search found it as well.
+                own.rank = list.as_ref().and_then(|l| l.items.iter().find(|c| c.key == own.key)).map_or(0, |c| c.rank);
+                (chosen, from_file) = (Some(own), true);
+            }
+            // Another structure must not take its place.
+            Err(refusal) => (chosen, trouble) = (None, Some(refusal.text)),
+        }
+    }
     let outdated = outdated && run.is_some();
-    Ok(Case { conclusion, outdated, chosen: chosen.cloned(), list, found, trouble, run, state })
+    Ok(Case { conclusion, outdated, chosen, from_file, list, found, trouble, run, state })
 }
 
 /// Number of bonds between the atoms of a structure.
@@ -210,11 +229,7 @@ impl Paths {
 
 /// Bonds between the coupled nuclei that count as usual.
 pub fn usual_reach(kind: LinkKind) -> [u8; 2] {
-    match kind {
-        LinkKind::OneBond => [1, 1],
-        LinkKind::Hmbc => [2, 3],
-        LinkKind::Cosy => [3, 3],
-    }
+    kind.usual_reach()
 }
 
 /// Usual reach of a correlation, or the one stated for it.
@@ -565,8 +580,8 @@ pub fn multiplets(state: &State, positions: &[Position]) -> Vec<Multiplet> {
         let one = (p.protons.len() == 1).then(|| p.hydrogens.first().copied()).flatten();
         for h in p.protons.iter().filter(|h| !p.atoms.first().is_some_and(|a| covered(a, h.listed))) {
             let protons = one.map_or(1.0, f64::from) * p.atoms.len() as f64;
-            // Different protons in one place are one signal of the list.
-            if let Some(same) = out.iter_mut().find(|m| m.ranges.is_empty() && (m.shift - h.shift).abs() < 0.005) {
+            // Different protons that read the same are one signal of the list; the table has them with the same number.
+            if let Some(same) = out.iter_mut().find(|m| m.ranges.is_empty() && ppm(m.shift) == ppm(h.shift)) {
                 same.protons = same.protons.map(|n| n + protons);
                 same.positions = sorted_names(same.positions.drain(..).chain([p.name.clone()]));
                 continue;

@@ -64,6 +64,29 @@
   gap: 10px;
   min-height: 30px;
 }
+.plot-warning {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 0 4px;
+}
+.plot-warning .icon,
+.chip .icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  align-self: center;
+  vertical-align: -2px;
+}
+.plot-doubt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding-block: 2px 4px;
+}
 .plot-head h3 {
   font-weight: 600;
 }
@@ -178,6 +201,18 @@
   width: 100%;
   height: 100%;
 }
+/* Said once in the corner, out of the way of the signals. */
+.map-note {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto 4px 6px;
+  max-width: 60%;
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--chart) 85%, transparent);
+  color: var(--ink-soft);
+  pointer-events: none;
+}
 .overlay {
   position: absolute;
   inset: 0;
@@ -210,6 +245,29 @@
   paint-order: stroke;
   stroke: var(--chart);
   stroke-width: 3px;
+}
+.region-mark path {
+  stroke: var(--focus);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.region-mark circle {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+.region-words {
+  position: absolute;
+  inset: auto 6px 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  pointer-events: none;
+}
+/* The lines of a 1D spectrum stand at the bottom, and the small ones are what matters there. */
+.region-words[data-flat] {
+  inset: 20px 6px auto;
 }
 .zoom-box {
   fill: color-mix(in oklab, var(--sea) 12%, transparent);

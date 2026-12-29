@@ -6,7 +6,7 @@
 //! - **From signal to spectrum:** [`process()`] with a [`Recipe`], [`Unphased`] for turning phases without a new
 //!   transform, [`autophase`], [`baseline`], [`reference`].
 //! - **Measuring:** [`noise`], [`resolution`], [`peaks`] in 1D, [`cross_peaks`] in 2D (free and at known positions),
-//!   [`slices`], [`integrals`], [`multiplets`].
+//!   [`summit`] for a place somebody points at, [`slices`], [`integrals`], [`multiplets`].
 //! - **Drawing:** [`view`] (min/max per screen column, pyramid), [`contours`].
 //! - **Settings:** [`recipe`] uses the names of the app, so its settings can be passed on unchanged.
 //!
@@ -41,6 +41,7 @@ pub mod reference;
 pub mod resolution;
 pub mod slices;
 mod stats;
+pub mod summit;
 mod transform;
 pub mod view;
 pub mod window;

@@ -146,6 +146,7 @@ fn atoms(text: &str) -> Result<(Problem, Assignment), ByHandError> {
             hybrid: vec![hybrid],
             charge,
             valence: special.map(|(_, _, valence)| *valence),
+            or_valences: Vec::new(),
             class: None,
         };
         if found.insert(number, (atom, hydrogens, hybrid)).is_some() {

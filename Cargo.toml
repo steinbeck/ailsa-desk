@@ -33,6 +33,9 @@ criterion = { version = "0.8", default-features = false, features = ["cargo_benc
 async-trait = "0.1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "net"] }
 tempfile = "3"
+# Calls of the system behind a safe interface: exchanging two files, rights, extended attributes.
+rustix = { version = "1", features = ["fs"] }
+winsafe = { version = "0.0.29", features = ["kernel"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -55,6 +58,10 @@ opt-level = 2
 
 # Its tests check hundreds of thousands of structures.
 [profile.dev.package.case-engine]
+opt-level = 2
+
+# Its tests transform, phase and fit real spectra.
+[profile.dev.package.spectro-dsp]
 opt-level = 2
 
 [profile.release]
