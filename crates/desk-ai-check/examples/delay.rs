@@ -215,6 +215,58 @@ fn runs(folder: &Path) {
     row("four at once, each with its project: to its end", whole);
 }
 
+/// The parts of a start, each by one thread and by four at the same time.
+fn alone_and_together(folder: &Path) {
+    let alone = |act: &(dyn Fn(usize) -> Duration + Sync), n: usize| -> Vec<Duration> {
+        std::thread::scope(|s| {
+            let all: Vec<_> = (0..n).map(|i| s.spawn(move || (0..5).map(|_| act(i)).collect::<Vec<_>>())).collect();
+            all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+        })
+    };
+    let timed = |act: &dyn Fn()| {
+        let begun = Instant::now();
+        act();
+        begun.elapsed()
+    };
+    let small = |_: usize| timed(&|| drop((0..200_000).map(|i| vec![i; 8]).collect::<Vec<_>>()));
+    let schema =
+        |_: usize| timed(&|| drop(desk_app::ai::tools::questions().count() + usize::from(whole_schema() == 0)));
+    let service = Service::start(Options::default(), []);
+    let quiet = |_: usize| {
+        let stage = Stage::default();
+        let begun = Instant::now();
+        stage.play(claude_api(&service.address), plan("claude-opus-5-6"));
+        begun.elapsed()
+    };
+    let project = |i: usize| {
+        let name = format!("part-{i}-{:?}.ailsadesk", Instant::now()).replace([':', ' ', '{', '}'], "");
+        timed(&|| {
+            let store = Store::create(&folder.join(&name)).unwrap();
+            let mut desk = Desk::new(store, Box::new(|| "2026-12-29T00:00:00Z".into())).unwrap();
+            for _ in 0..5 {
+                desk.run(&Actor::Human, Command::NotesAdd { about: None, text: "x".into() }, None).unwrap();
+            }
+        })
+    };
+    let engine = |_: usize| timed(&|| drop(desk_ai::Engine::new().unwrap()));
+    let parts: [(&str, &(dyn Fn(usize) -> Duration + Sync)); 5] = [
+        ("200,000 small allocations", &small),
+        ("schema of all commands", &schema),
+        ("run without a project, to its end", &quiet),
+        ("new project and five steps", &project),
+        ("start and end of the runtime", &engine),
+    ];
+    for (name, act) in parts {
+        for n in [1, 2, 4] {
+            row(&format!("{n} at once: {name}"), alone(act, n));
+        }
+    }
+}
+
+fn whole_schema() -> usize {
+    schemars::schema_for!(Command).to_value().to_string().len()
+}
+
 fn main() {
     let place = std::env::args().nth(1).map_or_else(std::env::temp_dir, PathBuf::from);
     std::fs::create_dir_all(&place).unwrap();
@@ -223,6 +275,7 @@ fn main() {
     files(folder.path());
     database(folder.path());
     steps(folder.path());
+    alone_and_together(folder.path());
     runs(folder.path());
     network();
     key_store();

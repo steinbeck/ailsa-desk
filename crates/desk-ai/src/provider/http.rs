@@ -8,6 +8,7 @@ use desk_core::text;
 use desk_core::text::Text;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
 /// How long and how often to try.
@@ -137,7 +138,10 @@ impl Http {
             .connect_timeout(Duration::from_secs(20).min(patience.silence / 2))
             .tcp_keepalive(Duration::from_secs(30));
         if is_loopback(&base) {
-            builder = builder.no_proxy();
+            // Windows names ::1 first for `localhost`, and local services such as Ollama listen on 127.0.0.1 only. Whoever waits for
+            // the first one to fail waits 0.3 s for each connection.
+            let both = [IpAddr::from(Ipv4Addr::LOCALHOST), Ipv6Addr::LOCALHOST.into()].map(|ip| SocketAddr::new(ip, 0));
+            builder = builder.no_proxy().resolve_to_addrs("localhost", &both);
         }
         let client = builder.build().map_err(|e| StopCause::Unexpected(format!("no network client: {e}")))?;
         Ok(Self { client, base, patience })

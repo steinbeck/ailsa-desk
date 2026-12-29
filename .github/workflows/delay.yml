@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04]
+        os: [windows-2025]
     defaults:
       run:
         shell: bash
@@ -42,7 +42,9 @@ jobs:
         run: cargo run -q --locked -p desk-ai-check --example delay
       - name: On the other drive
         run: cargo run -q --locked -p desk-ai-check --example delay -- "$RUNNER_TEMP/delay"
-      - name: Two minutes later
-        run: sleep 120; cargo run -q --locked -p desk-ai-check --example delay
-      - name: The tests, three times
-        run: for i in 1 2 3; do cargo test --locked -p desk-ai-check --test read --test removed 2>&1 | grep -E "^test |finished in"; done
+      - name: The tests, on both drives
+        run: |
+          for i in 1 2; do cargo test --locked -p desk-ai-check -p desk-core --tests 2>&1 | grep -E "Running|finished in"; done
+          export TMP="$RUNNER_TEMP" TEMP="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP"
+          echo "=== now on $TEMP"
+          for i in 1 2; do cargo test --locked -p desk-ai-check -p desk-core --tests 2>&1 | grep -E "Running|finished in"; done
