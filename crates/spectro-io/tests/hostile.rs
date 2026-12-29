@@ -184,3 +184,33 @@ fn links_out_of_a_folder_are_not_followed() {
     }
     scan(&*source);
 }
+
+/// The system does not let the program look: that is something else than a folder without spectra.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_may_not_be_read_says_so() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = place("closed");
+    let inner = root.join("data/inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    let mode = |path: &Path, mode| std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    for closed in [&root.join("data"), &inner] {
+        mode(closed, 0o000);
+        // Protection does not bind root.
+        let bound = std::fs::read_dir(closed).is_err();
+        let opened = open(&root.join("data"));
+        mode(closed, 0o755);
+        if bound {
+            let refused = opened.err().unwrap();
+            assert_eq!(refused.kind, ErrorKind::NotAccessible);
+            assert!(refused.message.contains("permission"), "{}", refused.message);
+        }
+    }
+    // Beside something readable it is named among what was left out.
+    std::fs::write(root.join("data/a.dx"), "##TITLE= x").unwrap();
+    mode(&inner, 0o000);
+    let bound = std::fs::read_dir(&inner).is_err();
+    let source = open(&root.join("data")).unwrap();
+    mode(&inner, 0o755);
+    assert_eq!(source.left_out().iter().any(|l| l.path == "inner"), bound);
+}

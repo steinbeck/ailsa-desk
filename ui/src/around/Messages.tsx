@@ -11,8 +11,12 @@ import { said, useT } from "../i18n";
 import { Button } from "../parts";
 import { Icon } from "../parts/icons";
 
-/** The sentence about the file that was put aside; another one is shown again. */
-const useAside = create<{ text: string | null }>(() => ({ text: null }));
+/** Sentences about the file that were read and put aside. Another one is shown, and these do not come back after it. */
+const useAside = create<{ read: ReadonlySet<string> }>(() => ({ read: new Set() }));
+
+function putAside(text: string, away: boolean): void {
+  useAside.setState(({ read }) => ({ read: new Set(away ? [...read, text] : [...read].filter(r => r !== text)) }));
+}
 
 function useFileProblem(): string | null {
   // The language may change while it stands there.
@@ -26,10 +30,10 @@ export function SaveWord() {
   const t = useT();
   const upToDate = useProject(s => s.saved?.up_to_date ?? true);
   const problem = useFileProblem();
-  const aside = useAside(s => s.text);
+  const read = useAside(s => s.read);
   const word = t(upToDate ? "save.done" : problem ? "save.failed" : "save.pending");
   if (!problem) return <span className="save-word">{word}</span>;
-  const open = aside !== problem;
+  const open = !read.has(problem);
   return (
     <Button
       look="quiet"
@@ -37,7 +41,7 @@ export function SaveWord() {
       className="save-word"
       aria-expanded={open}
       hint={open ? undefined : problem}
-      onPress={() => useAside.setState({ text: open ? problem : null })}
+      onPress={() => putAside(problem, open)}
     >
       {word}
     </Button>
@@ -50,11 +54,11 @@ export function Messages() {
   const isProtected = useProject(s => s.saved?.protected ?? false);
   const { text, news } = useNotice();
   const problem = useFileProblem();
-  const aside = useAside(s => s.text);
+  const read = useAside(s => s.read);
   return (
     <>
-      {problem && problem !== aside ? (
-        <Line text={problem} role="alert" close={() => useAside.setState({ text: problem })}>
+      {problem && !read.has(problem) ? (
+        <Line text={problem} role="alert" close={() => putAside(problem, true)}>
           {failed ? (
             <Button small onPress={() => void saveAs()}>
               {t("save.as")}

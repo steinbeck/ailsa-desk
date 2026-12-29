@@ -393,7 +393,9 @@ struct Ready {
 
 fn look_into(path: &std::path::Path) -> Result<Ready, Box<NotOpened>> {
     let source = spectro_io::source::open(path).map_err(|e| {
-        let what = crate::words::said(&e.message);
+        // The sentence around it says already that it does not open.
+        let reason = ["cannot be opened: ", "cannot be read: "].iter().find_map(|p| e.message.strip_prefix(p));
+        let what = crate::words::said(reason.unwrap_or(&e.message));
         let text = Text::new(
             format!("“{}” cannot be opened: {}.", e.path, what.en),
             format!("„{}“ lässt sich nicht öffnen: {}.", e.path, what.de),
