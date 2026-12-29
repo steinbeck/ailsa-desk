@@ -70,7 +70,7 @@ class Project:
                 self.removed.discard(name)
                 if new["type"] == "link" and not decided(new["origin"]):
                     self.proposed["link"][name] = new
-                own = {"peak": ("role", "at"), "atom": ("shift", "proton_shifts", "charge", "valence")}.get(new["type"], ())
+                own = {"peak": ("role", "at"), "atom": ("shift", "proton_shifts", "charge")}.get(new["type"], ())
                 if own and decided(new["origin"]) and (not old or any(old[k] != new[k] for k in own) or new["type"] == "peak"):
                     self.reasons[name] = entry["why"]
                 if new["type"] == "atom":
@@ -102,7 +102,7 @@ class Project:
         for e in self.state.values():
             if e["type"] not in keep or (e["type"] == "link" and e["status"] != "used") or e.get("mode") == "off":
                 continue
-            part = {k: e[k]["allowed"] if k in ("hydrogens", "hybrid") else e[k] for k in keep[e["type"]]}
+            part = {k: e[k]["allowed"] if k in ("hydrogens", "hybrid", "valence") and e[k] else e[k] for k in keep[e["type"]]}
             out[e["id"]] = json.dumps(part, sort_keys=True)
         return out
 

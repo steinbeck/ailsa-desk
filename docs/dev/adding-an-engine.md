@@ -53,10 +53,12 @@ pub trait Engine: Sync {
 
 ### Atoms, hydrogens, open alternatives
 
-Hydrogen counts and hybridisations may be open in a problem. For an engine with `assigns_atoms`, the search calls `input` and
-`run` once for each combination that agrees with formula and valences; `assignment` holds the values, so the engine never sees
-an open question. An engine without `assigns_atoms` is run once with an empty `assignment`; its structures are compared with
-the problem by kinds of atoms (as many CH3, CH2 ... as required). Links, bonds and rules name atoms and cannot be checked then.
+Hydrogen counts, hybridisations and the numbers of bonds of S, N and P may be open in a problem. For an engine with `assigns_atoms`, the
+search calls `input` and `run` once for each combination that agrees with formula and valences; `assignment` holds the values, and
+`AtomSpec::valence` the number of bonds, so the engine never sees an open question. An engine without `assigns_atoms` is run once for each
+way to read the numbers of bonds, with an empty `assignment`; its structures are compared with the problem by kinds of atoms (as many
+CH3, CH2 ... as required). A number of bonds other than the usual one stands for a group (`formula::group`); an engine that cannot say
+where double bonds lead lists more, and the check removes the rest. Links, bonds and rules name atoms and cannot be checked then.
 They are reported as unused and unchecked, and the functions in `insight` refuse such an engine.
 
 ### Ending
@@ -67,7 +69,7 @@ They are reported as unused and unchecked, and the functions in `insight` refuse
 |---|---|
 | `Refused(text)` | The program did not accept the input. |
 | `Contradiction(text)` | It accepted it and found that nothing can satisfy it. Counts as a complete search without solution. |
-| `Cancelled`, `TimeLimit` | `task.cancel` was set, or `task.deadline` passed. Return within about a second and leave no process behind. |
+| `Cancelled`, `TimeLimit` | `task.cancel` was set, or `task.deadline` passed. Return within about a second and leave no process behind. Start the program with `process::start`: then it also ends if the core is killed. |
 | `SolutionLimit` | There are, or may be, more than `task.max_solutions`. |
 | `Failed(text)` | It crashed, or the output breaks off or cannot be read. |
 | `Complete` | None of these, and there is evidence for it: a closing line, a count that matches. An empty output is no evidence. |

@@ -110,12 +110,11 @@ impl History {
     }
 }
 
-/// Whether a change touches what an atom has beside hydrogens and hybridisation, which carry a reason of their own.
+/// Whether a change touches what an atom has beside hydrogens, hybridisation and bonds, which carry a reason of their own.
 fn own_values_changed(before: Option<&Entity>, now: &Atom) -> bool {
     match before {
         Some(Entity::Atom(was)) => {
-            (was.shift, was.charge, was.valence) != (now.shift, now.charge, now.valence)
-                || was.proton_shifts != now.proton_shifts
+            (was.shift, was.charge) != (now.shift, now.charge) || was.proton_shifts != now.proton_shifts
         }
         _ => true,
     }
@@ -164,8 +163,8 @@ fn hydrogens(allowed: &[u8]) -> (String, String) {
             _ => all.concat(),
         }
     };
-    if allowed == [1] {
-        ("1 hydrogen".into(), "1 Wasserstoff".into())
+    if allowed.last() == Some(&1) {
+        (format!("{} hydrogen", list("or")), format!("{} Wasserstoff", list("oder")))
     } else if allowed == [0] {
         ("no hydrogen".into(), "keinen Wasserstoff".into())
     } else {
@@ -611,13 +610,11 @@ fn of_atom(state: &State, history: &History, atom: &Atom, push: &mut impl FnMut(
         let text = text!("{name} carries the charge {:+}", "{name} trägt die Ladung {:+}"; atom.charge);
         push(&atom.id, text, &history.reason(&atom.id), &atom.origin);
     }
-    if let Some(valence) = atom.valence {
-        push(
-            &atom.id,
-            text!("{name} has {valence} bonds", "{name} hat {valence} Bindungen"),
-            &history.reason(&atom.id),
-            &atom.origin,
-        );
+    // The usual number that nobody has stated is among what speaks against the result.
+    if let Some(bonds) = atom.valence.as_ref().filter(|v| v.origin.is_decision()) {
+        let n = desk_core::exec::bonds_named(&bonds.allowed);
+        let text = Text::new(format!("{name} has {} bonds", n.en), format!("{name} hat {} Bindungen", n.de));
+        push(&atom.id, text, &bonds.basis, &bonds.origin);
     }
     // What the app had said, or that it had said the same.
     let compared = |new: (String, String), old: Option<(String, String)>| -> (String, String) {

@@ -37,14 +37,12 @@ pub struct Receipt {
 
 impl From<StoreError> for Refusal {
     fn from(e: StoreError) -> Self {
-        Self {
-            code: "storage".into(),
-            text: text!(
-                "The change was not saved and therefore not made: {}.",
-                "Die Änderung ließ sich nicht speichern und wurde deshalb nicht ausgeführt: {}.";
-                e
-            ),
-        }
+        let why = e.reason();
+        let text = Text::new(
+            format!("The change was not saved and therefore not made: {}.", why.en),
+            format!("Die Änderung ließ sich nicht speichern und wurde deshalb nicht ausgeführt: {}.", why.de),
+        );
+        Self { code: "storage".into(), text }
     }
 }
 

@@ -57,3 +57,9 @@ More of them, with other dice:
 python tests/engines/known/make_complete.py <archive>/bin/surge 7 500 > more.txt
 AILSA_DESK_LSD=<archive>/bin/lsd AILSA_DESK_COMPLETE=$PWD/more.txt cargo test --release -p case-engine --test known small
 ```
+
+## Fragments in structures
+
+`known/fragments.txt`: 52 structures, those with alternating double bonds in every way to draw them, and for each which of 59 fragments
+with bond orders it contains. `make_fragments.py` lists the placements of the double bonds and lets RDKit look in each of them.
+`cargo test -p case-engine --test fragments` needs no engine.

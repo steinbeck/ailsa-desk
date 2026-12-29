@@ -97,6 +97,16 @@ and names the others one by one, with the reason; a new miss is an error there, 
 | 13C isoflavone | 8° | one line of five |
 | DEPT-135 of the example | 7° | 4° with the broadening the vendor used |
 
+**When the phase is uncertain.** `AutoPhase` tells how much worse the lines would look a quarter turn further (`contrast`). In 171 measurements (all public
+data and the development cases of the proposals) this was above 0.33 or below 0.25; five of the six below have a phase of the vendor as well,
+and in each the automatic one was wrong, by 36 to 85 degrees. Below 0.3 it is called uncertain. The app (`crates/desk-app/src/phase.rs`) then
+takes the phase stored by the vendor's software if it suits the lines about as well; if there is none, the spectrum carries a notice until
+somebody has looked at the phase. The HSQC of anethole is such a case: its lines ask for phases up to 90 degrees apart in the indirect dimension,
+in the vendor's spectrum too, and no straight line suits them all.
+
+Which lines of an APT point up is a convention, so the app keeps the side the vendor's spectrum has them on. Without one it says that the
+spectrum may be upside down.
+
 An HMBC with echo/antiecho has no common phase in the direct dimension (long-range couplings turn each line differently); use the
 magnitude there.
 

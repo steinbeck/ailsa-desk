@@ -14,7 +14,7 @@ use case_engine::insight::{
 };
 use case_engine::lsd::Lsd;
 use case_engine::problem::{
-    AtomSet, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec, Statement,
+    AtomSet, AtomSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem, RuleSpec, Statement,
 };
 use case_engine::search::{Cancel, Candidate, Limits, Outcome, SearchResult, search_with};
 use common::{LIMITS, Naive, atom, bond, cases, drawn, held, hmbc, is_right, link, program, round, with};
@@ -681,15 +681,23 @@ proptest! {
         open in any::<bool>(),
         ring in prop::option::of(3u8..6),
         limit in prop_oneof![Just(20_000u32), Just(40)],
-        equal in 0u8..4,
+        equal in 0u8..6,
     ) {
         let Some(desk) = Desk::new() else { return Ok(()) };
         let c = |n: u8, h: u8, y: u8| atom("C", &format!("C{n}"), Some(f64::from(n)), &[h], &[y]);
         let other = |e: &str, n: u8, h: u8, y: u8| atom(e, &format!("{e}{n}"), None, &[h], &[y]);
+        let loose = |e: &str, n: u8, others: &[u8]| {
+            AtomSpec { or_valences: others.to_vec(), ..atom(e, &format!("{e}{n}"), None, &[0], &[2, 3]) }
+        };
+        let nitro = AtomSpec { valence: Some(5), ..other("N", 4, 0, 2) };
         let (atoms, hydrogens) = match equal {
             // Two or three atoms that are the same to LSD as long as no entry tells them apart.
             0 => (vec![c(1, 3, 3), c(2, 2, 3), c(3, 2, 3), other("O", 4, 0, 3), other("O", 5, 0, 3), c(6, 3, 3), other("O", 7, 0, 3)], 10),
             1 => (vec![c(1, 2, 2), c(2, 2, 3), c(3, 1, 2), other("N", 4, 0, 2), other("N", 5, 0, 2), c(6, 3, 3), other("O", 7, 0, 3)], 8),
+            // How many bonds S has is open: thioether, sulfoxide or sulfone, with two equal oxygens.
+            4 => (vec![c(1, 3, 3), c(2, 2, 3), c(3, 2, 3), loose("O", 4, &[]), loose("O", 5, &[]), loose("S", 6, &[4, 6]), c(7, 3, 3)], 10),
+            // A nitrogen of a nitro group beside one that may be: in some combinations both are the same to LSD.
+            5 => (vec![c(1, 3, 3), c(2, 2, 3), c(3, 3, 3), nitro, loose("N", 5, &[5]), loose("O", 6, &[]), loose("O", 7, &[])], 8),
             _ => (vec![c(1, 0, 2), c(2, 1, 3), c(3, 2, 3), c(4, 3, 3), c(5, 3, 3), c(6, 3, 3), other("O", 7, 0, 2)], 12),
         };
         let mut p = Problem { atoms, hydrogens: Some(hydrogens), long_range: tolerance, long_range_reach: 4, ..Problem::default() };
@@ -698,7 +706,7 @@ proptest! {
         p.rules = rule.into_iter().collect();
         p.fragments = fragment.into_iter().collect();
         p.forbidden_rings = ring.into_iter().collect();
-        if equivalent {
+        if equivalent && equal != 5 {
             p.atoms[3].class = Some(7);
             p.atoms[4].class = Some(7);
         }
@@ -712,7 +720,7 @@ proptest! {
         let lsd = search_with(&desk.engine, &p, folder.path(), Limits { solutions: limit, ..LIMITS }, &desk.cancel, &|_| {});
         let names = |r: &SearchResult| r.candidates.iter().map(|c| c.identity.clone()).collect::<BTreeSet<_>>();
         // Which of two equal oxygens is which is no question as long as nobody asks it: LSD then lists one of both ways.
-        let same = |a: &SearchResult, b: &SearchResult| names(a) == names(b) && (equal < 2 || all_of(a) == all_of(b));
+        let same = |a: &SearchResult, b: &SearchResult| names(a) == names(b) && (!matches!(equal, 2 | 3) || all_of(a) == all_of(b));
         if lsd.outcome == Outcome::SolutionLimit && limit == 40 {
             prop_assert!(all_of(&lsd).is_subset(&all_of(&naive)));
         } else {

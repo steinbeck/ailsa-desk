@@ -53,6 +53,10 @@
   display: flex;
   gap: 4px;
 }
+/* Several long answers stand below the text instead of beside it. */
+.doubt:has(.doubt-actions > :nth-child(3)) .doubt-actions {
+  grid-column: 2 / -1;
+}
 .culprits li {
   display: flex;
   align-items: center;

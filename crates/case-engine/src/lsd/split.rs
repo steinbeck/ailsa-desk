@@ -146,6 +146,7 @@ mod tests {
             hybrid: vec![3],
             charge: 0,
             valence: None,
+            or_valences: Vec::new(),
             class: None,
         };
         let link = |(i, (a, b)): (usize, &(usize, usize))| LinkSpec {

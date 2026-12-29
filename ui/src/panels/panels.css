@@ -30,7 +30,7 @@
 }
 .atom-main {
   display: grid;
-  grid-template-columns: 50px minmax(38px, auto) 1fr auto 24px;
+  grid-template-columns: minmax(50px, auto) minmax(38px, auto) 1fr auto 24px;
   align-items: baseline;
   gap: 6px;
   flex: 1;
@@ -121,10 +121,38 @@
 .field.short {
   width: 96px;
 }
+/* In a low window the form scrolls, and its buttons stay in sight. */
+.popover:has(> .dialog > .form) {
+  overflow: auto;
+}
 .form-end {
+  position: sticky;
+  bottom: 0;
   display: flex;
   justify-content: space-between;
-  margin-top: 4px;
+  margin: 4px -14px -12px;
+  padding: 8px 14px 12px;
+  background: var(--panel-raised);
+}
+.formula-ion {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+}
+/* Beside the answers it belongs to, and closer to them than the next question. */
+.reason {
+  margin-block: -5px 0;
+  margin-inline-start: 120px;
+}
+.bond-words {
+  padding: 0;
+  list-style: none;
+}
+.bond-words [data-chosen] {
+  color: var(--ink);
+}
+.form .set-line {
+  grid-template-columns: 112px 1fr;
+  gap: 4px 8px;
 }
 .choices {
   display: flex;
@@ -242,10 +270,10 @@
 .notice-line {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-inline: auto;
-  padding: 2px 4px 2px 12px;
-  border-radius: var(--radius);
+  padding: 3px 12px 3px 14px;
+  border-bottom: 1px solid var(--rule);
   background: var(--beach);
   color: light-dark(#4a2f02, #f6e8c4);
 }

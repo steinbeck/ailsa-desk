@@ -5,7 +5,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useCandidates } from "../core/candidates";
 import { Refused, request } from "../core/client";
-import { hydrogensName, prettyFormula } from "../core/formula";
+import { hydrogensName, prettyIon } from "../core/formula";
 import { useProject } from "../core/project";
 import { hover, pickMany, useHoverLit, useLit } from "../core/selection";
 import type { Check } from "../generated/Check";
@@ -104,7 +104,7 @@ function Head({ report }: { report: ReportData }) {
   const { structure, place, mass } = report;
   const facts: [string, ReactNode][] = [];
   if (report.formula) {
-    const formula = prettyFormula(report.formula);
+    const formula = prettyIon(report.formula, report.charge);
     const n = report.unsaturation;
     facts.push([t("report.formula"), n === null ? formula : t("report.formulaText", { formula, n })]);
   }

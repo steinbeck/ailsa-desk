@@ -122,6 +122,9 @@ pub fn overview(state: &State) -> String {
         }
         let version = if part.is_empty() { String::new() } else { format!(", version {part}") };
         let _ = writeln!(out, "{version}{raw}, {peaks} peaks");
+        if let Some(doubt) = s.versions.get(s.shown as usize).and_then(|v| v.doubt.as_ref()) {
+            let _ = writeln!(out, "    {}", doubt.en);
+        }
     }
     let links = |status: LinkStatus| state.all::<Link>().filter(|l| l.status == status).count();
     let _ = writeln!(
@@ -176,8 +179,14 @@ pub fn atoms(state: &State) -> String {
         if a.charge != 0 {
             let _ = write!(out, "  charge {}", a.charge);
         }
-        if let Some(v) = a.valence {
-            let _ = write!(out, "  valence {v}");
+        if let Some(v) = &a.valence {
+            let _ = write!(
+                out,
+                "  bonds {} ({}: {})",
+                desk_core::exec::bonds_named(&v.allowed).en,
+                by(&v.origin),
+                v.basis.en
+            );
         }
         if let Some(e) = &a.equivalent {
             let _ = write!(out, "  equivalent group {e}");

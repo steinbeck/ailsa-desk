@@ -6,7 +6,7 @@
 //! the statements the check cannot test, and it is a second opinion.
 
 use super::{Bench, InsightError, Lab};
-use crate::assign::{assign, kinds_of_problem, kinds_of_structure, written_like};
+use crate::assign::{Assigned, assign, kinds_of_problem, kinds_of_structure, written_like};
 use crate::check::span;
 use crate::graph::Structure;
 use crate::problem::{BondSpec, Problem, Statement};
@@ -91,9 +91,15 @@ pub struct Hypothesis {
 pub fn hypothesis(lab: &Lab<'_>, problem: &Problem, structure: &Structure) -> Result<Hypothesis, InsightError> {
     let bench = Bench::open(lab)?;
     let structure = written_like(problem, structure);
+    // The structure answers the question how many bonds each atom has. If atoms are named, there may be several ways to
+    // give its atoms to them.
+    let (readings, _) = problem.readings();
+    let settled: Vec<_> = readings.iter().map(|r| problem.with_valences(&r.valences)).collect();
+    let apart = |p: &Problem| differences(p, &structure);
+    let nearest = settled.iter().map(|p| apart(p)).min_by_key(Vec::len).unwrap_or_else(|| apart(problem));
     let mut answer = Hypothesis {
         verdict: Verdict::OtherAtoms,
-        differences: differences(problem, &structure),
+        differences: nearest,
         assignments: Vec::new(),
         objections: Vec::new(),
         at_least: 0,
@@ -105,7 +111,21 @@ pub fn hypothesis(lab: &Lab<'_>, problem: &Problem, structure: &Structure) -> Re
         return Ok(answer);
     }
     // The engine has to be asked only once, with everything given; it needs little of the time.
-    let found = assign(problem, &structure, MOST, Instant::now() + bench.remaining() * 3 / 4);
+    let until = Instant::now() + bench.remaining() * 3 / 4;
+    let same: Vec<&Problem> = settled.iter().map(AsRef::as_ref).filter(|p| apart(p).is_empty()).collect();
+    let mut best: Option<(usize, &Problem, Assigned)> = None;
+    for (i, p) in same.iter().enumerate() {
+        let left = until.saturating_duration_since(Instant::now());
+        let found = assign(p, &structure, MOST, Instant::now() + left / u32::try_from(same.len() - i).unwrap_or(1));
+        let cost = found.best.first().map_or(usize::MAX, |b| b.cost(p));
+        if best.as_ref().is_none_or(|b| cost < b.0) {
+            best = Some((cost, p, found));
+        }
+        if cost == 0 {
+            break;
+        }
+    }
+    let Some((_, problem, found)) = best else { return Ok(answer) };
     answer.at_least = found.at_least;
     answer.complete = found.complete;
     answer.verdict = match &found.best[..] {

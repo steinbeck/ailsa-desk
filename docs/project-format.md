@@ -89,7 +89,7 @@ Every entity has a `type` and an `id`. The letters of the id name the kind; numb
 | `s1` | `spectrum` | experiment, axes, versions with their processing, referencing, noise |
 | `p1` | `peak` | |
 | `i1` | `range` | integral, multiplet |
-| `a1` | `atom` | shift, hydrogens, hybridisation, each with basis and origin |
+| `a1` | `atom` | shift, charge; hydrogens, hybridisation and number of bonds, each with the values allowed, basis and origin. No number of bonds (`valence: null`): the usual one, and nobody has said so |
 | `l1` | `link` | correlation: atoms on both sides, status, reach |
 | `b1`, `n1`, `f1` | `bond`, `rule`, `fragment` | what is required or forbidden |
 | `search` | `search` | settings and limits |

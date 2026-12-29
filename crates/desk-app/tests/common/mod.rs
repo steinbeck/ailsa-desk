@@ -118,6 +118,11 @@ impl Session {
                 Some("199.95 ppm is typical of C=O".into()),
             )
             .unwrap();
+        self.search()
+    }
+
+    /// Searches with what is entered and waits for the end.
+    pub fn search(&self) -> EngineRun {
         let run = self.run(Command::SearchStart { long_range: None }).unwrap().remove(0);
         let end = Instant::now() + Duration::from_secs(60);
         loop {

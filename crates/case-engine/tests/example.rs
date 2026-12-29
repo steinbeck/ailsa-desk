@@ -44,6 +44,7 @@ fn atoms() -> Vec<AtomSpec> {
         hybrid,
         charge: 0,
         valence: None,
+        or_valences: Vec::new(),
         class: None,
     };
     let mut atoms: Vec<AtomSpec> = SHIFTS

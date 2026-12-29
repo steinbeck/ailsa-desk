@@ -16,11 +16,17 @@ readable.
 - The window follows an AI into the part of the spectrum it looks at, and a frame shows that part.
 - The model is named in the bar as long as a run is on show; its instructions can be read in the app, with their version, which is
   also in the record.
-- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out.
+- Spectra can be enlarged with the keyboard: `Z`, and with Shift back out. `B` chooses a region with the arrow keys, for every tool.
 - A second AI can be asked to refute the conclusion, beside the conclusion and under *Doubts*, with a model of your choice. Its
   objections stand beside the conclusion and in the report.
 - The AI bar shows how much of your subscription is used, as Claude Code reports it.
 - The limit of an AI run can be changed while it works, and raised to go on when it is reached.
+- Sulfoxides, sulfones, nitro groups, N-oxides and phosphates: the number of bonds of S, N and P can be entered for an atom, or left
+  open so that the search tries each.
+- Salts: write the charge behind the formula of the ion (C5H14NO+) and say which atom carries it.
+- The form of an atom has the number of equivalent atoms, and shows why its hydrogens and its hybridisation were proposed.
+- A line can be given to a second atom without taking it from the first.
+- Below the list of atoms you read whether the hybridisations agree with the double bond equivalents of the formula.
 
 ### Changed
 
@@ -39,8 +45,15 @@ readable.
 - A multiplet drawn over an integral counted its protons twice.
 - Integrals on the foot of the solvent or on a sloping baseline were several times too large. A straight line is taken off now and
   shown, and the number is marked as less certain. New limits change the number of protons with the area.
+- Nitrogen was taken with three bonds and sulfur with two without a word, so a nitro compound or a sulfone was missing among the
+  structures. If the formula allows another number and nobody has said anything, the app now asks, and says so beside the result.
+- Renaming an atom turned its proposed hydrogens and hybridisation into decisions of yours.
+- Proposing atoms again moved a charge you had entered.
 - An AI got mass, infrared and UV spectra as if they were shifts in ppm, a mass cut to two digits. It now gets m/z with four digits, cm⁻¹
   and nm, and reads what you read beside a peak: the ion of the formula, or that C=O absorbs there. Pictures name these units too.
+- A long message, for example about a project of an older version, lay on top of the AI bar and the name of the project. Messages now have a
+  line of their own below, and in a narrow window the AI bar has one too.
+- The slider for contours and height moves visibly with the arrow keys.
 - Raw data that have to be turned round appeared mirrored: FIDs in JCAMP-DX files of Magritek Spinsolve and Oxford Instruments, and Bruker
   folders that TopSpin made from data of other consoles (`REVERSE`). The spectra looked plausible; if you worked with such a file,
   please open it again.
@@ -77,6 +90,8 @@ readable.
   now; anything else is shown to you and to nobody else.
 - Claude Code no longer keeps a copy of the conversation and the pictures on your computer. Where you agree, the app now says what Claude
   Code adds by itself.
+- An uncertain automatic phase is said, with a way to the phase tool and a button for "the phase is right". Where the spectrometer's
+  software stored a phase, that one is used instead. An APT is no longer turned upside down by "Automatic".
 
 ## [0.1.0] - not yet released
 
@@ -110,6 +125,10 @@ The first preview. It is a prototype: please check its results, and expect error
 - **Known compounds**: a separate search in a database of 1.1 million compounds, an optional download.
 - **Record**: every step with its reason, undo and redo without limit, the searches with what changed between them and the way back to an
   earlier one, one project file with everything in it, recovery after a crash and of damaged files.
+- **Your file stays yours**: a version that somebody else saves at the same moment is kept, a write-protected file is only replaced if you
+  say so, and rights, labels and links stay.
+- **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot swell or
+  reach outside their folder, and nothing connects to the network without being asked.
 - **Files from strangers** are safe to open: text stays text in the window and in everything the app writes, archives cannot reach outside
   their folder, what they unpack to is limited, and nothing connects to the network without being asked.
 - **Look back**: the project as it was after each step, one by one or played, with what the AI said; the record can be searched by words,

@@ -735,9 +735,10 @@ fn put_version(
     tx: &mut desk_core::state::Transaction<'_>,
     mut spectrum: Spectrum,
     recipe: desk_core::model::Recipe,
+    doubt: Option<Text>,
     made: &Dataset,
 ) {
-    let version = Version { part: OWN.into(), raw: false, recipe: Some(recipe) };
+    let version = Version { part: OWN.into(), raw: false, recipe: Some(recipe), doubt };
     match spectrum.versions.iter_mut().position(|v| v.part == OWN) {
         Some(i) => {
             if let Some(slot) = spectrum.versions.get_mut(i) {
@@ -771,7 +772,8 @@ pub fn process(
     app.change(|desk| {
         desk.record(actor, command, why, |tx| {
             let text = text!("Processed {}", "{} verarbeitet"; spectrum.label);
-            put_version(tx, spectrum, recipe.clone(), &made);
+            // whoever chose these settings has seen what they do
+            put_version(tx, spectrum, recipe.clone(), None, &made);
             Ok(Done::new(text))
         })
     })
@@ -793,14 +795,19 @@ pub fn auto_phase(app: &Arc<App>, actor: &Actor, why: Option<String>, id: &Id) -
         )));
     }
     let unphased = spectro_dsp::Unphased::new(&raw, &recipe).map_err(fail)?;
-    let found = spectro_dsp::autophase::find(&unphased, &recipe).map_err(fail)?;
-    found.apply(&mut recipe);
+    let phased = crate::phase::phase(&unphased, &mut recipe, &|| app.vendor_of(&spectrum));
+    if let Some(e) = phased.failure {
+        return Err(fail(e));
+    }
     let made = spectro_dsp::process(&raw, &recipe).map_err(fail)?;
     let recipe = from_dsp(&recipe);
     app.change(|desk| {
         desk.record(actor, Command::SpectrumAutoPhase { spectrum: id.clone() }, why, |tx| {
-            let text = text!("Phased {} automatically", "{} automatisch phasiert"; spectrum.label);
-            put_version(tx, spectrum.clone(), recipe, &made);
+            let mut text = text!("Phased {} automatically", "{} automatisch phasiert"; spectrum.label);
+            if let Some(more) = phased.doubt.as_ref().or(phased.note.as_ref()) {
+                text = Text::new(format!("{}: {}", text.en, more.en), format!("{}: {}", text.de, more.de));
+            }
+            put_version(tx, spectrum.clone(), recipe, phased.doubt.clone(), &made);
             Ok(Done::new(text))
         })
     })
@@ -818,7 +825,7 @@ pub fn show_version(
     let mut index = spectrum.versions.iter().position(|v| v.part == part);
     if index.is_none() && crate::spectra::is_of_run(part) && app.read_version(&spectrum, part).is_ok() {
         // One entry is enough for the single spectra of a run, however many are looked at.
-        let entry = Version { part: part.to_owned(), raw: false, recipe: None };
+        let entry = Version { part: part.to_owned(), raw: false, recipe: None, doubt: None };
         index = spectrum.versions.iter().position(|v| crate::spectra::is_of_run(&v.part));
         match index.and_then(|i| spectrum.versions.get_mut(i)) {
             Some(slot) => *slot = entry,
