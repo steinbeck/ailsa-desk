@@ -1,5 +1,5 @@
 # New or changed packages of a pull request: known vulnerabilities and licences.
-# Licences of everything that is shipped are checked by cargo-deny, tools/licences.py and the build of the Python runtime.
+# Licences are checked by cargo-deny, tools/npm_licences.py, tools/licences.py and the build of the Python runtime.
 name: Dependencies
 
 on:

@@ -103,7 +103,7 @@ cargo run -q -p desk-app --bin command-reference > docs/dev/commands.md
 ### Licences
 
 - Dependencies must allow commercial use without conditions beyond attribution: MIT, BSD, Apache-2.0, ISC, Zlib, MPL-2.0 (unchanged), CC0, OFL.
-  `deny.toml` has the list; CI checks it.
+  `deny.toml` has the list; CI checks crates and npm packages against it (`tools/npm_licences.py`).
 - Do not copy, translate or imitate code under the GPL or a non-commercial licence, and do not send code you wrote with such code beside you.
   That includes the source of LSD and the building blocks of NMRium (`nmrium-core`, `nmr-processing`, and what depends on them).
 - If you port from freely licensed code, name it in the head of the file and in [NOTICE](NOTICE).
