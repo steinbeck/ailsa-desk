@@ -12,7 +12,7 @@ use desk_core::model::{
     Atom, Conclusion, EngineRun, Entity, Id, Kind, Link, LinkKind, LinkStatus, Peak, Range, RunState, SearchOutcome,
     Spectrum, SpectrumKind,
 };
-use desk_core::problem_of::pose;
+use desk_core::problem_of::{present_ranking, same_entries};
 use desk_core::state::{Change, State};
 use desk_core::text::ppm;
 use serde::{Deserialize, Serialize};
@@ -105,9 +105,10 @@ fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> 
         let stored = bytes.and_then(|b| serde_json::from_slice::<StoredCandidates>(&b).ok());
         stored.is_none_or(|s| s.atoms.iter().all(|id| state.get::<Atom>(id).is_some()))
     };
-    let run = conclusion.as_ref().and_then(ranked).or_else(|| last().filter(still_here));
-    let fingerprint = pose(&state).fingerprint();
-    let outdated = run.as_ref().is_some_and(|r| r.problem != fingerprint);
+    // The last search may have been one that allowed more, to test the result of this one.
+    let present = || present_ranking(&state).and_then(|k| state.get::<EngineRun>(&k.run)).cloned();
+    let run = conclusion.as_ref().and_then(ranked).or_else(present).or_else(|| last().filter(still_here));
+    let outdated = run.as_ref().is_some_and(|r| !same_entries(&state, r));
     let live = app.live.now();
     let mut found = None;
     let mut take = |name: &str, stored: Arc<StoredCandidates>, outcome: SearchOutcome| {

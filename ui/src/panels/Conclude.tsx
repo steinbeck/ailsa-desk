@@ -62,6 +62,8 @@ function ConcludeForm() {
     setBusy(true);
     let support = draft.support;
     let still = draft.open;
+    // The search the sentences come from is the one the conclusion rests on.
+    let search = draft.run;
     if (kind === "proposal" && !draft.run) {
       if (!(await rankedRun())) {
         setBusy(false);
@@ -71,6 +73,7 @@ function ConcludeForm() {
       const fresh = await attempt(request<Draft>("conclusion.draft", { key: about }));
       support = fresh?.support ?? support;
       still = fresh?.open ?? still;
+      search = fresh?.run ?? null;
     }
     const words = own.trim() ? [{ text: own.trim(), refs: [] }] : [];
     const receipt = await attempt(
@@ -79,6 +82,7 @@ function ConcludeForm() {
         key: about,
         support: [...words, ...(kind === "proposal" ? chosen(support) : [])],
         open: chosen(still),
+        run: search,
       }),
     );
     setBusy(false);

@@ -234,10 +234,12 @@ commands! {
     "candidates.judge" CandidatesJudge { key: String, verdict: Option<Verdict>, reason: String } [decision],
 
     /// Declares what can be said: a proposal, undecided between candidates, nothing fits, or not enough data. `key` is
-    /// the InChIKey of the proposed candidate, followed by a space and its SMILES if tautomers share it. `support` and `open` are sentences with the ids they rest on; `open`
+    /// the InChIKey of the proposed candidate, followed by a space and its SMILES if tautomers share it. `run` is
+    /// the search the conclusion rests on; without it that of the present entries. `support` and `open` are sentences with the ids they rest on; `open`
     /// must name the strongest rival and every doubt that remains.
     "conclusion.declare" ConclusionDeclare {
-        kind: ConclusionKind, key: Option<String>, support: Vec<Statement>, open: Vec<Statement>
+        kind: ConclusionKind, key: Option<String>, support: Vec<Statement>, open: Vec<Statement>,
+        #[serde(default)] run: Option<Id>
     } [decision],
     /// Withdraws a conclusion.
     "conclusion.withdraw" ConclusionWithdraw { conclusion: Id } [decision],

@@ -501,6 +501,7 @@ fn a_report_can_tell_what_came_first() {
             key: None,
             support: vec![],
             open: vec![],
+            run: None,
         };
         d.app.run(&Actor::Human, command, None).unwrap().created[0].clone()
     };

@@ -302,8 +302,10 @@ class Case:
             n = self.structure.length(link) if self.structure else None
             limit = (link["reach"] or [0, USUAL[link["kind"]]])[1]
             star = "*" if n and n > USUAL[link["kind"]] else ""
-            basis = self.text(link["basis"])
-            measured = re.match(r"(\d+) × (?:noise|Rauschen)", basis)
+            # A reason somebody gave stands before what was measured; the ratio to the noise has a column of its own.
+            said = [self.text(link[part]) for part in ("basis", "measured") if link.get(part)]
+            measured = next(filter(None, (re.match(r"(\d+) × (?:noise|Rauschen)", s) for s in said)), None)
+            rest = [re.sub(r"^\d+ × (noise|Rauschen)[,; ]*", "", s) for s in said]
             strength = fixed(peak["snr"], 0) if peak and peak["snr"] is not None else ""
             was = p.proposed["link"].get(link["id"])
             by = []
@@ -320,7 +322,7 @@ class Case:
                 "status": (status, STATUS[self.language][link["status"]]),
                 "chosen by": (chosen, by),
                 "bonds": (bonds, "" if n is None else f"{n}{star}"),
-                "why": (why, re.sub(r"^\d+ × (noise|Rauschen)[,; ]*", "", basis)),
+                "why": (why, "; ".join(filter(None, rest))),
             }
             wrong = [f"{k}: {a!r} should be {b!r}" for k, (a, b) in wanted.items() if a != b]
             if link["status"] == "used" and n and n > limit and not self.long_allowed():

@@ -2,7 +2,8 @@
 
 use crate::exec::atoms::in_order;
 use crate::model::{
-    Atom, AtomSet, Bond, Count, Fragment, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus, NeighbourRule,
+    Atom, AtomSet, Bond, Count, EngineRun, Fragment, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus,
+    NeighbourRule, Ranking, RunState,
 };
 use crate::state::State;
 use crate::text;
@@ -250,4 +251,20 @@ pub fn pose(state: &State) -> Posed {
         max_solutions: settings.max_solutions,
         by_hand: settings.manual_lsd,
     }
+}
+/// The ranking of the last finished search of exactly the present entries. Searches that allowed more, such as further
+/// long-range couplings, are searches of another problem, whatever structures they share with it.
+pub fn present_ranking(state: &State) -> Option<&Ranking> {
+    let wanted = pose(state).fingerprint();
+    let of_present =
+        |k: &&Ranking| state.get::<EngineRun>(&k.run).is_some_and(|r| r.state == RunState::Done && r.problem == wanted);
+    // In the order of the searches, not of the rankings: an old one can be ranked again.
+    state.all::<Ranking>().filter(of_present).max_by_key(|k| (&k.run, &k.id))
+}
+
+/// Whether the entries are still those a search was made with, apart from the long-range couplings it allowed.
+pub fn same_entries(state: &State, run: &EngineRun) -> bool {
+    let mut posed = pose(state);
+    posed.problem.long_range = run.settings.long_range;
+    posed.fingerprint() == run.problem
 }

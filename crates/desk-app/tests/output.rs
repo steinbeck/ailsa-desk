@@ -151,7 +151,7 @@ fn what_the_conclusion_admits_is_not_said_again() {
         };
         let conclude = |open: Vec<Statement>| {
             let (kind, support) = (ConclusionKind::Proposal, offered("support"));
-            s.run(Command::ConclusionDeclare { kind, key: Some(key.clone()), support, open }).unwrap();
+            s.run(Command::ConclusionDeclare { kind, key: Some(key.clone()), support, open, run: None }).unwrap();
             report::report(&s.app).unwrap().0
         };
         // Without open points everything is said by the app itself; those taken over leave the list, the others stay.
@@ -408,6 +408,7 @@ fn hostile_text_stays_text() {
         key: None,
         support: vec![statement(vec![atom])],
         open: vec![statement(vec![])],
+        run: None,
     })
     .unwrap();
     let html = content(&s.app, &Export::Report { language: Language::En, paper: Paper::Letter }, "html").unwrap();

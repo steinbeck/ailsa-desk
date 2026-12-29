@@ -336,6 +336,7 @@ fn the_usual_value_is_a_decision_too_where_it_says_something() {
         key: None,
         support: vec![],
         open: vec![],
+        run: None,
     };
     let mine = by_hand(&mut desk, nothing.clone()).created.remove(0);
     assert_eq!(code(by_ai(&mut desk, Command::ConclusionWithdraw { conclusion: mine })), "human_decision");

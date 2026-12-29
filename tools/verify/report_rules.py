@@ -695,6 +695,31 @@ def _(c, said):
 
 
 @rule(
+    r"If (one|\d+) correlations? may span 4 bonds, (at least )?(\d+) more structures? fits?(?:, and (another one) takes the first place|\. (The first place) stays the same( as far as was searched)?)?\.",
+    r"D(?:arf|ürfen) (eine|\d+) Korrelation(?:en)? über 4 Bindungen gehen, pass(?:t|en) (mindestens )?(\d+) weitere Struktur(?:en)?(?:, und (eine andere) steht an erster Stelle|\. (Der erste Platz) bleibt derselbe(, soweit gesucht wurde)?)?\.",
+)
+def _(c, allowed, least, more, other, same, so_far):
+    n = 1 if allowed in ("one", "eine") else int(allowed)
+    own = c.project.run
+    wider = [
+        r
+        for r in c.project.all("run")
+        if r["state"] == "done" and r["settings"]["long_range"] == n and r["structures"] - own["structures"] == int(more)
+    ]
+    if not wider:
+        return "no search with so many long-range couplings has so many more structures"
+    run = wider[-1]
+    first = [k["best"][0] for k in c.project.all("ranking") if k["run"] == run["id"] and k["best"]]
+    stays = name_of(first[-1]) == name_of(next(b for b in c.best if b["rank"] == 1)) if first else None
+    complete = run["outcome"] in ("solutions", "no_solution")
+    return first_wrong(
+        bool(least) != complete or f"the search ended with {run['outcome']}",
+        not so_far or not complete or "that search was complete",
+        (bool(other), bool(same)) == (stays is False, stays is True) or f"the first one stays: {stays}",
+    )
+
+
+@rule(
     r"The search is incomplete: .*\. (?:It found nothing until then, which says nothing|There may be more than the (\d+) structures? found)\.",
     r"Die Suche ist unvollständig: .*\. (?:Bis dahin fand sie nichts, und das besagt nichts|Vielleicht pass(?:t|en) mehr als die (\d+) gefundenen? Struktur(?:en)?)\.",
 )

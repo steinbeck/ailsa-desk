@@ -330,7 +330,7 @@
   },
   {
     "name": "conclusion.declare",
-    "text": "Declares what can be said: a proposal, undecided between candidates, nothing fits, or not enough data. `key` is the InChIKey of the proposed candidate, followed by a space and its SMILES if tautomers share it. `support` and `open` are sentences with the ids they rest on; `open` must name the strongest rival and every doubt that remains.",
+    "text": "Declares what can be said: a proposal, undecided between candidates, nothing fits, or not enough data. `key` is the InChIKey of the proposed candidate, followed by a space and its SMILES if tautomers share it. `run` is the search the conclusion rests on; without it that of the present entries. `support` and `open` are sentences with the ids they rest on; `open` must name the strongest rival and every doubt that remains.",
     "undoable": true,
     "ai": true,
     "why": true

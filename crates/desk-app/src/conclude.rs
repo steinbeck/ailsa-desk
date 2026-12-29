@@ -9,8 +9,8 @@ use desk_core::command::Command;
 use desk_core::desk::Receipt;
 use desk_core::exec::Refusal;
 use desk_core::model::named::Named;
-use desk_core::model::{Actor, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Peak, Ranking, RunState};
-use desk_core::problem_of::pose;
+use desk_core::model::{Actor, Conclusion, Id, Link, LinkKind, LinkStatus, Peak};
+use desk_core::problem_of::present_ranking;
 use desk_core::state::State;
 use desk_core::text;
 use desk_core::text::Text;
@@ -38,13 +38,7 @@ pub struct Draft {
 /// A ranked, finished search of exactly the present entries. A conclusion rests on it, not on the search that follows every
 /// change, which gives up earlier.
 pub(crate) fn current_run(state: &State) -> Option<Id> {
-    let wanted = pose(state).fingerprint();
-    state
-        .all::<EngineRun>()
-        .filter(|r| r.state == RunState::Done && r.problem == wanted && r.structures > 0)
-        .filter(|r| state.all::<Ranking>().any(|k| k.run == r.id))
-        .last()
-        .map(|r| r.id.clone())
+    present_ranking(state).map(|k| k.run.clone())
 }
 
 /// How the structure stands to the correlations used. Those longer than usual are named, even if that was allowed.
@@ -82,9 +76,9 @@ fn satisfied(state: &State, candidate: &Candidate, hmbc: &[&Link], cosy: &[&Link
 /// either; everything else stays as it was written.
 pub fn declare(app: &Arc<App>, actor: &Actor, command: Command, why: Option<String>) -> Result<Receipt, Refusal> {
     let offered: Vec<Text> = match &command {
-        Command::ConclusionDeclare { key, support, open, .. } => {
+        Command::ConclusionDeclare { key, support, open, run, .. } => {
             let said: Vec<&str> = support.iter().chain(open).map(|s| s.text.as_str()).collect();
-            let draft = crate::rpc::draft(app, key.as_deref()).ok();
+            let draft = crate::rpc::draft(app, key.as_deref(), run.clone()).ok();
             let all = draft.into_iter().flat_map(|d| d.support.into_iter().chain(d.open)).map(|o| o.text);
             all.filter(|t| said.contains(&t.en.as_str()) || said.contains(&t.de.as_str())).collect()
         }
@@ -110,11 +104,10 @@ fn by_shift(c: &Candidate, says: impl Fn(&CandidateAtom) -> Option<f64>, run: Op
     list.into_iter().map(|(id, _)| id.clone()).chain(run.cloned()).collect()
 }
 
-pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<&str>) -> Draft {
+pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<&str>, run: Option<Id>) -> Draft {
     let mut support = Vec::new();
     let mut open = Vec::new();
     let offer = |text: Text, refs: Vec<Id>, needed: bool| Offered { text, refs, needed };
-    let run = current_run(state);
     let chosen = key.and_then(|name| result.ranked.items.iter().find(|c| c.is_called(name)));
     if let Some(c) = chosen {
         let used = |kind: LinkKind| -> Vec<&Link> {
