@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 
 // Loaded before there is anything like a page: it would otherwise look for the events of a real one.
@@ -61,6 +59,7 @@ const COMMANDS: Record<string, Place> = {
   "conclusion.declare": "conclude",
   "conclusion.withdraw": "conclude.withdraw",
   "consent.give": none("agreeing to an AI needs the text beside the button to be read first"),
+  "consent.withdraw": "ai.start",
   "data.import": "spectra.open",
   "fragments.remove": "conditions.fragments",
   "fragments.set": "conditions.fragments",
@@ -153,12 +152,12 @@ const DIALOGS: Record<string, Place> = {
   settings: "settings",
 };
 
-const src = join(import.meta.dirname, "../src");
-const source = readdirSync(src, { recursive: true })
-  .map(String)
-  .filter((f: string) => /\.tsx?$/.test(f) && !f.includes("generated"))
-  .map((f: string) => readFileSync(join(src, f), "utf8"))
-  .join("\n");
+const files = import.meta.glob<string>(["../src/**/*.{ts,tsx}", "!../src/generated/**"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const source = Object.values(files).join("\n");
 const used = (pattern: RegExp) => [...new Set([...source.matchAll(pattern)].map(m => m[1] as string))].sort();
 const ids = allActions().map(a => a.id);
 
@@ -199,6 +198,7 @@ const ASKED: [string, string, string][] = [
   ["take back step", "Schritt zurücknehmen", "record.withdraw.4"],
   ["solvent", "Lösungsmittel angeben", "solvent.enter"],
   ["hybridisation", "Hybridisierung", "atom.edit"],
+  ["withdraw agreement", "Zustimmung zurücknehmen", "ai.start"],
   ["withdraw conclusion", "Schluss zurückziehen", "conclude.withdraw"],
 ];
 test.each(ASKED)("%s / %s", (en, de, id) => {
