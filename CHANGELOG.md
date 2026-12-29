@@ -40,6 +40,8 @@ readable.
 
 ### Fixed
 
+- 2D spectra whose size is no power of two stayed empty: all that Mnova writes from JEOL data, many NMRPipe files and strips from
+  TopSpin. Spectra of any size are drawn now, also on computers whose graphics card is missing or refuses.
 - Nitrogen was taken with three bonds and sulfur with two without a word, so a nitro compound or a sulfone was missing among the
   structures. If the formula allows another number and nobody has said anything, the app now asks, and says so beside the result.
 - Renaming an atom turned its proposed hydrogens and hybridisation into decisions of yours.

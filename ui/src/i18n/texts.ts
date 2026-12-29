@@ -249,6 +249,10 @@ const main = define({
     de: "Noch keine Spektren. Zieh einen Ordner, ein ZIP-Archiv oder eine Datei vom Spektrometer auf dieses Fenster.",
   },
   "spectra.edited": { en: "CH and CH₃ against CH₂", de: "CH und CH₃ gegen CH₂" },
+  "spectra.computed": {
+    en: "Drawn without the graphics card, which cannot show this spectrum: a little coarser.",
+    de: "Ohne Grafikkarte gezeichnet, denn sie kann dieses Spektrum nicht zeigen: etwas gröber.",
+  },
   "spectra.level": { en: "from {n} × noise", de: "ab {n} × Rauschen" },
   "spectra.levelName": { en: "Lowest contour", de: "Unterste Höhenlinie" },
   "spectra.gain": { en: "Intensity", de: "Intensität" },
