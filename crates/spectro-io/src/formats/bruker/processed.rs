@@ -35,6 +35,13 @@ pub fn dimensions(m: &Measurement, part: &str) -> Option<u8> {
     there.iter().copied().find(|n| *n == m.dimensions()).or_else(|| there.first().copied())
 }
 
+/// What to say about an axis if the parameters saved with the spectrum are missing: derived from the measurement, or taken from
+/// the editor because there is nothing else.
+type Unsaved = [&'static str; 2];
+const DIRECT: Unsaved = [DERIVED, EDITOR];
+const INDIRECT: Unsaved = [DERIVED2, EDITOR2];
+const DERIVED2: &str = "the parameters saved for the indirect dimension (proc2s) are missing; its axis was derived from the frequency of the transmitter and may be shifted; compare with known signals";
+const EDITOR2: &str = "the parameters saved for the indirect dimension (proc2s) are missing; its axis comes from the settings of the editor (proc2), which may belong to another spectrum; compare with known signals";
 const DERIVED: &str = "the parameters saved with the spectrum (procs) are missing; the axis was derived from the frequency of the transmitter and may be shifted; compare with the solvent";
 const EDITOR: &str = "the parameters saved with the spectrum (procs) are missing; the axis comes from the settings of the editor (proc), which may belong to another spectrum; compare with the solvent";
 
@@ -66,11 +73,7 @@ impl<'a> Plan<'a> {
         } else {
             (Params::default(), false)
         };
-        if dimensions == 2 && proc2s.is_empty() {
-            return Err(
-                m.malformed(&join(part, "proc2s"), "the processing parameters of the indirect dimension are missing")
-            );
-        }
+        let unsaved2 = unsaved2 || (dimensions == 2 && proc2s.is_empty());
 
         let name = if dimensions == 2 { "2rr" } else { "1r" };
         let real = locate(m.source, &folder, name).unwrap_or_else(|| join(&folder, name));
@@ -89,7 +92,25 @@ impl<'a> Plan<'a> {
             remarks
                 .push(format!("the file holds {values} values, the parameters state {points}; the rest was left out"));
         }
-        let tile = tile(&procs, &proc2s, shape).ok_or_else(|| {
+        let shape_of_tiles = tile(&procs, &proc2s, shape);
+        if dimensions == 2 && (unsaved || unsaved2) {
+            // The editor says nothing about the tiles of this file, and read with wrong ones it is a mosaic. A matrix that is not
+            // divided along the columns lies row after row, whatever is said about the rows; and none of 117 real ones is divided
+            // along the columns only.
+            let whole = match (unsaved, unsaved2) {
+                (false, true) => shape_of_tiles.is_some_and(|t| t[1] == shape[1]),
+                (true, false) => shape_of_tiles.is_some_and(|t| t[0] == shape[0]),
+                _ => false,
+            };
+            if !whole {
+                let missing = if unsaved { "procs" } else { "proc2s" };
+                return Err(m.malformed(
+                    &join(part, missing),
+                    "the parameters saved with the spectrum are missing, and without them the order of the values in the matrix is not known",
+                ));
+            }
+        }
+        let tile = if unsaved || unsaved2 { Some(shape) } else { shape_of_tiles }.ok_or_else(|| {
             m.malformed(
                 &join(part, "procs"),
                 "the size of the stored tiles (XDIM) does not divide the size of the spectrum (SI)",
@@ -107,7 +128,7 @@ impl<'a> Plan<'a> {
             let axis = plan.indirect_axis(rows, &proc2s, unsaved2);
             plan.axes.push(axis);
         }
-        let mut direct = plan.shift_axis(columns, &procs, &m.acqus, unsaved);
+        let mut direct = plan.shift_axis(columns, &procs, &m.acqus, unsaved.then_some(DIRECT));
         direct.nucleus = m.direct_nucleus().or_else(|| procs.text("AXNUC").and_then(nucleus));
         plan.axes.push(direct);
         Ok(plan)
@@ -128,13 +149,14 @@ impl<'a> Plan<'a> {
             self.remarks.push(format!("a series of {rows} one-dimensional spectra"));
             return Axis::rows(rows);
         }
-        if proc2s.integer("FT_mod") == Some(0) {
+        // The editor says "not transformed" until somebody sets something else.
+        if !unsaved && proc2s.integer("FT_mod") == Some(0) {
             self.remarks.push(
                 "only the direct dimension is transformed; the rows are increments, not a second frequency".to_owned(),
             );
             return Axis::rows(rows);
         }
-        let mut axis = self.shift_axis(rows, proc2s, &m.acqu2s, unsaved);
+        let mut axis = self.shift_axis(rows, proc2s, &m.acqu2s, unsaved.then_some(INDIRECT));
         axis.nucleus = m.indirect_nucleus().or_else(|| proc2s.text("AXNUC").and_then(nucleus));
         if let (Indirect::Coupling, Unit::Ppm, Some(sf)) = (kind, axis.unit, axis.reference_mhz) {
             axis.unit = Unit::Hertz;
@@ -147,22 +169,18 @@ impl<'a> Plan<'a> {
 
     /// Axis from the processing parameters. The first point lies at `OFFSET`; what is missing or absurd is taken from the
     /// measurement. `unsaved`: the parameters are those of the editor, set last for whatever spectrum. In 31 of 76 folders with
-    /// both files their offset is another one, by up to 100 ppm; the frequency of the transmitter is off by 0.04 ppm in the middle, but by 10 to 90 on some old consoles.
-    fn shift_axis(&mut self, size: usize, procs: &Params, acqus: &Params, unsaved: bool) -> Axis {
+    /// both files their offset is another one, by up to 100 ppm; the frequency of the transmitter is off by 0.04 ppm in the
+    /// middle, but by 10 to 90 on some old consoles.
+    fn shift_axis(&mut self, size: usize, procs: &Params, acqus: &Params, unsaved: Option<Unsaved>) -> Axis {
         let carrier = acqus.positive("SFO1").or_else(|| acqus.positive("BF1"));
         // The width in ppm is what the user set; the one in Hz is not always kept up to date, see the reader of raw data.
         let measured = acqus.positive("SW").zip(carrier).map(|(ppm, mhz)| ppm * mhz).or(acqus.positive("SW_h"));
         let nothing = Params::default();
-        let derived = unsaved && carrier.is_some() && measured.is_some();
-        let procs = if derived { &nothing } else { procs };
-        let said = match (unsaved, derived) {
-            (false, _) => None,
-            (true, true) => Some(DERIVED),
-            (true, false) => Some(EDITOR),
-        };
-        if let Some(said) = said.filter(|s| !self.remarks.iter().any(|r| r == s)) {
-            self.remarks.push(said.to_owned());
+        let derived = unsaved.is_some() && carrier.is_some() && measured.is_some();
+        if let Some([from_measurement, from_editor]) = unsaved.filter(|_| derived || !procs.is_empty()) {
+            self.remarks.push(if derived { from_measurement } else { from_editor }.to_owned());
         }
+        let procs = if derived { &nothing } else { procs };
         let plausible = |sf: &f64| carrier.is_none_or(|c| (c / sf - 1.0).abs() < 2e-3);
         let stated = procs.positive("SF");
         let reference = stated.filter(plausible).or_else(|| acqus.positive("BF1").filter(plausible)).or(carrier);
@@ -248,8 +266,16 @@ impl<'a> Plan<'a> {
 /// Rows and columns as stated by `SI`, or by `STSI` if only a strip of the spectrum was stored.
 fn shape(procs: &Params, proc2s: &Params, dimensions: u8, values: usize) -> Option<[usize; 2]> {
     let size = |name: &str| {
-        let rows = if dimensions == 2 { proc2s.size(name)? } else { 1 };
-        Some([rows, procs.size(name)?])
+        let columns = procs.size(name)?;
+        let rows = match dimensions {
+            // Without any parameters of the rows the file says how many there are.
+            2 if proc2s.is_empty() => {
+                values.checked_div(columns).filter(|rows| rows.checked_mul(columns) == Some(values))?
+            }
+            2 => proc2s.size(name)?,
+            _ => 1,
+        };
+        Some([rows, columns])
     };
     let full = size("SI")?;
     let count = |s: [usize; 2]| s[0].saturating_mul(s[1]);

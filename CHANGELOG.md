@@ -58,6 +58,9 @@ readable.
 
 ### Fixed
 
+- A processed 2D spectrum of Bruker whose saved parameters of the indirect dimension (`proc2s`) are missing counted rows and was called not
+  transformed. Its axis now follows from the measurement, with a warning at the spectrum. If the matrix is stored in tiles whose size nobody
+  knows then, it is not read; before, its values could stand in the wrong places without a word.
 - The head of an HSQC says which lines are CH and CH₃ and which CH₂, drawn as in the map, and says so if it is not edited or the file does
   not tell. Negative side lobes of a plain HSQC could be taken for CH₂.
 - An automatic phase more than 5 degrees away from that of the vendor's spectrum at one of the strongest signals carries a notice that names

@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::float_cmp, clippy::indexing_slicing)]
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
 
+use spectro_io::source::MemorySource;
 use spectro_io::{Dataset, Domain, Encoding2D, ExperimentKind, Find, Format, Unit};
 use std::path::Path;
 
@@ -71,6 +72,60 @@ fn bruker_processed_in_two_dimensions() {
     assert!(close(data.axes[0].value(20.0), 33.681_34, 1e-4));
     assert!(close(data.axes[1].value(40.0), 3.865_29, 1e-5));
     assert_eq!(data.axes.iter().map(|a| a.unit).collect::<Vec<_>>(), [Unit::Ppm, Unit::Ppm]);
+}
+
+/// Another content for a file of this name, or `gone`.
+type Change<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
+
+/// The same spectrum with and without what was saved about its indirect dimension. The editor says "not transformed", an offset
+/// 100 ppm away, and tiles the matrix does not have.
+#[test]
+fn bruker_without_the_parameters_of_the_indirect_dimension() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/bruker/hmbc-columns");
+    let read = |change: Change| {
+        let files = ["acqus", "acqu2s", "pdata/1/2rr", "pdata/1/procs", "pdata/1/proc2s", "pdata/1/proc2"];
+        let files = files.map(|name| (format!("5/{name}"), std::fs::read(root.join("5").join(name)).unwrap()));
+        let files = files.into_iter().filter_map(|(path, whole)| match path.rsplit('/').next().and_then(change) {
+            Some(other) if other == b"gone" => None,
+            Some(other) => Some((path, other)),
+            None => Some((path, whole)),
+        });
+        let source = MemorySource::new("test", files);
+        spectro_io::read(&source, &spectro_io::scan(&source).finds[0])
+    };
+    let whole = read(&|_| None).unwrap();
+    assert!(whole.remarks.is_empty(), "{:?}", whole.remarks);
+    let axis = &whole.axes[0];
+    let top = largest(&whole.block.re) / 32;
+    let without: [(&str, Change); 3] = [
+        ("missing", &|name| (name == "proc2s").then(|| b"gone".to_vec())),
+        ("empty", &|name| (name == "proc2s").then(Vec::new)),
+        ("nothing at all", &|name| name.starts_with("proc2").then(|| b"gone".to_vec())),
+    ];
+    for (how, change) in without {
+        let data = read(change).unwrap();
+        let found = &data.axes[0];
+        assert_eq!(data.block.re, whole.block.re, "{how}");
+        assert_eq!((found.unit, found.nucleus.as_deref(), found.size), (Unit::Ppm, Some("13C"), 256), "{how}");
+        for row in [0.0, top as f64, 255.0] {
+            let (was, is) = (axis.value(row), found.value(row));
+            assert!(close(is, was, 0.5), "{how}: row {row} at {is} ppm instead of {was}");
+        }
+        assert!(data.remarks.iter().any(|r| r.contains("(proc2s) are missing")), "{how}: {:?}", data.remarks);
+        assert!(!data.remarks.iter().any(|r| r.contains("only the direct dimension")), "{how}: {:?}", data.remarks);
+    }
+    // What was saved counts: here the rows really are increments.
+    let saved = std::fs::read_to_string(root.join("5/pdata/1/proc2s")).unwrap().replace("FT_mod= 6", "FT_mod= 0");
+    let increments = read(&|name| (name == "proc2s").then(|| saved.clone().into_bytes())).unwrap();
+    assert_eq!(increments.axes[0].unit, Unit::Rows);
+    // In a matrix stored in tiles nobody could tell which value belongs where.
+    let tiled = std::fs::read_to_string(root.join("5/pdata/1/procs")).unwrap().replace("XDIM= 32", "XDIM= 16");
+    let refused = read(&|name| match name {
+        "procs" => Some(tiled.clone().into_bytes()),
+        "proc2s" => Some(b"gone".to_vec()),
+        _ => None,
+    });
+    assert!(refused.unwrap_err().message.contains("the order of the values"));
 }
 
 #[test]

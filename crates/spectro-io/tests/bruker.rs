@@ -333,6 +333,21 @@ fn the_axis_is_not_taken_from_the_settings_of_the_editor() {
     let other = with(PROCS, &[("OFFSET", "11")]);
     assert_eq!(axis(&read_first(&one("1/pdata/1/procs", other)), 0).0, 11.0);
 
+    // Of a matrix the direct dimension may be missing as well: whole rows are read, tiles are not guessed.
+    let turned = |rows: &str| {
+        source(vec![
+            ("1/acqus", with(ACQUS, HSQC)),
+            ("1/acqu2s", ACQU2S.into()),
+            ("1/pdata/1/proc", with(PROCS, &[("OFFSET", "-20"), ("XDIM", "4")])),
+            ("1/pdata/1/proc2s", with(PROC2S, &[("XDIM", rows)])),
+            ("1/pdata/1/2rr", ints(0..32)),
+        ])
+    };
+    let whole = read_first(&turned("4"));
+    assert!((whole.axes[1].first - 10.0).abs() < 1e-6 && whole.block.re[4] == 8.0, "{:?}", whole.axes[1]);
+    let tiled = spectro_io::scan(&turned("2")).finds.remove(0);
+    assert!(matches!(tiled.status, FindStatus::Damaged { .. }), "{:?}", tiled.status);
+
     // The indirect dimension in the same way.
     let plane = source(vec![
         ("1/acqus", with(ACQUS, HSQC)),
