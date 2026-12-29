@@ -19,11 +19,12 @@ Linux)
 *)
   folder="$LOCALAPPDATA/Programs/ailsa-desk"
   MSYS_NO_PATHCONV=1 "$folder/Uninstall Ailsa-Desk.exe" /S
+  # Windows itself keeps the names of programs that were started through the shell (MuiCache); those are not ours.
   # The program goes on by itself and removes shortcuts and registry last, so wait until nothing is there any more.
   for _ in $(seq 40); do
     left=$(find "$LOCALAPPDATA/Programs" "$APPDATA" "$USERPROFILE/Desktop" -iname '*ailsa*' -not -path '*/Windows/Recent/*' 2> /dev/null)
     for key in 'HKCU\Software\Classes' 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall'; do
-      left+=$(MSYS_NO_PATHCONV=1 reg query "$key" /s /f ailsa 2> /dev/null | grep -i ailsa)
+      left+=$(MSYS_NO_PATHCONV=1 reg query "$key" /s /f ailsa 2> /dev/null | grep -i ailsa | grep -v -E '\.exe\.(FriendlyAppName|ApplicationCompany) ')
     done
     [ -n "$left" ] || break
     sleep 2

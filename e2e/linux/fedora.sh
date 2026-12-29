@@ -4,7 +4,8 @@
 #
 #   fedora.sh <repository> <folder with the packages> <folder for the results>
 #
-# A virtual screen with a window manager, not the desktop of Fedora: how the app looks there is not shown.
+# A virtual screen with a window manager, not the desktop of Fedora: how the app looks there is not shown, and the dialogs of
+# the system are left out.
 set -uo pipefail
 repository=$1 packages=$2 results=$3
 . /etc/os-release
@@ -29,7 +30,7 @@ dnf install -y -q nodejs npm python3 xorg-x11-server-Xvfb openbox xdotool xclip 
 work=/home/tester/work
 mkdir "$work" && cp -r "$repository/e2e" "$repository/resources" "$work/" && chown -R tester "$work"
 su tester -c "cd $work && npm ci --prefix e2e --no-audit --no-fund --silent \
-  && e2e/linux/session.sh node e2e/run.mjs --app /opt/Ailsa-Desk/ailsa-desk --out /home/tester/results --only 03" || fail "solving the example"
+  && NO_DIALOGS=1 e2e/linux/session.sh node e2e/run.mjs --app /opt/Ailsa-Desk/ailsa-desk --out /home/tester/results --only 03" || fail "solving the example"
 mkdir -p "$results" && cp -r /home/tester/results/. "$results/"
 
 dnf remove -y -q ailsa-desk > /tmp/remove.txt 2>&1 || fail "removing: $(tail -5 /tmp/remove.txt)"
