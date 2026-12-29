@@ -2,7 +2,7 @@
 import { ToggleButton } from "react-aria-components";
 import { useConditions } from "../conditions/data";
 import { act } from "../core/actionList";
-import { choose, useCandidates } from "../core/candidates";
+import { choose, nameOf, useCandidates } from "../core/candidates";
 import { useChecks } from "../core/checks";
 import { run } from "../core/client";
 import { useFromFile } from "../core/fromFile";
@@ -16,6 +16,7 @@ import type { Candidate } from "../generated/Candidate";
 import type { Conclusion } from "../generated/Conclusion";
 import { ppm, said, useT } from "../i18n";
 import { CarbonsCompared } from "../insight/CarbonsCompared";
+import { Going, RunGoing } from "../insight/Going";
 import { JudgeMark } from "../insight/JudgeLine";
 import { Structure } from "../molecule/Structure";
 import { Button, Section } from "../parts";
@@ -70,6 +71,7 @@ function RemainNow() {
             <p className="small soft">{t("remains.assignments", { n: state.assignments })}</p>
           ) : null}
         </div>
+        {state?.is === "searching" ? <Going time={state.time} text={state.text} /> : null}
         {more ? <p className="small">{t(more)}</p> : null}
         {state?.is === "unlike" ? <p className="small">{said(state.text)}</p> : null}
         {state?.is === "by_hand" ? <ByHand /> : null}
@@ -118,7 +120,13 @@ function ByHand() {
     : null;
   return (
     <>
-      {running ? <p>{t("search.running")}</p> : found ? <p>{t(found.key, found.values)}</p> : null}
+      {running ? (
+        <p>
+          {t("search.running")} <RunGoing />
+        </p>
+      ) : found ? (
+        <p>{t(found.key, found.values)}</p>
+      ) : null}
       <p className="remains-actions">
         <Button small isDisabled={running} onPress={() => void attempt(run("search.start", { long_range: null }))}>
           {t("input.run")}
@@ -162,7 +170,7 @@ function Candidates() {
   const { list, loading, failure, chosen, problem } = useCandidates();
   const present = useProject(s => s.live?.problem);
   const conclusion = useConclusion();
-  const fromFile = useFromFile(s => s.file?.structure.key);
+  const fromFile = useFromFile(s => (s.file ? nameOf(s.file.structure) : null));
   const brought = useFromFile(s => s.file !== null || s.failure !== null);
   if (failure || !list || list.items.length === 0) {
     return (
@@ -187,13 +195,13 @@ function Candidates() {
         {list.items.map((candidate, i) => (
           <CandidateItem
             // Tautomers are candidates of their own, but can share an InChIKey.
-            key={`${candidate.key} ${candidate.smiles}`}
+            key={nameOf(candidate)}
             candidate={candidate}
             place={i + 1}
             usual={list.usual_outside ?? 0}
-            chosen={chosen.includes(candidate.key)}
-            concluded={candidate.key === conclusion?.key ? conclusion : null}
-            fromFile={candidate.key === fromFile}
+            chosen={chosen.includes(nameOf(candidate))}
+            concluded={candidate.key === conclusion?.key && candidate.smiles === conclusion.smiles ? conclusion : null}
+            fromFile={nameOf(candidate) === fromFile}
           />
         ))}
       </ol>
@@ -231,7 +239,7 @@ function CandidateItem({
       <div className="candidate-head">
         <span className="candidate-place">{place}</span>
         {candidate.mean !== null ? <strong>{t("candidates.average", { mean: ppm(candidate.mean, 1) })}</strong> : null}
-        <ToggleButton className="button quiet small" isSelected={chosen} onChange={() => choose(candidate.key)}>
+        <ToggleButton className="button quiet small" isSelected={chosen} onChange={() => choose(nameOf(candidate))}>
           {t("candidates.compare")}
         </ToggleButton>
       </div>
@@ -244,7 +252,7 @@ function CandidateItem({
           <p>{t("candidates.largest", { largest: ppm(candidate.largest, 1), at: ppm(at) })}</p>
         ) : null}
         <CarbonsCompared candidate={candidate} usual={usual} />
-        <JudgeMark candidate={candidate.key} />
+        <JudgeMark candidate={nameOf(candidate)} />
         {candidate.tied ? <p className="attention">{t("candidates.tied")}</p> : null}
       </div>
       <Structure candidate={candidate} label={t("candidates.name", { n: place, smiles: candidate.smiles })} />

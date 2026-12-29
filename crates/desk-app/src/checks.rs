@@ -11,6 +11,7 @@ use case_engine::engine::Unable;
 use case_engine::graph::Structure;
 use case_engine::insight::{compare, next_evidence, support};
 use case_engine::problem::{LinkKind as Kind, Statement};
+use desk_core::model::named::Named;
 use desk_core::model::{
     Atom, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Origin, Peak, PeakRole, Range, SearchOutcome,
     Spectrum, SpectrumKind,
@@ -172,7 +173,7 @@ impl View<'_> {
     /// The structure spoken of, and how it is called: English, German, and German after "bei".
     fn subject(&self) -> Option<(&Candidate, [String; 3])> {
         let items = &self.result.ranked.items;
-        let wanted = self.result.about.and_then(|key| items.iter().position(|c| c.key == key)).unwrap_or(0);
+        let wanted = self.result.about.and_then(|name| items.iter().position(|c| c.is_called(name))).unwrap_or(0);
         let names = if wanted == 0 {
             ["the first candidate".into(), "der erste Kandidat".into(), "beim ersten Kandidaten".into()]
         } else {
@@ -803,7 +804,8 @@ fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
         view.state.all::<desk_core::model::Ranking>().filter(of_run).last()?.best.first().cloned()
     };
     // The search with the fewest long correlations that has another first candidate, or else the one with the most.
-    let another = |r: &EngineRun| best(&r.id).zip(view.first()).is_some_and(|(there, here)| there.key != here.key);
+    let another =
+        |r: &EngineRun| best(&r.id).zip(view.first()).is_some_and(|(there, here)| there.name() != here.name());
     let Some((allowed, run)) = tried.iter().find(|(_, r)| another(r)).or(tried.last()).copied() else {
         let wider: Vec<&Link> =
             view.state.all::<Link>().filter(|l| l.status == LinkStatus::Used && reaches_further(l)).collect();
@@ -850,7 +852,7 @@ fn long_range(view: &View<'_>, list: &mut Vec<Check>) {
     let (more_en, more_de) = (format!("{}{more}", least.0), format!("{}{more}", least.1));
     let there = best(&run.id).zip(view.first());
     let (weight, words) = match there {
-        Some((there, here)) if there.key != here.key => (
+        Some((there, here)) if there.name() != here.name() => (
             Weight::Objection,
             text!(
                 "If {en} {LONG_RANGE_REACH} bonds, {more_en} {fit_en}, and another one takes the first place.",
@@ -1329,7 +1331,8 @@ fn tried(app: &App, state: &State) -> Option<Check> {
 /// on, or else about the first.
 pub fn list(app: &App, state: &State, result: &Result<'_>) -> Vec<Check> {
     let concluded = state.all::<Conclusion>().filter(|c| !c.withdrawn).last();
-    let about = result.about.or_else(|| concluded?.key.as_deref());
+    let named = concluded.and_then(Conclusion::structure);
+    let about = result.about.or(named.as_deref());
     let result = &Result { outcome: result.outcome, stored: result.stored, ranked: result.ranked, about };
     let mut list = of(state, result);
     if !result.stored.candidates.is_empty() {
@@ -1340,10 +1343,10 @@ pub fn list(app: &App, state: &State, result: &Result<'_>) -> Vec<Check> {
     }
     // A conclusion that names a candidate no longer in the list hangs in the air. A list cut short may just not show it.
     if result.ranked.items.len() >= result.ranked.total as usize
-        && let Some(open) = state.all::<Conclusion>().filter(|c| !c.withdrawn).last()
-        && let Some(key) = &open.key
+        && let Some(open) = concluded
+        && let Some(name) = &named
         && !result.ranked.items.is_empty()
-        && result.ranked.items.iter().all(|c| c.key != *key)
+        && result.ranked.items.iter().all(|c| !c.is_called(name))
     {
         list.insert(
             0,

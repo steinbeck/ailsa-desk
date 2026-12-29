@@ -8,6 +8,7 @@ use crate::output::signals::{Paths, usual_reach};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
 use desk_core::exec::Refusal;
+use desk_core::model::named::Named;
 use desk_core::model::{Actor, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Peak, Ranking, RunState};
 use desk_core::problem_of::pose;
 use desk_core::state::State;
@@ -107,7 +108,7 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
     let mut open = Vec::new();
     let offer = |text: Text, refs: Vec<Id>, needed: bool| Offered { text, refs, needed };
     let run = current_run(state);
-    let chosen = key.and_then(|k| result.ranked.items.iter().find(|c| c.key == k));
+    let chosen = key.and_then(|name| result.ranked.items.iter().find(|c| c.is_called(name)));
     if let Some(c) = chosen {
         let used = |kind: LinkKind| -> Vec<&Link> {
             state.all::<Link>().filter(|l| l.kind == kind && l.status == LinkStatus::Used).collect()
@@ -169,7 +170,7 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
             ));
         }
     }
-    let others = || result.ranked.items.iter().filter(|c| Some(c.key.as_str()) != key);
+    let others = || result.ranked.items.iter().filter(|c| !key.is_some_and(|name| c.is_called(name)));
     if let (Some(_), Some(rival)) = (chosen, others().next()) {
         let mean = |c: &Candidate| c.mean.map_or_else(|| "–".to_owned(), |m| format!("{m:.1}"));
         // The order weighs all shifts together, so the smallest mean can stand further down. Both are rivals.
@@ -177,7 +178,7 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
             let of = |c: &Candidate| c.mean.unwrap_or(f64::INFINITY);
             of(a).total_cmp(&of(b))
         });
-        let more = closest.filter(|c| c.key != rival.key && c.mean < rival.mean).map_or_else(
+        let more = closest.filter(|c| c.name() != rival.name() && c.mean < rival.mean).map_or_else(
             || text!(".", "."),
             |c| {
                 text!(

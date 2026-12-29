@@ -102,7 +102,7 @@ again with `replace: true` or `protected: true`. In `Saved`, `protected` says th
 |---|---|---|
 | `candidates` | `run`, `most` (24, at most 200) | `CandidateList`: structures with predicted shifts and deviations |
 | `checks` | `run` | list of `Check`: what the result rests on and what speaks against it. It is about the candidate of the standing conclusion, or else about the first |
-| `conclusion.draft` | `key`: InChIKey, optional | `Draft` for the command `conclusion.declare`, with the doubts about this candidate |
+| `conclusion.draft` | `key`: name of the candidate (below), optional | `Draft` for the command `conclusion.declare`, with the doubts about this candidate |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
 | `rounds` | | `Round[]`, oldest first: each search with what changed since the one before, how many structures dropped out or are new, and whether its entries are those of now |
@@ -113,6 +113,9 @@ again with `replace: true` or `protected: true`. In `Saved`, `protected` says th
 | `idea` | `text`: SMILES or InChI, or `mol`: atoms and bonds | `Idea`: whether this structure satisfies the entries, its place among the candidates, what excludes it, its deviation from the shifts |
 | `live.switch` | `on` | switches the search after each change on or off |
 | `live.once` | | searches once although it is switched off |
+
+A candidate is named by its `key`, a space and its `smiles`: tautomers can share an InChIKey. The `key` alone will do as long as only one
+candidate has it. While a search is running, `live` and the events of its job tell the seconds used and allowed.
 
 ### Proposals
 

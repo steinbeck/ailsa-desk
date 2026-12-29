@@ -12,6 +12,7 @@ import type { Isomers } from "../generated/Isomers";
 import type { SearchSettings } from "../generated/SearchSettings";
 import type { UnusedPart } from "../generated/UnusedPart";
 import { type Key, said, tr, useT } from "../i18n";
+import { RunGoing } from "../insight/Going";
 import { Button } from "../parts";
 import { NumberLine, OnOff } from "../parts/fields";
 import { useConditions } from "./data";
@@ -224,9 +225,7 @@ export function StartSearch({ label, byHand = false }: { label: string; byHand?:
   const t = useT();
   const runs = useAll("run");
   const live = useProject(s => s.live);
-  const jobs = useProject(s => s.jobs);
   const last = runs.findLast(r => r.manual_input === byHand);
-  const job = [...jobs.values()].find(j => j.kind === "search" && j.about === last?.id);
   const running = last?.state === "running";
   return (
     <section className="start-search">
@@ -242,11 +241,11 @@ export function StartSearch({ label, byHand = false }: { label: string; byHand?:
           <Button onPress={() => void attempt(run("search.cancel", { run: last.id }))}>{t("search.stop")}</Button>
         ) : null}
         <p aria-live="polite">
-          {running
-            ? job?.state.is === "running" && job.state.text
-              ? said(job.state.text)
-              : t("search.running")
-            : null}
+          {running && last ? (
+            <>
+              {t("search.running")} <RunGoing run={last.id} />
+            </>
+          ) : null}
         </p>
       </div>
       {last && !running ? <LastSearch last={last} old={live !== null && live.problem !== last.problem} /> : null}
