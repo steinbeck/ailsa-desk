@@ -18,7 +18,7 @@ How to read it:
 | 2 | [Solved by hand](#2-solved-by-hand) | partly |
 | 3 | [Solved by an AI, watched and corrected](#3-solved-by-an-ai-watched-and-corrected) | partly |
 | 4 | [Other AI services](#4-other-ai-services) | partly |
-| 5 | [Blind test](#5-blind-test) | open |
+| 5 | [Blind test](#5-blind-test) | partly |
 | 6 | [File formats](#6-file-formats) | partly |
 | 7 | [When something goes wrong](#7-when-something-goes-wrong) | partly |
 | 8 | [Speed](#8-speed) | partly |
@@ -94,9 +94,13 @@ small task ([#7](https://github.com/steinbeck/ailsa-desk/pull/7)).
 Ten compounds whose structure the AI is not told, chosen by rule, graded by a separate script, all runs reported. Mark: eight of ten in first
 place. If it is missed, the causes are examined, and a second measurement uses new cases.
 
-**Evidence.** The protocol was frozen before the first run, with hashes of cases and keys: [BLIND-TEST.md](BLIND-TEST.md).
+**Evidence.** The protocol was frozen before the first run, with hashes of cases and keys: [BLIND-TEST.md](BLIND-TEST.md). Set A was
+measured on 2026-12-29 at `86f7526`: ten of ten solved, each in first place, no run broken off. Cases, conditions and hashes:
+[BLIND-TEST-RESULTS.md](BLIND-TEST-RESULTS.md).
 
-**State: open.** No run has been made.
+**State: partly.** The mark is reached. But the same model solved eight of the ten from the formula and the shifts alone, by its own account mostly
+because it recognised the compounds. So the test does not show what the spectra and the app contribute. Keys and transcripts are not published yet; until then nobody
+outside can check the grading. No reviewer has looked at this point.
 
 ## 6. File formats
 
