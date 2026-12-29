@@ -129,6 +129,8 @@ pub fn axis_name(axis: &Axis) -> String {
         Unit::Nanometre => "nm",
         Unit::MassToCharge => return "m/z".to_owned(),
         Unit::Points => return String::new(),
+        // The same in both languages; pictures without a window have no others.
+        Unit::Rows => return "#".to_owned(),
     };
     match &axis.nucleus {
         Some(nucleus) => format!("{} ({unit})", nucleus_name(nucleus)),

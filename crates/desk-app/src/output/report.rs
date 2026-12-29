@@ -49,6 +49,8 @@ pub enum Headline {
     NotEnoughData,
     /// Nobody has drawn a conclusion; the structure shown is the first of the list and nothing more.
     NotConcluded,
+    /// Nobody has drawn a conclusion; the structure shown is the one the opened file came with.
+    FromFile,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -504,6 +506,8 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         checks.into_iter().filter(|c| !said.contains(&c.text.en.trim()) && !said.contains(&c.text.de.trim())).collect();
     let correlations = correlations(&case, &history);
     let place = case.chosen.as_ref().zip(case.list.as_ref()).map(|(c, l)| [c.rank, l.total]);
+    // The structure from the file has a place only if the search found it as well.
+    let place = place.filter(|p| p[0] > 0 || !case.from_file);
     let steps_of = |id: &Id| {
         shares.iter().filter(|s| matches!(&s.who, Actor::Ai { run, .. } if run == id.as_str())).map(|s| s.steps).sum()
     };
@@ -551,6 +555,7 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
             Some(ConclusionKind::Undecided) => Headline::Undecided,
             Some(ConclusionKind::NothingFits) => Headline::NothingFits,
             Some(ConclusionKind::NotEnoughData) => Headline::NotEnoughData,
+            None if case.from_file => Headline::FromFile,
             None => Headline::NotConcluded,
         },
         conclusion: conclusion.map(|c| c.id.clone()),

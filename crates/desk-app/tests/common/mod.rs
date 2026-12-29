@@ -100,6 +100,12 @@ impl Session {
         there
     }
 
+    pub fn has_chem(&self) -> bool {
+        let there = self.app.places.chem.is_some();
+        assert!(there || std::env::var_os("AILSA_DESK_REQUIRE_CHEM").is_none(), "the chemistry is missing");
+        there
+    }
+
     /// Integrals, multiplets, the C=O a person sees at once, and a search.
     pub fn solve(&self) -> EngineRun {
         let proton = self.spectrum(SpectrumKind::Proton).id;
@@ -121,7 +127,7 @@ impl Session {
         self.search()
     }
 
-    /// Searches with what is entered and waits for the end.
+    /// A search with the entries as they are, to its end.
     pub fn search(&self) -> EngineRun {
         let run = self.run(Command::SearchStart { long_range: None }).unwrap().remove(0);
         let end = Instant::now() + Duration::from_secs(60);

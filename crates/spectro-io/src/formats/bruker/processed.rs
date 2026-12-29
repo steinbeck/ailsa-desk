@@ -128,13 +128,14 @@ impl<'a> Plan<'a> {
         let m = self.measurement;
         let kind = m.verdict(2, &Params::default()).indirect;
         if kind == Indirect::Series {
-            return Axis::new(rows, Domain::Time, Unit::Points, 0.0, 1.0);
+            self.remarks.push(format!("a series of {rows} one-dimensional spectra"));
+            return Axis::rows(rows);
         }
         if proc2s.integer("FT_mod") == Some(0) {
             self.remarks.push(
                 "only the direct dimension is transformed; the rows are increments, not a second frequency".to_owned(),
             );
-            return Axis::new(rows, Domain::Time, Unit::Points, 0.0, 1.0);
+            return Axis::rows(rows);
         }
         let mut axis = self.shift_axis(rows, proc2s, &m.acqu2s);
         axis.nucleus = m.indirect_nucleus().or_else(|| proc2s.text("AXNUC").and_then(nucleus));

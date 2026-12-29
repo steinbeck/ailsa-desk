@@ -5,7 +5,7 @@ export type Unread = { path: string,
 /**
  * Program or reason.
  */
-what: string, 
+what: Text, 
 /**
  * How to get the data out of that program.
  */

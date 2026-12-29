@@ -42,13 +42,16 @@ def protons_named(record, project):
         if m := re.match(r"(\([^)]*\)|[^/=,]+)/(\([^)]*\)|[^/=,]+)(,|$)", line.rstrip("\\")):
             said.append([sorted({shift[l] for l in re.split(r"[,\s]+", side.strip("() "))}) for side in m.groups()[:2]])
     near = lambda a, b: len(a) == len(b) and all(abs(x - y) < 0.02 for x, y in zip(a, b))
+    # An opened record may say which of two protons at a carbon it is; the project keeps only the carbon.
+    among = lambda a, b: bool(b) and all(any(abs(x - y) < 0.02 for x in a) for y in b)
     wanted = []
     for link in project.links:
         if link["kind"] == "cosy" and link["status"] == "used":
             a, b, _ = project.ends(link)
-            wanted.append([sorted({s for of in side for s in of}) for side in (a, b)])
-    fits = len(said) == len(wanted) and all(any(near(w[0], s[0]) and near(w[1], s[1]) for s in said) for w in wanted)
-    return fits, len(said) if fits else f"{said} should be {wanted}"
+            taken_over = link["origin"]["from"] == "imported" and not link["peak"]
+            wanted.append([sorted({s for of in side for s in of}) for side in (a, b)] + [among if taken_over else near])
+    fits = len(said) == len(wanted) and all(any(w[2](w[0], s[0]) and w[2](w[1], s[1]) for s in said) for w in wanted)
+    return fits, len(said) if fits else f"{said} should be {[w[:2] for w in wanted]}"
 
 
 report = json.loads((folder / "report.json").read_text())

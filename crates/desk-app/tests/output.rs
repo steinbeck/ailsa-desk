@@ -7,7 +7,7 @@ use common::{keep, session};
 use desk_app::conclude::Offered;
 use desk_app::output::html::Paper;
 use desk_app::output::journal::Style;
-use desk_app::output::{Export, content, report, save};
+use desk_app::output::{Export, content, original, report, save};
 use desk_app::picture::PictureWish;
 use desk_app::rpc::{Reply, handle};
 use desk_app::search::LiveState;
@@ -20,6 +20,7 @@ use desk_core::model::{
 use desk_core::state::State;
 use desk_core::text::{Language, Text};
 use serde_json::json;
+use spectro_io::formats::nmredata;
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
@@ -223,6 +224,148 @@ fn a_published_record_opens() {
     assert!(
         hmbc.iter().filter(|l| l.status == LinkStatus::Held).all(|l| l.basis.en.contains("bonds in its structure"))
     );
+}
+
+type Shape = (BTreeSet<(String, i64)>, BTreeSet<(String, String)>, Vec<(String, usize)>);
+
+/// What a record says, whatever its labels are called: shifts by element, cross-peaks by the shifts they connect, and the
+/// number of lines in each list.
+fn shape(record: &nmredata::Record) -> Shape {
+    let heavy = record.heavy_atoms();
+    let near = |v: Option<f64>| v.map_or(-1, |v| (v * 1000.0).round() as i64);
+    let shifts = heavy.iter().map(|a| (format!("{}{}", a.element, a.hydrogens), near(a.shift))).collect();
+    let name = |list: &[usize]| {
+        let mut names: Vec<String> =
+            heavy.iter().filter(|a| list.contains(&a.index)).map(|a| near(a.shift).to_string()).collect();
+        names.sort();
+        names.join("|")
+    };
+    let peaks = record.correlations().iter().map(|c| (format!("{:?} {}", c.kind, name(&c.a)), name(&c.b))).collect();
+    let mut lists: Vec<_> = record.spectra.iter().map(|l| (format!("{:?}", l.kind), l.signals.len())).collect();
+    lists.sort();
+    (shifts, peaks, lists)
+}
+
+/// Opened and saved again, a record keeps its own structure and everything it said, although no spectrum lies beside it and
+/// nobody has concluded anything.
+#[test]
+fn a_record_keeps_its_structure_and_its_lists() {
+    let samples = concat!(env!("CARGO_MANIFEST_DIR"), "/../spectro-io/tests/data/nmredata");
+    for (file, smiles) in [
+        ("eugenol/Classics_Eugenol.nmredata.sdf", "C=CCc1ccc(O)c(OC)c1"),
+        ("cis-abienol/60004205_cis-abienol_CDCl3_298.0.nmredata.sdf", "C=CC(C)=CCC1C(C)(O)CCC2C(C)(C)CCCC21C"),
+    ] {
+        let s = session();
+        if !s.has_chem() {
+            eprintln!("skipped: the chemistry is missing");
+            return;
+        }
+        let path = std::path::Path::new(samples).join(file);
+        s.run(Command::DataImport { paths: vec![path.to_string_lossy().into_owned()] }).unwrap();
+        let before = nmredata::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+        let shown = original::from_file(&s.app, &s.app.state().unwrap()).unwrap().expect("the structure of the file");
+        assert_eq!(shown.structure.smiles, smiles, "{file}");
+        let shift = |a: &desk_app::candidates::CandidateAtom| a.observed;
+        assert!(shown.structure.atoms.iter().filter_map(shift).count() >= 10, "{file}");
+
+        let (report, _) = report::report(&s.app).unwrap();
+        assert_eq!(report.headline, report::Headline::FromFile);
+        assert_eq!(report.structure.unwrap().smiles, smiles);
+
+        let out = s.folder.path().join("again.nmredata.sdf");
+        let note = save(&s.app, &Export::Nmredata { key: None }, &out).unwrap().unwrap();
+        // The assignment of this file counts hydrogens its structure does not have.
+        assert_eq!(note.en.starts_with("22 signals"), file.starts_with("cis"), "{}", note.en);
+        let after = nmredata::parse(&std::fs::read_to_string(&out).unwrap()).unwrap();
+        let (was, is) = (shape(&before), shape(&after));
+        assert_eq!(is.0, was.0, "{file}: shifts");
+        assert_eq!(is.1, was.1, "{file}: correlations");
+        assert_eq!(is.2, was.2, "{file}: lines of the lists");
+        // Wedges, double bonds and drawn hydrogens are those of the file; the project knows only the constitution.
+        assert_eq!(after.structure.bonds, before.structure.bonds, "{file}");
+        assert_eq!(after.structure.atoms.len(), before.structure.atoms.len(), "{file}");
+        assert_eq!((after.smiles, after.inchi), (before.smiles, before.inchi), "{file}");
+    }
+}
+
+/// What the user holds back or removes does not come back through the lists of the file.
+#[test]
+fn a_correlation_removed_from_a_record_stays_away() {
+    let s = session();
+    if !s.has_chem() {
+        eprintln!("skipped: the chemistry is missing");
+        return;
+    }
+    let file =
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../spectro-io/tests/data/nmredata/eugenol/Classics_Eugenol.nmredata.sdf");
+    s.run(Command::DataImport { paths: vec![file.into()] }).unwrap();
+    let state = s.app.state().unwrap();
+    let used: Vec<Id> = state
+        .all::<Link>()
+        .filter(|l| l.kind == LinkKind::Hmbc && l.status == LinkStatus::Used)
+        .map(|l| l.id.clone())
+        .take(2)
+        .collect();
+    let out = s.folder.path().join("again.nmredata.sdf");
+    let peaks = || {
+        let note = save(&s.app, &Export::Nmredata { key: None }, &out).unwrap();
+        let record = nmredata::parse(&std::fs::read_to_string(&out).unwrap()).unwrap();
+        (record.correlations().len(), note)
+    };
+    let all = peaks().0;
+    let status = Some(LinkStatus::Held);
+    s.run(Command::LinksSet { links: vec![used[0].clone()], status, a: None, b: None, reach: None }).unwrap();
+    let (left, note) = peaks();
+    assert_eq!(left, all - 1);
+    assert!(note.unwrap().de.contains("1 zurückgehaltene oder verworfene Korrelation fehlt"));
+}
+
+/// The assignment belongs to a structure. Without a decision for one there is nothing a record could say.
+#[test]
+fn no_record_without_a_conclusion() {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return;
+    }
+    s.work_through();
+    let run = s.solve();
+    let refused = content(&s.app, &Export::Nmredata { key: None }, "sdf").unwrap_err();
+    assert_eq!(refused.code, "no_conclusion");
+    // Whoever names a candidate has decided.
+    let (report, _) = report::report(&s.app).unwrap();
+    let key = report.structure.unwrap().key;
+    assert!(content(&s.app, &Export::Nmredata { key: Some(key) }, "sdf").is_ok());
+    s.conclude(&run);
+    assert!(content(&s.app, &Export::Nmredata { key: None }, "sdf").is_ok());
+}
+
+/// The import says what it created, not what the file names, and what it left out.
+#[test]
+fn the_import_of_a_record_counts_what_is_there() {
+    let samples = concat!(env!("CARGO_MANIFEST_DIR"), "/../spectro-io/tests/data/nmredata");
+    for (folder, file) in [
+        ("flavanone", "Compound_1_YAC_1I.nmredata.sdf"),
+        ("cis-abienol", "60004205_cis-abienol_CDCl3_298.0.nmredata.sdf"),
+    ] {
+        let s = session();
+        let path = format!("{samples}/{folder}/{file}");
+        s.run(Command::DataImport { paths: vec![path.clone()] }).unwrap();
+        let state = s.app.state().unwrap();
+        let said = s.app.with_desk(|desk| Ok(desk.journal().entries().last().unwrap().text.clone())).unwrap();
+        let counts = format!("{} atoms and {} correlations", state.all::<Atom>().count(), state.all::<Link>().count());
+        assert!(said.en.contains(&counts), "{} is not {counts}", said.en);
+        let source = state.all::<desk_core::model::SourceFiles>().next().unwrap().id.clone();
+        let remarks = s.app.import_report(&source).unwrap().record;
+        let record = nmredata::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let lines: usize = record.spectra.iter().filter(|l| l.dimensions == 2).map(|l| l.signals.len()).sum();
+        let missing = lines - record.correlations().len();
+        let named = remarks.iter().any(|r| r.serious && r.text.en.starts_with(&format!("{missing} cross-peaks")));
+        assert_eq!(named, missing > 1, "{file}: {missing} of {lines}: {remarks:?}");
+        // What the reader says about the record is not lost on the way.
+        assert!(record.remarks.iter().all(|r| remarks.iter().any(|x| x.text.en == *r)), "{remarks:?}");
+    }
 }
 
 /// Text of people, files and AI is text in the report, whatever it looks like.

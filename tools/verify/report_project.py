@@ -121,6 +121,14 @@ class Project:
         found = [k for k in self.all("ranking") if self.run and k["run"] == self.run["id"]]
         return found[-1] if found else None
 
+    def brought(self):
+        """Bonds of the structure the opened record came with, as long as each atom of the project is one of its atoms."""
+        for drawn in self.all("fragment"):
+            ids = [a["is"] for a in drawn["atoms"]]
+            if drawn["origin"]["from"] == "imported" and set(ids) == {a["id"] for a in self.atoms}:
+                return {frozenset((ids[b["a"]], ids[b["b"]])) for b in drawn["bonds"]}
+        return None
+
     def settings(self):
         return self.run["settings"] if self.run else {**DEFAULTS, **self.state.get("search", {})}
 
