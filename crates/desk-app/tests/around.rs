@@ -238,8 +238,23 @@ fn killed_at_any_moment_nothing_confirmed_is_lost() {
     assert!(confirmed.len() > 150, "only {} steps in all", confirmed.len());
 }
 
-/// Killed while the person's file is written: the file is always whole, every step is there, and nothing of the app stays in
-/// their folder once the project was opened and saved again.
+/// Opens the project again after a kill. Windows exchanges two files in two steps (D-63); killed in between, there is no file
+/// under the name. The project then has to stand on the start screen, and taking it up again brings the file back.
+fn open_after_kill(core: &mut Core, file: &Path) {
+    if cfg!(windows) && !file.exists() {
+        println!("killed between the two steps of an exchange");
+        let unsaved = core.ask("projects", &Value::Null).unwrap()["unsaved"].clone();
+        assert_eq!(unsaved.as_array().unwrap().len(), 1, "{unsaved}");
+        core.ask("project.resume", &json!({ "path": unsaved[0]["path"] })).unwrap();
+        core.ask("project.save", &Value::Null).unwrap();
+    } else {
+        core.ask("project.open", &json!({ "path": file })).unwrap();
+    }
+    desk_core::store::Store::look(file).unwrap().check().unwrap();
+}
+
+/// Killed while the person's file is written: what is under its name is always whole, every step is there, and nothing of the
+/// app stays in their folder once the project was opened and saved again.
 #[test]
 fn killed_while_saving_the_folder_of_the_person_stays_clean() {
     let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -258,9 +273,11 @@ fn killed_while_saving_the_folder_of_the_person_stays_clean() {
             core.ask("run", &json!({ "command": { "cmd": "data.import", "args": { "paths": [example] } } })).unwrap();
             core.ask("project.save_as", &json!({ "path": file })).unwrap();
         } else {
-            desk_core::store::Store::look(&file).unwrap().check().unwrap();
+            if file.exists() {
+                desk_core::store::Store::look(&file).unwrap().check().unwrap();
+            }
             left += hidden().len();
-            core.ask("project.open", &json!({ "path": file })).unwrap();
+            open_after_kill(&mut core, &file);
             assert_eq!(hidden(), Vec::<String>::new(), "round {round}");
         }
         let steps = core.ask("journal", &json!({})).unwrap().as_array().unwrap().len();
@@ -278,7 +295,7 @@ fn killed_while_saving_the_folder_of_the_person_stays_clean() {
     println!("{left} files were left behind and cleared away");
     // Nor do the copies of the sessions that were killed stand on the start screen for ever.
     let mut core = Core::start(data.path());
-    core.ask("project.open", &json!({ "path": file })).unwrap();
+    open_after_kill(&mut core, &file);
     core.ask("project.close", &Value::Null).unwrap();
     assert_eq!(core.ask("projects", &Value::Null).unwrap()["unsaved"], json!([]));
     let working = std::fs::read_dir(data.path().join("working")).unwrap();
