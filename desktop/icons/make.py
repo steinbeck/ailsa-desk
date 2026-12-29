@@ -89,3 +89,6 @@ files = {n: paper(n, few(n)) for n in {*ICNS, *ICO}}
 files[1024].save("project.icns", append_images=[files[n] for n in ICNS[:-1]])
 files[256].save("project.ico", sizes=[(n, n) for n in ICO], append_images=[files[n] for n in ICO[:-1]])
 files[256].save("project-256.png")
+# File managers on Linux look for the size they need.
+for n in (16, 24, 32, 48, 64, 128, 256):
+    files[n].save(f"../linux/icons/{n}.png", optimize=True)

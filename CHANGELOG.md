@@ -10,6 +10,9 @@ readable.
 
 - Mac: LSD and Surge in the package are the files that `engines/SOURCES.json` names. In 0.1.0 packing had signed them again, which changed
   their checksums, not what they do.
+- Linux: project files have the icon of the app in the file manager when it was installed from the deb or rpm. An AppImage installs nothing, so
+  there they keep the icon of a document.
+- Windows: the Explorer names the type of a project "Ailsa-Desk project" instead of "AILSADESK File".
 - `SHA256SUMS` has a proof of its origin, like all other files of a release.
 - The message about a damaged project no longer covers the buttons at the lower edge. It stands below the bar at the top and can be closed; the
   warning sign beside *Save as…* brings it back, and the record keeps it.

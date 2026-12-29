@@ -40,7 +40,7 @@ section is not checked.
 | Separate ways to a folder and to files | yes | 02 |
 | Installs without administrator, start menu, entry under *Installed apps*, removes everything | yes | `e2e/systems`; the folder with unsaved projects is kept on purpose |
 | Double click on a project, a second one in the running app; icon of its own in the Explorer | yes | 11 |
-| Explorer names the type of a project | no | it says "AILSADESK File" (11) |
+| Explorer names the type of a project | not checked | given to the installer since 0.1.1; the picture of 11 shows it |
 | Other endings (`.jdx`, `.zip`) only under *Open with* | not checked | registered by the installer; the menu was not looked at |
 | Appearance follows the system, light and dark | yes | 02 |
 | Window comes back where it was, also after a screen is gone | not checked | parts shows the calculation, nobody moved a window |
@@ -57,6 +57,7 @@ section is not checked.
 |---|---|---|
 | Entry in the menu of apps with name, icon, category | yes | installed by deb and rpm; how a desktop shows it was not looked at |
 | Double click on a project, a second one in the running app | yes | 11, through `xdg-open`; needs `desktop-file-utils`, which desktops bring along |
+| A project has an icon and a type name of its own | yes | 11 asks GTK, as file managers do; seen in PCManFM. Not with the AppImage, which installs nothing |
 | Ctrl+Q quits, Ctrl+, settings, F1 help | not checked | keys are set, not pressed |
 | Separate ways to a folder and to files | yes | 02, dialog of GTK |
 | Appearance follows the system, light and dark | yes | 02, through the settings portal |

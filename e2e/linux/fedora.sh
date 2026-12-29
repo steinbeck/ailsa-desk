@@ -24,6 +24,11 @@ core=/opt/Ailsa-Desk/resources/bin/ailsa-desk-core
 missing=$(find /opt/Ailsa-Desk -type f -perm -u+x -exec ldd {} + 2> /dev/null | grep "not found" | sort -u)
 [ -z "$missing" ] || fail "libraries are missing: $missing"
 
+# The type of our projects and its icon.
+echo > /tmp/probe.ailsadesk
+gio info -a standard::icon /tmp/probe.ailsadesk | grep -q "standard::icon: application-x-ailsa-desk-project" \
+  && [ -f /usr/share/icons/hicolor/48x48/mimetypes/application-x-ailsa-desk-project.png ] || fail "a project has no icon of its own"
+
 # Now the tools of the test.
 dnf install -y -q nodejs npm python3 xorg-x11-server-Xvfb openbox xdotool xclip xdpyinfo xsetroot ImageMagick dbus-daemon \
   > /tmp/tools.txt 2>&1 || { tail -20 /tmp/tools.txt; exit 1; }

@@ -14,6 +14,16 @@ const PROJECT = "io.github.steinbeck.ailsadesk.project";
 /** Opened by the app if somebody chooses it; the app never makes itself the usual program for these. */
 const DATA = ["jdx", "dx", "jcamp", "jdf", "nmrml", "zip"];
 
+/** File type and icon of our projects, for the packages that install something on Linux. */
+const PROJECT_TYPE = [
+  "--exclude=usr/share/mime/packages/ailsa-desk.xml",
+  `${join(import.meta.dirname, "linux/ailsa-desk-project.xml")}=/usr/share/mime/packages/ailsa-desk-project.xml`,
+  ...[16, 24, 32, 48, 64, 128, 256].map(
+    n =>
+      `${join(import.meta.dirname, `linux/icons/${n}.png`)}=/usr/share/icons/hicolor/${n}x${n}/mimetypes/application-x-ailsa-desk-project.png`,
+  ),
+];
+
 const RESOURCES = [
   { from: "stage", to: "." },
   { from: "../resources/example", to: "example" },
@@ -104,7 +114,10 @@ export default {
   win: {
     icon: "icons/icon.ico",
     target: ["nsis"],
-    fileAssociations: [{ ext: "ailsadesk", name: "Ailsa-Desk Project", icon: "icons/project.ico" }],
+    // The Explorer shows the description as the type of the file.
+    fileAssociations: [
+      { ext: "ailsadesk", name: "Ailsa-Desk Project", description: "Ailsa-Desk project", icon: "icons/project.ico" },
+    ],
   },
   nsis: {
     oneClick: true,
@@ -123,7 +136,8 @@ export default {
     fileAssociations: [{ ext: "ailsadesk", name: "Ailsa-Desk project", mimeType: "application/x-ailsa-desk-project" }],
     mimeTypes: ["chemical/x-jcamp-dx"],
   },
-  deb: { packageCategory: "science" },
+  // An AppImage installs nothing, so its projects keep the ordinary icon of a document.
+  deb: { packageCategory: "science", fpm: PROJECT_TYPE },
   rpm: {
     fpm: [
       // Links by build id belong to whoever brings the program. Every app with the same Electron would bring the same ones, and
@@ -131,6 +145,7 @@ export default {
       "--rpm-rpmbuild-define=_build_id_links none",
       // The folder itself, or it stays behind, empty, when the app is removed.
       "--directories=/opt/Ailsa-Desk",
+      ...PROJECT_TYPE,
     ],
   },
 };
