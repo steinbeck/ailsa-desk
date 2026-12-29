@@ -7,8 +7,19 @@ CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
 
 [![CI](https://github.com/steinbeck/ailsa-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/steinbeck/ailsa-desk/actions/workflows/ci.yml)
 
-> **Prototype.** There is no release yet. The first preview, 0.1.0, is in preparation; until then the app has to be
-> [built from source](CONTRIBUTING.md). Do not base a publication on its results without checking them yourself.
+> [!IMPORTANT]
+> **This is a prototype for trying out. Check every result yourself before you rely on it or publish it.**
+>
+> - It proposes a **constitution**. Stereochemistry is not determined.
+> - The packages are **not signed** by Apple or Microsoft. macOS says that it could not verify the app: choose *Done*, then *System Settings →
+>   Privacy & Security → Open Anyway*. Windows says "Windows protected your PC": choose *More info → Run anyway*. With Smart App Control
+>   switched on, Windows does not open it at all. [Step by step, with the checksum first](docs/install.md)
+> - In the **blind test** an AI solved 10 of 10 cases with the app. But the same model solved 8 of these 10 **without spectra and without the
+>   app**, from the formula and the shifts alone, mostly compounds it said it recognised. So the test does not show how well it does with
+>   compounds nobody has described. [Results](docs/BLIND-TEST-RESULTS.md)
+
+**Download:** the first preview, 0.1.0, appears on the [releases page](https://github.com/steinbeck/ailsa-desk/releases). As long as nothing is
+there, the app has to be [built from source](CONTRIBUTING.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/spectra-dark.webp">
@@ -70,37 +81,70 @@ The pictures show the supplied example, measured by Miguel Gilabert, National Un
 
 Everything described on this page can be tried out. That does not mean that it is finished:
 
-- **Shown:** the packages install on fresh machines with macOS, Windows and Linux, solve the supplied example, update and are removed again.
+- **Shown:** the packages install on fresh build machines with macOS, Windows and Linux, solve the supplied example by hand and with a
+  simulated AI, survive what can go wrong, update and are removed again.
 - **Reviewed:** six reviewers, instances of Claude that built nothing of the app, held it against [162 behaviours](features.json) it is meant to
-  show. 72 passed, 90 did not; 45 of these have a serious fault or gap. Reading Bruker data, processing, ranking, known compounds and the
-  project file came off well. The weakest parts were elucidation in less simple cases than the example, the report, and working with an
-  AI. The findings are being worked on, and a second review follows.
-- **Measured:** what the app proposes on its own, taken over without a look, excluded the right structure in 7 of 15 test cases with known
-  structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through it.
+  show. They confirmed 72 in the first round and 121 in the second. Of the other 41, sixteen had not been tried or shown, seven of them
+  because there was no release; 23 were small and two serious. What was corrected since has not been examined again.
+- **Measured:** the atoms and correlations the app proposes, taken over without a look, excluded the right structure in 7 of 15 test cases with
+  known structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through them.
 - **Not shown:** that people who did not build it solve cases of their own with it.
 
-[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) has the evidence, the [changelog](CHANGELOG.md) what was confirmed and what not, the
-[roadmap](ROADMAP.md) the order of work.
+[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) has the evidence, the [roadmap](ROADMAP.md) the order of work.
 
 ### Known gaps
 
 <!-- known gaps: begin, from changes/known-gaps.json -->
+**Results**
+
 - Only the constitution is proposed. Stereochemistry is not determined.
-- What the app proposes for atoms and correlations is a start, not a result. Taken over without a look, it excluded the right
-  structure in 7 of 15 test cases, and in 3 of 15 the right one was among the first 200. Go through every doubtful entry: one
-  wrong correlation is enough. ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
-- How often an AI finds the right structure of an unknown compound has not been measured yet.
-- Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
-  a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
+- The atoms and correlations the app proposes are a start, not a result. Taken over without a look, they excluded the right
+  structure in 7 of 15 test cases. Go through every doubtful entry: one wrong correlation is enough.
+  ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
+- How well an AI does with compounds nobody has described is not known. In the blind test it may have remembered most of them.
+
+**Opening data**
+
 - Non-uniformly sampled 2D data are recognised, but not reconstructed.
   ([#42](https://github.com/steinbeck/ailsa-desk/issues/42))
+- 2D files from JEOL (.jdf) that were already processed in Delta were never tried, because no public one was found. Check the
+  shifts, or open the raw data. ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
+- UV/Vis spectra in JCAMP-DX were tried with a made-up file only. Compare the first ones with the program that wrote them.
+  ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
+
+**Working with spectra**
+
+- The automatic phase can be off by up to 16 degrees at single lines, mostly in 2D, and the app does not always notice. Look at
+  it before you rely on weak or negative signals.
+- In crowded 1H spectra the usual baseline correction leaves a remainder between strong lines. The smooth curve is often better
+  there.
+- How completely cross-peaks are found was measured on four known compounds only: 93 to 100 % of the visible HMBC correlations,
+  with up to 60 extra peaks. Check weak ones by eye.
+- Moving and enlarging spectra was tried on macOS only, and nowhere with a real mouse or trackpad. If the wheel moves a 2D map
+  instead of changing its contour level, hold Alt, or use the slider or + and -.
+
+**AI**
+
+- Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
+  a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
+
+**Installing and starting**
+
+- The packages are not signed by Apple or Microsoft, so both systems warn. Windows with Smart App Control does not open the app
+  at all. ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
 - The app was tried on build machines, hardly on ordinary computers. ([#49](https://github.com/steinbeck/ailsa-desk/issues/49))
-- The very first start after installing takes 2.5 to 4 seconds on a Mac, later ones about half a second.
 - There is no version for Macs with an Intel processor or for Windows on ARM.
   ([#48](https://github.com/steinbeck/ailsa-desk/issues/48))
-- The app is not signed by Apple or Microsoft, so both systems warn at the first start. On Windows with Smart App Control it
-  cannot be opened. How to check the download and open it: <https://steinbeck.github.io/ailsa-desk/install/>
-  ([#47](https://github.com/steinbeck/ailsa-desk/issues/47))
+- The very first start after installing takes 2.5 to 4 seconds on a Mac, on one build machine it took 12. Later ones take about
+  a second or less.
+- Opening a project by double-click was not tried on any system. If it does not work, use Open project… in the app.
+- Updating from one published version to the next could not be tried yet, because this is the first.
+
+**Appearance and language**
+
+- Menus and dialogs were not compared point by point with the habits of each system, and the drawing of spectra not with
+  reference pictures. Something may look different on yours.
+- Some rare German error messages end with a few English words of the system.
 <!-- known gaps: end -->
 
 These are limits, not errors. Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in

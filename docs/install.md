@@ -1,6 +1,6 @@
 # Installing Ailsa-Desk
 
-There is **no release yet**. This page describes the first preview, 0.1.0. Until it appears on the
+This page describes the first preview, 0.1.0. As long as it is not on the
 [releases page](https://github.com/steinbeck/ailsa-desk/releases), [build the app from source](../CONTRIBUTING.md).
 
 | | macOS | Windows | Linux |

@@ -18,14 +18,17 @@ A tick means that a [reviewer](docs/ACCEPTANCE.md#9-list-of-features) has confir
 - [x] Record, undo, looking back, project file
 - [x] Separate search for known compounds
 - [x] Tour through the example and help, English and German
-- [ ] Readers for all planned NMR formats, damaged and incomplete files
-- [ ] Mass, IR and UV spectra as hints for people and AI
-- [ ] What-if, contradictions, long-range couplings, equivalent atoms, fragments
-- [ ] Report, text for journals, structures and pictures as files, NMReDATA
-- [ ] AI runs in the window: Claude Code, Claude API, services with the interface of OpenAI, local models; a second AI as reviewer
+- [x] Mass and IR spectra as hints for people and AI
+- [x] What-if, contradictions, long-range couplings, equivalent atoms
+- [x] Report, text for journals, structures and pictures as files
+- [x] AI runs in the window: pause, question, correction, limits, failures
+- [x] Operation by keyboard and with a screen reader
+- [ ] Readers for all planned NMR formats, damaged files, NMReDATA to write
+- [ ] Fragments, unusual numbers of bonds, conclusions after several searches
+- [ ] Real runs with the Claude API and with services that have the interface of OpenAI; a second AI as reviewer
 - [ ] Packages and updates for macOS, Windows and Linux, from a release
-- [ ] Operation by keyboard and with a screen reader
-- [ ] Blind test of the AI on ten compounds, with the protocol in [docs/BLIND-TEST.md](docs/BLIND-TEST.md); all runs are reported
+- [ ] Blind test of the AI on ten compounds: [measured](docs/BLIND-TEST-RESULTS.md), 10 of 10, but 8 of them also without the app; no reviewer
+  has examined it
 - [ ] Review by somebody who knows only the assignment and the app
 
 ## After that
