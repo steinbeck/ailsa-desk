@@ -224,5 +224,35 @@ check("showing them leads into the HMBC", (await hmbc.count()) === 1);
 check("no raw brackets in the record", !/[⟨⟩]/.test(await page.locator("body").innerText()));
 await page.waitForTimeout(800);
 await shot("unseen-carbon-shown");
+
+// Record the search, test the result with long-range couplings, then conclude: it rests on the search without them
+await workedExample(page, [0]);
+const present = (await project(page, "run")).list.length;
+await page.evaluate(async () => (await import("/src/core/ranked.ts")).rankedRun());
+await tab(word("Doubts", "Zweifel"));
+await button(word("Search with one and two", "Mit einer und zwei suchen")).click();
+await until(
+  page,
+  async n => {
+    const { useProject } = await import("/src/core/project.ts");
+    const { entities, jobs } = useProject.getState();
+    return jobs.size === 0 && [...entities.values()].filter(e => e.type === "ranking").length === n;
+  },
+  present + 3,
+);
+await button(word("Conclude…", "Schluss ziehen…")).click();
+await page.waitForTimeout(500);
+await button(word("Record conclusion", "Schluss festhalten"), page.getByRole("dialog")).click();
+await page.getByRole("dialog").waitFor({ state: "detached", timeout: 40_000 });
+await tab(word("Report", "Bericht"));
+await until(page, () => /(no\.|Nr\.) 1 (of|von) \d+/.test(document.querySelector(".report")?.textContent ?? ""));
+const tested = await page.locator(".report").textContent();
+check(
+  "the report names the search without them",
+  /(no\.|Nr\.) 1 (of|von) 7(?!\d)/.test(tested),
+  tested.match(/(no\.|Nr\.) 1 (of|von) \d+/)?.[0],
+);
+check("and does not claim that entries were changed", !/changed after|wurden Einträge geändert/.test(tested));
+await shot("tested-then-concluded");
 check("every view is accessible", findings.length === 0, findings.join("\n       "));
 await finish(browser);

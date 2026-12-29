@@ -336,6 +336,7 @@ fn fill(desk: &mut Desk) {
         key: Some(key),
         support: vec![because.clone()],
         open: vec![Statement { text: "the isomer is close".into(), refs: vec![] }],
+        run: None,
     };
     let conclusion = run(desk, &me, declare, "").remove(0);
     let review = Command::ReviewRecord { conclusion, verdict: ReviewVerdict::Objections, findings: vec![because] };

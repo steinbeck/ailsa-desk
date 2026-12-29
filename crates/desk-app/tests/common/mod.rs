@@ -176,7 +176,7 @@ impl Session {
             open: vec![statement(
                 "The correlation 0.93 / 163.11 is strong but spans four bonds in this structure.",
                 vec![link(163.11, 17.83)],
-            )],
+            )], run: None
         })
         .unwrap();
     }

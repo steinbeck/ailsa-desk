@@ -6,7 +6,7 @@ use crate::model::{
     Conclusion, ConclusionKind, Consent, DataKind, EngineRun, Id, Judgement, Kind, Ranking, Review, ReviewVerdict,
     Statement, Verdict,
 };
-use crate::problem_of::pose;
+use crate::problem_of::present_ranking;
 use crate::state::Transaction;
 use crate::text;
 use crate::text::Text;
@@ -29,21 +29,23 @@ pub fn which_one(Ambiguous(names): Ambiguous) -> Refusal {
     ))
 }
 
-/// The order it is taken from is that of the last search with the entries as they are now. A later one that let correlations reach
-/// further, or an earlier one with other entries, has other numbers and another assignment; it counts only if there is no such search.
-fn known_candidate(tx: &Transaction<'_>, name: &str) -> Result<Candidate> {
-    let present = pose(tx.base()).fingerprint();
-    let of_present = |k: &Ranking| tx.get::<EngineRun>(&k.run).is_some_and(|r| r.problem == present);
-    let mut orders: Vec<&Ranking> = tx.all::<Ranking>().into_iter().rev().collect();
-    // Stable: within both groups the newest stays first.
-    orders.sort_by_key(|k| !of_present(k));
-    for k in orders {
-        if let Some(c) = named::find(&k.best, name).map_err(which_one)? {
-            let called = text!(
-                "candidate {} of {} ({:.1} ppm)", "Kandidat {} von {} ({:.1} ppm)"; c.rank, k.total, c.mean_deviation
-            );
-            let (key, smiles) = (c.key.clone(), c.smiles.clone());
-            return Ok(Candidate { ranking: k.id.clone(), key, smiles, called });
+fn found_in(k: &Ranking, name: &str) -> Result<Option<Candidate>> {
+    Ok(named::find(&k.best, name).map_err(which_one)?.map(|c| Candidate {
+        ranking: k.id.clone(),
+        key: c.key.clone(),
+        smiles: c.smiles.clone(),
+        called: text!(
+            "candidate {} of {} ({:.1} ppm)", "Kandidat {} von {} ({:.1} ppm)"; c.rank, k.total, c.mean_deviation
+        ),
+    }))
+}
+
+/// A candidate wherever it was ranked, best in the search of the present entries, otherwise in the last one that has it.
+fn ranked_anywhere(tx: &Transaction<'_>, name: &str) -> Result<Candidate> {
+    let all = tx.all::<Ranking>();
+    for k in present_ranking(tx.base()).into_iter().chain(all.into_iter().rev()) {
+        if let Some(c) = found_in(k, name)? {
+            return Ok(c);
         }
     }
     Err(Refusal::invalid(text!(
@@ -51,6 +53,40 @@ fn known_candidate(tx: &Transaction<'_>, name: &str) -> Result<Candidate> {
         "Keine Rangliste dieses Projekts enthält den Kandidaten {}.";
         name
     )))
+}
+
+/// The ranking a conclusion rests on: that of the search somebody names, or of the present entries.
+fn basis<'a>(tx: &'a Transaction<'_>, run: Option<&Id>) -> Result<Option<&'a Ranking>> {
+    let Some(run) = run else { return Ok(present_ranking(tx.base())) };
+    find::<EngineRun>(tx, run)?;
+    tx.all::<Ranking>().into_iter().rfind(|k| k.run == *run).map(Some).ok_or_else(|| {
+        Refusal::invalid(text!(
+            "The candidates of the search {run} have not been ranked.",
+            "Die Kandidaten der Suche {run} sind nicht geordnet."
+        ))
+    })
+}
+
+/// The candidate concluded on, in the search the conclusion rests on. Found in another one only, it may fit nothing but what that one
+/// allowed; so nobody is told that it fits the entries.
+fn concluded(tx: &Transaction<'_>, name: &str, run: Option<&Id>) -> Result<Candidate> {
+    if let Some(k) = basis(tx, run)?
+        && let Some(c) = found_in(k, name)?
+    {
+        return Ok(c);
+    }
+    let elsewhere = ranked_anywhere(tx, name)?;
+    let of = tx.get::<Ranking>(&elsewhere.ranking).map_or_else(String::new, |k| k.run.to_string());
+    Err(Refusal::invalid(match run {
+        Some(run) => text!(
+            "The search {run} does not have this candidate; the search {of} has.",
+            "Die Suche {run} hat diesen Kandidaten nicht; die Suche {of} hat ihn."
+        ),
+        None => text!(
+            "This candidate is known from the search {of} only, which was made with other entries or allowed more. Search the present entries first, or name that search.",
+            "Dieser Kandidat ist nur aus der Suche {of} bekannt, die mit anderen Einträgen gemacht wurde oder mehr erlaubt hat. Suche zuerst mit den jetzigen Einträgen, oder nenne diese Suche."
+        ),
+    }))
 }
 
 pub fn judge(tx: &mut Transaction<'_>, cx: &Context<'_>, name: &str, verdict: Option<Verdict>, reason: &str) -> Result {
@@ -62,7 +98,7 @@ pub fn judge(tx: &mut Transaction<'_>, cx: &Context<'_>, name: &str, verdict: Op
         tx.remove(&known.id);
         return Ok(Done::new(text!("Took back the judgement on {}", "Urteil über {} zurückgenommen"; known.smiles)));
     };
-    let Candidate { key, smiles, called, .. } = known_candidate(tx, name)?;
+    let Candidate { key, smiles, called, .. } = ranked_anywhere(tx, name)?;
     let known = judged.iter().find(|j| j.key == key && j.smiles == smiles);
     let id = known.map_or_else(|| tx.new_id(Kind::Judgement), |j| j.id.clone());
     tx.put(Judgement { id: id.clone(), key, smiles, verdict, reason: reason.trim().to_owned(), origin: cx.origin() });
@@ -89,7 +125,7 @@ pub fn declare(
     tx: &mut Transaction<'_>,
     cx: &Context<'_>,
     kind: ConclusionKind,
-    key: &Option<String>,
+    (key, run): (Option<&str>, Option<&Id>),
     support: &[Statement],
     open: &[Statement],
 ) -> Result {
@@ -98,7 +134,7 @@ pub fn declare(
     let needs_key = kind == ConclusionKind::Proposal;
     let (ranking, key, smiles, called) = match key {
         Some(key) => {
-            let c = known_candidate(tx, key)?;
+            let c = concluded(tx, key, run)?;
             (Some(c.ranking), Some(c.key), Some(c.smiles), Some(c.called))
         }
         None if needs_key => {
@@ -107,7 +143,7 @@ pub fn declare(
                 "Ein Vorschlag muss seinen Kandidaten nennen."
             )));
         }
-        None => (tx.all::<Ranking>().last().map(|k| k.id.clone()), None, None, None),
+        None => (basis(tx, run)?.map(|k| k.id.clone()), None, None, None),
     };
     if needs_key && support.iter().all(|s| s.refs.is_empty()) {
         return Err(Refusal::invalid(text!(

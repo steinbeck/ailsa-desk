@@ -13,8 +13,8 @@ use desk_app::rpc::{Reply, handle};
 use desk_core::command::Command;
 use desk_core::exec::Done;
 use desk_core::model::{
-    Actor, AiRole, AiRun, AiState, Atom, AtomSet, Conclusion, ConclusionKind, Count, Hybrid, Id, Kind, Link, LinkKind,
-    LinkStatus, Peak, PeakRole, Ranking, ReviewVerdict, SpectrumKind, Statement, Usage,
+    Actor, AiRole, AiRun, AiState, Atom, AtomSet, Conclusion, ConclusionKind, Count, EngineRun, Hybrid, Id, Kind, Link,
+    LinkKind, LinkStatus, Peak, PeakRole, Ranking, ReviewVerdict, SpectrumKind, Statement, Usage,
 };
 use desk_core::text::{Language, Text};
 use serde_json::json;
@@ -72,7 +72,7 @@ fn conclude(s: &Session, place: usize, language: Language, own: &[&str]) {
     let mut support = take(draft.support);
     support.extend(own.iter().map(|t| serde_json::from_value(json!({ "text": t, "refs": [] })).unwrap()));
     let open = take(draft.open);
-    run(s, Command::ConclusionDeclare { kind: ConclusionKind::Proposal, key: Some(key), support, open }, "");
+    run(s, Command::ConclusionDeclare { kind: ConclusionKind::Proposal, key: Some(key), support, open, run: None }, "");
 }
 
 /// An AI at work on the project.
@@ -303,6 +303,22 @@ fn everything_that_makes_a_result_doubtful() {
     ] {
         assert!(said.contains(part), "{part}");
     }
+}
+
+/// The result was tested with long-range couplings before the conclusion: it still rests on the search without them.
+#[test]
+fn tested_with_long_range_couplings() {
+    let Some(s) = begun() else { return };
+    solved(&s);
+    let run = s.run(Command::SearchStart { long_range: Some(1) }).unwrap().remove(0);
+    while s.app.is_busy_with(&run) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    conclude(&s, 1, Language::En, &[]);
+    let said = write(&s, "tested");
+    let own = s.app.state().unwrap().all::<EngineRun>().next().unwrap().structures;
+    assert!(!said.contains("Entries were changed"));
+    assert!(said.contains(&format!("no. 1 of {own}<")), "{own}");
 }
 
 /// A quaternary carbon was taken for an impurity: only its cross-peaks still tell of it.

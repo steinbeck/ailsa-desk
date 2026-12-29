@@ -5,12 +5,15 @@
 mod common;
 
 use common::{Session, length, session, settled};
+use desk_ai::{Call, Tools};
+use desk_app::ai::tools::{Access, CaseTools};
 use desk_app::candidates::{Candidate, CandidateList};
 use desk_app::output::report::report;
 use desk_app::rpc::{Reply, handle};
 use desk_core::model::{Actor, EngineRun, Id, Link, LinkKind, LinkStatus, Ranking};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 fn ready() -> Option<Session> {
@@ -390,4 +393,78 @@ fn sentences_about_shifts_lead_to_the_shifts() {
     let strongest = of("open", "Strongest rival");
     assert_eq!(strongest.len(), 15, "{strongest:?}");
     assert!(falls(strongest[..14].iter().map(|id| predicted(first, id) - predicted(rival, id)).collect()));
+}
+
+fn declared(s: &Session, key: &str, search: Option<&Id>) -> Result<(), String> {
+    let run = search.map(ToString::to_string);
+    let refs = [s.atom(199.95).id];
+    let args = json!({
+        "kind": "proposal", "key": key, "support": [{ "text": "It fits.", "refs": refs }], "open": [], "run": run
+    });
+    let command = json!({ "command": { "cmd": "conclusion.declare", "args": args } });
+    handle(&s.app, "run", command).map(|_| ()).map_err(|refusal| refusal.text.en)
+}
+
+/// Searches with long-range couplings are a test of a result, not its source. They hold the same structures and more, and
+/// the last of them was taken for the one concluded from.
+#[test]
+fn a_conclusion_rests_on_the_search_of_the_present_entries() {
+    let Some(s) = ready() else { return };
+    let own = recorded(&s);
+    let wide =
+        [1, 2].map(|n| Id::from(run(&s, "search.start", json!({ "long_range": n }))["created"][0].as_str().unwrap()));
+    let state = || s.app.state().unwrap();
+    let end = Instant::now() + Duration::from_secs(60);
+    while wide.iter().any(|id| s.app.is_busy_with(id) || !state().all::<Ranking>().any(|k| k.run == *id)) {
+        assert!(Instant::now() < end);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let found = |id: &Id| state().get::<EngineRun>(id).unwrap().structures;
+    assert!(found(&own) < found(&wide[0]) && found(&wide[0]) < found(&wide[1]));
+    let first = candidates(&s)[0].key.clone();
+    let rests_on = || {
+        let state = state();
+        let standing = state.all::<desk_core::model::Conclusion>().find(|c| !c.withdrawn).unwrap();
+        state.get::<Ranking>(standing.ranking.as_ref().unwrap()).unwrap().run.clone()
+    };
+
+    // An AI first: what a person concluded it could not replace.
+    let actor = Actor::Ai { run: "ai1".into(), model: "test".into() };
+    let step = s.app.with_desk(|d| Ok(d.journal().last_step())).unwrap();
+    s.app
+        .with_desk(|d| {
+            d.guard().saw("ai1", step);
+            Ok(())
+        })
+        .unwrap();
+    let tools = CaseTools::new(Arc::clone(&s.app), actor, Access::Solve);
+    let input = json!({
+        "kind": "proposal", "key": first, "support": [{ "text": "It fits.", "refs": [s.atom(199.95).id] }], "open": [],
+        "why": "the smallest deviation"
+    });
+    let told = tools.call("conclusion.declare", input, &Call::alone());
+    assert!(!told.is_error, "{}", told.text);
+    assert_eq!(rests_on(), own);
+
+    declared(&s, &first, None).unwrap();
+    assert_eq!(rests_on(), own);
+    let (said, _) = report(&s.app).unwrap();
+    assert_eq!((said.place, said.outdated, said.complete), (Some([1, found(&own)]), false, Some(true)));
+    assert!(said.searches.iter().all(|r| r.basis == (r.id == own)));
+
+    // One named on purpose is taken, and that no entry was changed stays true.
+    declared(&s, &first, Some(&wide[0])).unwrap();
+    assert_eq!(rests_on(), wide[0]);
+    let (said, _) = report(&s.app).unwrap();
+    assert_eq!((said.place, said.outdated), (Some([1, found(&wide[0])]), false));
+
+    // A structure only the wider search has: nobody is told that it fits the entries as they are.
+    let has =
+        |id: &Id, key: &str| state().all::<Ranking>().any(|k| k.run == *id && k.best.iter().any(|c| c.key == key));
+    let state = state();
+    let wider = state.all::<Ranking>().find(|k| k.run == wide[1]).unwrap();
+    let only = wider.best.iter().find(|c| !has(&own, &c.key)).unwrap().key.clone();
+    let refused = declared(&s, &only, None).unwrap_err();
+    assert!(refused.contains(wide[1].as_str()) || refused.contains(wide[0].as_str()), "{refused}");
+    declared(&s, &only, Some(&wide[1])).unwrap();
 }

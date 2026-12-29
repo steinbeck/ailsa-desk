@@ -102,7 +102,7 @@ again with `replace: true` or `protected: true`. In `Saved`, `protected` says th
 |---|---|---|
 | `candidates` | `run`, `most` (24, at most 200) | `CandidateList`: structures with predicted shifts and deviations |
 | `checks` | `run` | list of `Check`: what the result rests on and what speaks against it. It is about the candidate of the standing conclusion, or else about the first |
-| `conclusion.draft` | `key`: name of the candidate (below), optional | `Draft` for the command `conclusion.declare`, with the doubts about this candidate |
+| `conclusion.draft` | `key`: name of the candidate (below), `run`: the search it is to rest on, both optional | `Draft` for the command `conclusion.declare`, with the doubts about this candidate |
 | `what_if` | `links`: ids | `WhatIf`: structures left for each reading of these correlations |
 | `blame` | | `Blame`: which entries exclude every solution |
 | `rounds` | | `Round[]`, oldest first: each search with what changed since the one before, how many structures dropped out or are new, and whether its entries are those of now |

@@ -4,7 +4,11 @@
 use desk_core::command::Command;
 use desk_core::desk::Desk;
 use desk_core::exec::Done;
-use desk_core::model::{Actor, Conclusion, ConclusionKind, Kind, Origin, Ranked, Ranking, Sample, Statement, Verdict};
+use desk_core::model::{
+    Actor, Conclusion, ConclusionKind, EngineRun, Kind, Origin, Ranked, Ranking, RunState, Sample, SearchOutcome,
+    Statement, Verdict,
+};
+use desk_core::problem_of::pose;
 use desk_core::store::Store;
 use desk_core::text::Text;
 
@@ -21,14 +25,39 @@ fn ranked(rank: u32, key: &str, smiles: &str, mean_deviation: f64) -> Ranked {
     }
 }
 
+/// A search of the present entries that is over.
+fn finished(desk: &Desk, id: desk_core::model::Id) -> EngineRun {
+    EngineRun {
+        id,
+        engine: "lsd".into(),
+        engine_version: "3.5.3".into(),
+        state: RunState::Done,
+        outcome: SearchOutcome::Solutions,
+        settings: desk.state().search(),
+        of_step: 1,
+        problem: pose(desk.state()).fingerprint(),
+        combinations: vec![],
+        combinations_skipped: 0,
+        solutions: 2,
+        structures: 2,
+        removed: vec![],
+        seconds: 0.1,
+        manual_input: false,
+        unused: vec![],
+        origin: Origin::Human,
+    }
+}
+
 #[test]
 fn the_record_names_a_candidate_by_place_and_deviation() {
     let mut desk = Desk::new(Store::in_memory().unwrap(), Box::new(|| "2026-12-28T12:00:00Z".into())).unwrap();
     let me = Actor::Human;
     let sample = Command::SampleSet { formula: Some("C2H6O".into()), charge: None, solvent: None, exact_mass: None };
     desk.run(&me, sample, None).unwrap();
+    let search = finished(&desk, "r1".into());
     desk.record(&Actor::App, Command::AppRecord { what: "ranking".into() }, None, |tx| {
         let (id, run) = (tx.new_id(Kind::Ranking), tx.new_id(Kind::Run));
+        tx.put(EngineRun { id: run.clone(), ..search });
         tx.put(Ranking {
             id,
             run,
@@ -56,6 +85,7 @@ fn the_record_names_a_candidate_by_place_and_deviation() {
         key: Some("ETHANOL".into()),
         support: vec![because],
         open: vec![],
+        run: None,
     };
     let said = desk.run(&me, declare, None).unwrap().text;
     assert_eq!(

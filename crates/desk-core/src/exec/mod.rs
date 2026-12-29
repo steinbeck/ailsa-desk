@@ -154,7 +154,9 @@ pub(crate) fn apply(tx: &mut Transaction<'_>, command: &Command, cx: &Context<'_
         Command::SearchSet { .. } => search::set(tx, command),
         Command::SearchSetManualLsd { text } => search::set_manual(tx, text),
         Command::CandidatesJudge { key, verdict, reason } => conclude::judge(tx, cx, key, *verdict, reason),
-        Command::ConclusionDeclare { kind, key, support, open } => conclude::declare(tx, cx, *kind, key, support, open),
+        Command::ConclusionDeclare { kind, key, support, open, run } => {
+            conclude::declare(tx, cx, *kind, (key.as_deref(), run.as_ref()), support, open)
+        }
         Command::ConclusionWithdraw { conclusion } => conclude::withdraw(tx, conclusion),
         Command::ReviewRecord { conclusion, verdict, findings } => {
             conclude::review(tx, cx, conclusion, *verdict, findings)

@@ -110,14 +110,14 @@ fn result_of(app: &App, which: Which) -> Result<Found, Refusal> {
 }
 
 /// What a conclusion on a candidate could say; from the search it rests on, or from the one that follows every change.
-pub(crate) fn draft(app: &App, key: Option<&str>) -> Result<conclude::Draft, Refusal> {
-    let run = conclude::current_run(&*app.state()?);
-    let found = result_of(app, Which { run, most: Some(checks::LOOKED_AT) })?;
+pub(crate) fn draft(app: &App, key: Option<&str>, run: Option<Id>) -> Result<conclude::Draft, Refusal> {
+    let run = run.or(conclude::current_run(&*app.state()?));
+    let found = result_of(app, Which { run: run.clone(), most: Some(checks::LOOKED_AT) })?;
     // From here on by its full name, so that nobody has to ask again which one is meant.
     let known = key.map(|name| candidates::find(&found.ranked.items, name)).transpose()?.flatten().map(Named::name);
     let key = known.as_deref().or(key);
     let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked, about: key };
-    Ok(conclude::draft(app, &found.state, &result, key))
+    Ok(conclude::draft(app, &found.state, &result, key, run))
 }
 
 pub(crate) fn take<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {
@@ -339,9 +339,11 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
             struct P {
                 #[serde(default)]
                 key: Option<String>,
+                #[serde(default)]
+                run: Option<Id>,
             }
             let p: P = take(params)?;
-            give(draft(app, p.key.as_deref())?)
+            give(draft(app, p.key.as_deref(), p.run)?)
         }
         "what_if" => {
             #[derive(Deserialize)]
