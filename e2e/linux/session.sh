@@ -1,6 +1,7 @@
 #!/bin/bash
 # A small X11 desktop for one command: virtual screen, window manager, session bus, settings.
 # Needs xvfb openbox xdotool xclip x11-utils x11-xserver-utils imagemagick dbus-x11, see .github/workflows/e2e.yml.
+# Every desktop brings desktop-file-utils as well; without it the system does not know which program opens which file.
 # Usage: session.sh COMMAND...   SCREEN=1600x1000x24 is the default size.
 set -u
 export DISPLAY=:97 XDG_RUNTIME_DIR=$(mktemp -d) XDG_CURRENT_DESKTOP=GNOME GTK_THEME=

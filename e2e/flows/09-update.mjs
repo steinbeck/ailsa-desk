@@ -10,22 +10,15 @@ import {
   readFileSync,
   rmSync,
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sleep, until } from "../lib/app.mjs";
+import { sleep, until, usualData } from "../lib/app.mjs";
 import { playGitHub } from "../lib/github.mjs";
 
 export const title = "Update to the next version, from a page of releases played on this computer";
 
 /** Folder with the next version, made together with the packages under test; without it there is nothing to do. */
 export const skip = ({ next }) => (next ? false : "no next version given (--next)");
-
-/** After an update the system starts the app by itself, so this flow uses the usual data folder. */
-function usualData() {
-  if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "Ailsa-Desk");
-  if (process.platform === "win32") return join(process.env.APPDATA, "Ailsa-Desk");
-  return join(homedir(), ".config", "Ailsa-Desk");
-}
 
 /** Hosts this flow agrees to talk to, by saying yes. */
 export const agreed = ["github.com"];
@@ -34,6 +27,7 @@ export default async function flow({ start, step, shot, screen, next, program, p
   const names = readdirSync(next);
   const files = Object.fromEntries(names.map(n => [n, join(next, n)]));
   const { version } = JSON.parse(readFileSync(files["update.json"], "utf8"));
+  // After an update the system starts the app by itself, so this flow uses the usual folder.
   const data = usualData();
   assert.ok(!existsSync(data), `${data} exists already; this flow would change it`);
   const github = await playGitHub(files);

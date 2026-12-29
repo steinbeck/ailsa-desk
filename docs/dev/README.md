@@ -23,6 +23,7 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [lookup.md](lookup.md) | search for known compounds, and why it stands apart |
 | [output.md](output.md) | pictures, report, text for journals, tables, structures |
 | [packaging.md](packaging.md) | the desktop app around the page: rules, packages, end-to-end tests |
+| [platform-checklist.md](platform-checklist.md) | habits of macOS, Windows, GNOME and KDE: kept, not kept, not checked |
 | [releasing.md](releasing.md) | making a release, the dry run before it, updates and their keys |
 | [site/README.md](../../site/README.md) | the website |
 | [security.md](security.md) | threats, protection, how it is checked, known gaps |
