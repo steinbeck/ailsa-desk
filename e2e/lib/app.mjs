@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright-core";
@@ -22,6 +22,25 @@ export async function until(what, probe, patience = 20_000) {
   }
   throw new Error(`waited in vain for ${what}${last}`);
 }
+
+/** Where the app keeps its data when nobody says otherwise, as after a start by the system. */
+export function usualData() {
+  if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "Ailsa-Desk");
+  if (process.platform === "win32") return join(process.env.APPDATA, "Ailsa-Desk");
+  return join(homedir(), ".config", "Ailsa-Desk");
+}
+
+/** Sends the core a request of its own, as the page does. The page ignores answers it did not ask for. */
+export const ask = (page, method, params) =>
+  page.evaluate(
+    ([name, what]) => {
+      const json = new TextEncoder().encode(JSON.stringify({ id: 900_000_000, method: name, params: what }));
+      const frame = new Uint8Array(json.length + 1);
+      frame.set(json, 1);
+      window.ailsaDesk.send(frame);
+    },
+    [method, params],
+  );
 
 /** A folder for this start only, with a space and an umlaut in its name, because users have those too. */
 export const newData = () => mkdtempSync(join(tmpdir(), "ailsa Prüfung "));

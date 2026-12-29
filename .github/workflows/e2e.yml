@@ -63,7 +63,8 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool xclip x11-utils x11-xserver-utils imagemagick dbus-x11 \
-              xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend python3-gi gir1.2-gtk-3.0 tcpdump > /dev/null
+              xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend python3-gi gir1.2-gtk-3.0 tcpdump \
+              desktop-file-utils libglib2.0-bin xdg-utils > /dev/null
           fi
       # On Linux in a network of its own that leads nowhere: any attempt to get out is recorded and fails the run. The flow of the
       # update stands apart, because there somebody agrees that the app looks for new versions, and the version it installs
@@ -83,6 +84,10 @@ jobs:
           if [ ${#next[@]} -gt 0 ]; then
             e2e/linux/session.sh "${operate[@]}" --out e2e-results/update --only update "${next[@]}" || code=1
           fi
+          # The same app as an AppImage, which nobody installs.
+          image=$(mktemp -d)/Ailsa-Desk.AppImage
+          cp packages/Ailsa-Desk-*.AppImage "$image" && chmod +x "$image"
+          e2e/linux/session.sh node e2e/run.mjs --app "$image" --python python --out e2e-results/appimage --only 03 || code=1
           exit $code
       - name: Remove
         if: always()
@@ -92,4 +97,31 @@ jobs:
         with:
           name: e2e-${{ inputs.name }}
           path: e2e-results
+          retention-days: 14
+
+  # The rpm, on the system it is for. The deb and the AppImage are operated above.
+  rpm:
+    name: Operate on Fedora
+    if: inputs.name == 'linux'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-linux
+          path: packages
+      # Without the filter for system calls, or the app could not make its own sandbox inside the container.
+      - run: |
+          mkdir -p results
+          docker run --rm --init --shm-size 1g --security-opt seccomp=unconfined -v "$PWD:/repository:ro" -v "$PWD/results:/results" \
+            fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 \
+            bash /repository/e2e/linux/fedora.sh /repository /repository/packages /results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-fedora
+          path: results
           retention-days: 14
