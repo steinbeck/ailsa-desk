@@ -64,27 +64,43 @@ export default async function flow({
       await page.keyboard.press("Enter");
     };
 
+    /** GitHub now and then refuses a connection. The app says so and offers to try again; a person would, and so do we. */
+    let refused = 0;
+    const reach = async (wanted, patience, resume = async () => {}) => {
+      const again = page.getByRole("button", { name: "Try again" });
+      for (;;) {
+        await wanted.or(again).first().waitFor({ timeout: patience });
+        if (await wanted.isVisible()) return;
+        if (++refused > 3) throw new Error(await page.getByRole("dialog").innerText());
+        console.log(`  refused: ${(await page.getByRole("dialog").innerText()).replaceAll("\n", " ")}`);
+        await sleep(5000);
+        await again.click();
+        await resume();
+      }
+    };
+
     if (installed === latest) {
       await step("the app asks the real page and says that it is the latest", async () => {
         await look();
-        await page.getByText(`Version ${latest} is the latest one.`).waitFor({ timeout: 60_000 });
+        await reach(page.getByText(`Version ${latest} is the latest one.`), 60_000);
         await shot(page, "latest");
         assert.equal(await close(), 0);
-        return "no update to be seen yet";
+        return `no update to be seen yet; tried again ${refused} times`;
       });
       return;
     }
 
     await step("it offers the version that is published", async () => {
       await look();
-      await page.getByRole("button", { name: /^Load it/ }).waitFor({ timeout: 60_000 });
+      await reach(page.getByRole("button", { name: /^Load it/ }), 60_000);
       await page.getByText(`Version ${latest} is there.`).waitFor();
       await shot(page, "offer");
     });
 
     await step("loads it, installs it and starts it", async () => {
-      await page.getByRole("button", { name: /^Load it/ }).click();
-      await page.getByRole("button", { name: "Install and restart" }).waitFor({ timeout: 300_000 });
+      const load = () => page.getByRole("button", { name: /^Load it/ }).click({ timeout: 60_000 });
+      await load();
+      await reach(page.getByRole("button", { name: "Install and restart" }), 300_000, load);
       await shot(page, "ready");
       await page.getByRole("button", { name: "Install and restart" }).click();
       await until(`version ${latest} in the log`, () => said().includes(`Ailsa-Desk ${latest} starts`), 240_000);
@@ -93,7 +109,7 @@ export default async function flow({
       await sleep(5000);
       await screen("after-update");
       assert.ok(!/update failed|unexpected|core lost|page gone/.test(said()), said());
-      return `from ${installed} to ${latest}`;
+      return `from ${installed} to ${latest}; tried again ${refused} times`;
     });
     await stopByLog(log);
     await sleep(2000);
