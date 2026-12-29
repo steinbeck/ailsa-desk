@@ -442,3 +442,6 @@ when the review arrived: searches and their results outside undo, equivalent ato
   solutions instead of the input file, because LSD cannot express ambiguous protons. 14 entries added (own idea, incomplete
   after checking, proof of the input, unexplained cross-peaks, variants tried, human decisions protected, outdated view, narrow
   window, working copy, reference pictures, other spectra as hints, expert review, blind test, project on GitHub).
+- 2026-12-29: the data for process-18 are named in `docs/dev/processing.md`: the example, anethole, galanthamine and ibuprofen, because these are
+  public and their structures known. The wording, "the example and the four development sets", stays; with the example
+  counted among them these are four sets and not five.

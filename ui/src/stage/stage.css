@@ -105,6 +105,10 @@
   background: var(--mark-soft);
   color: var(--mark);
 }
+/* Heads stay in place while the table is scrolled; a cell that is brought into sight must not end up below them. */
+.links > .scroll {
+  scroll-padding: 66px 4px 4px 72px;
+}
 .grid-cell {
   width: 32px;
   height: 27px;

@@ -4,21 +4,9 @@ import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sleep, until } from "../lib/app.mjs";
+import { ask, sleep, until } from "../lib/app.mjs";
 
 export const title = "A project opened from outside, at the start and while the app is running";
-
-/** Sends the core a request of its own, as the page does. The page ignores answers it did not ask for. */
-const ask = (page, method, params) =>
-  page.evaluate(
-    ([name, what]) => {
-      const json = new TextEncoder().encode(JSON.stringify({ id: 900_000_000, method: name, params: what }));
-      const frame = new Uint8Array(json.length + 1);
-      frame.set(json, 1);
-      window.ailsaDesk.send(frame);
-    },
-    [method, params],
-  );
 
 export default async function flow({ start, step, shot, program, example }) {
   const folder = mkdtempSync(join(tmpdir(), "Projekte & mehr "));

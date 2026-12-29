@@ -75,7 +75,11 @@ fn sentences(value: &Value) -> Vec<&str> {
 
 /// A ranked search in the record, which a conclusion needs.
 fn recorded(s: &Session) -> Id {
-    let id = Id::from(run(s, "search.start", json!({ "long_range": null }))["created"][0].as_str().unwrap());
+    recorded_with(s, None)
+}
+
+fn recorded_with(s: &Session, long_range: Option<u8>) -> Id {
+    let id = Id::from(run(s, "search.start", json!({ "long_range": long_range }))["created"][0].as_str().unwrap());
     let end = Instant::now() + Duration::from_secs(60);
     while s.app.is_busy_with(&id) || !s.app.state().unwrap().all::<Ranking>().any(|k| k.run == id) {
         assert!(Instant::now() < end);
@@ -88,12 +92,16 @@ fn recorded(s: &Session) -> Id {
 fn conclude(s: &Session, key: &str) -> Value {
     recorded(s);
     let draft = ask(s, "conclusion.draft", json!({ "key": key }));
+    declare(s, key, &draft);
+    draft
+}
+
+fn declare(s: &Session, key: &str, draft: &Value) {
     let take = |list: &Value| -> Vec<Value> {
         list.as_array().unwrap().iter().map(|o| json!({ "text": en(o), "refs": o["refs"] })).collect()
     };
     let (support, open) = (take(&draft["support"]), take(&draft["open"]));
     run(s, "conclusion.declare", json!({ "kind": "proposal", "key": key, "support": support, "open": open }));
-    draft
 }
 
 /// Everything the report says about doubts, wherever it stands.
@@ -182,6 +190,25 @@ fn carbons_without_a_shift_are_counted_and_named() {
 fn clearing(desk: &desk_core::desk::Desk) -> u64 {
     let entries = desk.journal().entries();
     entries.iter().rev().find(|e| e.command.known().is_some_and(|c| c.name() == "atoms.clear_shift")).unwrap().step
+}
+
+/// The later searches let correlations reach further. Their orders hold the same structure, at a place among many more.
+#[test]
+fn a_conclusion_rests_on_the_search_with_the_present_entries() {
+    let Some(s) = ready() else { return };
+    let key = candidates(&s)[0].key.clone();
+    let kept = recorded(&s);
+    let wider = recorded_with(&s, Some(1));
+    let state = s.app.state().unwrap();
+    let total = |run: &Id| state.all::<Ranking>().find(|k| k.run == *run).unwrap().total;
+    assert!(total(&wider) > total(&kept), "both searches found as many, so this proves nothing");
+
+    let draft = ask(&s, "conclusion.draft", json!({ "key": key }));
+    assert_eq!(draft["run"], json!(kept));
+    declare(&s, &key, &draft);
+    let (report, _) = report(&s.app).unwrap();
+    assert_eq!(report.place, Some([1, total(&kept)]));
+    assert!(!report.outdated, "no entry was changed");
 }
 
 #[test]

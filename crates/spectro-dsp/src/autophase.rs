@@ -61,7 +61,7 @@ impl AutoPhase {
     /// look before such a phase is used. In 171 measurements the contrast was above 0.33 or below 0.25, and each of the latter for
     /// which another phase is known was wrong by 36 degrees or more.
     pub fn is_doubtful(&self) -> bool {
-        self.dims.iter().any(|p| p.lines > 0 && p.contrast < 0.3)
+        self.dims.iter().any(|p| p.lines > 0 && p.contrast < CLEAR)
     }
 
     /// Writes the phases into a recipe.
@@ -74,6 +74,8 @@ impl AutoPhase {
     }
 }
 
+/// Contrast from which the lines clearly ask for one phase.
+pub const CLEAR: f64 = 0.3;
 const ANGLES: usize = 180;
 const LINES: usize = 160;
 

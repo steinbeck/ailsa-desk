@@ -9,20 +9,26 @@ Where Ailsa-Desk is going, and in which order. No dates: a stage is done when it
 A chemist installs the app, opens the example and finds the structure by hand, without an account and without help. An AI does the same
 and can be watched, stopped and corrected.
 
-- [x] From a Bruker folder to a ranked list of structures
-- [x] Readers for all planned NMR formats, compared with independent readers
+A tick means that a [reviewer](docs/ACCEPTANCE.md#9-list-of-features) has confirmed it. Much of what has none is there already and can be tried.
+
+- [x] The example, from the raw folder to the right structure
 - [x] Processing of raw data, compared with the vendors' spectra
-- [x] What-if, contradictions, comparison of candidates, record and undo
+- [x] Ranking and comparison of candidates, test of a structure of your own
+- [x] LSD input to read and to edit, Surge as second engine
+- [x] Record, undo, looking back, project file
 - [x] Separate search for known compounds
-- [x] Mass, IR and UV spectra as hints
-- [ ] Packages for macOS, Windows and Linux, tested on machines without development tools
-- [ ] AI runs in the window: Claude Code, Claude API, services with the interface of OpenAI, local models
-- [x] Rules, known bonds, LSD input to read and to edit, Surge as second engine
-- [ ] Fragments drawn by hand
-- [ ] Report, supporting information, export of structures and tables, NMReDATA
 - [x] Tour through the example and help, English and German
-- [ ] Updates
-- [ ] Blind test of the AI on ten compounds, with the protocol in [docs/BLIND-TEST.md](docs/BLIND-TEST.md); all runs are reported
+- [x] Mass and IR spectra as hints for people and AI
+- [x] What-if, contradictions, long-range couplings, equivalent atoms
+- [x] Report, text for journals, structures and pictures as files
+- [x] AI runs in the window: pause, question, correction, limits, failures
+- [x] Operation by keyboard and with a screen reader
+- [ ] Readers for all planned NMR formats, damaged files, NMReDATA to write
+- [ ] Fragments, unusual numbers of bonds, conclusions after several searches
+- [ ] Real runs with the Claude API and with services that have the interface of OpenAI; a second AI as reviewer
+- [ ] Packages and updates for macOS, Windows and Linux, from a release
+- [ ] Blind test of the AI on ten compounds: [measured](docs/BLIND-TEST-RESULTS.md), 10 of 10, but 8 of them also without the app; no reviewer
+  has examined it
 - [ ] Review by somebody who knows only the assignment and the app
 
 ## After that
