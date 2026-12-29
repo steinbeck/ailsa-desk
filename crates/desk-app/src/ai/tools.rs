@@ -558,7 +558,7 @@ impl CaseTools {
     /// What was refused just now, for the person who decided it.
     fn wish(&self, command: &Command, text: &Text, why: Option<String>) -> Wish {
         let told = self.app.with_desk(|desk| {
-            Ok(desk.objected().map(|(step, changes)| (*step, super::wish::changes(desk.state(), changes))))
+            Ok(desk.objected().map(|refused| (refused.step, super::wish::changes(desk.state(), refused))))
         });
         let (step, (changes, more)) = match told {
             Ok(Some((step, words))) => (Some(step), words),

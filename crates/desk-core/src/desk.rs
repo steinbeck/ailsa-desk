@@ -2,7 +2,7 @@
 
 use crate::command::{Command, Recorded};
 use crate::exec::{self, Context, Done, Refusal};
-use crate::guard::Guard;
+use crate::guard::{Guard, Objection};
 use crate::journal::{Entry, EntryKind, HistoryError, Journal};
 use crate::model::{Actor, Id};
 use crate::state::{Change, State, Transaction};
@@ -19,8 +19,8 @@ pub struct Desk {
     state: State,
     clock: Clock,
     guard: Guard,
-    /// What the last command would have changed that was refused because a person decided it, and in which step.
-    objected: Option<(u64, Vec<Change>)>,
+    /// The last command that was refused because of what a person decided.
+    objected: Option<Objection>,
     /// Set if the file was damaged and only the part before was opened.
     damage: Option<String>,
 }
@@ -92,8 +92,8 @@ impl Desk {
         Transaction::new(&self.state).new_id(kind)
     }
 
-    /// The changes that were refused last because a person decided otherwise, with the step of that decision.
-    pub fn objected(&self) -> Option<&(u64, Vec<Change>)> {
+    /// What was refused last because a person decided otherwise.
+    pub fn objected(&self) -> Option<&Objection> {
         self.objected.as_ref()
     }
 
@@ -223,12 +223,13 @@ impl Desk {
         }
         let mut agreed = false;
         if kind == EntryKind::Do
-            && let Err((step, objection)) = Guard::respects_people(&self.journal, &self.state, actor, &changes)
+            && let Err(against) = Guard::respects_people(&self.journal, &self.state, actor, &changes)
         {
+            let (objection, refusal) = *against;
             agreed = command.known().is_some_and(|c| self.guard.take_agreement(actor, c));
             if !agreed {
-                self.objected = Some((step, changes));
-                return Err(objection);
+                self.objected = Some(objection);
+                return Err(refusal);
             }
         }
         let entry = Entry {
