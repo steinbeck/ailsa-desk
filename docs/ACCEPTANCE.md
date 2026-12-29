@@ -55,12 +55,11 @@ Whether a structure gets lost on the way to LSD is the question the app itself c
 that tries everything agreed with LSD on 60,000 random problems of seven heavy atoms on 2026-12-28 (links, bonds, rules, fragments, equal
 heteroatoms, up to two long-range couplings); CI repeats 300. This was not enough: a second comparison, with answers worked out by Surge and RDKit
 without any code of the app, found a statement about equivalent atoms that still lost the right structure, according to its author in 5 of 24,000 problems
-([#108](https://github.com/steinbeck/ailsa-desk/pull/108), which also mends it; not yet in `main`). With the engine of #108 the 60,000 and the 1,280
+([#108](https://github.com/steinbeck/ailsa-desk/pull/108), which also mends it). With the engine of #108 the 60,000 and the 1,280
 problems of the second kind that are kept in the repository agree; both were run for this page.
 
-**Known and not mended:** a fragment that is drawn with single or alternating double bonds is not compared correctly with aromatic and similar rings.
-A forbidden saturated six-membered ring removes toluene as well, and a required one with alternating double bonds can remove the right
-structure.
+Fragments were compared wrongly with aromatic and similar rings: a forbidden saturated six-membered ring removed toluene as well.
+[#114](https://github.com/steinbeck/ailsa-desk/pull/114) mends that, checked against RDKit with 5,310 answers. The packages of the run named above contain #99, but neither #108 nor #114.
 
 The example says little about other compounds. What the app proposes on its own, taken over without corrections, excluded the right structure in 7
 of 15 test cases, and in 3 of 15 the right one was among the first 200 ([proposals.md](dev/proposals.md#results)).
