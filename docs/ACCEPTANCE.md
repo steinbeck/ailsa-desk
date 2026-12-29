@@ -161,19 +161,24 @@ vendor, the vendor's spectra and usual shifts:
 | Format | Data sets | Laboratories | Comparisons that agree | Not possible |
 |---|---:|---:|---:|---:|
 | Bruker, with the two exercises | 13 | 10 | 238 | 18 |
-| JCAMP-DX | 13 | 11 | 77 | 7 |
-| JEOL | 7 | 6 | 73 | 7 |
+| JCAMP-DX, NMR | 13 | 11 | 77 | 7 |
+| JCAMP-DX, UV/Vis | 5 | 1 and NIST | 20 | 0 |
+| JEOL | 8 | 7 | 91 | 11 |
 | Varian/Agilent | 5 | 4 | 42 | 13 |
 | NMRPipe | 6 | 4 | 20 | 3 |
-| nmrML | 2 | 2 | 25 | 6 |
+| nmrML | 3 | 3 | 38 | 8 |
 
 None disagreed. mzML: every point of 14,034 spectra from three instruments equals pyteomics, and NMReDATA: 136 published records against RDKit and
 an independent parser; both repeated by a reviewer. Own processing against vendors' spectra: [processing.md](dev/processing.md).
 
 **State: partly.** The reviewer found every serious error of the first round mended, among them raw data of two makers with a mirrored axis, which
 an earlier form of this comparison had missed. Processed Bruker spectra whose files of parameters are missing were corrected last
-([#139](https://github.com/steinbeck/ailsa-desk/pull/139), [#144](https://github.com/steinbeck/ailsa-desk/pull/144)). nmrML comes from two laboratories instead of
-three; for UV/Vis and for processed 2D data of JEOL no real file was found. What was never seen in a real file is listed in
+([#139](https://github.com/steinbeck/ailsa-desk/pull/139), [#144](https://github.com/steinbeck/ailsa-desk/pull/144)). A third laboratory for
+nmrML, real UV/Vis spectra and processed 2D data of JEOL were found on 2026-12-29, after the last review, and added to the table. The UV/Vis
+files of the laboratory could not be read before (UTF-16, pairs of numbers where the format has ordinates). nmrglue does not return the
+matrix of the processed HMBC of JEOL; there the values were compared with a second reading in the script. No reviewer has looked at these
+data yet. UV/Vis comes
+from one laboratory and from the curves NIST distributes. What was never seen in a real file is listed in
 [#39](https://github.com/steinbeck/ailsa-desk/issues/39).
 
 ## 7. When something goes wrong
@@ -238,7 +243,7 @@ down for it was met as well. The first two rounds:
 There were 45 serious findings in the first round and two in the second. The reviewers call nothing that is left serious. What has not passed:
 
 - needs a second release: an update from one published version to the next;
-- needs what nobody had at hand: a processed 2D file of JEOL, a real UV/Vis file, real mice and trackpads on each system, the keys and
+- needs what nobody had at hand: real mice and trackpads on each system, the keys and
   transcripts of the blind test, a real AI that wants to change a decision;
 - is small and open. What it means for people is in the [known gaps](../README.md#known-gaps).
 

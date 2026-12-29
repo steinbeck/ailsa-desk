@@ -70,10 +70,10 @@ fn is_jcamp(source: &dyn Source, path: &str) -> bool {
         return false;
     }
     let Ok(head) = source.head(path, 2048) else { return has_extension };
-    if head.contains(&0) || !head.windows(2).any(|w| w == b"##") {
+    let head = text(&head);
+    if head.contains('\0') || !head.contains("##") {
         return false;
     }
-    let head = text(&head);
     // The labels of link blocks count as well, so the lines are looked at one by one.
     let records = head.lines().filter_map(|line| line.trim_start().strip_prefix("##")?.split_once('='));
     let mut kinds = records.filter(|(label, _)| normalised(label) == "DATATYPE").map(|(_, kind)| normalised(kind));
@@ -99,7 +99,7 @@ struct Spectrum<'a> {
 enum Form {
     /// `XYDATA`: ordinates at even distances.
     Ordinates,
-    /// `XYPOINTS`, `PEAK TABLE`: pairs of numbers.
+    /// `XYPOINTS`, `PEAK TABLE`, and `XYDATA` of the form `(XY..XY)`: pairs of numbers.
     Points,
     /// `NTUPLES`: several tables, for real and imaginary part or for the rows of a matrix.
     Pages,
@@ -139,6 +139,9 @@ impl<'a> Spectrum<'a> {
     fn new(block: Block<'a>) -> Option<Self> {
         let form = if block.raw("NTUPLES").is_some() && block.raw("DATATABLE").is_some() {
             Form::Pages
+        } else if block.first("XYDATA").is_some_and(|form| normalised(&form).starts_with("(XY..XY)")) {
+            // Agilent ChemStation writes pairs under the label for ordinates.
+            Form::Points
         } else if block.raw("XYDATA").is_some() {
             Form::Ordinates
         } else if block.raw("XYPOINTS").is_some() || block.raw("PEAKTABLE").is_some() {
@@ -169,7 +172,7 @@ impl<'a> Spectrum<'a> {
     }
 
     fn is_peak_list(&self) -> bool {
-        self.form == Form::Points && self.block.raw("XYPOINTS").is_none()
+        self.form == Form::Points && ["XYPOINTS", "XYDATA"].iter().all(|label| self.block.raw(label).is_none())
     }
 
     fn nuclei(&self) -> (Option<String>, Option<String>) {
@@ -675,7 +678,8 @@ impl<'a> Reader<'a> {
     }
 
     fn pairs(&mut self) -> Result<Dataset> {
-        self.points_of(if self.block().raw("XYPOINTS").is_some() { "XYPOINTS" } else { "PEAKTABLE" })
+        let there = |label: &&str| self.block().raw(label).is_some();
+        self.points_of(["XYPOINTS", "XYDATA"].into_iter().find(there).unwrap_or("PEAKTABLE"))
     }
 
     /// Pairs of numbers. Evenly spaced ones become an ordinary spectrum; otherwise the positions are kept.
@@ -699,10 +703,13 @@ impl<'a> Reader<'a> {
         let y: Vec<f64> = points.iter().map(|(_, y)| y * y_factor).collect();
         let (first, last) = (x.first().copied().unwrap_or(0.0), x.last().copied().unwrap_or(0.0));
         let step = (last - first) / (x.len().saturating_sub(1).max(1)) as f64;
+        // Shifts are often written with few digits, and what works on NMR spectra needs even distances. Other spectra were drawn
+        // point by point or read from a printed curve: each keeps its place.
+        let tolerance = if self.spectrum.technique == Technique::Nmr { 0.5 } else { 0.01 };
         let even = label != "PEAKTABLE"
             && x.len() > 2
             && step != 0.0
-            && x.iter().enumerate().all(|(i, x)| (x - first - i as f64 * step).abs() <= 0.5 * step.abs());
+            && x.iter().enumerate().all(|(i, x)| (x - first - i as f64 * step).abs() <= tolerance * step.abs());
         let step = if step == 0.0 || !step.is_finite() { -1.0 } else { step };
         let grid = Grid { size: x.len(), first, step };
         let axis = self.axis(grid, block.first("XUNITS"), x.len(), false)?;

@@ -306,3 +306,12 @@ fn a_raman_spectrum_is_not_called_infrared() {
         assert_eq!(kind(path, &text), ExperimentKind::Infrared, "{path} {title}");
     }
 }
+
+/// Curves read from a printed spectrum have uneven distances. Each point stays where the file puts it.
+#[test]
+fn points_of_a_digitised_curve_keep_their_places() {
+    let table = "##XUNITS= Wavelength (nm)\n##YUNITS= Logarithm epsilon\n##NPOINTS= 4\n##XYPOINTS= (XY..XY)\n206.9, 2.1\n205.7, 2.3\n205.0, 2.2\n204.0, 2.5";
+    let data = read(&infrared(table).replace("INFRARED SPECTRUM", "UV/VIS SPECTRUM"));
+    assert_eq!(data.x, Some(vec![206.9, 205.7, 205.0, 204.0]));
+    assert_eq!((data.axes[0].unit, data.block.re), (Unit::Nanometre, vec![2.1, 2.3, 2.2, 2.5]));
+}

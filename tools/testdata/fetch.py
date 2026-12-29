@@ -17,11 +17,12 @@ Python 3.9 or newer, standard library only.
 What it guarantees:
 
 * Licence. Before the first byte of a dataset is stored, the licence is read again from the place that hosts it
-  and compared with the manifest. For nmrXiv and Zenodo that is the licence field of the record, for GitHub the licence
-  file at the pinned commit, word for word. The run stops if the answer is another licence than the one in the
+  and compared with the manifest. For nmrXiv, Zenodo and Dataverse that is the licence field of the record, for MetaboLights
+  the licence line of the study, for GitHub the licence file at the pinned commit, word for word, and for the NIST WebBook the
+  page of the compound, which has to offer the file for download. The run stops if the answer is another licence than the one in the
   manifest, or one that is not accepted for this kind of source. If the licence cannot be read, nothing is downloaded.
-* Redistribution. Data under CC0 or CC BY may be copied into this repository or shipped with the application. Files
-  under MIT may only be downloaded by this script (`"redistributable": false`). --audit fails if such a file is
+* Redistribution. Data under CC0 or CC BY may be copied into this repository or shipped with the application. All other
+  files may only be downloaded by this script (`"redistributable": false`). --audit fails if such a file is
   found in the repository or belongs to the subset that is shipped with the application.
 * Integrity. Every file is compared with the size and SHA-256 recorded in the manifest. A file that does not match
   is deleted and reported.
@@ -35,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import io
 import json
 import os
@@ -60,8 +62,15 @@ REDISTRIBUTABLE = {"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"}
 ACCEPTED_LICENSES = {
     "nmrxiv": REDISTRIBUTABLE,
     "zenodo": REDISTRIBUTABLE,
-    "github": {"MIT"},  # download only, see `redistributable`
+    "dataverse": REDISTRIBUTABLE,
+    # Download only, see `redistributable`.
+    "github": {"MIT"},
+    "metabolights": {"EMBL-EBI-terms"},  # no restriction beyond those of the owner, who states none, and no licence either
+    "nist-webbook": {"NIST-SRD"},  # copyright of the United States; the site offers each spectrum for download
 }
+
+# Seconds between two requests, as the robots.txt of the host asks for.
+PAUSE = {"webbook.nist.gov": 5}
 
 # Datasets in this subset are packed into the application. None yet; the name is reserved so that the audit can guard it.
 SHIPPED_SUBSET = "app"
@@ -73,6 +82,8 @@ LICENSE_ALIASES = {
     "cc-by-3.0": "CC-BY-3.0",
     "cc-by-4.0": "CC-BY-4.0",
     "mit": "MIT",
+    "embl-ebi terms of use": "EMBL-EBI-terms",
+    "nist-srd": "NIST-SRD",
     "cc-by": "CC-BY-4.0",  # Zenodo's old identifier for "Creative Commons Attribution 4.0 International"
 }
 
@@ -112,6 +123,7 @@ def open_url(url: str, headers: dict | None = None, method: str = "GET"):
     if not url.startswith("https://"):
         raise FetchError(f"refusing a URL that is not https: {url}")
     last: Exception | None = None
+    time.sleep(PAUSE.get(urllib.parse.urlsplit(url).hostname or "", 0))
     for attempt in range(RETRIES):
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})}, method=method)
         try:
@@ -220,10 +232,33 @@ def is_mit(text: str) -> bool:
     )
 
 
+def metabolights_base(source: dict) -> str:
+    if not re.fullmatch(r"MTBLS\d+", source["study"]):
+        raise LicenseRefused(f"not a study of MetaboLights: {source['study']!r}")
+    return f"https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/{source['study']}/"
+
+
+def webbook_file(source: dict) -> str:
+    """The address of a spectrum as the page of the compound gives it."""
+    if not re.fullmatch(r"C\d+", source["compound"]) or source["type"] not in ("UVVis", "IR"):
+        raise LicenseRefused(f"not a spectrum of the WebBook: {source['compound']!r}, {source['type']!r}")
+    return f"/cgi/cbook.cgi?JCAMP={source['compound']}&Index=0&Type={source['type']}"
+
+
+def webbook_license(source: dict) -> str:
+    """`NIST-SRD` if the page of the compound carries the notice of the collection and offers this very file."""
+    mask = {"UVVis": 400, "IR": 80}
+    offered = webbook_file(source)
+    with open_url(f"https://webbook.nist.gov/cgi/cbook.cgi?ID={source['compound']}&Mask={mask[source['type']]}") as response:
+        page = html.unescape(response.read().decode("utf-8", "replace"))
+    notice = "Copyright for NIST Standard Reference Data is governed by" in " ".join(page.split())
+    return "NIST-SRD" if notice and offered in page else "a page without the notice or the file"
+
+
 def published_license(source: dict, cache: dict) -> str:
     """Ask the place that hosts the data for the licence. Returns its own identifier for it."""
     kind = source["kind"]
-    key = (kind, source.get("project") or source.get("record") or (source.get("repository"), source.get("commit")))
+    key = (kind, *(str(source.get(k)) for k in ("project", "record", "repository", "commit", "study", "compound", "type")))
     if key not in cache:
         if kind == "nmrxiv":
             data = get_json(f"https://nmrxiv.org/api/v1/{source['project']}")["data"]
@@ -240,6 +275,20 @@ def published_license(source: dict, cache: dict) -> str:
             cache[key] = "MIT" if is_mit(body.decode("utf-8", "replace")) else "a text that is not the MIT licence"
             if hashlib.sha256(body).hexdigest() != source["license_sha256"]:
                 cache[key] = "a licence file that differs from the pinned one"
+        elif kind == "dataverse":
+            data = get_json(f"https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:{source['record']}")
+            version = data["data"]["latestVersion"]
+            cache[key] = ((version.get("license") or {}).get("rightsIdentifier")) or ""
+            cache[("archives", source["record"])] = {
+                f"https://dataverse.harvard.edu/api/access/datafile/{f['dataFile']['id']}" for f in version["files"]
+            }
+        elif kind == "metabolights":
+            with open_url(metabolights_base(source) + "i_Investigation.txt") as response:
+                lines = response.read().decode("utf-8", "replace").splitlines()
+            found = [line.partition("\t")[2].strip(' "') for line in lines if line.startswith("Comment[License]")]
+            cache[key] = found[0] if len(found) == 1 else ""
+        elif kind == "nist-webbook":
+            cache[key] = webbook_license(source)
         else:
             raise LicenseRefused(f"no licence check for source kind {kind!r}")
     return cache[key]
@@ -252,12 +301,16 @@ def check_addresses(dataset: dict, cache: dict) -> None:
         base = f"https://zenodo.org/api/records/{source['record']}/files/"
     elif source["kind"] == "github":
         base = github_base(source)
+    elif source["kind"] == "metabolights":
+        base = metabolights_base(source)
+    elif source["kind"] == "nist-webbook":
+        base = "https://webbook.nist.gov" + webbook_file(source)
     else:
         base = "https://"
-    listed = cache.get(("archives", source.get("project")), set())
+    listed = cache.get(("archives", source.get("project") or source.get("record")), set())
     for entry in dataset["files"]:
         address = entry.get("url") or entry["archive"]
-        foreign = source["kind"] == "nmrxiv" and urllib.parse.unquote(address) not in listed
+        foreign = source["kind"] in ("nmrxiv", "dataverse") and urllib.parse.unquote(address) not in listed
         if foreign or not address.startswith(base) or "/../" in address:
             raise LicenseRefused(f"{dataset['id']}: {address} does not belong to the source the licence was read for")
 

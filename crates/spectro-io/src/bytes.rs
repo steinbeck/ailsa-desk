@@ -42,8 +42,18 @@ pub fn f64s(bytes: &[u8], endian: Endian) -> impl ExactSizeIterator<Item = f64> 
     })
 }
 
-/// Text of unknown encoding: UTF-8 if it is valid UTF-8, otherwise Windows-1252, which contains Latin-1.
+/// Text of unknown encoding: UTF-16 if it begins with the mark of it, UTF-8 if it is valid UTF-8, otherwise Windows-1252, which
+/// contains Latin-1.
 pub fn text(bytes: &[u8]) -> String {
+    let utf16 = |bytes: &[u8], unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| unit(*pair)).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xFF, 0xFE, rest @ ..] => return utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => return utf16(rest, u16::from_be_bytes),
+        _ => {}
+    }
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     match std::str::from_utf8(bytes) {
         Ok(s) => s.to_owned(),
@@ -159,6 +169,9 @@ mod tests {
         assert_eq!(text("Jürgen µ".as_bytes()), "Jürgen µ");
         assert_eq!(text(b"J\xfcrgen \x80"), "Jürgen €");
         assert_eq!(text(b"\xEF\xBB\xBFx"), "x");
+        // With the mark of the byte order, also if the last character is cut in half.
+        assert_eq!(text(b"\xFF\xFE#\0\xB5\0x"), "#µ");
+        assert_eq!(text(b"\xFE\xFF\0#\0\xB5"), "#µ");
     }
 
     #[test]

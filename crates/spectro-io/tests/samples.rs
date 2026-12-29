@@ -270,3 +270,29 @@ fn bruker_numbers_whose_order_was_not_saved() {
         }
     }
 }
+
+/// A real UV/Vis spectrum in JCAMP-DX: UTF-16, one pair of numbers in each line under the label for ordinates. The second block
+/// is the variance of the same measurement.
+#[test]
+fn jcamp_ultraviolet() {
+    let all = open("jcamp/uv-chemstation");
+    assert_eq!(all.len(), 2);
+    assert!(all.iter().all(|(find, data)| {
+        (find.group.as_str(), data.experiment.kind) == ("BM_CLEAN_GLASS.TXT#1", ExperimentKind::UvVis)
+    }));
+    // Read here once more, line by line.
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/jcamp/uv-chemstation/BM_CLEAN_GLASS.TXT");
+    let units: Vec<u16> =
+        std::fs::read(path).unwrap()[2..].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let text = String::from_utf16(&units).unwrap();
+    let pairs = text.lines().filter_map(|l| l.split_once(' '));
+    let pairs: Vec<(f64, f64)> = pairs.filter_map(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).collect();
+    for (part, (_, data)) in all.iter().enumerate() {
+        let pairs = &pairs[part * 911..(part + 1) * 911];
+        assert!(data.block.re.iter().zip(pairs).all(|(is, (_, was))| is == was));
+        let axis = &data.axes[0];
+        assert_eq!((axis.unit, axis.size), (Unit::Nanometre, 911));
+        assert!((0..911).all(|i| close(axis.value(i as f64), pairs[i].0, 1e-9)));
+    }
+    assert!(all[0].1.remarks[0].contains("absorbance") && all[1].1.remarks[0].contains("variance"));
+}

@@ -34,6 +34,8 @@ readable.
 - A conclusion drawn before entries were changed says so where it stands, and no longer "This structure fits best". That its structure is
   no longer among the candidates is said beside it and under *Doubts*, also where nothing fits at all.
 - Where no structure fits, the line at the top leads to the reason instead of staying empty.
+- UV/Vis spectra exported by Agilent ChemStation as JCAMP-DX, for example with the ending `.txt`, were not recognised.
+- Points of digitised IR and UV/Vis curves with uneven distances were moved by up to half a point.
 
 ## [0.1.0] - 2026-12-29
 

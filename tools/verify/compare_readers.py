@@ -179,6 +179,31 @@ def jcamp_peer(path: Path, s: Spectrum):
     return data, None
 
 
+def pairs_peer(path: Path, s: Spectrum) -> np.ndarray:
+    """Positions and values of a table of pairs, read line by line. nmrglue knows neither UTF-16 nor pairs."""
+    raw = path.read_bytes()
+    text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "latin-1")
+    tables = []
+    for block in re.split(r"(?m)^## ?TITLE", text)[1:]:
+        fields = dict(re.findall(r"(?m)^## ?([^=\n]*?) ?= ?(.*?)\s*$", block))
+        if match := re.search(r"(?ms)^## ?XY(?:DATA|POINTS) ?= ?\(XY\.\.XY\)\s*?\n(.*?)^##", block):
+            rows = [[float(v) for v in re.split(r"[,;\s]+", line.strip())] for line in match[1].splitlines() if line.strip()]
+            tables.append(np.asarray(rows) * [float(fields.get("XFACTOR", 1)), float(fields.get("YFACTOR", 1))])
+    number = int(s.find["part"].split()[1]) if s.find["part"] else 1
+    return tables[number - 1]
+
+
+def compare_pairs(path: Path, s: Spectrum):
+    peer = pairs_peer(path, s)
+    x = s.x if s.x is not None else place(s.axes[0], np.arange(s.axes[0]["size"]))
+    yield "values/line by line", *compare_values(s.data.real, peer[:, 1])
+    if len(x) == len(peer):
+        far = float(np.max(np.abs(x - peer[:, 0])))
+        yield "positions/line by line", s.axes[0]["unit"] == "nanometre" and far < 1e-6, f"largest difference {far:.1e} nm"
+    else:
+        yield "positions/line by line", False, f"{len(x)} positions against {len(peer)}"
+
+
 # Usual shifts of the substances in the test data, good to a few tenths of a ppm. That does not prove a reference, but it shows
 # an axis that is mirrored, too wide or displaced.
 KNOWN = {
@@ -280,9 +305,19 @@ def varian_peer(root: Path, s: Spectrum):
     return data, axes
 
 
+def jeol_tiles(path: Path, h: dict) -> np.ndarray:
+    """The real part of a processed matrix, read here: tiles of 32 by 32 values, one section after the other."""
+    columns, rows = h["data_points"][:2]
+    values = np.frombuffer(path.read_bytes(), "<f8", rows * columns, h["data_start"])
+    return values.reshape(rows // 32, columns // 32, 32, 32).transpose(0, 2, 1, 3).reshape(rows, columns)
+
+
 def jeol_peer(path: Path, s: Spectrum):
     dic, data = ng.jeol.read(str(path))
     h = dic["header"]
+    if len(s.axes) == 2 and not s.is_time():
+        # nmrglue gives the two parts of the slow dimension as pairs of rows, and nothing at all for a matrix that is only real.
+        data = data[::2].real if len(data) == 2 * h["data_points"][1] else jeol_tiles(path, h)
     axes = []
     for d, own in enumerate(s.axes):
         i = len(s.axes) - 1 - d
@@ -776,6 +811,10 @@ def compare_with_1d(two: Spectrum, spectra: list[Spectrum]):
         what = f"F{d + 1} against 1D {nucleus}"
         text = f"{hits} of {len(x)} signals have a line within {allowed[nucleus]} ppm (mirrored: {control})"
         # Noise along strong signals and lines too weak for the 1D spectrum cost some; a wrong axis costs most.
+        if len(lines) and np.max(np.diff(np.sort(lines)), initial=0) <= allowed[nucleus]:
+            extent = f"{lines.max():.1f} to {lines.min():.1f} ppm"
+            yield what, None, f"the 1D spectrum shows nothing above its noise but one group of lines, {extent}"
+            continue
         good = hits >= 0.7 * len(x) and hits > control
         bad = hits < 0.7 * len(x) and hits <= control
         yield what, None if len(x) < 2 or not (good or bad) else good, text
@@ -815,8 +854,11 @@ def check_other_formats(root: Path, base: Path, s: Spectrum, spectra: list[Spect
         else:
             projections = list(compare_projections(s, spectra))
             yield from projections or [("own transform", None, "no processed spectrum to compare with")]
-    elif other and (result := compare_other_file(s, other)):
-        yield "other file", *result
+    elif other:
+        # MestReNova files may be referenced anew. Only for JEOL: there the place of the axis was compared with nmrglue above.
+        other, note = same_reference(s, other) if kind == "jeol" else (other, "")
+        if result := compare_other_file(s, other):
+            yield "other file", result[0], result[1] + note
 
 
 def check(root: Path, spectra: list[Spectrum]):
@@ -828,6 +870,9 @@ def check(root: Path, spectra: list[Spectrum]):
         label = f"{s.find['format']} {s.find['domain']} {s.find['dimensions']}D"
         if s.error:
             yield s, label, "read", False, s.error["message"]
+            continue
+        if s.head["experiment"]["kind"] == "uv_vis":
+            yield from ((s, label, *result) for result in compare_pairs(base / s.find["path"], s))
             continue
         if s.x is not None:
             group = [o for o in spectra if o.find["group"] == s.find["group"] and not o.error and o.x is None]

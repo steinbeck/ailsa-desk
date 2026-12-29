@@ -365,7 +365,9 @@ passed the choices of the app off as those of a person, while all tests were gre
 ## Data and rules
 
 **D-20 Repository data are CC0 or CC-BY only.** Test files under the MIT licence may be downloaded by script with a fixed
-commit and checksum, are marked as not redistributable and never enter the repository.
+commit and checksum, are marked as not redistributable and never enter the repository. Since 2026-12-29 the same holds for two sources
+that offer their files for download without a free licence: studies in MetaboLights (terms of use of EMBL-EBI) and UV/Vis spectra of the
+NIST Chemistry WebBook (all rights reserved). They fill gaps for which nothing free was found, and no automatic run loads them.
 
 **D-21 NMRium components are not used**, although their package says MIT, because parts they depend on are CC-BY-NC-SA.
 
