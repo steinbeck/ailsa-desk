@@ -55,10 +55,23 @@ export default async function flow({ start, step, shot, screen, next, program, p
       assert.deepEqual(github.state.asked, []);
     });
 
-    await step("a yes brings the offer with its text", async () => {
+    await step("a yes that leads nowhere is told, with the reason, here and in the log", async () => {
       // linux/alone.sh records what leaves the computer; from now on this is no surprise.
       if (process.env.AGREED) appendFileSync(process.env.AGREED, `${Date.now() / 1000} ${agreed[0]}\n`);
+      github.state.gone = true;
       await page.getByRole("button", { name: "Yes, look for them" }).click();
+      await page.getByRole("button", { name: /^Looking for new versions failed/ }).click();
+      await page.getByText(/could not be reached/).waitFor();
+      await page.getByText("the server answered 404").waitFor();
+      assert.match(readFileSync(log, "utf8"), /no new version \(unreachable\): the server answered 404/);
+      await shot(page, "failed");
+      github.state.gone = false;
+    });
+
+    await step("the next attempt brings the offer with its text", async () => {
+      await page.getByRole("button", { name: "Try again" }).click();
+      await page.getByRole("button", { name: /^Load it/ }).waitFor();
+      await page.keyboard.press("Escape");
       await page.getByRole("button", { name: `Version ${version} is there` }).click();
       await page.getByRole("button", { name: /^Load it/ }).waitFor();
       await shot(page, "offer");
@@ -72,6 +85,7 @@ export default async function flow({ start, step, shot, screen, next, program, p
         process.platform === "darwin" ? ".zip" : process.platform === "win32" ? ".exe" : ".AppImage";
       await page.getByRole("button", { name: /^Load it/ }).click();
       await page.getByText(/damaged or was changed/).waitFor({ timeout: 120_000 });
+      assert.match(readFileSync(log, "utf8"), /no new version \(damaged\)/, "the log does not say why");
       await shot(page, "refused");
       github.state.damage = null;
     });

@@ -11,7 +11,7 @@ use desk_ai_check::service::{Options, Reply, Service};
 use desk_app::ai::tools::{Access, CaseTools};
 use desk_app::rpc::{Reply as Answer, handle};
 use desk_core::command::Command;
-use desk_core::model::{Actor, AiRun, AiState, Atom, Id, Link, LinkKind, Peak, SpectrumKind};
+use desk_core::model::{Actor, AiRun, AiState, Atom, Id, Link, LinkKind, Peak, Range, SpectrumKind};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -143,6 +143,67 @@ fn atoms_and_correlations_a_person_removed_are_not_proposed_again() {
     let add = json!({ "element": "C", "shift": 30.75, "hydrogens": [2], "hybrid": ["sp3"], "proton_shifts": [], "peak": null, "why": "x" });
     let refused = call(&s, "atoms.add", add);
     assert!(refused.is_error && refused.text.contains("The user decided this"), "{}", refused.text);
+}
+
+/// An integral has no place but its stretch: another one that covers half of it, or lies in it, is the same again.
+#[test]
+fn an_integral_a_person_removed_does_not_come_back() {
+    let s = session();
+    s.import();
+    let proton = s.spectrum(SpectrumKind::Proton).id;
+    let detect = json!({ "spectrum": proton, "min_snr": 10.0, "why": "x" });
+    done(&s, "ranges.detect", detect.clone());
+    let all = || s.app.state().unwrap().all::<Range>().cloned().collect::<Vec<_>>();
+    let at = |ppm: f64| all().into_iter().find(|r| r.from >= ppm && r.to <= ppm);
+    let (gone, before) = (at(7.32).unwrap(), all().len());
+    s.run(Command::RangesRemove { ranges: vec![gone.id.clone()] }).unwrap();
+    let said = done(&s, "ranges.detect", detect.clone());
+    assert!(at(7.32).is_none() && all().len() == before - 1, "{said}");
+    assert!(said.contains("1 of these left out") && said.contains("integral 7.3"), "{said}");
+    // One by one: the same, a part of it, a wider one; and the limits of another one drawn over it.
+    let (a, b) = (gone.from, gone.to);
+    for (from, to) in [(a, b), (a - (a - b) * 0.3, b), (a + 0.02, b - 0.02)] {
+        let input = json!({ "spectrum": proton, "from": from, "to": to, "protons": 1.0, "why": "x" });
+        let refused = call(&s, "ranges.add", input);
+        assert!(refused.is_error && refused.text.contains("The user decided this"), "{from} {to}: {}", refused.text);
+    }
+    let other = at(6.64).unwrap();
+    let wider = call(&s, "ranges.set", json!({ "range": other.id, "from": a, "why": "x" }));
+    assert!(wider.is_error && wider.text.contains("The user decided this"), "{}", wider.text);
+    done(&s, "ranges.set", json!({ "range": other.id, "from": other.from + 0.005, "why": "x" }));
+    // Its place goes with the spectrum.
+    let reference = |from: f64, to: f64| {
+        let spectrum = proton.clone();
+        s.run(Command::SpectrumReference { spectrum, dimension: 0, from, to, linked: false }).unwrap();
+    };
+    reference(7.0, 7.4);
+    assert!(done(&s, "ranges.detect", detect.clone()).contains("integral 7.7"));
+    reference(7.4, 7.0);
+    // A person who integrates there again, with limits of their own, no longer objects.
+    s.run(Command::RangesAdd { spectrum: proton.clone(), from: a, to: b, protons: Some(1.0) }).unwrap();
+    assert!(!done(&s, "ranges.detect", detect).contains("left out") && at(7.32).is_some());
+}
+
+/// Atoms without a shift look all alike, so they are counted.
+#[test]
+fn an_oxygen_a_person_removed_is_not_proposed_again() {
+    let s = session();
+    s.work_through();
+    let oxygens = || {
+        let state = s.app.state().unwrap();
+        state.all::<Atom>().filter(|a| a.element == "O").map(|a| a.id.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(oxygens().len(), 2);
+    s.run(Command::AtomsRemove { atoms: vec![oxygens()[1].clone()] }).unwrap();
+    let said = done(&s, "atoms.propose", json!({}));
+    assert_eq!(oxygens().len(), 1, "{said}");
+    assert!(said.contains("1 of these left out, because a person removed them before: O"), "{said}");
+    // Another formula asks for other atoms.
+    let formula =
+        |f: &str| Command::SampleSet { formula: Some(f.into()), charge: None, solvent: None, exact_mass: None };
+    s.run(formula("C14H18O3")).unwrap();
+    assert!(!done(&s, "atoms.propose", json!({})).contains("left out"));
+    assert_eq!(oxygens().len(), 3);
 }
 
 /// The whole way: the model searches again, is told what is missing, asks for it, and gets it after a yes.

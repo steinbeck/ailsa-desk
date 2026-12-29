@@ -336,6 +336,56 @@ fn an_atom_a_person_removed_does_not_come_back_unasked() {
     assert_eq!(code(by_ai(&mut desk, atom(50.0, vec![2]))), "human_decision");
 }
 
+/// An oxygen has no place to be recognised by. A person who removes one has said how many there are.
+#[test]
+fn an_atom_without_a_shift_is_counted() {
+    let bare = |element: &str, shift: Option<f64>| Command::AtomsAdd {
+        element: element.into(),
+        shift,
+        hydrogens: vec![0],
+        hybrid: vec![Hybrid::Sp2],
+        proton_shifts: vec![],
+        peak: None,
+    };
+    let remove = |atoms: Vec<Id>| Command::AtomsRemove { atoms };
+    let mut desk = desk();
+    let add = |desk: &mut Desk, element: &str| by_ai(desk, bare(element, None)).unwrap().created.remove(0);
+    let (one, two, three) = (add(&mut desk, "O"), add(&mut desk, "O"), add(&mut desk, "O"));
+    let removal = by_hand(&mut desk, remove(vec![two, three])).step.unwrap();
+    // With a shift made up for it, it is still one oxygen more.
+    for again in [bare("O", None), bare("O", Some(80.0))] {
+        assert_eq!(code(by_ai(&mut desk, again)), "human_decision");
+        let objection = desk.objected().unwrap();
+        assert!(objection.removed && objection.step == removal);
+    }
+    by_ai(&mut desk, bare("N", None)).unwrap();
+    // What the AI takes away itself it may put back, up to the number the person left.
+    by_ai(&mut desk, remove(vec![one])).unwrap();
+    by_ai(&mut desk, bare("O", None)).unwrap();
+    assert_eq!(code(by_ai(&mut desk, bare("O", None))), "human_decision");
+    // The person puts one back: one is still missing. With a yes for that one nothing is left of the removal.
+    by_hand(&mut desk, bare("O", None));
+    assert_eq!(code(by_ai(&mut desk, bare("O", None))), "human_decision");
+    informed(&mut desk);
+    desk.guard().agree(Some((ai(), bare("O", None))));
+    by_ai(&mut desk, bare("O", None)).unwrap();
+    by_ai(&mut desk, bare("O", None)).unwrap();
+
+    // Carbon: only those without a shift are alike. One with a signal of its own is something new, unless the shift goes again.
+    let mut desk = self::desk();
+    let blank = by_ai(&mut desk, bare("C", None)).unwrap().created.remove(0);
+    by_hand(&mut desk, remove(vec![blank]));
+    assert_eq!(code(by_ai(&mut desk, bare("C", None))), "human_decision");
+    let seen = by_ai(&mut desk, bare("C", Some(131.0))).unwrap().created.remove(0);
+    assert_eq!(code(by_ai(&mut desk, Command::AtomsClearShift { atoms: vec![seen] })), "human_decision");
+    // Taken back, the removal no longer counts.
+    let mut desk = self::desk();
+    let one = by_hand(&mut desk, bare("O", None)).created.remove(0);
+    by_hand(&mut desk, remove(vec![one]));
+    desk.undo(&Actor::Human).unwrap();
+    by_ai(&mut desk, bare("O", None)).unwrap();
+}
+
 /// Twice the same atom is a statement about the atom: what a person said of it would hold twice.
 #[test]
 fn an_atom_a_person_described_is_not_doubled_unasked() {

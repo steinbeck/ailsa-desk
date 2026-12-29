@@ -17,6 +17,15 @@ readable.
   had not been saved. The other spectra of the same import can be seen again; before, one lost file took all of them away.
 - The text for journals, the table of shifts, SDF, SMILES, NMReDATA and the drawing hold the entries your conclusion was drawn from, as
   the report does. Before, they mixed the conclusion with entries changed later. If there are later ones, the app says so.
+### Changed
+
+- After a failed search for a new version the app tries again after an hour instead of the next day. Whoever has just agreed to the
+  search is told that it failed. The reason stands in `desktop.log`.
+
+### Fixed
+
+- An AI could bring back an integral you had removed, or an atom without a shift such as an oxygen. It has to ask now. Integrals are
+  recognised by their stretch, atoms without a shift by their number.
 
 ## [0.1.0] - 2026-12-29
 

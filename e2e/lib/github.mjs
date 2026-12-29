@@ -6,7 +6,7 @@ import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-/** `files`: name of a file of the release to its path. `damage`: this one is sent with one bit changed. */
+/** `files`: name of a file of the release to its path. `damage`: this one is sent with one bit changed. `gone`: nothing is there. */
 export async function playGitHub(files) {
   const folder = mkdtempSync(join(tmpdir(), "ailsa-github-"));
   const [key, certificate] = [join(folder, "key.pem"), join(folder, "certificate.pem")];
@@ -33,11 +33,11 @@ export async function playGitHub(files) {
     ],
     { stdio: "ignore" },
   );
-  const state = { asked: [], damage: null };
+  const state = { asked: [], damage: null, gone: false };
   const server = createServer({ key: readFileSync(key), cert: readFileSync(certificate) }, (request, answer) => {
     state.asked.push(`${request.headers.host}${request.url}`);
     const path = files[basename(new URL(request.url, "https://github.com").pathname)];
-    if (!path || !existsSync(path)) return answer.writeHead(404).end();
+    if (state.gone || !path || !existsSync(path)) return answer.writeHead(404).end();
     if (state.damage && path.endsWith(state.damage)) {
       const bytes = readFileSync(path);
       bytes[bytes.length >> 1] ^= 1;

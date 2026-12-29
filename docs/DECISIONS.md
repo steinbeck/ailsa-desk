@@ -302,6 +302,13 @@ themselves. A single one is refused and asked about. A search or proposal is car
 refusing all of it would punish the AI for a hundred things nobody objected to. It ends when the person takes the removal back, puts
 something there or lets the AI do so. A routine that replaces its own proposals removes nothing in this sense.
 
+**D-125 Integrals are recognised by their stretch, atoms without a shift by their number.** Two integrals are the same if they share half of
+the shorter one, so that other limits are no way around a removal. Atoms without a shift look all alike: whoever removes an oxygen has
+said how many there are, and an AI has to ask before there are more. For other elements than carbon that holds with a shift as well,
+because a shift made up for an oxygen would be a way around. Of carbon only those without a shift are counted: one with a signal of its
+own is news. Another molecular formula ends the counting. *Price:* a person who removes the placeholder of a nitrogen is asked when an AI
+finds its shift.
+
 **D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
 verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
 
