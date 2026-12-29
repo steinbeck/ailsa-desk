@@ -371,6 +371,9 @@ fn exchange(file: &Path, target: &Path) -> io::Result<Exchange> {
         tests::Way::Simple => return Ok(Exchange::Impossible),
         tests::Way::Steps => return exchange_in_steps(file, target),
     }
+    #[cfg(windows)]
+    return exchange_in_steps(file, target);
+    #[cfg(not(windows))]
     system::exchange(file, target)
 }
 
@@ -645,8 +648,6 @@ mod system {
     use std::io;
     use std::path::Path;
     use winsafe::{MoveFileEx, co};
-
-    pub use super::exchange_in_steps as exchange;
 
     fn error(e: co::ERROR) -> io::Error {
         io::Error::from_raw_os_error(i32::try_from(e.raw()).unwrap_or(0))
