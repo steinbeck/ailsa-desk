@@ -107,6 +107,24 @@ await page.locator('.grid-cell[data-own="true"]').first().click();
 await rest();
 check("so can the HSQC on the diagonal", (await bar.innerText()).includes("HSQC") && (await marked.count()) >= 1);
 
+// In a low window the table is scrolled to what was chosen elsewhere, and not below its own heads
+await page.setViewportSize({ width: 1280, height: 520 });
+for (const [name, link] of [
+  ["last", all.findLast(l => l.kind === "hmbc" && l.a.length === 1 && l.b.length === 1)],
+  ["first", used],
+]) {
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.evaluate(async id => (await import("/src/core/selection.ts")).pick(id), link.id);
+  await rest();
+  const free = await page.locator('.grid-cell[tabindex="0"]').evaluate(cell => {
+    const { left, right, top, bottom } = cell.getBoundingClientRect();
+    const at = (x, y) => document.elementFromPoint(x, y)?.closest(".grid-cell") === cell;
+    return cell.dataset.lit === "true" && at((left + right) / 2, top + 2) && at((left + right) / 2, bottom - 3);
+  });
+  check(`the ${name} one is in sight as a whole`, free);
+}
+await page.setViewportSize({ width: 1280, height: 800 });
+
 // One choice in every spectrum
 const lines = page.locator(".atom-lines path[data-lit]");
 const atom = page.locator(".atom-row").nth(2).locator(".atom-main");
