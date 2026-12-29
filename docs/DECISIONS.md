@@ -135,13 +135,13 @@ with the wheel and gets its own preset. *Evidence:* comparison of the public man
 **D-12 Vendor-processed spectra come first.** The spectrum the spectroscopist saw is the one shown first; own processing is
 named as such. *Why:* a frequent complaint is that the same data look different in another program.
 
-**D-93 A multiplet gets a name without doubt, or none.** Every line a pattern predicts has to be there, inside the stretch and beside it,
+**D-95 A multiplet gets a name without doubt, or none.** Every line a pattern predicts has to be there, inside the stretch and beside it,
 and no other pattern may fit as well. Otherwise it is `m` with the reason and, where the lines are evenly spaced, their distance.
 *Why:* a nonet read as a septet costs two neighbours, and nobody looks again at a name. *Evidence:* published couplings and both ends
 of each coupling, `crates/spectro-dsp/tests/literature.rs`. *Price:* below about fifty times the noise many patterns with more than four
 neighbours stay without a name.
 
-**D-94 A straight line is taken off below a signal where the spectrum is not at zero.** Only where the curve goes on evenly beside the
+**D-96 A straight line is taken off below a signal where the spectrum is not at zero.** Only where the curve goes on evenly beside the
 stretch and the line makes up more than 5 % of the area; it is drawn, and the number of protons is marked with ≈. *Why:* on the foot of
 the water the sum gave sucrose 4.4 protons for one. *Rejected:* asking each time; taking it off always, which costs signals with narrow
 limits their feet.
@@ -210,7 +210,7 @@ excludes the right structure for good, while a held one only leaves more candida
 six correlations over four bonds and three of 33 ordinary ones. One data set; to be checked on the development sets. *Checked on
 2026-12-28:* 40 % stays for CH3; sp2 CH now 30 %, other CH and CH2 25 % (`docs/dev/proposals.md`).
 
-**D-88 The solvent: first the person, then the lines, then the file.** What a person or an AI enters for the sample counts for all spectra.
+**D-97 The solvent: first the person, then the lines, then the file.** What a person or an AI enters for the sample counts for all spectra.
 Otherwise a 13C spectrum decides by number and spacing of its lines, and only then what the file of the spectrum says. *Why:* parameter
 files keep the solvent of an earlier measurement. In the published APT of anethole the file says D2O and the lines say CDCl3; the three lines
 at 77 ppm became three carbons, and two real ones were dropped, even after the solvent had been entered. *Evidence:*

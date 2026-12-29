@@ -132,8 +132,14 @@ def project_file() -> list[str]:
     return compare(FORMAT, "column", tables(STORE.read_text("utf-8")), tables(FORMAT.read_text("utf-8")))
 
 
+def decisions() -> list[str]:
+    """Branches made side by side take the same number for different decisions; nothing in a merge notices."""
+    numbers = re.findall(r"^\*\*(D-\d+)", (ROOT / "docs/DECISIONS.md").read_text("utf-8"), re.MULTILINE)
+    return [f"docs/DECISIONS.md: {n} stands for two decisions" for n in sorted({n for n in numbers if numbers.count(n) > 1})]
+
+
 def main() -> int:
-    problems = broken_links() + protocol() + project_file()
+    problems = broken_links() + protocol() + project_file() + decisions()
     if AGENTS.is_file() and (lines := len(AGENTS.read_text("utf-8").splitlines())) >= 200:
         problems.append(f"CLAUDE.md has {lines} lines; it has to stay below 200")
     print("\n".join(problems) or f"{len(pages())} pages, all links lead somewhere; methods, events and project file are described")
