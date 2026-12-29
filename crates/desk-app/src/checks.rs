@@ -7,6 +7,7 @@ use crate::app::App;
 use crate::candidates::{Candidate, CandidateList};
 use crate::output::signals::{Paths, reach, usual_reach};
 use crate::search::StoredCandidates;
+use case_engine::engine::Unable;
 use case_engine::graph::Structure;
 use case_engine::insight::{compare, next_evidence, support};
 use case_engine::problem::{LinkKind as Kind, Statement};
@@ -335,17 +336,41 @@ fn reaches_further(link: &Link) -> bool {
 
 fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
     let n = view.result.stored.candidates.len();
-    if view.result.outcome == SearchOutcome::Refused {
+    let stored = view.result.stored;
+    if let Some(why) = &stored.unable {
+        // Not a fault of the entries: it says what was not searched.
+        let next = text!("Ask for less, or for something else.", "Verlange weniger oder etwas anderes.");
+        let next = matches!(why, Unable::TooManyAtoms { .. } | Unable::TooManyStatements { .. }).then_some(next);
+        list.push(check(CheckKind::Incomplete, Weight::Objection, crate::reasons::unable(why), next, vec![]));
+        if view.result.outcome == SearchOutcome::Refused {
+            return;
+        }
+    }
+    // Only as long as nothing was found: what counting excludes, no search can find.
+    let impossible = if n == 0 && !stored.by_hand && stored.clash.is_empty() {
+        crate::reasons::impossible(view.state, &view.posed)
+    } else {
+        Vec::new()
+    };
+    if (view.result.outcome == SearchOutcome::Refused || view.result.outcome.is_complete()) && !impossible.is_empty() {
+        for (text, refs) in impossible {
+            let next = text!(
+                "Look at the entries this is about. One of them is wrong or too strict.",
+                "Sieh Dir die Einträge an, um die es geht. Einer davon ist falsch oder zu streng."
+            );
+            list.push(check(CheckKind::NothingFits, Weight::Objection, text, Some(next), refs));
+        }
+    } else if view.result.outcome == SearchOutcome::Refused {
         list.push(check(
             CheckKind::NothingFits,
             Weight::Objection,
             text!(
-                "The entries contradict each other before anything is searched: hydrogens, valences and fixed bonds cannot be brought together with the formula.",
-                "Die Einträge widersprechen sich schon vor der Suche: Wasserstoffe, Valenzen und feste Bindungen lassen sich nicht mit der Summenformel vereinen."
+                "LSD did not accept these entries, and the app does not know why. The input and what LSD said about it are in the record of the search.",
+                "LSD hat diese Einträge nicht angenommen, und die App weiß nicht, warum. Die Eingabe und was LSD dazu sagt, stehen im Protokoll der Suche."
             ),
             Some(text!(
-                "The balance below the list of atoms says what is missing or too much.",
-                "Die Bilanz unter der Atomliste sagt, was fehlt oder zu viel ist."
+                "Lines you added yourself are the first thing to look at. Otherwise please report it: it is a fault of the app.",
+                "Sieh zuerst nach Zeilen, die Du selbst ergänzt hast. Sonst melde es bitte: Es ist ein Fehler der App."
             )),
             vec![],
         ));

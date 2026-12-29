@@ -5,7 +5,7 @@
 //! not say which carbon is which. The numbers it reports count placements of double bonds separately, as published
 //! numbers of isomers do; candidates of a search do not (see [`Structure::identity`]).
 
-use crate::engine::{Abilities, End, Engine, Input, Line, Part, Task};
+use crate::engine::{Abilities, End, Engine, Input, Line, MISSING, Part, Task, Unable};
 use crate::formula::{Formula, valence};
 use crate::graph::{Node, Structure};
 use crate::problem::{Assignment, Problem};
@@ -77,11 +77,11 @@ impl Engine for Surge {
     }
 
     fn unavailable(&self) -> Option<String> {
-        (!self.program.is_file()).then(|| "the engine is missing".into())
+        (!self.program.is_file()).then(|| MISSING.into())
     }
 
     /// The command line, one argument per line.
-    fn input(&self, problem: &Problem, _: &Assignment, _: u32) -> Result<Input, String> {
+    fn input(&self, problem: &Problem, _: &Assignment, _: u32) -> Result<Input, Unable> {
         let mut input = Input::default();
         let mut say = |text: &str, from: &str| input.lines.push(Line { text: text.to_owned(), from: from.to_owned() });
         say("-A", "");
@@ -152,9 +152,9 @@ impl Engine for Surge {
 }
 
 /// The molecular formula in Surge's symbols, `C2Nx1O4H4`.
-fn formula_of(problem: &Problem) -> Result<String, String> {
+fn formula_of(problem: &Problem) -> Result<String, Unable> {
     if problem.atoms.iter().any(|a| a.charge != 0) {
-        return Err("Surge knows no charged atoms".into());
+        return Err(Unable::Charged);
     }
     let decided = || {
         problem
@@ -163,7 +163,10 @@ fn formula_of(problem: &Problem) -> Result<String, String> {
             .map(|a| if let [h] = a.hydrogens[..] { Some(u32::from(h)) } else { None })
             .sum::<Option<u32>>()
     };
-    let hydrogens = problem.hydrogens.or_else(decided).ok_or("Surge needs the molecular formula")?;
+    let hydrogens = problem
+        .hydrogens
+        .or_else(decided)
+        .ok_or_else(|| Unable::from("Surge needs the molecular formula".to_owned()))?;
     let mut counts: BTreeMap<&str, u32> = BTreeMap::new();
     for atom in &problem.atoms {
         let usual = valence(&atom.element).and_then(|v| u8::try_from(v).ok());

@@ -1,7 +1,7 @@
 //! What several tests share: the example solved by hand, the engines, and a third engine that tries everything.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stderr)]
 
-use case_engine::engine::{Abilities, End, Engine, Input, Part, Task};
+use case_engine::engine::{Abilities, End, Engine, Input, Part, Task, Unable};
 use case_engine::graph::Structure;
 use case_engine::problem::{Assignment, AtomSpec, BondSpec, LinkKind, LinkSpec, Problem};
 use case_engine::search::Limits;
@@ -167,7 +167,7 @@ impl Engine for Naive {
         None
     }
 
-    fn input(&self, _: &Problem, _: &Assignment, _: u32) -> Result<Input, String> {
+    fn input(&self, _: &Problem, _: &Assignment, _: u32) -> Result<Input, Unable> {
         Ok(Input::default())
     }
 

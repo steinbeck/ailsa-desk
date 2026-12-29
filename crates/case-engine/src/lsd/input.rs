@@ -1,6 +1,6 @@
 //! Writing LSD input files.
 
-use crate::engine::{Input, Line};
+use crate::engine::{Input, Line, Unable};
 use crate::formula::{group, is_known_element};
 use crate::problem::{
     Assignment, AtomSet, AtomSpec, BondSpec, Count, FragmentAtom, FragmentSpec, LinkKind, LinkSpec, Problem,
@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 const MOST_ATOMS: usize = 99;
 const MOST_LINKS: usize = 100;
 const MOST_LISTS: usize = 19;
+pub(super) const MOST_COMMANDS: usize = 300;
 /// Carbons whose shifts differ by more than this, in ppm, are not equivalent.
 const SAME_SHIFT: f64 = 0.2;
 /// More than any way through a molecule LSD can take.
@@ -93,22 +94,34 @@ fn symbol(element: &str, valence: Option<u8>) -> String {
 }
 
 /// Why LSD cannot take the atoms of a problem, or `None` if it can.
-pub(super) fn unknown_atom(problem: &Problem) -> Option<String> {
+pub(super) fn unknown_atom(problem: &Problem) -> Option<Unable> {
     const SPECIAL: [(&str, u8); 4] = [("N", 5), ("P", 5), ("S", 4), ("S", 6)];
     if problem.atoms.len() > MOST_ATOMS {
-        return Some(format!("LSD takes {MOST_ATOMS} atoms at most, the problem has {}", problem.atoms.len()));
+        return Some(Unable::TooManyAtoms { most: MOST_ATOMS, has: problem.atoms.len() });
     }
     let known = |a: &&AtomSpec| match a.valence {
         Some(v) => SPECIAL.contains(&(a.element.as_str(), v)),
         None => is_known_element(&a.element) && a.element != "H",
     };
     let odd = problem.atoms.iter().find(|a| !known(a))?;
-    let valence = odd.valence.map(|v| format!(" with valence {v}")).unwrap_or_default();
-    Some(format!("LSD does not know the element {}{valence} ({})", odd.element, odd.label))
+    Some(Unable::UnknownElement { element: odd.element.clone(), bonds: odd.valence, label: odd.label.clone() })
+}
+
+/// An atom with more bonds than LSD has places for neighbours: four. It takes N and P with five bonds only with a double bond
+/// (error 215), S with six only with two of them (error 216).
+pub(super) fn impossible_atom(problem: &Problem, assignment: &Assignment) -> Option<Unable> {
+    let mut atoms = problem.atoms.iter().zip(&assignment.hybrid);
+    let (odd, _) = atoms.find(|(a, y)| match a.valence {
+        Some(5) => **y == 3,
+        Some(6) => **y > 1,
+        _ => false,
+    })?;
+    let (element, label) = (odd.element.clone(), odd.label.clone());
+    Some(Unable::WithoutDoubleBonds { element, bonds: odd.valence?, label })
 }
 
 /// Why the entries cannot be told without losing structures, or `None` if they can.
-pub(super) fn cannot_tell_apart(problem: &Problem, assignment: &Assignment) -> Option<String> {
+pub(super) fn cannot_tell_apart(problem: &Problem, assignment: &Assignment) -> Option<Unable> {
     let w = Writer {
         problem,
         hydrogens: &assignment.hydrogens,
@@ -124,10 +137,7 @@ pub(super) fn cannot_tell_apart(problem: &Problem, assignment: &Assignment) -> O
         return None;
     }
     let lost = w.told_apart().into_iter().find(|i| w.partner(*i).is_none())?;
-    Some(format!(
-        "LSD cannot tell {} from equal atoms, because no other atom carries a proton",
-        problem.atoms[lost].label
-    ))
+    Some(Unable::EqualAtoms { label: problem.atoms[lost].label.clone() })
 }
 
 /// The longest reach of a link if LSD needs an exception for it. It takes a COSY link of up to four bonds as it stands.

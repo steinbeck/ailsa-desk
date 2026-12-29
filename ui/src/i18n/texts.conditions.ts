@@ -182,8 +182,8 @@ export const conditionTexts = define({
     de: "Surge bekommt keine Datei, nur diese Befehlszeile. Für die LSD-Eingabe wähle LSD als Engine.",
   },
   "input.nothing": {
-    en: "There is no input: {why}.",
-    de: "Es gibt keine Eingabe: {why}.",
+    en: "There is no input. {why}",
+    de: "Es gibt keine Eingabe. {why}",
   },
   "input.active": { en: "This input was written by hand", de: "Diese Eingabe ist von Hand geschrieben" },
   "input.activeText": {

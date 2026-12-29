@@ -1,10 +1,10 @@
 //! One run of LSD: write the files, start, watch the clock, read the list.
 
 use super::by_hand::refuse_harm;
-use super::input::{cannot_tell_apart, unknown_atom};
+use super::input::{MOST_COMMANDS, cannot_tell_apart, impossible_atom, unknown_atom};
 use super::split::split;
 use super::{blamed, read_report, read_solutions, write};
-use crate::engine::{Abilities, End, Engine, Input, Part, Task};
+use crate::engine::{Abilities, End, Engine, Input, MISSING, Part, Task, Unable};
 use crate::graph::Structure;
 use crate::problem::{Assignment, Problem, Statement};
 use crate::process;
@@ -82,11 +82,11 @@ impl Engine for Lsd {
     }
 
     fn unavailable(&self) -> Option<String> {
-        (!self.program.is_file()).then(|| "the engine is missing".into())
+        (!self.program.is_file()).then(|| MISSING.into())
     }
 
-    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, String> {
-        if let Some(why) = unknown_atom(problem) {
+    fn input(&self, problem: &Problem, assignment: &Assignment, max_solutions: u32) -> Result<Input, Unable> {
+        if let Some(why) = unknown_atom(problem).or_else(|| impossible_atom(problem, assignment)) {
             return Err(why);
         }
         if let Some(why) = cannot_tell_apart(problem, assignment) {
@@ -95,7 +95,12 @@ impl Engine for Lsd {
         // Lines added by hand are read by LSD like the others.
         refuse_harm(&problem.extra_lsd).map_err(|e| e.to_string())?;
         // One more than wanted: only then can a complete list be told from one cut short.
-        Ok(write(problem, assignment, max_solutions.saturating_add(1)))
+        let input = write(problem, assignment, max_solutions.saturating_add(1));
+        let has = input.lines.iter().filter(|l| !l.text.starts_with(';')).count();
+        if has > MOST_COMMANDS {
+            return Err(Unable::TooManyStatements { most: MOST_COMMANDS, has });
+        }
+        Ok(input)
     }
 
     fn split(&self, problem: &Problem, assignment: &Assignment) -> Option<Vec<Problem>> {

@@ -26,6 +26,7 @@ pub mod picture;
 pub mod place;
 pub mod preview;
 pub mod propose;
+pub mod reasons;
 pub mod resolution;
 pub mod rounds;
 pub mod rpc;

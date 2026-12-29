@@ -147,7 +147,7 @@ function Engines({ chosen }: { chosen: string }) {
                   <span className="small attention">{t("search.unusedNow", { list: unchecked })}</span>
                 ) : null}
                 {checked ? <span className="small soft">{t("search.checkedNow", { list: checked })}</span> : null}
-                {e.refuses ? <span className="small alarm">{e.refuses}</span> : null}
+                {e.refuses ? <span className="small alarm">{said(e.refuses)}</span> : null}
               </span>
             </Radio>
           );
@@ -279,7 +279,7 @@ function LastSearch({ last, old }: { last: EngineRun; old: boolean }) {
           {last.manual_input ? `, ${t("search.byHand")}` : ""})
         </span>
       </p>
-      {last.combinations.length === 1 && last.combinations[0]?.message ? (
+      {last.outcome === "failed" && last.combinations[0]?.message ? (
         <p className="selectable">{last.combinations[0].message}</p>
       ) : null}
       {unchecked ? <p className="attention">{t("search.unusedNow", { list: unchecked })}</p> : null}

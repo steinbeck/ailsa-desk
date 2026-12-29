@@ -260,7 +260,8 @@ fn endings_are_told_apart() {
     let folder = tempfile::tempdir().unwrap();
     let long = Limits { time: Duration::from_secs(60), ..short };
     let stopped = search(&open, &lsd, folder.path(), long, &cancel, &|p| {
-        if p.solutions > 0 {
+        // Not only when the first structure is there: on a busy machine that may take longer than the limit.
+        if p.seconds > 0.2 {
             cancel.cancel();
         }
     });

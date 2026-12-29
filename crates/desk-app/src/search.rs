@@ -2,8 +2,10 @@
 
 use crate::app::{App, Event, JobState, lock};
 use crate::engines;
+use crate::reasons;
 use crate::settings::LiveLimits;
 use case_engine::check::Violation;
+use case_engine::engine::Unable;
 use case_engine::search::{Cancel, Limits, Outcome, SearchResult, search_with};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
@@ -35,6 +37,9 @@ pub struct StoredCandidates {
     /// Entries that exclude each other all by themselves, by the names the engine crate gives them.
     #[serde(default)]
     pub clash: Vec<String>,
+    /// Why the engine could not work on the problem, or on some readings of it.
+    #[serde(default)]
+    pub unable: Option<Unable>,
 }
 
 impl StoredCandidates {
@@ -45,6 +50,7 @@ impl StoredCandidates {
             unused: engines::unused(&result.unused),
             by_hand: posed.by_hand.is_some(),
             clash: result.clash,
+            unable: result.unable,
         }
     }
 
@@ -224,6 +230,24 @@ fn note_failure(app: &App, result: &SearchResult) {
     if matches!(result.outcome, Outcome::Failed | Outcome::Refused | Outcome::NotRun) {
         let code = format!("{:?}", result.outcome);
         crate::diagnostics::note(app, "engine", &code, result.message.as_deref().unwrap_or("no message"), &[]);
+    }
+}
+
+/// Why there is no result, if that is no matter of the entries. What the entries have to do with it stands in the list of doubts.
+fn trouble(result: &SearchResult) -> Option<Text> {
+    if let Some(why) = &result.unable {
+        return Some(reasons::unable(why));
+    }
+    let said = result.message.as_deref()?;
+    match result.outcome {
+        Outcome::NotRun if said == case_engine::engine::MISSING => Some(text!(
+            "The program that searches is missing. It comes with the app: install the app again.",
+            "Das Programm, das sucht, fehlt. Es kommt mit der App: Installiere sie noch einmal."
+        )),
+        // The words of the program itself; whoever reports the fault needs them.
+        Outcome::NotRun | Outcome::Failed => Some(Text::same(said)),
+        Outcome::Refused if said.starts_with("error") => Some(Text::same(said)),
+        _ => None,
     }
 }
 
@@ -435,7 +459,8 @@ pub enum LiveState {
         structures: u32,
         assignments: u32,
         seconds: f64,
-        message: Option<String>,
+        /// Why there is no result, unless the entries are to blame.
+        message: Option<Text>,
     },
 }
 
@@ -570,8 +595,7 @@ impl LiveSearch {
                     structures: count(result.candidates.len()),
                     assignments: count(result.assignments()),
                     seconds: result.seconds,
-                    // The list of doubts names the entries better than the engine its atoms.
-                    message: result.message.clone().filter(|_| result.clash.is_empty()),
+                    message: trouble(&result),
                 },
             };
             let stored = Arc::new(StoredCandidates::of(&posed, posed.atoms.clone(), result));

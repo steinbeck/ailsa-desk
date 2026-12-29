@@ -55,14 +55,14 @@ the correlation 0.93/163.11 as a normal one gives no solution, left out it gives
 right structure. *Rejected:* separate runs per alternative as the only way (multiplies runs; still used for open hydrogen
 counts and hybridisations, which change the problem itself).
 
-**D-39 What does not finish within two seconds is searched in parts, each with one more thing decided.** First which correlation is the
+**D-93 What does not finish within two seconds is searched in parts, each with one more thing decided.** First which correlation is the
 long one, then on which atom an ambiguous proton sits. The parts run side by side; each gets a share of the time, and what quick ones
 leave goes to the slow ones, so a search says "time limit" only when the time is used up. *Evidence:* in a run with an AI a search
 with one long coupling ended after 600 of 900 s, incomplete and called "rejected"; it is now complete after 8 s with 806 structures,
 the same as from single exceptions called by hand. 60,000 random problems agree with an engine that tries everything. *Rejected:*
 `ELIM` for longer (see `docs/dev/lsd-behaviour.md`); giving the whole half of the time as before.
 
-**D-44 A contradiction LSD finds while reading is an answer, not a refusal.** Ten error numbers mean "nothing can satisfy this". If
+**D-94 A contradiction LSD finds while reading is an answer, not a refusal.** Ten error numbers mean "nothing can satisfy this". If
 two entries are enough for it, the app names them, after trying that they really are enough and that neither can be left out. *Why:*
 "the input was rejected" sounds like a fault of the program and hides the best explanation there is.
 

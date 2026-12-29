@@ -185,6 +185,7 @@ const main = define({
     en: "{n} ⟨structure|structures⟩ so far; not every combination was searched",
     de: "Bisher {n} ⟨Struktur|Strukturen⟩; nicht jede Kombination durchsucht",
   },
+  "remains.cannot": { en: "This cannot be searched", de: "Das lässt sich nicht durchsuchen" },
   "remains.refused": { en: "The entries contradict each other", de: "Die Einträge widersprechen sich" },
   "remains.refusedText": {
     en: "Hydrogens, hybridisation and fixed bonds leave no way to join these atoms. Often the number of sp² atoms is odd, or a bond is one too many.",

@@ -2,4 +2,8 @@
 import type { SearchOutcome } from "./SearchOutcome";
 import type { Text } from "./Text";
 
-export type LiveState = { "is": "idle" } | { "is": "unlike", text: Text, } | { "is": "off" } | { "is": "by_hand" } | { "is": "searching" } | { "is": "done", outcome: SearchOutcome, structures: number, assignments: number, seconds: number, message: string | null, };
+export type LiveState = { "is": "idle" } | { "is": "unlike", text: Text, } | { "is": "off" } | { "is": "by_hand" } | { "is": "searching" } | { "is": "done", outcome: SearchOutcome, structures: number, assignments: number, seconds: number, 
+/**
+ * Why there is no result, unless the entries are to blame.
+ */
+message: Text | null, };

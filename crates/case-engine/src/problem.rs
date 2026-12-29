@@ -538,6 +538,30 @@ impl Problem {
             after: &after,
             least_h: count(|o| u32::from(o.0), u32::min),
             most_h: count(|o| u32::from(o.0), u32::max),
+            sp2: {
+                // Whether the atoms from here on can have an even or an odd number of sp2 atoms among them.
+                let mut rest = vec![[true, false]; options.len() + 1];
+                for i in (0..options.len()).rev() {
+                    let [even, odd] = rest[i + 1];
+                    let with = options[i].iter().any(|o| o.1 == 2);
+                    let without = options[i].iter().any(|o| o.1 != 2);
+                    rest[i] = [(without && even) || (with && odd), (without && odd) || (with && even)];
+                }
+                rest
+            },
+            due: {
+                let mut due = vec![Vec::new(); options.len() + 1];
+                for link in self.links.iter().filter(|l| l.used) {
+                    let sides: &[&Vec<usize>] =
+                        if link.kind == LinkKind::Cosy { &[&link.a, &link.b] } else { &[&link.b] };
+                    for side in sides {
+                        if let Some(list) = side.iter().max().and_then(|last| due.get_mut(last + 1)) {
+                            list.push(side.as_slice());
+                        }
+                    }
+                }
+                due
+            },
             limit,
         };
         search.descend(&mut Vec::with_capacity(self.atoms.len()), 0, found, budget);
@@ -585,6 +609,9 @@ struct Search<'a> {
     after: &'a [Option<usize>],
     least_h: Vec<u32>,
     most_h: Vec<u32>,
+    sp2: Vec<[bool; 2]>,
+    /// Sides of links that need a proton, by the number of atoms after which that can be told.
+    due: Vec<Vec<&'a [usize]>>,
     limit: usize,
 }
 
@@ -600,8 +627,12 @@ impl Search<'_> {
         {
             return;
         }
+        let sp2 = picked.iter().filter(|p| p.1 == 2).count();
+        if !self.sp2[i][sp2 % 2] || self.due[i].iter().any(|side| side.iter().all(|&k| picked[k].0 == 0)) {
+            // Nothing that follows can mend it. Whole branches go this way, or the steps run out in one that leads nowhere.
+            return;
+        }
         let Some(options) = self.options.get(i) else {
-            let sp2 = picked.iter().filter(|p| p.1 == 2).count();
             let doubles = |i: usize| picked.get(i).is_some_and(|p| p.1 < 3);
             if sp2.is_multiple_of(2)
                 && self.problem.has_carrier_for_every_link(picked)
