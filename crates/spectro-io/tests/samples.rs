@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::float_cmp, clippy::indexing_slicing)]
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
 
-use spectro_io::{Dataset, Domain, Encoding2D, ExperimentKind, Find, Unit};
+use spectro_io::{Dataset, Domain, Encoding2D, ExperimentKind, Find, Format, Unit};
 use std::path::Path;
 
 fn open(sample: &str) -> Vec<(Find, Dataset)> {
@@ -148,12 +148,23 @@ fn jcamp_with_spectrum_and_list_of_peaks() {
 #[test]
 fn jcamp_from_a_benchtop_console() {
     let (_, data) = only("jcamp/magritek-fid");
-    assert_eq!(data.shape(), [96]);
+    assert_eq!(data.shape(), [1026]);
     assert_eq!(data.experiment.solvent.as_deref(), Some("Methanol"));
-    assert_eq!((data.block.re[0], data.block.im.unwrap()[0]), (744.425_668, -38.019_876));
+    // The file has the sense of rotation turned round, so the imaginary part changes its sign.
+    assert_eq!((data.block.re[0], data.block.im.unwrap()[0]), (744.425_668, 38.019_876));
+    assert_eq!(data.remarks.len(), 1);
+    assert!(data.remarks[0].contains("REVERSE"));
     let axis = &data.axes[0];
     assert!(close(axis.step, 2e-4, 1e-12) && close(axis.width_hz.unwrap(), 5000.0, 1e-6));
     assert!(close(axis.centre_ppm.unwrap(), 4.74, 1e-3));
+}
+
+#[test]
+fn a_measurement_converted_from_varian_is_one_measurement() {
+    // TopSpin leaves the parameters of the original (procpar) beside those of the processed spectrum.
+    let (find, data) = only("bruker/curcumin-converted");
+    assert_eq!((find.format, find.path.as_str(), find.part.as_str()), (Format::Bruker, "2", "fid"));
+    assert_eq!((data.shape(), data.axes[0].nucleus.as_deref()), (vec![1024], Some("13C")));
 }
 
 #[test]

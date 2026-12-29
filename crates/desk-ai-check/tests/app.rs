@@ -439,6 +439,10 @@ fn a_run_goes_on_after_the_app_was_killed() {
     let left = tempfile::tempdir().unwrap();
     let file = left.path().join("left.ailsadesk");
     std::fs::copy(copy, &file).unwrap();
+    // The same app on the same computer: it knows what was agreed to.
+    std::fs::create_dir(left.path().join("data")).unwrap();
+    let known = "data/agreements.json";
+    std::fs::copy(desk.folder.path().join(known), left.path().join(known)).unwrap();
     desk.ask("ai.stop", json!({})).unwrap();
     desk.end(&id);
     let (app, _events) = app_in(left.path());
@@ -911,4 +915,138 @@ fn services_are_offered_in_the_order_we_recommend_with_what_they_take() {
     assert!(goes().contains("Data do not leave it"), "{}", goes());
     desk.ask("settings.set", json!({ "ai": { "services": { "ollama": { "model": "gemma4:cloud" } } } })).unwrap();
     assert!(goes().contains("passes the data on to its own servers (ollama.com)"), "{}", goes());
+}
+
+fn asks(s: &AiState) -> bool {
+    matches!(s, AiState::Asking { .. })
+}
+
+/// Whoever is asked has to see what would change, why, and what they had decided, in both languages and without ids.
+#[test]
+fn the_question_says_what_would_change_and_why() {
+    let bond = json!({ "links": ["l1"], "status": "used", "why": "The cross-peak is as strong as its neighbours." });
+    let methyl = json!({ "atom": "a1", "hydrogens": [3], "why": "Three protons by the integral." });
+    let formula = json!({ "formula": "C3H6O", "why": "The mass fits better." });
+    let gone = json!({ "atoms": ["a2"], "why": "It is the solvent." });
+    let service = Service::start(
+        Options::default(),
+        [
+            Reply::Calls(vec![call("links_set", &bond)]),
+            Reply::Calls(vec![call("atoms_set", &methyl)]),
+            Reply::Calls(vec![call("sample_set", &formula)]),
+            Reply::Calls(vec![call("atoms_remove", &gone)]),
+        ],
+    );
+    let desk = desk(Some(&service));
+    let mut carbon_with = carbon(17.83);
+    if let Command::AtomsAdd { proton_shifts, .. } = &mut carbon_with {
+        *proton_shifts = vec![0.93];
+    }
+    let proton = desk.human(carbon_with).remove(0);
+    let far = desk.human(carbon(163.11)).remove(0);
+    desk.human(Command::LinksAdd {
+        kind: desk_core::model::LinkKind::Hmbc,
+        a: vec![far],
+        b: vec![proton],
+        status: desk_core::model::LinkStatus::Held,
+        reach: None,
+    });
+    desk.ask("run", json!({ "command": { "cmd": "sample.set", "args": { "formula": "C2H6O" } } })).unwrap();
+    desk.agree("claude_api");
+    let id = desk.start();
+    let wish = |run: AiRun| match run.state {
+        AiState::Asking { wants: Some(wish), .. } => *wish,
+        other => panic!("{other:?}"),
+    };
+    let first = wish(desk.wait(&id, "the first question", asks));
+    assert_eq!(first.changes.len(), 1, "{first:?}");
+    let change = &first.changes[0];
+    assert_eq!((change.what.en.as_str(), change.what.de.as_str()), ("HMBC 163.11 / 0.93", "HMBC 163.11 / 0.93"));
+    assert_eq!((change.before.de.as_str(), change.after.de.as_str()), ("zurückgehalten", "verwendet"));
+    assert_eq!((change.before.en.as_str(), change.after.en.as_str()), ("held back", "used"));
+    assert_eq!(first.why.as_deref(), Some("The cross-peak is as strong as its neighbours."));
+    assert_eq!(first.step, Some(3), "the step in which the person decided it");
+    desk.ask("ai.decide", json!({ "agree": false })).unwrap();
+    let second = wish(desk.wait(
+        &id,
+        "the second question",
+        |s| matches!(s, AiState::Asking { wants: Some(w), .. } if matches!(w.command, Command::AtomsSet { .. })),
+    ));
+    let change = &second.changes[0];
+    assert_eq!((change.what.de.as_str(), change.before.de.as_str()), ("C bei 17.83 ppm", "CH2"));
+    assert_eq!(change.after.de, "CH3");
+    for text in [&change.what, &change.before, &change.after] {
+        assert!(!text.en.contains("a1") && !text.en.contains("C1"), "{text:?}");
+    }
+    desk.ask("ai.decide", json!({ "agree": true })).unwrap();
+    let german = |what: &str, is: fn(&Command) -> bool| {
+        let run = desk.wait(&id, what, |s| matches!(s, AiState::Asking { wants: Some(w), .. } if is(&w.command)));
+        desk.ask("ai.decide", json!({ "agree": false })).unwrap();
+        let changes = wish(run).changes;
+        changes.iter().map(|c| format!("{}: {} → {}", c.what.de, c.before.de, c.after.de)).collect::<Vec<_>>()
+    };
+    let asked = german("the formula", |c| matches!(c, Command::SampleSet { .. }));
+    assert_eq!(asked, ["Summenformel: C2H6O → C3H6O"]);
+    let asked = german("the carbon", |c| matches!(c, Command::AtomsRemove { .. }));
+    assert_eq!(asked[0], "C bei 163.11 ppm: CH2, sp3 → gelöscht");
+    desk.end(&id);
+}
+
+fn started(desk: &Desk, params: Value) -> Id {
+    serde_json::from_value(desk.ask("ai.start", params).unwrap()["run"].clone()).unwrap()
+}
+
+#[test]
+fn a_limit_can_be_raised_and_the_run_goes_on() {
+    let many = (0..6).map(|_| Reply::Calls(vec![note("One more.")]));
+    let service = Service::start(Options::default(), many);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let id = started(&desk, json!({ "service": "claude_api", "limits": { "usd": null, "tokens": 10 } }));
+    let run = desk.end(&id);
+    assert_eq!(run.state, AiState::LimitReached { what: "tokens".into() });
+    let asked = service.asked().len();
+    // Going on without a higher limit would end at once; the app says so instead of trying.
+    let refused = desk.ask("ai.resume", json!({ "run": id })).unwrap_err();
+    assert_eq!(refused.code, "limit");
+    assert!(refused.text.de.contains("erhöhe"), "{}", refused.text.de);
+    assert_eq!(service.asked().len(), asked);
+    desk.ask("ai.resume", json!({ "run": id, "limits": { "usd": null, "tokens": 50_000_000 } })).unwrap();
+    let run = desk.end(&id);
+    assert_eq!((run.state, run.limit_tokens), (AiState::Finished, Some(50_000_000)));
+}
+
+/// A program on this computer can be a gateway to a paid service. Without a price it is not called free, and a limit in
+/// dollars would never be reached.
+#[test]
+fn without_a_known_price_nothing_is_called_free_and_tokens_are_limited() {
+    let service = Service::start(Options::default(), []);
+    let desk = desk(None);
+    let keep = |profile: &str, name: &str| {
+        let way = json!({ "by": "open_ai", "profile": profile, "address": format!("{}/v1", service.address) });
+        let kept = desk.ask("ai.service.set", json!({ "service": { "name": name, "way": way, "model": "m" } }));
+        kept.unwrap()["id"].as_str().unwrap().to_owned()
+    };
+    let (gateway, local) = (keep("other", "Gateway"), keep("ollama", "Ollama"));
+    desk.agree(&gateway);
+    let run = desk.end(&started(&desk, json!({ "service": gateway })));
+    assert_eq!((run.usage.basis, run.usage.cost_usd), (CostBasis::Unknown, None));
+    assert_eq!((run.limit_usd, run.limit_tokens), (None, Some(1_000_000)));
+    let run = desk.end(&started(&desk, json!({ "service": local })));
+    assert_eq!((run.usage.basis, run.limit_tokens), (CostBasis::Free, None));
+    let offers = desk.ask("ai.services", json!({})).unwrap();
+    let limits = |name: &str| offers.as_array().unwrap().iter().find(|o| o["name"] == name).unwrap()["limits"].clone();
+    assert_eq!(limits("Gateway"), json!({ "usd": null, "tokens": 1_000_000 }));
+    assert_eq!(limits("Claude API"), json!({ "usd": 5.0, "tokens": null }));
+    assert_eq!(limits("Ollama"), json!({ "usd": null, "tokens": null }));
+}
+
+#[test]
+fn a_refusal_is_explained_in_both_languages_with_what_can_be_done() {
+    let service = Service::start(Options::default(), [Reply::Refusal { said_before: "Let me see." }]);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let AiState::Refused { text, .. } = desk.end(&desk.start()).state else { panic!("not refused") };
+    assert!(text.en.contains("natural products") && text.en.contains("another model"), "{}", text.en);
+    assert!(text.de.contains("Naturstoffen") && text.de.contains("von Hand"), "{}", text.de);
 }

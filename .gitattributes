@@ -11,3 +11,4 @@ third_party/** text eol=lf
 *.json text eol=lf
 *.css text eol=lf
 *.sh text eol=lf
+CHANGELOG.md merge=union

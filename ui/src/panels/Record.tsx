@@ -2,23 +2,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Radio, RadioGroup, ToggleButton } from "react-aria-components";
 import { SayLine } from "../ai/AiBar";
+import { type Look, lookSaid, looksSaid } from "../ai/looks";
 import { type Said, useAi } from "../core/ai";
 import { request } from "../core/client";
+import { nameOf } from "../core/names";
 import { attempt } from "../core/notice";
 import { lookBack } from "../core/past";
 import { setPreferences, usePreferences } from "../core/preferences";
 import { useIsPast, useProject } from "../core/project";
 import { lines, type RecordFilter, takenBack, visitor, type Who } from "../core/record";
 import { hover, pickMany, useSelection } from "../core/selection";
-import type { Entity } from "../generated/Entity";
 import type { Step } from "../generated/Step";
-import { ppm, said, useT } from "../i18n";
+import { said, useT } from "../i18n";
 import { RoundList } from "../insight/RoundList";
 import { Button, Section } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Icon } from "../parts/icons";
 import { Prose } from "../parts/Prose";
+import { LookDetails, StepDetails, Twist } from "./StepDetails";
 import "./record.css";
+
+/** Things as they are now, for names in a search that does not run again with every change. */
+const names = () => useProject.getState().entities;
 
 /** Rows drawn at first; a long case has thousands. */
 const SHOWN = 300;
@@ -130,16 +135,28 @@ function Steps({ searching }: { searching: boolean }) {
   const [most, setMost] = useState(SHOWN);
   const about = useAbout(things, steps.length);
   const list = useRef<HTMLOListElement>(null);
+  // Whoever has scrolled up or opened something is reading, and what comes in does not take it away.
+  const isBehind = useRef(false);
   const found = useMemo(
-    () => lines(steps, words, searching ? { who, text, about } : EVERYTHING, step => said(step.text)),
+    () =>
+      lines(
+        steps,
+        words,
+        searching ? { who, text, about } : EVERYTHING,
+        step => said(step.text),
+        look => (look.refused ? looksSaid([look], names()) : lookSaid(look, names())),
+      ),
     [steps, words, searching, who, text, about],
   );
   const back = useMemo(() => takenBack(steps, past ?? undefined), [steps, past]);
   const shown = found.slice(-most);
+  const isLater = (after: number) => past !== null && past < steps.length && after >= past;
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow what is new
   useEffect(() => {
+    if (!list.current || past !== null || isBehind.current) return;
+    if (list.current.querySelector('[aria-expanded="true"]')) return;
     // Only this list, not the column it may be part of.
-    if (list.current && past === null) list.current.scrollTop = list.current.scrollHeight;
+    list.current.scrollTop = list.current.scrollHeight;
   }, [found, past]);
   useEffect(() => {
     if (past === null) return;
@@ -181,7 +198,13 @@ function Steps({ searching }: { searching: boolean }) {
       ) : found.length === 0 ? (
         <p className="empty soft grow">{t("record.nothingFound")}</p>
       ) : (
-        <ol className="scroll record" ref={list}>
+        <ol
+          className="scroll record"
+          ref={list}
+          onScroll={({ currentTarget: l }) => {
+            isBehind.current = l.scrollHeight - l.scrollTop - l.clientHeight > 80;
+          }}
+        >
           {found.length > shown.length ? (
             <li className="record-more">
               <Button look="quiet" small onPress={() => setMost(most + 1000)}>
@@ -189,15 +212,13 @@ function Steps({ searching }: { searching: boolean }) {
               </Button>
             </li>
           ) : null}
-          {shown.map(({ step, words: spoken }) =>
+          {shown.map(({ step, words: spoken, looks, key, after }) =>
             step ? (
-              <StepRow key={step.step} step={step} back={back.has(step.step)} past={past} />
+              <StepRow key={key} step={step} back={back.has(step.step)} past={past} />
+            ) : looks ? (
+              <LookRow key={key} looks={looks} later={isLater(after)} />
             ) : spoken ? (
-              <SpokenRow
-                key={spoken.key}
-                words={spoken}
-                later={past !== null && past < steps.length && spoken.after >= past}
-              />
+              <SpokenRow key={spoken.key} words={spoken} later={isLater(after)} />
             ) : null,
           )}
         </ol>
@@ -224,16 +245,6 @@ function useAbout(things: readonly string[], steps: number): ReadonlySet<number>
     };
   }, [things, steps]);
   return about;
-}
-
-function nameOf(entity: Entity | undefined, entities: ReadonlyMap<string, Entity>): string | null {
-  if (entity?.type === "atom" || entity?.type === "spectrum") return entity.label;
-  if (entity?.type === "peak") return `${entity.at.map(x => ppm(x)).join(" / ")} ppm`;
-  if (entity?.type === "link") {
-    const end = (ids: readonly string[]) => ids.map(id => nameOf(entities.get(id), entities) ?? id).join("/");
-    return `${entity.kind.toUpperCase()} ${end(entity.a)}–${end(entity.b)}`;
-  }
-  return null;
 }
 
 /** The wish to see only steps about what is selected. It stays with those things when something else is selected. */
@@ -277,18 +288,40 @@ function SpokenRow({ words, later }: { words: Said; later: boolean }) {
   );
 }
 
+/** Something the AI only looked at, or could not change: quiet, and opened by whoever wants to know. */
+function LookRow({ looks, later }: { looks: readonly Look[]; later: boolean }) {
+  const t = useT();
+  const entities = useProject(s => s.entities);
+  const [open, setOpen] = useState(false);
+  const text = looksSaid(looks, entities);
+  return (
+    <li className="look" data-later={later || undefined}>
+      <div className="look-head">
+        <Twist open={open} toggle={() => setOpen(!open)} label={t("detail.open")} />
+        <button type="button" className="look-text" tabIndex={-1} onClick={() => setOpen(!open)}>
+          {text}
+        </button>
+      </div>
+      {open ? <LookDetails looks={looks} /> : null}
+    </li>
+  );
+}
+
 function StepRow({ step, back, past }: { step: Step; back: boolean; past: number | null }) {
   const t = useT();
   const outside = visitor(step.actor);
   const who = outside ? t("outside.who", { name: outside }) : step.actor.who === "ai" ? t("record.ai") : null;
+  const [open, setOpen] = useState(false);
   return (
     <li
       className="step"
+      data-open={open || undefined}
       data-who={step.actor.who}
       data-undone={back || undefined}
       data-later={(past !== null && step.step > past) || undefined}
       aria-current={past === step.step ? "step" : undefined}
     >
+      <Twist open={open} toggle={() => setOpen(!open)} label={t("detail.open")} />
       <button
         type="button"
         className="step-main"
@@ -324,6 +357,7 @@ function StepRow({ step, back, past }: { step: Step; back: boolean; past: number
           ) : null}
         </span>
       ) : null}
+      {open ? <StepDetails step={step} /> : null}
     </li>
   );
 }

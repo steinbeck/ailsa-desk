@@ -102,7 +102,9 @@ pub fn data_remove(tx: &mut Transaction<'_>, source: &Id) -> Result {
     let count = spectra.len();
     remove_with_dependants(tx, base, &spectra);
     remove_with_dependants(tx, base, std::slice::from_ref(source));
-    Ok(Done::new(text!("Removed “{}” with {} spectra", "„{}“ mit {} Spektren entfernt"; files.name, count)))
+    Ok(Done::new(
+        text!("Removed “{}” with {} ⟨spectrum|spectra⟩", "„{}“ mit {} ⟨Spektrum|Spektren⟩ entfernt"; files.name, count),
+    ))
 }
 
 pub fn set_kind(tx: &mut Transaction<'_>, cx: &Context<'_>, id: &Id, kind: SpectrumKind) -> Result {

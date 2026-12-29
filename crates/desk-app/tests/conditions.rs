@@ -374,8 +374,14 @@ fn an_atom_of_a_fragment_can_be_a_signal() {
     let mut drawn: Sketch = ask(&s, "fragments.block", json!({ "key": "carbonyl" })).unwrap();
     drawn.atoms[0].is = Some(atoms[0].clone());
     let (name, mode) = ("C=O".into(), FragmentUse::Required);
-    s.run(Command::FragmentsAdd { name, mode, atoms: drawn.atoms, bonds: drawn.bonds }).unwrap();
+    let add = Command::FragmentsAdd { name, mode, atoms: drawn.atoms.clone(), bonds: drawn.bonds.clone() };
+    s.run(add).unwrap();
     assert_eq!(search(&s).0.structures, 10);
+    // One signal is one atom.
+    drawn.atoms[1] = drawn.atoms[0].clone();
+    let (name, mode) = ("twice".into(), FragmentUse::Forbidden);
+    let refused = s.run(Command::FragmentsAdd { name, mode, atoms: drawn.atoms, bonds: drawn.bonds }).unwrap_err();
+    assert_eq!(refused.text.de, "C1 kann nicht zwei Atome des Fragments sein.");
     let told = desk_app::ai::describe::atoms(&s.app.state().unwrap());
     assert!(told.contains(&format!("  1 C is {} (C1), 2 O; 1=2\n", atoms[0])), "{told}");
 }
@@ -416,6 +422,27 @@ fn an_atom_with_too_many_bonds_is_refused_and_can_be_drawn_all_the_same() {
         let added = s.run(Command::FragmentsAdd { name, mode, atoms: drawn.atoms, bonds: drawn.bonds });
         assert_eq!(added.is_ok(), fine, "{typed}: {added:?}");
     }
+}
+
+#[test]
+fn entries_that_exclude_each_other_are_named_in_the_doubts() {
+    if !has("AILSA_DESK_LSD") {
+        return;
+    }
+    let (s, atoms, _) = worked();
+    // 11 and 8 are neighbours by COSY; an HMBC correlation over exactly three bonds says that they are not.
+    let (a, b) = (vec![atoms[7].clone()], vec![atoms[10].clone()]);
+    let far = Command::LinksAdd { kind: LinkKind::Hmbc, a, b, status: LinkStatus::Used, reach: Some([3, 3]) };
+    let far = one(&s, far);
+    let (run, stored) = search(&s);
+    assert_eq!((run.outcome, stored.clash.len()), (SearchOutcome::NoSolution, 2));
+    let list: Vec<desk_app::checks::Check> = ask(&s, "checks", json!({ "run": run.id })).unwrap();
+    let said = list.iter().find(|c| c.kind == CheckKind::NothingFits).unwrap();
+    assert!(said.refs.len() == 2 && said.refs.contains(&far), "{said:?}");
+    assert!(said.text.de.contains("COSY") && said.text.de.contains(" und HMBC H-C11"), "{}", said.text.de);
+    // Without it they are fine again.
+    s.run(Command::LinksRemove { links: vec![far] }).unwrap();
+    assert_eq!(search(&s).0.structures, 10);
 }
 
 #[test]

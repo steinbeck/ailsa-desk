@@ -18,6 +18,9 @@ export function Crosshair({ x, y }: { x: Direction; y: Direction | null }) {
   const group = useRef<SVGGElement>(null);
   const latest = useRef({ x, y });
   latest.current = { x, y };
+  // Here too when another part is shown: the lines stand at a shift, not at a place on the screen.
+  const shown = `${x.span} ${x.length} ${y?.span} ${y?.length}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `shown` says when
   useEffect(() => {
     if (mode === "off") return;
     return watchCursor(cursor => {
@@ -45,7 +48,7 @@ export function Crosshair({ x, y }: { x: Direction; y: Direction | null }) {
       place(lines[2], x, diagonal ? (mode === "mirrored" ? second : undefined) : second, false);
       place(lines[3], y, diagonal && mode === "mirrored" ? first : undefined, true);
     });
-  }, [mode]);
+  }, [mode, shown]);
   if (mode === "off") return null;
   const vertical = (other: boolean) => (
     <g style={{ display: "none" }} data-other={other || undefined}>

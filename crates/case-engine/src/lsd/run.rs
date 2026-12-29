@@ -1,12 +1,12 @@
 //! One run of LSD: write the files, start, watch the clock, read the list.
 
 use super::by_hand::refuse_harm;
-use super::input::unknown_atom;
+use super::input::{cannot_tell_apart, unknown_atom};
 use super::split::split;
-use super::{read_report, read_solutions, write};
+use super::{blamed, read_report, read_solutions, write};
 use crate::engine::{Abilities, End, Engine, Input, Part, Task};
 use crate::graph::Structure;
-use crate::problem::{Assignment, Problem};
+use crate::problem::{Assignment, Problem, Statement};
 use crate::process;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -89,6 +89,9 @@ impl Engine for Lsd {
         if let Some(why) = unknown_atom(problem) {
             return Err(why);
         }
+        if let Some(why) = cannot_tell_apart(problem, assignment) {
+            return Err(why);
+        }
         // Lines added by hand are read by LSD like the others.
         refuse_harm(&problem.extra_lsd).map_err(|e| e.to_string())?;
         // One more than wanted: only then can a complete list be told from one cut short.
@@ -97,6 +100,10 @@ impl Engine for Lsd {
 
     fn split(&self, problem: &Problem, assignment: &Assignment) -> Option<Vec<Problem>> {
         split(problem, assignment)
+    }
+
+    fn blamed(&self, problem: &Problem, words: &str) -> Vec<Statement> {
+        blamed(problem, words)
     }
 
     fn run(&self, task: &Task<'_>, take: &mut dyn FnMut(Structure)) -> End {

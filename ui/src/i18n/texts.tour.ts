@@ -81,8 +81,8 @@ export const tour = define({
     de: "Drücke „Korrelationen aus COSY vorschlagen“.",
   },
   "tour.cosy.done": {
-    en: "{n} correlations, {held} of them held back. In the spectrum they have dashed circles: seen and remembered, but not used.",
-    de: "{n} Korrelationen, {held} davon zurückgehalten. Im Spektrum haben sie gestrichelte Kreise: gesehen und gemerkt, aber nicht verwendet.",
+    en: "{n} ⟨correlation|correlations⟩, {held} of them held back. In the spectrum they have dashed circles: seen and remembered, but not used.",
+    de: "{n} ⟨Korrelation|Korrelationen⟩, {held} davon zurückgehalten. Im Spektrum haben sie gestrichelte Kreise: gesehen und gemerkt, aber nicht verwendet.",
   },
 
   "tour.hmbc.title": { en: "The long view: HMBC", de: "Der weite Blick: HMBC" },
@@ -95,8 +95,8 @@ export const tour = define({
     de: "Drücke „Korrelationen aus HMBC vorschlagen“.",
   },
   "tour.hmbc.done": {
-    en: "On the right: {n} structures. These are all that fit your entries, not a selection. From now on they are counted again after every step.",
-    de: "Rechts stehen {n} Strukturen. Das sind alle, die zu Deinen Einträgen passen, keine Auswahl. Ab jetzt wird nach jedem Schritt neu gezählt.",
+    en: "On the right: {n} ⟨structure. This is all that fits|structures. These are all that fit⟩ your entries, not a selection. From now on they are counted again after every step.",
+    de: "Rechts steht: {n} ⟨Struktur|Strukturen⟩. Mehr passt nicht zu Deinen Einträgen, es ist keine Auswahl. Ab jetzt wird nach jedem Schritt neu gezählt.",
   },
 
   "tour.carbonyl.title": { en: "Tell the search what you know", de: "Der Suche sagen, was Du weißt" },
@@ -106,8 +106,8 @@ export const tour = define({
   },
   "tour.carbonyl.do": { en: "Press “Yes, bond it to O1”.", de: "Drücke „Ja, mit O1 verbinden“." },
   "tour.carbonyl.done": {
-    en: "{n} structures. Here the correlations had already said as much. With fewer of them, this one sentence often removes most candidates.",
-    de: "{n} Strukturen. Hier hatten die Korrelationen das schon gesagt. Gibt es weniger davon, fallen durch diesen einen Satz oft die meisten Kandidaten weg.",
+    en: "{n} ⟨structure|structures⟩. Here the correlations had already said as much. With fewer of them, this one sentence often removes most candidates.",
+    de: "{n} ⟨Struktur|Strukturen⟩. Hier hatten die Korrelationen das schon gesagt. Gibt es weniger davon, fallen durch diesen einen Satz oft die meisten Kandidaten weg.",
   },
 
   "tour.oxygen.title": { en: "Where is the second oxygen?", de: "Wo ist der zweite Sauerstoff?" },
@@ -120,8 +120,8 @@ export const tour = define({
     de: "Klicke in der Liste auf 142.80, dann mit gehaltener Strg- oder Cmd-Taste auf O2, und drücke unter der Liste „Beide Atome verbinden“. Danach dasselbe mit 163.11 und O2.",
   },
   "tour.oxygen.done": {
-    en: "{n} structures are left. Your judgement did that, and the record says so.",
-    de: "Es bleiben {n} Strukturen. Das hat Dein Urteil bewirkt, und so steht es im Verlauf.",
+    en: "{n} ⟨structure is|structures are⟩ left. Your judgement did that, and the record says so.",
+    de: "Übrig: {n} ⟨Struktur|Strukturen⟩. Das hat Dein Urteil bewirkt, und so steht es im Verlauf.",
   },
 
   "tour.compare.title": { en: "What separates the last two?", de: "Was trennt die letzten zwei?" },
@@ -159,8 +159,8 @@ export const tour = define({
     de: "Drücke links oben „Rückgängig“ oder Strg bzw. Cmd und Z.",
   },
   "tour.undo.done": {
-    en: "{n} structures again. The correlation is held back once more and stays in sight.",
-    de: "Wieder {n} Strukturen. Die Korrelation ist erneut zurückgehalten und bleibt im Blick.",
+    en: "{n} ⟨structure|structures⟩ again. The correlation is held back once more and stays in sight.",
+    de: "Wieder {n} ⟨Struktur|Strukturen⟩. Die Korrelation ist erneut zurückgehalten und bleibt im Blick.",
   },
 
   "tour.methyl.title": { en: "A methyl group with too many partners", de: "Eine Methylgruppe mit zu vielen Partnern" },

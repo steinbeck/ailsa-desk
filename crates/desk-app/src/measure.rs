@@ -200,7 +200,7 @@ pub fn pick(
             let n = created.len();
             Ok(Done::with(
                 text!(
-                    "{}: {} peaks above {:.0} times the noise", "{}: {} Signale über dem {:.0}-Fachen des Rauschens";
+                    "{}: {} ⟨peak|peaks⟩ above {:.0} times the noise", "{}: {} ⟨Signal|Signale⟩ über dem {:.0}-Fachen des Rauschens";
                     spectrum.label, n, min_snr
                 ),
                 created,
@@ -496,7 +496,10 @@ pub fn ranges_detect(
                 tx.put(range);
             }
             let n = created.len();
-            Ok(Done::with(text!("{}: {} integrals", "{}: {} Integrale"; spectrum.label, n), created))
+            Ok(Done::with(
+                text!("{}: {} ⟨integral|integrals⟩", "{}: {} ⟨Integral|Integrale⟩"; spectrum.label, n),
+                created,
+            ))
         })
     })
 }

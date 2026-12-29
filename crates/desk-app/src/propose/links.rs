@@ -143,7 +143,7 @@ pub fn links(
             let (n, held) = (created.len(), created.len() - used);
             Ok(Done::with(
                 text!(
-                    "{}: {} correlations proposed, {} of them not used at first", "{}: {} Korrelationen vorgeschlagen, {} davon zunächst nicht verwendet";
+                    "{}: {} ⟨correlation|correlations⟩ proposed, {} of them not used at first", "{}: {} ⟨Korrelation|Korrelationen⟩ vorgeschlagen, {} davon zunächst nicht verwendet";
                     spectrum.label, n, held
                 ),
                 created,

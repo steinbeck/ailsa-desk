@@ -9,6 +9,13 @@ Every step appears in the record, with the reason if one was given. A click mark
 - **Undo** takes back the last step, any number of times.
 - The arrow at a step in the record takes back just this one. If later steps build on it, the app says so.
 - Searches are facts and stay in the record.
+- The small arrow before a step opens its details: the settings, what is new, changed or gone, and when it was.
+
+## What the AI did
+
+Steps of an AI carry its mark. Between them stand its words, and in grey what it only **looked at**: such a line changes nothing. Open it to see each look; **Show** takes you to the same part of the spectrum. A change that was refused appears there as well. At the end of the details you can read what AI and app exchanged, word by word.
+
+While it works, **Follow** takes the window to where it looks, and a frame marks the part of the spectrum. The model stands in the bar at the top; a click on it opens the instructions it follows, with their version. The same version is in the step that says the AI started.
 
 ## From search to search
 

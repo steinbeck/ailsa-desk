@@ -186,6 +186,8 @@ def source(path, seconds):
     label.drag_source_register(1, DND_FILES)
     label.dnd_bind("<<DragInitCmd>>", lambda _event: (COPY, DND_FILES, (path,)))
     root.after(int(float(seconds) * 1000), root.destroy)
+    root.wait_visibility(label)
+    print("ready", flush=True)
     root.mainloop()
 
 

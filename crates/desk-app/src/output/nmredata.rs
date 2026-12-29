@@ -248,7 +248,13 @@ pub fn take_in(tx: &mut Transaction<'_>, record: &Record) -> Result<Vec<Id>, Ref
     }
     let origin = || Origin::Imported { by: BY.to_owned() };
     let basis = || text!("from the NMReDATA record", "aus dem NMReDATA-Datensatz");
-    let heavy = record.heavy_atoms();
+    let mut heavy = record.heavy_atoms();
+    // The drawing may say anything in the place of an element: a list, a variable, a remark.
+    for atom in &mut heavy {
+        if case_engine::formula::Formula::parse(&atom.element).is_err() {
+            atom.element = "X".into();
+        }
+    }
     let mut created = Vec::new();
     // Carbons by falling shift, then the others, as everywhere in the app.
     let mut order: Vec<&HeavyAtom> = heavy.iter().collect();
@@ -346,8 +352,9 @@ pub fn take_in(tx: &mut Transaction<'_>, record: &Record) -> Result<Vec<Id>, Ref
         sample.formula = formula_of(&heavy);
         sample.formula_origin = Some(origin());
     }
-    if let (None, Some(solvent)) = (&sample.solvent, &record.solvent) {
-        sample.solvent = Some(solvent.clone());
+    // Only the name of a known solvent is taken over, never the text of the file.
+    if let (None, Some(solvent)) = (&sample.solvent, record.solvent.as_deref().and_then(crate::solvents::known)) {
+        sample.solvent = Some(solvent);
         sample.solvent_origin = Some(origin());
     }
     tx.put(sample);

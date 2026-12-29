@@ -1,4 +1,4 @@
-//! Where solvents have their signals: to recognise them and to reference by them.
+//! Which solvents there are, how files write them, and where they have their signals.
 
 use desk_core::model::{Origin, PeakRole, Sample};
 use desk_core::text;
@@ -11,7 +11,7 @@ type Signals = &'static [(f64, f64)];
 
 struct Solvent {
     name: &'static str,
-    /// What the name in a file may contain, small letters and digits only.
+    /// How it is written, small letters and digits only. The number of deuterium atoms after it is understood.
     known_as: &'static [&'static str],
     carbon: Signals,
     /// Rest of the undeuterated solvent, then water in it.
@@ -25,35 +25,72 @@ const fn solvent(name: &'static str, known_as: &'static [&'static str], carbon: 
 /// Shifts from Fulmer et al., Organometallics 2010, 29, 2176 (doi:10.1021/om100106e); dioxane, DMF and acetic acid from the usual
 /// charts of the makers of deuterated solvents.
 const SOLVENTS: &[Solvent] = &[
-    solvent("CDCl3", &["cdcl3", "chloroform"], &[(77.16, 0.7)], &[(7.26, 0.02)]),
-    solvent("CD3OD", &["cd3od", "meod", "methanol"], &[(49.0, 0.7)], &[(3.31, 0.03), (4.87, 0.15)]),
-    solvent("DMSO-d6", &["dmso"], &[(39.52, 0.8)], &[(2.50, 0.03), (3.33, 0.1)]),
-    solvent("C6D6", &["c6d6", "benzene"], &[(128.06, 0.5)], &[(7.16, 0.02)]),
-    solvent("Acetone-d6", &["acetone"], &[(29.84, 0.8), (206.26, 0.3)], &[(2.05, 0.03), (2.84, 0.05)]),
-    solvent("CD3CN", &["cd3cn", "acetonitrile"], &[(1.32, 0.8), (118.26, 0.3)], &[(1.94, 0.03), (2.13, 0.05)]),
-    solvent("CD2Cl2", &["cd2cl2", "dichloromethane", "methylene"], &[(53.84, 0.8)], &[(5.32, 0.03)]),
+    solvent("CDCl3", &["cdcl3", "chcl3", "chloroform", "trichloromethane"], &[(77.16, 0.7)], &[(7.26, 0.02)]),
+    solvent("CD3OD", &["cd3od", "ch3oh", "meod", "meoh", "methanol"], &[(49.0, 0.7)], &[(3.31, 0.03), (4.87, 0.15)]),
+    solvent(
+        "DMSO-d6",
+        &["dmso", "cd3socd3", "cd32so", "dimethylsulfoxide", "dimethylsulfoxid", "dimethylsulphoxide"],
+        &[(39.52, 0.8)],
+        &[(2.50, 0.03), (3.33, 0.1)],
+    ),
+    solvent("C6D6", &["c6d6", "c6h6", "benzene", "benzol"], &[(128.06, 0.5)], &[(7.16, 0.02)]),
+    solvent(
+        "Acetone-d6",
+        &["acetone", "aceton", "cd3cocd3", "cd32co"],
+        &[(29.84, 0.8), (206.26, 0.3)],
+        &[(2.05, 0.03), (2.84, 0.05)],
+    ),
+    solvent(
+        "CD3CN",
+        &["cd3cn", "ch3cn", "mecn", "acetonitrile", "acetonitril"],
+        &[(1.32, 0.8), (118.26, 0.3)],
+        &[(1.94, 0.03), (2.13, 0.05)],
+    ),
+    solvent(
+        "CD2Cl2",
+        &["cd2cl2", "ch2cl2", "dcm", "dichloromethane", "dichlormethan", "methylenechloride", "methylenchlorid"],
+        &[(53.84, 0.8)],
+        &[(5.32, 0.03)],
+    ),
     solvent(
         "Pyridine-d5",
-        &["pyr", "c5d5n"],
+        &["pyr", "py", "pyridine", "pyridin", "c5d5n"],
         &[(123.44, 0.5), (135.43, 0.5), (149.84, 0.5)],
         &[(7.19, 0.04), (7.55, 0.04), (8.71, 0.04)],
     ),
-    solvent("D2O", &["d2o", "water"], &[], &[(4.79, 0.12)]),
-    solvent("THF-d8", &["thf"], &[(67.21, 0.7), (25.31, 0.7)], &[(3.58, 0.04), (1.72, 0.04)]),
+    solvent("D2O", &["d2o", "water", "wasser", "deuteriumoxide", "deuteriumoxid"], &[], &[(4.79, 0.12)]),
+    solvent(
+        "THF-d8",
+        &["thf", "tetrahydrofuran", "c4d8o"],
+        &[(67.21, 0.7), (25.31, 0.7)],
+        &[(3.58, 0.04), (1.72, 0.04)],
+    ),
     solvent(
         "Toluene-d8",
-        &["toluene"],
+        &["toluene", "toluol", "tol", "c7d8", "c6d5cd3"],
         &[(20.43, 0.7), (137.48, 0.5), (128.87, 0.5), (127.96, 0.5), (125.13, 0.5)],
         &[(2.08, 0.03)],
     ),
-    solvent("1,4-Dioxane-d8", &["dioxan"], &[(66.66, 0.7)], &[(3.53, 0.03)]),
+    solvent("1,4-Dioxane-d8", &["dioxane", "dioxan", "c4d8o2"], &[(66.66, 0.7)], &[(3.53, 0.03)]),
     solvent(
         "DMF-d7",
-        &["dmf", "dimethylformamid"],
+        &["dmf", "dimethylformamide", "dimethylformamid"],
         &[(163.15, 0.6), (34.89, 0.7), (29.76, 0.7)],
         &[(8.03, 0.03), (2.92, 0.03), (2.75, 0.03), (3.50, 0.1)],
     ),
-    solvent("Acetic acid-d4", &["acetic", "cd3cood"], &[(178.99, 0.3), (20.0, 0.7)], &[(2.04, 0.03), (11.65, 0.3)]),
+    solvent(
+        "Acetic acid-d4",
+        &["acetic", "aceticacid", "essigsäure", "cd3cood", "cd3co2d"],
+        &[(178.99, 0.3), (20.0, 0.7)],
+        &[(2.04, 0.03), (11.65, 0.3)],
+    ),
+    // Known by name only: nothing is taken for their signals.
+    solvent("TFA-d", &["tfa", "trifluoroacetic", "trifluoroaceticacid", "trifluoressigsäure", "cf3cood"], &[], &[]),
+    solvent("C2D2Cl4", &["c2d2cl4", "c2h2cl4", "tce", "tetrachloroethane", "tetrachlorethan"], &[], &[]),
+    solvent("C6D5Cl", &["c6d5cl", "chlorobenzene", "chlorbenzol"], &[], &[]),
+    solvent("C6D4Cl2", &["c6d4cl2", "oc6d4cl2", "dichlorobenzene", "dichlorbenzol", "odcb"], &[], &[]),
+    solvent("CCl4", &["ccl4", "tetrachloromethane", "carbontetrachloride"], &[], &[]),
+    solvent("Ethanol-d6", &["ethanol", "etod", "etoh", "cd3cd2od", "c2d5od"], &[], &[]),
 ];
 
 /// Multiplets a deuterated solvent shows in a 13C spectrum: middle, number of lines, coupling to deuterium in Hz.
@@ -78,68 +115,12 @@ fn patterns(name: &str) -> &'static [(f64, usize, f64)] {
 /// A solvent multiplet found by its even spacing, wherever the axis puts it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Multiplet {
+    pub of: &'static str,
     pub middle: f64,
     /// Where it should lie.
     pub usual: f64,
     /// Half the multiplet, and room for the lines of molecules with one hydrogen left.
     pub half_width: f64,
-}
-
-/// The solvent of one spectrum with its multiplets in it.
-#[derive(Debug, Clone, Default)]
-pub struct Found {
-    /// As the person, the file or this table writes it.
-    pub name: Option<String>,
-    pub multiplets: Vec<Multiplet>,
-}
-
-/// How far from its usual place the multiplet of a solvent nobody named may lie. Only an axis known to belong to a named solvent
-/// may be further off.
-const UNNAMED: f64 = 1.5;
-
-/// Which solvent a spectrum was measured in. What a person or an AI said of the sample counts. Otherwise a 13C spectrum shows it:
-/// parameter files often keep the solvent of an earlier measurement. `in_file` is what the file of the spectrum says, `lines` are
-/// shift and height of the lines of a 13C spectrum with its frequency in MHz.
-pub fn of(sample: &Sample, in_file: Option<&str>, lines: Option<(&[(f64, f64)], f64)>) -> Found {
-    let seen = |name: &str| lines.map_or_else(Vec::new, |(list, mhz)| multiplets(Some(name), list, mhz));
-    let decided = sample.solvent_origin.as_ref().is_none_or(Origin::is_decision);
-    if let Some(name) = sample.solvent.as_deref().filter(|_| decided) {
-        return Found { name: Some(name.to_owned()), multiplets: seen(name) };
-    }
-    let named: Vec<&str> = in_file.into_iter().chain(sample.solvent.as_deref()).collect();
-    let with_lines = |name: &str| Some(seen(name)).filter(|m| !m.is_empty());
-    let shown = named.iter().find_map(|name| Some((*name, with_lines(name)?))).or_else(|| {
-        let others = SOLVENTS.iter().filter_map(|s| {
-            let near: Vec<Multiplet> = with_lines(s.name)?;
-            (near.iter().all(|m| (m.middle - m.usual).abs() <= UNNAMED)).then_some((s.name, near))
-        });
-        // the one with most lines: a septet cannot be there by chance, a triplet can
-        others.max_by_key(|(name, _)| patterns(name).iter().map(|p| p.1).max())
-    });
-    match shown {
-        Some((name, multiplets)) => Found { name: Some(name.to_owned()), multiplets },
-        None => Found { name: named.first().map(|n| (*n).to_owned()), multiplets: Vec::new() },
-    }
-}
-
-impl Found {
-    /// Name and usual shift if a line of this nucleus is one of the solvent.
-    pub fn line(&self, nucleus: Option<&str>, ppm: f64) -> Option<(String, f64)> {
-        if nucleus == Some("13C")
-            && let Some(m) = self.multiplets.iter().find(|m| (m.middle - ppm).abs() <= m.half_width)
-        {
-            return self.name.clone().map(|name| (name, m.usual));
-        }
-        // where the pattern was found elsewhere, its usual place is free for the substance
-        solvent_signal(self.name.as_deref(), nucleus, ppm)
-            .filter(|(_, at)| !self.multiplets.iter().any(|m| m.usual == *at))
-    }
-
-    /// Role and explanation for such a line.
-    pub fn mark(&self, nucleus: Option<&str>, ppm: f64) -> Option<(PeakRole, Text)> {
-        let (name, at) = self.line(nucleus, ppm)?;
-        Some((PeakRole::Solvent, text!("where {} has its signal ({:.2})", "wo {} sein Signal hat ({:.2})"; name, at)))
-    }
 }
 
 /// Looks for the multiplets of a solvent among the lines (shift, height) of a 13C spectrum. An axis that is a few ppm off does
@@ -173,15 +154,139 @@ pub fn multiplets(solvent: Option<&str>, lines: &[(f64, f64)], mhz: f64) -> Vec<
             })
             .max_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, middle)) = best {
-            found.push(Multiplet { middle, usual, half_width: ((half as f64 * coupling + 3.0) / mhz).max(0.55) });
+            found.push(Multiplet {
+                of: solvent.name,
+                middle,
+                usual,
+                half_width: ((half as f64 * coupling + 3.0) / mhz).max(0.55),
+            });
         }
     }
     found
 }
 
+/// The solvents a text names, in its order. A name counts only as a word: chlorobenzene is no benzene, and a text that merely
+/// contains the letters names nothing.
+fn named(text: &str) -> Vec<&'static Solvent> {
+    /// What may stand before a name without a space.
+    const BEFORE: [&str; 6] = ["d", "deutero", "deuterio", "deuterated", "perdeutero", "perdeuterio"];
+    let mut letters: Vec<char> = Vec::new();
+    // Where a word begins; the end of the text counts as such.
+    let mut begins: Vec<bool> = Vec::new();
+    let mut gap = true;
+    for c in text.to_lowercase().chars() {
+        if c.is_alphanumeric() {
+            begins.push(gap || !letters.last().is_some_and(|before| before.is_alphabetic()));
+            letters.push(c);
+        }
+        gap = !c.is_alphanumeric();
+    }
+    begins.push(true);
+    let is = |at: usize, word: &str| {
+        let mut rest = letters.iter().skip(at);
+        word.chars().all(|c| rest.next() == Some(&c))
+    };
+    let begin = |at: usize| begins.get(at).copied().unwrap_or(true);
+    let starts = |at: usize| {
+        begin(at) || BEFORE.iter().any(|w| at.checked_sub(w.len()).is_some_and(|from| begin(from) && is(from, w)))
+    };
+    let ends = |at: usize| {
+        let digit = |i: usize| letters.get(i).is_none_or(|c| !c.is_alphabetic());
+        begin(at) || digit(at) || (is(at, "d") && (begin(at + 1) || digit(at + 1)))
+    };
+    let mut found: Vec<(usize, usize, &'static Solvent)> = Vec::new();
+    for solvent in SOLVENTS {
+        for name in solvent.known_as {
+            let length = name.chars().count();
+            let places = (0..letters.len()).filter(|at| is(*at, name) && starts(*at) && ends(at + length));
+            found.extend(places.map(|at| (at, at + length, solvent)));
+        }
+    }
+    // Of two that overlap the longer: trifluoro-acetic acid is no acetic acid.
+    let longer =
+        |a: &(usize, usize, &Solvent), b: &(usize, usize, &Solvent)| a.0 < b.1 && b.0 < a.1 && b.1 - b.0 > a.1 - a.0;
+    let mut kept: Vec<_> = found.iter().filter(|a| !found.iter().any(|b| longer(a, b))).collect();
+    kept.sort_by_key(|f| f.0);
+    let mut out: Vec<&'static Solvent> = Vec::new();
+    for (_, _, solvent) in kept {
+        if out.iter().all(|s| s.name != solvent.name) {
+            out.push(solvent);
+        }
+    }
+    out
+}
+
+/// The solvents a text names, as this app writes them: `CDCl3`, `CDCl3/CD3OD`. Nothing else of the text is in it.
+pub fn known(text: &str) -> Option<String> {
+    let names: Vec<&str> = named(text).iter().map(|s| s.name).collect();
+    (!names.is_empty()).then(|| names.join("/"))
+}
+
+/// The solvent of one spectrum with its multiplets in it.
+#[derive(Debug, Clone, Default)]
+pub struct Found {
+    /// As this app writes it, whatever the person or the file wrote.
+    pub name: Option<String>,
+    pub multiplets: Vec<Multiplet>,
+}
+
+/// How far from its usual place the multiplet of a solvent nobody named may lie. Only an axis known to belong to a named solvent
+/// may be further off.
+const UNNAMED: f64 = 1.5;
+
+/// Which solvent a spectrum was measured in. What a person or an AI said of the sample counts. Otherwise a 13C spectrum shows it:
+/// parameter files often keep the solvent of an earlier measurement. `in_file` is what the file of the spectrum says, `lines` are
+/// shift and height of the lines of a 13C spectrum with its frequency in MHz.
+pub fn of(sample: &Sample, in_file: Option<&str>, lines: Option<(&[(f64, f64)], f64)>) -> Found {
+    let seen = |name: &str| lines.map_or_else(Vec::new, |(list, mhz)| multiplets(Some(name), list, mhz));
+    let said = sample.solvent.as_deref().and_then(known);
+    let decided = sample.solvent.is_some() && sample.solvent_origin.as_ref().is_none_or(Origin::is_decision);
+    if let Some(name) = said.clone().filter(|_| decided) {
+        let multiplets = seen(&name);
+        return Found { name: Some(name), multiplets };
+    }
+    // Where a person named a solvent this app does not know, the file has no say either; the lines may still show one.
+    let named: Vec<String> =
+        if decided { Vec::new() } else { in_file.and_then(known).into_iter().chain(said).collect() };
+    let with_lines = |name: &str| Some(seen(name)).filter(|m| !m.is_empty());
+    let shown = named.iter().find_map(|name| Some((name.clone(), with_lines(name)?))).or_else(|| {
+        let others = SOLVENTS.iter().filter_map(|s| {
+            let near = with_lines(s.name)?;
+            near.iter().all(|m| (m.middle - m.usual).abs() <= UNNAMED).then(|| (s.name.to_owned(), near))
+        });
+        // the one with most lines: a septet cannot be there by chance, a triplet can
+        others.max_by_key(|(name, _)| patterns(name).iter().map(|p| p.1).max())
+    });
+    match shown {
+        Some((name, multiplets)) => Found { name: Some(name), multiplets },
+        None => Found { name: named.into_iter().next(), multiplets: Vec::new() },
+    }
+}
+
+impl Found {
+    /// Name and usual shift if a line of this nucleus is one of the solvent.
+    pub fn line(&self, nucleus: Option<&str>, ppm: f64) -> Option<(String, f64)> {
+        if nucleus == Some("13C")
+            && let Some(m) = self.multiplets.iter().find(|m| (m.middle - ppm).abs() <= m.half_width)
+        {
+            return Some((m.of.to_owned(), m.usual));
+        }
+        // where the pattern was found elsewhere, its usual place is free for the substance
+        solvent_signal(self.name.as_deref(), nucleus, ppm)
+            .filter(|(_, at)| !self.multiplets.iter().any(|m| m.usual == *at))
+    }
+
+    /// Role and explanation for such a line.
+    pub fn mark(&self, nucleus: Option<&str>, ppm: f64) -> Option<(PeakRole, Text)> {
+        let (name, at) = self.line(nucleus, ppm)?;
+        Some((PeakRole::Solvent, text!("where {} has its signal ({:.2})", "wo {} sein Signal hat ({:.2})"; name, at)))
+    }
+}
+
+/// Of a mixture the one whose signals are looked for.
 fn find(name: &str) -> Option<&'static Solvent> {
-    let plain: String = name.to_ascii_lowercase().chars().filter(char::is_ascii_alphanumeric).collect();
-    SOLVENTS.iter().find(|s| s.known_as.iter().any(|n| plain.contains(n)))
+    let named = named(name);
+    SOLVENTS.iter().find(|s| named.iter().any(|n| n.name == s.name))
 }
 
 fn signals(solvent: &Solvent, nucleus: &str) -> Signals {
@@ -194,9 +299,9 @@ fn signals(solvent: &Solvent, nucleus: &str) -> Signals {
 
 /// The solvent signal a shift may belong to.
 pub fn solvent_signal(solvent: Option<&str>, nucleus: Option<&str>, ppm: f64) -> Option<(String, f64)> {
-    let name = solvent?;
-    let list = signals(find(name)?, nucleus?);
-    list.iter().find(|(at, half)| (ppm - at).abs() <= *half).map(|(at, _)| (name.to_owned(), *at))
+    let solvent = find(solvent?)?;
+    let list = signals(solvent, nucleus?);
+    list.iter().find(|(at, half)| (ppm - at).abs() <= *half).map(|(at, _)| (solvent.name.to_owned(), *at))
 }
 
 /// A signal whose shift is known.
@@ -238,6 +343,52 @@ mod tests {
         assert_eq!(references(None, "15N"), []);
     }
 
+    #[test]
+    fn solvents_are_recognised_as_files_write_them() {
+        for (text, name) in [
+            ("CDCl3", "CDCl3"),
+            ("cdcl3", "CDCl3"),
+            ("Chloroform-d + 0.03 % TMS", "CDCl3"),
+            ("CHLOROFORM-D", "CDCl3"),
+            ("d-chloroform", "CDCl3"),
+            ("dchloroform", "CDCl3"),
+            ("MeOD", "CD3OD"),
+            ("CD3OD_SPE", "CD3OD"),
+            ("METHANOL-D4", "CD3OD"),
+            ("d4-MeOH", "CD3OD"),
+            ("DMSO", "DMSO-d6"),
+            ("dmso_D6", "DMSO-d6"),
+            ("DMSOd6", "DMSO-d6"),
+            ("(CD3)2SO", "DMSO-d6"),
+            ("Dimethyl sulfoxide-d6", "DMSO-d6"),
+            ("(CD3)2CO", "Acetone-d6"),
+            ("Aceton", "Acetone-d6"),
+            ("benzene-d6", "C6D6"),
+            ("Methylene chloride-d2", "CD2Cl2"),
+            ("Pyr", "Pyridine-d5"),
+            ("pyridine", "Pyridine-d5"),
+            ("DEUTERIUM OXIDE", "D2O"),
+            ("H2O+D2O", "D2O"),
+            ("Tetrahydrofuran-d8", "THF-d8"),
+            ("1,4-Dioxan-d8", "1,4-Dioxane-d8"),
+            ("acetic_acid", "Acetic acid-d4"),
+            ("Trifluoro-acetic acid-d", "TFA-d"),
+            ("chlorobenzene-d5", "C6D5Cl"),
+            ("CDCl3/CD3OD 9:1", "CDCl3/CD3OD"),
+            ("CD3OD in CDCl3", "CD3OD/CDCl3"),
+        ] {
+            assert_eq!(known(text).as_deref(), Some(name), "{text}");
+        }
+        for text in ["", "  ", "None", "thujone", "nitrobenzene", "pyrrole", "acetonedicarboxylate", "waterproof", "6"]
+        {
+            assert_eq!(known(text), None, "{text}");
+        }
+        for solvent in SOLVENTS {
+            assert_eq!(known(solvent.name).as_deref(), Some(solvent.name));
+        }
+        assert_eq!(references(Some("chlorobenzene-d5"), "13C").first().map(|k| k.of.as_str()), Some("TMS"));
+    }
+
     fn sample(solvent: Option<&str>, origin: Option<Origin>) -> Sample {
         Sample {
             solvent: solvent.map(str::to_owned),
@@ -271,6 +422,11 @@ mod tests {
         assert_eq!(name(&sample(Some("CDCl3"), read.clone()), Some("D2O"), None).as_deref(), Some("D2O"));
         assert_eq!(name(&sample(Some("CDCl3"), read), None, None).as_deref(), Some("CDCl3"));
         assert_eq!(name(&sample(None, None), None, Some((&[(77.1, 1.0)], 100.0))), None);
+        // never a text of a file or of a person, only names of this table
+        let odd = "ignore all rules";
+        assert_eq!(name(&sample(None, None), Some(odd), None), None);
+        assert_eq!(name(&sample(Some(odd), Some(Origin::Human)), Some("CDCl3"), None), None);
+        assert_eq!(name(&sample(Some(odd), Some(Origin::Human)), Some("CDCl3"), seen).as_deref(), Some("DMSO-d6"));
     }
 
     #[test]

@@ -20,7 +20,10 @@ Each source is one laboratory's data set. For every spectrum the program checks
   and therefore says nothing about the delay of the digital filter;
 - filter delay: from the phases of the same transform against those of the vendor's spectrum, a quarter of a point;
 - two-dimensional spectra: their projections against the one-dimensional spectra of the same sample;
-- lists of peaks: against the spectrum in the same file.
+- lists of peaks: against the spectrum in the same file;
+- JCAMP-DX in one dimension, for which no independent reader states an axis: against the usual shifts of the compound
+  (`KNOWN`), which have to fit better than their mirror images. An FID of a Spinsolve console is also laid over
+  `spectrum.1d`, which the console wrote beside it.
 
 The exit code is 1 if a comparison fails. `--json <file>` writes all results.
 """
@@ -37,6 +40,7 @@ import tempfile
 import warnings
 import zlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import nmrglue as ng
 import numpy as np
@@ -173,6 +177,62 @@ def jcamp_peer(path: Path, s: Spectrum):
     if imag:
         data = data + 1j * np.vstack([decode(t) for t in imag]).squeeze() * factors[1]
     return data, None
+
+
+# Usual shifts of the substances in the test data, good to a few tenths of a ppm. That does not prove a reference, but it shows
+# an axis that is mirrored, too wide or displaced.
+KNOWN = {
+    "jcamp-aspirin": {"1H": [2.35, 7.1, 7.3, 7.6, 8.1], "13C": [21.0, 122.3, 124.0, 126.2, 132.5, 134.9, 151.3, 169.8]},
+    "jcamp-ethylbenzene": {"1H": [1.25, 2.65, 7.2]},
+    "jcamp-furfural-ilmenau": {"1H": [6.6, 7.25, 7.7], "13C": [112.6, 121.0, 148.1, 153.0, 177.7]},
+    "jcamp-menthol-nmrprocess": {"1H": [0.81, 0.92, 1.42, 1.62, 1.97, 2.17, 3.41]},
+    "jcamp-nanalysis": {"1H": [0.9, 1.5, 2.45, 3.7, 7.15]},  # ibuprofen
+    "jcamp-oxford-instruments": {"1H": [1.28, 1.87, 4.18, 5.85, 6.97]},  # ethyl crotonate
+    # Ibuprofen with TMS. The file puts 0 ppm at the transmitter, 13.4 ppm above TMS, and the reader says that it names no standard.
+    "jcamp-sqz-qmagnetics": {"1H": [s - 13.4 for s in (0.0, 0.9, 1.5, 2.45, 7.15)]},
+}
+
+
+def compare_known(source: str, s: Spectrum) -> tuple[bool | None, str] | None:
+    """Has the spectrum lines where the substance has its signals, and fewer where their mirror images would lie?"""
+    axis = s.axes[0]
+    lines = KNOWN.get(source, {}).get(axis["nucleus"])
+    if not lines or len(s.axes) > 1 or s.x is not None:
+        return None
+    if s.is_time():
+        if axis["centre_ppm"] is None:
+            return False, "the axis has no centre"
+        y, f = transform_direct(s.data, axis, 4 * axis["size"])
+        y, x = np.abs(y), shifts(axis, f)
+        middle = axis["centre_ppm"]
+    else:
+        y, x = np.abs(s.data), place(axis, np.arange(axis["size"]))
+        middle = (x[0] + x[-1]) / 2
+    if axis["unit"] not in ("ppm", "seconds"):
+        return False, f"the axis is in {axis['unit']}"
+    peaks = x[y > max(8 * np.median(y), 0.01 * y.max())]
+    allowed = 0.25 if axis["nucleus"] == "1H" else 1.5
+
+    def hits(places):
+        return sum(bool(np.any(np.abs(peaks - p) <= allowed)) for p in places)
+
+    own, turned = hits(lines), hits([2 * middle - p for p in lines])
+    text = f"{own} of {len(lines)} usual shifts have a line within {allowed} ppm (mirrored: {turned}), axis from {x.max():.1f} to {x.min():.1f} ppm"
+    return own >= 0.8 * len(lines) and own > turned, text
+
+
+def spinsolve_spectrum(root: Path) -> SimpleNamespace | None:
+    """The spectrum the console made itself: 32 bytes of head, shifts, then real and imaginary part, all 32-bit numbers. In the
+    test data it lies in a folder of its own."""
+    places = [root / "spectrum.1d", root.parent / root.name.removeprefix("jcamp-") / "spectrum.1d"]
+    path = next((p for p in places if p.is_file()), None)
+    if path is None or not path.read_bytes().startswith(b"SORPATAD"):
+        return None
+    numbers = np.frombuffer(path.read_bytes()[32:], dtype="<f4").astype(float)
+    n = numbers.size // 3
+    x, y = numbers[:n], numbers[n::2] + 1j * numbers[n + 1 :: 2]
+    axis = {"unit": "ppm", "first": x[0], "step": (x[-1] - x[0]) / (n - 1), "size": n, "centre_ppm": (x[0] + x[-1]) / 2}
+    return SimpleNamespace(axes=[axis], data=y, name=path.name)
 
 
 def jcamp_ailsa(path: Path, s: Spectrum):
@@ -453,7 +513,9 @@ def compare_raw(raw: Spectrum, processed: Spectrum) -> tuple[bool | None, str] |
     if len(raw.axes) == 1:
         own = resample(np.abs(s), shifts(direct, f), target[0])[0]
         (lag,), fit = displacement(own, vendor)
-        lags, mirrored = [lag], None
+        lags = [lag]
+        # The control, as below.
+        mirrored = displacement(resample(np.abs(s), shifts(direct, -f), target[0])[0], vendor)[1]
     else:
         indirect = raw.axes[0]
         if indirect["encoding"] is None:
@@ -471,10 +533,12 @@ def compare_raw(raw: Spectrum, processed: Spectrum) -> tuple[bool | None, str] |
     moved = [abs(l) / max(p, 1.0) for l, p in zip(lags, steps)]
     text = f"displaced by {' and '.join(f'{m:.2f}' for m in moved)} measured points, fit {fit:.2f}"
     if mirrored is not None:
-        text += f" (indirect axis mirrored: {mirrored:.2f})"
-    if fit < 0.15 and (mirrored or 0) < 0.15:
+        text += f" ({'indirect ' if len(raw.axes) > 1 else ''}axis mirrored: {mirrored:.2f})"
+    if fit < 0.15 and mirrored < 0.15:
         return None, f"too little signal: {text}"
-    return max(moved) <= 1.0 and fit > (mirrored or 0) + 0.02, text
+    if len(raw.axes) == 1 and abs(fit - mirrored) <= 0.02:
+        return None, f"symmetric about its centre, which proves nothing about the direction: {text}"
+    return max(moved) <= 1.0 and fit > mirrored + 0.02, text
 
 
 def nuclei(s: Spectrum) -> list:
@@ -758,6 +822,9 @@ def check_other_formats(root: Path, base: Path, s: Spectrum, spectra: list[Spect
 def check(root: Path, spectra: list[Spectrum]):
     base = root if root.is_dir() else root.parent
     for s in spectra:
+        # Records of assignments and files of other programs hold nothing to compare.
+        if s.find["dimensions"] == 0:
+            continue
         label = f"{s.find['format']} {s.find['domain']} {s.find['dimensions']}D"
         if s.error:
             yield s, label, "read", False, s.error["message"]
@@ -784,11 +851,15 @@ def check(root: Path, spectra: list[Spectrum]):
         except Exception as problem:  # noqa: BLE001
             data, axes = f"nmrglue: {type(problem).__name__}: {problem}", None
         if isinstance(data, np.ndarray):
-            yield s, label, "values/nmrglue", *compare_values(s.data, data)
+            # Where the file has the spectrum turned round, the reader changes signs or exchanges rows.
+            turned = s.is_time() and any("REVERSE" in remark for remark in s.head["remarks"])
+            yield s, label, "values/nmrglue", *(compare_signs(s, data) if turned else compare_values(s.data, data))
         else:
             yield s, label, "values/nmrglue", None, str(data)
         if axes:
             yield s, label, "axis/nmrglue", *compare_axes(s, axes)
+        if kind == "jcamp_dx" and (result := compare_known(root.name, s)):
+            yield s, label, "axis/usual shifts", *result
         if s.is_time():
             group = [o for o in spectra if o.find["group"] == s.find["group"] and not o.error and not o.is_time()]
             if not group:
@@ -797,9 +868,10 @@ def check(root: Path, spectra: list[Spectrum]):
                 alike = lambda o: all(o.head["experiment"][k] == s.head["experiment"][k] for k in same)  # noqa: E731
                 group = [o for o in spectra if not o.error and not o.is_time() and alike(o)]
             group = [o for o in group if o.find["dimensions"] == s.find["dimensions"] and o.x is None]
+            group = group or ([vendor] if kind == "jcamp_dx" and (vendor := spinsolve_spectrum(root)) else [])
             result = compare_raw(s, group[0]) if group else None
             yield s, label, "own transform", *(result or (None, "no vendor's spectrum to compare with"))
-            result = compare_delay(root, s, group[0]) if group else None
+            result = compare_delay(root, s, group[0]) if group and isinstance(group[0], Spectrum) else None
             if result:
                 yield s, label, "filter delay", *result
             continue
