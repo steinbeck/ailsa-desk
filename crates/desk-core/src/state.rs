@@ -64,6 +64,7 @@ impl State {
             formula_origin: None,
             charge: 0,
             solvent: None,
+            solvent_origin: None,
             exact_mass: None,
         })
     }

@@ -543,6 +543,7 @@ fn put_in(app: &Arc<App>, actor: &Actor, ready: Ready, failed: &[NotOpened]) -> 
                 let mut sample = tx.get::<Sample>(&"sample".into()).cloned().unwrap_or_else(|| tx.base().sample());
                 if sample.solvent.is_none() {
                     sample.solvent = Some(solvent);
+                    sample.solvent_origin = Some(Origin::computed("reader", ""));
                     tx.put(sample);
                 }
             }

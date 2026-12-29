@@ -93,6 +93,9 @@ readable.
 - Using or holding back a correlation without a reason no longer deletes what was measured for it.
 - A shift such as 1.085 is rounded the same way everywhere.
 - Known compounds: trying again right after a failed download was sometimes refused as "already being fetched".
+- The solvent you enter now counts, even if the file of a spectrum names another one. If nobody enters it, the lines of the 13C spectrum
+  decide before the file. Lines of the solvent no longer become carbons in such cases.
+- The basis of a proposed atom names the direction a line of a DEPT or APT has in the picture ("points up in APT, like CH and CH3").
 - The mouse wheel did nothing over a 1D spectrum, and moved a map instead of changing its contour level, when the text was larger or
   smaller than usual, and with finely stepped wheels.
 - Help opens while a window is open, and what was entered there stays.

@@ -86,7 +86,6 @@ pub fn find(
         )));
     }
     let state = app.state()?;
-    let solvent = solvents::solvent_of(&spectrum, &state);
     let with = format!("S/N ≥ {min_snr}");
     let found: Vec<Peak> = if !marks::is_nmr(&loaded.data) {
         let range = region.and_then(|r| r.first()).map(|[a, b]| (*a, *b));
@@ -115,29 +114,17 @@ pub fn find(
         };
         let nucleus = loaded.data.axes.first().and_then(|a| a.nucleus.clone());
         let lines = spectro_dsp::peaks::pick(&loaded.data, &options).map_err(|e| dsp_refusal(&spectrum, &e))?;
-        let multiplets = if nucleus.as_deref() == Some("13C") {
-            let mhz = loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(0.0);
-            let places: Vec<(f64, f64)> = lines.iter().map(|p| (p.position, p.height)).collect();
-            solvents::multiplets(solvent.as_deref(), &places, mhz)
-        } else {
-            Vec::new()
-        };
+        // In an APT the lines of the solvent may point down.
+        let places: Vec<(f64, f64)> = lines.iter().map(|p| (p.position, p.height.abs())).collect();
+        let mhz = loaded.data.axes.first().and_then(|a| a.reference_mhz).unwrap_or(0.0);
+        let carbon = (nucleus.as_deref() == Some("13C")).then_some((places.as_slice(), mhz));
+        let solvent = solvents::of(&state.sample(), spectrum.solvent.as_deref(), carbon);
         lines
             .into_iter()
             .map(|p| {
-                let by_pattern = multiplets.iter().find(|m| (m.middle - p.position).abs() <= m.half_width);
-                let solvent = match by_pattern {
-                    Some(m) => Some((m.of.to_owned(), m.usual)),
-                    // where the pattern was found elsewhere, its usual place is free for the substance
-                    None => solvent_signal(solvent.as_deref(), nucleus.as_deref(), p.position)
-                        .filter(|(_, at)| !multiplets.iter().any(|m| m.usual == *at)),
-                };
                 let hint = p.hints.first().map(hint_text);
-                let (role, hint) = match (solvent, hint) {
-                    (Some((name, at)), _) => (
-                        PeakRole::Solvent,
-                        Some(text!("where {} has its signal ({})", "wo {} sein Signal hat ({})"; name, ppm(at))),
-                    ),
+                let (role, hint) = match (solvent.mark(nucleus.as_deref(), p.position), hint) {
+                    (Some((role, why)), _) => (role, Some(why)),
                     (None, Some(hint)) => (PeakRole::Unsure, Some(hint)),
                     (None, None) => (PeakRole::Signal, None),
                 };
@@ -495,7 +482,7 @@ pub fn ranges_detect(
     let state = app.state()?;
     let sample = state.sample();
     let hydrogens = case_engine::formula::Formula::parse(&sample.formula).ok().map(|f| f.count("H"));
-    let solvent = solvents::solvent_of(&spectrum, &state);
+    let solvent = solvents::of(&sample, spectrum.solvent.as_deref(), None).name;
     let found = stretches(&spectrum, &loaded, solvent.as_deref(), min_snr, hydrogens)?;
     app.change(|desk| {
         desk.record(actor, Command::RangesDetect { spectrum: id.clone(), min_snr }, why, |tx| {

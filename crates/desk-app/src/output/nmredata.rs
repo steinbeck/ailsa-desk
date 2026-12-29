@@ -518,7 +518,11 @@ pub fn take_in(tx: &mut Transaction<'_>, record: &Record) -> Result<Taken, Refus
         sample.formula = formula_of(&heavy);
         sample.formula_origin = Some(origin());
     }
-    sample.solvent = sample.solvent.or_else(|| crate::solvents::known(record.solvent.as_deref()?));
+    // Only the name of a known solvent is taken over, never the text of the file.
+    if let (None, Some(solvent)) = (&sample.solvent, record.solvent.as_deref().and_then(crate::solvents::known)) {
+        sample.solvent = Some(solvent);
+        sample.solvent_origin = Some(origin());
+    }
     tx.put(sample);
     Ok(Taken { created, atoms, links })
 }

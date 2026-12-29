@@ -221,6 +221,10 @@ pub struct Sample {
     pub charge: i8,
     /// Solvent as written by the user or the data, `CDCl3`.
     pub solvent: Option<String>,
+    /// Who said so. What a person or an AI said counts more than what the files of the spectra say; projects written before
+    /// this field existed have none.
+    #[serde(default)]
+    pub solvent_origin: Option<Origin>,
     /// Exact mass measured by HRMS with its ion, if known: `[M+H]+ 151.1117`.
     pub exact_mass: Option<ExactMass>,
 }
