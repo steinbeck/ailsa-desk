@@ -218,6 +218,8 @@ impl Card {
             return None;
         }
         if theirs.is_contained_in(&ours).unwrap_or(false) {
+            // First, while the card still names the version before: it is that one which may lie beside the file.
+            self.clear_part(copy);
             self.seen = Stamp::of(&file);
             self.saved_step = theirs.load().map_or(0, |l| l.entries.len() as u64);
             let _ = self.write(copy);
@@ -956,8 +958,11 @@ fn discard(copy: &Path) {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+    use desk_core::command::Command;
+    use desk_core::model::Actor;
 
     #[test]
     fn what_failed_is_tried_again_after_a_while_and_at_once_after_a_change() {
@@ -971,5 +976,35 @@ mod tests {
         let failed = Waiting { since: start, last: start, again: Some(start + AGAIN) };
         assert!(!failed.is_due(at(29.0)) && failed.is_due(at(30.0)));
         assert!(Waiting::after(Some(failed), at(5.0)).is_due(at(6.6)));
+    }
+
+    /// The app ended after the new version had taken its place and before that was noted, and the copy has gone on since. The
+    /// version before is one the app knew, so nothing of it may stay beside the person's file.
+    #[test]
+    fn the_version_before_is_cleared_away_although_the_copy_holds_more() {
+        let (folder, own) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (file, copy) = (folder.path().join("case.ailsadesk"), own.path().join("copy.ailsadesk"));
+        let step = |text: &str| {
+            let store = if copy.exists() { Store::open(&copy) } else { Store::create(&copy) }.unwrap();
+            let mut desk = Desk::new(store, crate::app::clock()).unwrap();
+            desk.run(&Actor::Human, Command::NotesAdd { about: None, text: text.into() }, None).unwrap();
+            Card::of(&desk)
+        };
+        let part = part_of(&file);
+        step("one");
+        std::fs::copy(&copy, &part).unwrap();
+        // Both are of the same size. Written in the same millisecond they would be the same to the app.
+        let earlier = std::time::SystemTime::now() - Duration::from_secs(10);
+        File::options().write(true).open(&part).unwrap().set_modified(earlier).unwrap();
+        let seen = Stamp::of(&part);
+        step("two");
+        std::fs::copy(&copy, &file).unwrap();
+        let card = Card { file: Some(file.clone()), seen, part: Some(part), saved_step: 1, ..step("three") };
+
+        let mut card = card.after_crash(&copy).expect("the copy holds more than the file");
+        card.clear_part(&copy);
+        let names = std::fs::read_dir(folder.path()).unwrap().map(|e| e.unwrap().file_name());
+        assert_eq!(names.collect::<Vec<_>>(), ["case.ailsadesk"]);
+        assert_eq!((card.seen, card.saved_step), (Stamp::of(&file), 2));
     }
 }
