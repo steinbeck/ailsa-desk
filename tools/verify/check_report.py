@@ -411,8 +411,7 @@ class Case:
 
 def journal_text(folder, name):
     """List and table of the text for journals have to name every proton with one shift, and what overlaps as overlapped."""
-    # A text for journals is written from the entries as they are now.
-    project = Project(folder / f"{name}.ailsadesk", as_concluded=False)
+    project = Project(folder / f"{name}.ailsadesk")
     listed, failed = (folder / f"{name}-acs.txt").read_text(), []
     rows, position = [], None
     for line in (folder / f"{name}-jnp.txt").read_text().splitlines():

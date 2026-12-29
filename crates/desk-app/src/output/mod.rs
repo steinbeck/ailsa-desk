@@ -100,6 +100,11 @@ fn wrong_ending(allowed: &str) -> Refusal {
 
 /// The content of a file with this ending.
 pub fn content(app: &App, export: &Export, ending: &str) -> Result<Vec<u8>, Refusal> {
+    Ok(made(app, export, ending)?.0)
+}
+
+/// The content of a file, and what whoever saves it has to know: that there are later entries, or what it could not hold.
+fn made(app: &App, export: &Export, ending: &str) -> Result<(Vec<u8>, Option<Text>), Refusal> {
     let drawing_png = |drawing: &desk_render::Drawing| {
         desk_render::png(drawing, 1600.0 / drawing.width.max(drawing.height)).map_err(|e| Refusal {
             code: "picture".into(),
@@ -108,29 +113,35 @@ pub fn content(app: &App, export: &Export, ending: &str) -> Result<Vec<u8>, Refu
     };
     match export {
         Export::Report { language, paper } => match ending {
-            "html" => Ok(html::document(app, *language, *paper)?.into_bytes()),
+            // A report says at its head that there are later entries.
+            "html" => Ok((html::document(app, *language, *paper)?.into_bytes(), None)),
             _ => Err(wrong_ending("html")),
         },
         Export::Journal { style, positions } => {
             let case = signals::gather(app, None, signals::FOR_REPORT)?;
             let text = journal::journal_text(&case, *style, *positions);
-            match ending {
-                "txt" => Ok(text.text.into_bytes()),
-                "html" => Ok(format!(
+            let bytes = match ending {
+                "txt" => text.text.into_bytes(),
+                "html" => format!(
                     "<!DOCTYPE html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>NMR data</title>\n{}</html>\n",
                     text.html
                 )
-                .into_bytes()),
-                "docx" => text.document.to_docx(),
-                _ => Err(wrong_ending("docx, html, txt")),
-            }
+                .into_bytes(),
+                "docx" => text.document.to_docx()?,
+                _ => return Err(wrong_ending("docx, html, txt")),
+            };
+            Ok((bytes, case.later()))
         }
         Export::Shifts => match ending {
-            "csv" => Ok(tables::shifts_csv(&signals::gather(app, None, signals::FOR_REPORT)?).into_bytes()),
+            "csv" => {
+                let case = signals::gather(app, None, signals::FOR_REPORT)?;
+                Ok((tables::shifts_csv(&case).into_bytes(), case.later()))
+            }
             _ => Err(wrong_ending("csv")),
         },
         Export::Structures { key } => {
             let case = signals::gather(app, key.as_deref(), MOST_WRITTEN)?;
+            let later = case.later();
             let chosen: Vec<Candidate> = match key {
                 Some(_) => case.chosen.into_iter().collect(),
                 None => case.list.map(|l| l.items.clone()).unwrap_or_default(),
@@ -139,37 +150,38 @@ pub fn content(app: &App, export: &Export, ending: &str) -> Result<Vec<u8>, Refu
                 return Err(case.trouble.map_or_else(nothing, |text| Refusal { code: "no_result".into(), text }));
             }
             match ending {
-                "sdf" => Ok(tables::structures_sdf(&case.state, &chosen).into_bytes()),
-                "smi" => Ok(tables::structures_smiles(&case.state, &chosen).into_bytes()),
+                "sdf" => Ok((tables::structures_sdf(&case.state, &chosen).into_bytes(), later)),
+                "smi" => Ok((tables::structures_smiles(&case.state, &chosen).into_bytes(), later)),
                 _ => Err(wrong_ending("sdf, smi")),
             }
         }
         Export::Nmredata { key } => match ending {
-            "sdf" => Ok(record(app, key.as_deref())?.0.into_bytes()),
+            "sdf" => record(app, key.as_deref()).map(|(sdf, note)| (sdf.into_bytes(), note)),
             _ => Err(wrong_ending("sdf")),
         },
         Export::Picture { wish } => {
             let picture = picture::draw(app, wish)?;
             match ending {
-                "svg" => Ok(picture.drawing.svg.into_bytes()),
-                "png" => picture.png(u32::MAX),
+                "svg" => Ok((picture.drawing.svg.into_bytes(), None)),
+                "png" => Ok((picture.png(u32::MAX)?, None)),
                 _ => Err(wrong_ending("svg, png")),
             }
         }
         Export::Structure { key } => {
             let case = signals::gather(app, key.as_deref(), signals::FOR_REPORT)?;
+            let later = case.later();
             let drawing = drawn(&case.chosen.ok_or_else(nothing)?);
             match ending {
-                "svg" => Ok(drawing.svg.into_bytes()),
-                "png" => drawing_png(&drawing),
+                "svg" => Ok((drawing.svg.into_bytes(), later)),
+                "png" => Ok((drawing_png(&drawing)?, later)),
                 _ => Err(wrong_ending("svg, png")),
             }
         }
     }
 }
 
-/// The case as an NMReDATA record, and what is not in it.
-fn record(app: &App, key: Option<&str>) -> Result<(String, LeftOut), Refusal> {
+/// The case as an NMReDATA record, and what has to be said about it.
+fn record(app: &App, key: Option<&str>) -> Result<(String, Option<Text>), Refusal> {
     let case = signals::gather(app, key, signals::FOR_REPORT)?;
     if case.chosen.is_none() {
         return Err(case.trouble.map_or_else(nothing, |text| Refusal { code: "no_result".into(), text }));
@@ -178,20 +190,21 @@ fn record(app: &App, key: Option<&str>) -> Result<(String, LeftOut), Refusal> {
     if !named && !case.from_file {
         return Err(not_concluded());
     }
-    nmredata::write(&case, original::original(app, &case.state).as_ref())
+    let (sdf, left_out) = nmredata::write(&case, original::original(app, &case.state).as_ref())?;
+    let note = match (case.later(), left_out) {
+        (Some(a), Some(b)) => Some(Text::new(format!("{} {}", a.en, b.en), format!("{} {}", a.de, b.de))),
+        (a, b) => a.or(b),
+    };
+    Ok((sdf, note))
 }
 
-/// Writes a file completely or not at all, and says what it could not hold. A file of this name is replaced; the dialog has
-/// asked.
-pub fn save(app: &App, export: &Export, path: &Path) -> Result<LeftOut, Refusal> {
+/// Writes a file completely or not at all, and returns what has to be said about it. A file of this name is replaced; the dialog
+/// has asked.
+pub fn save(app: &App, export: &Export, path: &Path) -> Result<Option<Text>, Refusal> {
     let ending = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    if let (Export::Nmredata { key }, "sdf") = (export, ending.as_str()) {
-        let (sdf, left_out) = record(app, key.as_deref())?;
-        write_whole(path, sdf.as_bytes())?;
-        return Ok(left_out);
-    }
-    write_whole(path, &content(app, export, &ending)?)?;
-    Ok(None)
+    let (bytes, note) = made(app, export, &ending)?;
+    write_whole(path, &bytes)?;
+    Ok(note)
 }
 
 pub fn write_whole(path: &Path, content: &[u8]) -> Result<(), Refusal> {

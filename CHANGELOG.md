@@ -6,6 +6,11 @@ readable.
 
 ## [Unreleased]
 
+### Fixed
+
+- The text for journals, the table of shifts, SDF, SMILES, NMReDATA and the drawing hold the entries your conclusion was drawn from, as
+  the report does. Before, they mixed the conclusion with entries changed later. If there are later ones, the app says so.
+
 ## [0.1.0] - 2026-12-29
 
 The first preview. It is a prototype: check its results, and expect errors.

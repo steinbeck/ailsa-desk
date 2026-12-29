@@ -117,4 +117,35 @@ await page.keyboard.press("Escape");
 await page.getByRole("button", { name: say("Save…", "Sichern…"), exact: true }).click();
 await rest(300);
 await shot("report-8-menu");
+await page.keyboard.press("Escape");
+
+// Somebody concludes and goes on working. Text and files keep to the conclusion, and the window says so.
+await page.evaluate(async () => {
+  const { run } = await import("/src/core/client.ts");
+  const { useProject, allOf } = await import("/src/core/project.ts");
+  const all = kind => allOf(useProject.getState().entities, kind);
+  const until = async fine => {
+    while (!fine()) await new Promise(next => setTimeout(next, 50));
+  };
+  await run("search.start", {});
+  await until(() => all("run").some(r => r.state === "done"));
+  await run("conclusion.declare", { kind: "undecided", key: null, support: [], open: [] });
+  await until(() => all("outcome").length > 0);
+  const used = all("link").find(l => l.kind === "hmbc" && l.status === "used");
+  await run("links.set", { links: [used.id], status: "rejected" });
+});
+const later = say("Entries were changed after the conclusion", "Nach dem Schluss wurden Einträge geändert");
+await page.getByRole("button", { name: say("Text for a journal…", "Text für eine Zeitschrift…") }).click();
+await page.waitForSelector(".journal-notes li");
+await rest(300);
+check("the text says that there are later entries", (await page.locator(".journal-notes").innerText()).includes(later));
+await shot("report-10-later-text");
+await page.keyboard.press("Escape");
+page.once("dialog", dialog => dialog.accept(`${out}/shifts-${german ? "de" : "en"}-${scheme}.csv`));
+await page.getByRole("button", { name: say("Save…", "Sichern…"), exact: true }).click();
+await page.getByRole("menuitem", { name: say("Table of shifts", "Tabelle der Verschiebungen") }).click();
+const message = page.getByText(later).last();
+await message.waitFor({ timeout: 5000 });
+check("saving says it as well", await message.isVisible());
+await shot("report-11-later-saved");
 await finish(browser);

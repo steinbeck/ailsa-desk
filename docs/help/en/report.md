@@ -6,7 +6,7 @@ words: PDF, print, export, supporting information, SI, ACS, RSC, Wiley, J. Nat. 
 ---
 The report shows the case as it is now: the structure, what it rests on, what is open, what speaks against it, and how it was found. As long as you have drawn no conclusion, it says so and shows the first candidate, or the structure that stood in the opened file. Neither is a result.
 
-A conclusion rests on the entries it was drawn from. If you change some of them later, the report keeps showing the earlier ones and says so at the top. Draw the conclusion again to report the new state.
+A conclusion rests on the entries it was drawn from. If you change some of them later, the report keeps showing the earlier ones and says so at the top. The text for a journal and the files below hold the same earlier entries; the app tells you when you save. Draw the conclusion again to report the new state.
 
 ## From a statement to the measurement
 

@@ -28,10 +28,10 @@ const saved = (path: string): void => tell(tr("export.saved", { name: fileName(p
 export async function saveExport(what: Export, name: string, endings: string[]): Promise<void> {
   const path = await shell.saveAs(`${suggested(name)}.${endings[0]}`, endings);
   if (!path) return;
-  const answer = await attempt(request<Text | null>("export", { path, export: what }).then(leftOut => ({ leftOut })));
+  const answer = await attempt(request<Text | null>("export", { path, export: what }).then(note => ({ note })));
   if (!answer) return;
-  // A file that cannot hold everything says so when it is written, not when somebody misses it.
-  if (answer.leftOut) tell(`${tr("export.saved", { name: fileName(path) })}. ${said(answer.leftOut)}`);
+  // What a file does not hold, or that there are later entries, is said when it is written, not when somebody misses it.
+  if (answer.note) tell(`${tr("export.saved", { name: fileName(path) })}. ${said(answer.note)}`);
   else saved(path);
 }
 

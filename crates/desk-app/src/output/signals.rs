@@ -15,7 +15,8 @@ use desk_core::model::{
 };
 use desk_core::problem_of::{pose, present_runs, ranking_of, same_entries};
 use desk_core::state::{Change, State};
-use desk_core::text::ppm;
+use desk_core::text;
+use desk_core::text::{Text, ppm};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -37,31 +38,45 @@ pub struct Case {
     /// The structures as the engine gave them, and how the search ended.
     pub found: Option<(Arc<StoredCandidates>, SearchOutcome)>,
     /// Why there are no candidates or no ranking.
-    pub trouble: Option<desk_core::text::Text>,
+    pub trouble: Option<Text>,
     /// The structure spoken of: the proposed one, without a conclusion the one the opened file came with, otherwise the first
     /// of the list.
     pub chosen: Option<Candidate>,
     /// It came with the opened file; no search has found it.
     pub from_file: bool,
+    /// Step of the conclusion, if entries were changed since. The entries here are those of then.
+    pub changed_since: Option<u64>,
+}
+
+impl Case {
+    /// For whoever takes something from this case, if there are later entries than it holds.
+    pub fn later(&self) -> Option<Text> {
+        self.changed_since.map(|_| {
+            text!(
+                "Entries were changed after the conclusion was drawn. Here they stand as they were then. To use the later ones, draw the conclusion again.",
+                "Nach dem Schluss wurden Einträge geändert. Hier stehen sie so, wie sie damals waren. Für die späteren zieh den Schluss noch einmal."
+            )
+        })
+    }
 }
 
 /// What a conclusion was drawn from. Whoever changes any of it later changes the case, not what was concluded.
 const SETTLED: [Kind; 8] =
     [Kind::Atom, Kind::Link, Kind::Bond, Kind::Rule, Kind::Fragment, Kind::Search, Kind::Peak, Kind::Range];
 
-/// The case as a report has to show it: with the entries the standing conclusion was drawn from. If they were changed since, the
-/// step of the conclusion is returned as well. Searches, reviews and judgements that came later belong to it.
-pub fn as_concluded(app: &App) -> Result<(Case, Option<u64>), Refusal> {
+/// The entries every output has to show: those the standing conclusion was drawn from, without one those of today. If they were
+/// changed since, the step of the conclusion is returned as well. Searches, reviews and judgements that came later belong to it.
+fn as_concluded(app: &App) -> Result<(Arc<State>, Option<u64>), Refusal> {
     let now = app.state()?;
     let Some(conclusion) = now.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned() else {
-        return Ok((gather(app, None, FOR_REPORT)?, None));
+        return Ok((now, None));
     };
     let drawn = app.with_desk(|desk| {
         let made = |e: &&Entry| e.changes.iter().any(|c| c.id == conclusion.id && c.before.is_none());
         let step = desk.journal().entries().iter().rfind(made).map(|e| e.step);
         Ok(step.map(|s| (s, desk.journal().state_at(s))))
     })?;
-    let Some((step, then)) = drawn else { return Ok((gather(app, None, FOR_REPORT)?, None)) };
+    let Some((step, then)) = drawn else { return Ok((now, None)) };
     let settled = |e: &Entity| {
         // Another formula is another case; an exact mass added later only supports it.
         let other_formula = || {
@@ -82,10 +97,9 @@ pub fn as_concluded(app: &App) -> Result<(Case, Option<u64>), Refusal> {
         .filter(|c| c.before != c.after)
         .collect();
     if back.is_empty() {
-        return Ok((gather(app, None, FOR_REPORT)?, None));
+        return Ok((now, None));
     }
-    let state = now.imagined(&back).map_or(now, Arc::new);
-    Ok((gather_from(app, state, None, FOR_REPORT)?, Some(step)))
+    Ok((now.imagined(&back).map_or(now, Arc::new), Some(step)))
 }
 
 /// The search a conclusion rests on. An older version wrote down a ranking only, and for a conclusion without a candidate whichever
@@ -107,12 +121,10 @@ fn basis(app: &App, state: &State, c: &Conclusion) -> Result<Option<EngineRun>, 
     Ok(earlier.iter().rev().find(has).map(|r| (*r).clone()).or_else(named))
 }
 
-/// Gathers everything. `key` asks for a certain candidate, `most` is the number of candidates listed.
+/// Gathers everything; the only way to a case, so that all outputs show the same entries. `key` asks for a certain candidate,
+/// `most` is the number of candidates listed.
 pub fn gather(app: &App, key: Option<&str>, most: usize) -> Result<Case, Refusal> {
-    gather_from(app, app.state()?, key, most)
-}
-
-fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> Result<Case, Refusal> {
+    let (state, changed_since) = as_concluded(app)?;
     let conclusion = state.all::<Conclusion>().filter(|c| !c.withdrawn).last().cloned();
     let present = || present_runs(&state).into_iter().rfind(|r| r.structures > 0).cloned();
     let run = match &conclusion {
@@ -177,7 +189,7 @@ fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> 
         }
     }
     let outdated = outdated && run.is_some();
-    Ok(Case { conclusion, outdated, chosen, from_file, list, found, trouble, run, state })
+    Ok(Case { conclusion, outdated, chosen, from_file, list, found, trouble, run, state, changed_since })
 }
 
 /// Number of bonds between the atoms of a structure.

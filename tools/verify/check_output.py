@@ -12,6 +12,7 @@ import json
 import re
 import sys
 import zipfile
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
@@ -52,6 +53,27 @@ def protons_named(record, project):
             wanted.append([sorted({s for of in side for s in of}) for side in (a, b)] + [among if taken_over else near])
     fits = len(said) == len(wanted) and all(any(w[2](w[0], s[0]) and w[2](w[1], s[1]) for s in said) for w in wanted)
     return fits, len(said) if fits else f"{said} should be {[w[:2] for w in wanted]}"
+
+
+def long_range(record, project):
+    """Whether a record holds the correlations of the HMBC the project used: as many of them at each carbon."""
+    shift, atoms = {}, {}
+    for line in record.GetProp("NMREDATA_ASSIGNMENT").splitlines():
+        label, value, *at = [p.strip() for p in line.rstrip("\\").split(",")]
+        # 777.777 stands for a shift nobody knows.
+        shift[label] = [] if value.startswith("777.7") else [f"{float(value):.1f}"]
+        atoms[label] = {a.lstrip("H") for a in at}
+    said = Counter()
+    for line in record.GetProp("NMREDATA_2D_13C_NJ_1H").splitlines() if record.HasProp("NMREDATA_2D_13C_NJ_1H") else []:
+        if m := re.match(r"(\([^)]*\)|[^/=,]+)/(\([^)]*\)|[^/=,]+)(,|$)", line.rstrip("\\")):
+            a, b = [re.split(r"[,\s]+", side.strip("() ")) for side in m.groups()[:2]]
+            # An opened record may list what is left of the coupling over one bond; the project makes no correlation of it.
+            if not (len(a) == len(b) == 1 and atoms[a[0]] == atoms[b[0]]):
+                said[tuple(sorted({s for label in a for s in shift[label]}))] += 1
+    of = {a["id"]: a["shift"] for a in project.atoms}
+    used = [l for l in project.links if l["kind"] == "hmbc" and l["status"] == "used"]
+    wanted = Counter(tuple(sorted({f"{of[i]:.1f}" for i in l["a"] if of[i] is not None})) for l in used)
+    return said == wanted, len(used) if said == wanted else f"{dict(said - wanted)} too many, {dict(wanted - said)} missing"
 
 
 report = json.loads((folder / "report.json").read_text())
@@ -149,9 +171,8 @@ for path in projects:
         (record,) = supplier
         if project.conclusion:
             check(f"{path.name}: InChIKey", Chem.MolToInchiKey(record) == project.conclusion["key"])
-        # A record holds the project as it is now, not as it was when a conclusion was drawn.
-        if not project.changed_since:
-            check(f"{path.name}: protons of the COSY", *protons_named(record, project))
+        check(f"{path.name}: protons of the COSY", *protons_named(record, project))
+        check(f"{path.name}: correlations of the HMBC", *long_range(record, project))
     else:
         keys = [(Chem.MolToInchiKey(m), m.GetProp("INCHIKEY")) for m in supplier]
         check(f"{path.name}: InChIKeys agree", all(a == b for a, b in keys), len(keys))
