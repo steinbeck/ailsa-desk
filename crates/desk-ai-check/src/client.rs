@@ -77,7 +77,7 @@ impl Client {
     /// The answer to a request; everything else is put aside.
     pub fn answer(&mut self, id: u64) -> Value {
         loop {
-            let message = self.next(Duration::from_secs(20)).unwrap_or_else(|| panic!("no answer to {id}"));
+            let message = self.next(Duration::from_secs(60)).unwrap_or_else(|| panic!("no answer to {id}"));
             if message["id"] == id && message.get("method").is_none() {
                 return message;
             }

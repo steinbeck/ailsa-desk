@@ -81,11 +81,6 @@ jobs:
           echo "AILSA_DESK_REQUIRE_CHEM=1" >> "$GITHUB_ENV"
           tar -xzf chemistry-ci/ailsa-desk-chem-${{ matrix.target }}.tar.gz -C chemistry-ci
           echo "AILSA_DESK_CHEM_RUNTIME=$GITHUB_WORKSPACE/chemistry-ci/ailsa-desk-chem-${{ matrix.target }}" >> "$GITHUB_ENV"
-      # Every step of a project waits for the disk: 28 ms on C: and 1.6 ms on D:, measured with crates/desk-ai-check/examples/delay.rs.
-      - name: Projects of the tests on the faster disk
-        if: runner.os == 'Windows'
-        shell: bash
-        run: printf 'TMP=%s\nTEMP=%s\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: A disk that can be filled up
         if: runner.os == 'Linux'
         run: |
@@ -95,6 +90,13 @@ jobs:
       - name: Keep what the tests write, for the checks below
         if: runner.os == 'Linux'
         run: echo "AILSA_DESK_LOOK=$RUNNER_TEMP/look" >> "$GITHUB_ENV"
+      # On the system drive each step of a project takes about 28 ms to reach the disk, on the other one 1.5 ms.
+      - name: Temporary files on the faster drive
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: cargo test --workspace --locked --no-fail-fast
         env:
           AILSA_DESK_KNOWN_OUT: ${{ github.workspace }}/solutions.txt

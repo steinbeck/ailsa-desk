@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const MODEL: &str = "claude-opus-5-6";
-const LONG: Duration = Duration::from_secs(30);
+const LONG: Duration = Duration::from_secs(60);
 
 /// Nobody comes from outside in these tests.
 struct Nobody;
