@@ -3,9 +3,10 @@
 use super::{Context, Done, Refusal, Result, find};
 use crate::model::named::{self, Ambiguous};
 use crate::model::{
-    Conclusion, ConclusionKind, Consent, DataKind, Id, Judgement, Kind, Ranking, Review, ReviewVerdict, Statement,
-    Verdict,
+    Conclusion, ConclusionKind, Consent, DataKind, EngineRun, Id, Judgement, Kind, Ranking, Review, ReviewVerdict,
+    Statement, Verdict,
 };
+use crate::problem_of::pose;
 use crate::state::Transaction;
 use crate::text;
 use crate::text::Text;
@@ -28,8 +29,15 @@ pub fn which_one(Ambiguous(names): Ambiguous) -> Refusal {
     ))
 }
 
+/// The order it is taken from is that of the last search with the entries as they are now. A later one that let correlations reach
+/// further, or an earlier one with other entries, has other numbers and another assignment; it counts only if there is no such search.
 fn known_candidate(tx: &Transaction<'_>, name: &str) -> Result<Candidate> {
-    for k in tx.all::<Ranking>().into_iter().rev() {
+    let present = pose(tx.base()).fingerprint();
+    let of_present = |k: &Ranking| tx.get::<EngineRun>(&k.run).is_some_and(|r| r.problem == present);
+    let mut orders: Vec<&Ranking> = tx.all::<Ranking>().into_iter().rev().collect();
+    // Stable: within both groups the newest stays first.
+    orders.sort_by_key(|k| !of_present(k));
+    for k in orders {
         if let Some(c) = named::find(&k.best, name).map_err(which_one)? {
             let called = text!(
                 "candidate {} of {} ({:.1} ppm)", "Kandidat {} von {} ({:.1} ppm)"; c.rank, k.total, c.mean_deviation
