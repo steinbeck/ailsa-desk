@@ -181,6 +181,17 @@ CET, these hashes are valid for the four:
 
 All entries were written by an instance of Claude, the one that assembled the sets and knows the keys.
 
+### 2026-12-29: three things this page did not say
+
+Found by the [second grading](BLIND-TEST-RESULTS.md#second-grading) of set A, after the runs. The text above stays as it was.
+
+- **A result was known when a rule of the draw was read differently.** The section on the choice of cases names the reading that loosened limits only fill up what is missing, and says that it came
+  before the final draw. It does not say that the first run of the drawing program had already shown a result: three closely related cases of one project were in
+  set A. **Reason for the change:** variety. No run of an AI had taken place, and the rules, which are sealed, say so.
+- **Which structure is on rank 1 of the final answer.** It is the one the AI proposes in its conclusion, even if the program ranks another one first. That was fixed on 2026-12-28, before the
+  runs, but not written here. It mattered in one case.
+- **The control.** This page laid down what it gets, not how the question is put. That was decided after the ten runs had been graded and the result was known.
+
 ### 2026-12-29: results without keys and transcripts for now
 
 The page says that all runs are reported with their transcripts, and that the keys are published with the results. The [results of set A](BLIND-TEST-RESULTS.md) are
