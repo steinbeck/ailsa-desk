@@ -176,6 +176,26 @@ fn leftovers_of_a_crash_are_cleared_away() {
     assert_eq!(names(folder.path()), left);
 }
 
+/// The last moment of an exchange in two steps, as on Windows: the old file has another name, the new one is not there yet.
+#[test]
+fn a_crash_between_two_files_leaves_a_way_back() {
+    let (folder, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let file = folder.path().join("case.ailsadesk");
+    let first = desk(data.path());
+    first.app.new_project().unwrap();
+    first.note("one");
+    first.app.save_as(&file).unwrap();
+    drop(first);
+    std::fs::remove_file(&file).unwrap();
+    let second = desk(data.path());
+    let left = second.app.unsaved();
+    assert_eq!(left.len(), 1);
+    second.app.resume(Path::new(&left[0].path)).unwrap();
+    second.app.finish();
+    assert!(notes(&file).contains("one"));
+    assert!(second.app.unsaved().is_empty());
+}
+
 #[cfg(unix)]
 mod unix {
     use super::*;

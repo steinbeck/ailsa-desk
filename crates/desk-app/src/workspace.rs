@@ -831,7 +831,8 @@ impl App {
     pub fn unsaved(&self) -> Vec<Known> {
         self.cards()
             .into_iter()
-            .filter(|(_, c)| c.step > c.saved_step)
+            // Also if a crash came in the moment in which the old file was gone and the new one not there yet.
+            .filter(|(_, c)| c.step > c.saved_step || c.file.as_ref().is_some_and(|f| !f.exists()))
             .map(|(copy, c)| Known {
                 name: c.file.as_ref().map(|f| name_of(f)).unwrap_or_default(),
                 interrupted: left_behind(&copy) == Some(true),
@@ -856,6 +857,10 @@ impl App {
         let Ready { desk, copy, older, mended } = self.prepare(copy, true)?;
         card.opened_at = now();
         card.older = card.older.or(older);
+        if card.file.as_ref().is_some_and(|f| !f.exists()) {
+            // Nothing of it is in the person's file any more.
+            card.saved_step = 0;
+        }
         if mended.is_some() {
             card = Card { mended, ..Card::of(&desk) };
         }
