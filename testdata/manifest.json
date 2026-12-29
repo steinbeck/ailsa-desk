@@ -8035,6 +8035,340 @@
      "sha256": "a325f30778a9b050d09b47c6e5bdd32e028d3e9382bb43ba5ed13d49017a6991"
     }
    ]
+  },
+  {
+   "id": "uv-chemstation-prague",
+   "format": "jcamp-dx-uv",
+   "experiments": [
+    "UV/Vis"
+   ],
+   "lab": "University of Chemistry and Technology, Prague",
+   "raw": false,
+   "processed": true,
+   "subsets": [
+    "ci-small",
+    "full"
+   ],
+   "license": "CC-BY-4.0",
+   "redistributable": true,
+   "source": {
+    "kind": "zenodo",
+    "record": 20554429
+   },
+   "title": "Development of functionalized SnO2 layers for biosensing applications",
+   "url": "https://zenodo.org/records/20554429",
+   "doi": "10.5281/zenodo.20554429",
+   "attribution": "Tereza Strnadová; Bruno Rangel da Silva Mansano; Valentino Guerra; Petr Henke; Lucie Petrásková; Vladimír Vrkoslav et al.",
+   "notes": "Agilent (Hewlett-Packard) ChemStation: JCAMP-DX 4.24 in UTF-16 with the ending .TXT, pairs of numbers under XYDATA; the second block of each file is the variance.",
+   "files": [
+    {
+     "path": "BM_CLEAN_GLASS.TXT",
+     "archive": "https://zenodo.org/api/records/20554429/files/Absorbance.zip/content",
+     "member": "Absorbance/BM_CLEAN_GLASS.TXT",
+     "size": 75342,
+     "sha256": "a9a55fc5817615dd0e4c2df51e60c7f1b1144f30cb6a56e9a46cf43cf20506bf"
+    },
+    {
+     "path": "BM2_CLEAN_ITO.TXT",
+     "archive": "https://zenodo.org/api/records/20554429/files/Absorbance.zip/content",
+     "member": "Absorbance/BM2_CLEAN_ITO.TXT",
+     "size": 75360,
+     "sha256": "0a4003fe5a80128a01850e73805ffb864b6b237fbb1c2711824d8e161a138573"
+    },
+    {
+     "path": "BM8_0.TXT",
+     "archive": "https://zenodo.org/api/records/20554429/files/Absorbance.zip/content",
+     "member": "Absorbance/BM8_0.TXT",
+     "size": 75180,
+     "sha256": "b2d2e8675f755c839803d6cfb81349e53d15fcd7b6d6a8ce07729fc04b25c58d"
+    }
+   ]
+  },
+  {
+   "id": "uv-nist-benzene",
+   "format": "jcamp-dx-uv",
+   "experiments": [
+    "UV/Vis"
+   ],
+   "lab": "not stated (curves from the literature, digitised by INEP CP RAS)",
+   "raw": false,
+   "processed": true,
+   "subsets": [
+    "full"
+   ],
+   "license": "NIST-SRD",
+   "redistributable": false,
+   "source": {
+    "kind": "nist-webbook",
+    "compound": "C71432",
+    "type": "UVVis"
+   },
+   "title": "NIST Chemistry WebBook, NIST Standard Reference Database Number 69",
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C71432&Mask=400",
+   "attribution": "U.S. Secretary of Commerce on behalf of the United States of America; data from INEP CP RAS, NIST OSRD",
+   "notes": "Pairs of wavelength and log epsilon at uneven distances.",
+   "files": [
+    {
+     "path": "C71432-UVVis.jdx",
+     "url": "https://webbook.nist.gov/cgi/cbook.cgi?JCAMP=C71432&Index=0&Type=UVVis",
+     "size": 6644,
+     "sha256": "8dd2e606d402314dad072ca35a83cea16deea35dce3b5e4ba6a120579c47a5df"
+    }
+   ]
+  },
+  {
+   "id": "uv-nist-nitrobenzene",
+   "format": "jcamp-dx-uv",
+   "experiments": [
+    "UV/Vis"
+   ],
+   "lab": "not stated (curves from the literature, digitised by INEP CP RAS)",
+   "raw": false,
+   "processed": true,
+   "subsets": [
+    "full"
+   ],
+   "license": "NIST-SRD",
+   "redistributable": false,
+   "source": {
+    "kind": "nist-webbook",
+    "compound": "C98953",
+    "type": "UVVis"
+   },
+   "title": "NIST Chemistry WebBook, NIST Standard Reference Database Number 69",
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C98953&Mask=400",
+   "attribution": "U.S. Secretary of Commerce on behalf of the United States of America; data from INEP CP RAS, NIST OSRD",
+   "notes": "Pairs of wavelength and log epsilon at uneven distances.",
+   "files": [
+    {
+     "path": "C98953-UVVis.jdx",
+     "url": "https://webbook.nist.gov/cgi/cbook.cgi?JCAMP=C98953&Index=0&Type=UVVis",
+     "size": 4605,
+     "sha256": "577150d046fbd5214b8780df60f6c5f8596e2d7a01a01c16f5130495aef398e5"
+    }
+   ]
+  },
+  {
+   "id": "uv-nist-naphthalene",
+   "format": "jcamp-dx-uv",
+   "experiments": [
+    "UV/Vis"
+   ],
+   "lab": "not stated (curves from the literature, digitised by INEP CP RAS)",
+   "raw": false,
+   "processed": true,
+   "subsets": [
+    "full"
+   ],
+   "license": "NIST-SRD",
+   "redistributable": false,
+   "source": {
+    "kind": "nist-webbook",
+    "compound": "C91203",
+    "type": "UVVis"
+   },
+   "title": "NIST Chemistry WebBook, NIST Standard Reference Database Number 69",
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C91203&Mask=400",
+   "attribution": "U.S. Secretary of Commerce on behalf of the United States of America; data from INEP CP RAS, NIST OSRD",
+   "notes": "Pairs of wavelength and log epsilon at uneven distances.",
+   "files": [
+    {
+     "path": "C91203-UVVis.jdx",
+     "url": "https://webbook.nist.gov/cgi/cbook.cgi?JCAMP=C91203&Index=0&Type=UVVis",
+     "size": 9966,
+     "sha256": "03f6233a0b3c964360ba312ab4e00b9273f50183685fa07b118ef0dcd7d9fcdd"
+    }
+   ]
+  },
+  {
+   "id": "uv-nist-anthracene",
+   "format": "jcamp-dx-uv",
+   "experiments": [
+    "UV/Vis"
+   ],
+   "lab": "not stated (curves from the literature, digitised by INEP CP RAS)",
+   "raw": false,
+   "processed": true,
+   "subsets": [
+    "full"
+   ],
+   "license": "NIST-SRD",
+   "redistributable": false,
+   "source": {
+    "kind": "nist-webbook",
+    "compound": "C120127",
+    "type": "UVVis"
+   },
+   "title": "NIST Chemistry WebBook, NIST Standard Reference Database Number 69",
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C120127&Mask=400",
+   "attribution": "U.S. Secretary of Commerce on behalf of the United States of America; data from INEP CP RAS, NIST OSRD",
+   "notes": "Pairs of wavelength and log epsilon at uneven distances.",
+   "files": [
+    {
+     "path": "C120127-UVVis.jdx",
+     "url": "https://webbook.nist.gov/cgi/cbook.cgi?JCAMP=C120127&Index=0&Type=UVVis",
+     "size": 7177,
+     "sha256": "c806e7231d15ee2aa38442279639435aff681aa0b74181b65f6b4e680a635636"
+    }
+   ]
+  },
+  {
+   "id": "nmrml-urine-cambridge",
+   "format": "nmrml",
+   "experiments": [
+    "1H"
+   ],
+   "lab": "University of Cambridge",
+   "raw": true,
+   "processed": true,
+   "subsets": [
+    "full"
+   ],
+   "license": "EMBL-EBI-terms",
+   "redistributable": false,
+   "source": {
+    "kind": "metabolights",
+    "study": "MTBLS1"
+   },
+   "title": "A metabolomic study of urinary changes in type 2 diabetes in human compared to the control group",
+   "url": "https://www.ebi.ac.uk/metabolights/MTBLS1",
+   "doi": "10.1152/physiolgenomics.00194.2006",
+   "attribution": "Reza Salek, Julian Griffin et al., MetaboLights MTBLS1",
+   "notes": "nmrML 1.0.rc1 with FID and spectrum, for one of the two files next to the Bruker data it was made from.",
+   "files": [
+    {
+     "path": "ADG10003u_007.nmrML",
+     "url": "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS1/FILES/ADG10003u_007.nmrML",
+     "size": 538466,
+     "sha256": "68d7ceab1be87ebf1b0b29f3e3a1e4a3fb02df2ad691ed0c81de0f0de7b0e0f2"
+    },
+    {
+     "path": "ADG19007u_163.nmrML",
+     "url": "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS1/FILES/ADG19007u_163.nmrML",
+     "size": 531687,
+     "sha256": "8b7171175db03aa74b0661625232665a927c5ffc722eaf0edd88e7cf95b72010"
+    },
+    {
+     "path": "ADG10003u_007/10/acqus",
+     "archive": "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS1/FILES/ADG10003u_007.zip",
+     "member": "ADG10003u_007/10/acqus",
+     "size": 8425,
+     "sha256": "d0a15a6eaa91038b3f6e8239ad836a28c74f7d7239b1ce1cebc8c60088ba599e"
+    },
+    {
+     "path": "ADG10003u_007/10/fid",
+     "archive": "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS1/FILES/ADG10003u_007.zip",
+     "member": "ADG10003u_007/10/fid",
+     "size": 262144,
+     "sha256": "8ca7945038a9c2e0cec34976bbc24cdf2748f9b97e1bed6289fe6a8331f35f21"
+    },
+    {
+     "path": "ADG10003u_007/10/pulseprogram",
+     "archive": "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS1/FILES/ADG10003u_007.zip",
+     "member": "ADG10003u_007/10/pulseprogram",
+     "size": 2280,
+     "sha256": "95f1e6f84f99061b439522787d15f311c314cfcd592aa39154f4d22088729a22"
+    },
+    {
+     "path": "ADG10003u_007/10/pdata/1/1r",
+     "archive": "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS1/FILES/ADG10003u_007.zip",
+     "member": "ADG10003u_007/10/pdata/1/1r",
+     "size": 262144,
+     "sha256": "097ef6422873a10fe654f265e6a4069ac060ee79f90d6b799f46c7d5f1f28ef9"
+    },
+    {
+     "path": "ADG10003u_007/10/pdata/1/procs",
+     "archive": "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS1/FILES/ADG10003u_007.zip",
+     "member": "ADG10003u_007/10/pdata/1/procs",
+     "size": 1605,
+     "sha256": "202b7886a93f6b9cb457407e5939c137c287942cde5549b104a2a76b499d3686"
+    }
+   ]
+  },
+  {
+   "id": "jeol-pollen-2d-processed",
+   "format": "jeol-jdf",
+   "experiments": [
+    "1H",
+    "13C",
+    "HSQC",
+    "HMBC"
+   ],
+   "lab": "Pusan National University, Department of Food Science and Technology",
+   "raw": true,
+   "processed": true,
+   "subsets": [
+    "full"
+   ],
+   "license": "CC0-1.0",
+   "redistributable": true,
+   "source": {
+    "kind": "dataverse",
+    "record": "10.7910/DVN/MYK0KV"
+   },
+   "title": "005_BeePollen_GNPS",
+   "url": "https://doi.org/10.7910/DVN/MYK0KV",
+   "doi": "10.7910/DVN/MYK0KV",
+   "attribution": "Seon Beom Kim",
+   "notes": "Two-dimensional .jdf that were already processed in Delta; the one-dimensional ones are FIDs. Each spectrum also as JCAMP-DX from MestReNova 15, with other sizes and another reference (13C 1.3 and 1.7 ppm, 1H 0.03 ppm apart).",
+   "files": [
+    {
+     "path": "Compound 30_13C NMR_isorhamnetin 3-O-neohesperidoside.jdf",
+     "archive": "https://dataverse.harvard.edu/api/access/datafile/11864643",
+     "member": "AP GNPS_cpd 28 30/Cpd 30_isorhamnetin 3-O-neohesperidoside/Compound 30_13C NMR_isorhamnetin 3-O-neohesperidoside.jdf",
+     "size": 540608,
+     "sha256": "587b3e940ff7efdfa8cfc11ec55ee70f0824f28d10afffaa1d9c07021f7087d1"
+    },
+    {
+     "path": "Compound 30_13C NMR_isorhamnetin 3-O-neohesperidoside.jdx",
+     "archive": "https://dataverse.harvard.edu/api/access/datafile/11864643",
+     "member": "AP GNPS_cpd 28 30/Cpd 30_isorhamnetin 3-O-neohesperidoside/Compound 30_13C NMR_isorhamnetin 3-O-neohesperidoside.jdx",
+     "size": 418528,
+     "sha256": "b3222434a3d47761fdcb1c786c74648c9dc36a3c7a4be2bf361294129aedc2b5"
+    },
+    {
+     "path": "Compound 30_1H NMR_isorhamnetin 3-O-neohesperidoside.jdf",
+     "archive": "https://dataverse.harvard.edu/api/access/datafile/11864643",
+     "member": "AP GNPS_cpd 28 30/Cpd 30_isorhamnetin 3-O-neohesperidoside/Compound 30_1H NMR_isorhamnetin 3-O-neohesperidoside.jdf",
+     "size": 673728,
+     "sha256": "76db7912802002540b0dbf5be49174045d12955c6480fb55cadfb6b599672615"
+    },
+    {
+     "path": "Compound 30_1H NMR_isorhamnetin 3-O-neohesperidoside.jdx",
+     "archive": "https://dataverse.harvard.edu/api/access/datafile/11864643",
+     "member": "AP GNPS_cpd 28 30/Cpd 30_isorhamnetin 3-O-neohesperidoside/Compound 30_1H NMR_isorhamnetin 3-O-neohesperidoside.jdx",
+     "size": 350948,
+     "sha256": "0ada3c824cc0703a953ac07892b2eb77151a5567a260f02b831aa21122f3afc1"
+    },
+    {
+     "path": "Compound 30_HMBC_isorhamnetin 3-O-neohesperidoside.jdf",
+     "archive": "https://dataverse.harvard.edu/api/access/datafile/11864643",
+     "member": "AP GNPS_cpd 28 30/Cpd 30_isorhamnetin 3-O-neohesperidoside/Compound 30_HMBC_isorhamnetin 3-O-neohesperidoside.jdf",
+     "size": 6598640,
+     "sha256": "4adb282e6b927e33a5175610eea47c3f47a9e54ca590f864f562bcfa445783dd"
+    },
+    {
+     "path": "Compound 30_HMBC_isorhamnetin 3-O-neohesperidoside.jdx",
+     "archive": "https://dataverse.harvard.edu/api/access/datafile/11864643",
+     "member": "AP GNPS_cpd 28 30/Cpd 30_isorhamnetin 3-O-neohesperidoside/Compound 30_HMBC_isorhamnetin 3-O-neohesperidoside.jdx",
+     "size": 6758213,
+     "sha256": "6bb01baa0219d6b8968afa04d377a27fb1e34a1eea5e9d5a26463267303228e9"
+    },
+    {
+     "path": "Compound 30_HSQC_isorhamnetin 3-O-neohesperidoside.jdf",
+     "archive": "https://dataverse.harvard.edu/api/access/datafile/11864643",
+     "member": "AP GNPS_cpd 28 30/Cpd 30_isorhamnetin 3-O-neohesperidoside/Compound 30_HSQC_isorhamnetin 3-O-neohesperidoside.jdf",
+     "size": 6610896,
+     "sha256": "fc6d11654f4d7761b8a41beefa9ae21c5d5527bc39c3c3e93b8e7481f0dcdca8"
+    },
+    {
+     "path": "Compound 30_HSQC_isorhamnetin 3-O-neohesperidoside.jdx",
+     "archive": "https://dataverse.harvard.edu/api/access/datafile/11864643",
+     "member": "AP GNPS_cpd 28 30/Cpd 30_isorhamnetin 3-O-neohesperidoside/Compound 30_HSQC_isorhamnetin 3-O-neohesperidoside.jdx",
+     "size": 6887703,
+     "sha256": "1b57d7563703c1904897b2232656572c2dcfc52169ff9e8ec9349b8b109737ce"
+    }
+   ]
   }
  ]
 }

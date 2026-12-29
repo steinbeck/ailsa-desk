@@ -109,9 +109,10 @@ Everything described on this page can be tried out. That does not mean that it i
 
 - Non-uniformly sampled 2D data are recognised, but not reconstructed.
   ([#42](https://github.com/steinbeck/ailsa-desk/issues/42))
-- 2D files from JEOL (.jdf) that were already processed in Delta were never tried, because no public one was found. Check the
-  shifts, or open the raw data. ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
-- UV/Vis spectra in JCAMP-DX were tried with a made-up file only. Compare the first ones with the program that wrote them.
+- 2D files from JEOL (.jdf) that were already processed in Delta were compared for one laboratory only. Check the shifts, or open
+  the raw data. ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
+- UV/Vis spectra in JCAMP-DX were compared for Agilent ChemStation, which version 0.1.0 cannot read yet, and for the NIST WebBook
+  only. Compare the first ones from other programs with the program that wrote them.
   ([#39](https://github.com/steinbeck/ailsa-desk/issues/39))
 
 **Working with spectra**

@@ -33,7 +33,7 @@ Peaks you mark in them are shown as hints. The search for structures does not us
 | Kind | Format | Files |
 |---|---|---|
 | Mass spectra | **mzML** 1.1, plain, indexed or compressed; JCAMP-DX | `.mzML`, `.mzML.gz`, `.jdx`, `.dx` |
-| Infrared, Raman, UV/Vis | **JCAMP-DX** | `.jdx`, `.dx` |
+| Infrared, Raman, UV/Vis | **JCAMP-DX**, also as Agilent ChemStation writes it | `.jdx`, `.dx`, `.txt` |
 
 A spectrum whose file says "infrared" but whose name or title says "Raman" is taken for a Raman spectrum; you can correct it.
 
@@ -83,7 +83,7 @@ part of the tests.
 
 For some variants no real file was at hand:
 
-- processed 2D data and J-resolved spectra of JEOL;
+- J-resolved spectra of JEOL;
 - Varian data with 16-bit numbers, with non-uniform sampling, and J-resolved spectra;
 - 2D raw data in nmrML;
 - data of Varian, JEOL and NMRPipe recorded with TPPI.

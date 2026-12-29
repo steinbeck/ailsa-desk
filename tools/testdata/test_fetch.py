@@ -228,6 +228,48 @@ class FetchTest(Fixture):
         self.datasets[1]["files"].append(entry("no", b"x", archive=url, member="top/missing"))
         self.assertEqual(self.run_script("--id", "two")[0], 1)
 
+    def add(self, source: dict, license_id: str, free: bool, **where):
+        self.datasets.append({
+            "id": "more", "format": "x", "license": license_id, "redistributable": free, "lab": "z", "subsets": ["full"],
+            "source": source, "files": [entry("a", SPEC, **where)],
+        })  # fmt: skip
+        return self.run_script("--id", "more")[0]
+
+    def test_studies_of_metabolights_are_download_only(self):
+        base = "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS1/"
+        self.web.pages[base + "FILES/a"] = SPEC
+        self.web.pages[base + "i_Investigation.txt"] = b"Study Title\tx\nComment[License]\tEMBL-EBI Terms of Use\n"
+        source = {"kind": "metabolights", "study": "MTBLS1"}
+        self.assertEqual(self.add(source, "EMBL-EBI-terms", False, url=base + "FILES/a"), 0)
+        self.datasets.pop()
+        (self.dest / "more/a").unlink()
+        self.assertEqual(self.add(source, "EMBL-EBI-terms", True, url=base + "FILES/a"), 2, "never redistributable")
+        self.datasets.pop()
+        self.web.pages[base + "i_Investigation.txt"] = b"Comment[License]\tsomething else\n"
+        self.assertEqual(self.add(source, "EMBL-EBI-terms", False, url=base + "FILES/a"), 2)
+
+    def test_the_webbook_has_to_offer_the_file(self):
+        site = "https://webbook.nist.gov/cgi/cbook.cgi?"
+        page = "Copyright for NIST Standard Reference Data is\n governed by <a href='/cgi/cbook.cgi?JCAMP=C1&amp;Index=0&amp;Type=UVVis'>"
+        self.web.pages[site + "JCAMP=C1&Index=0&Type=UVVis"] = SPEC
+        source = {"kind": "nist-webbook", "compound": "C1", "type": "UVVis"}
+        for text, code in ((page.replace("C1&", "C2&"), 2), ("<a>no notice</a>", 2), (page, 0)):
+            self.web.pages[site + "ID=C1&Mask=400"] = text.encode()
+            self.assertEqual(self.add(source, "NIST-SRD", False, url=site + "JCAMP=C1&Index=0&Type=UVVis"), code)
+            self.datasets.pop()
+
+    def test_dataverse_names_licence_and_files(self):
+        page = "https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/X"
+        files = [{"dataFile": {"id": 5}}]
+        access = "https://dataverse.harvard.edu/api/access/datafile/"
+        self.web.pages[access + "5"] = self.web.pages[access + "6"] = SPEC
+        source = {"kind": "dataverse", "record": "10.7910/DVN/X"}
+        for spdx, number, code in (("CC-BY-NC-4.0", 5, 2), ("CC0-1.0", 6, 2), ("CC0-1.0", 5, 0)):
+            version = {"license": {"rightsIdentifier": spdx}, "files": files}
+            self.web.pages[page] = json.dumps({"data": {"latestVersion": version}}).encode()
+            self.assertEqual(self.add(source, "CC0-1.0", True, url=f"{access}{number}"), code)
+            self.datasets.pop()
+
     def test_mit_files_from_a_pinned_commit(self):
         self.datasets.append(self.mit)
         self.assertEqual(self.run_script("--id", "three")[0], 0)

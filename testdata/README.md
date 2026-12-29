@@ -5,10 +5,10 @@ Real measurements from public repositories, used to test the file readers. The f
 
 ```sh
 export AILSA_DESK_TESTDATA=/some/folder      # outside the checkout, or testdata/cache (ignored by git)
-python tools/testdata/fetch.py               # ci-small: 42 datasets, 58 MB
+python tools/testdata/fetch.py               # ci-small: 43 datasets, 58 MB
 python tools/testdata/fetch.py --subset exercise # two complete cases with published assignment, see below
 python tools/testdata/fetch.py --subset measuring # 17 datasets, 113 MB: what the processing and measuring are compared on
-python tools/testdata/fetch.py --subset full # everything: 61 datasets, 408 MB
+python tools/testdata/fetch.py --subset full # everything: 68 datasets, 439 MB
 python tools/testdata/fetch.py --list --subset full
 python tools/testdata/fetch.py --verify      # offline check of what is on disk
 python tools/testdata/fetch.py --audit       # offline check that nothing download-only is in this repository
@@ -19,15 +19,19 @@ The script needs Python 3.9 or newer and nothing else. Its tests run without a n
 
 ## Rules
 
-- **What may be passed on.** 54 datasets are under **CC0 1.0** or **CC BY** (3.0 or 4.0). They are marked
+- **What may be passed on.** 56 datasets are under **CC0 1.0** or **CC BY** (3.0 or 4.0). They are marked
   `"redistributable": true` and may be copied into this repository or shipped with the application.
-- **What may only be downloaded.** 7 datasets come from two GitHub repositories under the **MIT licence**. They fill gaps for
-  which no CC0 or CC BY data exist: nmrML and rare forms of JCAMP-DX. They are marked `"redistributable": false`, **are not
+- **What may only be downloaded.** 12 datasets fill gaps for which no or too few CC0 or CC BY data exist: nmrML, UV/Vis and rare forms
+  of JCAMP-DX. 7 come from two GitHub repositories under the **MIT licence**, one from **MetaboLights** under the terms of use of
+  EMBL-EBI, which add no restriction to those of the owner (who states no licence), and 4 from the **NIST Chemistry WebBook**. Its
+  data are under the copyright of the United States, all rights reserved; the site offers each spectrum for download, its `robots.txt`
+  allows it with five seconds between two requests, and the script keeps to that. These datasets are marked `"redistributable": false`, **are not
   redistributed by this project**, and never belong here as a copy. `fetch.py --audit` and the tests fail if one of these files
   turns up in the repository under any name, or if its dataset is put into the subset `app`, which is reserved for data
   shipped with the application.
-- **The licence is checked before every download.** For nmrXiv and Zenodo the script reads the licence field of the record and accepts
-  CC0 and CC BY only. For GitHub it reads the licence file at the pinned commit and accepts the unchanged MIT text only.
+- **The licence is checked before every download.** For nmrXiv, Zenodo and Dataverse the script reads the licence field of the record and
+  accepts CC0 and CC BY only. For GitHub it reads the licence file at the pinned commit and accepts the unchanged MIT text only, for
+  MetaboLights the licence line of the study, and for the WebBook the page of the compound, which has to offer the very file.
   Files must come from the project, record or commit whose licence was read. The accepted licences are in the script, so a
   change to the manifest cannot widen them.
 - **A stricter notice wins.** Files in the MIT repositories that point to an origin with other or unknown terms were left out: HMDB,
@@ -61,26 +65,28 @@ Each dataset goes to `$AILSA_DESK_TESTDATA/<id>/`. In the manifest:
 | Bruker TopSpin and XWIN-NMR | 10 | 8 |
 | Bruker, non-uniformly sampled | 3 | 2 |
 | Varian / Agilent VnmrJ | 5 | 4 |
-| JEOL .jdf | 7 | 6 |
+| JEOL .jdf | 8 | 7 |
 | JCAMP-DX, NMR | 13 | 11 |
 | NMRPipe | 6 | 4 |
-| nmrML | 2 | 2 |
+| nmrML | 3 | 3 |
 | NMReDATA | 3 | 3 |
 | mzML | 3 | 3 |
 | JCAMP-DX, IR and Raman | 3 | 3 |
+| JCAMP-DX, UV/Vis | 5 | 1 |
 | JCAMP-DX, neither NMR nor IR | 1 | 1 |
 | Proprietary formats the app only recognises | 5 | 3 |
 
-nmrML comes from two laboratories only. Not covered at all, because no file with acceptable terms was found:
+Of the UV/Vis spectra four are curves from the literature that NIST distributes; one laboratory exported its own. Not covered at all,
+because no file with acceptable terms was found:
 
-- **UV/Vis as JCAMP-DX.**
 - **JCAMP-DX in PAC form.**
 - **ACD/Labs `.spectrus`.**
 - **Varian data with the spectrum processed by VnmrJ** (`phasefile`, `data`). For one Varian dataset the same spectra exist as
   processed JCAMP-DX (`varian-hygrophorone` and `jcamp-hygrophorone`), for another as NMRPipe files
   (`varian-ubiquitin-hsqc` and `nmrpipe-ubiquitin-hsqc`).
-- **JEOL files that are big-endian, or two-dimensional and already processed.** Processed one-dimensional `.jdf` files are there
-  (`jeol-malonate`, `jeol-siloxane-29si`).
+- **JEOL files that are big-endian.** Two-dimensional files already processed in Delta are rare: of 52 whose heads we read in
+  Harvard Dataverse and in archives on Zenodo, six were, all in the deposit of `jeol-pollen-2d-processed`. The search on Zenodo
+  was not complete.
 
 ## Two complete cases
 
@@ -165,6 +171,20 @@ not count as one in the table above.
 - **`jeol-malonate`** (1H; ci-small). Rzepa, Henry: "Ethyl (2-phenylpropan-2-yl) malonate", Zenodo 3722793, [doi:10.14469/hpc/6468](https://doi.org/10.14469/hpc/6468), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Imperial College London, Department of Chemistry. A processed 1H spectrum: .jdf with a ppm axis and complex data (26214 of 32768 points are valid), as JCAMP-DX and as MestReNova document.
 - **`jeol-dept-samara`** (1H, DEPT-135; ci-small). Leonova Marina; Baimuratov Marat; Klimochkin Yuri: "Primary NMR data", Zenodo 5223412, [doi:10.5281/zenodo.5223412](https://doi.org/10.5281/zenodo.5223412), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Samara State Technical University. 1H and DEPT-135 of one compound.
 
+- **`jeol-pollen-2d-processed`** (1H, 13C, HSQC, HMBC). Seon Beom Kim: "005_BeePollen_GNPS", Harvard Dataverse,
+  [doi:10.7910/DVN/MYK0KV](https://doi.org/10.7910/DVN/MYK0KV), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Pusan National
+  University.
+
+### JCAMP-DX, UV/Vis
+
+- **`uv-chemstation-prague`** (UV/Vis; ci-small). Tereza Strnadová, Bruno Rangel da Silva Mansano, Valentino Guerra, Petr Henke et al.:
+  "Development of functionalized SnO2 layers for biosensing applications", Zenodo 20554429,
+  [doi:10.5281/zenodo.20554429](https://doi.org/10.5281/zenodo.20554429), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). University of
+  Chemistry and Technology, Prague.
+- **`uv-nist-benzene`**, **`uv-nist-nitrobenzene`**, **`uv-nist-naphthalene`**, **`uv-nist-anthracene`** (UV/Vis; download only).
+  [NIST Chemistry WebBook](https://webbook.nist.gov/chemistry/), NIST Standard Reference Database Number 69; data compiled by INEP CP RAS.
+  Copyright by the U.S. Secretary of Commerce on behalf of the United States of America, all rights reserved.
+
 ### JCAMP-DX, NMR
 
 - **`jcamp-ethylbenzene`** (1H, COSY, HSQC, HMBC). Luc Patiny: "Ethylbenzene (NMRium)", nmrXiv P4, sample S37, [doi:10.57992/nmrxiv.p4.s37](https://doi.org/10.57992/nmrxiv.p4.s37), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). EPFL, Institute of Chemical Sciences and Engineering. TopSpin export, 2D as NTUPLES, DIF/DUP compression.
@@ -194,6 +214,10 @@ not count as one in the table above.
 
 - **`nmrml-hop-ipb`** (1H; ci-small). COSMOS and David Wishart (copyright line of the licence): "nmrML: example files", [nmrML/nmrML](https://github.com/nmrML/nmrML) at commit [`99b854e7dc61`](https://github.com/nmrML/nmrML/tree/99b854e7dc61ca85fcae16a068691dde160fa012), [MIT](https://github.com/nmrML/nmrML/blob/99b854e7dc61ca85fcae16a068691dde160fa012/LICENSE), **download only, not redistributed**. Leibniz Institute of Plant Biochemistry, Halle. Hop extract. The same FID three times: Varian original, nmrML 1.0.rc1, and an older nmrML from before version 1.0 with other element names (cvTerm instead of cvParam). The Varian folder is the judge for both.
 - **`nmrml-gaba-bordeaux`** (1H, 13C; ci-small). COSMOS and David Wishart (copyright line of the licence): "nmrML: example files", [nmrML/nmrML](https://github.com/nmrML/nmrML) at commit [`99b854e7dc61`](https://github.com/nmrML/nmrML/tree/99b854e7dc61ca85fcae16a068691dde160fa012), [MIT](https://github.com/nmrML/nmrML/blob/99b854e7dc61ca85fcae16a068691dde160fa012/LICENSE), **download only, not redistributed**. INRA Bordeaux, metabolomics platform (MetaboHUB). Gamma-aminobutyric acid, nmrML 1.0.rc1 next to the Bruker data it was made from.
+
+- **`nmrml-urine-cambridge`** (1H; download only). Reza Salek, Julian Griffin et al.: "A metabolomic study of urinary changes in type 2
+  diabetes in human compared to the control group", [MetaboLights MTBLS1](https://www.ebi.ac.uk/metabolights/MTBLS1),
+  [terms of use of EMBL-EBI](https://www.ebi.ac.uk/about/terms-of-use/). University of Cambridge.
 
 ### NMReDATA
 
