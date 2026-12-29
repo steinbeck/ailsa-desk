@@ -64,6 +64,14 @@
   gap: 10px;
   min-height: 30px;
 }
+.plot-doubt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding-block: 2px 4px;
+}
 .plot-head h3 {
   font-weight: 600;
 }
@@ -210,6 +218,29 @@
   paint-order: stroke;
   stroke: var(--chart);
   stroke-width: 3px;
+}
+.region-mark path {
+  stroke: var(--focus);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.region-mark circle {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+.region-words {
+  position: absolute;
+  inset: auto 6px 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  pointer-events: none;
+}
+/* The lines of a 1D spectrum stand at the bottom, and the small ones are what matters there. */
+.region-words[data-flat] {
+  inset: 20px 6px auto;
 }
 .zoom-box {
   fill: color-mix(in oklab, var(--sea) 12%, transparent);

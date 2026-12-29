@@ -10,7 +10,7 @@ Neu hier? Die [Tour](action:tour.start) löst mit Dir in etwa zehn Minuten einen
 
 ## Daten öffnen
 
-Zieh den Ordner vom Spektrometer auf das Fenster oder wähle **Spektren öffnen…**. Ein ganzer Probenordner geht ebenso wie ein einzelnes Experiment, ein ZIP-Archiv oder eine einzelne Datei. Die Dateien bleiben, wo sie sind, und werden nie verändert; das Projekt behält eine Kopie.
+Zieh den Ordner vom Spektrometer auf das Fenster oder wähle **Spektren öffnen…**. Unter Windows und Linux sind es zwei Wege, **Ordner öffnen…** und **Dateien öffnen…**, weil die Dialoge dort nur eines von beidem anbieten. Ein ganzer Probenordner geht ebenso wie ein einzelnes Experiment, ein ZIP-Archiv oder eine einzelne Datei. Die Dateien bleiben, wo sie sind, und werden nie verändert; das Projekt behält eine Kopie.
 
 Am nützlichsten sind ¹³C, DEPT-135 oder ein editiertes HSQC, ¹H, HSQC, COSY und HMBC. Dazu brauchst Du die Summenformel, zum Beispiel aus der hochaufgelösten Massenspektrometrie.
 

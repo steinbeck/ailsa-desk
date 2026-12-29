@@ -4,15 +4,24 @@
 mod common;
 
 use common::{keep, session};
+use desk_app::conclude::Offered;
 use desk_app::output::html::Paper;
 use desk_app::output::journal::Style;
 use desk_app::output::{Export, content, report, save};
 use desk_app::picture::PictureWish;
+use desk_app::rpc::{Reply, handle};
+use desk_app::search::LiveState;
+use desk_app::settings::LiveLimits;
 use desk_core::command::Command;
-use desk_core::model::{Atom, Fragment, FragmentUse, Id, Link, LinkKind, LinkStatus, Origin, SpectrumKind};
+use desk_core::model::{
+    Atom, ConclusionKind, Fragment, FragmentUse, Id, Link, LinkKind, LinkStatus, Origin, Ranking, SpectrumKind,
+    Statement,
+};
 use desk_core::state::State;
-use desk_core::text::Language;
+use desk_core::text::{Language, Text};
+use serde_json::json;
 use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
 
 #[test]
 fn the_solved_example_leaves_the_app() {
@@ -37,14 +46,6 @@ fn the_solved_example_leaves_the_app() {
     let (report, _) = report::report(&s.app).unwrap();
     keep("report.json", &serde_json::to_vec_pretty(&report).unwrap());
     assert_eq!(report.headline, report::Headline::Proposal);
-    // An open point the conclusion names is not said a second time as a check.
-    let named = report.checks[0].text.clone();
-    let mut state = s.app.state().unwrap().all::<desk_core::model::Conclusion>().last().cloned().unwrap();
-    state.open.push(desk_core::model::Statement { text: named.de.clone(), refs: vec![] });
-    s.run(Command::ConclusionDeclare { kind: state.kind, key: state.key, support: state.support, open: state.open })
-        .unwrap();
-    let (report, _) = report::report(&s.app).unwrap();
-    assert!(report.checks.iter().all(|c| c.text != named) && report.open.iter().any(|c| c.text.en == named.de));
     // The strong correlation over four bonds is held back, and the report says that the structure violates it.
     let far = report.correlations.iter().find(|c| c.snr.is_some_and(|n| (n - 269.0).abs() < 2.0)).unwrap();
     assert!(far.violated && far.bonds == Some(4), "{far:?}");
@@ -113,6 +114,59 @@ fn the_solved_example_leaves_the_app() {
 }
 
 /// Opened in a new project, the record gives the same atoms, shifts and correlations.
+/// The conclusion takes over what the app itself knows against a result. The report then says it once, in either language.
+#[test]
+fn what_the_conclusion_admits_is_not_said_again() {
+    let s = session();
+    if !s.can_solve() {
+        eprintln!("skipped: LSD or the chemistry is missing");
+        return;
+    }
+    s.work_through();
+    let run = s.solve();
+    let found = run.structures;
+    s.run(Command::CandidatesRank { run: run.id }).unwrap();
+    let state = s.app.state().unwrap();
+    let key = state.all::<Ranking>().last().unwrap().best[0].key.clone();
+    // The search that follows every change gives up long before the one the conclusion rests on; it has no say here.
+    s.app.live.settle(&s.app, &LiveLimits { on: true, seconds: 8, solutions: 2 });
+    let end = Instant::now() + Duration::from_secs(30);
+    while !s.app.live.now().is_some_and(|(live, _)| matches!(live.state, LiveState::Done { .. })) {
+        assert!(Instant::now() < end, "the running search does not end");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    let Reply::Json(draft) = handle(&s.app, "conclusion.draft", json!({ "key": key })).unwrap() else { panic!() };
+    let words = draft.to_string();
+    let complete = format!("The search was complete: {found} structures");
+    assert!(words.contains(&complete) && !words.contains("incomplete"), "{words}");
+    let page = |language| desk_app::output::html::document(&s.app, language, Paper::A4).unwrap();
+    for (language, heading) in
+        [(Language::En, "What has to be known about it"), (Language::De, "Was man dazu wissen muss")]
+    {
+        let offered = |list: &str| -> Vec<Statement> {
+            let offers: Vec<Offered> = serde_json::from_value(draft[list].clone()).unwrap();
+            offers.into_iter().map(|o| Statement { text: o.text.get(language).to_owned(), refs: o.refs }).collect()
+        };
+        let conclude = |open: Vec<Statement>| {
+            let (kind, support) = (ConclusionKind::Proposal, offered("support"));
+            s.run(Command::ConclusionDeclare { kind, key: Some(key.clone()), support, open }).unwrap();
+            report::report(&s.app).unwrap().0
+        };
+        // Without open points everything is said by the app itself; those taken over leave the list, the others stay.
+        let all = conclude(vec![]).checks;
+        let report = conclude(offered("open"));
+        let named = |text: &Text| report.open.iter().any(|o| o.text.get(language) == text.get(language));
+        let left: Vec<&Text> = all.iter().map(|c| &c.text).filter(|t| !named(t)).collect();
+        assert!(!left.is_empty() && left.len() < all.len(), "{} of {}", left.len(), all.len());
+        assert_eq!(report.checks.iter().map(|c| &c.text).collect::<Vec<_>>(), left);
+        assert!(page(language).contains(heading));
+        // Nothing left to say: no heading without a list.
+        let every = all.iter().map(|c| Statement { text: c.text.get(language).to_owned(), refs: vec![] }).collect();
+        assert!(conclude(every).checks.is_empty());
+        assert!(!page(language).contains(heading));
+    }
+}
+
 fn a_record_comes_back(first: &common::Session, sdf: &[u8]) {
     let path = first.folder.path().join("record.nmredata.sdf");
     std::fs::write(&path, sdf).unwrap();

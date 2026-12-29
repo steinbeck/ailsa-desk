@@ -38,6 +38,7 @@ How Ailsa-Desk is put together, as the code stands. Why it is like this is in [D
 | `crates/desk-render` | SVG and PNG of spectra and structures | projects |
 | `crates/desk-ai` | AI services, one way to run an AI, MCP bridge, keys in the store of the system | chemistry |
 | `crates/desk-ai-check` | stand-ins for AI services, and tests with them; never shipped | |
+| `crates/leash` | a guard that ends the programs we started when we are killed | what the programs do |
 | `crates/desk-net` | large downloads that can be interrupted | what is downloaded |
 | `crates/lookup` | search for known compounds by their shifts | projects; engines and AI do not know it |
 | `python/ailsa_desk_chem` | RDKit and prediction of 13C shifts, a process of its own | projects |
@@ -95,6 +96,7 @@ called incomplete, whatever the number.
 |---|---|---|
 | window (Electron) | the person | |
 | `ailsa-desk-core serve` | the window | standard input and output, [protocol.md](dev/protocol.md) |
+| `ailsa-desk-core guard` | the core, first of all | a pipe: which programs run. When it closes, the guard ends them and itself |
 | LSD, `outlsd`, Surge | the core, one folder per run | files, command line, exit code |
 | chemistry service | the core, at the start, in the background | JSON-RPC on standard input and output, [PROTOCOL.md](../python/PROTOCOL.md) |
 | Claude Code | the core, if a person starts an AI run with it | its standard streams and our MCP bridge, [ai.md](dev/ai.md) |

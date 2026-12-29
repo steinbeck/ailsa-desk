@@ -127,6 +127,7 @@ pub fn declare(
         ranking,
         support: support.to_vec(),
         open: open.to_vec(),
+        both: Vec::new(),
         withdrawn: false,
         origin: cx.origin(),
     });

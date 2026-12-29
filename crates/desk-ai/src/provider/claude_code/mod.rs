@@ -155,8 +155,10 @@ impl ClaudeCode {
             let _ = tokio::io::copy(&mut stderr, &mut tokio::io::sink()).await;
             String::from_utf8_lossy(&text).into_owned()
         });
+        let leash = child.id().map(leash::Leash::on_group);
         Ok(Conversation {
             child,
+            _leash: leash,
             stdin: Some(stdin),
             lines,
             errors: Some(errors),
@@ -208,6 +210,8 @@ impl Provider for ClaudeCode {
 
 struct Conversation {
     child: Box<dyn ChildWrapper>,
+    /// It ends with us even if we are killed in the middle of an answer that somebody pays for.
+    _leash: Option<leash::Leash>,
     stdin: Option<ChildStdin>,
     lines: mpsc::Receiver<Value>,
     errors: Option<tokio::task::JoinHandle<String>>,

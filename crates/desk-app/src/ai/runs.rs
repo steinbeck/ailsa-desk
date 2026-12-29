@@ -246,7 +246,7 @@ impl Going {
         });
         if let Err(refusal) = written {
             // Without a record the run cannot be continued later; it goes on nevertheless.
-            app.problems.note("ai", &refusal.code, &refusal.text.en);
+            crate::diagnostics::note(app, "ai", &refusal.code, &refusal.text.en, &[]);
         }
     }
 
@@ -292,7 +292,7 @@ impl Going {
             Some(text)
         });
         if let Err(refusal) = noted {
-            app.problems.note("ai", &refusal.code, &refusal.text.en);
+            crate::diagnostics::note(app, "ai", &refusal.code, &refusal.text.en, &[]);
         }
     }
 }

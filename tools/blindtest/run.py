@@ -2,7 +2,7 @@
 """Runs of an AI on cases whose answer nobody tells it; the protocol is docs/BLIND-TEST.md.
 
     python3 tools/blindtest/run.py --core <ailsa-desk-core> --cases <folder with one folder per case> --out <folder> [--only A01,A02]
-        [--commit <what the core was built from>] [--forbid <folder> ...] [--minutes 60]
+        [--commit <what the core was built from>] [--forbid <folder or file> ...] [--minutes 60]
 
 Talks to the same core as the window does, over the same protocol, with the same tools for the AI. A case folder holds the spectra and
 `info.json` with `formula` and `solvent`; the name of the folder is not given to the AI. Per case it writes
@@ -84,12 +84,16 @@ def forbidding(folders):
     """A command that keeps the core and all it starts from reading these folders; checked before it is relied upon."""
     if not folders:
         return []
+    missing = [f for f in folders if not f.exists()]
+    if missing:
+        sys.exit("a folder that is to be shut off does not exist; is its name right?")
     if sys.platform != "darwin":
         sys.exit("--forbid needs the sandbox of macOS; elsewhere use an account of its own")
     paths = "".join(f' (subpath "{pathlib.Path(f).resolve()}")' for f in folders)
     command = ["/usr/bin/sandbox-exec", "-p", f"(version 1)(allow default)(deny file-read* file-write*{paths})"]
     for folder in folders:
-        if subprocess.run([*command, "/bin/ls", folder], capture_output=True, check=False).returncode == 0:
+        look = ["/bin/ls", folder] if folder.is_dir() else ["/bin/cat", folder]
+        if subprocess.run([*command, *look], capture_output=True, check=False).returncode == 0:
             sys.exit("a folder that must not be read can be read")
     return command
 
@@ -218,8 +222,6 @@ def main():
     parser.add_argument("--minutes", type=float, default=60)
     given = parser.parse_args()
     given.core, given.cases, given.out = (p.resolve() for p in (given.core, given.cases, given.out))
-    before = forbidding(given.forbid)
-    command = [*before, str(given.core), "serve"]
     wanted = set(filter(None, given.only.split(",")))
     cases = [c for c in sorted(given.cases.iterdir()) if (c / "info.json").exists() and (not wanted or c.name in wanted)]
     if wanted - {c.name for c in cases}:
@@ -234,6 +236,10 @@ def main():
         if out.exists():
             print(f"{case.name}: has been run, left alone")
             continue
+        # Neither the other cases nor what came out of them can be read during this run.
+        others = [c for c in given.cases.iterdir() if c.is_dir() and c != case] + [o for o in given.out.iterdir() if o.is_dir()]
+        shut = [*given.forbid, *others]
+        command = [*forbidding(shut), str(given.core), "serve"]
         start = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
         lines.append(
             {
@@ -243,7 +249,7 @@ def main():
                 "commit": given.commit,
                 "claude_code": claude,
                 "limit_minutes": given.minutes,
-                "folders_forbidden": len(given.forbid),
+                "folders_forbidden": len(shut),
             }
         )
         log.write_text(json.dumps(lines, indent=1))

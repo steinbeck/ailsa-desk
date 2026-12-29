@@ -1,6 +1,7 @@
 //! Spectra of the open project: taking them in, reading them again, and handing them to the interface.
 
 use crate::app::{App, lock};
+use crate::phase::{Outcome, Vendor, phase};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
 use desk_core::exec::{Done, Refusal, free_label, kind_name};
@@ -130,7 +131,7 @@ fn kind_of(kind: ExperimentKind) -> SpectrumKind {
     }
 }
 
-fn unit_name(unit: Unit) -> &'static str {
+pub(crate) fn unit_name(unit: Unit) -> &'static str {
     match unit {
         Unit::Ppm => "ppm",
         Unit::Hertz => "Hz",
@@ -220,19 +221,15 @@ pub fn from_dsp(recipe: &spectro_dsp::Recipe) -> Recipe {
 /// hardly anything stands out from the noise, the settings are given without one, and the reason with them.
 pub(crate) fn usual_recipe(
     raw: &Dataset,
-) -> Result<(spectro_dsp::Recipe, Option<spectro_dsp::Error>), spectro_dsp::Error> {
+    vendor: &dyn Fn() -> Vendor,
+) -> Result<(spectro_dsp::Recipe, Outcome), spectro_dsp::Error> {
     let mut recipe = spectro_dsp::Recipe::suggest(raw)?;
     if recipe.dims.iter().all(|d| d.magnitude) {
-        return Ok((recipe, None));
+        return Ok((recipe, Outcome::default()));
     }
     let unphased = spectro_dsp::Unphased::new(raw, &recipe)?;
-    match spectro_dsp::autophase::find(&unphased, &recipe) {
-        Ok(found) => {
-            found.apply(&mut recipe);
-            Ok((recipe, None))
-        }
-        Err(e) => Ok((recipe, Some(e))),
-    }
+    let outcome = phase(&unphased, &mut recipe, vendor);
+    Ok((recipe, outcome))
 }
 
 /// One measurement on its way into the project.
@@ -240,6 +237,7 @@ struct Incoming {
     finds: Vec<Find>,
     shown: usize,
     own: Option<Recipe>,
+    doubt: Option<Text>,
     axes: Vec<AxisInfo>,
     noise: Option<f64>,
     remarks: Vec<String>,
@@ -376,10 +374,10 @@ fn import_one(app: &Arc<App>, actor: &Actor, path: &std::path::Path) -> Result<R
                 let mut versions: Vec<Version> = one
                     .finds
                     .iter()
-                    .map(|f| Version { part: f.part.clone(), raw: f.domain == Domain::Time, recipe: None })
+                    .map(|f| Version { part: f.part.clone(), raw: f.domain == Domain::Time, recipe: None, doubt: None })
                     .collect();
                 if let Some(recipe) = one.own {
-                    versions.push(Version { part: OWN.into(), raw: false, recipe: Some(recipe) });
+                    versions.push(Version { part: OWN.into(), raw: false, recipe: Some(recipe), doubt: one.doubt });
                 }
                 if let Some(text) = experiment.solvent.as_deref().filter(|s| !s.trim().is_empty()) {
                     solvents.insert(crate::solvents::known(text));
@@ -504,18 +502,22 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     if read.is_empty() && before > 0 {
         return Err(Unread::damaged(String::new(), "a display of the spectrometer, not a spectrum".into()));
     }
-    let Some((_, first)) = read.first() else {
+    let Some((find, first)) = read.first() else {
         return Err(problem.unwrap_or_else(|| Unread::damaged(String::new(), "the data do not fit their axes".into())));
     };
     remarks.extend(first.remarks.iter().cloned());
     let mut own = None;
+    let mut doubt = None;
     let mut processed = None;
     if first.axes.iter().any(|a| a.domain == Domain::Time) && !first.experiment.non_uniform {
-        let made = usual_recipe(first)
-            .and_then(|(recipe, unphased)| Ok((spectro_dsp::process(first, &recipe)?, recipe, unphased)));
+        let known: Vec<Find> = read.iter().map(|(find, _)| find.clone()).collect();
+        let made = usual_recipe(first, &|| Vendor::of(source, &known, find))
+            .and_then(|(recipe, phased)| Ok((spectro_dsp::process(first, &recipe)?, recipe, phased)));
         match made {
-            Ok((spectrum, recipe, unphased)) => {
-                remarks.extend(unphased.map(|e| format!("not phased automatically: {e}")));
+            Ok((spectrum, recipe, phased)) => {
+                remarks.extend(phased.failure.map(|e| format!("not phased automatically: {e}")));
+                remarks.extend(phased.note.map(|note| note.en));
+                doubt = phased.doubt;
                 own = Some(from_dsp(&recipe));
                 processed = Some(spectrum);
             }
@@ -527,7 +529,7 @@ fn take_in(source: &dyn Source, mut finds: Vec<Find>) -> Result<Incoming, Unread
     let noise = Some(crate::marks::noise(shown_data).sigma).filter(|s| *s > 0.0);
     let finds: Vec<Find> = read.into_iter().map(|(find, _)| find).collect();
     let shown = if own.is_some() { finds.len() } else { 0 };
-    Ok(Incoming { finds, shown, own, axes, noise, remarks })
+    Ok(Incoming { finds, shown, own, doubt, axes, noise, remarks })
 }
 
 /// A spectrum in memory, as it is shown: axes with referencing applied.
@@ -629,6 +631,13 @@ impl App {
             let finds = desk.store().artefact(source.as_str(), FINDS)?.unwrap_or_default();
             Ok((MemorySource::new(files.name.clone(), contents), serde_json::from_slice(&finds).unwrap_or_default()))
         })
+    }
+
+    /// What the vendor's software made of the measurement of a spectrum; nothing if that cannot be told.
+    pub(crate) fn vendor_of(&self, spectrum: &Spectrum) -> Vendor {
+        let Ok((source, finds)) = self.stored_source(&spectrum.source) else { return Vendor::default() };
+        let raw = finds.iter().find(|f| f.path == spectrum.path && f.domain == Domain::Time);
+        raw.map_or_else(Vendor::default, |raw| Vendor::of(&source, &finds, raw))
     }
 
     /// A version of a spectrum exactly as the file holds it.

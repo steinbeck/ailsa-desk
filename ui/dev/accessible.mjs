@@ -94,6 +94,11 @@ async function through(name, options) {
     await page.locator(".chip", { hasText: new RegExp(`^${chip}$`) }).click();
     await look(page, `${name} ${chip}`);
   }
+  // A region being chosen with the keys.
+  await page.locator(".plot-area").first().focus();
+  for (const press of ["b", "Shift+ArrowRight", "Enter", "Shift+ArrowRight"]) await page.keyboard.press(press);
+  await look(page, `${name} region with the keys`);
+  await page.keyboard.press("Escape");
   // The panel beside a spectrum, opened by the names of other programs.
   for (const command of ["peak list", "integral list", ".ph"]) {
     if (command === "integral list") await page.locator(".chip", { hasText: /^1H$/ }).click();
@@ -131,6 +136,13 @@ async function through(name, options) {
     await page.locator(".details").waitFor();
     await look(page, `${name} details of a step`);
     await step.click();
+    // A message below the bar: the atoms were built on these signals, so the step cannot be taken back.
+    const signals = page.locator(".step", { hasText: /times the noise|des Rauschens/ }).first();
+    await signals.hover();
+    await signals.getByRole("button", { name: /Take back this step|Diesen Schritt zurücknehmen/ }).click();
+    await page.locator(".notice-line").waitFor();
+    await look(page, `${name} message below the bar`);
+    await page.locator(".notice-line button").click();
   }
   for (const window of ["conclusion", "dereplication", "nuzillard", "diagnos", "prompt"]) {
     await action(window);

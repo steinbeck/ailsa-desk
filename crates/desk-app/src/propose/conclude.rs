@@ -5,7 +5,7 @@ use super::weigh::{Weighed, kinds_at};
 use case_engine::formula::Formula;
 use desk_core::model::{Hybrid, Id};
 use desk_core::text;
-use desk_core::text::Text;
+use desk_core::text::{Text, ppm};
 use spectro_dsp::cross_peaks::CrossPeak;
 
 /// A number of hydrogens less likely than this counts as excluded. An alternative too many costs search time, one too few
@@ -260,9 +260,9 @@ fn second_protons(e: &Evidence, scale: f64, of_signal: &[Option<usize>], carbons
         c.basis = join(vec![
             c.basis.clone(),
             text!(
-                "second proton at {:.2}: the integral there is {:.1} H and the cross-peaks of neighbouring carbons overlap",
-                "zweites Proton bei {:.2}: Das Integral dort beträgt {:.1} H, und die Kreuzsignale benachbarter Kohlenstoffe überlagern sich";
-                shift, area
+                "second proton at {}: the integral there is {:.1} H and the cross-peaks of neighbouring carbons overlap",
+                "zweites Proton bei {}: Das Integral dort beträgt {:.1} H, und die Kreuzsignale benachbarter Kohlenstoffe überlagern sich";
+                ppm(shift), area
             ),
         ]);
     }
@@ -368,7 +368,7 @@ fn about(e: &Evidence, foreign: &[(Text, Signal)], counts: &[u8]) -> Text {
             "{} ⟨Signal|Signale⟩ im {} weggelassen: mindestens {:.1}-mal schwächer als alle anderen"; n, e.carbon, gap
         )
     } else {
-        let list: Vec<String> = foreign.iter().take(8).map(|(_, s)| format!("{:.2}", s.ppm)).collect();
+        let list: Vec<String> = foreign.iter().take(8).map(|(_, s)| ppm(s.ppm)).collect();
         let more = if n > 8 { ", …" } else { "" };
         text!(
             "{} ⟨signal|signals⟩ in {} left out, worst fit: {}{}",
@@ -434,14 +434,14 @@ fn reasons(e: &Evidence, w: &Weighed, i: usize, count: u8, hydrogens: &[u8]) -> 
             )),
             None => parts.push(text!("no cross-peak in {}", "kein Kreuzsignal im {}"; name)),
             Some(c) => {
-                let at = c.at[1];
+                let at = ppm(c.at[1]);
                 if let Some(doubt) = &c.doubt {
                     parts.push(Text::new(
-                        format!("cross-peak at {at:.2} in {name} not counted: {}", doubt.en),
-                        format!("Kreuzsignal bei {at:.2} im {name} nicht gewertet: {}", doubt.de),
+                        format!("cross-peak at {at} in {name} not counted: {}", doubt.en),
+                        format!("Kreuzsignal bei {at} im {name} nicht gewertet: {}", doubt.de),
                     ));
                 } else {
-                    parts.push(text!("cross-peak at {:.2} in {}", "Kreuzsignal bei {:.2} im {}"; at, name));
+                    parts.push(text!("cross-peak at {} in {}", "Kreuzsignal bei {} im {}"; at, name));
                     if e.edited {
                         parts.push(if c.height > 0.0 {
                             text!("with the sign of CH and CH3", "mit dem Vorzeichen von CH und CH3")

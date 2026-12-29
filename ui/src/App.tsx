@@ -7,6 +7,7 @@ import { AboutWindow } from "./around/About";
 import { ActionSearch } from "./around/ActionSearch";
 import { DiagnosticsWindow } from "./around/Diagnostics";
 import { type Side, toggleSide, useColumns } from "./around/layout";
+import { Messages, SaveWord } from "./around/Messages";
 import { SettingsWindow } from "./around/Settings";
 import { Splitter } from "./around/Splitter";
 import { UpdateNews, UpdateWindow } from "./around/Update";
@@ -19,7 +20,6 @@ import { useFollowCandidates } from "./core/candidates";
 import { useFollowChecks } from "./core/checks";
 import { moment } from "./core/measure";
 import { useMenuAndKeys } from "./core/menu";
-import { dismiss, useNotice } from "./core/notice";
 import { usePreferences } from "./core/preferences";
 import { useProject } from "./core/project";
 import { pickNothing } from "./core/selection";
@@ -39,7 +39,6 @@ import { Hints } from "./panels/Hints";
 import { Playback } from "./panels/Playback";
 import { RecordPanel } from "./panels/Record";
 import { RemainsPanel } from "./panels/Remains";
-import { SaveNews } from "./panels/SaveNews";
 import { Start } from "./panels/Start";
 import { Button } from "./parts";
 import { Icon } from "./parts/icons";
@@ -136,7 +135,7 @@ function Workplace() {
     >
       <div className="head" data-help="question">
         <TopBar />
-        <SaveNews />
+        <Messages />
         <VisitorQuestion />
         {past === null ? <Tour /> : <Playback />}
       </div>
@@ -214,18 +213,19 @@ function SaveState() {
       </Button>
     );
   }
-  const state = saved.up_to_date ? "save.done" : saved.problem ? "save.failed" : "save.pending";
+  const name = saved.name.replace(/\.ailsadesk$/i, "");
   return (
-    <span className="save-state" data-problem={state === "save.failed" || undefined}>
-      <span className="save-name">{saved.name.replace(/\.ailsadesk$/i, "")}</span>
-      <span className="save-word">{t(state)}</span>
+    <span className="save-state" data-problem={saved.problem ? true : undefined}>
+      <span className="save-name" title={name}>
+        {name}
+      </span>
+      <SaveWord />
     </span>
   );
 }
 
 function TopBar() {
   const t = useT();
-  const { text: notice, news } = useNotice();
   const canUndo = useProject(s => s.undo);
   const canRedo = useProject(s => s.redo);
   const touring = useTouring() !== null;
@@ -269,14 +269,6 @@ function TopBar() {
           <Icon name="help" />
         </Button>
       </span>
-      {notice ? (
-        <p className="notice-line" data-news={news || undefined} role={news ? "status" : "alert"}>
-          {notice}
-          <Button look="quiet" small aria-label={t("close")} onPress={dismiss}>
-            <Icon name="close" />
-          </Button>
-        </p>
-      ) : null}
     </div>
   );
 }
