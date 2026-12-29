@@ -334,6 +334,7 @@ fn carry_out(app: &Arc<App>, method: &str, params: Value) -> Result<Reply, Refus
                 checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked, about: None };
             give(checks::list(app, &found.state, &result))
         }
+        "conclusion.changed" => give(output::signals::entries_then(app)?.map(|(step, _)| step)),
         "conclusion.draft" => {
             #[derive(Deserialize)]
             struct P {

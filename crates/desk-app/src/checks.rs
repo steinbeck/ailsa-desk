@@ -69,6 +69,8 @@ pub enum CheckKind {
     /// The engine left entries aside.
     EntriesNotUsed,
     NothingFits,
+    /// The structure concluded on does not satisfy the entries as they are now.
+    ConclusionGone,
     PoorFit,
     /// The structure concluded on is not the first in the order.
     NotFirst,
@@ -1415,16 +1417,21 @@ pub fn list(app: &App, state: &State, result: &Result<'_>) -> Vec<Check> {
         }
     }
     // A conclusion that names a candidate no longer in the list hangs in the air. A list cut short may just not show it.
-    if result.ranked.items.len() >= result.ranked.total as usize
+    let items = &result.ranked.items;
+    let whole = if items.is_empty() {
+        result.outcome == SearchOutcome::NoSolution
+    } else {
+        items.len() >= result.ranked.total as usize && result.outcome.is_complete()
+    };
+    if whole
         && let Some(open) = concluded
         && let Some(name) = &named
-        && !result.ranked.items.is_empty()
-        && result.ranked.items.iter().all(|c| !c.is_called(name))
+        && items.iter().all(|c| !c.is_called(name))
     {
         list.insert(
             0,
             check(
-                CheckKind::NothingFits,
+                CheckKind::ConclusionGone,
                 Weight::Objection,
                 text!(
                     "The structure of the conclusion is no longer among the candidates.",

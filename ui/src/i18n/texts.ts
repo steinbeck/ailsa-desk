@@ -427,6 +427,12 @@ const main = define({
     en: "The predicted shifts show where they differ. Then see what speaks against the best one.",
     de: "Die vorhergesagten Verschiebungen zeigen, worin sie sich unterscheiden. Sieh dann, was gegen die beste spricht.",
   },
+  "guide.nothing": { en: "No structure fits all entries.", de: "Keine Struktur passt zu allen Einträgen." },
+  "guide.nothingWhy": {
+    en: "At least one of them is wrong, or a coupling reaches further than assumed. The app looks for the suspects.",
+    de: "Mindestens einer davon ist falsch, oder eine Kopplung reicht weiter als angenommen. Die App sucht die Verdächtigen.",
+  },
+  "guide.toWhy": { en: "See why", de: "Nachsehen, warum" },
   "guide.toDoubts": { en: "See the doubts", de: "Zweifel ansehen" },
   "guide.toCompare": { en: "Compare them", de: "Vergleichen" },
   "guide.toAtoms": { en: "Go to the atoms", de: "Zu den Atomen" },

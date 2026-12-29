@@ -137,7 +137,7 @@ const REQUESTS: Record<string, Place> = {
 };
 /** They only ask; what is done with the answer has its own line above, or none is needed. */
 const QUESTIONS =
-  /^(about\.licences|ai\.(instructions|needs|services|transcript|visitors)|blame|candidates|checks|compare|conclusion\.draft|conditions(\.\w+)?|diagnostics\.\w+|engine\.\w+|engines|formula\.\w+|fragments\.(arrange|blocks?)|hello|hints|idea|import\.report|isomers|journal(\.\w+|_text)?|lookup\.(drawings|read|suggest)|lsd\.check|peaks\.preview|projects|record\.structure|reference\.signals|report(\.html)?|rounds|run|search\.settings|settings\.get|shared|snapshot|spectra\.words|spectrum\.\w+|stability|what_if)$/;
+  /^(about\.licences|ai\.(instructions|needs|services|transcript|visitors)|blame|candidates|checks|compare|conclusion\.(changed|draft)|conditions(\.\w+)?|diagnostics\.\w+|engine\.\w+|engines|formula\.\w+|fragments\.(arrange|blocks?)|hello|hints|idea|import\.report|isomers|journal(\.\w+|_text)?|lookup\.(drawings|read|suggest)|lsd\.check|peaks\.preview|projects|record\.structure|reference\.signals|report(\.html)?|rounds|run|search\.settings|settings\.get|shared|snapshot|spectra\.words|spectrum\.\w+|stability|what_if)$/;
 
 const DIALOGS: Record<string, Place> = {
   about: "about",

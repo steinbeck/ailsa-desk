@@ -564,3 +564,42 @@ fn strong_correlations_somebody_rejected_are_named() {
         draft["open"].as_array().unwrap().iter().filter(|o| en(o).contains("were rejected")).collect();
     assert!(told.len() == 1 && told[0]["needed"] == true, "{draft}");
 }
+
+/// Whoever goes on after a conclusion has to see that it is about other entries, also where nothing fits any more.
+#[test]
+fn a_conclusion_from_before_a_change_says_so() {
+    let Some(s) = ready() else { return };
+    recorded(&s);
+    let first = candidates(&s)[0].key.clone();
+    let changed = |s: &Session| ask(s, "conclusion.changed", json!(null));
+    assert_eq!(changed(&s), Value::Null, "nothing is concluded");
+    declared(&s, &first, None).unwrap();
+    let step = s.app.with_desk(|d| Ok(d.journal().last_step())).unwrap();
+    assert_eq!(changed(&s), Value::Null);
+    let gone = |s: &Session| kind(&checks(s), "conclusion_gone").map(|c| (en(c).to_owned(), c["weight"].clone()));
+    assert!(gone(&s).is_none());
+
+    // Another list without it, and no list at all.
+    let misleading = hmbc(&s, 107.20, 30.73);
+    for (link, left) in [(misleading.clone(), 4), (hmbc(&s, 163.11, 17.83), 0)] {
+        set_link(&s, &link, "used", None);
+        settled(&s);
+        assert_eq!(s.app.live.now().unwrap().1.candidates.len(), left);
+        assert_eq!(changed(&s), json!(step), "{left}");
+        let (words, weight) = gone(&s).unwrap_or_else(|| panic!("{left}: {:?}", checks(&s)));
+        assert!(words.contains("The structure of the conclusion") && weight == "objection", "{words}");
+        set_link(&s, &link, "held", None);
+        settled(&s);
+        assert_eq!(changed(&s), Value::Null, "held back as before, only by somebody else");
+    }
+    assert!(gone(&s).is_none(), "it is there again");
+    // A note is no entry the structures follow from.
+    run(&s, "notes.add", json!({ "about": null, "text": "Looks right." }));
+    ask(&s, "run", json!({ "command": { "cmd": "conclusion.withdraw", "args": { "conclusion": standing(&s) } } }));
+    assert_eq!(changed(&s), Value::Null);
+}
+
+fn standing(s: &Session) -> Id {
+    let state = s.app.state().unwrap();
+    state.all::<desk_core::model::Conclusion>().find(|c| !c.withdrawn).unwrap().id.clone()
+}

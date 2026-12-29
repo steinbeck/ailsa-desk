@@ -46,7 +46,8 @@ class Project:
             made = [k for k, e in enumerate(self.journal) for c in e["changes"] if c["id"] == name and c["before"] is None]
             self.fold(made[-1] + 1)
             then = {i: e for i, e in self.state.items() if e["type"] in SETTLED}
-            self.changed_since = then != {i: e for i, e in now.items() if e["type"] in SETTLED}
+            bare = lambda entries: {i: without_maker(e) for i, e in entries.items() if e["type"] in SETTLED}
+            self.changed_since = bare(then) != bare(now)
             if not self.changed_since:
                 self.fold(len(self.journal))
             self.state = {**{i: e for i, e in now.items() if e["type"] not in SETTLED}, **then}
@@ -185,6 +186,13 @@ class Project:
 def name_of(candidate):
     """Tautomers can share an InChIKey, so the SMILES belongs to it."""
     return candidate["key"], candidate["smiles"]
+
+
+def without_maker(value):
+    """What an entry says, without who made it, for what reason and what was measured for it."""
+    if not isinstance(value, dict):
+        return value
+    return {k: without_maker(v) for k, v in value.items() if k not in ("origin", "basis", "measured")}
 
 
 def decided(origin):
