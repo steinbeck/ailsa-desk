@@ -366,6 +366,7 @@ fn put_one_bond(tx: &mut Transaction<'_>, hsqc: &Spectrum, atoms: &[Id], cross: 
         status: LinkStatus::Used,
         reach: None,
         basis: text!("nearest carbon in {}", "nächster Kohlenstoff im {}"; hsqc.label),
+        measured: Text::default(),
         origin: Origin::computed("proposal", ""),
     });
 }

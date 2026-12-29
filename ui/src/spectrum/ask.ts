@@ -1,8 +1,8 @@
-/** A small question at a place of a spectrum: what should this signal be called, where should it lie? */
+/** A small question at a place of a spectrum: what should this signal be called, where should it lie, does its correlation hold? */
 import { create } from "zustand";
 
 export interface Ask {
-  kind: "reference" | "assign";
+  kind: "reference" | "assign" | "judge";
   spectrum: string;
   /** Peak or integral, if it is about one. */
   signal?: string;

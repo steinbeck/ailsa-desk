@@ -47,7 +47,7 @@ import { Question } from "./parts/Question";
 import { Safe } from "./parts/Safe";
 import { Compare } from "./stage/Compare";
 import { Doubts } from "./stage/Doubts";
-import { LinksTable } from "./stage/LinksTable";
+import { Links } from "./stage/LinksTable";
 import { Report } from "./stage/Report";
 import { JournalWindow } from "./stage/report/JournalSheet";
 import { Spectra } from "./stage/Spectra";
@@ -164,7 +164,7 @@ function Workplace() {
           </TabPanel>
           <TabPanel id="links" className="view">
             <Safe>
-              <LinksTable />
+              <Links />
             </Safe>
           </TabPanel>
           <TabPanel id="doubts" className="view">

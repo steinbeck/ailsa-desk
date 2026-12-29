@@ -76,7 +76,12 @@ async function through(name, options) {
     if (i === 5) await look(page, `${name} HMBC`);
     if (i === 7) await look(page, `${name} two atoms picked`);
     if (i === 8) await look(page, `${name} compare`);
-    if (i === 9) await look(page, `${name} correlations, one picked`);
+    if (i === 9) {
+      await look(page, `${name} correlations, one picked`);
+      await page.getByRole("radio", { name: /^(List|Liste)$/ }).check({ force: true });
+      await look(page, `${name} correlations as a list`);
+      await page.getByRole("radio", { name: /^(Table|Tabelle)$/ }).check({ force: true });
+    }
     if (i === 11) await look(page, `${name} correlations, nothing fits`);
     if (i === 13) {
       await page.waitForTimeout(3000);

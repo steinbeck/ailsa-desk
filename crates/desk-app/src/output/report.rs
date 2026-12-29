@@ -314,6 +314,15 @@ fn sides(state: &State, link: &Link) -> (Vec<Side>, Vec<Side>) {
 }
 
 /// The reason without the strength it often begins with; that has a column of its own.
+/// The reason somebody gave, and what was measured.
+fn reasons(link: &Link) -> Text {
+    let (said, measured) = (without_noise(&link.basis), without_noise(&link.measured));
+    if measured.is_empty() {
+        return said;
+    }
+    Text::new(format!("{}; {}", said.en, measured.en), format!("{}; {}", said.de, measured.de))
+}
+
 fn without_noise(basis: &Text) -> Text {
     let cut = |words: &str, unit: &str| match words.split_once(unit) {
         Some((number, rest)) if number.trim().chars().all(|c| c.is_ascii_digit()) => {
@@ -345,7 +354,7 @@ fn correlations(case: &Case, history: &History) -> Vec<Correlation> {
                 bonds,
                 violated: link.status != LinkStatus::Rejected && bonds.is_some_and(|n| n > limits[1]),
                 long: bonds.is_some_and(|n| n > signals::usual_reach(link.kind)[1]),
-                basis: without_noise(&link.basis),
+                basis: reasons(link),
                 origin: link.origin.clone(),
                 proposed: history.proposed(&link.id).map(|p| p.status),
             }

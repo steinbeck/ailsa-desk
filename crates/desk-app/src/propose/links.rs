@@ -150,6 +150,7 @@ pub fn links(
                     status: p.status,
                     reach: None,
                     basis: p.basis,
+                    measured: Text::default(),
                     origin: Origin::computed("proposal", spectrum.label.clone()),
                 });
                 created.push(id);

@@ -139,6 +139,11 @@ pub struct Link {
     pub reach: Option<[u8; 2]>,
     /// Why the status is what it is.
     pub basis: Text,
+    /// What was measured, while `basis` is a reason somebody gave: a reason does not make the measurement untrue. Empty as long
+    /// as `basis` says it itself.
+    #[serde(default, skip_serializing_if = "Text::is_empty")]
+    #[ts(as = "Option<Text>", optional)]
+    pub measured: Text,
     pub origin: Origin,
 }
 

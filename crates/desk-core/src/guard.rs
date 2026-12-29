@@ -28,6 +28,7 @@ const DESCRIBING: &[&str] = &[
     "named",
     "origin",
     "basis",
+    "measured",
     "kind_origin",
     "kind_basis",
     "formula_origin",

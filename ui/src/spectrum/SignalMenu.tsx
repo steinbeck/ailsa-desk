@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Menu, MenuItem, Popover, Separator } from "react-aria-components";
 import { run } from "../core/client";
+import { chosenLinks, judge } from "../core/links";
 import { attempt } from "../core/notice";
 import { useIsPast, useProject } from "../core/project";
 import type { Peak } from "../generated/Peak";
@@ -30,6 +31,7 @@ export function SignalMenu() {
   const shown = entities.get(first.spectrum);
   const nmr = shown?.type !== "spectrum" || shown.axes[0]?.unit === "ppm";
   const mass = shown?.type === "spectrum" && shown.axes[0]?.unit === "m/z";
+  const links = chosenLinks(ids, entities);
   const act = (key: string) => {
     closeMenu();
     if (key === "formula") {
@@ -37,7 +39,8 @@ export function SignalMenu() {
       return;
     }
     if (key === "remove") void attempt(run("peaks.remove", { peaks: ids }));
-    else if (key === "assign" || key === "reference") {
+    else if (key === "used" || key === "held" || key === "rejected") void judge(links, key);
+    else if (key === "assign" || key === "reference" || key === "judge") {
       const spectrum = shown;
       const plot =
         spectrum?.type === "spectrum"
@@ -60,6 +63,20 @@ export function SignalMenu() {
         offset={2}
       >
         <Menu className="menu" autoFocus="first" aria-label={t("signals.menu")} onAction={key => act(String(key))}>
+          {links.length > 0 ? (
+            <>
+              {(["used", "held", "rejected"] as const).map(status => (
+                <MenuItem key={status} id={status} className="menu-item">
+                  {t(`links.do.${status}`)}
+                  {links.every(l => l.status === status) ? <span aria-hidden="true">✓</span> : null}
+                </MenuItem>
+              ))}
+              <MenuItem id="judge" className="menu-item">
+                {t("links.judge")}
+              </MenuItem>
+              <Separator className="menu-line" />
+            </>
+          ) : null}
           {ROLES.map(role => (
             <MenuItem key={role} id={role} className="menu-item">
               {t(`role.${role}`)}

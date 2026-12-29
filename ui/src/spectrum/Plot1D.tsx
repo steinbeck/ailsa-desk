@@ -11,6 +11,7 @@ import type { Range } from "../generated/Range";
 import type { Spectrum } from "../generated/Spectrum";
 import { ppm } from "../i18n";
 import { AssignHere, assign, chosenAtom } from "./AssignHere";
+import { AtomLines } from "./AtomLines";
 import { AxisLine, axisName } from "./AxisLine";
 import { askHere } from "./ask";
 import { Crosshair } from "./Crosshair";
@@ -332,6 +333,7 @@ export function Plot1D({
                 </g>
               ))
             : null}
+          <AtomLines x={{ axis, span: x, length: width }} y={null} height={full} />
           <Integrals
             id={id}
             data={data}

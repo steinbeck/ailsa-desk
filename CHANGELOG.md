@@ -8,6 +8,10 @@ readable.
 
 ### Added
 
+- Correlations as a list beside the cross table: HSQC, HMBC and COSY with signal, atoms, state and origin, sorted by any column.
+- A reason for using, holding back or rejecting a correlation. The measurement stays beside it; until now a reason took its place.
+- COSY and HSQC correlations are chosen and switched like those of the HMBC, in the table, in the list and in the spectra.
+- A chosen atom or correlation is marked in the 1H, 13C and DEPT spectra as well.
 - Multiplets with up to nine equal neighbours, from `sept` over `oct` and `nonet` to `decet`. Where no pattern is certain the app writes
   `m` with the reason and the distance of the lines.
 - Several spectra in one picture are named after their sample when they show the same experiment.
