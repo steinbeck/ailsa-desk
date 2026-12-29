@@ -94,9 +94,16 @@ pub(crate) fn with_lab<T>(
     work(&lab).map_err(|e| trouble(&e))
 }
 
+/// As long as the atoms do not add up to the formula, every answer would be about another substance.
+pub(crate) fn add_up(posed: &Posed) -> Result<(), Refusal> {
+    posed.unlike().map_or(Ok(()), |text| Err(Refusal { code: "first".into(), text }))
+}
+
 /// Counts for each correlation what each reading of it would leave.
 pub fn what_if(app: &App, state: &State, links: &[Id]) -> Result<Vec<WhatIf>, Refusal> {
-    let Posed { problem, .. } = pose(state);
+    let posed = pose(state);
+    add_up(&posed)?;
+    let problem = posed.problem;
     let ids: Vec<String> = links.iter().map(ToString::to_string).collect();
     let answers = with_lab(app, |lab| insight::what_if(lab, &problem, &ids, &[LONG_RANGE_REACH], &|_| {}))?;
     Ok(answers

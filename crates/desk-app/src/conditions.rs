@@ -135,6 +135,7 @@ fn without_both(app: &App, state: &State, posed: &Posed, bond: &Id) -> Result<Op
 pub fn carried(app: &App, state: &State) -> Result<Conditions, Refusal> {
     let posed = pose(state);
     let statements = conditions_of(&posed);
+    crate::insight::add_up(&posed)?;
     let (now, items) = with_lab(app, |lab| assumptions(lab, &posed.problem, &statements, &|_| {}))?;
     let item = |c: Carried| {
         let id = c.statement.to_string();

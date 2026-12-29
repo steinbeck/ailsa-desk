@@ -88,6 +88,8 @@ pub enum CheckKind {
     /// Held back and four bonds long there.
     HeldBackLong,
     CrossPeaksUnexplained,
+    /// Correlations with strong cross-peaks that somebody rejected.
+    StrongRejected,
     Ambiguous,
     Unsupported,
     Assumed,
@@ -1043,6 +1045,51 @@ fn evidence(view: &View<'_>, list: &mut Vec<Check>) {
     }
 }
 
+/// Strong cross-peaks that a person or an AI took for no correlation. The search knows nothing of them.
+fn rejected(view: &View<'_>, links: &[&Link], list: &mut Vec<Check>) {
+    let strong = |l: &Link| {
+        let peak = l.peak.as_ref().and_then(|p| view.state.get::<Peak>(p));
+        peak.is_some_and(|p| p.role == PeakRole::Signal && p.hint.is_none() && p.snr.is_some_and(|s| s >= STRONG))
+    };
+    let mut out: Vec<&&Link> = links
+        .iter()
+        .filter(|l| {
+            l.status == LinkStatus::Rejected && l.kind != LinkKind::OneBond && l.origin.is_decision() && strong(l)
+        })
+        .collect();
+    if out.is_empty() {
+        return;
+    }
+    let snr = |l: &Link| l.peak.as_ref().and_then(|p| view.state.get::<Peak>(p)?.snr).unwrap_or_default();
+    out.sort_by(|a, b| snr(b).total_cmp(&snr(a)));
+    let names: Vec<String> = out.iter().map(|l| format!("{}: {:.0}", view.link(l), snr(l))).collect();
+    let (en, de) = both(&names);
+    let words = if let [_] = out.as_slice() {
+        text!(
+            "One correlation with a strong cross-peak was rejected (times the noise): {en}. The search knows nothing of it, so more structures may be left than the spectra allow.",
+            "Eine Korrelation mit starkem Kreuzsignal wurde verworfen (mal Rauschen): {de}. Die Suche weiß nichts davon; womöglich bleiben mehr Strukturen, als die Spektren zulassen."
+        )
+    } else {
+        text!(
+            "{} correlations with strong cross-peaks were rejected (times the noise): {en}. The search knows nothing of them, so more structures may be left than the spectra allow.",
+            "{} Korrelationen mit starken Kreuzsignalen wurden verworfen (mal Rauschen): {de}. Die Suche weiß nichts davon; womöglich bleiben mehr Strukturen, als die Spektren zulassen.";
+            out.len()
+        )
+    };
+    // With a reason for each it is a decision to know of; without one it may be a slip.
+    let reasons = out.iter().all(|l| l.basis.is_written());
+    list.push(check(
+        CheckKind::StrongRejected,
+        if reasons { Weight::Note } else { Weight::Caution },
+        words,
+        Some(text!(
+            "Look at them again. Hold back what may span four bonds; what is noise needs that as its reason.",
+            "Sieh sie Dir noch einmal an. Halte zurück, was über vier Bindungen gehen kann; was Rauschen ist, braucht das als Grund."
+        )),
+        out.iter().map(|l| l.id.clone()).collect(),
+    ));
+}
+
 /// Whether the list has both a carbon and a proton where a cross-peak lies.
 fn has_atoms(state: &State, peak: &Peak) -> bool {
     let [carbon, proton] = peak.at.as_slice() else { return false };
@@ -1165,8 +1212,14 @@ fn data(view: &View<'_>, list: &mut Vec<Check>) {
             unlinked.iter().map(|p| p.id.clone()).collect(),
         ));
     }
+    // Equivalent atoms share the signal: whichever it is, it says the same.
+    let several = |side: &[Id]| {
+        let class = |id: &Id| view.state.get::<Atom>(id).and_then(|a| a.equivalent.clone());
+        side.len() > 1
+            && !side.first().and_then(class).is_some_and(|c| side.iter().all(|id| class(id).as_ref() == Some(&c)))
+    };
     let open: Vec<&&Link> =
-        links.iter().filter(|l| l.status == LinkStatus::Used && (l.a.len() > 1 || l.b.len() > 1)).collect();
+        links.iter().filter(|l| l.status == LinkStatus::Used && (several(&l.a) || several(&l.b))).collect();
     if !open.is_empty() {
         let (en, de) = both(&open.iter().map(|l| view.link(l)).collect::<Vec<_>>());
         list.push(check(
@@ -1188,6 +1241,7 @@ fn data(view: &View<'_>, list: &mut Vec<Check>) {
             open.iter().map(|l| l.id.clone()).collect(),
         ));
     }
+    rejected(view, &links, list);
     let sample = view.state.sample();
     if !sample.formula.is_empty() && sample.exact_mass.is_none() {
         let by = match sample.formula_origin {

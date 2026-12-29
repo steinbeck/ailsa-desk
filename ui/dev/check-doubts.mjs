@@ -225,6 +225,26 @@ check("no raw brackets in the record", !/[⟨⟩]/.test(await page.locator("body
 await page.waitForTimeout(800);
 await shot("unseen-carbon-shown");
 
+// An atom missing from the list: nothing is searched, and nobody judges by what is left
+await workedExample(page, [0]);
+const { list: atoms } = await project(page, "atom");
+const gone = atoms.find(a => a.shift !== null && Math.abs(a.shift - 117.32) < 0.05).id;
+await tab(word("Compare", "Vergleich"));
+await page.locator(".idea-form input").first().fill("CC1CCC2(C)C(=O)c3ccoc3CC12C");
+await page.keyboard.press("Enter");
+await until(page, () => /CC1CCC2/.test(document.querySelector(".compare-structures")?.innerHTML ?? ""));
+await command(page, "atoms.remove", { atoms: [gone] });
+await page.waitForTimeout(1200);
+const idea = (await page.locator(".compare").textContent()) ?? "";
+check("one's own structure is not judged by the atoms left", !/13 (here|hier)|satisfies all|erfüllt alle/.test(idea));
+await shot("atom-missing-idea");
+await tab(word("Doubts", "Zweifel"));
+await whatIf.waitFor();
+check("nor is any reading counted", (await whatIf.locator("table").count()) === 0);
+check("and the reason stands there", /C\b/.test((await whatIf.locator(".attention").first().textContent()) ?? ""));
+await whatIf.scrollIntoViewIfNeeded();
+await shot("atom-missing");
+
 // Record the search, test the result with long-range couplings, then conclude: it rests on the search without them
 await workedExample(page, [0]);
 const present = (await project(page, "run")).list.length;

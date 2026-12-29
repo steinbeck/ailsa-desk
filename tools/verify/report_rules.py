@@ -650,6 +650,18 @@ def _(c, names):
     return c.compare_list(names, [f"{c.project.long(l)}: {bonds(l['reach'])}" for l in narrow])
 
 
+@rule(
+    r"(One|\d+) correlations? with (?:a )?strong cross-peaks? w(?:as|ere) rejected \(times the noise\): (.*)\. The search knows nothing of (?:it|them), so more structures may be left than the spectra allow\.",
+    r"(Eine|\d+) Korrelation(?:en)? mit starke[mn] Kreuzsignal(?:en)? wurden? verworfen \(mal Rauschen\): (.*)\. Die Suche weiß nichts davon; womöglich bleiben mehr Strukturen, als die Spektren zulassen\.",
+)
+def _(c, n, names):
+    peak = lambda l: c.project.state.get(l["peak"] or "")
+    strong = lambda p: p and p["role"] == "signal" and not p["hint"] and (p["snr"] or 0) >= 15
+    out = [l for l in c.project.links if l["status"] == "rejected" and decided(l["origin"]) and strong(peak(l))]
+    count = 1 if n in ("One", "Eine") else int(n)
+    return first_wrong(equal(count, len(out)), c.compare_list(names, [f"{c.project.long(l)}: {fixed(peak(l)['snr'], 0)}" for l in out]))
+
+
 def loose_peaks(c):
     """Strong cross-peaks without a correlation, each with whether the list has a carbon and a proton there."""
     spectra = {s["id"]: s["kind"] for s in c.project.all("spectrum")}

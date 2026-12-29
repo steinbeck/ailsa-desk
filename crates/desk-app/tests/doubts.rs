@@ -9,6 +9,7 @@ use desk_ai::{Call, Tools};
 use desk_app::ai::tools::{Access, CaseTools};
 use desk_app::candidates::{Candidate, CandidateList};
 use desk_app::output::report::report;
+use desk_app::output::signals::Paths;
 use desk_app::rpc::{Reply, handle};
 use desk_core::model::{Actor, EngineRun, Id, Link, LinkKind, LinkStatus, Ranking};
 use serde_json::{Value, json};
@@ -467,4 +468,99 @@ fn a_conclusion_rests_on_the_search_of_the_present_entries() {
     let refused = declared(&s, &only, None).unwrap_err();
     assert!(refused.contains(wide[1].as_str()) || refused.contains(wide[0].as_str()), "{refused}");
     declared(&s, &only, Some(&wide[1])).unwrap();
+}
+
+/// An atom taken out of the list: nothing is searched, and nobody else judges by the list that is left.
+#[test]
+fn with_an_atom_missing_nothing_is_judged() {
+    let Some(s) = ready() else { return };
+    let link = hmbc(&s, 163.11, 17.83);
+    run(&s, "atoms.remove", json!({ "atoms": [s.atom(117.32).id] }));
+    for (method, params) in
+        [("idea", json!({ "text": "CC1CCC2(C)C(=O)c3ccoc3CC12C" })), ("what_if", json!({ "links": [link] }))]
+    {
+        let refused = handle(&s.app, method, params).map(|_| ()).unwrap_err();
+        assert!(refused.code == "first" && refused.text.en.contains('C'), "{method}: {refused}");
+    }
+}
+
+/// Equivalent atoms share a signal; whichever of them it is, the correlation says the same.
+#[test]
+fn equivalent_atoms_leave_nothing_open() {
+    let Some(s) = ready() else { return };
+    recorded(&s);
+    let open = |s: &Session| kind(&checks(s), "ambiguous").map(|c| refs(c).len()).unwrap_or_default();
+    let (first, second) = (s.atom(142.80).id, s.atom(107.20).id);
+    let before = open(&s);
+    let both = |status: &str| {
+        let link = hmbc(&s, 163.11, 107.20);
+        let args = json!({ "links": [link], "status": status, "a": null, "b": [first, second], "reach": null });
+        run(&s, "links.set", args);
+        settled(&s);
+        link
+    };
+    let link = both("used");
+    assert_eq!(open(&s), before + 1, "two different atoms are an open question");
+    s.app
+        .change(|desk| {
+            desk.record(&Actor::App, desk_core::command::Command::AppRecord { what: "test".into() }, None, |tx| {
+                for id in [&first, &second] {
+                    let mut atom = tx.get::<desk_core::model::Atom>(id).unwrap().clone();
+                    atom.equivalent = Some("e1".into());
+                    tx.put(atom);
+                }
+                Ok(desk_core::exec::Done::new(desk_core::text::Text::same("equivalent")))
+            })
+        })
+        .unwrap();
+    settled(&s);
+    let listed = checks(&s);
+    assert!(kind(&listed, "ambiguous").is_none_or(|c| !refs(c).contains(&link)), "{listed:?}");
+
+    // An HSQC peak of the two joins each with its own proton, however far they lie from each other.
+    let state = s.app.state().unwrap();
+    let one_bond = state.all::<Link>().find(|l| l.kind == LinkKind::OneBond).unwrap();
+    let shared = Link { a: vec![first.clone(), second.clone()], b: vec![first, second], ..one_bond.clone() };
+    assert_eq!(Paths::of(&candidates(&s)[0]).shortest(&shared), Some(1));
+}
+
+#[test]
+fn strong_correlations_somebody_rejected_are_named() {
+    let Some(s) = ready() else { return };
+    let named = |s: &Session| kind(&checks(s), "strong_rejected").cloned();
+    assert!(named(&s).is_none(), "satellites the app struck out itself are no decision of anybody");
+    let (one, other) = (hmbc(&s, 142.80, 107.20), hmbc(&s, 163.11, 107.20));
+    let turned = |status: LinkStatus| {
+        let what = desk_core::command::Command::AppRecord { what: "test".into() };
+        let done = s.app.change(|desk| {
+            desk.record(&Actor::App, what, None, |tx| {
+                tx.put(Link { status, ..tx.get::<Link>(&one).unwrap().clone() });
+                Ok(desk_core::exec::Done::new(desk_core::text::Text::same("turned")))
+            })
+        });
+        done.unwrap();
+        settled(&s);
+    };
+    // The app strikes out what it takes for a satellite, even where somebody had picked the signal before.
+    turned(LinkStatus::Rejected);
+    assert!(named(&s).is_none());
+    turned(LinkStatus::Used);
+    set_link(&s, &one, "rejected", None);
+    set_link(&s, &other, "rejected", None);
+    settled(&s);
+    let said = named(&s).unwrap();
+    assert_eq!(
+        (refs(&said), said["weight"].as_str()),
+        ([one.clone(), other.clone()].into(), Some("caution")),
+        "{said}"
+    );
+    let args = json!({ "links": [one, other], "status": "rejected", "a": null, "b": null, "reach": null });
+    ask(&s, "run", json!({ "command": { "cmd": "links.set", "args": args }, "why": "noise along a strong line" }));
+    settled(&s);
+    assert_eq!(named(&s).unwrap()["weight"], "note", "a reason was given for each");
+    // Whoever reads a conclusion learns of them all the same.
+    let draft = ask(&s, "conclusion.draft", json!({ "key": null }));
+    let told: Vec<&Value> =
+        draft["open"].as_array().unwrap().iter().filter(|o| en(o).contains("were rejected")).collect();
+    assert!(told.len() == 1 && told[0]["needed"] == true, "{draft}");
 }

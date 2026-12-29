@@ -68,6 +68,8 @@ readable.
 - A nitro group or an N-oxide typed as a fragment with charges, `C[N+](=O)[O-]`, excluded the very compounds that have it. Charges beside
   each other are read as a double bond now, any other charge is refused.
 - If nothing can fit, *What remains* and *Doubts* give the same reason. Without LSD the app no longer advises to raise a limit.
+- As long as an atom is missing, "Your idea" and "What if?" say so instead of judging by the atoms that are left. Correlations of equivalent
+  atoms no longer count as open questions. Strong correlations that were rejected are named under *Doubts*.
 - A conclusion rests on the search of the present entries. After searches with long-range couplings the report named one of those: too many
   structures, and entries that had supposedly been changed.
 - Two tautomers can share an InChIKey. A conclusion, a judgement or an export of the second one was then about the first. Each is now

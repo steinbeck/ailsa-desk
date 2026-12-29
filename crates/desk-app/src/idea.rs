@@ -7,7 +7,7 @@
 use crate::app::App;
 use crate::candidates::{self, Candidate};
 use crate::chem::ChemError;
-use crate::insight::{culprit, with_lab};
+use crate::insight::{add_up, culprit, with_lab};
 use crate::search::{LiveState, StoredCandidates};
 use case_engine::graph::{FAR, Node, Structure};
 use case_engine::insight::{Difference, Hypothesis, InsightError, Lab, Verdict, hypothesis};
@@ -212,6 +212,7 @@ pub fn judge(app: &App, state: &State, structure: &Structure) -> Result<Idea, Re
             "Es gibt noch keine Atome, mit denen sich die Struktur vergleichen ließe."
         )));
     }
+    add_up(&posed)?;
     let (found, ways) = with_lab(app, |lab| {
         let found = hypothesis(lab, &posed.problem, structure)?;
         let ways = ways(lab, &posed, structure, &found)?;

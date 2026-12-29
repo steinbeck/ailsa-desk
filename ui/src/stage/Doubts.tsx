@@ -254,6 +254,8 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
   const shown = links.filter(l => listed.has(l.id) || (changed.has(l.id) && l.status !== "rejected"));
   // Then a text decides what is searched, and none of these numbers is that of now.
   const byHand = useProject(s => s.live?.state.is === "by_hand");
+  // The atoms are not those of the substance: there is nothing to count, and the old numbers are about another case.
+  const unlike = useProject(s => (s.live?.state.is === "unlike" ? s.live.state.text : null));
   const ids = shown.map(l => l.id).join();
   const [found, setFound] = useState<{ of: string | undefined; answers: ReadonlyMap<string, WhatIf> }>(NOT_ASKED);
   const { answers } = found;
@@ -261,14 +263,14 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
   const old = found.of !== problem && answers.size > 0;
   useEffect(() => {
     let current = true;
-    if (!ids) return;
+    if (!ids || unlike) return;
     void attempt(askWhatIf(ids.split(","))).then(list => {
       if (current && list) setFound({ of: problem, answers: new Map(list.map(a => [a.link, a])) });
     });
     return () => {
       current = false;
     };
-  }, [ids, problem]);
+  }, [ids, problem, unlike]);
   const strength = (link: Link) => {
     const peak = link.peak ? entities.get(link.peak) : undefined;
     return peak?.type === "peak" ? peak : null;
@@ -279,12 +281,13 @@ function WhatIfTable({ links }: { links: readonly Link[] }) {
       <h2 id="doubts-whatif">{t("doubts.whatIf")}</h2>
       <p className="small soft">{rows.length > 0 ? t("doubts.whatIfText") : t("doubts.noneHeld")}</p>
       {byHand ? <p className="attention small">{t("doubts.byHand")}</p> : null}
-      {old ? (
+      {unlike ? <p className="attention small">{said(unlike)}</p> : null}
+      {old && !unlike ? (
         <p className="attention small" aria-live="polite">
           {t("doubts.counting")}
         </p>
       ) : null}
-      {rows.length > 0 ? (
+      {rows.length > 0 && !unlike ? (
         <table className="whatif" aria-busy={old} data-earlier={old || undefined}>
           <thead>
             <tr>
