@@ -52,6 +52,17 @@ jobs:
           path: parts
       - name: Core
         run: cargo build --release --locked -p desk-app --bin ailsa-desk-core
+      # Plays Claude Code in the end-to-end tests. An artifact of its own, so that it never gets near a package.
+      - name: Stand-in for Claude Code
+        if: ${{ !inputs.release }}
+        run: cargo build --release --locked -p desk-ai-check --bin fake-claude
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !inputs.release }}
+        with:
+          name: stand-ins-${{ inputs.name }}
+          path: target/release/fake-claude${{ inputs.exe }}
+          retention-days: 3
+          if-no-files-found: error
       - name: Page
         working-directory: ui
         run: npm ci --no-audit --no-fund && npm run build
