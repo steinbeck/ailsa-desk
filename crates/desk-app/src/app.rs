@@ -12,7 +12,7 @@ use desk_core::state::State;
 use desk_core::store::StoreError;
 use desk_core::text;
 use desk_core::text::Text;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -85,10 +85,25 @@ pub enum Event {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "is", rename_all = "snake_case")]
 pub enum JobState {
-    Running { done: u64, total: Option<u64>, text: Option<Text> },
+    Running {
+        done: u64,
+        total: Option<u64>,
+        text: Option<Text>,
+        /// How long it has been going, for work with a limit.
+        time: Option<Elapsed>,
+    },
     Finished,
     Cancelled,
-    Failed { text: Text },
+    Failed {
+        text: Text,
+    },
+}
+
+/// Time used and time allowed, in seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+pub struct Elapsed {
+    pub seconds: f64,
+    pub limit: f64,
 }
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -363,7 +378,7 @@ impl App {
             job,
             kind: kind.to_owned(),
             about,
-            state: JobState::Running { done: 0, total: None, text: None },
+            state: JobState::Running { done: 0, total: None, text: None, time: None },
         });
         (job, cancel)
     }

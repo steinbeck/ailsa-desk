@@ -1,5 +1,6 @@
 /** The result with none, one and two long-range couplings, one below the other. */
 
+import { nameOf } from "../core/candidates";
 import { hover, pick } from "../core/selection";
 import { goTo } from "../core/stage";
 import type { Stage } from "../generated/Stage";
@@ -86,7 +87,7 @@ function Row({ stage, before }: { stage: Stage; before: Stage | null }) {
   const other = stage.stays === false && first !== null;
   // Drawn once is enough.
   const carbons = first?.atoms.filter(a => a.element === "C").length ?? 0;
-  const known = other && before?.stays === false && before.first?.key === first.key;
+  const known = other && before?.stays === false && before.first && nameOf(before.first) === nameOf(first);
   return (
     <tr>
       <th scope="row">{names[allowed]}</th>

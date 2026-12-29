@@ -227,14 +227,19 @@ fn a_published_record_opens() {
     );
 }
 
-type Shape = (BTreeSet<(String, i64)>, BTreeSet<(String, String)>, Vec<(String, usize)>);
+type Shape = (BTreeSet<(String, i64, Vec<i64>)>, BTreeSet<(String, String)>, Vec<(String, usize)>);
 
 /// What a record says, whatever its labels are called: shifts by element, cross-peaks by the shifts they connect, and the
 /// number of lines in each list.
 fn shape(record: &nmredata::Record) -> Shape {
     let heavy = record.heavy_atoms();
     let near = |v: Option<f64>| v.map_or(-1, |v| (v * 1000.0).round() as i64);
-    let shifts = heavy.iter().map(|a| (format!("{}{}", a.element, a.hydrogens), near(a.shift))).collect();
+    let protons = |a: &nmredata::HeavyAtom| {
+        let mut all: Vec<i64> = a.proton_shifts.iter().map(|s| near(Some(*s))).collect();
+        all.sort_unstable();
+        all
+    };
+    let shifts = heavy.iter().map(|a| (format!("{}{}", a.element, a.hydrogens), near(a.shift), protons(a))).collect();
     let name = |list: &[usize]| {
         let mut names: Vec<String> =
             heavy.iter().filter(|a| list.contains(&a.index)).map(|a| near(a.shift).to_string()).collect();
@@ -255,6 +260,11 @@ fn a_record_keeps_its_structure_and_its_lists() {
     for (file, smiles) in [
         ("eugenol/Classics_Eugenol.nmredata.sdf", "C=CCc1ccc(O)c(OC)c1"),
         ("cis-abienol/60004205_cis-abienol_CDCl3_298.0.nmredata.sdf", "C=CC(C)=CCC1C(C)(O)CCC2C(C)(C)CCCC21C"),
+        // Two of its names stand for two signals each: H3' at 2.84 and at 7.43 ppm.
+        (
+            "flavanone/Compound_1_YAC_1I.nmredata.sdf",
+            "COc1cc(OC)c2c(c1CC=C(C)C)OC(c1ccccc1)CC2c1c(O)c(CC=C(C)C)c2c(c1O)C(=O)CC(c1ccccc1)O2",
+        ),
     ] {
         let s = session();
         if !s.has_chem() {
@@ -278,6 +288,7 @@ fn a_record_keeps_its_structure_and_its_lists() {
         let note = save(&s.app, &Export::Nmredata { key: None }, &out).unwrap().unwrap();
         // The assignment of this file counts hydrogens its structure does not have.
         assert_eq!(note.en.starts_with("22 signals"), file.starts_with("cis"), "{}", note.en);
+        assert_eq!(note.en.contains("2 names"), file.starts_with("flavanone"), "{}", note.en);
         let after = nmredata::parse(&std::fs::read_to_string(&out).unwrap()).unwrap();
         let (was, is) = (shape(&before), shape(&after));
         assert_eq!(is.0, was.0, "{file}: shifts");

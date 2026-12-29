@@ -22,6 +22,8 @@ Sie gilt für dieses Projekt, in dieser App, auf diesem Rechner. Gibst Du das Pr
 
 Arbeitet jemand anderes an Deinem Projekt und gibt es Dir zurück, gilt Deine Zustimmung weiter.
 
+Du kannst sie in dem Fenster zurücknehmen, in dem Du zugestimmt hast. Was vorher gesendet wurde, lässt sich nicht zurückholen.
+
 ## Wenn die KI Claude Code ist
 
 Claude Code ist ein eigenes Programm, das Du installiert und bei dem Du Dich angemeldet hast. Es fügt Angaben hinzu, die diese App nicht herausnehmen kann: welches Claude-Konto Du benutzt, möglicherweise mit dessen E-Mail-Adresse, Dein Betriebssystem, das Datum und den Pfad eines leeren Ordners. Dein Name kommt in diesem Pfad nicht vor.

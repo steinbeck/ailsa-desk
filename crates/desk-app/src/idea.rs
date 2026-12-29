@@ -309,7 +309,7 @@ fn place_among(app: &App, state: &State, posed: &Posed, ways: &[Structure], idea
     let identity = ways.first().map(Structure::identity);
     if stored.candidates.iter().any(|c| Some(&c.identity) == identity.as_ref()) {
         idea.verdict = IdeaVerdict::Among;
-        let same = |c: &&Candidate| c.key == idea.structure.key;
+        let same = |c: &&Candidate| c.same(&idea.structure);
         idea.structure.rank = ranked.and_then(|l| l.items.iter().find(same).map(|c| c.rank)).unwrap_or(0);
     } else if outcome.is_complete() && !stored.by_hand {
         // Two ways to the same answer that disagree: worth knowing for whoever looks for the fault. The structure itself

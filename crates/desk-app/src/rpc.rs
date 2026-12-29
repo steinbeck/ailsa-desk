@@ -13,6 +13,7 @@ use crate::{diagnostics, settings};
 use desk_core::command::Command;
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
+use desk_core::model::named::Named;
 use desk_core::model::{Actor, EngineRun, Entity, Id, SearchOutcome};
 use desk_core::state::State;
 use desk_core::text;
@@ -112,6 +113,9 @@ fn result_of(app: &App, which: Which) -> Result<Found, Refusal> {
 pub(crate) fn draft(app: &App, key: Option<&str>) -> Result<conclude::Draft, Refusal> {
     let run = conclude::current_run(&*app.state()?);
     let found = result_of(app, Which { run, most: Some(checks::LOOKED_AT) })?;
+    // From here on by its full name, so that nobody has to ask again which one is meant.
+    let known = key.map(|name| candidates::find(&found.ranked.items, name)).transpose()?.flatten().map(Named::name);
+    let key = known.as_deref().or(key);
     let result = checks::Result { outcome: found.outcome, stored: &found.stored, ranked: &found.ranked, about: key };
     Ok(conclude::draft(app, &found.state, &result, key))
 }

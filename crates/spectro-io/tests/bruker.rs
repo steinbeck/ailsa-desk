@@ -305,3 +305,42 @@ fn capital_letters_in_file_names() {
     let parts: Vec<_> = spectro_io::scan(&source).finds.into_iter().map(|f| (f.part, f.status)).collect();
     assert_eq!(parts, [("PDATA/1".to_owned(), FindStatus::Readable), ("fid".to_owned(), FindStatus::Readable)]);
 }
+
+/// `proc` holds what was set last, perhaps for another spectrum: an offset from there puts water at -5 ppm.
+#[test]
+fn the_axis_is_not_taken_from_the_settings_of_the_editor() {
+    let elsewhere = [("OFFSET", "-20"), ("SF", "400.02"), ("SW_p", "8000")];
+    let one = |name: &'static str, saved: Vec<u8>| {
+        source(vec![
+            ("1/acqus", ACQUS.into()),
+            ("1/pdata/1/proc", with(PROCS, &elsewhere)),
+            (name, saved),
+            ("1/pdata/1/1r", ints(0..8)),
+        ])
+    };
+    let axis = |data: &Dataset, d: usize| (data.axes[d].first, data.axes[d].step * data.axes[d].size as f64);
+    for (name, saved) in [("1/pdata/1/procs", Vec::new()), ("1/pdata/1/title", b"no procs".to_vec())] {
+        let data = read_first(&one(name, saved));
+        let (first, width) = axis(&data, 0);
+        assert!((first - 10.0).abs() < 1e-6 && (width + 10.0).abs() < 1e-6, "{name}: {first} {width}");
+        assert!(data.remarks.iter().any(|r| r.contains("frequency of the transmitter")), "{:?}", data.remarks);
+    }
+    // Without the measurement there is nothing better than the editor, and that is said.
+    let alone = read_first(&source(vec![("1/pdata/1/proc", PROCS.into()), ("1/pdata/1/1r", ints(0..8))]));
+    assert!(alone.remarks.iter().any(|r| r.contains("settings of the editor")), "{:?}", alone.remarks);
+    // What was saved with the spectrum counts, also beside other settings in the editor.
+    assert_eq!(axis(&read_first(&one("1/pdata/1/procs", PROCS.into())), 0).0, 10.0);
+    let other = with(PROCS, &[("OFFSET", "11")]);
+    assert_eq!(axis(&read_first(&one("1/pdata/1/procs", other)), 0).0, 11.0);
+
+    // The indirect dimension in the same way.
+    let plane = source(vec![
+        ("1/acqus", with(ACQUS, HSQC)),
+        ("1/acqu2s", with(ACQU2S, &[("SW", "200")])),
+        ("1/pdata/1/procs", PROCS.into()),
+        ("1/pdata/1/proc2", with(PROC2S, &[("OFFSET", "20")])),
+        ("1/pdata/1/2rr", ints(0..32)),
+    ]);
+    let (first, width) = axis(&read_first(&plane), 0);
+    assert!((first - 200.0).abs() < 0.02 && (width + 200.0).abs() < 0.03, "{first} {width}");
+}

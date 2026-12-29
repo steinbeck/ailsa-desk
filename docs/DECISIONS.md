@@ -404,6 +404,12 @@ place without a carbon become signals of the spectrum if they would be used at o
 beside the other correlations of the proton, no streak, side lobe or foot. The doubts name them by the carbon shift they agree on. No atom and no correlation is made of them. *Why:* a quaternary
 carbon that is too weak, or was taken for an impurity, left no trace, and the search went on with a carbon about which nothing is known.
 
+**D-100 A candidate is named by InChIKey and SMILES.** Written with a space between them, everywhere one is picked: conclusion, judgement,
+comparison, export, tools of the AI. The InChIKey alone is taken as long as only one candidate has it; if several do, the app refuses
+and lists the names. *Why:* the standard InChI merges some tautomers, 2-pyridone and 2-hydroxypyridine for one. They are two
+structures with different shifts, and whoever picked the second one got a conclusion on the first. Conclusions and judgements have
+always stored the SMILES as well, so older projects need no change.
+
 ## Review of the plan
 
 A reviewer who knew only the assignment and the plan raised 8 severe and 15 further objections on 2026-12-28. Taken over:

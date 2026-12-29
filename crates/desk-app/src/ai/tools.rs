@@ -160,7 +160,7 @@ const QUESTIONS: &[Question] = &[
         text: "One candidate atom by atom: bonds, measured and predicted shifts, and a drawing.",
         input: || {
             json!({ "type": "object", "required": ["key"], "properties": {
-            "key": { "type": "string", "description": "InChIKey as listed in result.look." },
+            "key": { "type": "string", "description": "InChIKey as listed in result.look; with a space and the SMILES behind it if several share it." },
             "run": { "type": "string", "description": "Id of a search. Without it the present entries." } } })
         },
         answer: |t, input, call| {
@@ -171,7 +171,7 @@ const QUESTIONS: &[Question] = &[
             }
             let p: P = take(input)?;
             let found = t.found(p.run.as_ref(), call)?;
-            let candidate = found.ranked.items.iter().find(|c| c.key == p.key).ok_or_else(|| {
+            let candidate = candidates::find(&found.ranked.items, &p.key)?.ok_or_else(|| {
                 Refusal::invalid(text!("{} is not among the candidates.", "{} ist nicht unter den Kandidaten."; p.key))
             })?;
             let words = describe::candidate(&found.state, candidate);
@@ -184,7 +184,7 @@ const QUESTIONS: &[Question] = &[
         text: "What separates two or three candidates: the correlations that span a different number of bonds in them, those first that some can explain and others cannot. Held ones count as well: one that fits only one of the candidates is an argument. Look at its cross-peak before you rely on it.",
         input: || {
             json!({ "type": "object", "required": ["keys"], "properties": {
-            "keys": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 3, "description": "InChIKeys as listed in result.look." } } })
+            "keys": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 3, "description": "InChIKeys as listed in result.look; with a space and the SMILES behind it if several share one." } } })
         },
         answer: |t, input, call| {
             #[derive(Deserialize)]
@@ -194,7 +194,7 @@ const QUESTIONS: &[Question] = &[
             let p: P = take(input)?;
             let found = t.found(None, call)?;
             let candidate = |key: &String| {
-                found.ranked.items.iter().find(|c| c.key == *key).ok_or_else(|| {
+                candidates::find(&found.ranked.items, key)?.ok_or_else(|| {
                     Refusal::invalid(
                         text!("{} is not among the candidates.", "{} ist nicht unter den Kandidaten."; key),
                     )

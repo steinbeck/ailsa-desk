@@ -13,7 +13,7 @@ at: string, actor: Actor,
 /**
  * The entries are those after this step.
  */
-step: number, state: RunState, outcome: SearchOutcome, structures: number, 
+step: number, state: RunState, outcome: SearchOutcome, structures: number, seconds: number, 
 /**
  * Correlations that were allowed to span more bonds than usual.
  */
