@@ -253,7 +253,7 @@ fn named(state: &State, posed: &Posed, line: &Line) -> InputLine {
         }
         "max_solutions" => setting(text!(
             "one more than the largest number of assignments, to notice a list cut short",
-            "eine mehr als die größte Lösungszahl, um eine abgeschnittene Liste zu bemerken"
+            "eine mehr als die größte Zahl der Zuordnungen, um eine abgeschnittene Liste zu bemerken"
         )),
         from => {
             if let Some(size) = from.strip_prefix("ring:") {
