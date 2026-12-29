@@ -276,6 +276,7 @@ jobs:
           arguments: --all-features
       # The same list for the npm packages of page, shell and end-to-end tests. First a check that it would fail.
       - run: python3 -m unittest tools/test_npm_licences.py
+      - run: python3 -m unittest tools/test_release_page.py
       - run: python3 tools/npm_licences.py
 
   features:

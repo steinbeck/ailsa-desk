@@ -2,7 +2,8 @@
 
 1. `python3 tools/version.py --set 0.2.0`, then `cargo check` so that `Cargo.lock` follows.
 2. Write `changes/0.2.0.en.md` and `changes/0.2.0.de.md`: what is new, for the people who use the app. The app shows this text, as
-   plain text, before anybody updates. It also becomes the text of the release.
+   plain text, before anybody updates. `tools/release_page.py` makes the page of the release from it: a short line that stands alone
+   becomes a heading.
    The list of known gaps is kept in `changes/known-gaps.json`; `python3 tools/gaps.py --write` puts it into these notes and the README. It
    refuses to touch the notes of a version that has a tag, so step 1 comes first.
    In `CHANGELOG.md` the date takes the place of "not yet released". *Unreleased* has to be
