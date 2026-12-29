@@ -84,7 +84,7 @@ pub(crate) fn with_lab<T>(
     let lab = Lab {
         engine: &lsd,
         folder: scratch.path(),
-        limits: Limits { time: PATIENCE, solutions: 3000, combinations: 24, parallel: parallel() },
+        limits: Limits { time: PATIENCE, solutions: 3000, combinations: 200, parallel: parallel() },
         cancel: &cancel,
     };
     work(&lab).map_err(|e| trouble(&e))

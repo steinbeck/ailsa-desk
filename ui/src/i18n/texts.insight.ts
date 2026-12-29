@@ -99,7 +99,6 @@ export const insightTexts = define({
     en: "all {m} compared carbons within the usual range",
     de: "alle {m} verglichenen Kohlenstoffe im üblichen Bereich",
   },
-  "atoms.notANumber": { en: "“{text}” is not a number.", de: "„{text}“ ist keine Zahl." },
   "doubts.counting": {
     en: "Counting again. The numbers belong to the entries before the last change.",
     de: "Wird neu gezählt. Die Zahlen gehören zu den Einträgen vor der letzten Änderung.",
