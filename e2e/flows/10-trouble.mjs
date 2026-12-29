@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, copyFileSync, mkdtempSync, openSync, readFileSync, statSync, writeSync } from "node:fs";
+import { closeSync, copyFileSync, fstatSync, mkdtempSync, openSync, readFileSync, statSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { endCore, sleep, until } from "../lib/app.mjs";
@@ -334,8 +334,8 @@ export default async function flow({ start, step, shot, program, python, example
     await sleep(1500);
     const broken = join(folder, "Beschädigt.ailsadesk");
     copyFileSync(project, broken);
-    const size = statSync(broken).size;
     const file = openSync(broken, "r+");
+    const { size } = fstatSync(file);
     // As a failing stick leaves them: one near the beginning, one in the middle.
     writeSync(file, Buffer.alloc(3000, 0x5a), 0, 3000, 12_288);
     writeSync(file, Buffer.alloc(9000, 0x5a), 0, 9000, Math.round(size * 0.55));
