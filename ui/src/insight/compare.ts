@@ -1,6 +1,6 @@
 /** What separates the structures on the screen and what all candidates share, asked of the core; and judging them. */
 import { useEffect, useState } from "react";
-import { useCandidates } from "../core/candidates";
+import { nameOf, useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
 import { useAll, useProject } from "../core/project";
@@ -17,7 +17,7 @@ export function useCompared(shown: readonly Candidate[]): Compared | null {
   const entities = useProject(s => s.entities);
   const list = useCandidates(s => s.list);
   // Another assignment of the signals is another drawing of the same structure.
-  const of = shown.map(c => `${c.key} ${c.bonds.map(b => `${b.a}-${b.b}`).join()}`).join("|");
+  const of = shown.map(c => `${nameOf(c)} ${c.bonds.map(b => `${b.a}-${b.b}`).join()}`).join("|");
   // biome-ignore lint/correctness/useExhaustiveDependencies: `of` names the structures, `entities` the correlations
   useEffect(() => {
     if (shown.length < 2) return;
@@ -53,15 +53,16 @@ export function useShared(): { shared: Shared | null; busy: boolean } {
   return answer;
 }
 
-export const useJudgement = (key: string): Judgement | null => useAll("judgement").find(j => j.key === key) ?? null;
+export const useJudgement = (name: string): Judgement | null =>
+  useAll("judgement").find(j => nameOf(j) === name) ?? null;
 
 /** Favours or rejects a candidate; without a verdict the judgement is taken back. */
-export async function judge(key: string, verdict: Verdict | null, reason: string): Promise<boolean> {
+export async function judge(name: string, verdict: Verdict | null, reason: string): Promise<boolean> {
   if (verdict) {
     const known = [...useProject.getState().entities.values()].some(
-      e => e.type === "ranking" && e.best.some(c => c.key === key),
+      e => e.type === "ranking" && e.best.some(c => nameOf(c) === name),
     );
     if (!known && !(await rankedRun())) return false;
   }
-  return (await attempt(run("candidates.judge", { key, verdict, reason }))) !== null;
+  return (await attempt(run("candidates.judge", { key: name, verdict, reason }))) !== null;
 }

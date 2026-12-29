@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Checkbox, Radio, RadioGroup } from "react-aria-components";
 import { Reviews } from "../ai/Reviews";
-import { useCandidates } from "../core/candidates";
+import { nameOf, useCandidates } from "../core/candidates";
 import { request, run } from "../core/client";
 import { attempt, complain } from "../core/notice";
 import { useAll, useIsPast } from "../core/project";
@@ -39,7 +39,7 @@ function ConcludeForm() {
   const [kind, setKind] = useState<ConclusionKind>(
     items.length === 0 ? "nothing_fits" : tied ? "undecided" : "proposal",
   );
-  const [key, setKey] = useState<string>(wanted ?? items[0]?.key ?? "");
+  const [key, setKey] = useState<string>(wanted ?? (items[0] ? nameOf(items[0]) : ""));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [own, setOwn] = useState("");
@@ -111,7 +111,7 @@ function ConcludeForm() {
           value={key}
           onChange={setKey}
           options={items.slice(0, 12).map((c, i) => ({
-            key: c.key,
+            key: nameOf(c),
             text: t("conclude.candidate", { n: i + 1, mean: c.mean === null ? "–" : ppm(c.mean, 1), smiles: c.smiles }),
           }))}
         />
@@ -181,7 +181,7 @@ export function ConclusionNow() {
   const t = useT();
   const past = useIsPast();
   const now = useConclusion();
-  const place = useCandidates(s => (now?.key ? (s.list?.items.findIndex(c => c.key === now.key) ?? -1) : -1));
+  const place = useCandidates(s => s.list?.items.findIndex(c => c.key === now?.key && c.smiles === now.smiles) ?? -1);
   if (!now) return null;
   return (
     <div className="conclusion" data-kind={now.kind}>

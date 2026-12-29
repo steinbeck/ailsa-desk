@@ -143,11 +143,13 @@ fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> 
         Some(Err(refusal)) => (None, Some(refusal.text)),
         None => (None, None),
     };
-    let wanted = key.or(conclusion.as_ref().and_then(|c| c.key.as_deref()));
-    let chosen = list.as_ref().and_then(|l| match wanted {
-        Some(key) => l.items.iter().find(|c| c.key == key),
-        None => l.items.first(),
-    });
+    let concluded = conclusion.as_ref().and_then(Conclusion::structure);
+    let wanted = key.or(concluded.as_deref());
+    let chosen = match (&list, wanted) {
+        (Some(l), Some(name)) => crate::candidates::find(&l.items, name)?,
+        (Some(l), None) => l.items.first(),
+        (None, _) => None,
+    };
     let mut chosen = chosen.cloned();
     let mut trouble = trouble;
     let mut from_file = false;
@@ -156,7 +158,7 @@ fn gather_from(app: &App, state: Arc<State>, key: Option<&str>, most: usize) -> 
             Ok(None) => {}
             Ok(Some(mut own)) => {
                 // Its place in the list, if the search found it as well.
-                own.rank = list.as_ref().and_then(|l| l.items.iter().find(|c| c.key == own.key)).map_or(0, |c| c.rank);
+                own.rank = list.as_ref().and_then(|l| l.items.iter().find(|c| c.same(&own))).map_or(0, |c| c.rank);
                 (chosen, from_file) = (Some(own), true);
             }
             // Another structure must not take its place.

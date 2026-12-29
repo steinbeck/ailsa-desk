@@ -14,7 +14,7 @@ pub use atoms::in_order;
 
 pub use atoms::next_label;
 pub use bonds::{named as bonds_named, next_charge, possible as possible_bonds, unusual as unusual_bonds};
-pub use conclude::consent as take_down_consent;
+pub use conclude::{consent as take_down_consent, which_one};
 pub use misc::{free_label, kind_name, with_charge};
 pub use rules::rule_sentence;
 

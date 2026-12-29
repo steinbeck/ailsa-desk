@@ -511,7 +511,7 @@
    "behaviour": "A run shows time and number of solutions while it works, can be cancelled and ends at its time limit.",
    "check": "Performed in the app; no process is left behind.",
    "passes": false,
-   "evidence": ""
+   "evidence": "By the author, to be confirmed by a reviewer: crates/desk-app/tests/search_time.rs (time told every second, limits of 3 and 4 s kept, stopped before its time); ui/dev/check-candidates.mjs, light and dark, both languages. Processes left behind were not looked at here."
   },
   {
    "id": "solve-15",
@@ -519,7 +519,7 @@
    "behaviour": "No solution, time limit, solution limit, cancelled, failed and not run look and read differently.",
    "check": "Each state produced in the app.",
    "passes": false,
-   "evidence": ""
+   "evidence": "By the author, to be confirmed by a reviewer: ui/tests/outcomes.test.ts (nine outcomes, both languages, with 0, 1 and 7 structures found); five of them produced in the app with ui/dev/check-candidates.mjs. Refused, failed, not run and the limit of combinations were not produced there."
   },
   {
    "id": "solve-16",

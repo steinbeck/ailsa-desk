@@ -3,7 +3,7 @@ import type { Id } from "./Id";
 
 export type Ranked = { rank: number, 
 /**
- * InChIKey of the constitution.
+ * InChIKey of the constitution. Tautomers can share it; with the SMILES it names one structure.
  */
 key: string, smiles: string, 
 /**

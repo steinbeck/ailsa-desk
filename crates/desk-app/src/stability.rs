@@ -194,8 +194,8 @@ pub fn look(app: &App, state: &State) -> Result<Stability, Refusal> {
                 stage.long = long_in(state, &posed.problem, &stored, first);
             }
             if let Some(present) = stages.first().and_then(|s| s.first.as_ref()) {
-                stage.stays = stage.first.as_ref().map(|f| f.key == present.key);
-                stage.place = list.items.iter().find(|c| c.key == present.key).map(|c| c.rank);
+                stage.stays = stage.first.as_ref().map(|f| f.same(present));
+                stage.place = list.items.iter().find(|c| c.same(present)).map(|c| c.rank);
             }
         }
         stages.push(stage);
@@ -208,7 +208,7 @@ fn tell(app: &App, job: u64, done: usize, of: usize, n: u8) {
         1 => text!("one long-range coupling", "eine Fernkopplung"),
         n => text!("{} long-range couplings", "{} Fernkopplungen"; n),
     };
-    let state = JobState::Running { done: done as u64, total: Some(of as u64), text: Some(text) };
+    let state = JobState::Running { done: done as u64, total: Some(of as u64), text: Some(text), time: None };
     app.tell(Event::Job { job, kind: JOB.into(), about: None, state });
 }
 

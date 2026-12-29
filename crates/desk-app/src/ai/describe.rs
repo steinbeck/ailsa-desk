@@ -11,6 +11,7 @@ use crate::scale::{Scale, scale};
 use crate::stability::Stability;
 use desk_core::exec::in_order;
 use desk_core::journal::Entry;
+use desk_core::model::named::Named;
 use desk_core::model::{
     Actor, Atom, Bond, Choice, Conclusion, Fragment, Hybrid, Id, Judgement, Link, LinkKind, LinkStatus, NeighbourRule,
     Note, Origin, Peak, Range, SearchOutcome, Spectrum, SpectrumKind,
@@ -153,10 +154,10 @@ pub fn overview(state: &State) -> String {
         let _ = writeln!(out, "Note {}{about} by {}: {:?}", note.id, by(&note.origin), note.text);
     }
     if let Some(c) = state.all::<Conclusion>().filter(|c| !c.withdrawn).last() {
-        let _ = writeln!(out, "Present conclusion {}: {} {}", c.id, word(&c.kind), c.key.as_deref().unwrap_or(""));
+        let _ = writeln!(out, "Present conclusion {}: {} {}", c.id, word(&c.kind), c.structure().unwrap_or_default());
     }
     for j in state.all::<Judgement>() {
-        let _ = writeln!(out, "Candidate {} {} by {}: {}", j.key, word(&j.verdict), by(&j.origin), j.reason);
+        let _ = writeln!(out, "Candidate {} {} by {}: {}", j.name(), word(&j.verdict), by(&j.origin), j.reason);
     }
     out
 }
@@ -314,7 +315,7 @@ fn says(outcome: SearchOutcome) -> &'static str {
         SearchOutcome::Solutions => "complete: these are all structures that satisfy the entries",
         SearchOutcome::NoSolution => "complete: no structure satisfies the entries",
         SearchOutcome::TimeLimit => "INCOMPLETE: stopped by the clock, there may be more",
-        SearchOutcome::SolutionLimit => "INCOMPLETE: stopped at the largest number of solutions, there are more",
+        SearchOutcome::SolutionLimit => "INCOMPLETE: stopped at the largest number of solutions, there may be more",
         SearchOutcome::CombinationLimit => "INCOMPLETE: not every open alternative was searched",
         SearchOutcome::Cancelled => "INCOMPLETE: cancelled",
         SearchOutcome::Refused => "the search could not begin; what has to be said about the result gives the reason",
@@ -340,6 +341,13 @@ pub fn result(state: &State, outcome: SearchOutcome, list: &CandidateList, most:
         let _ = writeln!(
             out,
             "rank  key  mean deviation  largest (at)  outside  separated from the first by shifts  SMILES"
+        );
+    }
+    let shared = |c: &Candidate| list.items.iter().filter(|other| other.key == c.key).count() > 1;
+    if list.items.iter().take(most).any(shared) {
+        let _ = writeln!(
+            out,
+            "Tautomers share an InChIKey here. Name one of them by both: the key, a space, the SMILES. Only the SMILES tells them apart."
         );
     }
     for c in list.items.iter().take(most) {
@@ -437,7 +445,7 @@ pub fn shared(state: &State, shared: Option<&Shared>) -> String {
         return "There are fewer than two candidates that know which atom is which signal.".into();
     };
     let label = |id: &Id| state.get::<Atom>(id).map_or_else(|| id.to_string(), |a| format!("{id} {}", a.label));
-    let found = if s.complete { "" } else { " found so far; there are more" };
+    let found = if s.complete { "" } else { " found so far; there may be more" };
     let mut out = format!("{} candidates{found}. {} bonds are in all of them.\n", s.candidates, s.settled);
     let rings: Vec<String> = s.rings.iter().map(|r| format!("{}: {}", r.size, r.candidates)).collect();
     let _ = writeln!(out, "Candidates with a ring of this size: {}", rings.join(", "));
