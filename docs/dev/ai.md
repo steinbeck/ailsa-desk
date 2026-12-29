@@ -112,8 +112,8 @@ each request, wait for `stopped` beside everything else, and give each failure i
 The core refuses such a command with `human_decision` and keeps the changes it would have made (`Desk::objected`).
 `desk-app/src/ai/wish.rs` puts them into words, `Wish` carries them with the reason to the window, and the same command goes
 through once if the person agrees. Tell a new kind of entry there how it is called and what it says.
-What a person removed is recognised by its place (`desk-core/src/removed.rs`): one by one it is asked about, searches and proposals leave
-it out and name it in their answer.
+What a person removed is recognised by its place, and atoms without a shift by their number (`desk-core/src/removed.rs`): one by one it is
+asked about, searches and proposals leave it out and name it in their answer.
 
 ## Tests
 

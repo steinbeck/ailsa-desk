@@ -131,8 +131,8 @@ Everything described on this page can be tried out. That does not mean that it i
   a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
 - That a real AI asks before it changes a decision of yours has only been shown with a simulated one. Look at your decisions
   after a run.
-- An AI asks before it brings back what you removed, but the app does not recognise removed integrals and removed atoms without
-  a shift. Look at them after a run.
+- An AI asks before it brings back what you removed. Version 0.1.0 does not recognise removed integrals and removed atoms without
+  a shift; look at them after a run. Later versions do.
 - Notes in a project from somebody else reach the AI as if you had written them. Read them before you start a run.
 
 **Installing and starting**

@@ -171,10 +171,18 @@ impl<'a> Transaction<'a> {
 
     /// The differences to the state the transaction started from; entities put back unchanged do not appear.
     pub fn finish(self) -> Vec<Change> {
-        let base = self.base;
+        self.changes()
+    }
+
+    /// The same while the work goes on.
+    pub(crate) fn changes(&self) -> Vec<Change> {
         self.touched
-            .into_iter()
-            .map(|(id, after)| Change { before: base.get_entity(&id).cloned(), id, after })
+            .iter()
+            .map(|(id, after)| Change {
+                id: id.clone(),
+                before: self.base.get_entity(id).cloned(),
+                after: after.clone(),
+            })
             .filter(|c| c.before != c.after)
             .collect()
     }

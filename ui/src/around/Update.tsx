@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { ProgressBar } from "react-aria-components";
 import { setPreferences, usePreferences } from "../core/preferences";
 import { shell } from "../core/transport";
-import { hasNews, lookForUpdate, openUpdate, useUpdate } from "../core/updates";
+import { answered, hasNews, isToldOfFailure, lookForUpdate, openUpdate, useUpdate } from "../core/updates";
 import { language, useT } from "../i18n";
 import { Button } from "../parts";
 import { OnOff } from "../parts/fields";
@@ -14,7 +14,10 @@ export function UpdateQuestion() {
   const t = useT();
   const open = usePreferences(s => s.updates.check) === null;
   if (!open || !shell.updates) return null;
-  const answer = (check: boolean) => void setPreferences({ updates: { check } });
+  const answer = (check: boolean) => {
+    answered(check);
+    void setPreferences({ updates: { check } });
+  };
   return (
     <section className="update-question" aria-label={t("update.question")}>
       <p>
@@ -36,6 +39,14 @@ export function UpdateQuestion() {
 export function UpdateNews() {
   const t = useT();
   const state = useUpdate(s => s.state);
+  const failed = useUpdate(isToldOfFailure);
+  if (failed) {
+    return (
+      <Button look="quiet" small className="update-news attention" onPress={openUpdate}>
+        {t("update.failedShort")}
+      </Button>
+    );
+  }
   if (!hasNews(state) || !("version" in state)) return null;
   const text =
     state.kind === "loading"

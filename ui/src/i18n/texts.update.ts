@@ -34,6 +34,7 @@ export const update = define({
   "update.readyShort": { en: "Install version {version}", de: "Fassung {version} installieren" },
   "update.install": { en: "Install and restart", de: "Installieren und neu starten" },
   "update.installing": { en: "The new version is being installed…", de: "Die neue Fassung wird installiert…" },
+  "update.failedShort": { en: "Looking for new versions failed…", de: "Suche nach neuen Fassungen gescheitert…" },
   "update.failed.unreachable": {
     en: "The page of the releases could not be reached.",
     de: "Die Seite der Veröffentlichungen war nicht zu erreichen.",

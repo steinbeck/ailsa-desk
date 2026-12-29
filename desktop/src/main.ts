@@ -26,6 +26,7 @@ import { pdfOf, writeWhole } from "./pdf.ts";
 import { pickProperties } from "./pick.ts";
 import { coreEnvironment, places, referenceFolder } from "./places.ts";
 import { afterStart, atStart, wayFor } from "./update/install.ts";
+import { lineFor } from "./update/words.ts";
 import { Updates } from "./update.ts";
 import { type Language, word } from "./words.ts";
 
@@ -245,7 +246,7 @@ async function renew(): Promise<void> {
   await last?.end();
   const start = await updates.exchange(pending);
   if (!start) {
-    note(`update failed: ${JSON.stringify(updates.now())}`);
+    note("update failed, the version before goes on");
     window?.webContents.reload();
     return;
   }
@@ -358,7 +359,11 @@ void app.whenReady().then(async () => {
     app.getVersion(),
     app.isPackaged ? wayFor(process.platform, process.execPath, process.env) : { kind: "visit" },
     join(app.getPath("userData"), "updates"),
-    state => window?.webContents.send("update", state),
+    state => {
+      const line = lineFor(state);
+      if (line) note(line);
+      window?.webContents.send("update", state);
+    },
   );
   void updates.tidy();
   connect();

@@ -19,6 +19,7 @@ import { test } from "node:test";
 import { afterStart, atStart, install, wayFor } from "../src/update/install.ts";
 import { Damaged, load } from "../src/update/load.ts";
 import { newer, readManifest, Untrusted } from "../src/update/manifest.ts";
+import { lineFor } from "../src/update/words.ts";
 
 const folder = () => mkdtempSync(join(tmpdir(), "Prüfung "));
 const pair = () => {
@@ -275,4 +276,10 @@ test("a release is looked at as a whole before anybody can see it", () => {
   assert.match(look(join(import.meta.dirname, "..", "update-keys.json")), /would not believe update\.json/);
   writeFileSync(`${app}-win-x64.exe`, "win-x64.exe, changed");
   assert.match(look(keys), /win-x64\.exe is not what update\.json says/);
+});
+
+test("a failure leaves its reason in the log, on one line", () => {
+  const line = lineFor({ kind: "failed", why: "unreachable", detail: "net::ERR_NAME_NOT_RESOLVED\n at fetch" });
+  assert.equal(line, "no new version (unreachable): net::ERR_NAME_NOT_RESOLVED at fetch");
+  assert.equal(lineFor({ kind: "current", version: "0.1.0" }), null);
 });
