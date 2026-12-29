@@ -204,7 +204,7 @@ pub fn start(app: &Arc<App>, actor: &Actor, why: Option<String>, long_range: Opt
 /// out afterwards.
 fn before_check(solutions: u32) -> Text {
     text!(
-        "{} ⟨solution|solutions⟩ so far, before the check", "bisher {} ⟨Lösung|Lösungen⟩, noch vor der Prüfung";
+        "{} ⟨assignment|assignments⟩ of the signals so far, before the check", "bisher {} ⟨Zuordnung|Zuordnungen⟩ der Signale, noch vor der Prüfung";
         solutions
     )
 }
@@ -380,8 +380,8 @@ fn summary(outcome: Outcome, n: usize) -> Text {
             "Suche durch die Zeitgrenze beendet; bisher {} ⟨Struktur|Strukturen⟩, es kann mehr geben"; n
         ),
         Outcome::SolutionLimit => text!(
-            "Search stopped at the largest number of solutions; {} ⟨structure|structures⟩ so far, there may be more",
-            "Suche bei der größten Lösungszahl beendet; bisher {} ⟨Struktur|Strukturen⟩, es kann mehr geben"; n
+            "Search stopped at the largest number of assignments; {} ⟨structure|structures⟩ so far, there may be more",
+            "Suche bei der größten Zahl von Zuordnungen beendet; bisher {} ⟨Struktur|Strukturen⟩, es kann mehr geben"; n
         ),
         Outcome::CombinationLimit => text!(
             "Not every combination was searched; {} ⟨structure|structures⟩ so far",

@@ -256,7 +256,7 @@ fn in_search(before: &SearchSettings, after: &SearchSettings) -> Vec<Altered> {
         ),
         (
             before.max_solutions != after.max_solutions,
-            text!("most solutions", "Höchstzahl der Lösungen"),
+            text!("most assignments of the signals", "Höchstzahl der Zuordnungen"),
             number(before.max_solutions),
             number(after.max_solutions),
         ),

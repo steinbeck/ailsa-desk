@@ -6,7 +6,7 @@ words: Wasserstoff, Hybridisierung, CH, CH2, CH3, Summenformel, Bilanz, Bindung,
 ---
 Die Liste links ist das Rückgrat des Falls. Jedes Atom heißt nach seiner Verschiebung, denn die siehst Du im Spektrum. Die kleinen Namen (C1, O2) stehen im Verlauf und in der LSD-Eingabe.
 
-Jede Zeile zeigt Wasserstoffe, Hybridisierung, feste Bindungen und die Zahl der HMBC-Partner. Ein Ausrufezeichen sagt, dass eine Methylgruppe mehr als vier Partner hat. Mindestens einer davon muss dann weiter als drei Bindungen entfernt sein.
+Jede Zeile zeigt Wasserstoffe, Hybridisierung, feste Bindungen und die Zahl der HMBC-Partner. Zweifelhafte Partner, zurückgehalten als Rauschen oder mit weniger als einem Zehntel des stärksten Signals, stehen hinter einem Plus: *5+2*. Ein Ausrufezeichen sagt, dass eine Methylgruppe mehr als vier Partner hat. Mindestens einer davon muss dann weiter als drei Bindungen entfernt sein.
 
 ## Offenlassen, was Du nicht weißt
 

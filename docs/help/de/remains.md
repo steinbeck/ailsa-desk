@@ -11,7 +11,7 @@ Nach jedem Schritt sucht die App im Hintergrund neu und sagt, wie viele Struktur
 - **6 Strukturen:** verschiedene Moleküle. Darunter steht manchmal die Zahl der Zuordnungen: dasselbe Molekül, aber mit anders verteilten Signalen.
 - **1 Struktur:** kein Beweis. Es heißt nur, dass alles andere einem Eintrag widerspricht, und Einträge können falsch sein. Sieh Dir die Abweichung und die [Zweifel](doubts.md) an.
 - **Keine Struktur passt:** Mindestens ein Eintrag ist falsch oder zu streng. Die Ansicht [Zweifel](doubts.md) sucht danach.
-- **Mindestens 3000; die Lösungsgrenze war erreicht**, oder **nach 8 s war die Zeit um:** Die Suche ist unvollständig. Was gefunden wurde, passt, aber es kann mehr geben. Die Zahl sagt nichts darüber, was sonst möglich ist, bis mehr Einträge die Suche vollständig machen.
+- **Mindestens 3000; die Grenze der Zuordnungen war erreicht**, oder **nach 8 s war die Zeit um:** Die Suche ist unvollständig. Was gefunden wurde, passt, aber es kann mehr geben. Die Zahl sagt nichts darüber, was sonst möglich ist, bis mehr Einträge die Suche vollständig machen.
 
 ## Die Kandidaten
 

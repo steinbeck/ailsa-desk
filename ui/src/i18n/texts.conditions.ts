@@ -143,10 +143,10 @@ export const conditionTexts = define({
   },
   "search.limits": { en: "Limits of a search you start", de: "Grenzen einer gestarteten Suche" },
   "search.time": { en: "Time", de: "Zeit" },
-  "search.solutions": { en: "Solutions before the check", de: "Lösungen vor der Prüfung" },
+  "search.solutions": { en: "Assignments before the check", de: "Zuordnungen vor der Prüfung" },
   "search.solutionsHint": {
-    en: "A solution is one assignment of the signals; one structure can have many. If the limit is reached, the result says so.",
-    de: "Eine Lösung ist eine Zuordnung der Signale; eine Struktur kann viele haben. Wird die Grenze erreicht, sagt es das Ergebnis.",
+    en: "One structure can have many assignments of the signals, and each counts. If the limit is reached, the result says so.",
+    de: "Eine Struktur kann viele Zuordnungen der Signale haben, und jede zählt. Wird die Grenze erreicht, sagt es das Ergebnis.",
   },
   "search.combinations": { en: "Combinations", de: "Kombinationen" },
   "search.combinationsHint": {
@@ -163,8 +163,8 @@ export const conditionTexts = define({
   "search.byHand": { en: "with the input written by hand", de: "mit der von Hand geschriebenen Eingabe" },
   "search.result": { en: "{engine}, {s} s", de: "{engine}, {s} s" },
   "search.removed": {
-    en: "The app removed {n} ⟨solution that violates|solutions that violate⟩ something the engine could not be told exactly.",
-    de: "Die App hat {n} ⟨Lösung entfernt, die etwas verletzt|Lösungen entfernt, die etwas verletzen⟩, das sich der Engine nicht genau sagen ließ.",
+    en: "The app removed {n} ⟨assignment that violates|assignments that violate⟩ something the engine could not be told exactly.",
+    de: "Die App hat {n} ⟨Zuordnung entfernt, die etwas verletzt|Zuordnungen entfernt, die etwas verletzen⟩, das sich der Engine nicht genau sagen ließ.",
   },
 
   "input.combination": { en: "Combination", de: "Kombination" },

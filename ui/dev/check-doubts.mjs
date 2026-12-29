@@ -201,7 +201,20 @@ check(
   "the order gives its number",
   /\d\.\d (behind|dahinter)/.test((await page.locator(".candidate-behind").first().textContent()) ?? ""),
 );
-check("the exclamation mark is explained", (await page.locator(".atoms ~ .too-many").count()) === 1);
+const methyl = await page
+  .locator(".atom-row", { hasText: "17.83" })
+  .locator(".atom-partners > [aria-hidden]")
+  .textContent();
+check("sure and doubtful partners are counted apart", methyl === "5+2!", methyl);
+const bonds = report.locator(".claim", { hasText: word("These bonds follow", "Diese Bindungen ergeben sich") }).first();
+if (await bonds.count()) {
+  await bonds.click();
+  await page.locator(".evidence-card").first().waitFor();
+  check("a statement about bonds leads to its atoms", (await page.locator(".evidence-shifts").count()) === 0);
+  check("with the lines given to the engine", /MULT/.test((await page.locator(".evidence").textContent()) ?? ""));
+  await shot("evidence-atoms");
+}
+check("the exclamation mark is explained", (await page.locator(".atoms ~ .too-many.attention").count()) === 1);
 
 // A quaternary carbon taken for an impurity: its cross-peaks still tell of it
 await workedExample(page, [117.32]);

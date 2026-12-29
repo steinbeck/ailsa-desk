@@ -16,7 +16,7 @@ import type { Link } from "../generated/Link";
 import type { LinkKind } from "../generated/LinkKind";
 import type { LinkStatus } from "../generated/LinkStatus";
 import { ppm, useT } from "../i18n";
-import { partnersOf, TooManyMark, tooManyPartners } from "../panels/Atoms";
+import { PartnerCount, partnersOf, partnerWords, TooManyMark, tooManyPartners, useSorted } from "../panels/Atoms";
 import { describeLink, Legend, LinkBar, LinkMark } from "./LinkBar";
 import { LinksList } from "./LinksList";
 
@@ -87,6 +87,7 @@ const countOf = (links: readonly Link[], kind: LinkKind | "all") =>
 
 function LinksTable() {
   const t = useT();
+  const sorted = useSorted();
   const atoms = useAll("atom");
   const links = useAll("link");
   const rows = useMemo(
@@ -224,11 +225,15 @@ function LinksTable() {
             </th>
             {columns.map(c => {
               const partners = partnersOf(c.id, links);
-              const many = tooManyPartners(c, partners);
+              const { sure, doubtful } = sorted(partners);
+              const many = tooManyPartners(c, sure);
               return (
-                <td key={c.id} className={`grid-foot ${many ? "attention" : ""}`}>
-                  {partners.length || ""}
-                  {many ? "!" : ""}
+                <td
+                  key={c.id}
+                  className={`grid-foot ${many ? "attention" : ""}`}
+                  title={partnerWords(t, sure.length, doubtful.length, many) || undefined}
+                >
+                  <PartnerCount sure={sure.length} doubtful={doubtful.length} many={many} />
                 </td>
               );
             })}

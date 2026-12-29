@@ -47,12 +47,12 @@ pub fn set(tx: &mut Transaction<'_>, command: &Command) -> Result {
     if let Some(limit) = *max_solutions {
         if !(1..=200_000).contains(&limit) {
             return Err(Refusal::invalid(text!(
-                "The limit of solutions lies between 1 and 200000.",
-                "Die Lösungsgrenze liegt zwischen 1 und 200000."
+                "The limit of assignments lies between 1 and 200000.",
+                "Die Grenze der Zuordnungen liegt zwischen 1 und 200000."
             )));
         }
         settings.max_solutions = limit;
-        said.push(text!("at most {} ⟨solution|solutions⟩", "höchstens {} ⟨Lösung|Lösungen⟩"; limit));
+        said.push(text!("at most {} ⟨assignment|assignments⟩ of the signals", "höchstens {} ⟨Zuordnung|Zuordnungen⟩ der Signale"; limit));
     }
     if let Some(n) = *long_range {
         if n > 9 {
