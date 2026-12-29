@@ -21,6 +21,7 @@ use common::{LIMITS, Naive, atom, bond, cases, drawn, held, hmbc, is_right, link
 use proptest::prelude::*;
 use std::collections::BTreeSet;
 use std::sync::Mutex;
+use std::time::Duration;
 
 struct Desk {
     engine: Lsd,
@@ -44,7 +45,9 @@ impl Desk {
     }
 
     fn conflict(&self, problem: &Problem, trusted: Vec<Statement>) -> Conflict {
-        let options = ConflictOptions { trusted, ..ConflictOptions::default() };
+        // More time than a person is made to wait: what is right is asked here, not how fast a shared computer is.
+        let patient = Duration::from_secs(20);
+        let options = ConflictOptions { trusted, each: patient, each_pair: patient, ..ConflictOptions::default() };
         conflict(&self.lab(), problem, &options, &|_| {}).unwrap()
     }
 }

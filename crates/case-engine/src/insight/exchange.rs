@@ -5,12 +5,11 @@
 //! finds every exchange. If something fits then, and with all correlations, the atoms are as good a suspect as any of these.
 
 use super::Bench;
-use super::conflict::Listed;
+use super::conflict::{ConflictOptions, Listed};
 use crate::graph::Structure;
 use crate::problem::{Problem, Statement};
 use crate::search::{Limits, Outcome};
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
 
 /// What an atom would have to be. At least one of both differs from what was decided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -20,16 +19,13 @@ pub struct Changed {
     pub hybrid: u8,
 }
 
-/// For a single pair. Most need a few hundredths of a second.
-const PATIENCE: Duration = Duration::from_secs(1);
-
 /// Pairs of atoms that would let something fit, each with one way in which it does. Pairs with an atom that the
 /// contradictory statements name come first; the time may not be enough for all.
 pub(super) fn exchanges(
     bench: &Bench<'_>,
     problem: &Problem,
     core: &[Statement],
-    most_runs: usize,
+    options: &ConflictOptions,
 ) -> Listed<Vec<Changed>> {
     let named = named(problem, core);
     let decided = |i: &usize| {
@@ -45,13 +41,13 @@ pub(super) fn exchanges(
     pairs.sort_by_key(|(i, j)| (!(carbon(*i) && carbon(*j)), !(named.contains(i) || named.contains(j))));
     let before = bench.runs();
     let answers = bench.each(&pairs, |n, (i, j), limits| {
-        if before + n >= most_runs {
+        if before + n >= options.most_runs {
             return Err(());
         }
         let open = [*i, *j].into_iter().fold(problem.clone(), |p, atom| {
             p.without(&Statement::Hydrogens { atom }).without(&Statement::Hybridisation { atom })
         });
-        let limits = Limits { time: limits.time.min(PATIENCE), solutions: 1000, ..limits };
+        let limits = Limits { time: limits.time.min(options.each_pair), solutions: 1000, ..limits };
         let result = bench.search(&open, limits, true);
         let found = result.candidates.iter().flat_map(|c| &c.assignments).map(|s| changes(problem, s, [*i, *j]));
         match found.min_by_key(|list| (list.iter().filter(|c| other_hybrid(problem, c)).count(), list.clone())) {

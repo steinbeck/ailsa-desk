@@ -36,13 +36,15 @@ pub struct ConflictOptions {
     pub trusted: Vec<Statement>,
     /// Longest time for a single run. A run cut short is an unknown, never a "nothing fits".
     pub each: Duration,
+    /// The same for a single pair of atoms. Most need a few hundredths of a second, and there are many.
+    pub each_pair: Duration,
     /// Largest number of runs. Two atoms at a time are 780 for a molecule of forty.
     pub most_runs: usize,
 }
 
 impl Default for ConflictOptions {
     fn default() -> Self {
-        Self { trusted: Vec::new(), each: Duration::from_secs(4), most_runs: 1200 }
+        Self { trusted: Vec::new(), each: Duration::from_secs(4), each_pair: Duration::from_secs(1), most_runs: 1200 }
     }
 }
 
@@ -172,7 +174,7 @@ pub fn conflict(
     }
     if whole == Answer::Nothing {
         let core = found.core.as_ref().map_or(&[][..], |c| &c.statements);
-        found.atoms = exchanges(&bench, problem, core, options.most_runs);
+        found.atoms = exchanges(&bench, problem, core, options);
         tell(&mut found);
     }
     found.groups = probe.groups();
