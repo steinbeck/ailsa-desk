@@ -4,6 +4,7 @@
 use crate::app::App;
 use crate::engines;
 use crate::insight::{culprit, with_lab};
+use crate::why::because;
 use case_engine::engine::Line;
 use case_engine::insight::{Carried, assumptions};
 use case_engine::lsd::Reach;
@@ -280,7 +281,7 @@ fn named(state: &State, posed: &Posed, line: &Line) -> InputLine {
 pub fn save(path: &Path, text: &str, files: &BTreeMap<String, String>) -> Result<(), Refusal> {
     let trouble = |e: std::io::Error| Refusal {
         code: "cannot_write".into(),
-        text: text!("The file could not be written ({}).", "Die Datei ließ sich nicht schreiben ({})."; e),
+        text: because("The file could not be written: {}.", "Die Datei ließ sich nicht schreiben: {}.", &e),
     };
     let folder = path.parent().unwrap_or(Path::new("."));
     let beside: Vec<_> = files.iter().map(|(name, content)| (folder.join(name), content)).collect();

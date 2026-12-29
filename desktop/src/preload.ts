@@ -27,6 +27,7 @@ const shell: Shell = {
   onMenu: listener => listen("menu", listener),
   setMenu: (menu: MenuModel) => ipcRenderer.send("set-menu", menu),
   openExternal: url => ipcRenderer.send("open-external", url),
+  setDocument: document => ipcRenderer.send("document", document),
   setAppearance: mode => ipcRenderer.send("appearance", mode),
   zoom: () => webFrame.getZoomFactor(),
   updates: {

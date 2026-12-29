@@ -47,6 +47,13 @@ export interface Updates {
   install(): void;
 }
 
+export interface OpenDocument {
+  /** Without the ending of the file. */
+  name: string;
+  path: string | null;
+  unsaved: boolean;
+}
+
 export interface Shell {
   platform: "darwin" | "win32" | "linux";
   /** Frames as described in `crates/desk-app/src/wire.rs`, without the leading length. */
@@ -64,6 +71,8 @@ export interface Shell {
   onMenu(listener: (id: string) => void): void;
   setMenu(menu: MenuModel): void;
   openExternal(url: string): void;
+  /** What the title bar names; null while no project is open. */
+  setDocument?(document: OpenDocument | null): void;
   /** Lets title bar and native menus follow the appearance chosen in the app. */
   setAppearance?(mode: "system" | "light" | "dark"): void;
   /** Text size of the window, 1 as usual. */

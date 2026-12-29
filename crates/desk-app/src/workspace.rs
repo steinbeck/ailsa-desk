@@ -276,13 +276,7 @@ struct Whole {
 
 /// A file of the person that does not open, without the words of the system.
 fn cannot_read(path: &Path, e: &std::io::Error) -> Refusal {
-    let why = match e.kind() {
-        std::io::ErrorKind::NotFound => text!("there is no such file", "diese Datei gibt es nicht"),
-        std::io::ErrorKind::PermissionDenied => {
-            text!("the system does not allow reading it", "das System erlaubt nicht, sie zu lesen")
-        }
-        _ => Trouble::from(e).reason(),
-    };
+    let why = crate::why::unread(e);
     let name = name_of(path);
     Refusal {
         code: "cannot_open".into(),
@@ -432,7 +426,12 @@ impl App {
     /// Opens the user's file. If an earlier session ended before its last steps were written there, those are taken up again.
     pub fn open_project(self: &Arc<Self>, path: &Path) -> Result<(), Refusal> {
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
-        File::open(&path).map_err(|e| cannot_read(&path, &e))?;
+        // A folder opens like a file on some systems, and on others it is refused as if a right were missing.
+        let there = std::fs::metadata(&path).and_then(|m| match m.is_dir() {
+            true => Err(std::io::ErrorKind::IsADirectory.into()),
+            false => File::open(&path).map(drop),
+        });
+        there.map_err(|e| cannot_read(&path, &e))?;
         // What cannot be opened at all is reported before the open project is put away. A file that does not look like a
         // project may still be one: the first page may be the damaged one.
         match Store::look(&path) {

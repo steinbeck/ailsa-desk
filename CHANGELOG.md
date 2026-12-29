@@ -39,6 +39,17 @@ readable.
 - Where no structure fits, the line at the top leads to the reason instead of staying empty.
 - UV/Vis spectra exported by Agilent ChemStation as JCAMP-DX, for example with the ending `.txt`, were not recognised.
 - Points of digitised IR and UV/Vis curves with uneven distances were moved by up to half a point.
+### Added
+
+- The title bar names the open project and shows whether something is unsaved, in the way of each system: on the Mac with the icon of the
+  file and a dot in the red button, on Windows and Linux with an asterisk before the name.
+
+### Fixed
+
+- Messages about files that cannot be written or read, about the reference database, archives, pictures and the AI ended in English words of
+  the system when the app was set to German, such as "No such file or directory (os error 2)". The reason is now said in both languages; a
+  rare one keeps its number.
+- Opening a folder as a project, or saving over a folder, says that it is a folder.
 
 ## [0.1.0] - 2026-12-29
 

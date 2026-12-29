@@ -3,6 +3,7 @@
 use crate::app::{App, lock};
 use crate::chem::ChemError;
 use crate::search::StoredCandidates;
+use crate::why::because;
 use case_engine::graph::{Node, Structure};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
@@ -176,10 +177,10 @@ fn count(n: usize) -> u32 {
 fn chem_refusal(e: &ChemError) -> Refusal {
     Refusal {
         code: "chem".into(),
-        text: text!(
+        text: because(
             "The structures could not be compared with the shifts: {}.",
-            "Die Strukturen ließen sich nicht mit den Verschiebungen vergleichen: {}.";
-            e
+            "Die Strukturen ließen sich nicht mit den Verschiebungen vergleichen: {}.",
+            e,
         ),
     }
 }

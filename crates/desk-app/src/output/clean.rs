@@ -9,6 +9,7 @@ use super::write_whole;
 use crate::app::App;
 use crate::search::CANDIDATES;
 use crate::spectra::FINDS;
+use crate::why::{Why, because, damage as damage_of};
 use desk_core::exec::Refusal;
 use desk_core::journal::Entry;
 use desk_core::model::{EngineRun, SourceFiles};
@@ -268,13 +269,10 @@ fn replace(value: &mut Value, old: &str, new: &str) {
     }
 }
 
-fn failed(why: &dyn std::fmt::Display) -> Refusal {
+fn failed(why: &impl Why) -> Refusal {
     Refusal {
         code: "output".into(),
-        text: text!(
-            "The cleaned copy was not made: {}.",
-            "Die bereinigte Kopie wurde nicht angelegt: {}."; why
-        ),
+        text: because("The cleaned copy was not made: {}.", "Die bereinigte Kopie wurde nicht angelegt: {}.", why),
     }
 }
 
@@ -382,7 +380,7 @@ fn make(app: &App, path: &Path) -> Result<Cleaned, Refusal> {
                 &old,
                 &finds,
             )
-            .map_err(|e| failed(&e))?;
+            .map_err(|e| failed(&text!("its data are not the same ({})", "ihre Daten sind nicht dieselben ({})"; e)))?;
             formats.extend(old.iter().filter_map(|f| still_named(f.format)).map(str::to_owned));
             if old.is_empty() {
                 formats.insert("NMReDATA".to_owned());
@@ -419,7 +417,7 @@ fn make(app: &App, path: &Path) -> Result<Cleaned, Refusal> {
     let check = Store::open(path)?;
     let loaded = check.load()?;
     if let Some(damage) = loaded.damage {
-        return Err(failed(&damage));
+        return Err(failed(&damage_of(&damage)));
     }
     Ok(cleaned)
 }

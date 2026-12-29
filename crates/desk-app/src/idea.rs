@@ -9,6 +9,7 @@ use crate::candidates::{self, Candidate};
 use crate::chem::ChemError;
 use crate::insight::{add_up, culprit, with_lab};
 use crate::search::{LiveState, StoredCandidates};
+use crate::why::because;
 use case_engine::graph::{FAR, Node, Structure};
 use case_engine::insight::{Difference, Hypothesis, InsightError, Lab, Verdict, hypothesis};
 use case_engine::problem::Statement;
@@ -118,14 +119,19 @@ pub fn read(app: &App, drawn: &Drawn) -> Result<Structure, Refusal> {
     };
     let unreadable = |detail: String| {
         let detail = detail.trim_end_matches('.');
-        // The sentences the service has of its own; what a library says stays as it is.
+        // The sentences the service has of its own; what a library says stands in brackets.
         let german = match detail {
             "the InChI cannot be read" => "Der InChI lässt sich nicht lesen",
             "the SMILES cannot be read" => "Das SMILES lässt sich nicht lesen",
             "the molblock cannot be read or has no atoms" => {
                 "Die Zeichnung lässt sich nicht lesen oder hat keine Atome"
             }
-            other => other,
+            other => {
+                return Refusal::invalid(text!(
+                    "This is not a structure that can be read ({}).",
+                    "Das ist keine lesbare Struktur ({})."; other
+                ));
+            }
         };
         Refusal::invalid(text!(
             "This is not a structure that can be read: {detail}.",
@@ -138,11 +144,7 @@ pub fn read(app: &App, drawn: &Drawn) -> Result<Structure, Refusal> {
         }
         other => Refusal {
             code: "chem".into(),
-            text: text!(
-                "The structure could not be read, because the chemistry service does not answer: {}.",
-                "Die Struktur ließ sich nicht lesen, weil der Chemie-Dienst nicht antwortet: {}.";
-                other
-            ),
+            text: because("The structure could not be read: {}.", "Die Struktur ließ sich nicht lesen: {}.", &other),
         },
     })?;
     let mol: Mol = serde_json::from_value(answer).map_err(|e| unreadable(e.to_string()))?;

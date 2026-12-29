@@ -18,7 +18,7 @@ use spectro_dsp::peaks::{Hint, PeakOptions};
 use spectro_io::Dataset;
 use std::sync::Arc;
 
-fn dsp_refusal(spectrum: &Spectrum, e: &spectro_dsp::Error) -> Refusal {
+pub(crate) fn dsp_refusal(spectrum: &Spectrum, e: &spectro_dsp::Error) -> Refusal {
     let why = crate::words::said(&e.to_string());
     let text = desk_core::text::Text::new(
         format!("{}: {}.", spectrum.label, why.en),

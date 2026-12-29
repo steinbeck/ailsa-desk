@@ -222,7 +222,7 @@ fn hmbc(
     };
     let options = CrossOptions { min_snr: 10.0, ..CrossOptions::default() };
     let found = spectro_dsp::cross_peaks::guided(&loaded.data, &guide, &options)
-        .map_err(|e| Refusal { code: "not_possible".into(), text: text!("{}: {}.", "{}: {}."; spectrum.label, e) })?;
+        .map_err(|e| crate::measure::dsp_refusal(spectrum, &e))?;
     // Strongest correlation of each proton signal, artefacts aside.
     let mut strongest: BTreeMap<usize, f64> = BTreeMap::new();
     for p in found.proposals.iter().filter(|p| p.peak.hints.is_empty()) {
@@ -557,7 +557,7 @@ fn cosy(
         ..CrossOptions::default()
     };
     let found = spectro_dsp::cross_peaks::guided_pairs(&loaded.data, &known, &options)
-        .map_err(|e| Refusal { code: "not_possible".into(), text: text!("{}: {}.", "{}: {}."; spectrum.label, e) })?;
+        .map_err(|e| crate::measure::dsp_refusal(spectrum, &e))?;
     let symmetrised = found.symmetrised;
     // Equivalent atoms and the two protons of a CH2 share their correlations: one statement each, the strongest speaks.
     let mut pairs: BTreeMap<(Vec<String>, Vec<String>), Pair> = BTreeMap::new();

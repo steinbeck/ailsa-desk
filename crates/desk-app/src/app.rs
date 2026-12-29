@@ -154,8 +154,10 @@ pub(crate) fn cannot_open(e: &StoreError) -> Refusal {
             "This project was written by an older version of Ailsa-Desk and could not be upgraded.",
             "Dieses Projekt stammt aus einer älteren Fassung von Ailsa-Desk und ließ sich nicht umstellen."
         ),
-        StoreError::Damaged(what) => text!(
-            "The project file is damaged ({}).", "Die Projektdatei ist beschädigt ({})."; what
+        StoreError::Damaged(what) => crate::why::because(
+            "The project file is damaged: {}.",
+            "Die Projektdatei ist beschädigt: {}.",
+            &crate::why::damage(what),
         ),
         StoreError::Io(_) | StoreError::Full => {
             let why = e.reason();

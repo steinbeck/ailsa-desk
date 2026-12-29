@@ -15,6 +15,7 @@ pub mod tables;
 use crate::app::App;
 use crate::candidates::Candidate;
 use crate::picture::{self, PictureWish};
+use crate::why::because;
 use desk_core::exec::Refusal;
 use desk_core::text;
 use desk_core::text::{Language, Text, ppm};
@@ -210,8 +211,11 @@ pub fn save(app: &App, export: &Export, path: &Path) -> Result<Option<Text>, Ref
 pub fn write_whole(path: &Path, content: &[u8]) -> Result<(), Refusal> {
     let failed = |e: std::io::Error| Refusal {
         code: "storage".into(),
-        text: text!("The file cannot be written: {}.", "Die Datei lässt sich nicht schreiben: {}."; e),
+        text: because("The file cannot be written: {}.", "Die Datei lässt sich nicht schreiben: {}.", &e),
     };
+    if path.is_dir() {
+        return Err(failed(std::io::ErrorKind::IsADirectory.into()));
+    }
     let mut name = path.file_name().unwrap_or_default().to_owned();
     name.push(format!(".{}.part", std::process::id()));
     let part = path.with_file_name(name);

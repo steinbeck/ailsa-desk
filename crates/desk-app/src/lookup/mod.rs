@@ -12,6 +12,7 @@ pub use install::Offer;
 use crate::app::{App, Event, lock};
 use crate::candidates::Candidate;
 use crate::rpc::{Reply, give, take};
+use crate::why::{because, unread};
 use ::lookup::{Contents, Problem};
 use desk_core::exec::Refusal;
 use desk_core::model::Actor;
@@ -167,13 +168,13 @@ impl Library {
     }
 }
 
-fn storage(e: &dyn std::fmt::Display) -> Refusal {
+fn storage(e: &std::io::Error) -> Refusal {
     Refusal {
         code: "storage".into(),
-        text: text!(
+        text: because(
             "The files of the reference database cannot be changed: {}.",
-            "Die Dateien der Referenzdatenbank lassen sich nicht ändern: {}.";
-            e
+            "Die Dateien der Referenzdatenbank lassen sich nicht ändern: {}.",
+            e,
         ),
     }
 }
@@ -244,18 +245,27 @@ pub struct Drawing {
 
 fn problem(e: &Problem) -> Refusal {
     let text = match e {
-        Problem::NotTheDatabase(what) => text!(
-            "This is not the reference database ({}).", "Das ist nicht die Referenzdatenbank ({})."; what
-        ),
-        Problem::Index(what) => text!(
-            "The list of shifts is damaged ({}). Remove the database and get it again.",
-            "Die Liste der Verschiebungen ist beschädigt ({}). Entferne die Datenbank und lade sie neu.";
-            what
+        // What exactly is wrong helps nobody who chose the wrong file, and is known in English only.
+        Problem::NotTheDatabase(_) => {
+            text!("This is not the reference database.", "Das ist nicht die Referenzdatenbank.")
+        }
+        Problem::Index(_) => text!(
+            "The list of shifts is damaged. Remove the database and get it again.",
+            "Die Liste der Verschiebungen ist beschädigt. Entferne die Datenbank und lade sie neu."
         ),
         Problem::Cancelled => text!("The search was stopped.", "Die Suche wurde beendet."),
-        Problem::Sql(_) | Problem::Io(_) => text!(
-            "The reference database cannot be read: {}.", "Die Referenzdatenbank lässt sich nicht lesen: {}."; e
-        ),
+        Problem::Sql(_) | Problem::Io(_) => {
+            let why = match e {
+                Problem::Io(e) => unread(e),
+                // Its words are those of the database, which knows one language.
+                _ => text!("the file is damaged or in use", "die Datei ist beschädigt oder in Benutzung"),
+            };
+            because(
+                "The reference database cannot be read: {}.",
+                "Die Referenzdatenbank lässt sich nicht lesen: {}.",
+                &why,
+            )
+        }
     };
     Refusal { code: "lookup".into(), text }
 }
