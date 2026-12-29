@@ -5,8 +5,8 @@
    plain text, before anybody updates. It also becomes the text of the release.
    The list of known gaps is kept in `changes/known-gaps.json`; `python3 tools/gaps.py --write` puts it into these notes, the README and the
    changelog.
-   In `CHANGELOG.md` the date takes the place of "not yet released". **For the first release only:** the sentences that there is none yet
-   go from the head of `README.md`, from `docs/install.md`, and from `site/home.html`.
+   In `CHANGELOG.md` the date takes the place of "not yet released". *Unreleased* has to be
+   empty: look whether a merge has brought back entries that stand under the version already.
 3. Merge into `main` and wait until all checks are green.
 4. Dry run: *Actions → Release → Run workflow* on `main`, or `gh workflow run release.yml --ref main`. Its summary lists every file.
 5. `git tag v0.2.0 && git push origin v0.2.0`

@@ -18,8 +18,7 @@ CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
 >   app**, from the formula and the shifts alone, mostly compounds it said it recognised. So the test does not show how well it does with
 >   compounds nobody has described. [Results](docs/BLIND-TEST-RESULTS.md)
 
-**Download:** the first preview, 0.1.0, appears on the [releases page](https://github.com/steinbeck/ailsa-desk/releases). As long as nothing is
-there, the app has to be [built from source](CONTRIBUTING.md).
+**Download:** [the first preview, 0.1.0](https://github.com/steinbeck/ailsa-desk/releases/latest), for macOS, Windows and Linux.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/spectra-dark.webp">
@@ -84,8 +83,8 @@ Everything described on this page can be tried out. That does not mean that it i
 - **Shown:** the packages install on fresh build machines with macOS, Windows and Linux, solve the supplied example by hand and with a
   simulated AI, survive what can go wrong, update and are removed again.
 - **Reviewed:** six reviewers, instances of Claude that built nothing of the app, held it against [162 behaviours](features.json) it is meant to
-  show. They confirmed 72 in the first round, 121 after the second and 133 after the third. Of the other 29, thirteen had not been tried or
-  shown, six of them because there was no release; fifteen were small and one serious. What was corrected since has not been examined again.
+  show. They confirmed 72 in the first round and 137 of the 162 in the end. They call nothing of the rest serious; it stands
+  under [known gaps](#known-gaps).
 - **Measured:** the atoms and correlations the app proposes, taken over without a look, excluded the right structure in 7 of 15 test cases with
   known structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through them.
 - **Not shown:** that people who did not build it solve cases of their own with it.
@@ -130,6 +129,8 @@ Everything described on this page can be tried out. That does not mean that it i
 
 - Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
   a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
+- That a real AI asks before it changes a decision of yours has only been shown with a simulated one. Look at your decisions
+  after a run.
 - An AI asks before it brings back what you removed, but the app does not recognise removed integrals and removed atoms without
   a shift. Look at them after a run.
 - Notes in a project from somebody else reach the AI as if you had written them. Read them before you start a run.
@@ -141,8 +142,8 @@ Everything described on this page can be tried out. That does not mean that it i
 - The app was tried on build machines, hardly on ordinary computers. ([#49](https://github.com/steinbeck/ailsa-desk/issues/49))
 - There is no version for Macs with an Intel processor or for Windows on ARM.
   ([#48](https://github.com/steinbeck/ailsa-desk/issues/48))
-- The very first start after installing takes 2.5 to 4.5 seconds on a Mac, on one build machine it took 12. Later ones take
-  about a second or less.
+- The very first start after installing takes 2.5 to 5 seconds on a Mac, on one build machine it took 12. Later ones take about
+  a second or less.
 - Updating from one published version to the next could not be tried yet, because this is the first.
 - Installed as .deb or .rpm, the app does not update itself. It tells you about a new version and leads to its page.
 
@@ -173,7 +174,7 @@ These are limits, not errors. Reported errors are [issues](https://github.com/st
 
 The packages contain everything: engines, prediction, example. You need no Python and no compiler.
 
-| System | File on the [releases page](https://github.com/steinbeck/ailsa-desk/releases) |
+| System | File on the [page of the release](https://github.com/steinbeck/ailsa-desk/releases/latest) |
 |---|---|
 | macOS 14 or later, Apple silicon | `.dmg` |
 | Windows 10 or 11, x64 | `.exe` |
