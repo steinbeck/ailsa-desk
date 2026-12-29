@@ -92,8 +92,8 @@ pub(crate) enum Trouble {
 
 impl From<&io::Error> for Trouble {
     fn from(e: &io::Error) -> Self {
-        // Windows: another program has the file open and does not share it, also in the middle of an exchange.
-        if cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33 | 1175 | 1176 | 1177)) {
+        // Windows: another program has the file open and does not share it.
+        if cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)) {
             return Self::InUse;
         }
         match e.kind() {
@@ -302,10 +302,23 @@ pub(crate) fn put(
             Err(e) => without_part(Err(e.into())),
         };
     };
+    // From here on nothing is deleted that is not certainly ours or the version the app knew.
+    let clear = |file: &Path, known: Stamp| {
+        if Stamp::of(file) == Some(known) || known == ours && same_content(new, file) {
+            let _ = remove(file);
+            Ok(())
+        } else {
+            keep_apart(file, real)
+        }
+    };
     let before = match exchange(part, real) {
-        Ok(Some(before)) => before,
+        Ok(Exchange::Done(before)) => before,
+        Ok(Exchange::Taken(before)) => {
+            clear(&before, there)?;
+            return without_part(Ok(Put::Changed));
+        }
         // This place cannot exchange two files. Between the look above and this line lies nothing but the call itself.
-        Ok(None) => {
+        Ok(Exchange::Impossible) => {
             return match std::fs::rename(part, real) {
                 Ok(()) => Ok(settled(ours, new, real)),
                 Err(e) => without_part(Err(e.into())),
@@ -315,37 +328,87 @@ pub(crate) fn put(
     };
     meanwhile(Moment::Exchanged);
     if Stamp::of(&before) == Some(there) {
-        let _ = std::fs::remove_file(&before);
+        let _ = remove(&before);
         return Ok(settled(ours, new, real));
     }
-    // Somebody was faster by a moment: their version goes back to where they put it. From here on a file is only deleted if
-    // it is certainly ours.
-    let Ok(Some(after)) = exchange(&before, real) else {
-        keep_apart(&before, real)?;
-        return Ok(settled(ours, new, real));
-    };
-    if Stamp::of(&after) == Some(ours) || same_content(new, &after) {
-        let _ = std::fs::remove_file(&after);
-    } else {
+    // Somebody was faster by a moment: their version goes back to where they put it.
+    match exchange(&before, real) {
+        Ok(Exchange::Done(after)) => clear(&after, ours)?,
         // And somebody else in the moment after that.
-        keep_apart(&after, real)?;
+        Ok(Exchange::Taken(after)) => {
+            clear(&after, ours)?;
+            keep_apart(&before, real)?;
+        }
+        Ok(Exchange::Impossible) | Err(_) => {
+            keep_apart(&before, real)?;
+            return Ok(settled(ours, new, real));
+        }
     }
     Ok(Put::Changed)
 }
 
-/// Lets two files change places in one step. Returns where the one from `target` is now; none if this place cannot do it.
-fn exchange(file: &Path, target: &Path) -> io::Result<Option<PathBuf>> {
+/// Deletes a file of the app, or the version it has replaced, also if that was protected.
+fn remove(file: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    make_writable(file)?;
+    std::fs::remove_file(file)
+}
+
+/// How two files changed places.
+enum Exchange {
+    /// The new one is at its place, the one from there has this name now.
+    Done(PathBuf),
+    /// Somebody else has put a version there in the meantime. The one from before has this name; the new one stayed where it was.
+    Taken(PathBuf),
+    Impossible,
+}
+
+/// Lets two files change places.
+fn exchange(file: &Path, target: &Path) -> io::Result<Exchange> {
     #[cfg(test)]
-    if tests::SIMPLE.get() {
-        return Ok(None);
+    match tests::WAY.get() {
+        tests::Way::Usual => {}
+        tests::Way::Simple => return Ok(Exchange::Impossible),
+        tests::Way::Steps => return exchange_in_steps(file, target),
     }
     system::exchange(file, target)
+}
+
+/// For Windows, which cannot do it in one step. `ReplaceFile` seems made for it, but if another program comes in between, it
+/// puts the old file back over theirs. Here a name that is in use is never written over, so nothing can be lost; for a
+/// moment there is no file under the name.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn exchange_in_steps(file: &Path, target: &Path) -> io::Result<Exchange> {
+    let aside = aside_of(file);
+    if !put_new(target, &aside)? {
+        return Err(ErrorKind::AlreadyExists.into());
+    }
+    match put_new(file, target) {
+        Ok(true) => Ok(Exchange::Done(aside)),
+        Ok(false) => Ok(Exchange::Taken(aside)),
+        Err(e) => {
+            // The old one goes back. A virus scanner may hold a new file for a moment.
+            for _ in 0..50 {
+                match put_new(&aside, target) {
+                    Ok(true) => return Err(e),
+                    Ok(false) => return Ok(Exchange::Taken(aside)),
+                    Err(_) => std::thread::sleep(Duration::from_millis(20)),
+                }
+            }
+            Err(e)
+        }
+    }
+}
+
+/// Where the old version is between the two steps, and after a crash at that moment.
+fn aside_of(part: &Path) -> PathBuf {
+    part.with_extension("old.part")
 }
 
 /// Moves a file to a name that is free. False if it is not.
 fn put_new(file: &Path, target: &Path) -> io::Result<bool> {
     #[cfg(test)]
-    if tests::SIMPLE.get() {
+    if tests::WAY.get() == tests::Way::Simple {
         return system::put_new_simply(file, target);
     }
     system::put_new(file, target)
@@ -362,7 +425,7 @@ fn write_part(new: &Path, real: &Path, part: &Path) -> io::Result<Stamp> {
 /// What a crash left under a name the app had written down. Normally the beginning of our own file, or the old version in the
 /// moment after the exchange. If it is neither, it belongs to somebody else and gets a name that can be seen.
 pub(crate) fn clear_part(part: &Path, whole: &Path, seen: Option<Stamp>, target: Option<&Path>) {
-    for part in [part.to_owned(), system::aside_of(part)] {
+    for part in [part.to_owned(), aside_of(part)] {
         let Some(stamp) = Stamp::of(&part) else { continue };
         let known = Some(stamp) == seen || is_beginning(&part, whole).unwrap_or(false);
         match target {
@@ -370,7 +433,7 @@ pub(crate) fn clear_part(part: &Path, whole: &Path, seen: Option<Stamp>, target:
                 let _ = keep_apart(&part, target);
             }
             _ => {
-                let _ = std::fs::remove_file(&part);
+                let _ = remove(&part);
             }
         }
     }
@@ -482,9 +545,18 @@ fn set_marks(path: &Path, marks: &[&(String, Vec<u8>)]) {
     }
 }
 
-/// Windows keeps all of this itself when two files are exchanged.
-#[cfg(not(unix))]
-fn take_over(_old: &Path, _new: &Path) {}
+/// Windows: the rights come from the folder. The date of creation and the mark for protection are taken along.
+#[cfg(windows)]
+fn take_over(old: &Path, new: &Path) {
+    use std::os::windows::fs::FileTimesExt;
+    let Ok(was) = std::fs::metadata(old) else { return };
+    if let (Ok(created), Ok(file)) = (was.created(), File::options().write(true).open(new)) {
+        let _ = file.set_times(std::fs::FileTimes::new().set_created(created));
+    }
+    if was.permissions().readonly() {
+        let _ = std::fs::set_permissions(new, was.permissions());
+    }
+}
 
 /// Removes what a crash of an earlier version left beside this file. What another computer may be writing at this moment, and
 /// whatever only looks similar, stays.
@@ -526,27 +598,23 @@ pub(crate) fn complete(store: &Store, copy: &Path) -> Result<PathBuf, StoreError
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod system {
+    use super::Exchange;
     use rustix::fs::{CWD, RenameFlags, renameat_with};
     use rustix::io::Errno;
     use std::io;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     /// Servers and some file systems for sticks cannot do it; the system then says so in different ways.
     fn is_impossible(e: Errno) -> bool {
         [Errno::NOSYS, Errno::INVAL, Errno::NOTSUP, Errno::OPNOTSUPP].contains(&e)
     }
 
-    pub fn exchange(file: &Path, target: &Path) -> io::Result<Option<PathBuf>> {
+    pub fn exchange(file: &Path, target: &Path) -> io::Result<Exchange> {
         match renameat_with(CWD, file, CWD, target, RenameFlags::EXCHANGE) {
-            Ok(()) => Ok(Some(file.to_owned())),
-            Err(e) if is_impossible(e) => Ok(None),
+            Ok(()) => Ok(Exchange::Done(file.to_owned())),
+            Err(e) if is_impossible(e) => Ok(Exchange::Impossible),
             Err(e) => Err(e.into()),
         }
-    }
-
-    /// Where a crash in the middle of an exchange may have left the old version, besides the name of the new one.
-    pub fn aside_of(part: &Path) -> PathBuf {
-        part.to_owned()
     }
 
     pub fn put_new(file: &Path, target: &Path) -> io::Result<bool> {
@@ -575,58 +643,18 @@ mod system {
 #[cfg(windows)]
 mod system {
     use std::io;
-    use std::path::{Path, PathBuf};
-    use winsafe::{MoveFileEx, ReplaceFile, co};
+    use std::path::Path;
+    use winsafe::{MoveFileEx, co};
+
+    pub use super::exchange_in_steps as exchange;
 
     fn error(e: co::ERROR) -> io::Error {
         io::Error::from_raw_os_error(i32::try_from(e.raw()).unwrap_or(0))
     }
 
-    /// These calls take the usual paths only.
+    /// This call takes the usual paths only.
     fn usual(path: &Path) -> Option<&str> {
         path.to_str().filter(|p| p.encode_utf16().count() < 240)
-    }
-
-    pub fn aside_of(part: &Path) -> PathBuf {
-        part.with_extension("old.part")
-    }
-
-    /// As on the other systems; `ReplaceFile` also keeps rights, marks and the date of creation.
-    pub fn exchange(file: &Path, target: &Path) -> io::Result<Option<PathBuf>> {
-        let aside = aside_of(file);
-        let (Some(from), Some(to), Some(old)) = (usual(file), usual(target), usual(&aside)) else { return Ok(None) };
-        let flags = co::REPLACEFILE::IGNORE_MERGE_ERRORS | co::REPLACEFILE::IGNORE_ACL_ERRORS;
-        let protected = std::fs::metadata(target)?.permissions();
-        if protected.readonly() {
-            allow(target, true)?;
-        }
-        let done = ReplaceFile(to, from, Some(old), flags).map_err(error);
-        if done.is_err() && !target.exists() && aside.exists() {
-            // The old file has left its place and the new one did not get there. If somebody has filled the gap already, the
-            // old one gets a name of its own.
-            if !put_new(&aside, target)? {
-                super::keep_apart(&aside, target)?;
-            }
-        }
-        if protected.readonly() {
-            let _ = allow(target, false);
-        }
-        match done {
-            Ok(()) => {
-                let _ = allow(&aside, true);
-                Ok(Some(aside))
-            }
-            // Not a function of this file system, or not over this network.
-            Err(e) if matches!(e.raw_os_error(), Some(1 | 50 | 87)) => Ok(None),
-            Err(e) => Err(e),
-        }
-    }
-
-    #[allow(clippy::permissions_set_readonly_false)] // on Windows this is a mark, not a right for everybody
-    fn allow(path: &Path, writing: bool) -> io::Result<()> {
-        let mut rights = std::fs::metadata(path)?.permissions();
-        rights.set_readonly(!writing);
-        std::fs::set_permissions(path, rights)
     }
 
     pub fn put_new(file: &Path, target: &Path) -> io::Result<bool> {
@@ -651,8 +679,16 @@ mod tests {
     use std::collections::BTreeMap;
 
     thread_local! {
+        pub(super) static WAY: Cell<Way> = const { Cell::new(Way::Usual) };
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(super) enum Way {
+        Usual,
         /// As on a server or a stick that can neither exchange files nor refuse a name that is taken.
-        pub(super) static SIMPLE: Cell<bool> = const { Cell::new(false) };
+        Simple,
+        /// As on Windows.
+        Steps,
     }
 
     struct Place {
@@ -694,7 +730,7 @@ mod tests {
             let (a, b) = (self.folder.path().join("a"), self.folder.path().join("b"));
             std::fs::write(&a, "").unwrap();
             std::fs::write(&b, "").unwrap();
-            let can = matches!(exchange(&a, &b), Ok(Some(_)));
+            let can = matches!(exchange(&a, &b), Ok(Exchange::Done(_)));
             std::fs::read_dir(self.folder.path())
                 .unwrap()
                 .for_each(|e| std::fs::remove_file(e.unwrap().path()).unwrap());
@@ -718,6 +754,13 @@ mod tests {
 
     #[test]
     fn whoever_comes_in_between_keeps_their_version() {
+        for way in [Way::Usual, Way::Steps] {
+            WAY.set(way);
+            whoever_comes_in_between(way);
+        }
+    }
+
+    fn whoever_comes_in_between(way: Way) {
         for before in [None, Some("old")] {
             for moment in [Moment::Written, Moment::Checked, Moment::Exchanged] {
                 let place = Place::new();
@@ -737,11 +780,11 @@ mod tests {
                     (None, Moment::Exchanged) => all(&[("Prüfung 1.ailsadesk", "mine")]),
                     _ => all(&[("Prüfung 1.ailsadesk", "somebody else's")]),
                 };
-                assert_eq!(place.all(), expected, "{before:?} {moment:?} {done:?}");
+                assert_eq!(place.all(), expected, "{way:?} {before:?} {moment:?} {done:?}");
                 // Theirs came after ours was in place: then ours is the version before, and the next writing notices it.
                 let last = before.is_some() && moment == Moment::Exchanged;
                 let mine = expected == all(&[("Prüfung 1.ailsadesk", "mine")]);
-                assert_eq!(matches!(done, Ok(Put::Done(_))), last || mine, "{before:?} {moment:?}");
+                assert_eq!(matches!(done, Ok(Put::Done(_))), last || mine, "{way:?} {before:?} {moment:?}");
                 if let (Ok(Put::Done(stamp)), true) = (done, last) {
                     assert_ne!(Some(stamp), Stamp::of(&place.file()));
                 }
@@ -787,7 +830,7 @@ mod tests {
 
     #[test]
     fn a_place_without_exchange_is_looked_at_just_before() {
-        SIMPLE.set(true);
+        WAY.set(Way::Simple);
         for before in [None, Some("old")] {
             let place = Place::new();
             if let Some(old) = before {
@@ -805,7 +848,7 @@ mod tests {
             assert_eq!(done, Ok(Put::Done(Stamp::of(&place.file()).unwrap())));
             assert_eq!(place.all(), all(&[("Prüfung 1.ailsadesk", "mine")]));
         }
-        SIMPLE.set(false);
+        WAY.set(Way::Usual);
     }
 
     /// A name longer than most systems allow with something added, and one with a dot at the front.
@@ -862,6 +905,13 @@ mod tests {
     /// later one of theirs, but never by ours.
     #[test]
     fn no_version_is_lost_in_a_race() {
+        for way in [Way::Usual, Way::Steps] {
+            WAY.set(way);
+            race(way);
+        }
+    }
+
+    fn race(way: Way) {
         let place = Place::new();
         if !place.can_exchange() {
             return;
@@ -894,7 +944,7 @@ mod tests {
                 *done.borrow_mut() = Some(place.put(known, &|_| {}));
             });
             let there = std::fs::read_to_string(place.file()).unwrap();
-            assert_eq!(there, theirs, "round {round}: {:?}", done.borrow());
+            assert_eq!(there, theirs, "{way:?}, round {round}: {:?}", done.borrow());
             match done.into_inner().unwrap() {
                 // Ours was in place first; the next writing has to notice theirs.
                 Ok(Put::Done(stamp)) => {
@@ -906,9 +956,9 @@ mod tests {
                 Err(e) => assert!(cfg!(windows) && e.may_pass(), "round {round}: {e:?}"),
             }
             known = Stamp::of(&place.file());
-            assert_eq!(place.all().len(), 1, "round {round}: {:?}", place.all());
+            assert_eq!(place.all().len(), 1, "{way:?}, round {round}: {:?}", place.all());
         }
-        println!("{noticed} noticed, {written} after ours");
+        println!("{way:?}: {noticed} noticed, {written} after ours");
         assert!(noticed > 0 && written > 0, "{noticed} noticed, {written} after ours");
     }
 }
