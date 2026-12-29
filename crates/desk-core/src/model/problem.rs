@@ -270,7 +270,7 @@ impl Default for SearchSettings {
             // An assumption like any other: made visibly by whoever makes it, never by default.
             forbidden_rings: Vec::new(),
             bredt: true,
-            max_combinations: 24,
+            max_combinations: 1000,
             extra_lsd: String::new(),
             manual_lsd: None,
         }

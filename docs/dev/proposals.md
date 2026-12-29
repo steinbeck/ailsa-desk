@@ -119,8 +119,9 @@ the public test data and is skipped without them).
 - Couplings over four bonds that are as strong as others are not recognised; nothing in the spectrum tells them.
 - One development case is a JEOL HSQC with echo/antiecho selection that is read as States, which mirrors its signals.
 - A spectrum that shows mainly another substance is not refused (one development case looks like a fatty acid).
-- The interface's search after each change tries at most 12 combinations of open alternatives and the default of a search is 24; eight of the 19
-  development cases need more, 16 need at most 248.
+- Open alternatives multiply. A search takes up to 1000 combinations and the one after each change up to 200, the likely ones first; what ends them is
+  the time limit, and then the result is called incomplete. Of the 19 development cases 16 need at most 248. How long that takes was measured on a
+  server only, not on an ordinary computer.
 - Triple bonds are allowed only where a partner is in sight, isothiocyanates between 126 and 140 ppm; other rare groups may be excluded.
 
 ## Doing it again

@@ -576,7 +576,7 @@ impl LiveSearch {
             let limits = Limits {
                 time: Duration::from_secs(u64::from(inner.limits.seconds)),
                 solutions: inner.limits.solutions,
-                combinations: 12,
+                combinations: 200,
                 parallel: 2,
             };
             (cancel, limits)
