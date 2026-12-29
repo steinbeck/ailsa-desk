@@ -140,7 +140,11 @@ fn two_weak_peaks_that_exclude_each_other() {
     assert_eq!(without(Group::Links), Answer::Fits);
     assert_eq!(without(Group::Bonds), Answer::Nothing);
     assert_eq!(without(Group::Everything), Answer::Fits);
-    assert!(found.runs <= p.statements().len(), "{} runs", found.runs);
+    // Every pair of atoms takes one run; the questions about statements no more than there are statements.
+    let decided = p.atoms.iter().filter(|a| a.hydrogens.len() == 1 || a.hybrid.len() == 1).count();
+    assert!(found.atoms.complete);
+    let runs = found.runs - decided * (decided - 1) / 2;
+    assert!(runs <= p.statements().len(), "{runs} runs");
 
     // The contradictory set is one: nothing fits it. And nothing in it is superfluous.
     let core = found.core.unwrap();

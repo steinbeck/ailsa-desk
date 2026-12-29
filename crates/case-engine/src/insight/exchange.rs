@@ -25,7 +25,12 @@ const PATIENCE: Duration = Duration::from_secs(1);
 
 /// Pairs of atoms that would let something fit, each with one way in which it does. Pairs with an atom that the
 /// contradictory statements name come first; the time may not be enough for all.
-pub(super) fn exchanges(bench: &Bench<'_>, problem: &Problem, core: &[Statement]) -> Listed<Vec<Changed>> {
+pub(super) fn exchanges(
+    bench: &Bench<'_>,
+    problem: &Problem,
+    core: &[Statement],
+    most_runs: usize,
+) -> Listed<Vec<Changed>> {
     let named = named(problem, core);
     let decided = |i: &usize| {
         let a = &problem.atoms[*i];
@@ -38,7 +43,11 @@ pub(super) fn exchanges(bench: &Bench<'_>, problem: &Problem, core: &[Statement]
     // Most often two carbons were mistaken for each other.
     let carbon = |i: usize| problem.atoms[i].element == "C";
     pairs.sort_by_key(|(i, j)| (!(carbon(*i) && carbon(*j)), !(named.contains(i) || named.contains(j))));
-    let answers = bench.each(&pairs, |_, (i, j), limits| {
+    let before = bench.runs();
+    let answers = bench.each(&pairs, |n, (i, j), limits| {
+        if before + n >= most_runs {
+            return Err(());
+        }
         let open = [*i, *j].into_iter().fold(problem.clone(), |p, atom| {
             p.without(&Statement::Hydrogens { atom }).without(&Statement::Hybridisation { atom })
         });
