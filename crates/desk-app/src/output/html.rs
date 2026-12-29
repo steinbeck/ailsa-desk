@@ -193,7 +193,7 @@ fn outcome(o: SearchOutcome, n: u32) -> Text {
             "{} structures, not every combination searched", "{} Strukturen, nicht jede Kombination durchsucht"; n
         ),
         SearchOutcome::Cancelled => text!("cancelled after {} structures", "nach {} Strukturen abgebrochen"; n),
-        SearchOutcome::Refused => text!("input rejected", "Eingabe abgelehnt"),
+        SearchOutcome::Refused => text!("could not begin", "konnte nicht beginnen"),
         SearchOutcome::Failed => text!("failed", "fehlgeschlagen"),
         SearchOutcome::NotRun => text!("not started", "nicht gestartet"),
     }

@@ -604,6 +604,16 @@ def _(c, n):
 
 
 @rule(
+    r"(\S+) with (\d) bonds can be searched only if it has double bonds, as in a sulfone or a nitro group\. The reading with single bonds alone was left out\.",
+    r"(\S+) mit (\d) Bindungen lässt sich nur durchsuchen, wenn es Doppelbindungen hat, wie in einem Sulfon oder einer Nitrogruppe\. Die Lesart mit lauter Einfachbindungen blieb weg\.",
+)
+def _(c, label, bonds):
+    # Something was left out, so the search cannot have been complete; and only S, N and P have so many bonds.
+    named = [a for a in c.project.atoms if a["label"] == label and (a["element"], bonds) in {("S", "6"), ("N", "5"), ("P", "5")}]
+    return (bool(named) and c.project.run["outcome"] != "solutions") or f"{label}, {c.project.run['outcome']}"
+
+
+@rule(
     r"The app works this list out from the entries\. That something is not in it does not confirm anything\.",
     r"Diese Liste errechnet die App aus den Einträgen\. Dass etwas darin fehlt, bestätigt nichts\.",
     "checks",

@@ -166,7 +166,7 @@ export const reportTexts = define({
     en: "cancelled after {n} ⟨structure|structures⟩",
     de: "nach {n} ⟨Struktur|Strukturen⟩ abgebrochen",
   },
-  "report.outcome.refused": { en: "input rejected", de: "Eingabe abgelehnt" },
+  "report.outcome.refused": { en: "could not begin", de: "konnte nicht beginnen" },
   "report.outcome.failed": { en: "failed", de: "fehlgeschlagen" },
   "report.outcome.not_run": { en: "not started", de: "nicht gestartet" },
   "report.method": { en: "How it was found", de: "Wie es gefunden wurde" },
