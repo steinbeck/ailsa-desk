@@ -292,6 +292,50 @@ fn what_a_person_set_aside_does_not_come_back_by_changing_another_one() {
     }
 }
 
+/// Something new at the place of what a person removed is the same thing again.
+#[test]
+fn an_atom_a_person_removed_does_not_come_back_unasked() {
+    let shift = |atom: &Id, to: f64| Command::AtomsSet {
+        atom: atom.clone(),
+        shift: Some(to),
+        hydrogens: None,
+        hybrid: None,
+        charge: None,
+        valence: None,
+        proton_shifts: None,
+    };
+    let (mut desk, a, b, _) = case();
+    let removal = by_hand(&mut desk, Command::AtomsRemove { atoms: vec![a] }).step.unwrap();
+    for again in [atom(30.0, vec![2]), atom(30.05, vec![1]), shift(&b, 30.02)] {
+        assert_eq!(code(by_ai(&mut desk, again)), "human_decision");
+        let objection = desk.objected().unwrap();
+        assert!(objection.removed && objection.step == removal);
+    }
+    by_ai(&mut desk, atom(31.0, vec![2])).unwrap();
+    by_ai(&mut desk, shift(&b, 20.3)).unwrap();
+    // After a yes it is there, and what the AI does with it is its own matter again.
+    informed(&mut desk);
+    desk.guard().agree(Some((ai(), atom(30.0, vec![2]))));
+    let back = by_ai(&mut desk, atom(30.0, vec![2])).unwrap().created.remove(0);
+    by_ai(&mut desk, Command::AtomsRemove { atoms: vec![back] }).unwrap();
+    by_ai(&mut desk, atom(30.0, vec![2])).unwrap();
+
+    // A person who sets it anew, or takes the removal back, no longer objects.
+    let (mut desk, a, ..) = case();
+    by_hand(&mut desk, Command::AtomsRemove { atoms: vec![a] });
+    let own = by_hand(&mut desk, atom(30.0, vec![2])).created.remove(0);
+    by_ai(&mut desk, atom(30.01, vec![2])).unwrap();
+    by_hand(&mut desk, Command::AtomsRemove { atoms: vec![own] });
+    assert_eq!(code(by_ai(&mut desk, atom(30.0, vec![2]))), "human_decision");
+    desk.undo(&Actor::Human).unwrap();
+    by_ai(&mut desk, atom(30.0, vec![2])).unwrap();
+    // Taking back what the AI brought is a removal as well.
+    let mut desk = self::desk();
+    by_ai(&mut desk, atom(50.0, vec![2])).unwrap();
+    desk.undo(&Actor::Human).unwrap();
+    assert_eq!(code(by_ai(&mut desk, atom(50.0, vec![2]))), "human_decision");
+}
+
 /// Twice the same atom is a statement about the atom: what a person said of it would hold twice.
 #[test]
 fn an_atom_a_person_described_is_not_doubled_unasked() {

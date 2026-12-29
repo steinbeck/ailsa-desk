@@ -296,6 +296,12 @@ them: a new one, one that is narrowed down to them, one that is turned towards t
 An atom a person described is not doubled unasked, because all they said would then hold twice. *Why:* an AI that meant well took the
 way round and undid what a person had set aside, without either of them noticing.
 
+**D-124 What a person removed stays removed, wherever it would come from.** A new signal or atom has a new id, so it is recognised by its
+place: signals of a spectrum within 2.5 points or the width of the line, cross-peaks and atoms within the distance the proposals use
+themselves. A single one is refused and asked about. A search or proposal is carried out without these places and names them, because
+refusing all of it would punish the AI for a hundred things nobody objected to. It ends when the person takes the removal back, puts
+something there or lets the AI do so. A routine that replaces its own proposals removes nothing in this sense.
+
 **D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
 verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
 

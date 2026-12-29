@@ -13,6 +13,7 @@ pub mod mend;
 pub mod model;
 pub mod problem_of;
 pub mod refs;
+mod removed;
 pub mod state;
 pub mod store;
 pub mod text;

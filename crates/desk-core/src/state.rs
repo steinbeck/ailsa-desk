@@ -159,6 +159,12 @@ impl<'a> Transaction<'a> {
         found.into_values().collect()
     }
 
+    /// What was not there before, as it is now.
+    pub(crate) fn new_entities(&self) -> Vec<Arc<Entity>> {
+        let new = self.touched.iter().filter(|(id, _)| self.base.get_entity(id).is_none());
+        new.filter_map(|(_, entity)| entity.clone()).collect()
+    }
+
     pub fn base(&self) -> &'a State {
         self.base
     }

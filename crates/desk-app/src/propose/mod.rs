@@ -39,6 +39,13 @@ fn first(text: Text) -> Refusal {
     Refusal { code: "first".into(), text }
 }
 
+fn with(text: Text, between: &str, more: &Text) -> Text {
+    if more.is_empty() {
+        return text;
+    }
+    Text::new(format!("{}{between}{}", text.en, more.en), format!("{}{between}{}", text.de, more.de))
+}
+
 /// Everything found out about the atoms, before anything is written down.
 struct Found {
     formula: Formula,
@@ -46,6 +53,8 @@ struct Found {
     weighed: weigh::Weighed,
     conclusion: Conclusion,
     hsqc: Option<Spectrum>,
+    /// Signals an AI did not get when they were picked for this, because a person had removed them.
+    left_out: Text,
 }
 
 /// The 13C spectrum the atoms are taken from; its signals are picked if nobody has done so.
@@ -59,15 +68,15 @@ fn look(app: &Arc<App>, actor: &Actor, why: Option<&String>) -> Result<Found, Re
             "Es gibt kein 13C-Spektrum. Bitte die Atome von Hand anlegen."
         ))
     })?;
+    let mut left_out = Text::default();
     if !state.all::<Peak>().any(|p| p.spectrum == carbon.spectrum.id) {
-        measure::pick(app, actor, why.cloned(), &carbon.spectrum.id, CARBON_SNR, None)?;
+        left_out = measure::pick(app, actor, why.cloned(), &carbon.spectrum.id, CARBON_SNR, None)?.left_out;
         state = app.state()?;
     }
     let (evidence, hsqc) = evidence::gather(app, &state, &carbon, formula.count("C"), formula.count("H"))?;
     if evidence.signals.is_empty() {
-        return Err(first(text!(
-            "No signal is marked in {}.", "In {} ist kein Signal markiert."; carbon.spectrum.label
-        )));
+        let none = text!("No signal is marked in {}.", "In {} ist kein Signal markiert."; carbon.spectrum.label);
+        return Err(first(with(none, " ", &left_out)));
     }
     // Carbons only the HSQC shows are taken in if the signals of the 13C spectrum leave a gap; otherwise they would push out weak ones.
     let judge = |evidence: &evidence::Evidence| {
@@ -80,7 +89,7 @@ fn look(app: &Arc<App>, actor: &Actor, why: Option<&String>) -> Result<Found, Re
         found = judge(&evidence);
     }
     let (evidence, weighed, conclusion) = found;
-    Ok(Found { formula, evidence, weighed, conclusion, hsqc: hsqc.map(|s| s.spectrum) })
+    Ok(Found { formula, evidence, weighed, conclusion, hsqc: hsqc.map(|s| s.spectrum), left_out })
 }
 
 /// What the proposal of atoms rests on, for diagnosis and for whoever wants to know exactly.
@@ -121,7 +130,7 @@ pub fn outside(app: &Arc<App>) -> Result<Option<Outside>, Refusal> {
 }
 
 pub fn atoms(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Receipt, Refusal> {
-    let Found { formula, evidence, conclusion, hsqc, .. } = look(app, actor, why.as_ref())?;
+    let Found { formula, evidence, conclusion, hsqc, left_out, .. } = look(app, actor, why.as_ref())?;
     let Conclusion { carbons, foreign, hidden, about_foreign } = conclusion;
     app.change(|desk| {
         desk.record(actor, Command::AtomsPropose {}, why, |tx| {
@@ -180,7 +189,7 @@ pub fn atoms(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Recei
             if !about_foreign.is_empty() {
                 text = Text::new(text.en + "; " + &about_foreign.en, text.de + "; " + &about_foreign.de);
             }
-            Ok(Done::with(text, created))
+            Ok(Done::with(with(text, "; ", &left_out), created))
         })
     })
 }
