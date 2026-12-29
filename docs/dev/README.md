@@ -37,7 +37,7 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [performance.md](performance.md) | how fast the app is, how that is measured, and what is not |
 | [proposals.md](proposals.md) | how atoms and correlations are proposed, measured on 34 known structures, with gaps |
 | [tolerances.md](tolerances.md) | limits for all comparisons, fixed before the code was written |
-| [BLIND-TEST.md](../BLIND-TEST.md) | protocol of the blind test of the AI |
+| [BLIND-TEST.md](../BLIND-TEST.md) | protocol of the blind test of the AI, and its [results](../BLIND-TEST-RESULTS.md) |
 
 ## The crates as libraries
 
