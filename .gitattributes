@@ -12,3 +12,5 @@ third_party/** text eol=lf
 *.css text eol=lf
 *.sh text eol=lf
 CHANGELOG.md merge=union
+# Part of the program: the version of the instructions is their hash, which has to be the same on every system.
+strategy/*.md text eol=lf
