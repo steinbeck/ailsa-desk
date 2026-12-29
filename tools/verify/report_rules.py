@@ -522,7 +522,7 @@ def _(c, n, names):
 )
 def _(c, n, place, said):
     by_label = {a["label"]: a["id"] for a in c.project.atoms}
-    named = re.findall(r"(HMBC|COSY) H-(\w+'*) – (?:H-)?(\w+'*)", said)
+    named = re.findall(r"(HMBC|COSY) H-(\w[\w-]*'*) – (?:H-)?(\w[\w-]*'*)", said)
     more = re.search(r"(?:and|und) (\d+) (?:more|weitere)$", said)
     if int(n) != len(named) + (int(more[1]) if more else 0):
         return "the number does not fit the names"
@@ -689,6 +689,16 @@ def _(c, n, names):
     out = [l for l in c.project.links if l["status"] == "rejected" and decided(l["origin"]) and strong(peak(l))]
     count = 1 if n in ("One", "Eine") else int(n)
     return first_wrong(equal(count, len(out)), c.compare_list(names, [f"{c.project.long(l)}: {fixed(peak(l)['snr'], 0)}" for l in out]))
+
+
+@rule(
+    r"The proton shifts were referenced anew after the conclusion, by ([+−]\d+\.\d+) ppm\. Its sentences give the earlier ones\.",
+    r"Die Verschiebungen der Protonen wurden nach dem Schluss neu referenziert, um ([+−]\d+\.\d+) ppm\. Seine Sätze nennen die früheren\.",
+)
+def _(c, by):
+    c.seen["protons moved"] += 1
+    moved = c.project.protons_moved
+    return equal(by, ("−" if moved < 0 else "+") + fixed(abs(moved), 3))
 
 
 @rule(

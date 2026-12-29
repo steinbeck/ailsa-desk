@@ -6,7 +6,7 @@ words: PDF, drucken, exportieren, Supporting Information, SI, ACS, RSC, Wiley, J
 ---
 Der Bericht zeigt den Fall, wie er jetzt ist: die Struktur, worauf sie sich stützt, was offen ist, was dagegen spricht und wie sie gefunden wurde. Solange Du keinen Schluss gezogen hast, steht das dort, und zu sehen ist der erste Kandidat oder die Struktur, die in der geöffneten Datei stand. Beides ist kein Ergebnis.
 
-Ein Schluss beruht auf den Einträgen, aus denen er gezogen wurde. Änderst Du später etwas daran, zeigt der Bericht weiter die früheren und sagt das oben. Der Text für eine Zeitschrift und die Dateien weiter unten enthalten dieselben früheren Einträge; die App sagt es Dir beim Sichern. Zieh den Schluss noch einmal, um den neuen Stand zu berichten.
+Ein Schluss beruht auf den Einträgen, aus denen er gezogen wurde. Änderst Du später etwas daran, zeigt der Bericht weiter die früheren und sagt das oben. Der Text für eine Zeitschrift und die Dateien weiter unten enthalten dieselben früheren Einträge; die App sagt es Dir beim Sichern. Zieh den Schluss noch einmal, um den neuen Stand zu berichten. Integrale, Multipletts und Namen von Atomen sind keine solche Änderung: Du kannst sie nach dem Schluss ergänzen, und sie erscheinen überall sofort.
 
 ## Von der Aussage zur Messung
 

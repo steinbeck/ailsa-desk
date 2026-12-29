@@ -310,7 +310,7 @@ fn sides(state: &State, link: &Link) -> (Vec<Side>, Vec<Side>) {
             .flat_map(|(atom, e)| {
                 let shifts: Vec<Option<f64>> =
                     if e.shifts.is_empty() { vec![None] } else { e.shifts.into_iter().map(Some).collect() };
-                shifts.into_iter().map(|shift| Side { atom: atom.id.clone(), name: position_name(atom), shift })
+                shifts.into_iter().map(|shift| Side { atom: atom.id.clone(), name: position_name(state, atom), shift })
             })
             .collect()
     };
@@ -478,6 +478,17 @@ fn known_compounds(state: &State, conclusion: &Id) -> Claim {
     )
 }
 
+/// A sentence of the conclusion stays as it was declared. If an atom in it has another name by now, that is said behind it.
+fn with_later_names(text: Text, renamed: &[(String, String)]) -> Text {
+    let (_, used) = signals::in_new_names(&text.en, renamed);
+    if used.is_empty() {
+        return text;
+    }
+    let list = |now: &str| used.iter().map(|(was, is)| format!("{was} {now} {is}")).collect::<Vec<_>>().join(", ");
+    let (en, de) = (list("is now"), list("heißt jetzt"));
+    Text::new(format!("{} (Renamed since: {en}.)", text.en), format!("{} (Inzwischen umbenannt: {de}.)", text.de))
+}
+
 /// Puts the report together from the project as it is now.
 pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
     let case = signals::gather(app, None, signals::FOR_REPORT)?;
@@ -502,9 +513,10 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
     let conclusion: Option<&Conclusion> = case.conclusion.as_ref();
     // Sentences the app offered are there in both languages; what somebody wrote stays in theirs.
     let both = conclusion.map(|c| c.both.as_slice()).unwrap_or_default();
-    let claim = |s: &Statement| Claim {
-        text: both.iter().find(|t| t.en == s.text || t.de == s.text).cloned().unwrap_or_else(|| Text::same(&s.text)),
-        refs: s.refs.clone(),
+    let claim = |s: &Statement| {
+        let text = both.iter().find(|t| t.en == s.text || t.de == s.text).cloned();
+        let text = text.unwrap_or_else(|| Text::same(&s.text));
+        Claim { text: with_later_names(text, &case.renamed), refs: s.refs.clone() }
     };
     let claims = |list: Option<&Vec<Statement>>| list.map(|l| l.iter().map(claim).collect()).unwrap_or_default();
     let about = conclusion.and_then(Conclusion::structure);
@@ -515,10 +527,22 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         _ => Vec::new(),
     };
     // Whoever drew the conclusion took over most of them as open points, in the language of the moment. Once is enough.
-    let said: Vec<&str> =
-        conclusion.iter().flat_map(|c| c.support.iter().chain(&c.open)).map(|s| s.text.trim()).collect();
-    let checks: Vec<Check> =
-        checks.into_iter().filter(|c| !said.contains(&c.text.en.trim()) && !said.contains(&c.text.de.trim())).collect();
+    let statements = conclusion.iter().flat_map(|c| c.support.iter().chain(&c.open));
+    let said: Vec<String> = statements.map(|s| signals::in_new_names(s.text.trim(), &case.renamed).0).collect();
+    let taken_over = |c: &Check| said.iter().any(|s| s == c.text.en.trim() || s == c.text.de.trim());
+    let checks: Vec<Check> = checks.into_iter().filter(|c| !taken_over(c)).collect();
+    let mut given = inputs::given(&case, &history);
+    if case.protons_moved != 0.0 && conclusion.is_some() {
+        let by = desk_core::text::fixed(case.protons_moved.abs(), 3);
+        let by = format!("{}{by}", if case.protons_moved < 0.0 { "−" } else { "+" });
+        given.push(Claim::new(
+            text!(
+                "The proton shifts were referenced anew after the conclusion, by {by} ppm. Its sentences give the earlier ones.",
+                "Die Verschiebungen der Protonen wurden nach dem Schluss neu referenziert, um {by} ppm. Seine Sätze nennen die früheren."
+            ),
+            vec![],
+        ));
+    }
     let correlations = correlations(&case, &history);
     let place = case.chosen.as_ref().zip(case.list.as_ref()).map(|(c, l)| [c.rank, l.total]);
     // The structure from the file has a place only if the search found it as well.
@@ -614,7 +638,7 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         positions: positions(&case),
         correlations,
         searched: case.found.is_some(),
-        given: inputs::given(&case, &history),
+        given,
         assumptions: inputs::decisions(&case, &history),
         spectra: spectra(state),
         searches: searches(&case),

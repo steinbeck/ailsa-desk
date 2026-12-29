@@ -69,10 +69,17 @@ HEADINGS = {
     "How it was found": "method", "Wie es gefunden wurde": "method",
 }  # fmt: skip
 
+def in_a_table(position):
+    """3, 3a, 4, then O1."""
+    number = re.match(r"\d+", position)
+    return (not number, int(number[0]) if number else 0, position)
+
+
 class Case:
     def __init__(self, folder, name, language):
         self.name, self.language = f"{name} ({language})", language
         self.project = Project(folder / f"{name}.ailsadesk")
+        self.declared = Project(folder / f"{name}.ailsadesk", as_declared=True)
         self.page = Page((folder / f"{name}-{language}.html").read_text())
         self.report_text = "\n".join(b[2] if isinstance(b[2], str) else " | ".join(b[2]) for b in self.page.blocks)
         self.structures = {}
@@ -170,6 +177,9 @@ class Case:
         refs = None
         if where in ("support", "open", "review") and (m := re.search(r" \[([^\[\]]*)\]$", text)):
             text, refs = text[: m.start()], m[1]
+        # Behind a sentence of the conclusion stands how its atoms are called today.
+        if where in ("support", "open"):
+            text = self.later_names(text)
         if where == "checks":
             # Objections stand first, each with this word.
             text = re.sub(r"^(Objection|Einwand): ", "", text)
@@ -182,13 +192,29 @@ class Case:
             if where not in ("support", "open"):
                 self.fail(f"no rule knows this sentence ({where}): {text}")
             return
+        today = self.project
         for match, check in fitting:
+            # A sentence of the conclusion is about the names and shifts it was declared with.
+            self.project = self.declared if where in ("support", "open") else today
             try:
                 answer = check(self, *match.groups())
             except (KeyError, IndexError, ValueError, TypeError, StopIteration, AttributeError) as e:
                 answer = f"speaks of something that is not there: {e!r}"
+            self.project = today
             if answer is not True and answer is not None:
                 self.fail(f"wrong ({where}): {text}" + (f"\n        {answer}" if answer else ""))
+
+    def later_names(self, text):
+        """The sentence as declared. The report has to say which of its atoms were renamed, all of them and no other."""
+        renamed = self.project.renamed
+        told = re.search(r" \((?:Renamed since|Inzwischen umbenannt): (.*)\.\)$", text)
+        text = text[: told.start()] if told else text
+        word = "|".join(rf"(?<![\w'′]){re.escape(n)}(?![\w'′])" for n in sorted(renamed, key=len, reverse=True)) or r"(?!)"
+        between = {"en": "is now", "de": "heißt jetzt"}[self.language]
+        wanted = {f"{n} {between} {renamed[n]}" for n in re.findall(word, text)}
+        if wanted != set(told[1].split(", ") if told else []):
+            self.fail(f"should tell the names {wanted}: {text} {told and told[0]}")
+        return text
 
     def statement(self, where, text, refs, known):
         """A sentence of the conclusion: as it was declared, or the same one of the app in the other language."""
@@ -287,7 +313,7 @@ class Case:
                 into.update([a] if b == atom else [])
                 into.update([b] if kind == "cosy" and a == atom else [])
         order = lambda ids: ", ".join(
-            sorted({self.project.position(i) for i in ids}, key=lambda n: (not n.isdigit(), int(n) if n.isdigit() else 0, n))
+            sorted({self.project.position(i) for i in ids}, key=in_a_table)
         )
         return " ".join(filter(None, (order(sure), f"({order(unsure - sure)})" if unsure - sure else "")))
 
@@ -388,6 +414,8 @@ class Case:
                 self.fail(f"decisions of the kind “{key}”: {self.seen[('decision', key)]} in the report, {n} in the project")
         if p.changed_since and not self.seen["changed since"]:
             self.fail("entries were changed after the conclusion, and the report does not say so")
+        if bool(p.protons_moved) != bool(self.seen["protons moved"]):
+            self.fail(f"the protons moved by {p.protons_moved} with a new reference, and the report says otherwise")
         if p.run and p.at_step[p.run["of_step"]] != p.relevant() and not self.seen["changed after the search"]:
             self.fail("entries were changed after the search, and the report does not say so")
         used = [l for l in self.used() if l["reach"] and l["reach"][1] > USUAL[l["kind"]]]
