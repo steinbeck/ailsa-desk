@@ -313,10 +313,12 @@ export default async function flow({ start, step, shot, program, python, example
     await shot(page, "damaged-spectra");
     await page.keyboard.press("Escape");
     // The shortened one opens, and the app says that it is not whole: a missing signal would mean nothing there.
-    await tab(/^(Doubts|Zweifel)$/);
-    const incomplete = page.locator(".doubt-text").filter({ hasText: /is incomplete|ist unvollständig/ });
-    await incomplete.first().waitFor({ timeout: 30_000 });
-    const shortened = lines(await incomplete.first().innerText()).join(" ");
+    await page.locator(".chip").filter({ hasText: "HMBC (2)" }).click();
+    const incomplete = page.getByText(/increments are in the file|Inkrementen sind in der Datei/).first();
+    await incomplete.waitFor({ timeout: 30_000 });
+    const shortened = (await incomplete.innerText()).trim();
+    // The map itself is drawn a moment later.
+    await sleep(1000);
     await shot(page, "shortened-spectrum");
     const after = await inventory();
     // Five of the six open, what was there before stays.
