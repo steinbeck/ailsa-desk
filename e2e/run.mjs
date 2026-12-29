@@ -96,6 +96,8 @@ for (const name of names.sort()) {
     async start(options = {}) {
       const app = await startApp({ program: given.app, env: standIn?.env, ...options });
       running.push(app);
+      // Twice a click on a Mac never arrived, both times in a flow that had not brought its window to the front.
+      if (process.platform === "darwin") await desk("front", app.child.pid);
       return app;
     },
     async shot(page, what) {
