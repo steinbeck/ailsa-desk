@@ -143,6 +143,50 @@ pub struct Block {
     pub im: Option<Vec<f64>>,
 }
 
+/// What the vertical axis of an infrared, Raman or UV/Vis spectrum shows, as the file states it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Vertical {
+    /// In the words of the file.
+    pub unit: String,
+    /// None if the words leave it open, as `ARBITRARY UNITS` does.
+    pub quantity: Option<Quantity>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Quantity {
+    /// Grows where the sample absorbs: absorbance, extinction, epsilon and its logarithm, Kubelka-Munk.
+    Absorption,
+    /// Falls where the sample absorbs: transmittance, reflectance.
+    Transmission,
+    /// How far repeated measurements scatter. Not a spectrum.
+    Variance,
+}
+
+impl Vertical {
+    pub fn new(unit: &str) -> Self {
+        let plain: String = unit.to_uppercase().chars().filter(|c| !c.is_whitespace()).collect();
+        let has = |words: &[&str]| words.iter().any(|w| plain.contains(w));
+        let is = |words: &[&str]| words.contains(&plain.as_str());
+        let quantity = if has(&["VARIANCE", "STANDARDDEVIATION"]) {
+            Some(Quantity::Variance)
+        } else if has(&["1/T", "1/R", "-LOG", "KUBELKA"]) {
+            // The logarithm of the reciprocal is an absorbance, whatever stands in the bracket.
+            Some(Quantity::Absorption)
+        } else if has(&["TRANSMI", "REFLECT"]) || is(&["T", "%T", "T%", "T(%)", "T[%]", "%R", "R%"]) {
+            Some(Quantity::Transmission)
+        } else if has(&["ABSOR", "EPSILON", "EXTIN", "OPTICALDENSITY"])
+            || is(&["ABS", "ABS.", "OD", "O.D."])
+            // Units of the molar absorptivity; an ellipticity is molar as well, but has both signs.
+            || (has(&["MOLAR", "/MOL", "/(MOL", "MOL-1"]) && !has(&["ELLIPT", "DEG"]))
+        {
+            Some(Quantity::Absorption)
+        } else {
+            None
+        };
+        Self { unit: unit.trim().to_owned(), quantity }
+    }
+}
+
 /// One spectrum, FID or 2D matrix with everything needed to show and process it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dataset {
@@ -154,6 +198,8 @@ pub struct Dataset {
     pub remarks: Vec<String>,
     /// For irregular axes (mass spectra as peak lists): the x values themselves.
     pub x: Option<Vec<f64>>,
+    /// Only where it is not self-evident: infrared, Raman, UV/Vis.
+    pub vertical: Option<Vertical>,
 }
 
 impl Block {
@@ -168,7 +214,7 @@ impl Block {
 
 impl Dataset {
     pub fn new(axes: Vec<Axis>, block: Block, experiment: Experiment) -> Self {
-        Self { axes, block, experiment, remarks: Vec::new(), x: None }
+        Self { axes, block, experiment, remarks: Vec::new(), x: None, vertical: None }
     }
 
     pub fn shape(&self) -> Vec<usize> {
@@ -191,5 +237,38 @@ impl Dataset {
                     && a.step != 0.0
                     && a.sampling.as_ref().is_none_or(|s| s.positions.iter().all(|&p| p < s.grid))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_words_of_the_file_say_what_the_vertical_axis_shows() {
+        let of = |unit: &str| Vertical::new(unit).quantity;
+        for unit in ["TRANSMITTANCE", "% Transmission", "Percent Transmittance", "%T", "T (%)", "REFLECTANCE"] {
+            assert_eq!(of(unit), Some(Quantity::Transmission), "{unit}");
+        }
+        for unit in [
+            "ABSORBANCE",
+            "Abs",
+            "Absorptivity",
+            "(micromol/mol)-1m-1 (base 10)",
+            "Logarithm epsilon",
+            "Extinktion",
+            "Molar extinction",
+            "L/(mol cm)",
+            "log(1/R)",
+            "-LOG TRANSMITTANCE",
+            "Kubelka-Munk",
+        ] {
+            assert_eq!(of(unit), Some(Quantity::Absorption), "{unit}");
+        }
+        assert_eq!(of("VARIANCE"), Some(Quantity::Variance));
+        for unit in ["", "ARBITRARY UNITS", "A.U.", "COUNTS", "%", "Molar ellipticity", "Emissivity"] {
+            assert_eq!(of(unit), None, "{unit}");
+        }
+        assert_eq!(Vertical::new(" % Transmission ").unit, "% Transmission");
     }
 }

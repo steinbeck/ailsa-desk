@@ -22,7 +22,7 @@ mod table;
 
 use crate::bytes::{check_points, file_name, join, parent, text};
 use crate::classify::{Clues, Indirect, Verdict, classify, nucleus, nucleus_at, proton_mhz};
-use crate::data::{Axis, Block as Values, Dataset, Domain, Encoding2D, Unit};
+use crate::data::{Axis, Block as Values, Dataset, Domain, Encoding2D, Unit, Vertical};
 use crate::error::{Error, ErrorKind, Result};
 use crate::experiment::{Experiment, ExperimentKind};
 use crate::formats::bruker;
@@ -375,7 +375,7 @@ impl<'a> Reader<'a> {
             (Form::Pages, 1) => self.one_dimension()?,
             (Form::Pages, _) => self.two_dimensions()?,
         };
-        self.describe_ordinate(&data);
+        self.describe_ordinate(&mut data);
         if self.spectrum.is_fid {
             // One entry per dimension like all parameters of Bruker, the direct one first.
             let is_yes = |n| self.block().nth("$REVERSE", n).is_some_and(|value| value.eq_ignore_ascii_case("yes"));
@@ -436,13 +436,14 @@ impl<'a> Reader<'a> {
     }
 
     /// Vertical unit of spectra where it is not self-evident.
-    fn describe_ordinate(&mut self, data: &Dataset) {
+    fn describe_ordinate(&mut self, data: &mut Dataset) {
         if matches!(
             self.spectrum.technique,
             Technique::Infrared | Technique::Raman | Technique::UvVis | Technique::Other
         ) && let Some(unit) = self.block().first("YUNITS")
         {
             self.remarks.push(format!("vertical axis: {}", unit.to_ascii_lowercase()));
+            data.vertical = Some(Vertical::new(&unit));
         }
         let unit = self.block().first("XUNITS").unwrap_or_default();
         if data.axes.last().is_some_and(|a| a.unit == Unit::Nanometre)

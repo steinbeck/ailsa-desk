@@ -262,6 +262,7 @@ mod tests {
             experiment: Experiment::unknown(),
             remarks: Vec::new(),
             x: None,
+            vertical: None,
         };
         let vendor = Vendor { phases: Some(vec![[0.0, 0.0]; 2]), picture: Some(picture) };
         let dim = |phase0: f64| DimRecipe { phase0, ..DimRecipe::default() };

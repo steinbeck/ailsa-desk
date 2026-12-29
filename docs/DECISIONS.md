@@ -309,6 +309,13 @@ because a shift made up for an oxygen would be a way around. Of carbon only thos
 own is news. Another molecular formula ends the counting. *Price:* a person who removes the placeholder of a nitrogen is asked when an AI
 finds its shift.
 
+**D-126 The file says which way bands point.** The unit of the vertical axis (`YUNITS`) is a field of the data set, and one function
+(`marks::direction`) answers for search, click, drawing and labels. Down for transmittance and reflectance, up for absorbance, extinction,
+epsilon and Kubelka-Munk, always up for Raman and mass. Where the file leaves it open, UV/Vis points up, infrared is judged by its values as
+before, and the app says what it assumed. *Why:* the distribution of the values decided alone, and in three of four curves of the NIST
+WebBook it took the valleys for bands. Heights in such curves count from where least is absorbed, and in UV/Vis the noise is how far
+a point lies off its neighbours: the bands are so broad that the usual measure took their shape for noise.
+
 **D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
 verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
 

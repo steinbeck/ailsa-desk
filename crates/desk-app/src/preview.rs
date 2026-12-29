@@ -227,6 +227,7 @@ fn interferogram(raw: &Dataset, recipe: &spectro_dsp::Recipe, place: f64) -> spe
             experiment: raw.experiment.clone(),
             remarks: Vec::new(),
             x: None,
+            vertical: None,
         };
         let spectrum = spectro_dsp::process(&line, &one)?;
         let size = spectrum.block.re.len();
