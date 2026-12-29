@@ -59,6 +59,49 @@ export async function until(page, condition, arg, { timeout = 30_000 } = {}) {
   }
 }
 
+/** Waits until something stands still: the same text at the same place for a while. */
+export async function steady(what, { still = 300, timeout = 15_000 } = {}) {
+  const end = Date.now() + timeout;
+  let last = "";
+  let since = Date.now();
+  while (Date.now() - since < still) {
+    if (Date.now() > end) throw new Error(`does not come to rest: ${last}`);
+    // Drawn again in between, it may be gone for a moment.
+    const now = JSON.stringify([await what.boundingBox({ timeout }), await what.textContent({ timeout })]);
+    if (now !== last) {
+      last = now;
+      since = Date.now();
+    }
+    await what.page().waitForTimeout(30);
+  }
+}
+
+/**
+ * Opens the form of an atom with the pencil in its row. The pencil shows only while the pointer is over the row or the focus in
+ * it. If the list moves away under the pointer, for example because the line at the top gets a second line, it is gone and waiting
+ * for it does not help; so pointing and pressing are repeated together. A pencil that never shows, or a form that does not open, is
+ * a failure all the same. `by`: "hover" or "focus".
+ */
+export async function openAtom(row, by = "hover", { timeout = 15_000 } = {}) {
+  const form = row.page().locator("form.form");
+  const end = Date.now() + timeout;
+  for (let tries = 1; ; tries++) {
+    try {
+      await steady(row, { timeout: 5000 });
+      if (by === "focus") await row.locator(".atom-main").focus({ timeout: 1000 });
+      else await row.hover({ timeout: 1000 });
+      await row.locator(".atom-edit").click({ timeout: 1000 });
+      await form.waitFor({ timeout: 2000 });
+      if (tries > 1) console.log(`       the pencil was there at attempt ${tries}`);
+      return;
+    } catch (error) {
+      // The press may have come through although the click ran out of time.
+      if (await form.isVisible()) return;
+      if (error.name !== "TimeoutError" || Date.now() > end) throw error;
+    }
+  }
+}
+
 /** Entities of a kind and the number of steps, as the interface knows them. */
 export function project(page, kind) {
   return page.evaluate(async kind => {

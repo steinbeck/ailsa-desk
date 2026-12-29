@@ -3,7 +3,7 @@
 //   AILSA_DESK_PAGE=… node dev/check-doubts.mjs <folder for pictures> [light|dark] [en-GB|de-DE]
 import { writeFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { check, command, finish, project, searched, start, until, workedExample } from "./operate.mjs";
+import { check, command, finish, openAtom, project, searched, start, until, workedExample } from "./operate.mjs";
 
 const [out = ".", scheme = "light", locale = "en-GB"] = process.argv.slice(2);
 const german = locale.startsWith("de");
@@ -129,8 +129,7 @@ await undo();
 // A shift taken away, and one typed wrongly
 const edit = async (shift, text) => {
   const row = page.locator(".atom-row", { hasText: shift });
-  await row.hover();
-  await row.locator(".atom-edit").click();
+  await openAtom(row);
   const field = page.getByLabel(word("Shift in ppm", "Verschiebung in ppm"));
   await field.fill(text);
   return field;

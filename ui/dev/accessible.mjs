@@ -4,6 +4,7 @@
 //   node dev/accessible.mjs [<folder for pictures>]     AILSA_DESK_PAGE says where the page is
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "@playwright/test";
+import { openAtom } from "./operate.mjs";
 
 const out = process.argv[2];
 const address = process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/";
@@ -112,8 +113,7 @@ async function through(name, options) {
   }
   // In a small window only one side is open.
   if (await page.locator("#side-left").isHidden()) await key("b");
-  await page.locator(".atom-main").nth(4).focus();
-  await page.locator(".atom-edit").nth(4).click();
+  await openAtom(page.locator(".atom-row").nth(4), "focus");
   await look(page, `${name} atom dialog`);
   await page.keyboard.press("Escape");
   await key("k");

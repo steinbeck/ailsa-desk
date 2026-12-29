@@ -2,7 +2,7 @@
 // compound, a sulfone and a salt that no spectrum gives away, equivalent atoms, and a new name that decides nothing.
 //
 //   AILSA_DESK_PAGE=… node dev/check-atoms.mjs [<folder for pictures>]
-import { check, finish, project, start } from "./operate.mjs";
+import { check, finish, openAtom, project, start } from "./operate.mjs";
 
 const out = process.argv[2];
 let browser;
@@ -77,9 +77,7 @@ for (const [locale, scheme] of [
   };
   const edit = async label => {
     const row = page.locator(".atom-row", { has: page.locator(".atom-label", { hasText: new RegExp(`^${label}$`) }) });
-    await row.hover();
-    await row.locator(".atom-edit").click();
-    await page.locator("form.form").waitFor();
+    await openAtom(row);
   };
   /** A set of answers: several may hold for hydrogens and bonds, one for the charge. */
   const answers = name => page.getByRole("toolbar", { name }).or(page.getByRole("radiogroup", { name }));
