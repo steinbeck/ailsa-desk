@@ -188,6 +188,8 @@ class Case:
             self.fail(f"not in the conclusion ({where}): {text}")
             return
         self.seen[(where, found[0]["text"])] += 1
+        if text in both and not known:
+            self.fail(f"a sentence of the app that no rule knows ({where}): {text}")
         if text not in both and known:
             self.fail(f"a sentence of the app in the wrong language or without translation ({where}): {text}")
         names = {}

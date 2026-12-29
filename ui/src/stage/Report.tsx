@@ -286,7 +286,7 @@ function Judgements({ report }: { report: ReportData }) {
           <li key={j.id} className="judged" data-verdict={j.verdict}>
             <div>
               <strong>{t(j.verdict === "favoured" ? "judge.favoured" : "judge.rejected")}</strong> {j.reason}{" "}
-              <span className="soft">{whoIs(j.by)}</span>
+              <span className="soft">({j.by.from === "human" ? t("report.person") : whoIs(j.by)})</span>
               <p className="small soft selectable">{j.smiles}</p>
             </div>
           </li>

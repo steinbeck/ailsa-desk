@@ -187,21 +187,39 @@ def _(c, n):
 
 
 @rule(
-    r"Its predicted 13C shifts deviate by ([\d.]+) ppm on average; right structures of this size usually stay below ([\d.]+) ppm\.",
-    r"Ihre vorhergesagten 13C-Verschiebungen weichen im Mittel um ([\d.]+) ppm ab; richtige Strukturen dieser Größe bleiben meist unter ([\d.]+) ppm\.",
+    r"Its predicted 13C shifts deviate by ([\d.]+) ppm on average over (?:all|(\d+) of its) (\d+) carbons; right structures of this size usually stay below ([\d.]+) ppm\.",
+    r"Ihre vorhergesagten 13C-Verschiebungen weichen im Mittel über (?:alle|(\d+) ihrer) (\d+) Kohlenstoffe um ([\d.]+) ppm ab; richtige Strukturen dieser Größe bleiben meist unter ([\d.]+) ppm\.",
     "support",
 )
-def _(c, mean, usual):
-    return near(mean, c.ranked["mean_deviation"]) if usual == c.usual else f"usual was {c.usual} before"
+def _(c, *said):
+    mean, some, carbons, usual = said if c.language == "en" else (said[2], said[0], said[1], said[3])
+    if number(mean) > number(usual):
+        return "a bad fit is no support"
+    return first_wrong(
+        near(mean, c.ranked["mean_deviation"]),
+        equal(carbons, len(all_carbons(c))),
+        equal(some or carbons, len(deviations(c))),
+        equal(usual, c.usual),
+    )
+
+
+def all_carbons(c):
+    return [a for a in c.project.atoms if a["element"] == "C"]
 
 
 @rule(
-    r"Strongest rival: (\S+) with a mean deviation of ([\d.]+) ppm\.",
-    r"Stärkster Rivale: (\S+) mit einer mittleren Abweichung von ([\d.]+) ppm\.",
+    r"Strongest rival by all 13C shifts together: (\S+) with a mean deviation of ([\d.]+) ppm\.(?: The rival with the smallest mean deviation is (\S+), ([\d.]+) ppm\.)?",
+    r"Stärkster Rivale nach allen 13C-Verschiebungen zusammen: (\S+) mit einer mittleren Abweichung von ([\d.]+) ppm\.(?: Der Rivale mit der kleinsten mittleren Abweichung ist (\S+), ([\d.]+) ppm\.)?",
     "open",
 )
-def _(c, smiles, mean):
-    return near(mean, c.rival["mean_deviation"]) if smiles == c.rival["smiles"] else f"should be {c.rival['smiles']}"
+def _(c, smiles, mean, closest, least):
+    if smiles != c.rival["smiles"]:
+        return f"should be {c.rival['smiles']}"
+    others = [b for b in c.best if b["key"] != c.ranked["key"]]
+    nearest = min(others, key=lambda b: b["mean_deviation"])
+    if nearest["mean_deviation"] < c.rival["mean_deviation"]:
+        return first_wrong(near(mean, c.rival["mean_deviation"]), equal(closest, nearest["smiles"]), near(least or "0", nearest["mean_deviation"]))
+    return first_wrong(near(mean, c.rival["mean_deviation"]), closest is None or "no other one has a smaller mean")
 
 
 # ---------------------------------------------------------------------------------------------- doubts, wherever they stand
@@ -238,16 +256,16 @@ def first_wrong(*answers):
 
 
 @rule(
-    r"All correlations used count as couplings over two or three bonds\. Not yet searched is what else fits if one of them spans 4\.",
-    r"Alle verwendeten Korrelationen zählen als Kopplungen über zwei oder drei Bindungen\. Noch nicht gesucht ist, was sonst passt, wenn eine davon über 4 geht\.",
+    r"All correlations used count as couplings over two or three bonds\. Not yet searched is what else fits if one of them spans 4 bonds\.",
+    r"Alle verwendeten Korrelationen zählen als Kopplungen über zwei oder drei Bindungen\. Noch nicht gesucht ist, was sonst passt, wenn eine davon über 4 Bindungen geht\.",
 )
 def _(c):
     return first_wrong(not wider(c) or f"longer: {wider(c)}", not_tried(c))
 
 
 @rule(
-    r"Except for (.*), all correlations used count as couplings over two or three bonds\. Not yet searched is what else fits if another one spans 4\.",
-    r"Bis auf (.*) zählen alle verwendeten Korrelationen als Kopplungen über zwei oder drei Bindungen\. Noch nicht gesucht ist, was sonst passt, wenn noch eine über 4 geht\.",
+    r"Except for (.*), all correlations used count as couplings over two or three bonds\. Not yet searched is what else fits if another one spans 4 bonds\.",
+    r"Bis auf (.*) zählen alle verwendeten Korrelationen als Kopplungen über zwei oder drei Bindungen\. Noch nicht gesucht ist, was sonst passt, wenn noch eine über 4 Bindungen geht\.",
 )
 def _(c, names):
     return first_wrong(c.compare_list(names, [c.project.long(l) for l in wider(c)]), not_tried(c))
@@ -422,13 +440,109 @@ def _(c):
 
 
 @rule(
-    r"(\d+) correlations were switched on, off or held back on the way \(searches started: (\d+)\)\. A result found by trying needs a reason for each of them\.",
-    r"Unterwegs wurden (\d+) Korrelationen ein- oder ausgeschaltet oder zurückgehalten \(gestartete Suchen: (\d+)\)\. Ein Ergebnis, das durch Ausprobieren entstand, braucht für jede einen Grund\.",
+    r"(\d+) correlations? w(?:as|ere) switched on, off, held back or given another reach on the way, (once|\d+ times) in all: (.*?)\.(?: (\d+) of these steps w(?:as|ere) taken back\.)? The entries searched with changed (once|\d+ times) by that, and the app searches along after each change unless that is switched off; (no|\d+) search(?:es)? w(?:as|ere) started on purpose\. A result found by trying needs a reason for each correlation\.",
+    r"Unterwegs wurden? (\d+) Korrelation(?:en)? (einmal|\d+-mal) ein- oder ausgeschaltet, zurückgehalten oder in der Reichweite geändert: (.*?)\.(?: (\d+) Schritte? davon wurden? zurückgenommen\.)? Dadurch änderte sich (einmal|\d+-mal), womit gesucht wird, und die App sucht nach jeder Änderung mit, sofern das nicht abgeschaltet ist; eigens gestartet wurden? (keine|\d+) Suchen?\. Ein Ergebnis, das durch Ausprobieren entstand, braucht für jede Korrelation einen Grund\.",
 )
-def _(c, n, runs):
-    commands = [e["command"] for e in c.project.journal if e["command"]]
-    switched = {l for k in commands if k["cmd"] == "links.set" and k["args"]["status"] for l in k["args"]["links"]}
-    return first_wrong(equal(n, len(switched)), equal(runs, sum(k["cmd"] == "search.start" for k in commands)))
+def _(c, n, steps, names, back, changed, runs):
+    times = lambda words: int((re.findall(r"\d+", words) or [1])[0])
+    links, found = [], {"steps": 0, "back": 0, "changed": 0, "runs": 0}
+    for entry in c.project.journal:
+        command = (entry["command"] or {}).get("cmd", "")
+        how = entry["kind"]["kind"]
+        found["runs"] += how == "do" and command == "search.start"
+        if command == "links.propose":
+            continue
+        pairs_ = [(x["before"], x["after"]) for x in entry["changes"]]
+        pairs_ = [p for p in pairs_ if any(e and e["type"] == "link" and e["kind"] != "one_bond" for e in p)]
+        switched = [b for a, b in pairs_ if a and b and (a["status"] != b["status"] or searched(a) != searched(b))]
+        links += [b["id"] for b in switched if b["id"] not in links]
+        found["changed"] += any(searched(a) != searched(b) for a, b in pairs_)
+        found["back" if how in ("undo", "withdraw") else "steps"] += bool(switched)
+    return first_wrong(
+        equal(n, len(links)),
+        equal(times(steps), found["steps"]),
+        equal(back or 0, found["back"]),
+        equal(times(changed), found["changed"]),
+        equal(0 if runs in ("no", "keine") else runs, found["runs"]),
+        c.compare_list(names, [c.project.long(c.project.state[i]) for i in links if i in c.project.state]),
+    )
+
+
+def searched(link):
+    """What an engine gets of a correlation; the usual reach written down means the same as none."""
+    if not link or link["status"] != "used":
+        return None
+    usual = [3 if link["kind"] == "cosy" else 2, 3]
+    return link["a"], link["b"], None if link["reach"] == usual else link["reach"]
+
+
+@rule(
+    rf"By all 13C shifts together another candidate comes first, with ([\d.]+) ppm on average\. For {ONE['en']} it is ([\d.]+) ppm\.",
+    rf"Nach allen 13C-Verschiebungen zusammen steht ein anderer Kandidat vorn, mit ([\d.]+) ppm im Mittel\. {ONE['de']} hat ([\d.]+) ppm\.",
+)
+def _(c, best, place, mean):
+    first = next(b for b in c.best if b["rank"] == 1)
+    return first_wrong(about(c, place), first["key"] != c.ranked["key"] or "it is the first", near(best, first["mean_deviation"]), near(mean, c.ranked["mean_deviation"]))
+
+
+@rule(
+    r"Shifts were entered that are not those of the signals they belong to, in ppm: (.*)\. The comparison with the prediction uses the values entered, not the measured ones\.",
+    r"Eingetragen sind Verschiebungen, die nicht die ihrer Signale sind, in ppm: (.*)\. Der Vergleich mit der Vorhersage benutzt die eingetragenen Werte, nicht die gemessenen\.",
+)
+def _(c, said):
+    word = {"en": "signal", "de": "Signal"}[c.language]
+    off = []
+    for atom in c.project.atoms:
+        peak = c.project.state.get(atom["peak"] or "")
+        if peak and peak["type"] == "peak" and len(peak["at"]) == 1 and atom["shift"] is not None and abs(atom["shift"] - peak["at"][0]) > 0.1:
+            off.append(f"{atom['label']} {fixed(atom['shift'])} ({word} {fixed(peak['at'][0])})")
+    return equal(said, ", ".join(off))
+
+
+@rule(r"The 13C spectrum has no signal at the shift entered, in ppm: (.*)\.", r"Das 13C-Spektrum hat bei der eingetragenen Verschiebung kein Signal, in ppm: (.*)\.")
+def _(c, names):
+    carbon = {s["id"] for s in c.project.all("spectrum") if s["kind"] in ("carbon", "apt")}
+    lines = [p["at"][0] for p in c.project.all("peak") if p["spectrum"] in carbon and p["role"] == "signal"]
+    alone = [a for a in all_carbons(c) if not a["peak"] and a["shift"] is not None and all(abs(a["shift"] - x) > 0.1 for x in lines)]
+    return c.compare_list(names, [f"{a['label']} {fixed(a['shift'])}" for a in alone])
+
+
+@rule(
+    r"(\d+) of (\d+) carbons ha(?:s|ve) no shift: (.*)\. The mean deviation covers only the other (\d+) and says nothing about (?:it|these)\.",
+    r"(\d+) von (\d+) Kohlenstoffen ha(?:t|ben) keine Verschiebung: (.*)\. Die mittlere Abweichung gilt nur für die übrigen (\d+) und sagt über (?:ihn|diese) nichts\.",
+)
+def _(c, n, of, names, rest):
+    bare = [a["label"] for a in all_carbons(c) if a["shift"] is None]
+    return first_wrong(equal(n, len(bare)), equal(of, len(all_carbons(c))), equal(rest, len(deviations(c))), c.compare_list(names, bare))
+
+
+@rule(
+    rf"The settings let correlations span more bonds than usual, and in {ONE['en']} (\d+) of those used do: (.*)\. Read as ordinary ones, they would exclude this structure\.",
+    rf"Die Einstellungen lassen Korrelationen über mehr Bindungen gehen als üblich, und {ONE['bei']} tun das (\d+) der verwendeten: (.*)\. Als gewöhnliche gelesen, schlössen sie diese Struktur aus\.",
+)
+def _(c, place, n, names):
+    long = [l for l in c.used() if l not in wider(c) and c.structure.length(l) > USUAL[l["kind"]]]
+    allowed = c.project.settings()["long_range"]
+    return first_wrong(about(c, place), equal(n, len(long)), len(long) <= allowed or f"only {allowed} are allowed", c.compare_list(names, [f"{c.project.long(l)}: {c.structure.length(l)}" for l in long]))
+
+
+@rule(
+    r"Correlations held to fewer bonds than usual: (.*)\. No search with long-range couplings loosens them\.",
+    r"Korrelationen, die auf weniger Bindungen festgelegt sind als üblich: (.*)\. Keine Suche mit Fernkopplungen lockert sie\.",
+)
+def _(c, names):
+    narrow = [l for l in c.used() if l["reach"] and l["reach"] != [3 if l["kind"] == "cosy" else 2, 3] and l["reach"][1] <= 3]
+    bonds = lambda r: str(r[0]) if r[0] == r[1] else f"{r[0]}–{r[1]}"
+    return c.compare_list(names, [f"{c.project.long(l)}: {bonds(l['reach'])}" for l in narrow])
+
+
+@rule(
+    r"The search is incomplete: .*\. (?:It found nothing until then, which says nothing|There may be more than the (\d+) structures? found)\.",
+    r"Die Suche ist unvollständig: .*\. (?:Bis dahin fand sie nichts, und das besagt nichts|Vielleicht pass(?:t|en) mehr als die (\d+) gefundenen? Struktur(?:en)?)\.",
+)
+def _(c, n):
+    run = c.project.run
+    return (run["outcome"] != "solutions" and int(n or 0) == run["structures"]) or f"{run['outcome']}, {run['structures']}"
 
 
 @rule(
