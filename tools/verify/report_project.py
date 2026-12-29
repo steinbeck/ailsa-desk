@@ -38,6 +38,7 @@ class Project:
         now = self.state
         standing = [c for c in self.all("outcome") if not c["withdrawn"]]
         self.conclusion = standing[-1] if standing else None
+        self.reviews = [r for r in self.all("review") if self.conclusion and r["of"] == self.conclusion["id"]]
         self.changed_since = False
         if self.conclusion and as_concluded:
             # A report shows the entries a conclusion was drawn from, whatever became of them.

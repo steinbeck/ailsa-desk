@@ -1,5 +1,6 @@
 /** What is left: the number of structures after every step, always with its unit and never looking more certain than it is. */
 import { ToggleButton } from "react-aria-components";
+import { useVerdict } from "../ai/Reviews";
 import { useConditions } from "../conditions/data";
 import { act } from "../core/actionList";
 import { choose, useCandidates } from "../core/candidates";
@@ -221,6 +222,7 @@ function CandidateItem({
   usual: number;
 }) {
   const t = useT();
+  const refuted = useVerdict(concluded ?? undefined) === "refuted";
   const at = useProject(s => {
     const entity = candidate.largest_at ? s.entities.get(candidate.largest_at) : undefined;
     return entity?.type === "atom" ? (entity as Atom).shift : null;
@@ -237,7 +239,10 @@ function CandidateItem({
       </div>
       <div className="candidate-text small">
         {concluded ? (
-          <p className="candidate-concluded">{t(concluded.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}</p>
+          <p className="candidate-concluded" data-refuted={refuted || undefined}>
+            {refuted ? <strong className="alarm">{t("conclude.refuted")}</strong> : null}{" "}
+            {t(concluded.origin.from === "ai" ? "conclude.byAi" : "conclude.now")}
+          </p>
         ) : null}
         {fromFile ? <p className="candidate-concluded">{t("fromFile.title")}</p> : null}
         {candidate.largest !== null && at !== null ? (

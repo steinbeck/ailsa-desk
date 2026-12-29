@@ -106,6 +106,23 @@ export const reportTexts = define({
     de: "Keine Korrelation trennt die beiden.",
   },
   "report.review": { en: "Attempt to refute it", de: "Versuch, es zu widerlegen" },
+  "report.refuted": { en: "Refuted: {what}", de: "Widerlegt: {what}" },
+  "report.checked.none": {
+    en: "No second AI has checked this conclusion.",
+    de: "Keine zweite KI hat diesen Schluss geprüft.",
+  },
+  "report.checked.holds": {
+    en: "A second AI tried to refute this conclusion and did not succeed. That is no proof.",
+    de: "Eine zweite KI hat versucht, diesen Schluss zu widerlegen, ohne Erfolg. Das ist kein Beweis.",
+  },
+  "report.checked.objections": {
+    en: "A second AI has objections to this conclusion. They stand under “Attempt to refute it”.",
+    de: "Eine zweite KI hat Einwände gegen diesen Schluss. Sie stehen unter „Versuch, es zu widerlegen“.",
+  },
+  "report.checked.refuted": {
+    en: "A second AI finds that this conclusion contradicts the data. Its reasons stand under “Attempt to refute it”.",
+    de: "Eine zweite KI findet, dass dieser Schluss den Daten widerspricht. Ihre Gründe stehen unter „Versuch, es zu widerlegen“.",
+  },
   "report.review.holds": { en: "It was not refuted.", de: "Es wurde nicht widerlegt." },
   "report.review.objections": { en: "Objections remain.", de: "Einwände bleiben." },
   "report.review.refuted": { en: "It contradicts the data.", de: "Es widerspricht den Daten." },

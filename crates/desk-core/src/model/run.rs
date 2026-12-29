@@ -191,9 +191,10 @@ pub struct Conclusion {
     pub origin: Origin,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewVerdict {
+    // In this order: the gravest counts if several looked.
     /// The attempt to refute it failed.
     Holds,
     /// It may be right, but these objections remain.

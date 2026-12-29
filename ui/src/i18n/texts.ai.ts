@@ -49,6 +49,12 @@ export const aiTexts = define({
   "ai.data.words": { en: "What you write to the AI", de: "Was Du der KI schreibst" },
   "ai.agree": { en: "I agree to this for this project", de: "Ich stimme dem für dieses Projekt zu" },
   "ai.agreed": { en: "You agreed to this for this project.", de: "Dem hast Du für dieses Projekt zugestimmt." },
+  "ai.takeBack": { en: "Take back", de: "Zurücknehmen" },
+  "ai.takeBackFrom": { en: "Take back the agreement for {who}", de: "Zustimmung für {who} zurücknehmen" },
+  "ai.otherAgreements": {
+    en: "Also agreed to in this project",
+    de: "Außerdem in diesem Projekt zugestimmt",
+  },
   "ai.start": { en: "Start", de: "Beginnen" },
 
   "ai.running": { en: "The AI is working", de: "Die KI arbeitet" },
