@@ -164,36 +164,38 @@ export default async function flow({ start, step, shot, screen, desk, folder }) 
   // During development the same flow runs in a browser, where there is no dialog of the system.
   if (!app.child) return;
 
-  await step("the report becomes a PDF where the dialog of the system says", async () => {
-    // The system says where documents go. A Linux without such a folder proposes the home folder.
-    const places = [join(homedir(), "Documents"), homedir()].filter(existsSync);
-    const before = new Set(places.flatMap(place => readdirSync(place).map(name => join(place, name))));
-    let target = null;
-    try {
-      await page.getByRole("tab", { name: /^(Report|Bericht)$/ }).click();
-      await desk("front", app.child.pid);
-      await page.getByRole("button", { name: /Report as PDF…|Bericht als PDF…/ }).click();
-      await sleep(3500);
-      await screen("pdf-dialog");
-      // The suggested name is taken as it is.
-      await desk("keys", "enter");
-      const name = await until(
-        "the news of the PDF",
-        async () => /: (.+\.pdf)$/.exec((await page.locator(".notice-line").innerText()).split("\n")[0])?.[1],
-        60_000,
-      );
-      target = places.map(place => join(place, name)).find(file => existsSync(file) && !before.has(file)) ?? null;
-      assert.ok(target, `no new ${name} in ${places.join(" or ")}`);
-      const pdf = readFileSync(target, "latin1");
-      assert.ok(pdf.startsWith("%PDF-") && pdf.trimEnd().endsWith("%%EOF"));
-      for (const part of ["/StructTreeRoot", "/Outlines"]) assert.ok(pdf.includes(part), `${part} is missing`);
-      // Kept with the pictures, to be read page by page.
-      copyFileSync(target, join(folder, "report.pdf"));
-      return `${name}, ${Math.round(pdf.length / 1000)} kB`;
-    } finally {
-      if (target && existsSync(target)) unlinkSync(target);
-    }
-  });
+  // In a container GTK cannot draw a dialog: it loads its icons in a sandbox of its own, which is forbidden there.
+  if (!process.env.NO_DIALOGS)
+    await step("the report becomes a PDF where the dialog of the system says", async () => {
+      // The system says where documents go. A Linux without such a folder proposes the home folder.
+      const places = [join(homedir(), "Documents"), homedir()].filter(existsSync);
+      const before = new Set(places.flatMap(place => readdirSync(place).map(name => join(place, name))));
+      let target = null;
+      try {
+        await page.getByRole("tab", { name: /^(Report|Bericht)$/ }).click();
+        await desk("front", app.child.pid);
+        await page.getByRole("button", { name: /Report as PDF…|Bericht als PDF…/ }).click();
+        await sleep(3500);
+        await screen("pdf-dialog");
+        // The suggested name is taken as it is.
+        await desk("keys", "enter");
+        const name = await until(
+          "the news of the PDF",
+          async () => /: (.+\.pdf)$/.exec((await page.locator(".notice-line").innerText()).split("\n")[0])?.[1],
+          60_000,
+        );
+        target = places.map(place => join(place, name)).find(file => existsSync(file) && !before.has(file)) ?? null;
+        assert.ok(target, `no new ${name} in ${places.join(" or ")}`);
+        const pdf = readFileSync(target, "latin1");
+        assert.ok(pdf.startsWith("%PDF-") && pdf.trimEnd().endsWith("%%EOF"));
+        for (const part of ["/StructTreeRoot", "/Outlines"]) assert.ok(pdf.includes(part), `${part} is missing`);
+        // Kept with the pictures, to be read page by page.
+        copyFileSync(target, join(folder, "report.pdf"));
+        return `${name}, ${Math.round(pdf.length / 1000)} kB`;
+      } finally {
+        if (target && existsSync(target)) unlinkSync(target);
+      }
+    });
 
   await step("closing the window ends everything in order", async () => {
     assert.equal(await app.close(), 0);

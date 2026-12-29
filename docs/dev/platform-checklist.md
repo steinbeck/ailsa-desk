@@ -21,7 +21,7 @@ section is not checked.
 | ⌘, settings, ⌘W close, ⌘H hide, ⌘M minimise | not checked | entries are there; the keys were not pressed |
 | Open Recent | not checked | entry is there (parts); nobody looked whether projects appear in it |
 | One dialog for files and folders | yes | 02 |
-| Double click on a project, a second one in the running app | yes | 11 |
+| Double click on a project, a second one in the running app; icon of its own in the Finder | yes | 11 |
 | Files dropped on the icon in the Dock | not checked | built like the double click |
 | Appearance follows the system, light and dark | yes | 02 |
 | Title bar names the document | no | always "Ailsa-Desk"; the name stands in the line at the top of the window |
@@ -39,7 +39,8 @@ section is not checked.
 | Exit at the end of File | not checked | built that way |
 | Separate ways to a folder and to files | yes | 02 |
 | Installs without administrator, start menu, entry under *Installed apps*, removes everything | yes | `e2e/systems`; the folder with unsaved projects is kept on purpose |
-| Double click on a project, a second one in the running app | yes | 11 |
+| Double click on a project, a second one in the running app; icon of its own in the Explorer | yes | 11 |
+| Explorer names the type of a project | no | it says "AILSADESK File" (11) |
 | Other endings (`.jdx`, `.zip`) only under *Open with* | not checked | registered by the installer; the menu was not looked at |
 | Appearance follows the system, light and dark | yes | 02 |
 | Window comes back where it was, also after a screen is gone | not checked | parts shows the calculation, nobody moved a window |
