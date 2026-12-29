@@ -29,6 +29,10 @@ CASE). For macOS, Windows and Linux, free for any use under the MIT licence.
 
 This is what the app is made for. How much of it has been confirmed so far is under [State of the work](#state-of-the-work).
 
+<img src="docs/images/demo.webp" alt="Seven pictures of the app, one after the other, half a minute in all: signals of the 13C spectrum picked; atoms proposed; the HMBC spectrum with circled cross-peaks; the table of correlations; two candidates side by side; what speaks against the first one; the conclusion.">
+
+*From the raw data to the structure in half a minute. [The same in steps you can follow](docs/first-structure.md).*
+
 You drop the folder from the spectrometer into the app and state the molecular formula. The app reads the spectra, proposes
 atoms and correlations, and searches for **all** constitutions that agree with them, not for one that fits. After each change
 the number of remaining structures is brought up to date. The candidates are ranked by predicted 13C shifts, with the deviation
@@ -83,8 +87,8 @@ Everything described on this page can be tried out. That does not mean that it i
 - **Shown:** the packages install on fresh build machines with macOS, Windows and Linux, solve the supplied example by hand and with a
   simulated AI, survive what can go wrong, update and are removed again.
 - **Reviewed:** six reviewers, instances of Claude that built nothing of the app, held it against [162 behaviours](features.json) it is meant to
-  show. They confirmed 72 in the first round and 142 of the 162 in the end. They call nothing of the rest serious; it stands
-  under [known gaps](#known-gaps).
+  show. They confirmed 72 in the first round and 147 of the 162 in the end; the rest stands under [known gaps](#known-gaps). A last one
+  examined the published 0.1.0 without knowing the project and found nothing serious.
 - **Measured:** the atoms and correlations the app proposes, taken over without a look, excluded the right structure in 7 of 15 test cases with
   known structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through them.
 - **Not shown:** that people who did not build it solve cases of their own with it.

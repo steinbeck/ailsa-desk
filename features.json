@@ -655,7 +655,7 @@
    "behaviour": "Numbers of solutions always say what is counted: structures or assignments.",
    "check": "All places in the interface and report checked.",
    "passes": true,
-   "evidence": "Operated on 2026-12-29 (f2ffde9): headline, doubts, conclusion, evidence, opened steps of the record, settings and the printed report in English and German say 'structures' or 'assignments of the signals', the latter with 'before the check' where that matters. The one line left then, limits recorded in a new project, says 'assignments of the signals' since d8e622c or before; that was read in the source, with a search for the word through interface, core and help, and not operated."
+   "evidence": "Operated on 2026-12-29 (f2ffde9): headline, doubts, conclusion, evidence, opened steps of the record, settings and the printed report in English and German say 'structures' or 'assignments of the signals', the latter with 'before the check' where that matters. The one line left then, limits recorded in a new project, says 'assignments of the signals' in d8e622c; that was read in the source, with a search for the word through interface, core and help, and not operated."
   },
   {
    "id": "solve-33",
@@ -1007,7 +1007,7 @@
    "behaviour": "Project files open the app by double-click and show the app's icon.",
    "check": "Performed on each system after installation.",
    "passes": false,
-   "evidence": "After installation the system itself opens a project on macOS, Windows and Linux, and a second one in the running app (Packages 52469249213, flow 11, pictures looked at). In the Finder project files show the icon of the app. Not met: On Windows and Linux project files open by double-click but carry a plain document icon instead of the icon of the app."
+   "evidence": "After installation the system itself opens a project on macOS, Windows and Linux, and a second one in the running app (release run 52519518609, pictures looked at). Finder and Explorer show the icon of the app on project files. Not met: On Linux project files open by double-click but carry a plain document icon instead of the icon of the app."
   },
   {
    "id": "project-09",
@@ -1095,7 +1095,7 @@
    "behaviour": "The app finds a new version, shows what changed, verifies and installs it after consent.",
    "check": "Update from one release to the next on each system.",
    "passes": false,
-   "evidence": "The installed app updates itself from a page of releases played on the test machine on macOS, Windows and Linux (Packages 52450064610); a changed package is refused. Not met: Updating from one real release to the next has not been possible yet, because this is the first."
+   "evidence": "The app of the release asked GitHub only after a yes, accepted the signed description of the real release and answered \"Version 0.1.0 is the latest one\". The update to a next version made for the test passes on macOS, Windows and Linux at the same commit (Packages 52513772242); a changed package is refused. Not met: Updating from one real release to the next has not been possible yet, because this is the first."
   },
   {
    "id": "around-06",
@@ -1246,16 +1246,16 @@
    "title": "macOS package",
    "behaviour": "A DMG for Apple silicon installs, starts and brings everything needed.",
    "check": "Fresh CI machine: install, start, solve the example, update, remove.",
-   "passes": false,
-   "evidence": "Prepared: the DMG is installed, started, solves the example, updates itself and leaves nothing behind on a fresh macOS machine, all ten flows (Packages 52450064610). Not met: There is no release yet. To do: load the DMG of the release from GitHub, open it past the warning of macOS, and solve the example."
+   "passes": true,
+   "evidence": "The DMG of 0.1.0 was loaded from GitHub; the app started from it showed its first window after 0.7 s on an Apple M2 with macOS 27.2, solved the example step by step, and answered that 0.1.0 is the latest version. In the release run 52519518609 it was installed on a fresh macOS 26 machine, operated in nine flows and removed without leftovers; the update passed at the same commit (Packages 52513772242)."
   },
   {
    "id": "release-02",
    "title": "Windows package",
    "behaviour": "An installer for Windows x64 installs, starts and brings everything needed.",
    "check": "Fresh CI machine: install, start, solve the example, update, remove.",
-   "passes": false,
-   "evidence": "Prepared: the installer does the same on a fresh Windows Server 2025, all ten flows (Packages 52450064610). Not met: There is no release yet. To do: the same with the installer of the release on Windows 10 or 11, past SmartScreen."
+   "passes": true,
+   "evidence": "In the release run 52519518609 the installer of 0.1.0 was run on a fresh Windows Server 2025: the app started, solved the example, wrote its PDF, opened projects by double-click and was removed without leftovers, nine flows. The update passed at the same commit (Packages 52513772242)."
   },
   {
    "id": "release-03",
@@ -1270,8 +1270,8 @@
    "title": "Release contents",
    "behaviour": "Each release has checksums, SBOM, provenance, the LSD source code and update data.",
    "check": "Downloaded and verified from outside.",
-   "passes": false,
-   "evidence": "Prepared: the dry run 52355074014 built, tested, collected, signed and checked all files. Not met: There is no release yet. To do with the first tag: proof of origin and publication, then load everything from outside and check checksums, signature, bills of materials and the source of LSD. The dry run is older than the present state."
+   "passes": true,
+   "evidence": "Loaded from outside: all 12 checksums of SHA256SUMS agree, and GitHub proves for each of these files that the release workflow built it from tag v0.1.0. The signature of update.json was verified with openssl and the public key in the repository, and fails after a change of one character; size and SHA-512 of its three packages agree. Three bills of materials (298, 17 and 28 components, all with a licence) and the source of LSD 3.5.3 with licence and build instructions are there."
   },
   {
    "id": "release-05",
@@ -1279,23 +1279,23 @@
    "behaviour": "Every dependency is checked against the list of allowed licences in CI.",
    "check": "A forbidden licence makes the check fail (seen red once).",
    "passes": true,
-   "evidence": "CI holds crates (cargo-deny) and all 463 npm packages of the three lock files (tools/npm_licences.py, pull request 145) against the one list in deny.toml; the build of the Python runtime has a list of its own. The reviewer saw it fail in a copy: a package under GPL-3.0, one under CC-BY-NC-4.0 and one without a licence, and a crate under GPL-3.0. The eight exceptions have reasons, hold for one licence each and only for tools that are not shipped."
+   "evidence": "CI holds crates (cargo-deny) and all 463 npm packages of the three lock files (tools/npm_licences.py) against the one list in deny.toml; the build of the Python runtime has a list of its own. The reviewer saw it fail in a copy: a package under GPL-3.0, one under CC-BY-NC-4.0 and one without a licence, and a crate under GPL-3.0. The eight exceptions have reasons, hold for one licence each and only for tools that are not shipped."
   },
   {
    "id": "release-06",
    "title": "Documentation site",
    "behaviour": "User guide, first structure in ten minutes, file formats, project format, adding engines and AI providers.",
    "check": "Every step of the guide followed literally; links checked.",
-   "passes": false,
-   "evidence": "Prepared: the website has installation, help in two languages, file formats, project format, adding an engine and AI; links are checked in CI. Not met: There is no release yet. To do: follow the page on installing literally with the release, and write the first structure in ten minutes as a page of its own; now only the tour in the app does that."
+   "passes": true,
+   "evidence": "Every step of \"Your first structure in ten minutes\" was followed literally with the app of the release: everything it promises to be seen was there, in 56 seconds by script. All 68 pages of the website load, no internal link or anchor is dead, and the links to other places on the start, installation and first-structure pages answer. File formats, project format, adding an engine and AI are there."
   },
   {
    "id": "release-07",
    "title": "Project on GitHub",
    "behaviour": "The repository has everything listed in section 9 of the assignment.",
    "check": "Checked entry by entry by a reviewer with fresh context.",
-   "passes": false,
-   "evidence": "Prepared: community profile 100 %, forms, labels, protected main, scanners, website, changelog, list of known gaps; CI is green on main (52450064592). The false statement about the AI flow on the acceptance page was corrected. Not met: There is no release yet. To do: Packages green on main at the commit of the release, then go through the list of the assignment once more."
+   "passes": true,
+   "evidence": "Checked point by point against the list of the assignment: documents, README with real pictures, a short walk through the example and an honest state, statement about Claude and who is responsible, labels, milestones, forms with a note on confidential data, discussions, protected main with eight required checks, Dependabot, CodeQL, secret scanning, private reports, pinned actions, minimal rights, release by tag, website. CI (52513772137) and Packages (52513772242) are green on main at the commit of the release."
   }
  ]
 }
