@@ -84,8 +84,8 @@ Everything described on this page can be tried out. That does not mean that it i
 - **Shown:** the packages install on fresh build machines with macOS, Windows and Linux, solve the supplied example by hand and with a
   simulated AI, survive what can go wrong, update and are removed again.
 - **Reviewed:** six reviewers, instances of Claude that built nothing of the app, held it against [162 behaviours](features.json) it is meant to
-  show. They confirmed 72 in the first round and 121 in the second. Of the other 41, sixteen had not been tried or shown, seven of them
-  because there was no release; 23 were small and two serious. What was corrected since has not been examined again.
+  show. They confirmed 72 in the first round, 121 after the second and 133 after the third. Of the other 29, thirteen had not been tried or
+  shown, six of them because there was no release; fifteen were small and one serious. What was corrected since has not been examined again.
 - **Measured:** the atoms and correlations the app proposes, taken over without a look, excluded the right structure in 7 of 15 test cases with
   known structure ([proposals.md](docs/dev/proposals.md#results)). A person or an AI has to go through them.
 - **Not shown:** that people who did not build it solve cases of their own with it.
@@ -101,7 +101,10 @@ Everything described on this page can be tried out. That does not mean that it i
 - The atoms and correlations the app proposes are a start, not a result. Taken over without a look, they excluded the right
   structure in 7 of 15 test cases. Go through every doubtful entry: one wrong correlation is enough.
   ([#44](https://github.com/steinbeck/ailsa-desk/issues/44))
-- How well an AI does with compounds nobody has described is not known. In the blind test it may have remembered most of them.
+- How well an AI does with compounds nobody has described is not known. In the blind test it may have remembered most of them,
+  and nobody outside can check that test yet: answers and transcripts are not published.
+- A conclusion is checked by a second AI only if you ask for it, because that uses more of your quota. Until then it is marked
+  as not checked.
 
 **Opening data**
 
@@ -114,11 +117,11 @@ Everything described on this page can be tried out. That does not mean that it i
 
 **Working with spectra**
 
-- The automatic phase can be off by up to 16 degrees at single lines, mostly in 2D, and the app does not always notice. Look at
-  it before you rely on weak or negative signals.
+- The automatic phase can be off by 7 to 16 degrees at single lines. The app says so only if the vendor's processed spectrum is
+  there. With raw data alone, look at the phase before you rely on weak or negative signals.
 - In crowded 1H spectra the usual baseline correction leaves a remainder between strong lines. The smooth curve is often better
   there.
-- How completely cross-peaks are found was measured on four known compounds only: 93 to 100 % of the visible HMBC correlations,
+- How completely cross-peaks are found was measured on five known compounds only: 93 to 100 % of the visible HMBC correlations,
   with up to 60 extra peaks. Check weak ones by eye.
 - Moving and enlarging spectra was tried on macOS only, and nowhere with a real mouse or trackpad. If the wheel moves a 2D map
   instead of changing its contour level, hold Alt, or use the slider or + and -.
@@ -127,6 +130,9 @@ Everything described on this page can be tried out. That does not mean that it i
 
 - Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against
   a stand-in. ([#50](https://github.com/steinbeck/ailsa-desk/issues/50))
+- An AI asks before it brings back what you removed, but the app does not recognise removed integrals and removed atoms without
+  a shift. Look at them after a run.
+- Notes in a project from somebody else reach the AI as if you had written them. Read them before you start a run.
 
 **Installing and starting**
 
@@ -135,15 +141,22 @@ Everything described on this page can be tried out. That does not mean that it i
 - The app was tried on build machines, hardly on ordinary computers. ([#49](https://github.com/steinbeck/ailsa-desk/issues/49))
 - There is no version for Macs with an Intel processor or for Windows on ARM.
   ([#48](https://github.com/steinbeck/ailsa-desk/issues/48))
-- The very first start after installing takes 2.5 to 4 seconds on a Mac, on one build machine it took 12. Later ones take about
-  a second or less.
-- Opening a project by double-click was not tried on any system. If it does not work, use Open project… in the app.
+- The very first start after installing takes 2.5 to 4.5 seconds on a Mac, on one build machine it took 12. Later ones take
+  about a second or less.
 - Updating from one published version to the next could not be tried yet, because this is the first.
+- Installed as .deb or .rpm, the app does not update itself. It tells you about a new version and leads to its page.
+
+**Saving**
+
+- On memory sticks and most servers a version can be lost that arrives from elsewhere in the very last moment of saving. Do not
+  work on the same project file there from two places at once.
 
 **Appearance and language**
 
-- Menus and dialogs were not compared point by point with the habits of each system, and the drawing of spectra not with
-  reference pictures. Something may look different on yours.
+- Some habits of the systems are not met: the title bar does not name the project. Screen readers, scaling on Windows and real
+  GNOME and KDE desktops were not compared at all.
+- On Windows and Linux project files open by double-click, but carry an ordinary document icon.
+- The drawing of spectra is checked by position, not against reference pictures. A fault on one system may go unnoticed.
 - Some rare German error messages end with a few English words of the system.
 <!-- known gaps: end -->
 

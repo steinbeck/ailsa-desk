@@ -15,8 +15,12 @@
           "issue": 44
         },
         {
-          "en": "How well an AI does with compounds nobody has described is not known. In the blind test it may have remembered most of them.",
-          "de": "Wie gut eine KI bei Verbindungen abschneidet, die noch niemand beschrieben hat, ist nicht bekannt. In der Blindprobe kann sie sich an die meisten erinnert haben."
+          "en": "How well an AI does with compounds nobody has described is not known. In the blind test it may have remembered most of them, and nobody outside can check that test yet: answers and transcripts are not published.",
+          "de": "Wie gut eine KI bei Verbindungen abschneidet, die noch niemand beschrieben hat, ist nicht bekannt. In der Blindprobe kann sie sich an die meisten erinnert haben, und nachrechnen kann die Probe noch niemand: Lösungen und Mitschriften sind nicht veröffentlicht."
+        },
+        {
+          "en": "A conclusion is checked by a second AI only if you ask for it, because that uses more of your quota. Until then it is marked as not checked.",
+          "de": "Einen Schluss prüft eine zweite KI erst, wenn Du es verlangst, denn das kostet zusätzliches Kontingent. Bis dahin ist er als ungeprüft gekennzeichnet."
         }
       ]
     },
@@ -46,16 +50,16 @@
       "de": "Arbeit mit den Spektren",
       "gaps": [
         {
-          "en": "The automatic phase can be off by up to 16 degrees at single lines, mostly in 2D, and the app does not always notice. Look at it before you rely on weak or negative signals.",
-          "de": "Die automatische Phase kann an einzelnen Linien bis zu 16 Grad danebenliegen, meist in 2D, und die App bemerkt es nicht immer. Sieh sie Dir an, bevor Du Dich auf schwache oder negative Signale verlässt."
+          "en": "The automatic phase can be off by 7 to 16 degrees at single lines. The app says so only if the vendor's processed spectrum is there. With raw data alone, look at the phase before you rely on weak or negative signals.",
+          "de": "Die automatische Phase kann an einzelnen Linien 7 bis 16 Grad danebenliegen. Die App sagt es nur, wenn das bearbeitete Spektrum des Herstellers dabei ist. Hast Du nur Rohdaten, sieh Dir die Phase an, bevor Du Dich auf schwache oder negative Signale verlässt."
         },
         {
           "en": "In crowded 1H spectra the usual baseline correction leaves a remainder between strong lines. The smooth curve is often better there.",
           "de": "In dichten 1H-Spektren lässt die übliche Basislinienkorrektur zwischen starken Linien einen Rest stehen. Die glatte Kurve ist dort oft besser."
         },
         {
-          "en": "How completely cross-peaks are found was measured on four known compounds only: 93 to 100 % of the visible HMBC correlations, with up to 60 extra peaks. Check weak ones by eye.",
-          "de": "Wie vollständig Kreuzsignale gefunden werden, ist nur an vier bekannten Verbindungen gemessen: 93 bis 100 % der sichtbaren HMBC-Korrelationen, dazu bis zu 60 überzählige Signale. Prüfe schwache mit dem Auge."
+          "en": "How completely cross-peaks are found was measured on five known compounds only: 93 to 100 % of the visible HMBC correlations, with up to 60 extra peaks. Check weak ones by eye.",
+          "de": "Wie vollständig Kreuzsignale gefunden werden, ist nur an fünf bekannten Verbindungen gemessen: 93 bis 100 % der sichtbaren HMBC-Korrelationen, dazu bis zu 60 überzählige Signale. Prüfe schwache mit dem Auge."
         },
         {
           "en": "Moving and enlarging spectra was tried on macOS only, and nowhere with a real mouse or trackpad. If the wheel moves a 2D map instead of changing its contour level, hold Alt, or use the slider or + and -.",
@@ -71,6 +75,14 @@
           "en": "Of the AI services, only Claude Code and Ollama were tried for real, Ollama with a small task. The others were tested against a stand-in.",
           "de": "Von den KI-Diensten wurden nur Claude Code und Ollama wirklich ausprobiert, Ollama mit einer kleinen Aufgabe. Die anderen wurden gegen eine nachgestellte Gegenstelle getestet.",
           "issue": 50
+        },
+        {
+          "en": "An AI asks before it brings back what you removed, but the app does not recognise removed integrals and removed atoms without a shift. Look at them after a run.",
+          "de": "Eine KI fragt, bevor sie zurückholt, was Du gelöscht hast. Gelöschte Integrale und gelöschte Atome ohne Verschiebung erkennt die App aber nicht wieder. Sieh nach einem Lauf nach ihnen."
+        },
+        {
+          "en": "Notes in a project from somebody else reach the AI as if you had written them. Read them before you start a run.",
+          "de": "Notizen in einem Projekt von jemand anderem kommen bei der KI an, als hättest Du sie geschrieben. Lies sie, bevor Du einen Lauf startest."
         }
       ]
     },
@@ -94,16 +106,26 @@
           "issue": 48
         },
         {
-          "en": "The very first start after installing takes 2.5 to 4 seconds on a Mac, on one build machine it took 12. Later ones take about a second or less.",
-          "de": "Der allererste Start nach dem Installieren dauert auf dem Mac 2,5 bis 4 Sekunden, auf einem Baurechner waren es einmal 12. Spätere dauern etwa eine Sekunde oder weniger."
-        },
-        {
-          "en": "Opening a project by double-click was not tried on any system. If it does not work, use Open project… in the app.",
-          "de": "Ein Projekt mit Doppelklick zu öffnen, wurde auf keinem System ausprobiert. Geht es nicht, nimm „Projekt öffnen…“ in der App."
+          "en": "The very first start after installing takes 2.5 to 4.5 seconds on a Mac, on one build machine it took 12. Later ones take about a second or less.",
+          "de": "Der allererste Start nach dem Installieren dauert auf dem Mac 2,5 bis 4,5 Sekunden, auf einem Baurechner waren es einmal 12. Spätere dauern etwa eine Sekunde oder weniger."
         },
         {
           "en": "Updating from one published version to the next could not be tried yet, because this is the first.",
           "de": "Das Update von einer veröffentlichten Fassung auf die nächste ließ sich noch nicht ausprobieren, denn dies ist die erste."
+        },
+        {
+          "en": "Installed as .deb or .rpm, the app does not update itself. It tells you about a new version and leads to its page.",
+          "de": "Als .deb oder .rpm installiert, erneuert sich die App nicht selbst. Sie sagt, dass es eine neue Fassung gibt, und führt zu deren Seite."
+        }
+      ]
+    },
+    {
+      "en": "Saving",
+      "de": "Sichern",
+      "gaps": [
+        {
+          "en": "On memory sticks and most servers a version can be lost that arrives from elsewhere in the very last moment of saving. Do not work on the same project file there from two places at once.",
+          "de": "Auf Speicherstiften und den meisten Servern kann eine Fassung verloren gehen, die im letzten Augenblick des Sicherns von anderswo ankommt. Arbeite dort nicht von zwei Stellen zugleich an derselben Projektdatei."
         }
       ]
     },
@@ -112,8 +134,16 @@
       "de": "Aussehen und Sprache",
       "gaps": [
         {
-          "en": "Menus and dialogs were not compared point by point with the habits of each system, and the drawing of spectra not with reference pictures. Something may look different on yours.",
-          "de": "Menüs und Dialoge wurden nicht Punkt für Punkt mit den Gewohnheiten jedes Systems verglichen, gezeichnete Spektren nicht mit Referenzbildern. Auf Deinem kann etwas anders aussehen."
+          "en": "Some habits of the systems are not met: the title bar does not name the project. Screen readers, scaling on Windows and real GNOME and KDE desktops were not compared at all.",
+          "de": "Manche Gewohnheiten der Systeme fehlen: Die Titelleiste nennt das Projekt nicht. Screenreader, Skalierung unter Windows und echte GNOME- und KDE-Oberflächen wurden gar nicht verglichen."
+        },
+        {
+          "en": "On Windows and Linux project files open by double-click, but carry an ordinary document icon.",
+          "de": "Unter Windows und Linux öffnen sich Projektdateien mit Doppelklick, tragen aber ein gewöhnliches Dokumentsymbol."
+        },
+        {
+          "en": "The drawing of spectra is checked by position, not against reference pictures. A fault on one system may go unnoticed.",
+          "de": "Gezeichnete Spektren werden nach ihrer Lage geprüft, nicht gegen Referenzbilder. Ein Fehler auf einem einzelnen System kann unbemerkt bleiben."
         },
         {
           "en": "Some rare German error messages end with a few English words of the system.",

@@ -155,6 +155,9 @@ repository; no test repeats it.
 That is 93 to 100 % in the vendor's spectra and 93 to 96 % in the own ones. What the further peaks are has not been sorted out: some may be
 real correlations over four bonds.
 
+The reviewer measured again on 2026-12-29 (`0d40838`), in the version the app shows first, and added a fifth set, caffeine: 8 of 8 found, 8 of 9
+in the own transform, 3 further peaks. The example gave 48 of 50 with 33 further peaks; the other three were as in the table.
+
 **COSY evaluated by hand.** The list for the same example has 13 pairs of protons, from the strong neighbours to couplings over five bonds.
 `guided_pairs` proposes all of them, each on both sides of the diagonal. In the own spectrum there are 25 further pairs: 20 one-sided or
 with a warning, 4 with other readings (1.83 and 1.76 ppm overlap), one without any reservation (1.21/0.86). Three pairs of protons lie too

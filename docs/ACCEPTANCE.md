@@ -1,7 +1,7 @@
 # Acceptance of the prototype
 
 What has to be shown before 0.1.0 counts as the prototype it is meant to be, what has been shown so far, and what has not. As of
-**2026-12-29, 07:30 CET**. Each line names the commit it was seen at.
+**2026-12-29, 09:00 CET**. Each line names the commit it was seen at.
 
 How to read it:
 
@@ -9,8 +9,8 @@ How to read it:
   read**, not only its green mark, and parts that were left out are named. Runs keep their files for one to two weeks; what matters is
   therefore also written here.
 - **Reviewers** are six instances of Claude that built nothing of the app. Each held a part of the [list of features](../features.json) against the
-  app, by operating it and by repeating the checks: first at commit `f800788` on 2026-12-28, then again at `7aaa8e9` on 2026-12-29. Their
-  verdicts are quoted where they concern a point.
+  app, by operating it and by repeating the checks: at `f800788` on 2026-12-28, at `7aaa8e9` on 2026-12-29, and a third time, for what had not
+  passed or had changed, at `0d40838` on the same day. Their verdicts are quoted where they concern a point.
 - **State** is `shown`, `partly` or `open`. `shown` is given by a reviewer who confirms the whole point. That has not happened for any yet.
 
 | | Point | State |
@@ -32,26 +32,22 @@ How to read it:
 On macOS, Windows and Linux the package of the release installs and starts on a machine without development tools, and brings along all that
 solving by hand needs.
 
-**Evidence.** The workflow *Packages* installs the packages on fresh GitHub machines, operates the app and removes it. In
-[run 52450983356](https://github.com/steinbeck/ailsa-desk/actions/runs/52450983356) all ten flows passed on macOS 26 (DMG), Windows Server 2025 (installer) and Ubuntu 24.04 (deb; the update with the
-AppImage): spectra, menu and dialogs, solving the example, files from outside, PDF, speed, a simulated AI, hostile files, update to a next version
-made for the test, and what can go wrong. Nothing was left behind. On Linux the app ran in a closed network whose record shows that
-nothing tried to leave the computer, and that the attempt made on purpose was seen.
-
-This run belongs to a pull request ([#124](https://github.com/steinbeck/ailsa-desk/pull/124), `6da9d90`), not to `main`. On `main` the last complete one whose log was read is
-[run 52367602799](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602799) (`07cb5fd`), with eight flows and without the AI. The last one there, [run 52450064610](https://github.com/steinbeck/ailsa-desk/actions/runs/52450064610) (`7aaa8e9`), is red: on Linux the flow with
-the AI looked for a cell of a table that was no longer on show. #124 corrects the flow.
+**Evidence.** The workflow *Packages* installs the packages on fresh GitHub machines, operates the app and removes it. The [run 52469249213](https://github.com/steinbeck/ailsa-desk/actions/runs/52469249213) on
+`main` (`0d40838`) is the first there in which all flows passed on all three systems and none was left out: eleven flows on macOS 26 (DMG), Windows Server 2025 (installer)
+and Ubuntu 24.04 (deb; the update with the AppImage). They are spectra, menu and dialogs, solving the example, files from outside, PDF, speed, a
+simulated AI, hostile files, update to a next version made for the test, what can go wrong, and a project opened by double-click. The AppImage and,
+in a container with Fedora 43, the rpm solve the example as well. Nothing was left behind. On Linux the app ran in a closed
+network whose record shows that nothing tried to leave the computer, and that the attempt made on purpose was seen.
 
 **State: partly.** There is no release yet. Not tried: a package downloaded from GitHub with the warnings of macOS and Windows; macOS 14;
-Windows 10 and 11; any ordinary computer ([#49](https://github.com/steinbeck/ailsa-desk/issues/49)). The rpm was operated in a container with
-Fedora 43 only, outside CI.
+Windows 10 and 11; any ordinary computer ([#49](https://github.com/steinbeck/ailsa-desk/issues/49)).
 
 ## 2. Solved by hand
 
 The supplied data set leads from the raw folder to the right structure in first place, on each system, using only the window.
 
 **Evidence.** `e2e/flows/03-solve.mjs` operates the installed app: formula, signals, atoms, correlations, search, doubt, conclusion, report as
-PDF. It passed on all three systems in [run 52450983356](https://github.com/steinbeck/ailsa-desk/actions/runs/52450983356) (`6da9d90`, #124) and on `main` in [run 52367602799](https://github.com/steinbeck/ailsa-desk/actions/runs/52367602799) (`07cb5fd`): six structures, the published one first with
+PDF. It passed on all three systems on `main` in [run 52469249213](https://github.com/steinbeck/ailsa-desk/actions/runs/52469249213) (`0d40838`): six structures, the published one first with
 1.9 ppm mean deviation. The structure is compared with the one published with the data (nmrXiv S3041). In a browser the example is solved in CI
 with the keyboard alone, and with the mouse in German at 853 × 533 ([run 52450064592](https://github.com/steinbeck/ailsa-desk/actions/runs/52450064592), `7aaa8e9`, `main`). A tester (an AI) that knew
 neither the source nor the example and only looked at the window was led by the tour to the right structure in six minutes.
@@ -72,10 +68,10 @@ group typed as a fragment with charges, `C[N+](=O)[O-]`, removed the very compou
 The example says little about other compounds. What the app proposes on its own, taken over without corrections, excluded the right structure in 7
 of 15 test cases, and in 3 of 15 the right one was among the first 200 ([proposals.md](dev/proposals.md#results)).
 
-**State: partly.** With the packages of the release this is still to be done. No person outside the project has tried it. In the
-second round the reviewers passed 27 of the 38 behaviours about elucidation (14 in the first). Two of the others were serious: the nitro group, and
-a conclusion drawn after searches with long-range couplings, whose report takes its figures from the wrong search. The first has been
-corrected since, the second is being worked on; no reviewer has looked at either.
+**State: partly.** With the packages of the release this is still to be done. No person outside the project has tried it. The
+reviewers have passed 34 of the 38 behaviours about elucidation (14 in the first round), the nitro group among them. One of the other four is
+serious: if somebody concluded that several structures fit after changing entries, the report showed the structure and the numbers of an older
+search. That has been corrected since, and no reviewer has looked at it. The other three concern wording in the report and in the record.
 
 ## 3. Solved by an AI, watched and corrected
 
@@ -99,7 +95,7 @@ rival. This was no hard test: the wrong structure deviates from the predicted sh
 well. It ran at the core with `ui/dev/review-live.mjs`, not in the window and not in an installed app.
 
 **State: partly.** The run was not made with an installed app, and a script stood in for the person. In the
-installed app the flow for this (`e2e/flows/07-ai.mjs`) passed on all three systems with a **simulated** AI, in [run 52450983356](https://github.com/steinbeck/ailsa-desk/actions/runs/52450983356): watched,
+installed app the flow for this (`e2e/flows/07-ai.mjs`) passed on all three systems with a **simulated** AI, in [run 52469249213](https://github.com/steinbeck/ailsa-desk/actions/runs/52469249213) (`0d40838`, `main`): watched,
 paused, one correlation held back by hand, continued, and the decision stood at the end. With a real one it was not run there.
 
 ## 4. Other AI services
@@ -126,7 +122,8 @@ measured on 2026-12-29 at `86f7526`: ten of ten solved, each in first place, no 
 
 **State: partly.** The mark is reached. But the same model solved eight of the ten from the formula and the shifts alone, by its own account mostly
 because it recognised the compounds. So the test does not show what the spectra and the app contribute. Keys and transcripts are not published yet; until then nobody
-outside can check the grading. No reviewer has looked at this point.
+outside can check the grading. A reviewer confirmed what can be seen without them: the protocol was committed
+before the first run, the hash of the instructions matches the named commit, sums and intervals are right.
 
 ## 6. File formats
 
@@ -147,25 +144,25 @@ vendor, the vendor's spectra and usual shifts:
 None disagreed. mzML: every point of 14,034 spectra from three instruments equals pyteomics, and NMReDATA: 136 published records against RDKit and
 an independent parser; both repeated by a reviewer. Own processing against vendors' spectra: [processing.md](dev/processing.md).
 
-**State: partly.** In the second round the reviewer passed 22 of the 26 behaviours about opening files (12 in the first) and found every serious
+**State: partly.** The reviewer has passed 23 of the 26 behaviours about opening files (12 in the first round) and found every serious
 error of the first round mended, among them raw data of two makers with a mirrored axis, which an earlier form of this comparison had
-missed. Two small errors were corrected after that and not examined again: the axis of a processed Bruker spectrum without `procs`, and NMReDATA
-records that use one name for two signals. nmrML comes from two laboratories instead of three; for UV/Vis and for processed 2D data
-of JEOL no real file was found. What was never seen in a real file is listed in [#39](https://github.com/steinbeck/ailsa-desk/issues/39).
+missed. One small error was corrected after that and not examined again: the second axis of a processed Bruker spectrum without `proc2s`. nmrML comes
+from two laboratories instead of three; for UV/Vis and for processed 2D data of JEOL no real file was found. What was never seen in a real
+file is listed in [#39](https://github.com/steinbeck/ailsa-desk/issues/39).
 
 ## 7. When something goes wrong
 
 Each of these is brought about in the app, explained in plain words, and survived without loss of data.
 
 **Evidence.** The flow `e2e/flows/10-trouble.mjs` brings all of them about in the installed app; it passed on macOS, Windows and Linux in
-[run 52450983356](https://github.com/steinbeck/ailsa-desk/actions/runs/52450983356) (`6da9d90`, #124). The service of the AI was simulated. The reviewers brought them about in a browser or at the core:
+[run 52469249213](https://github.com/steinbeck/ailsa-desk/actions/runs/52469249213) (`0d40838`, `main`). The service of the AI was simulated. The reviewers brought them about in a browser or at the core:
 
-| What | What the reviewers saw in the second round | Passed |
+| What | What the reviewers saw last | Passed |
 |---|---|---|
-| Damaged data | damaged, cut and empty files are named at the spectrum, and the sound ones beside them open. But a Bruker spectrum without `procs` had a wrong axis; corrected since | no |
+| Damaged data | damaged, cut and empty files are named at the spectrum, and the sound ones beside them open. But a 2D spectrum of Bruker without `proc2s` was called not transformed; corrected since | no |
 | Damaged project | damaged at many places: all 14 steps put together again, the loss is named, the file itself is left alone | yes |
 | No solution | the entries that contradict each other are named, mixed-up hydrogen counts as well (17 of 17) | yes |
-| Too many solutions, time over | told apart beside the candidates and in the report, not in the list of searches; corrected since | no |
+| Too many solutions, time over | told apart beside the candidates, in the report and in the list of searches | yes |
 | No network | said, tried again, and the run goes on or can be continued (simulated) | yes |
 | Quota used up | named with day and time, and continued from the same place (simulated) | yes |
 | Refusal by the model | named and explained with what can be done next; nothing is changed (simulated) | yes |
@@ -174,7 +171,7 @@ Each of these is brought about in the app, explained in plain words, and survive
 The loss of data found in the first round, when somebody else's version arrives while the app writes its own, was tried again 40 times: all 40
 versions were kept.
 
-**State: partly.** The two that did not pass have not been examined again. A real quota or refusal was never met.
+**State: partly.** The correction for damaged data has not been examined again. A real quota or refusal was never met.
 
 ## 8. Speed
 
@@ -186,58 +183,60 @@ second, longest block 50 ms. The flow `06-speed` measures the same in every run 
 Apple M2.
 
 **State: partly.** The very first start after installing takes longer than 2 seconds: 2.6 to 3.5 s on that Mac, and on GitHub's machines with
-macOS mostly 2.4 to 3.9 s, but 11.7 s in [run 52450983356](https://github.com/steinbeck/ailsa-desk/actions/runs/52450983356); why is not known. Linux and Windows needed 0.9 s there, Linux up to 3.6 s in earlier
-runs. The same flow starts the app again after that: 1.1 s with macOS, 0.4 s with Linux, 0.7 s with Windows. No frame took
-longer than 89 ms.
+macOS mostly 2.4 to 4.3 s, but 11.7 s in [run 52450983356](https://github.com/steinbeck/ailsa-desk/actions/runs/52450983356); why is not known. In [run 52469249213](https://github.com/steinbeck/ailsa-desk/actions/runs/52469249213) it was 4.3 s with macOS, 0.5 s with Linux
+and 1.0 s with Windows, and Linux needed up to 3.6 s in earlier runs. The same flow starts the app again after that: 1.1 s, 0.4 s and 0.4 s. No
+frame took longer than 96 ms.
 
 ## 9. List of features
 
 Every entry of [`features.json`](../features.json) has passed its check or is named as a known gap, and no gap concerns points 1 to 3.
 
-**Evidence.** The six reviewers judged all 162 entries twice, at `f800788` and at `7aaa8e9`. A behaviour passed only if it was seen and the check
-written down for it was met as well.
+**Evidence.** The six reviewers judged all 162 entries at `f800788` and again at `7aaa8e9`; at `0d40838` they judged once more what had not
+passed or had changed. A behaviour passed only if it was seen and the check written down for it was met as well.
 
-| Area | Of | Passed, first round | Passed, second round |
-|---|---:|---:|---:|
-| Opening data | 26 | 12 | 22 |
-| Processing and measuring | 24 | 15 | 18 |
-| Elucidation | 38 | 14 | 27 |
-| Known compounds | 3 | 3 | 3 |
-| Working with an AI | 27 | 10 | 22 |
-| Projects | 9 | 6 | 8 |
-| Report and export | 5 | 1 | 5 |
-| Tour, help, languages, accessibility | 15 | 6 | 11 |
-| Speed, robustness, privacy | 8 | 5 | 5 |
-| Release | 7 | 0 | 0 |
-| **All** | **162** | **72** | **121** |
+| Area | Of | First round | Second | Third |
+|---|---:|---:|---:|---:|
+| Opening data | 26 | 12 | 22 | 23 |
+| Processing and measuring | 24 | 15 | 18 | 20 |
+| Elucidation | 38 | 14 | 27 | 34 |
+| Known compounds | 3 | 3 | 3 | 3 |
+| Working with an AI | 27 | 10 | 22 | 22 |
+| Projects | 9 | 6 | 8 | 8 |
+| Report and export | 5 | 1 | 5 | 5 |
+| Tour, help, languages, accessibility | 15 | 6 | 11 | 11 |
+| Speed, robustness, privacy | 8 | 5 | 5 | 6 |
+| Release | 7 | 0 | 0 | 1 |
+| **All** | **162** | **72** | **121** | **133** |
 
-The first round had 45 serious findings, the second two (`solve-10`, `solve-23`). Of the 41 that did not pass:
+There were 45 serious findings in the first round, two in the second and one in the third (`solve-23`). Of the 29 that have not passed:
 
-- **Not tried or not shown, 16:** six need a release, one an update from it; processed 2D data of JEOL and real UV/Vis files; cross-peaks measured on
-  four compounds only; gestures on Windows and Linux and with real devices, two entries; opening by double-click; hostile instructions in data with a
-  real AI; the example solved by an AI alone; the blind test, whose result came after the round.
-- **Reported as corrected, not examined again:** `solve-04`, `-05`, `-06`, `-07`, `-10`, `-14`, `-15`, `-24`, `-29`, `-32`, `ai-20`, `ai-25`, `open-12`,
-  `open-25`, `quality-05`, `around-12`.
-- **Still open:** `solve-23`, `process-03`, `-05`, `-14`, `around-03`, `-11`, `quality-01`, `-08`, `release-05`. What they mean for people is in the
-  [known gaps](../README.md#known-gaps).
+- **Not tried or not shown, 13:** `release-01`, `-02`, `-04`, `-06`, `-07` and `around-05` need a release; `open-08` and `open-15` a real file; `process-20`
+  and `-24` real devices, Windows and Linux; `ai-23` and `ai-24` a real run; `ai-27` the keys and transcripts of the blind test.
+- **Corrected, not examined again, 4:** `solve-23`, `open-25`, `ai-25`, `around-12`.
+- **Open, 12:** `solve-24`, `-29`, `-32`, `process-03`, `-05`, `ai-20`, `project-08`, `around-03`, `-11`, `quality-01`, `-08`, `release-05`. All are small.
 
-**State: partly.** The marks in `features.json` stay unset until a reviewer has seen the corrections. Two entries concern point 2.
+What they mean for people is in the [known gaps](../README.md#known-gaps).
+
+**State: partly.** The marks in `features.json` stay unset until the last corrections have been examined.
 
 ## 10. Project on GitHub
 
 A complete open-source project: documents, forms, protected main branch, checks on all systems, scanners, releases by tag with checksums, bill of
 materials, proof of origin and the source of LSD, a website with guide and developer documentation. CI on `main` is green.
 
-**Evidence.** CI on `main` is green on macOS, Windows and Linux: [run 52450064592](https://github.com/steinbeck/ailsa-desk/actions/runs/52450064592) (`7aaa8e9`), 21 jobs, more than 830 tests on each system. *Packages*
-is red there and green with the correction of #124 (see point 1). Community profile 100 %. No open finding of CodeQL
+**Evidence.** *Packages* is green on `main` at `0d40838` ([run 52469249213](https://github.com/steinbeck/ailsa-desk/actions/runs/52469249213)). CI at the same commit is red in one place ([run 52469249276](https://github.com/steinbeck/ailsa-desk/actions/runs/52469249276)): of about
+870 tests on each system one failed on Windows. It expected that everything sent before a connection breaks also arrives, which Windows
+does not promise; `01819b3` corrects the test. The last CI on `main` that was green throughout and whose log was read is
+[run 52450064592](https://github.com/steinbeck/ailsa-desk/actions/runs/52450064592) (`7aaa8e9`). Community profile 100 %. No open finding of CodeQL
 and secret scanning on 2026-12-28. [Website](https://steinbeck.github.io/ailsa-desk/): every page checked with axe-core in light, dark, at the
 width of a phone and with a contrast theme. `main` cannot be rewritten; its checks are required, with an exception for the maintainer.
 
-The release workflow was played through once without publishing on 2026-12-28, [run 52355074014](https://github.com/steinbeck/ailsa-desk/actions/runs/52355074014) (`70f1232`, older than the present state): packages,
-checksums, three bills of materials, the source of LSD, and a signed description for updates, which an app with the keys of this version accepts.
+The release workflow was played through twice without publishing on 2026-12-28, last in [run 52372002096](https://github.com/steinbeck/ailsa-desk/actions/runs/52372002096) (`07cb5fd`, older than the present
+state): packages, checksums, three bills of materials, the source of LSD, and a signed description for updates, whose signature was
+checked and thrown away.
 
-**State: partly.** There is no release. Publishing and the proof of origin have never run, and *Packages* has to be green on `main` at the commit of the
-release. The licences of the packages of interface and shell are not compared with the list of allowed ones; only new ones are held
+**State: partly.** There is no release. Publishing and the proof of origin have never run, and CI and *Packages* have to be green on `main` at the commit of
+the release. The licences of the packages of interface and shell are not compared with the list of allowed ones; only new ones are held
 against a list of forbidden ones.
 
 ## 11. Fresh eyes
