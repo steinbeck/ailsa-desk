@@ -4,7 +4,15 @@ import type { Id } from "./Id";
 /**
  * A proton signal of an atom.
  */
-export type ProtonSignal = { shift: number, 
+export type ProtonSignal = { 
+/**
+ * From the 1H spectrum where the signal was analysed; journals want this one.
+ */
+shift: number, 
+/**
+ * As it stands in the list of atoms. Pictures, correlations and doubts name the proton by it.
+ */
+listed: number, 
 /**
  * `d`, `dd`, `m`; none if the signal was not analysed or lies below another one.
  */

@@ -71,14 +71,14 @@
   },
   {
     "name": "peaks.add",
-    "text": "Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: ppm for each dimension, slowest first; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.",
+    "text": "Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: a distance for each dimension, slowest first, in the unit of its axis; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.",
     "undoable": true,
     "ai": true,
     "why": true
   },
   {
     "name": "peaks.move",
-    "text": "Moves a peak to another position in ppm.",
+    "text": "Moves a peak to another position, in the unit of its axis: ppm, outside NMR cm⁻¹, nm or m/z.",
     "undoable": true,
     "ai": true,
     "why": true

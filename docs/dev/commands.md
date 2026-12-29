@@ -138,7 +138,7 @@ Undo: yes. AI: yes. Reason: yes.
 
 ### peaks.add
 
-Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: ppm for each dimension, slowest first; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.
+Adds a peak. With `snap` it moves to the top of the nearest signal, at most `reach` away: a distance for each dimension, slowest first, in the unit of its axis; left out, some points of the spectrum. Where nothing stands out from the noise this is refused. Without `snap` the peak is set exactly there, and carries a note if there is only noise.
 
 Undo: yes. AI: yes. Reason: yes.
 
