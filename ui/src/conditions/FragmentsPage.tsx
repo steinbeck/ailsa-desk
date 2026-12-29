@@ -121,7 +121,9 @@ function Composer() {
   const take = (sketch: Sketch, called: string) => {
     set({ drawing: { atoms: sketch.atoms, bonds: sketch.bonds }, name: called });
     const left = sketch.ignored.map(said).join(", ");
-    setRemark(left ? { text: t("fragments.ignored", { what: left }), bad: false } : null);
+    const words = [left ? t("fragments.ignored", { what: left }) : "", sketch.rewritten ? said(sketch.rewritten) : ""];
+    const text = words.filter(Boolean).join(" ");
+    setRemark(text ? { text, bad: false } : null);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();

@@ -4,11 +4,13 @@ import { act } from "../core/actionList";
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
 import { useProject } from "../core/project";
+import { remaining } from "../core/remaining";
 import { hover, pick } from "../core/selection";
 import type { Round } from "../generated/Round";
 import type { Shift } from "../generated/Shift";
 import { said, useT } from "../i18n";
 import { Button } from "../parts";
+import { RunGoing } from "./Going";
 import { useFollowRounds, useRounds } from "./rounds";
 import "./insight.css";
 
@@ -55,26 +57,27 @@ export function RoundList() {
   );
 }
 
+const pickOutcome = ({ outcome, structures, seconds }: Round) => ({ outcome, structures, seconds });
+
 function Item({ round, first }: { round: Round; first: boolean }) {
   const t = useT();
   const { gone, first_stays: stays } = round;
-  const complete = round.outcome === "solutions" || round.outcome === "no_solution";
-  const number =
-    round.state === "running"
-      ? t("remains.searching")
-      : complete
-        ? t("remains.structures", { n: round.structures })
-        : t("remains.limit", { n: round.structures });
+  const running = round.state === "running";
+  // The words of the headline: every way a search can end has its own there.
+  const { key, values, tone } = remaining(
+    running ? null : { is: "done", assignments: 0, message: null, ...pickOutcome(round) },
+  );
   const time = new Date(round.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return (
     <li className="round" data-run={round.run} data-current={round.current || undefined}>
       <p className="round-head">
-        <strong>{number}</strong>
+        <strong className={tone === "plain" ? "" : tone}>{running ? t("remains.searching") : t(key, values)}</strong>
         <span className="small soft">
           {round.actor.who === "ai" ? `${t("record.ai")} ` : ""}
           {time}
         </span>
       </p>
+      {running ? <RunGoing run={round.run} /> : null}
       <Changes list={round.changes} shown={first ? 0 : SHOWN} />
       {gone !== null && round.new !== null ? (
         <p className="small">
@@ -86,7 +89,7 @@ function Item({ round, first }: { round: Round; first: boolean }) {
       ) : null}
       <p className="round-end small soft">
         <span>{t(round.current ? "rounds.current" : "rounds.earlier")}</span>
-        {round.current || round.state === "running" ? null : (
+        {round.current || running ? null : (
           <Button look="quiet" small onPress={() => void attempt(run("rounds.restore", { run: round.run }))}>
             {t("rounds.restore")}
           </Button>

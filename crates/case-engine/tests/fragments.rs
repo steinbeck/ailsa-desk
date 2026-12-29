@@ -67,3 +67,47 @@ fn a_fragment_is_there_if_one_drawing_contains_it_as_a_whole() {
     wrong.dedup();
     assert!(wrong.is_empty(), "{} of {asked}:\n{}", wrong.len(), wrong.join("\n"));
 }
+
+/// Nitro groups, N-oxides, sulfoxides and their like: typed with charges or without, in structures with charges or without.
+#[test]
+fn charges_are_a_matter_of_writing() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/engines/known/charged.txt");
+    let text = std::fs::read_to_string(path).unwrap();
+    let mut fragments: Vec<(String, FragmentSpec)> = Vec::new();
+    let mut structure: Option<(String, Structure)> = None;
+    let (mut wrong, mut asked, mut there) = (Vec::new(), 0, 0);
+    for line in text.lines() {
+        let words: Vec<&str> = line.split(' ').collect();
+        match words[0] {
+            "fragment" => {
+                let read = case_engine::pattern::read(words[1]).unwrap();
+                let (id, name) = (words[1].to_owned(), String::new());
+                let spec = FragmentSpec { id, name, required: true, atoms: read.atoms, bonds: read.bonds };
+                fragments.push((words[1].into(), spec));
+            }
+            "structure" => {
+                let nodes = words[2].split(',').zip(words[3].split(',')).map(|(text, charge)| {
+                    let (element, hydrogens) = text.split_at(text.len() - 1);
+                    let (hydrogens, charge) = (hydrogens.parse().unwrap(), charge.parse().unwrap());
+                    Node { element: element.into(), hydrogens, charge }
+                });
+                let name = format!("{} {}", words[1], words[3]);
+                structure = Some((name, Structure::new(nodes.collect(), bonds(&words[4..]), false)));
+            }
+            "contains" => {
+                let (name, s) = structure.as_ref().unwrap();
+                assert_eq!(fragments.len(), words[1].len());
+                for ((fragment, spec), answer) in fragments.iter().zip(words[1].chars()) {
+                    asked += 1;
+                    there += usize::from(answer == '1');
+                    if s.contains(spec) != (answer == '1') {
+                        wrong.push(format!("{name} and {fragment}: RDKit says {answer}"));
+                    }
+                }
+            }
+            _ => assert!(line.starts_with('#'), "{line}"),
+        }
+    }
+    assert!(asked > 3000 && there > 700, "{there} of {asked}");
+    assert!(wrong.is_empty(), "{} of {asked}:\n{}", wrong.len(), wrong.join("\n"));
+}

@@ -116,6 +116,7 @@ export const doubtTexts = define({
   },
   "conclude.now": { en: "Your conclusion", de: "Dein Schluss" },
   "conclude.byAi": { en: "Conclusion of the AI", de: "Schluss der KI" },
+  "conclude.refuted": { en: "Refuted by a second AI:", de: "Von einer zweiten KI widerlegt:" },
   "conclude.place": { en: "Candidate {n}", de: "Kandidat {n}" },
   "conclude.withdraw": { en: "Withdraw", de: "Zurückziehen" },
   "conclude.proposed": { en: "Proposed", de: "Vorgeschlagen" },

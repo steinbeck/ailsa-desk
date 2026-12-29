@@ -139,6 +139,7 @@ pub fn write(case: &Case, original: Option<&Original>) -> Result<(String, LeftOu
         }
         missing.about = original.has_more();
         missing.loose = original.loose(&labels);
+        missing.twice = original.twice();
     }
     let left_out = missing.text();
     let sdf = record.to_sdf().map_err(|e| Refusal {
@@ -157,6 +158,8 @@ struct Missing {
     held: usize,
     /// Signals of the opened record that belong to no atom.
     loose: usize,
+    /// Names the opened record uses for several signals.
+    twice: usize,
     /// The opened record names people, numbers or remarks that belong to it alone.
     about: bool,
 }
@@ -183,6 +186,13 @@ impl Missing {
                 "{} ⟨signal of the opened record that belongs to no atom of the structure is|signals of the opened record that belong to no atom of the structure are⟩ not in the assignment.",
                 "{} ⟨Signal des geöffneten Datensatzes, das zu keinem Atom der Struktur gehört, fehlt|Signale des geöffneten Datensatzes, die zu keinem Atom der Struktur gehören, fehlen⟩ in der Zuordnung.";
                 self.loose
+            ));
+        }
+        if self.twice > 0 {
+            parts.push(text!(
+                "The opened record uses {} ⟨name for several signals; it was|names for several signals each; they were⟩ told apart by the shifts.",
+                "Der geöffnete Datensatz benutzt {} ⟨Bezeichnung für mehrere Signale; sie wurde|Bezeichnungen für jeweils mehrere Signale; sie wurden⟩ nach den Verschiebungen unterschieden.";
+                self.twice
             ));
         }
         if self.about {
@@ -501,6 +511,7 @@ pub fn take_in(tx: &mut Transaction<'_>, record: &Record) -> Result<Taken, Refus
             status: LinkStatus::Used,
             reach: None,
             basis: basis(),
+            measured: Text::default(),
             origin: origin(),
         };
         // The record says that it was seen, its structure that it is long: that is no condition for a search.

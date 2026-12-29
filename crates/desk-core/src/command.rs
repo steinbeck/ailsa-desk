@@ -195,7 +195,8 @@ commands! {
     "rules.add" RulesAdd { atoms: Vec<Id>, count: Count, n: u8, of: AtomSet } [decision],
     /// Removes rules about neighbours.
     "rules.remove" RulesRemove { rules: Vec<Id> } [decision],
-    /// Adds a fragment that every candidate must or must not contain.
+    /// Adds a fragment that every candidate must or must not contain. It holds no charges: a nitro group is N with two double
+    /// bonds to O, an N-oxide has N=O, a sulfoxide S=O.
     "fragments.add" FragmentsAdd {
         name: String, mode: FragmentUse, atoms: Vec<FragmentAtom>, bonds: Vec<FragmentBond>
     } [decision],
@@ -228,11 +229,12 @@ commands! {
 
     /// Ranks the structures of a run by their predicted 13C shifts, atom by atom.
     "candidates.rank" CandidatesRank { run: Id } [fact],
-    /// Favours or rejects a candidate, named by its InChIKey; without a verdict the judgement is taken back.
+    /// Favours or rejects a candidate, named by its InChIKey, or by InChIKey, a space and SMILES if tautomers share the
+    /// InChIKey; without a verdict the judgement is taken back.
     "candidates.judge" CandidatesJudge { key: String, verdict: Option<Verdict>, reason: String } [decision],
 
     /// Declares what can be said: a proposal, undecided between candidates, nothing fits, or not enough data. `key` is
-    /// the InChIKey of the proposed candidate. `support` and `open` are sentences with the ids they rest on; `open`
+    /// the InChIKey of the proposed candidate, followed by a space and its SMILES if tautomers share it. `support` and `open` are sentences with the ids they rest on; `open`
     /// must name the strongest rival and every doubt that remains.
     "conclusion.declare" ConclusionDeclare {
         kind: ConclusionKind, key: Option<String>, support: Vec<Statement>, open: Vec<Statement>

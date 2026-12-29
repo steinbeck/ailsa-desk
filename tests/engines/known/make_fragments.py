@@ -41,9 +41,13 @@ FRAGMENTS = [
 
 
 def forms(smiles):
-    """Every placement of the double bonds that leaves each atom as many as it has, as molecules without any mark for aromatic."""
     mol = Chem.MolFromSmiles(smiles)
     Chem.Kekulize(mol, clearAromaticFlags=True)
+    return placements(mol)
+
+
+def placements(mol):
+    """Every placement of the double bonds that leaves each atom as many as it has, as molecules without any mark for aromatic."""
     pairs = [(b.GetBeginAtomIdx(), b.GetEndAtomIdx()) for b in mol.GetBonds()]
     left = [0] * mol.GetNumAtoms()
     for b in mol.GetBonds():

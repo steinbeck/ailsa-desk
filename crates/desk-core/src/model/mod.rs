@@ -4,6 +4,7 @@
 //! [`crate::journal`].
 
 mod evidence;
+pub mod named;
 mod problem;
 mod run;
 mod spectra;

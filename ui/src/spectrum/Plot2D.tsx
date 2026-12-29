@@ -3,11 +3,10 @@ import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { run } from "../core/client";
 import { attempt } from "../core/notice";
 import { useAll } from "../core/project";
-import { useHoverLit, useLit } from "../core/selection";
-import type { Atom } from "../generated/Atom";
 import type { Spectrum } from "../generated/Spectrum";
 import { ppm } from "../i18n";
 import { AssignHere } from "./AssignHere";
+import { AtomLines } from "./AtomLines";
 import { AxisLine, axisName } from "./AxisLine";
 import { askHere } from "./ask";
 import { setTraces, useBench } from "./bench";
@@ -15,6 +14,7 @@ import { Crosshair } from "./Crosshair";
 import { type Colours, useColours } from "./colours";
 import { type SpectrumData, useSpectrumData } from "./data";
 import { GazeFrame } from "./GazeFrame";
+import { JudgeHere } from "./JudgeHere";
 import type { Layer } from "./layers";
 import { usualLevel } from "./level";
 import { Map2D } from "./Map2D";
@@ -263,7 +263,11 @@ export function Plot2D({
         {under ? <Map2D layer={under} x={x} y={y} width={width} height={height} ratio={ratio} areas /> : null}
         <Map2D layer={{ spectrum, data }} x={x} y={y} width={width} height={height} ratio={ratio} />
         <svg className="overlay" width={width} height={height} aria-hidden="true">
-          <AtomLines xAxis={xAxis} yAxis={yAxis} x={x} y={y} width={width} height={height} />
+          <AtomLines
+            x={{ axis: xAxis, span: x, length: width }}
+            y={{ axis: yAxis, span: y, length: height }}
+            height={height}
+          />
           {kept && slicing ? (
             <g className="bench-lines">
               <path d={`M0 ${toPixel(y, height, kept[0]).toFixed(1)}H${width}`} />
@@ -318,6 +322,7 @@ export function Plot2D({
         />
         <ReferenceHere spectrum={spectrum} />
         <AssignHere spectrum={spectrum} />
+        <JudgeHere spectrum={spectrum} />
       </div>
       <div className="plot-right">
         <AxisLine span={y} length={height} side="right" name={axisName(yAxis.nucleus, yAxis.unit)} />
@@ -419,50 +424,6 @@ function BenchLines({ id, x, y, width, height }: { id: string; x: Span; y: Span;
             <path key={t.at} d={t.along === 1 ? `M0 ${at.toFixed(1)}H${width}` : `M${at.toFixed(1)} 0V${height}`} />
           );
         })}
-    </g>
-  );
-}
-
-/** Shifts of the chosen atoms as lines across the spectrum: where their correlations have to lie. */
-function AtomLines({
-  xAxis,
-  yAxis,
-  x,
-  y,
-  width,
-  height,
-}: {
-  xAxis: Axis;
-  yAxis: Axis;
-  x: Span;
-  y: Span;
-  width: number;
-  height: number;
-}) {
-  const atoms = useAll("atom");
-  const lit = useLit();
-  const near = useHoverLit();
-  const lines: { key: string; d: string; lit: boolean }[] = [];
-  const add = (atom: Atom, value: number, vertical: boolean) => {
-    const at = vertical ? toPixel(x, width, value) : toPixel(y, height, value);
-    if (at < 0 || at > (vertical ? width : height)) return;
-    lines.push({
-      key: `${atom.id} ${vertical} ${value}`,
-      d: vertical ? `M${at.toFixed(1)} 0V${height}` : `M0 ${at.toFixed(1)}H${width}`,
-      lit: lit.has(atom.id),
-    });
-  };
-  for (const atom of atoms) {
-    if (!lit.has(atom.id) && !near.has(atom.id)) continue;
-    if (xAxis.nucleus === "1H") for (const s of atom.proton_shifts) add(atom, s, true);
-    if (yAxis.nucleus === "1H") for (const s of atom.proton_shifts) add(atom, s, false);
-    if (yAxis.nucleus === "13C" && atom.element === "C" && atom.shift !== null) add(atom, atom.shift, false);
-  }
-  return (
-    <g className="atom-lines">
-      {lines.map(l => (
-        <path key={l.key} d={l.d} data-lit={l.lit || undefined} />
-      ))}
     </g>
   );
 }

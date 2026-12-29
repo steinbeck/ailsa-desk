@@ -96,6 +96,7 @@ pub fn add(
         status,
         reach: reach.filter(|r| *r != kind.usual_reach()),
         basis: Text::same(cx.why.trim()),
+        measured: Text::default(),
         origin: cx.origin(),
     };
     let id = link.id.clone();
@@ -145,10 +146,13 @@ pub fn set(
         }
         let why = cx.why.trim();
         if !why.is_empty() {
+            if !link.basis.is_written() {
+                link.measured = std::mem::take(&mut link.basis);
+            }
             link.basis = Text::same(why);
         } else if turned && link.basis.is_written() {
             // The reason somebody gave for the opposite. What was measured stays true, whatever becomes of the status.
-            link.basis = Text::default();
+            link.basis = std::mem::take(&mut link.measured);
         }
         link.origin = cx.origin();
         lines.push(describe(tx, &link).en);

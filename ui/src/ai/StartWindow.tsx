@@ -8,6 +8,7 @@ import { review, saidBefore } from "../core/ai";
 import { request, run } from "../core/client";
 import { attempt } from "../core/notice";
 import { usePreferences } from "../core/preferences";
+import { useAll } from "../core/project";
 import { openDialog, useStage } from "../core/stage";
 import type { Needs } from "../generated/Needs";
 import { language, said, useT } from "../i18n";
@@ -15,6 +16,7 @@ import { useConclusion } from "../panels/Conclude";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Window } from "../parts/Window";
+import { OtherAgreements, TakeBack } from "./Agreements";
 import { Instructions } from "./Instructions";
 import { limitsFrom, limitText } from "./Limit";
 
@@ -38,6 +40,8 @@ function StartForm({ reviews }: { reviews: boolean }) {
   const service = services[picked] ? picked : (offers[0]?.id ?? "");
   const [message, setMessage] = useState("");
   const [needs, setNeeds] = useState<Needs | null>(null);
+  // Asked anew when one is given or taken back.
+  const agreements = useAll("consent").length;
   const [agrees, setAgrees] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -56,6 +60,7 @@ function StartForm({ reviews }: { reviews: boolean }) {
   const priced = offer?.priced ?? false;
   const [limit, setLimit] = useState<string | null>(null);
   const amount = limit ?? (offer ? limitText(offer.limits, priced) : "");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `agreements` says when to ask again
   useEffect(() => {
     if (!service) return;
     let current = true;
@@ -68,7 +73,7 @@ function StartForm({ reviews }: { reviews: boolean }) {
     return () => {
       current = false;
     };
-  }, [service, other]);
+  }, [service, other, agreements]);
   const start = async () => {
     if (!needs) return;
     setBusy(true);
@@ -160,6 +165,7 @@ function StartForm({ reviews }: { reviews: boolean }) {
         {offer ? <p className="small soft">{said(offer.says)}</p> : null}
       </div>
       {needs ? <Leaves needs={needs} /> : null}
+      <OtherAgreements besides={needs} />
       {reviews ? null : (
         <label className="conclude-own">
           <span>{t("ai.message")}</span>
@@ -234,7 +240,11 @@ function Leaves({ needs }: { needs: Needs }) {
         </section>
       </div>
       {needs.adds ? <p className="small">{said(needs.adds)}</p> : null}
-      {needs.agreed ? <p className="small">{t("ai.agreed")}</p> : null}
+      {needs.agreed ? (
+        <p className="small ai-agreed">
+          {t("ai.agreed")} <TakeBack recipient={needs.recipient} address={needs.address} />
+        </p>
+      ) : null}
     </fieldset>
   );
 }

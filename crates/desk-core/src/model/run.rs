@@ -20,7 +20,7 @@ pub enum SearchOutcome {
     Solutions,
     /// Not every combination of the open alternatives was searched.
     CombinationLimit,
-    /// Stopped at the largest number of solutions; there are more.
+    /// Stopped at the largest number of solutions; there may be more.
     SolutionLimit,
     /// Stopped by the clock; there may be more.
     TimeLimit,
@@ -119,7 +119,7 @@ pub struct Ranking {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 pub struct Ranked {
     pub rank: u32,
-    /// InChIKey of the constitution.
+    /// InChIKey of the constitution. Tautomers can share it; with the SMILES it names one structure.
     pub key: String,
     pub smiles: String,
     /// Mean absolute deviation in ppm.
@@ -191,9 +191,10 @@ pub struct Conclusion {
     pub origin: Origin,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewVerdict {
+    // In this order: the gravest counts if several looked.
     /// The attempt to refute it failed.
     Holds,
     /// It may be right, but these objections remain.

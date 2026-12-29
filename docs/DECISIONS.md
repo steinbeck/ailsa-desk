@@ -192,6 +192,14 @@ structures in every way to draw them and 59 fragments (`tests/engines/known/frag
 is in propenylbenzene but not in benzene, and cyclooctatetraene contains the chain of alternating bonds although its bonds do not
 alternate at will; both follow from the same rule.
 
+**D-121 Whether a nitro group is written with charges is a matter of the drawing too.** A fragment holds no charges. Typed N⁺–O⁻, S⁺–O⁻
+and P⁺–O⁻ become double bonds, as the search writes them (D-46); any other charge is refused, because leaving it out would change what
+the fragment says. In a structure N=O of a nitrogen with five bonds counts as N–O as well, one for each nitrogen, because the app draws
+it so. S=O and P=O do so only if the charges are on the atoms of the project: a forbidden C–S–O must not take the sulfoxides away. *Why:*
+`C[N+](=O)[O-]`, the way the app itself writes it, was read as C–N(=O)–O. Required, it removed every nitro compound; forbidden, none.
+*Evidence:* 3,498 answers of RDKit about 30 structures and 53 fragments, each with and without charges where that is possible
+(`tests/engines/known/charged.txt`), 276 of them different before. *Price:* a forbidden N–O bond excludes nitro compounds.
+
 **D-38 The skeletons that come with LSD are read where LSD is installed.** 481 terpene skeletons by Jean-Marc Nuzillard, offered by
 name. *Why:* the files are part of LSD (GPL) and stay in its package; the app reads them like any other data and copies nothing into
 its own source. The 42 building blocks beside them are ours.
@@ -282,6 +290,14 @@ the same path; what can be checked is in the data.
 **D-86 A person is asked about a change, not about a command.** The question names the signal by its shifts, what it is now, what it
 would be, and the reason of the AI, in the language of the window; the core works this out from the change it refused. *Why:*
 "The user decided this. May I change it?" can only be answered by somebody who looks up what `l38` is.
+
+**D-123 What a person decided about a correlation is a decision about the two atoms.** It holds against every other correlation between
+them: a new one, one that is narrowed down to them, one that is turned towards them. What claims less than before needs no question.
+An atom a person described is not doubled unasked, because all they said would then hold twice. *Why:* an AI that meant well took the
+way round and undid what a person had set aside, without either of them noticing.
+
+**D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
+verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
 
 **D-87 One count for the limit and the display, and a limit that can be reached.** Counted are tokens read anew or written. Where
 no answer has a known price, a run stops after 1,000,000 tokens unless somebody says otherwise, because a limit in dollars
@@ -395,6 +411,12 @@ searches started on purpose gave "0 searches" after dozens.
 place without a carbon become signals of the spectrum if they would be used at once with a carbon there: 15 × noise or more, strong
 beside the other correlations of the proton, no streak, side lobe or foot. The doubts name them by the carbon shift they agree on. No atom and no correlation is made of them. *Why:* a quaternary
 carbon that is too weak, or was taken for an impurity, left no trace, and the search went on with a carbon about which nothing is known.
+
+**D-100 A candidate is named by InChIKey and SMILES.** Written with a space between them, everywhere one is picked: conclusion, judgement,
+comparison, export, tools of the AI. The InChIKey alone is taken as long as only one candidate has it; if several do, the app refuses
+and lists the names. *Why:* the standard InChI merges some tautomers, 2-pyridone and 2-hydroxypyridine for one. They are two
+structures with different shifts, and whoever picked the second one got a conclusion on the first. Conclusions and judgements have
+always stored the SMILES as well, so older projects need no change.
 
 ## Review of the plan
 

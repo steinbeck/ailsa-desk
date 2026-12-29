@@ -22,7 +22,17 @@ Dieselben Stricharten gelten in den Spektren.
 
 ## Eine Korrelation ändern
 
-Klicke auf einen Kreis; die Knöpfe unten sagen, was Du tun kannst. Mit der Tastatur: Pfeiltasten zum Bewegen, `U` verwendet, `H` hält zurück, `X` verwirft. In einem leeren Feld fügt `U` eine Korrelation hinzu, ein Doppelklick tut dasselbe.
+Klicke auf ein Feld; die Knöpfe unten sagen, was Du tun kannst. Das gilt für HMBC, COSY und HSQC gleichermaßen. Liegen mehrere in einem Feld, nimmt der nächste Klick die nächste. Mit der Tastatur: Pfeiltasten zum Bewegen, `U` verwendet, `H` hält zurück, `X` verwirft. In einem leeren Feld fügt `U` eine Korrelation hinzu, ein Doppelklick tut dasselbe.
+
+Du kannst einen **Grund** angeben, bevor Du einen Knopf drückst oder danach. Er steht bei der Korrelation, im Verlauf und im Bericht. Was gemessen wurde, bleibt daneben stehen.
+
+Im Spektrum gelten dieselben Tasten für ein ausgewähltes Kreuzsignal; auch die rechte Maustaste bietet sie an, auf Wunsch mit einem Grund.
+
+## Tabelle oder Liste
+
+**Liste** zeigt alle Korrelationen untereinander: Signal, Atome, Zustand und woher jede kommt. Ein Klick auf einen Spaltenkopf sortiert, ein zweiter dreht die Reihenfolge um. Die Pfeiltasten gehen von Zeile zu Zeile, Enter wählt aus, mit Umschalt mehrere.
+
+Was Du auswählst, ist überall markiert: in der Tabelle, in der Struktur und in jedem Spektrum an den Verschiebungen seiner Atome.
 
 ## Schwach oder zweifelhaft?
 

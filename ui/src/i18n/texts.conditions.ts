@@ -156,6 +156,7 @@ export const conditionTexts = define({
   "search.start": { en: "Search with these conditions", de: "Mit diesen Bedingungen suchen" },
   "search.stop": { en: "Stop", de: "Anhalten" },
   "search.running": { en: "Searching…", de: "Suche läuft…" },
+  "search.going": { en: "{s} s of at most {limit} s", de: "{s} s von höchstens {limit} s" },
   "search.last": { en: "Last search", de: "Letzte Suche" },
   "search.old": { en: "The entries have changed since.", de: "Die Einträge haben sich seitdem geändert." },
   "search.oldText": { en: "The text has changed since.", de: "Der Text hat sich seitdem geändert." },

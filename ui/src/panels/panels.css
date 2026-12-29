@@ -409,6 +409,16 @@
   border-inline-start: 5px solid var(--mark);
   background: var(--mark-soft);
 }
+/* A conclusion that was refuted does not look like one that holds: no ground, a broken edge, and the words say it. */
+.conclusion[data-refuted] {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--alarm);
+  background: none;
+}
+.candidate-concluded[data-refuted] {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--alarm);
+}
 .conclusion-end {
   display: flex;
   gap: 4px;

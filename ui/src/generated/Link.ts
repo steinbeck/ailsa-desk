@@ -27,4 +27,9 @@ reach: [number, number] | null,
 /**
  * Why the status is what it is.
  */
-basis: Text, origin: Origin, };
+basis: Text, 
+/**
+ * What was measured, while `basis` is a reason somebody gave: a reason does not make the measurement untrue. Empty as long
+ * as `basis` says it itself.
+ */
+measured?: Text, origin: Origin, };

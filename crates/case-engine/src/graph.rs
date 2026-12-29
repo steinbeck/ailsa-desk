@@ -1,5 +1,6 @@
 //! Finished structures and the questions asked of them: distances, rings, identity, substructures.
 
+use crate::formula::group;
 use crate::problem::{Assignment, FragmentSpec, Problem};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -416,17 +417,80 @@ fn small_rings(
 /// Order of a bond in a fragment that has to be part of an aromatic ring.
 pub const AROMATIC: u8 = 4;
 
+/// A structure in which N⁺–O⁻ and its like are double bonds, and what may be drawn with charges again.
+struct Written {
+    merged: Structure,
+    /// Double bonds that are N⁺–O⁻ in another drawing: the atom that gets the positive charge, and its partner.
+    apart: Vec<(usize, usize)>,
+    /// How many of them each atom can have at a time.
+    room: Vec<u8>,
+}
+
+/// The search writes a nitro group as N(=O)=O unless somebody gave the atoms their charges; drawings show N⁺ and O⁻. S=O and P=O are
+/// drawn like that by everybody and have the other form only if the charges are in the project.
+fn written(s: &Structure) -> Written {
+    let mut merged = s.clone();
+    let (mut apart, mut room) = (Vec::new(), vec![0; s.nodes.len()]);
+    for bond in merged.bonds.iter_mut().filter(|b| b.2 == 1) {
+        let (plus, minus) = if merged.nodes[bond.0].charge > 0 { (bond.0, bond.1) } else { (bond.1, bond.0) };
+        let element = |i: usize| merged.nodes[i].element.as_str();
+        let partners = group(element(plus), if element(plus) == "S" { 4 } else { 5 }).map_or(&[][..], |g| g.0);
+        if merged.nodes[plus].charge > 0 && merged.nodes[minus].charge == -1 && partners.contains(&element(minus)) {
+            bond.2 = 2;
+            merged.nodes[plus].charge -= 1;
+            merged.nodes[minus].charge = 0;
+            apart.push((plus, minus));
+            room[plus] += 1;
+        }
+    }
+    let near = merged.neighbours();
+    for (i, node) in merged.nodes.iter().enumerate().filter(|(_, n)| n.element == "N" && n.charge == 0) {
+        if near[i].iter().map(|b| b.1).sum::<u8>() + node.hydrogens == 5 {
+            let to_oxygen = near[i].iter().filter(|(to, order)| *order == 2 && merged.nodes[*to].element == "O");
+            let new: Vec<_> = to_oxygen.map(|(to, _)| (i, *to)).filter(|pair| !apart.contains(pair)).collect();
+            apart.extend(new);
+            room[i] = 1;
+        }
+    }
+    Written { merged, apart, room }
+}
+
+/// With N⁺–O⁻ where the search has N=O. Only so is the nitrogen of a pyridine N-oxide one of an aromatic ring.
+fn with_charges(s: &Structure) -> Structure {
+    let mut drawn = s.clone();
+    let near = s.neighbours();
+    for (i, node) in s.nodes.iter().enumerate().filter(|(_, n)| n.element == "N" && n.charge == 0) {
+        let oxygen = near[i].iter().find(|(to, order)| *order == 2 && s.nodes[*to].element == "O");
+        if let (Some((to, _)), 5) = (oxygen, near[i].iter().map(|b| b.1).sum::<u8>() + node.hydrogens) {
+            (drawn.nodes[i].charge, drawn.nodes[*to].charge) = (1, -1);
+            for bond in drawn.bonds.iter_mut().filter(|b| (b.0, b.1) == (i, *to) || (b.1, b.0) == (i, *to)) {
+                bond.2 = 1;
+            }
+        }
+    }
+    drawn
+}
+
 /// A fragment is there if one drawing of the structure contains it as a whole. Where the double bonds of a ring stand is a matter of
-/// the drawing, so each single bond of benzene may be a double one, but no drawing has six single bonds.
+/// the drawing, so each single bond of benzene may be a double one, but no drawing has six single bonds. Whether a nitro group is
+/// written with charges is one as well.
 fn find_fragment(s: &Structure, fragment: &FragmentSpec) -> bool {
+    let rings = if fragment.bonds.iter().any(|b| b.2 == AROMATIC) {
+        let drawn = with_charges(s);
+        aromatic(&drawn, &drawn.neighbours())
+    } else {
+        Vec::new()
+    };
+    let Written { merged: s, apart, room } = &written(s);
     let near = s.neighbours();
     let pi: Vec<u8> = near.iter().map(|list| list.iter().map(|(_, order)| order - 1).sum()).collect();
-    let rings = if fragment.bonds.iter().any(|b| b.2 == AROMATIC) { aromatic(s, &near) } else { Vec::new() };
     let hybrids: Vec<u8> = (0..s.nodes.len()).map(|i| s.hybrid(&near, i)).collect();
+    // With charges an atom has fewer double bonds: the nitrogen of a nitro group is sp2 then, for the search it is sp.
+    let spare = |i: usize| if room[i] > 0 { room[i] } else { u8::from(apart.iter().any(|(_, minus)| *minus == i)) };
     let fits = |f: usize, i: usize| {
         let want = &fragment.atoms[f];
         want.element.as_ref().is_none_or(|e| *e == s.nodes[i].element)
-            && (want.hybrid.is_empty() || want.hybrid.contains(&hybrids[i]))
+            && (want.hybrid.is_empty() || (0..=spare(i)).any(|more| want.hybrid.contains(&(hybrids[i] + more))))
             && (want.hydrogens.is_empty() || want.hydrogens.contains(&s.nodes[i].hydrogens))
             && (!s.assigned || want.is.is_none_or(|a| a == i))
     };
@@ -441,7 +505,23 @@ fn find_fragment(s: &Structure, fragment: &FragmentSpec) -> bool {
         let stated = fragment.bonds.iter().filter(|(_, _, order)| (1..AROMATIC).contains(order));
         let wanted: Vec<(usize, usize, u8)> =
             stated.filter_map(|(a, b, order)| Some((placed[*a]?, placed[*b]?, *order))).collect();
-        wanted.iter().all(|(a, b, order)| near[*a].contains(&(*b, *order))) || can_be_drawn(&near, &pi, &wanted)
+        // A single bond where the search has N=O is there with charges, once for each nitrogen.
+        let (mut left, mut used) = (pi.clone(), vec![0; room.len()]);
+        let mut others = true;
+        for &(a, b, order) in &wanted {
+            let pair = apart.iter().find(|pair| order == 1 && (**pair == (a, b) || **pair == (b, a)));
+            if let Some(&(plus, minus)) = pair {
+                used[plus] += 1;
+                if used[plus] > room[plus] {
+                    return false;
+                }
+                left[plus] -= 1;
+                left[minus] -= 1;
+            } else {
+                others &= near[a].contains(&(b, order));
+            }
+        }
+        others || can_be_drawn(&near, &left, &wanted)
     };
     // Visit the fragment's atoms so that each one (but the first) touches an earlier one.
     let mut visit: Vec<usize> = Vec::new();

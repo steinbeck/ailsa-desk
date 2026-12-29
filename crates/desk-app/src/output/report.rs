@@ -95,6 +95,8 @@ pub struct Report {
     pub usual_outside: Option<u32>,
     pub rival: Option<Rival>,
     pub reviews: Vec<ReviewPart>,
+    /// The gravest verdict of a second AI on the conclusion; none if nobody has checked it.
+    pub verdict: Option<ReviewVerdict>,
     pub judgements: Vec<JudgementPart>,
 
     pub positions: Vec<Position>,
@@ -314,6 +316,15 @@ fn sides(state: &State, link: &Link) -> (Vec<Side>, Vec<Side>) {
 }
 
 /// The reason without the strength it often begins with; that has a column of its own.
+/// The reason somebody gave, and what was measured.
+fn reasons(link: &Link) -> Text {
+    let (said, measured) = (without_noise(&link.basis), without_noise(&link.measured));
+    if measured.is_empty() {
+        return said;
+    }
+    Text::new(format!("{}; {}", said.en, measured.en), format!("{}; {}", said.de, measured.de))
+}
+
 fn without_noise(basis: &Text) -> Text {
     let cut = |words: &str, unit: &str| match words.split_once(unit) {
         Some((number, rest)) if number.trim().chars().all(|c| c.is_ascii_digit()) => {
@@ -345,7 +356,7 @@ fn correlations(case: &Case, history: &History) -> Vec<Correlation> {
                 bonds,
                 violated: link.status != LinkStatus::Rejected && bonds.is_some_and(|n| n > limits[1]),
                 long: bonds.is_some_and(|n| n > signals::usual_reach(link.kind)[1]),
-                basis: without_noise(&link.basis),
+                basis: reasons(link),
                 origin: link.origin.clone(),
                 proposed: history.proposed(&link.id).map(|p| p.status),
             }
@@ -361,7 +372,7 @@ fn correlations(case: &Case, history: &History) -> Vec<Correlation> {
 fn rival(case: &Case, correlations: &[Correlation]) -> Option<Rival> {
     let chosen = case.chosen.as_ref()?;
     // The best of the others: the second, or the first if another one was chosen.
-    let other = case.list.as_ref()?.items.iter().find(|c| c.key != chosen.key)?;
+    let other = case.list.as_ref()?.items.iter().find(|c| !c.same(chosen))?;
     let theirs = Paths::of(other);
     let state = &case.state;
     let separated_by = correlations
@@ -493,12 +504,11 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         refs: s.refs.clone(),
     };
     let claims = |list: Option<&Vec<Statement>>| list.map(|l| l.iter().map(claim).collect()).unwrap_or_default();
+    let about = conclusion.and_then(Conclusion::structure);
     let checks = match (&case.found, &case.list) {
-        (Some((stored, outcome)), Some(ranked)) => checks::list(
-            app,
-            state,
-            &checks::Result { outcome: *outcome, stored, ranked, about: conclusion.and_then(|c| c.key.as_deref()) },
-        ),
+        (Some((stored, outcome)), Some(ranked)) => {
+            checks::list(app, state, &checks::Result { outcome: *outcome, stored, ranked, about: about.as_deref() })
+        }
         _ => Vec::new(),
     };
     // Whoever drew the conclusion took over most of them as open points, in the language of the moment. Once is enough.
@@ -575,6 +585,7 @@ pub fn report(app: &App) -> Result<(Report, Case), Refusal> {
         usual_outside: case.list.as_ref().and_then(|l| l.usual_outside),
         known_compounds: conclusion.map(|c| known_compounds(state, &c.id)),
         rival: rival(&case, &correlations),
+        verdict: state.all::<Review>().filter(|r| Some(&r.of) == conclusion.map(|c| &c.id)).map(|r| r.verdict).max(),
         reviews: state
             .all::<Review>()
             .filter(|r| Some(&r.of) == conclusion.map(|c| &c.id))

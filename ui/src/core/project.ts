@@ -5,6 +5,7 @@ import type { Atom } from "../generated/Atom";
 import type { Bond } from "../generated/Bond";
 import type { Change } from "../generated/Change";
 import type { Conclusion } from "../generated/Conclusion";
+import type { Consent } from "../generated/Consent";
 import type { EngineRun } from "../generated/EngineRun";
 import type { Entity } from "../generated/Entity";
 import type { Event as CoreEvent } from "../generated/Event";
@@ -166,6 +167,7 @@ interface ByKind {
   outcome: Conclusion;
   ai_run: AiRun;
   review: Review;
+  consent: Consent;
   bond: Bond;
   rule: NeighbourRule;
   fragment: Fragment;

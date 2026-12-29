@@ -15,7 +15,7 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
-from report_project import DEFAULTS, STATUS, USUAL, Project, Structure, decided, fixed, signed
+from report_project import DEFAULTS, STATUS, USUAL, Project, Structure, decided, fixed, name_of, signed
 from report_rules import RULES
 
 class Page(HTMLParser):
@@ -60,6 +60,7 @@ HEADINGS = {
     "What is open": "open", "Was offen ist": "open",
     "What has to be known about it": "checks", "Was man dazu wissen muss": "checks",
     "Strongest rival": "rival", "Stärkster Rivale": "rival",
+    "Attempt to refute it": "review", "Versuch, es zu widerlegen": "review",
     "Assignment": "assignment", "Zuordnung": "assignment",
     "Spectra": "spectra", "Spektren": "spectra",
     "Correlations": "correlations", "Korrelationen": "correlations",
@@ -78,18 +79,19 @@ class Case:
         sdf = folder / f"{name}.sdf"
         if sdf.exists() and self.project.atoms:
             records = [r for r in sdf.read_text().split("$$$$\n") if r.strip()]
-            self.structures = {s.key: s for s in (Structure(r, self.project) for r in records)}
+            self.structures = {(s.key, s.smiles): s for s in (Structure(r, self.project) for r in records)}
         ranking = self.project.ranking()
         best = ranking["best"] if ranking else []
         # Without a conclusion the report speaks of the structure the file came with, otherwise of the first candidate.
         self.brought = None if (self.project.conclusion or {}).get("key") else self.project.brought()
         own = next((k for k, s in self.structures.items() if s.bonds == self.brought), None)
-        first = own if self.brought is not None else best[0]["key"] if best else None
-        wanted = (self.project.conclusion or {}).get("key") or first
+        first = own if self.brought is not None else name_of(best[0]) if best else None
+        concluded = self.project.conclusion or {}
+        wanted = (concluded["key"], concluded["smiles"]) if concluded.get("key") else first
         self.best = best
-        self.ranked = next((c for c in best if c["key"] == wanted), None) if self.project.run else None
+        self.ranked = next((c for c in best if name_of(c) == wanted), None) if self.project.run else None
         self.structure = self.structures.get(wanted) if self.ranked else None
-        self.rival = next((c for c in best if c["key"] != wanted), None) if self.ranked else None
+        self.rival = next((c for c in best if name_of(c) != wanted), None) if self.ranked else None
         self.failed = []
         self.seen = Counter()
         self.usual = ""
@@ -166,11 +168,13 @@ class Case:
         self.seen[where] += 1
         # What a statement rests on stands in brackets behind it.
         refs = None
-        if where in ("support", "open") and (m := re.search(r" \[([^\[\]]*)\]$", text)):
+        if where in ("support", "open", "review") and (m := re.search(r" \[([^\[\]]*)\]$", text)):
             text, refs = text[: m.start()], m[1]
         fitting = [(m, check) for r, place, check in RULES if place in (None, where.split(":")[0]) and (m := r[self.language].fullmatch(text))]
         if where in ("support", "open"):
             self.statement(where, text, refs, known=bool(fitting))
+        if where == "review" and not fitting:
+            return self.finding(text, refs)
         if not fitting:
             if where not in ("support", "open"):
                 self.fail(f"no rule knows this sentence ({where}): {text}")
@@ -197,8 +201,12 @@ class Case:
             self.fail(f"a sentence of the app that no rule knows ({where}): {text}")
         if text not in both and known:
             self.fail(f"a sentence of the app in the wrong language or without translation ({where}): {text}")
+        self.evidence(where, text, refs, self.names(found[0]["refs"]))
+
+    def names(self, refs):
+        """How the report calls the things a statement rests on."""
         names = {}
-        for i in found[0]["refs"]:
+        for i in refs:
             e = self.project.state.get(i)
             if e and e["type"] == "link":
                 names[i] = self.project.short(e)
@@ -210,6 +218,17 @@ class Case:
             elif e and e["type"] == "run":
                 place = [r["id"] for r in self.project.all("run")].index(i) + 1
                 names[i] = f"{'search' if self.language == 'en' else 'Suche'} {place}"
+        return names
+
+    def finding(self, text, refs):
+        """What a second AI found, word for word."""
+        found = [f for r in self.project.reviews for f in r["findings"] if f["text"] == text]
+        if not found:
+            return self.fail(f"no second AI said this: {text}")
+        self.seen[("review", text)] += 1
+        self.evidence("review", text, refs, self.names(found[0]["refs"]))
+
+    def evidence(self, where, text, refs, names):
         if (refs is None) != (not names):
             self.fail(f"evidence missing or invented ({where}): {text}: {refs}")
         elif refs and (answer := self.compare_list(refs, list(names.values()))) is not True:
@@ -328,6 +347,14 @@ class Case:
             for s in (p.conclusion or {}).get(where, []):
                 if self.seen[(where, s["text"])] != 1:
                     self.fail(f"statement of the conclusion missing or repeated ({where}): {s['text']}")
+        for review in p.reviews:
+            for finding in review["findings"]:
+                if not self.seen[("review", finding["text"])]:
+                    self.fail(f"what a second AI found is missing: {finding['text']}")
+        if self.seen["verdict"] != len(p.reviews):
+            self.fail(f"{self.seen['verdict']} verdicts of a second AI in the report, {len(p.reviews)} in the project")
+        if p.conclusion and self.seen["checked"] != 1:
+            self.fail("the report does not say whether a second AI has checked the conclusion")
         # Every decision has its line: this counts them, the rules above compared their words.
         expected = Counter()
         for atom in p.atoms:

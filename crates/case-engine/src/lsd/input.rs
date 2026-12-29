@@ -478,7 +478,16 @@ impl Writer<'_> {
         let element = self.problem.atoms.get(atom).map(|a| &a.element);
         part.element.as_ref().is_none_or(|e| Some(e) == element)
             && fits(&part.hydrogens, self.hydrogens)
-            && fits(&part.hybrid, self.hybrid)
+            && (self.depends_on_drawing(part) || fits(&part.hybrid, self.hybrid))
+    }
+
+    /// Whether the hybridisation a part of a fragment asks for depends on how the structure is written: the nitrogen of a nitro
+    /// group is sp2 with charges and sp without. LSD knows one of the two.
+    fn depends_on_drawing(&self, part: &FragmentAtom) -> bool {
+        let both_ways = |a: &AtomSpec| a.charge != 0 || (a.element == "N" && a.valence == Some(5));
+        !part.hybrid.is_empty()
+            && part.element.as_ref().is_none_or(|e| matches!(e.as_str(), "N" | "O" | "P" | "S"))
+            && self.problem.atoms.iter().any(both_ways)
     }
 
     /// LSD's symbol for all atoms of an element: `P5` if that is their valence, `None` if they differ in it.
@@ -507,7 +516,12 @@ impl Writer<'_> {
             // An element with atoms of different valence has no common symbol; "any atom" is the weaker statement then.
             let symbols: Vec<Option<String>> =
                 fragment.atoms.iter().map(|a| a.element.as_ref().and_then(|e| self.symbol(e))).collect();
-            let vague = fragment.atoms.iter().zip(&symbols).any(|(a, s)| a.element.is_some() && s.is_none());
+            let mut told = fragment.clone();
+            for part in told.atoms.iter_mut().filter(|a| self.depends_on_drawing(a)) {
+                part.hybrid.clear();
+            }
+            let vague = told != *fragment
+                || fragment.atoms.iter().zip(&symbols).any(|(a, s)| a.element.is_some() && s.is_none());
             // Told which atom a part of the fragment is, LSD does not ask any more whether it can be, nor whether another
             // part is that atom already.
             let named: Vec<usize> = fragment.atoms.iter().filter_map(|a| a.is).collect();
@@ -525,13 +539,13 @@ impl Writer<'_> {
                 }
                 let what = match (orders, vague) {
                     (true, _) => "bond orders",
-                    (_, true) => "some of its elements",
+                    (_, true) => "what each of its atoms is",
                     _ => "that its atoms cannot be these",
                 };
                 self.note(&fragment.id, &format!("LSD is not told {what}; checked afterwards"));
             }
             let name = format!("fragment_{}", clean(&fragment.id));
-            self.files.insert(name.clone(), fragment_file(fragment, &symbols));
+            self.files.insert(name.clone(), fragment_file(&told, &symbols));
             self.say(&format!("DEFF F{number} \"{name}\""), &fragment.id);
             terms.push(format!("{}F{number}", if fragment.required { "" } else { "NOT " }));
             number += 1;

@@ -38,6 +38,7 @@ class Project:
         now = self.state
         standing = [c for c in self.all("outcome") if not c["withdrawn"]]
         self.conclusion = standing[-1] if standing else None
+        self.reviews = [r for r in self.all("review") if self.conclusion and r["of"] == self.conclusion["id"]]
         self.changed_since = False
         if self.conclusion and as_concluded:
             # A report shows the entries a conclusion was drawn from, whatever became of them.
@@ -175,6 +176,11 @@ class Project:
         one = lambda side, place: side[0][0] if len(side) == 1 and side[0] and side[0][0] is not None else place
         where = f" ({fixed(one(b, at[1]))}/{fixed(one(a, at[0]))})" if at else ""
         return f"{KIND[link['kind']]} H-{names(link['b'])} – {names(link['a'])}{where}"
+
+
+def name_of(candidate):
+    """Tautomers can share an InChIKey, so the SMILES belongs to it."""
+    return candidate["key"], candidate["smiles"]
 
 
 def decided(origin):

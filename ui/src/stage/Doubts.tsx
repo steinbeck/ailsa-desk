@@ -49,7 +49,7 @@ export function Doubts() {
           {old ? <p className="attention small">{t("doubts.earlier")}</p> : null}
           <ul className="doubt-list">
             {checks.map(check => (
-              <CheckItem key={`${check.kind} ${check.refs[0] ?? ""}`} check={check} />
+              <CheckItem key={`${check.kind} ${check.text.en}`} check={check} />
             ))}
           </ul>
           <p className="small soft">{t("doubts.notAConfirmation")}</p>

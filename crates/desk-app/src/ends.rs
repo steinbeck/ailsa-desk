@@ -93,6 +93,7 @@ mod tests {
             status: LinkStatus::Used,
             reach: None,
             basis: Text::default(),
+            measured: Text::default(),
             origin: Origin::computed("test", ""),
         };
         let peak = |at: [f64; 2]| Peak {

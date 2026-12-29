@@ -7,7 +7,7 @@ is wrong with it.
 import re
 from collections import Counter
 
-from report_project import KIND, STATUS, USUAL, decided, fixed, signed
+from report_project import KIND, STATUS, USUAL, decided, fixed, name_of, signed
 
 RULES = []
 
@@ -51,8 +51,10 @@ KINDS = [
 ]
 
 
-@rule("(" + "|".join(k[1] for k in KINDS) + ")", "(" + "|".join(k[2] for k in KINDS) + ")", "head")
-def _(c, words):
+@rule("(Refuted: )?(" + "|".join(k[1] for k in KINDS) + ")", "(Widerlegt: )?(" + "|".join(k[2] for k in KINDS) + ")", "head")
+def _(c, refuted, words):
+    if bool(refuted) != (gravest(c) == "refuted"):
+        return f"the verdict of a second AI is {gravest(c)}"
     kind = next(k[0] for k in KINDS if words in k)
     if kind is None and c.brought is not None:
         return "the structure shown is that of the opened file"
@@ -83,6 +85,60 @@ def _(c, who):
     origin = c.project.conclusion["origin"]
     person = {"en": "A person", "de": "Ein Mensch"}[c.language]
     return equal(who, person if origin["from"] == "human" else origin["model"])
+
+
+def gravest(c):
+    """The verdict that counts if several second AIs looked at the conclusion."""
+    order = ["holds", "objections", "refuted"]
+    return max((r["verdict"] for r in c.project.reviews), key=order.index, default=None)
+
+
+CHECKED = [
+    (None, r"No second AI has checked this conclusion\.", r"Keine zweite KI hat diesen Schluss geprüft\."),
+    (
+        "holds",
+        r"A second AI tried to refute this conclusion and did not succeed\. That is no proof\.",
+        r"Eine zweite KI hat versucht, diesen Schluss zu widerlegen, ohne Erfolg\. Das ist kein Beweis\.",
+    ),
+    (
+        "objections",
+        r"A second AI has objections to this conclusion\. They stand under “Attempt to refute it”\.",
+        r"Eine zweite KI hat Einwände gegen diesen Schluss\. Sie stehen unter „Versuch, es zu widerlegen“\.",
+    ),
+    (
+        "refuted",
+        r"A second AI finds that this conclusion contradicts the data\. Its reasons stand under “Attempt to refute it”\.",
+        r"Eine zweite KI findet, dass dieser Schluss den Daten widerspricht\. Ihre Gründe stehen unter „Versuch, es zu widerlegen“\.",
+    ),
+]
+
+
+@rule("(" + "|".join(k[1] for k in CHECKED) + ")", "(" + "|".join(k[2] for k in CHECKED) + ")", "head")
+def _(c, words):
+    c.seen["checked"] += 1
+    if not c.project.conclusion:
+        return "there is no conclusion"
+    said = next(k[0] for k in CHECKED if re.fullmatch(k[1 if c.language == "en" else 2], words))
+    return equal(said, gravest(c))
+
+
+VERDICTS = [
+    ("holds", "It was not refuted.", "Es wurde nicht widerlegt."),
+    ("objections", "Objections remain.", "Einwände bleiben."),
+    ("refuted", "It contradicts the data.", "Es widerspricht den Daten."),
+]
+
+
+@rule(
+    "(" + "|".join(re.escape(k[1]) for k in VERDICTS) + ") (.+)",
+    "(" + "|".join(re.escape(k[2]) for k in VERDICTS) + ") (.+)",
+    "review",
+)
+def _(c, words, who):
+    review = c.project.reviews[c.seen["verdict"]]
+    c.seen["verdict"] += 1
+    said = next(k[0] for k in VERDICTS if words in k)
+    return equal([said, who], [review["verdict"], c.who(review["origin"])])
 
 
 @rule(r"There is no structure to report yet\.", r"Noch gibt es keine Struktur zu berichten\.", "head")
@@ -241,7 +297,7 @@ def all_carbons(c):
 def _(c, smiles, mean, closest, least):
     if smiles != c.rival["smiles"]:
         return f"should be {c.rival['smiles']}"
-    others = [b for b in c.best if b["key"] != c.ranked["key"]]
+    others = [b for b in c.best if name_of(b) != name_of(c.ranked)]
     nearest = min(others, key=lambda b: b["mean_deviation"])
     if nearest["mean_deviation"] < c.rival["mean_deviation"]:
         return first_wrong(near(mean, c.rival["mean_deviation"]), equal(closest, nearest["smiles"]), near(least or "0", nearest["mean_deviation"]))
@@ -540,7 +596,7 @@ def searched(link):
 )
 def _(c, best, place, mean):
     first = next(b for b in c.best if b["rank"] == 1)
-    return first_wrong(about(c, place), first["key"] != c.ranked["key"] or "it is the first", near(best, first["mean_deviation"]), near(mean, c.ranked["mean_deviation"]))
+    return first_wrong(about(c, place), name_of(first) != name_of(c.ranked) or "it is the first", near(best, first["mean_deviation"]), near(mean, c.ranked["mean_deviation"]))
 
 
 @rule(
@@ -680,7 +736,7 @@ def _(c, mean):
     "rival",
 )
 def _(c, shift, here, there):
-    ours, theirs = deviations(c), deviations(c, c.structures[c.rival["key"]])
+    ours, theirs = deviations(c), deviations(c, c.structures[name_of(c.rival)])
     at = [a["id"] for a in c.project.atoms if a["shift"] is not None and fixed(a["shift"]) == shift]
     fits = any(near(here, ours[i]) is True and near(there, theirs[i]) is True for i in at)
     return fits or f"should be {[(signed(ours[i]), signed(theirs[i])) for i in at]}"
@@ -693,13 +749,13 @@ def _(c, shift, here, there):
 )
 def _(c, name, status, here, there):
     links = [l for l in c.project.links if c.project.short(l) == name and STATUS[c.language][l["status"]] == status]
-    found = [(c.structure.length(l), c.structures[c.rival["key"]].length(l)) for l in links]
+    found = [(c.structure.length(l), c.structures[name_of(c.rival)].length(l)) for l in links]
     return (int(here), int(there)) in found or f"should be {found}"
 
 
 @rule(r"No correlation separates the two\.", r"Keine Korrelation trennt die beiden\.", "rival")
 def _(c):
-    theirs = c.structures[c.rival["key"]]
+    theirs = c.structures[name_of(c.rival)]
     most = lambda l: (l["reach"] or [0, USUAL[l["kind"]]])[1]
     lengths = [(c.structure.length(l), theirs.length(l), most(l)) for l in c.project.links if l["status"] != "rejected"]
     return not any(a != b and max(a, b) > m for a, b, m in lengths) or "some do"
