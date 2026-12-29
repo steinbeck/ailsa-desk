@@ -28,6 +28,10 @@ export const useCandidates = create<CandidatesState>(() => ({
 /** What names one structure, here and for the core. An InChIKey is not enough: tautomers can share it. */
 export const nameOf = (c: { key: string; smiles: string }): string => `${c.key} ${c.smiles}`;
 
+/** Powers of ten by which the shifts, taken together, fit worse than with the first; what the order follows. */
+export const behind = (c: { support: number | null }): string | null =>
+  c.support === null || c.support === 0 ? null : (-c.support / Math.LN10).toFixed(1);
+
 export function choose(name: string): void {
   useCandidates.setState(s => ({
     chosen: s.chosen.includes(name) ? s.chosen.filter(n => n !== name) : [...s.chosen, name].slice(-3),

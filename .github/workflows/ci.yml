@@ -229,6 +229,20 @@ jobs:
       - name: Look at every view with axe and measure contrasts
         working-directory: ui
         run: mkdir -p "$RUNNER_TEMP/pictures/views" && node dev/accessible.mjs "$RUNNER_TEMP/pictures/views"
+      # These ask the page's own modules, which only the development server hands out.
+      - name: Solve with clicks, and what has to be said beside a result
+        working-directory: ui
+        timeout-minutes: 6
+        run: |
+          nohup npx vite --host 127.0.0.1 --port 5200 --strictPort > "$RUNNER_TEMP/vite.log" 2>&1 &
+          for i in $(seq 40); do curl -sf http://127.0.0.1:5200/ > /dev/null && break; sleep 0.5; done
+          pictures="$RUNNER_TEMP/pictures/checks" && mkdir -p "$pictures"
+          node dev/solve.mjs "$pictures"
+          node dev/check-doubts.mjs "$pictures" light en-GB
+          node dev/check-insight.mjs "$pictures" dark de-DE
+          node dev/check-candidates.mjs "$pictures" light de-DE
+        env:
+          AILSA_DESK_PAGE: http://127.0.0.1:5200/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

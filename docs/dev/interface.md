@@ -76,7 +76,8 @@ node ui/dev/solve.mjs /tmp                            # solves the example with 
 
 `check-atoms.mjs`, `check-processing.mjs`, `check-signals.mjs`, `check-views.mjs`, `check-other-spectra.mjs`, `check-import.mjs` and
 `check-head.mjs` in `ui/dev/` operate everything that is done with atoms and spectra, with mouse and keyboard, and say what they
-expected. `AILSA_DESK_PAGE` names another address than the usual one. Restart Vite before them: after an edit the page may hold a module twice.
+expected. `check-doubts.mjs`, `check-insight.mjs` and `check-candidates.mjs` do the same for what is said beside a result; CI runs them, and
+`solve.mjs`, with the development server. `AILSA_DESK_PAGE` names another address than the usual one. Restart Vite before them: after an edit the page may hold a module twice.
 
 `AILSA_DESK_LSD`, `AILSA_DESK_CHEM_RUNTIME` and `AILSA_DESK_EXAMPLE` say where engine, chemistry runtime and example are. Look at
 the pictures after every change, in light and dark, English and German. `npm run check` has to be clean.

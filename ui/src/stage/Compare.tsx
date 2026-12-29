@@ -10,6 +10,7 @@ import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Candidate } from "../generated/Candidate";
 import { ppm, useT } from "../i18n";
+import { Behind } from "../insight/Behind";
 import { CarbonsCompared } from "../insight/CarbonsCompared";
 import { useCompared } from "../insight/compare";
 import { IdeaPanel } from "../insight/IdeaPanel";
@@ -101,6 +102,7 @@ export function Compare() {
                   <span className={isOwn(c) ? "idea-name small" : "small soft"}>{names[i]}</span>
                   {c.mean !== null ? <strong>{t("candidates.mean", { mean: ppm(c.mean, 1) })}</strong> : null}
                   <CarbonsCompared candidate={c} usual={list?.usual_outside ?? 0} />
+                  <Behind candidate={c} />
                   {c.rank > 0 ? <JudgeLine candidate={nameOf(c)} /> : null}
                 </figcaption>
               </figure>

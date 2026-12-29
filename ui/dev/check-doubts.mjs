@@ -186,6 +186,23 @@ check(
 );
 await shot("report-second");
 
+// What the sentences about shifts lead to
+await report
+  .locator(".claim", { hasText: word("Strongest rival", "Stärkster Rivale") })
+  .first()
+  .click();
+const shifts = page.locator(".evidence-shifts");
+await shifts.waitFor();
+check("the rival leads to all 14 shifts", (await shifts.locator("tbody tr").count()) === 14);
+const top = await shifts.locator("tbody tr").first().textContent();
+check("the carbon that decides stands first", /^(199\.95|163\.11|142\.80|117\.32|107\.20)/.test(top), top);
+await shot("evidence-shifts");
+check(
+  "the order gives its number",
+  /\d\.\d (behind|dahinter)/.test((await page.locator(".candidate-behind").first().textContent()) ?? ""),
+);
+check("the exclamation mark is explained", (await page.locator(".atoms ~ .too-many").count()) === 1);
+
 // A quaternary carbon taken for an impurity: its cross-peaks still tell of it
 await workedExample(page, [117.32]);
 await tab(word("Doubts", "Zweifel"));

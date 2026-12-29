@@ -1,7 +1,7 @@
 //! What a conclusion could rest on and what it has to admit, worked out for a person to check and change.
 
 use crate::app::App;
-use crate::candidates::Candidate;
+use crate::candidates::{Candidate, CandidateAtom};
 use crate::checks::{self, Weight};
 use crate::insight::name_of_link;
 use crate::output::signals::{Paths, usual_reach};
@@ -103,6 +103,13 @@ pub fn declare(app: &Arc<App>, actor: &Actor, command: Command, why: Option<Stri
     })
 }
 
+/// The carbons a statement about shifts rests on, those that say most first, and the search they come from.
+fn by_shift(c: &Candidate, says: impl Fn(&CandidateAtom) -> Option<f64>, run: Option<&Id>) -> Vec<Id> {
+    let mut list: Vec<(&Id, f64)> = c.atoms.iter().filter_map(|a| Some((a.id.as_ref()?, says(a)?.abs()))).collect();
+    list.sort_by(|a, b| b.1.total_cmp(&a.1));
+    list.into_iter().map(|(id, _)| id.clone()).chain(run.cloned()).collect()
+}
+
 pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<&str>) -> Draft {
     let mut support = Vec::new();
     let mut open = Vec::new();
@@ -165,13 +172,13 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
                         over.de, usual.de
                     ),
                 ),
-                run.iter().cloned().collect(),
+                by_shift(c, |a| a.deviation, run.as_ref()),
                 false,
             ));
         }
     }
     let others = || result.ranked.items.iter().filter(|c| !key.is_some_and(|name| c.is_called(name)));
-    if let (Some(_), Some(rival)) = (chosen, others().next()) {
+    if let (Some(c), Some(rival)) = (chosen, others().next()) {
         let mean = |c: &Candidate| c.mean.map_or_else(|| "–".to_owned(), |m| format!("{m:.1}"));
         // The order weighs all shifts together, so the smallest mean can stand further down. Both are rivals.
         let closest = others().filter(|c| c.mean.is_some()).min_by(|a, b| {
@@ -203,7 +210,15 @@ pub fn draft(app: &App, state: &State, result: &checks::Result<'_>, key: Option<
                     more.de
                 ),
             ),
-            run.iter().cloned().collect(),
+            // Where the two differ most is what decides between them.
+            by_shift(
+                c,
+                |a| {
+                    let there = rival.atoms.iter().find(|r| r.id == a.id && a.id.is_some())?;
+                    a.observed.and(Some(a.predicted? - there.predicted?))
+                },
+                run.as_ref(),
+            ),
             true,
         ));
     }

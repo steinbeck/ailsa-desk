@@ -214,6 +214,30 @@
   gap: 6px;
   padding-top: 5px;
 }
+.evidence-card.evidence-shifts {
+  display: block;
+  width: max-content;
+  overflow-y: auto;
+}
+.evidence > ul > li:has(.evidence-shifts) {
+  flex: none;
+}
+.evidence-shifts caption {
+  text-align: start;
+  padding-bottom: 4px;
+}
+.evidence-shifts :is(th, td) {
+  padding: 1px 12px 1px 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.evidence-shifts thead th {
+  position: sticky;
+  top: 0;
+  background: inherit;
+  font-weight: normal;
+}
 .evidence-search {
   min-width: min(620px, 60vw);
 }

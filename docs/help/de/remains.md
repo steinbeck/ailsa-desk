@@ -15,7 +15,7 @@ Nach jedem Schritt sucht die App im Hintergrund neu und sagt, wie viele Struktur
 
 ## Die Kandidaten
 
-Sie sind danach geordnet, wie gut ihre vorhergesagten ¹³C-Verschiebungen zu Deinen passen. Gepunktete Ringe markieren Atome, die mehr als üblich abweichen. **Vergleichen** stellt bis zu drei nebeneinander.
+Sie sind danach geordnet, wie gut ihre vorhergesagten ¹³C-Verschiebungen zusammen zu Deinen passen. Die kleinste mittlere Abweichung kann deshalb weiter unten stehen. *5.4 dahinter* heißt, dass die gemessenen Verschiebungen bei dieser Struktur um 5.4 Zehnerpotenzen weniger zu erwarten sind als bei der ersten; unter 1 entscheiden die Verschiebungen nicht zwischen den beiden. Eine Wahrscheinlichkeit, dass die erste richtig ist, ist das nicht. Gepunktete Ringe markieren Atome, die mehr als üblich abweichen. **Vergleichen** stellt bis zu drei nebeneinander.
 
 Bei richtigen Strukturen liegt die mittlere Abweichung oft um 2 ppm. Ist schon die erste viel schlechter, steht die richtige Struktur vielleicht gar nicht in der Liste.
 

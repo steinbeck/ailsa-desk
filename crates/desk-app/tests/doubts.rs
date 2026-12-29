@@ -338,3 +338,29 @@ fn what_the_settings_let_be_longer_and_what_is_held_shorter_is_named() {
     settled(&s);
     assert_eq!(refs(kind(&checks(&s), "reach_narrowed").unwrap()), BTreeSet::from([short]));
 }
+
+/// What a sentence about shifts rests on are the shifts: all of them, and those first that say most.
+#[test]
+fn sentences_about_shifts_lead_to_the_shifts() {
+    let Some(s) = ready() else { return };
+    recorded(&s);
+    let list = candidates(&s);
+    let (first, rival) = (&list[0], &list[1]);
+    let draft = ask(&s, "conclusion.draft", json!({ "key": first.key }));
+    let of = |part: &str, start: &str| -> Vec<Id> {
+        let offers = draft[part].as_array().unwrap();
+        let one = offers.iter().find(|o| en(o).starts_with(start)).unwrap_or_else(|| panic!("{start}: {draft}"));
+        one["refs"].as_array().unwrap().iter().map(|r| Id::from(r.as_str().unwrap())).collect()
+    };
+    let predicted =
+        |c: &Candidate, id: &Id| c.atoms.iter().find(|a| a.id.as_ref() == Some(id)).unwrap().predicted.unwrap();
+    let measured = |id: &Id| s.app.state().unwrap().get::<desk_core::model::Atom>(id).unwrap().shift.unwrap();
+    let falls = |values: Vec<f64>| values.windows(2).all(|w| w[0].abs() >= w[1].abs() - 1e-9);
+
+    let mean = of("support", "Its predicted 13C shifts");
+    assert_eq!(mean.len(), 15, "14 carbons and the search: {mean:?}");
+    assert!(falls(mean[..14].iter().map(|id| predicted(first, id) - measured(id)).collect()), "{mean:?}");
+    let strongest = of("open", "Strongest rival");
+    assert_eq!(strongest.len(), 15, "{strongest:?}");
+    assert!(falls(strongest[..14].iter().map(|id| predicted(first, id) - predicted(rival, id)).collect()));
+}

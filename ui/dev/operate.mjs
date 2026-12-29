@@ -4,6 +4,12 @@ import { chromium } from "@playwright/test";
 
 export const ADDRESS = process.env.AILSA_DESK_PAGE ?? "http://127.0.0.1:5199/";
 
+/** Contours are drawn with WebGL: by the graphics card of a Mac, in software where there is none, as in CI. */
+export const DRAWING =
+  process.platform === "darwin"
+    ? ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"]
+    : ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"];
+
 let failed = 0;
 export function check(what, fine, detail = "") {
   if (!fine) failed++;
@@ -12,7 +18,7 @@ export function check(what, fine, detail = "") {
 export const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
 
 export async function start({ scheme = "light", locale = "en-GB", width = 1280, height = 800, ratio = 1 } = {}) {
-  const browser = await chromium.launch({ args: ["--enable-gpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
+  const browser = await chromium.launch({ args: DRAWING });
   const page = await (
     await browser.newContext({
       viewport: { width, height },

@@ -205,16 +205,20 @@ export const reportTexts = define({
     en: "{n} ⟨bond|bonds⟩ in the structure, more than usual",
     de: "{n} ⟨Bindung|Bindungen⟩ in der Struktur, mehr als üblich",
   },
-  "evidence.more": {
-    en: "{n} ⟨more; it is|more; they are⟩ marked in the spectra and in the table.",
-    de: "{n} ⟨weitere; sie ist|weitere; sie sind⟩ in den Spektren und in der Tabelle markiert.",
-  },
+  "evidence.all": { en: "Show {n} more", de: "{n} weitere zeigen" },
+  "evidence.shifts": { en: "Measured and predicted ¹³C shifts", de: "Gemessene und vorhergesagte ¹³C-Verschiebungen" },
+  "evidence.measured": { en: "Measured", de: "Gemessen" },
+  "evidence.here": { en: "Predicted here", de: "Hier vorhergesagt" },
+  "evidence.there": { en: "In the rival", de: "Im Rivalen" },
   "evidence.engine": { en: "In the input of the engine", de: "In der Eingabe der Engine" },
   "evidence.notInEngine": { en: "Not given to the engine", de: "Der Engine nicht mitgeteilt" },
   "evidence.answer": {
-    en: "{n} solutions in {s} s",
-    de: "{n} Lösungen in {s} s",
-    one: { en: "1 solution in {s} s", de: "1 Lösung in {s} s" },
+    en: "{n} assignments of the signals in {s} s, before the check",
+    de: "{n} Zuordnungen der Signale in {s} s, vor der Prüfung",
+    one: {
+      en: "1 assignment of the signals in {s} s, before the check",
+      de: "1 Zuordnung der Signale in {s} s, vor der Prüfung",
+    },
   },
   "evidence.solution": {
     en: "The structure in the numbering of the engine",

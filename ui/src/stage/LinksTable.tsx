@@ -12,7 +12,7 @@ import type { Atom } from "../generated/Atom";
 import type { Link } from "../generated/Link";
 import type { LinkStatus } from "../generated/LinkStatus";
 import { ppm, said, tr, useT } from "../i18n";
-import { isAmbiguous, partnersOf, tooManyPartners } from "../panels/Atoms";
+import { isAmbiguous, partnersOf, TooManyMark, tooManyPartners } from "../panels/Atoms";
 import { Button } from "../parts";
 
 interface Cell {
@@ -169,6 +169,7 @@ export function LinksTable() {
           </tfoot>
         </table>
       </div>
+      <TooManyMark atoms={columns} links={links} />
       <LinkBar link={chosen} />
     </div>
   );
