@@ -66,7 +66,9 @@ fn a_mass_keeps_its_digits_and_says_which_ion_it_fits() {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spectro-io/tests/data/mzml/made-up-plain/plain.mzML");
     b.run(Command::DataImport { paths: vec![file.to_string_lossy().into_owned()] });
     let spectrum = b.spectrum(SpectrumKind::MassSpectrum).id;
-    let add = |at: f64| b.run(Command::PeaksAdd { spectrum: spectrum.clone(), at: vec![at], snap: true }).remove(0);
+    let add = |at: f64| {
+        b.run(Command::PeaksAdd { spectrum: spectrum.clone(), at: vec![at], snap: true, reach: None }).remove(0)
+    };
     let (whole, other) = (add(195.0877), add(138.0662));
     let said = peaks(&b, &spectrum);
     assert!(said.lines().next().unwrap().contains("m/z") && !said.contains("ppm"), "{said}");
@@ -89,7 +91,9 @@ fn a_band_is_told_in_wavenumbers_with_what_absorbs_there() {
     let head = "##DATA TYPE=INFRARED SPECTRUM\n##XUNITS=1/CM\n##YUNITS=ABSORBANCE\n";
     let spectrum = curve(&b, head, [4000, 600], &[(1715.0, 0.8), (2950.0, 0.4)]);
     assert_eq!(spectrum.kind, SpectrumKind::Infrared);
-    let add = |at: f64| b.run(Command::PeaksAdd { spectrum: spectrum.id.clone(), at: vec![at], snap: true }).remove(0);
+    let add = |at: f64| {
+        b.run(Command::PeaksAdd { spectrum: spectrum.id.clone(), at: vec![at], snap: true, reach: None }).remove(0)
+    };
     let (carbonyl, other) = (add(1715.0), add(2950.0));
     let said = peaks(&b, &spectrum.id);
     assert!(said.lines().next().unwrap().contains("cm⁻¹") && !said.contains("ppm"), "{said}");
@@ -110,7 +114,8 @@ fn a_maximum_in_the_ultraviolet_is_told_in_nanometres() {
     let head = "##DATA TYPE=UV/VIS SPECTRUM\n##XUNITS=NANOMETERS\n##YUNITS=ABSORBANCE\n";
     let spectrum = curve(&b, head, [200, 400], &[(254.0, 0.9)]);
     assert_eq!(spectrum.kind, SpectrumKind::UvVis);
-    let peak = b.run(Command::PeaksAdd { spectrum: spectrum.id.clone(), at: vec![254.0], snap: true }).remove(0);
+    let peak =
+        b.run(Command::PeaksAdd { spectrum: spectrum.id.clone(), at: vec![254.0], snap: true, reach: None }).remove(0);
     let said = peaks(&b, &spectrum.id);
     assert!(said.lines().next().unwrap().contains("nm") && !said.contains("ppm"), "{said}");
     assert!(line(&said, &peak).contains("  254.0  "), "{said}");
@@ -125,7 +130,7 @@ fn shifts_are_told_in_ppm_with_a_third_digit_for_protons() {
     let b = example();
     let add = |kind: SpectrumKind, at: Vec<f64>| {
         let spectrum = b.spectrum(kind).id;
-        let peak = b.run(Command::PeaksAdd { spectrum: spectrum.clone(), at, snap: false }).remove(0);
+        let peak = b.run(Command::PeaksAdd { spectrum: spectrum.clone(), at, snap: false, reach: None }).remove(0);
         let said = peaks(&b, &spectrum);
         assert!(said.lines().next().unwrap().contains("ppm"), "{said}");
         line(&said, &peak).to_owned()
