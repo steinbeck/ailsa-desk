@@ -11,9 +11,11 @@
 //!    in steps that double after success and halve after failure (progression; Marques-Silva, Janota and Belov, CAV 2013).
 //!    That takes about one run for each statement at most. QuickXplain (Junker, AAAI 2004) takes fewer if the set is
 //!    small and more if it is large, but it starts from few statements, where an engine is slow.
-//! 3. **Whole groups**, last, because by then most answers follow from what is known: a structure found once answers all
+//! 3. **Two atoms read wrongly**, see `exchange.rs`: then all statements may be true.
+//! 4. **Whole groups**, last, because by then most answers follow from what is known: a structure found once answers all
 //!    later questions about sets of statements it satisfies.
 
+use super::exchange::{Changed, exchanges};
 use super::{Bench, InsightError, Lab, Obstacle, obstacles};
 use crate::check::violated;
 use crate::problem::{LinkKind, LinkSpec, Problem, Statement};
@@ -111,10 +113,12 @@ pub struct Conflict {
     /// looked for; if there are such statements, the list is not complete.
     pub together: Listed<Vec<Statement>>,
     pub core: Option<Core>,
+    /// Pairs of atoms with other hydrogens or another hybridisation that let something fit without giving up a statement.
+    pub atoms: Listed<Vec<Changed>>,
     pub groups: Vec<GroupAnswer>,
     pub runs: usize,
     pub seconds: f64,
-    /// Everything was answered. Otherwise time, runs or patience ended before.
+    /// Everything was answered; `atoms` says so for itself. Otherwise time, runs or patience ended before.
     pub complete: bool,
 }
 
@@ -164,6 +168,11 @@ pub fn conflict(
         if found.together.list.is_empty() {
             found.together = probe.triples();
         }
+        tell(&mut found);
+    }
+    if whole == Answer::Nothing {
+        let core = found.core.as_ref().map_or(&[][..], |c| &c.statements);
+        found.atoms = exchanges(&bench, problem, core);
         tell(&mut found);
     }
     found.groups = probe.groups();

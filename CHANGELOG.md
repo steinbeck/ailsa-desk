@@ -27,6 +27,9 @@ readable.
 
 ### Changed
 
+- *Why nothing fits* also looks at the atoms: if two hydrogen counts or hybridisations were mixed up, it names the pair, and says so if the
+  time was not enough to try them all.
+- If a search cannot begin, the reason stands there in a sentence, for example which correlation needs a proton on an atom that has none.
 - What is sent to an AI service and what is not stand side by side before you agree, on a small screen as well.
 - A used-up quota is told with the day it is renewed, not only the time.
 - When an AI wants to change what you decided, the question names the signal, what it is and what it would be, and why.

@@ -449,6 +449,39 @@ fn entries_that_exclude_each_other_are_named_in_the_doubts() {
 }
 
 #[test]
+fn reasons_are_given_in_the_words_of_a_chemist() {
+    if !has("AILSA_DESK_LSD") {
+        return;
+    }
+    let set = |s: &Session, atom: &Id, args: Value| {
+        let mut all = json!({ "atom": atom });
+        all.as_object_mut().unwrap().extend(args.as_object().unwrap().clone());
+        s.run(serde_json::from_value(json!({ "cmd": "atoms.set", "args": all })).unwrap()).unwrap();
+    };
+    let doubts = |s: &Session, run: &EngineRun| -> Vec<String> {
+        let list: Vec<desk_app::checks::Check> = ask(s, "checks", json!({ "run": run.id })).unwrap();
+        list.into_iter()
+            .filter(|c| matches!(c.kind, CheckKind::NothingFits | CheckKind::Incomplete))
+            .map(|c| c.text.de)
+            .collect()
+    };
+    // CH 5 and C 4 exchanged: the balance agrees, but two correlations need a proton on 5.
+    let (s, atoms, _) = worked();
+    set(&s, &atoms[4], json!({ "hydrogens": [0] }));
+    set(&s, &atoms[3], json!({ "hydrogens": [1] }));
+    let (run, _) = search(&s);
+    assert_eq!(run.outcome, SearchOutcome::Refused);
+    let said = doubts(&s, &run);
+    let proton = "ist eine Korrelation eines Protons an C5, und dort ist keines.";
+    assert!(said.iter().any(|t| t.starts_with("COSY") && t.ends_with(proton)), "{said:?}");
+    // An odd number of sp2 atoms.
+    let (s, atoms, _) = worked();
+    set(&s, &atoms[5], json!({ "hybrid": ["sp2"] }));
+    let said = doubts(&s, &search(&s).0);
+    assert!(said.iter().any(|t| t.starts_with("Die Zahl der sp²-Atome ist ungerade: 7.")), "{said:?}");
+}
+
+#[test]
 fn building_blocks_and_skeletons_are_at_hand() {
     let s = session();
     let blocks: Vec<Block> = ask(&s, "fragments.blocks", json!({})).unwrap();

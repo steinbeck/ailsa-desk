@@ -114,6 +114,9 @@ function OtherBonds({ atoms }: { atoms: readonly string[] }) {
   );
 }
 
+/** More pairs of atoms than this are a list nobody reads. */
+const MOST_PAIRS = 8;
+
 /** Looked for at once when nothing fits, because that is then the only question. */
 function WhyNothing() {
   const t = useT();
@@ -154,8 +157,30 @@ function WhyNothing() {
           <Culprits list={blame.core} />
         </>
       ) : null}
-      {blame && blame.alone.length + blame.together.length + blame.core.length === 0 ? (
+      {blame && blame.alone.length + blame.together.length + blame.core.length + blame.atoms.length === 0 ? (
         <p>{t("doubts.blameUnknown")}</p>
+      ) : null}
+      {blame && blame.atoms.length > 0 ? (
+        <>
+          <p>{t("doubts.blameAtoms")}</p>
+          <ul className="culprits">
+            {blame.atoms.slice(0, MOST_PAIRS).map(pair => (
+              <li key={pair.map(c => c.id).join()}>
+                {pair.map(c => (
+                  <button key={c.id} type="button" className="plain-link" onClick={() => c.id && pick(c.id)}>
+                    {said(c.text)}
+                  </button>
+                ))}
+              </li>
+            ))}
+          </ul>
+          {blame.atoms.length > MOST_PAIRS ? (
+            <p className="small soft">{t("doubts.blameAtomsMore", { n: blame.atoms.length - MOST_PAIRS })}</p>
+          ) : null}
+        </>
+      ) : null}
+      {blame && !blame.fits && blame.atoms.length === 0 ? (
+        <p className="small soft">{t(blame.all_atoms ? "doubts.blameNoAtoms" : "doubts.blameSomeAtoms")}</p>
       ) : null}
     </section>
   );

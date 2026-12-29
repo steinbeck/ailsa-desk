@@ -306,7 +306,7 @@ fn says(outcome: SearchOutcome) -> &'static str {
         SearchOutcome::SolutionLimit => "INCOMPLETE: stopped at the largest number of solutions, there are more",
         SearchOutcome::CombinationLimit => "INCOMPLETE: not every open alternative was searched",
         SearchOutcome::Cancelled => "INCOMPLETE: cancelled",
-        SearchOutcome::Refused => "not possible: the input was rejected",
+        SearchOutcome::Refused => "the search could not begin; what has to be said about the result gives the reason",
         SearchOutcome::NotRun => "not started",
         SearchOutcome::Failed => "failed",
     }

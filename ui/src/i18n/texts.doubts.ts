@@ -36,8 +36,25 @@ export const doubtTexts = define({
   "doubts.blame": { en: "Why nothing fits", de: "Warum nichts passt" },
   "doubts.blaming": { en: "Leaving out one entry after the other…", de: "Lässt einen Eintrag nach dem anderen weg…" },
   "doubts.blameAlone": {
-    en: "Without any one of these, something fits. At least one of them is wrong or reaches further than assumed:",
-    de: "Ohne einen einzelnen davon passt etwas. Mindestens einer ist falsch oder reicht weiter als angenommen:",
+    en: "Without any one of these, something fits. It may be wrong or reach further than assumed:",
+    de: "Ohne einen einzelnen davon passt etwas. Er kann falsch sein oder weiter reichen als angenommen:",
+  },
+  "doubts.blameAtoms": {
+    en: "Or two atoms are not what was assumed. With these changes something fits, and every correlation stays:",
+    de: "Oder zwei Atome sind nicht, was angenommen wurde. Mit diesen Änderungen passt etwas, und jede Korrelation bleibt:",
+  },
+  "doubts.blameAtomsMore": {
+    en: "and {n} further pairs of atoms",
+    de: "und {n} weitere Paare von Atomen",
+    one: { en: "and 1 further pair of atoms", de: "und 1 weiteres Paar von Atomen" },
+  },
+  "doubts.blameNoAtoms": {
+    en: "Other hydrogens or another hybridisation of two atoms would not help; every pair was tried.",
+    de: "Andere Wasserstoffzahlen oder Hybridisierungen zweier Atome würden nicht helfen; jedes Paar wurde versucht.",
+  },
+  "doubts.blameSomeAtoms": {
+    en: "A wrong number of hydrogens or a wrong hybridisation may be the reason as well. There was no time to try every pair of atoms.",
+    de: "Auch eine falsche Wasserstoffzahl oder Hybridisierung kann der Grund sein. Für jedes Paar von Atomen reichte die Zeit nicht.",
   },
   "doubts.blameTogether": {
     en: "Only without all of a group does something fit:",

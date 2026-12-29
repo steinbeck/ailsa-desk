@@ -188,6 +188,32 @@ fn three_wrong_peaks_at_once() {
 }
 
 #[test]
+fn two_hydrogen_counts_exchanged_are_found_although_every_correlation_is_true() {
+    let Some(desk) = Desk::new() else { return };
+    // CH 8 and CH2 9 taken for each other; the balance still agrees. Then the same with the sp2 carbon 5 and the CH 8.
+    let mut hydrogens = round(6);
+    (hydrogens.atoms[7].hydrogens, hydrogens.atoms[8].hydrogens) = (vec![2], vec![1]);
+    let mut hybrid = round(6);
+    (hybrid.atoms[4].hybrid, hybrid.atoms[7].hybrid) = (vec![3], vec![2]);
+    for (p, right) in [(hydrogens, [(7, 1, 3), (8, 2, 3)]), (hybrid, [(4, 1, 2), (7, 1, 3)])] {
+        let found = desk.conflict(&p, Vec::new());
+        assert_eq!(found.whole, Some(Answer::Nothing));
+        let pairs: Vec<Vec<(usize, u8, u8)>> = found
+            .atoms
+            .list
+            .iter()
+            .map(|pair| pair.iter().map(|c| (c.atom, c.hydrogens, c.hybrid)).collect())
+            .collect();
+        assert!(pairs.contains(&right.to_vec()), "{pairs:?}");
+        assert!(found.atoms.complete);
+    }
+    // Where the atoms are right and a correlation is wrong, that correlation is still named.
+    let p = with(round(6), vec![link(LinkKind::Hmbc, 14, 5)]);
+    let found = desk.conflict(&p, Vec::new());
+    assert!(names(&found.singles.list).contains(&"hmbc-14-5".to_owned()));
+}
+
+#[test]
 fn no_conflict_where_something_fits() {
     let Some(desk) = Desk::new() else { return };
     let found = desk.conflict(&round(6), Vec::new());

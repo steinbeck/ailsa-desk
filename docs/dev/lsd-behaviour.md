@@ -148,6 +148,8 @@ passes for "no solution".
   `2 3` behind all other HMBC correlations, `2 4` behind this one, and `ELIM 1 4`.
 - **Correlations of the same two atoms are combined**: the length has to satisfy all of them. If none can (`HMBC 2 3 3 3` and
   `COSY 2 3`), LSD stops with error 258, which means "no solution".
+- **N5 and P5 without a double bond, S6 with fewer than two** are errors 215 and 216 ✓: an atom has at most four neighbours. The app does
+  not start such a reading and counts it as not searched; it is no contradiction.
 - **An atom that correlates with itself** is error 241, also as one of several in parentheses.
 - **An empty list** (`CH2 L1` without any CH2) is error 261.
 - **An element symbol in a fragment** covers atoms of the usual valence only: phosphorus(V) needs `P5`.

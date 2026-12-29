@@ -272,6 +272,13 @@ const QUESTIONS: &[Question] = &[
             if !blame.core.is_empty() {
                 out.push_str(&format!("These exclude each other: {}\n", names(&blame.core)));
             }
+            for pair in &blame.atoms {
+                out.push_str(&format!("Something fits and every entry stays with: {}\n", names(pair)));
+            }
+            if blame.atoms.is_empty() {
+                let which = if blame.all_atoms { "No" } else { "Not all were tried, but so far no" };
+                out.push_str(&format!("{which} pair of atoms with other hydrogens or hybridisation helps.\n"));
+            }
             if out.is_empty() {
                 out.push_str("No entry could be made out.\n");
             }

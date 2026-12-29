@@ -379,7 +379,10 @@ fn summary(outcome: Outcome, n: usize) -> Text {
             "Search cancelled; {} ⟨structure|structures⟩ until then", "Suche abgebrochen; bis dahin {} ⟨Struktur|Strukturen⟩"; n
         ),
         Outcome::Refused => {
-            text!("Search not possible: the input was rejected", "Suche nicht möglich: Eingabe abgelehnt")
+            text!(
+                "The search could not begin; the doubts say why",
+                "Die Suche konnte nicht beginnen; warum, steht bei den Zweifeln"
+            )
         }
         Outcome::Failed => text!("Search failed", "Suche fehlgeschlagen"),
         Outcome::NotRun => text!("The search was not started", "Die Suche wurde nicht gestartet"),

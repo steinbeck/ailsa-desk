@@ -39,7 +39,8 @@ exhaustive: if the right structure is missing from its list, an entry of yours e
    resolution cannot be told apart: keep both atoms named.
 6. `search.start`, read what has to be said about the result, and act on it. Typical turns:
    - Nothing fits: `why_nothing`, then look at the entries it names in the spectrum. Usually one of them reaches four bonds or belongs to a
-     neighbouring signal.
+     neighbouring signal. If it names two atoms with other hydrogens, look at the multiplicity of both signals again before you hold back a
+     correlation.
    - Too many: which evidence is not yet used? COSY, clear correlations, neighbours that follow from shifts beyond doubt. Do not invent entries to
      get a small number.
    - The first candidates are not separated: which correlation would separate them? Look for exactly that one.

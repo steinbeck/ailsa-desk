@@ -22,6 +22,14 @@ together: Array<Array<Culprit>>,
  */
 core: Array<Culprit>, 
 /**
- * Every question was answered in time.
+ * Something fits and every entry stays if these atoms are what is said here; two at a time.
+ */
+atoms: Array<Array<Culprit>>, 
+/**
+ * Every pair of atoms was looked at.
+ */
+all_atoms: boolean, 
+/**
+ * Every question about entries was answered in time.
  */
 complete: boolean, };

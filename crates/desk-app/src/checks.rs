@@ -339,8 +339,12 @@ fn completeness(view: &View<'_>, list: &mut Vec<Check>) {
     let stored = view.result.stored;
     if let Some(why) = &stored.unable {
         // Not a fault of the entries: it says what was not searched.
-        let next = text!("Ask for less, or for something else.", "Verlange weniger oder etwas anderes.");
-        let next = matches!(why, Unable::TooManyAtoms { .. } | Unable::TooManyStatements { .. }).then_some(next);
+        let next = matches!(why, Unable::TooManyStatements { .. }).then(|| {
+            text!(
+                "Hold back correlations that say nothing new, for example between atoms whose bond is already entered.",
+                "Halte Korrelationen zurück, die nichts Neues sagen, etwa zwischen Atomen, deren Bindung schon eingetragen ist."
+            )
+        });
         list.push(check(CheckKind::Incomplete, Weight::Objection, crate::reasons::unable(why), next, vec![]));
         if view.result.outcome == SearchOutcome::Refused {
             return;
