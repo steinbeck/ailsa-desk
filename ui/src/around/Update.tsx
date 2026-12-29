@@ -4,7 +4,7 @@ import { ProgressBar } from "react-aria-components";
 import { setPreferences, usePreferences } from "../core/preferences";
 import { shell } from "../core/transport";
 import { answered, hasNews, isToldOfFailure, lookForUpdate, openUpdate, useUpdate } from "../core/updates";
-import { language, useT } from "../i18n";
+import { language, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { OnOff } from "../parts/fields";
 import { Window } from "../parts/Window";
@@ -155,7 +155,7 @@ function Offer() {
           <p role="alert" className="alarm">
             {t(`update.failed.${state.why}`)}
           </p>
-          <p className="small soft">{state.detail}</p>
+          <p className="small soft">{t("update.reason", { why: said(state.reason) })}</p>
           <p>
             <Button onPress={() => lookForUpdate(true)}>{t("update.again")}</Button>
           </p>

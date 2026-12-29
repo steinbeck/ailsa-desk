@@ -51,5 +51,6 @@ export const update = define({
     en: "The new version could not be installed. The one you have goes on as before.",
     de: "Die neue Fassung ließ sich nicht installieren. Die bisherige läuft weiter wie zuvor.",
   },
+  "update.reason": { en: "Reason: {why}.", de: "Grund: {why}." },
   "update.again": { en: "Try again", de: "Noch einmal versuchen" },
 });

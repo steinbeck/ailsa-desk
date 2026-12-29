@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, open, rename, stat, truncate } from "node:fs/promises";
 import { dirname } from "node:path";
+import { Said } from "../reason.ts";
 import type { PackageFile } from "./manifest.ts";
 
 export type Fetch = (
@@ -10,7 +11,11 @@ export type Fetch = (
   options: { headers: Record<string, string>; signal: AbortSignal },
 ) => Promise<Response>;
 
-export class Damaged extends Error {}
+export class Damaged extends Said {}
+
+/** Not what was asked for, but the page of a fault, with its number. */
+export const unexpected = (status: number): Said =>
+  new Said(`the server answered with error ${status}`, `der Server antwortet mit Fehler ${status}`);
 
 export async function load(
   url: string,
@@ -27,7 +32,7 @@ export async function load(
   if (have >= wanted.bytes) have = 0;
   const headers: Record<string, string> = have > 0 ? { Range: `bytes=${have}-` } : {};
   const answer = await fetch(url, { headers, signal });
-  if (!answer.ok || !answer.body) throw new Error(`the server answered ${answer.status}`);
+  if (!answer.ok || !answer.body) throw unexpected(answer.status);
   // A server that ignores the request for the rest sends everything again.
   if (answer.status !== 206) have = 0;
 
@@ -48,11 +53,11 @@ export async function load(
   } finally {
     await file.close();
   }
-  if (count < wanted.bytes) throw new Error("the connection ended early");
+  if (count < wanted.bytes) throw new Said("the connection ended early", "die Verbindung endete zu früh");
   if (count !== wanted.bytes || hash.digest("base64") !== wanted.sha512) {
     // Nothing of it can be used, so the next attempt starts from the beginning.
     await truncate(partial);
-    throw new Damaged("the package is not the one that was announced");
+    throw new Damaged("the package is not the one that was announced", "das Paket ist nicht das, das angekündigt war");
   }
   await rename(partial, target);
 }

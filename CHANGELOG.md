@@ -31,6 +31,8 @@ Corrections of what the final review of 0.1.0 found, all of it small. **The firs
 - Messages about files that cannot be written or read, about the reference database, archives, pictures and the AI ended in English words of
   the system when the app was set to German, such as "No such file or directory (os error 2)". The reason is now said in both languages; a
   rare one keeps its number.
+- The same for a PDF of the report that cannot be saved, for example because the old one is open in another program, and for a search for new
+  versions that fails.
 - Opening a folder as a project, or saving over a folder, says that it is a folder.
 - Linux: project files have the icon of the app in the file manager when it was installed from the deb or rpm. An AppImage installs nothing, so
   there they keep the icon of a document.

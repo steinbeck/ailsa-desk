@@ -292,7 +292,12 @@ test("a release is looked at as a whole before anybody can see it", () => {
 });
 
 test("a failure leaves its reason in the log, on one line", () => {
-  const line = lineFor({ kind: "failed", why: "unreachable", detail: "net::ERR_NAME_NOT_RESOLVED\n at fetch" });
+  const line = lineFor({
+    kind: "failed",
+    why: "unreachable",
+    reason: { en: "a", de: "b" },
+    detail: "net::ERR_NAME_NOT_RESOLVED\n at fetch",
+  });
   assert.equal(line, "no new version (unreachable): net::ERR_NAME_NOT_RESOLVED at fetch");
   assert.equal(lineFor({ kind: "current", version: "0.1.0" }), null);
 });

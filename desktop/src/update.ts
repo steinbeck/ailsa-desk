@@ -3,8 +3,9 @@ import { readdir, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { session } from "electron";
 import type { UpdateState } from "../../ui/src/core/transport.ts";
+import { reasonOf } from "./reason.ts";
 import { install, type Way } from "./update/install.ts";
-import { Damaged, load } from "./update/load.ts";
+import { Damaged, load, unexpected } from "./update/load.ts";
 import { type Manifest, newer, type PackageFile, readManifest, Untrusted } from "./update/manifest.ts";
 
 /** Set when the shell is built, see build.mjs. */
@@ -49,7 +50,8 @@ export class Updates {
 
   private fail(error: unknown, otherwise: "unreachable" | "install"): void {
     const why = error instanceof Untrusted ? "untrusted" : error instanceof Damaged ? "damaged" : otherwise;
-    this.be({ kind: "failed", why, detail: error instanceof Error ? error.message : String(error) });
+    const detail = error instanceof Error ? error.message : String(error);
+    this.be({ kind: "failed", why, reason: reasonOf(error), detail });
   }
 
   async look(): Promise<void> {
@@ -62,7 +64,7 @@ export class Updates {
           signal,
           cache: "no-store",
         });
-        if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
+        if (!answer.ok) throw unexpected(answer.status);
         return new Uint8Array(await answer.arrayBuffer());
       };
       const [bytes, signature] = await Promise.all([get("update.json"), get("update.json.sig")]);
