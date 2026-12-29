@@ -26,7 +26,7 @@ core: Array<Culprit>,
  */
 atoms: Array<Array<Culprit>>, 
 /**
- * Every pair of atoms was looked at.
+ * Every atom by itself and every pair of atoms was looked at.
  */
 all_atoms: boolean, 
 /**

@@ -400,5 +400,25 @@ check(
 );
 await blame.scrollIntoViewIfNeeded();
 await shot("one-change");
+check("everything was tried, so nothing more is said", (await blame.locator(".blame-untried").count()) === 0);
+// The same answer as from a computer that had no time for all: the change stays, and that it was not all is said.
+await page.evaluate(() => {
+  const read = JSON.parse;
+  JSON.parse = (...given) => {
+    const value = read(...given);
+    if (value?.result?.all_atoms) value.result.all_atoms = false;
+    return value;
+  };
+});
+await tab(word("Report", "Bericht"));
+await tab(word("Doubts", "Zweifel"));
+await blame.locator(".blame-untried").waitFor({ timeout: 60_000 });
+check(
+  "that not everything was tried is said beside what was found",
+  (await blame.locator("li").count()) > 0 &&
+    (await blame.locator(".blame-untried").textContent()).includes(word("There was no time", "reichte die Zeit nicht")),
+);
+await blame.scrollIntoViewIfNeeded();
+await shot("not-all-tried");
 check("every view is accessible", findings.length === 0, findings.join("\n       "));
 await finish(browser);

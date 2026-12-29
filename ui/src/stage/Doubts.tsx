@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Reviews } from "../ai/Reviews";
 import { act } from "../core/actionList";
+import { untried } from "../core/blame";
 import { openBonds, others, settleBonds } from "../core/bondWords";
 import { askWhatIf, useChecks } from "../core/checks";
 import { request, run } from "../core/client";
@@ -147,6 +148,7 @@ function WhyNothing() {
       current = false;
     };
   }, [problem]);
+  const left = blame ? untried(blame) : null;
   return (
     <section aria-labelledby="doubts-blame" aria-busy={!blame}>
       <h2 id="doubts-blame">{t("doubts.blame")}</h2>
@@ -184,9 +186,7 @@ function WhyNothing() {
         says="doubts.blameAtoms"
         more="doubts.blameAtomsMore"
       />
-      {blame && !blame.fits && blame.atoms.length === 0 ? (
-        <p className="small soft">{t(blame.all_atoms ? "doubts.blameNoAtoms" : "doubts.blameSomeAtoms")}</p>
-      ) : null}
+      {left ? <p className="small soft blame-untried">{t(left)}</p> : null}
     </section>
   );
 }
