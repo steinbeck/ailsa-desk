@@ -325,6 +325,13 @@ file it never hears, because that may be the name of the compound. The folder ab
 only for text files. *Why:* the file was passed over, the AI cannot read files and should not, and so people were asked for what they
 had put beside the data.
 
+**D-128 Doing it in the app answers a question in words.** A question of the AI usually asks for a step only a person may take: the
+molecular formula, a peak, a decision. Whoever takes that step in the app has answered, and the run goes on with what was done instead of
+an answer in words. An agreement to a command is not given this way: there only a clear yes or no counts, because working on says nothing
+about the command that waits. The AI's own steps never answer its question. Before a run starts, a formula that a file offers (D-127) is
+shown in the start window with its two buttons, so it can be settled before the AI asks. *Why:* on Linux the AI asked for the formula and
+pointed at the offer; the formula was taken and the run stood still, because only `ai.say` filled the answer.
+
 **D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
 verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
 

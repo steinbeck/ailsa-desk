@@ -172,6 +172,52 @@ fn results(service: &Service, request: usize) -> Vec<String> {
     blocks.map(|b| b["content"][0]["text"].as_str().unwrap().to_owned()).collect()
 }
 
+/// A question in words is answered by doing the thing in the app. Found on Linux: the AI asked for the molecular formula and
+/// pointed at the offer below the field, the person took it there, and the run stood still with the question still open.
+#[test]
+fn doing_it_in_the_app_answers_a_question_in_words() {
+    let ask =
+        call("ask_user", &json!({ "question": "What is the molecular formula? Enter it above, or tell me here." }));
+    let service =
+        Service::start(Options::default(), [Reply::Calls(vec![ask]), Reply::Calls(vec![note("C20H32O2 it is.")])]);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let id = desk.start();
+    desk.wait(&id, "the question", |s| matches!(s, AiState::Asking { wants: None, .. }));
+
+    // Instead of typing an answer, the person does what was asked for.
+    desk.human(Command::SampleSet { formula: Some("C20H32O2".into()), charge: None, solvent: None, exact_mass: None });
+
+    let run = desk.end(&id);
+    assert_eq!(run.state, AiState::Finished);
+    let told = results(&service, 1);
+    assert!(told[0].contains("did this in the app"), "{}", told[0]);
+    assert!(told[0].contains("C20H32O2"), "{}", told[0]);
+    let notes: Vec<String> = desk.app.state().unwrap().all::<Note>().map(|n| n.text.clone()).collect();
+    assert_eq!(notes, ["C20H32O2 it is."]);
+}
+
+/// An agreement is not given by working on: only a clear yes or no answers it.
+#[test]
+fn working_on_is_no_agreement() {
+    let set = json!({ "atom": "a1", "hydrogens": [1], "why": "DEPT" });
+    let service = Service::start(
+        Options::default(),
+        [Reply::Calls(vec![call("atoms_set", &set)]), Reply::Calls(vec![note("Understood.")])],
+    );
+    let desk = desk(Some(&service));
+    desk.human(carbon(30.0));
+    desk.agree("claude_api");
+    let id = desk.start();
+    desk.wait(&id, "the question", |s| matches!(s, AiState::Asking { wants: Some(_), .. }));
+    desk.human(carbon(77.0));
+    std::thread::sleep(Duration::from_millis(300));
+    let run = desk.app.state().unwrap().get::<AiRun>(&id).cloned().unwrap();
+    assert!(matches!(run.state, AiState::Asking { wants: Some(_), .. }), "{:?}", run.state);
+    desk.ask("ai.decide", json!({ "agree": false, "remark": "DEPT says CH2." })).unwrap();
+    assert_eq!(desk.end(&id).state, AiState::Finished);
+}
+
 #[test]
 fn nothing_is_sent_before_a_person_has_agreed() {
     let service = Service::start(Options::default(), []);

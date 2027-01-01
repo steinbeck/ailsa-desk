@@ -248,6 +248,11 @@ impl Run {
     pub fn say(&self, text: impl Into<String>) {
         self.with(|link| link.say(text.into()));
     }
+    /// The user did in the app what a question in words asked for. `what` is read only if such a question is open, and says
+    /// what they did. False if none is open.
+    pub fn done_instead(&self, what: impl FnOnce() -> Option<String>) -> bool {
+        self.link.as_ref().is_some_and(|link| link.done_instead(what))
+    }
     /// The user agrees to what the AI wants to change, or not. False if it does not wait for that.
     pub fn decide(&self, verdict: Verdict) -> bool {
         self.link.as_ref().is_some_and(|link| link.decide(verdict))

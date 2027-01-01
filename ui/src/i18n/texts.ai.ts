@@ -22,6 +22,10 @@ export const aiTexts = define({
     en: "Origin, suspected class of compound, what you doubt. Do not write the name if you want an independent answer.",
     de: "Herkunft, vermutete Stoffklasse, woran Du zweifelst. Nenne den Namen nicht, wenn Du eine unabhängige Antwort willst.",
   },
+  "ai.formulaFirst": {
+    en: "A file beside your measured data states a molecular formula. Settle that here: an AI may not take it for you, and without a formula no structure can be searched.",
+    de: "Eine Datei neben Deinen Messdaten nennt eine Summenformel. Kläre das hier: Eine KI darf sie nicht für Dich übernehmen, und ohne Formel lässt sich keine Struktur suchen.",
+  },
   "ai.limit": { en: "Stop at", de: "Beenden bei" },
   "ai.limitUsd": { en: "US dollars", de: "US-Dollar" },
   "ai.limitTokens": { en: "thousand tokens", de: "Tausend Token" },

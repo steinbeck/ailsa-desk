@@ -922,11 +922,13 @@ impl App {
         }
         let Ok(state) = self.state() else { return };
         for g in going {
-            if !consent::may_send(self, &state, &g.to)
-                && let Some(run) = g.run()
-            {
+            let Some(run) = g.run() else { continue };
+            if !consent::may_send(self, &state, &g.to) {
                 run.stop();
+                continue;
             }
+            // A question in words often asks for a step in the app. Whoever takes it has answered.
+            run.done_instead(|| g.news(self));
         }
     }
 

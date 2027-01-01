@@ -46,6 +46,8 @@ struct Question {
 enum Answer {
     Words(String),
     Verdict(Verdict),
+    /// Not words: the user did in the app what the question asked for. The text says what they did.
+    Done(String),
 }
 
 struct Inner {
@@ -253,6 +255,23 @@ impl Link {
             }
         }
         self.bell.send_replace(());
+    }
+
+    /// Instead of answering in words, the user did something in the app. That answers a question in words, which often asks
+    /// for exactly such a step; `what` says what they did. An agreement needs a clear yes or no and is never given this way.
+    /// False if no question in words is open, and then nothing of `what` is used.
+    pub(crate) fn done_instead(&self, what: impl FnOnce() -> Option<String>) -> bool {
+        {
+            let mut inner = self.inner();
+            if inner.question.as_ref().is_none_or(|q| q.wants.is_some()) || inner.answer.is_some() {
+                return false;
+            }
+            // Under the lock, so that nothing else takes the question in between; the caller reads no state of the app here.
+            let Some(what) = what() else { return false };
+            inner.answer = Some(Answer::Done(what));
+        }
+        self.bell.send_replace(());
+        true
     }
 
     /// The user agrees to what the AI wants to change, or not. False if it does not want anything.
@@ -579,6 +598,12 @@ impl Link {
             Some(Answer::Words(answer)) => {
                 self.write(Line::Answer { text: answer.clone() });
                 ToolOutput::text(format!("The user answers: {answer}"))
+            }
+            Some(Answer::Done(what)) => {
+                self.write(Line::Answer { text: format!("Did it in the app: {what}") });
+                ToolOutput::text(format!(
+                    "The user did not answer in words. Instead they did this in the app:\n{what}\nLook at the case again.                      If this answers your question, go on; if not, ask once more."
+                ))
             }
             _ => ToolOutput::error("The run was stopped before the user answered."),
         }

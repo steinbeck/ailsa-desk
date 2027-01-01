@@ -99,6 +99,18 @@ const main = define({
     en: "Enter the molecular formula and pick the ¹³C peaks; the app then proposes an atom list.",
     de: "Gib die Summenformel ein und wähle die ¹³C-Signale aus; dann schlägt die App eine Atomliste vor.",
   },
+  "atoms.noneFormula": {
+    en: "Enter the molecular formula; the app then proposes an atom list.",
+    de: "Gib die Summenformel ein; dann schlägt die App eine Atomliste vor.",
+  },
+  "atoms.nonePeaks": {
+    en: "Pick the ¹³C peaks; the app then proposes an atom list.",
+    de: "Wähle die ¹³C-Signale aus; dann schlägt die App eine Atomliste vor.",
+  },
+  "atoms.noneReady": {
+    en: "Formula and ¹³C peaks are there. Have the atom list proposed, or add atoms yourself.",
+    de: "Formel und ¹³C-Signale sind da. Lass die Atomliste vorschlagen, oder trag Atome selbst ein.",
+  },
   "atoms.name": { en: "Name", de: "Name" },
   "atoms.shift": { en: "Shift in ppm", de: "Verschiebung in ppm" },
   "atoms.partners": { en: "Partners", de: "Partner" },

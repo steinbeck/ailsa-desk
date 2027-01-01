@@ -6,6 +6,19 @@ readable.
 
 ## [Unreleased]
 
+### Fixed
+
+- A question of the AI is answered by doing the thing in the app. It asks for the molecular formula, you enter it or take the one a file
+  offers, and the run goes on with it; before, the question stayed open and nothing moved. An agreement to a command still needs a clear
+  yes or no.
+- The hint beside an empty atom list names only what is missing. With the formula entered it asks for the ¹³C peaks alone, and with both
+  there it says the list can be proposed.
+
+### Added
+
+- The window that starts an AI shows a molecular formula that a file beside the measured data offers, with the buttons to take it or turn
+  it down, so it is settled before the AI asks for it.
+
 ## [0.1.2] - 2026-12-29
 
 ### Added
