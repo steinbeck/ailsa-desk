@@ -6,6 +6,8 @@ readable.
 
 ## [Unreleased]
 
+## [0.1.3] - 2027-01-01
+
 ### Fixed
 
 - A question of the AI is answered by doing the thing in the app. It asks for the molecular formula, you enter it or take the one a file
@@ -18,6 +20,11 @@ readable.
 
 - The window that starts an AI shows a molecular formula that a file beside the measured data offers, with the buttons to take it or turn
   it down, so it is settled before the AI asks for it.
+
+### Security
+
+- zbus 5.19.3. On Linux the key store of the system is reached through keyring and secret-service, which rest on zbus. Three advisories
+  were published against 5.19.1: RUSTSEC-2026-0740, -0741 and -0752.
 
 ## [0.1.2] - 2026-12-29
 
@@ -319,7 +326,8 @@ For everybody who built the app from source before. **These concern work you may
 Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
 [file-formats.md](docs/file-formats.md).
 
-[Unreleased]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.2...main
+[Unreleased]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.3...main
+[0.1.3]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/steinbeck/ailsa-desk/releases/tag/v0.1.0
