@@ -20,7 +20,8 @@ import { hover, pick, useHoverLit, useLit } from "../core/selection";
 import type { Atom } from "../generated/Atom";
 import type { Hybrid } from "../generated/Hybrid";
 import type { Link } from "../generated/Link";
-import { ppm, useT } from "../i18n";
+import type { SpectrumKind } from "../generated/SpectrumKind";
+import { type Key, ppm, useT } from "../i18n";
 import { Button, Disclose, Section } from "../parts";
 import { Icon } from "../parts/icons";
 import { BondBar, useBonded } from "./Bonds";
@@ -77,17 +78,39 @@ export function tooManyPartners(atom: Atom, partners: readonly Link[]): boolean 
   return atom.hydrogens.allowed.length === 1 && atom.hydrogens.allowed[0] === 3 && partners.length > 4;
 }
 
+/**
+ * Which of the two steps before an atom list is still missing. The hint names only those: whoever has entered the formula is not
+ * asked for it again.
+ */
+export function stillMissing(hasFormula: boolean, hasCarbonPeaks: boolean): Key {
+  if (!hasFormula && !hasCarbonPeaks) return "atoms.none";
+  if (!hasFormula) return "atoms.noneFormula";
+  if (!hasCarbonPeaks) return "atoms.nonePeaks";
+  return "atoms.noneReady";
+}
+
+/** Spectra whose peaks say which carbons there are. */
+const CARBON: readonly SpectrumKind[] = ["carbon", "dept45", "dept90", "dept135", "apt", "hsqc", "hmqc"];
+
 export function AtomsPanel() {
   const t = useT();
   const atoms = useAll("atom");
   const links = useAll("link");
   const ordered = useMemo(() => inOrder(atoms), [atoms]);
   const past = useIsPast();
+  const sample = useSample();
+  const spectra = useAll("spectrum");
+  const peaks = useAll("peak");
+  const missing = useMemo(() => {
+    const carbons = new Set(spectra.filter(s => CARBON.includes(s.kind)).map(s => s.id));
+    const picked = peaks.some(p => carbons.has(p.spectrum) && p.role === "signal");
+    return stillMissing(Boolean(sample?.formula), picked);
+  }, [sample, spectra, peaks]);
   return (
     <Section title={t("atoms.title")} end={past ? null : <AddAtom />} grow={3}>
       <SampleLine />
       {ordered.length === 0 ? (
-        <p className="empty soft">{t("atoms.none")}</p>
+        <p className="empty soft">{t(missing)}</p>
       ) : (
         <ul className="scroll atoms" aria-label={t("atoms.title")}>
           {ordered.map(atom => (

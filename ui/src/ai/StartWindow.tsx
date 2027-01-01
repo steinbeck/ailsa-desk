@@ -6,6 +6,7 @@ import { check, useAccess } from "../around/access";
 import { useOffers } from "../around/offers";
 import { review, saidBefore } from "../core/ai";
 import { request, run } from "../core/client";
+import { useFormulaOffers } from "../core/formulaOffers";
 import { attempt } from "../core/notice";
 import { usePreferences } from "../core/preferences";
 import { useAll } from "../core/project";
@@ -13,6 +14,7 @@ import { openDialog, useStage } from "../core/stage";
 import type { Needs } from "../generated/Needs";
 import { language, said, useT } from "../i18n";
 import { useConclusion } from "../panels/Conclude";
+import { FormulaOffers } from "../panels/FormulaOffers";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Window } from "../parts/Window";
@@ -32,6 +34,7 @@ export function AiStartWindow() {
 }
 
 function StartForm({ reviews }: { reviews: boolean }) {
+  const { offers: fromFiles } = useFormulaOffers();
   const t = useT();
   const { services, usual } = usePreferences(p => p.ai);
   const conclusion = useConclusion();
@@ -183,6 +186,12 @@ function StartForm({ reviews }: { reviews: boolean }) {
           <p className="small soft">{t("ai.costUnknown")}</p>
         ) : null}
       </div>
+      {fromFiles.length > 0 && !reviews ? (
+        <section className="ai-formula" aria-label={t("offer.title")}>
+          <p className="attention">{t("ai.formulaFirst")}</p>
+          <FormulaOffers />
+        </section>
+      ) : null}
       <div className="conclude-end">
         {needs && !needs.agreed ? (
           <Checkbox className="check ai-agree" isSelected={agrees} onChange={setAgrees}>

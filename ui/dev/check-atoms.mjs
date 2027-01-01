@@ -9,6 +9,8 @@ let browser;
 
 const words = {
   "en-GB": {
+    formulaWord: "molecular formula",
+    peaksWord: "¹³C peaks",
     empty: "Start without spectra",
     apply: "Apply",
     formula: "Molecular formula",
@@ -27,6 +29,8 @@ const words = {
     uncharged: "charge",
   },
   "de-DE": {
+    formulaWord: "Summenformel",
+    peaksWord: "¹³C-Signale",
     empty: "Ohne Spektren beginnen",
     apply: "Übernehmen",
     formula: "Summenformel",
@@ -116,6 +120,10 @@ for (const [locale, scheme] of [
 
   // Nitrobenzene: the usual three bonds at N exclude it, and nothing said so.
   await type("C6H5NO2");
+  // The hint beside the empty list names only what is missing; the formula is there now. Christoph met the opposite on Linux.
+  const hint = async () => (await page.locator("#side-left .empty").first().innerText()).trim();
+  say("the hint no longer asks for the formula", !(await hint()).includes(w.formulaWord), await hint());
+  say("but still for the 13C peaks", (await hint()).includes(w.peaksWord), await hint());
   const shifts = [148.2, 134.6, 129.4, 129.3, 123.6, 123.5];
   const ring = [];
   for (const [i, s] of shifts.entries()) ring.push((await add("C", [i === 0 ? 0 : 1], ["sp2"], s))[0]);

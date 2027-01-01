@@ -20,7 +20,7 @@ What concerns the user is implemented once, in `link.rs`, for all services:
 | | |
 |---|---|
 | Pause, taking over | the next tool call waits, and so does the next request; what is running is finished |
-| Question | the tool `ask_user`; the next message of the user is the answer |
+| Question | the tool `ask_user`; the next message of the user is the answer, and so is a step the user takes in the app instead (D-128) |
 | Wish | a tool can ask the user to agree to one command (`Call::wish`); only `decide` answers it, a message does not |
 | Message | goes to the model with the next tool result, or begins another turn |
 | News | what the user changed is appended to the next tool result; the app supplies the words |
