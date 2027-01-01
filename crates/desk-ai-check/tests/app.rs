@@ -179,22 +179,22 @@ fn doing_it_in_the_app_answers_a_question_in_words() {
     let ask =
         call("ask_user", &json!({ "question": "What is the molecular formula? Enter it above, or tell me here." }));
     let service =
-        Service::start(Options::default(), [Reply::Calls(vec![ask]), Reply::Calls(vec![note("C20H32O2 it is.")])]);
+        Service::start(Options::default(), [Reply::Calls(vec![ask]), Reply::Calls(vec![note("C9H10O2 it is.")])]);
     let desk = desk(Some(&service));
     desk.agree("claude_api");
     let id = desk.start();
     desk.wait(&id, "the question", |s| matches!(s, AiState::Asking { wants: None, .. }));
 
     // Instead of typing an answer, the person does what was asked for.
-    desk.human(Command::SampleSet { formula: Some("C20H32O2".into()), charge: None, solvent: None, exact_mass: None });
+    desk.human(Command::SampleSet { formula: Some("C9H10O2".into()), charge: None, solvent: None, exact_mass: None });
 
     let run = desk.end(&id);
     assert_eq!(run.state, AiState::Finished);
     let told = results(&service, 1);
     assert!(told[0].contains("did this in the app"), "{}", told[0]);
-    assert!(told[0].contains("C20H32O2"), "{}", told[0]);
+    assert!(told[0].contains("C9H10O2"), "{}", told[0]);
     let notes: Vec<String> = desk.app.state().unwrap().all::<Note>().map(|n| n.text.clone()).collect();
-    assert_eq!(notes, ["C20H32O2 it is."]);
+    assert_eq!(notes, ["C9H10O2 it is."]);
 }
 
 /// An agreement is not given by working on: only a clear yes or no answers it.
