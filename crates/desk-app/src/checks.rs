@@ -13,8 +13,8 @@ use case_engine::insight::{compare, next_evidence, support};
 use case_engine::problem::{LinkKind as Kind, Statement};
 use desk_core::model::named::Named;
 use desk_core::model::{
-    Atom, Bond, Conclusion, EngineRun, Fragment, FragmentUse, Id, Link, LinkKind, LinkStatus, Origin, Peak, PeakRole,
-    Range, SearchOutcome, Spectrum, SpectrumKind,
+    Atom, Bond, Conclusion, EngineRun, Fragment, FragmentUse, Hybrid, Id, Link, LinkKind, LinkStatus, Origin, Peak,
+    PeakRole, Range, SearchOutcome, Spectrum, SpectrumKind,
 };
 use desk_core::problem_of::{LONG_RANGE_REACH, Posed, pose};
 use desk_core::state::State;
@@ -586,8 +586,7 @@ fn fit(view: &View<'_>, list: &mut Vec<Check>) {
     let (Some(mean), Some(usual)) = (first.mean, ranked.usual_mean) else { return };
     let outside: Vec<&crate::candidates::CandidateAtom> = first.atoms.iter().filter(|a| a.outside).collect();
     let ids: Vec<Id> = outside.iter().filter_map(|a| a.id.clone()).collect();
-    let too_many = ranked.usual_outside.is_some_and(|most| first.outside > most);
-    if mean > usual || too_many {
+    if fits_badly(first, ranked) {
         list.push(check(
             CheckKind::PoorFit,
             Weight::Objection,
@@ -646,7 +645,10 @@ fn unreached(view: &View<'_>, list: &mut Vec<Check>) {
     if !links.iter().any(|l| l.status == LinkStatus::Used) {
         return;
     }
-    let reached = |id: &Id| links.iter().any(|l| l.status == LinkStatus::Used && l.a.contains(id));
+    // Equivalent carbons share their signal: what leads to one leads to all of them.
+    let class = |id: &Id| view.state.get::<Atom>(id).and_then(|a| a.equivalent.clone());
+    let same = |a: &Id, b: &Id| a == b || class(a).is_some_and(|c| class(b) == Some(c));
+    let reached = |id: &Id| links.iter().any(|l| l.status == LinkStatus::Used && l.a.iter().any(|a| same(a, id)));
     let is_carbon = |id: &Id| view.state.get::<Atom>(id).is_some_and(|a| a.element == "C");
     let bonded = |id: &Id| {
         let to_carbon = |b: &Bond| (b.a == *id && is_carbon(&b.b)) || (b.b == *id && is_carbon(&b.a));
@@ -695,9 +697,19 @@ fn unreached(view: &View<'_>, list: &mut Vec<Check>) {
     ));
 }
 
-/// The shifts call for an aromatic ring and no candidate has one: an entry may exclude it.
+/// The first candidate lies farther from the shifts than nearly all right structures of its size.
+fn fits_badly(first: &Candidate, ranked: &CandidateList) -> bool {
+    first.mean.zip(ranked.usual_mean).is_some_and(|(mean, usual)| mean > usual)
+        || ranked.usual_outside.is_some_and(|most| first.outside > most)
+}
+
+/// The shifts call for an aromatic ring, no candidate has one, and the best of them fits badly: an entry may exclude it. Where a candidate
+/// fits, its double bonds are somewhere else, as in a polyene or a quinone.
 fn aromatic_missing(view: &View<'_>, list: &mut Vec<Check>) {
     let items = &view.result.ranked.items;
+    if !items.first().is_some_and(|c| fits_badly(c, view.result.ranked)) {
+        return;
+    }
     let sample = view.state.sample();
     let twice = case_engine::formula::Formula::parse(&sample.formula)
         .map_or(0, |f| f.unsaturation_doubled(i32::from(sample.charge)));
@@ -706,9 +718,14 @@ fn aromatic_missing(view: &View<'_>, list: &mut Vec<Check>) {
     }
     let [from, to] = RING_CARBONS;
     let atoms = desk_core::exec::in_order(view.state.all::<Atom>().collect());
-    let ring: Vec<&Atom> =
-        atoms.into_iter().filter(|a| a.element == "C" && a.shift.is_some_and(|s| (from..=to).contains(&s))).collect();
-    if ring.len() < RING_CARBONS_LEAST {
+    let in_range = |a: &&Atom| a.element == "C" && a.shift.is_some_and(|s| (from..=to).contains(&s));
+    // =CH2 is never part of a ring.
+    let may_be_in_ring = |a: &&Atom| a.hydrogens.allowed.iter().any(|h| *h < 2);
+    let ring: Vec<&Atom> = atoms.into_iter().filter(in_range).filter(may_be_in_ring).collect();
+    // A double bond takes up two sp2 carbons at most. What is left of the equivalents are rings; without one there is none to miss.
+    let flat = view.state.all::<Atom>().filter(|a| a.element == "C" && a.hybrid.allowed == [Hybrid::Sp2]).count();
+    let rings = i64::from(twice) / 2 - i64::try_from(flat.div_ceil(2)).unwrap_or(i64::MAX);
+    if ring.len() < RING_CARBONS_LEAST || rings < 1 {
         return;
     }
     let all = items.len() >= view.result.stored.candidates.len();

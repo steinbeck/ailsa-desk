@@ -91,6 +91,58 @@ fn a_ring_the_shifts_call_for_and_no_candidate_has() {
     assert!(words.contains("6 carbons") && words.contains("aromatic"), "{words}");
 }
 
+/// Right structures without an aromatic ring, which a reviewer found accused of lacking one. Shifts rounded, as in a textbook.
+#[test]
+fn a_chain_of_double_bonds_lacks_no_ring() {
+    let Some(s) = ready() else { return };
+    s.app.live.switch(&s.app, true);
+    formula(&s, "C8H10O");
+    let chain: [(f64, u8); 8] =
+        [(193.5, 1), (130.9, 1), (152.2, 1), (127.9, 1), (142.9, 1), (131.4, 1), (136.3, 1), (18.7, 3)];
+    let ids: Vec<Id> = chain
+        .iter()
+        .map(|(shift, h)| atom(&s, "C", Some(*shift), *h, if *h == 3 { Hybrid::Sp3 } else { Hybrid::Sp2 }))
+        .collect();
+    let oxygen = atom(&s, "O", None, 0, Hybrid::Sp2);
+    for pair in ids.windows(2) {
+        s.run(Command::BondsAdd { a: pair[0].clone(), b: pair[1].clone() }).unwrap();
+    }
+    s.run(Command::BondsAdd { a: ids[0].clone(), b: oxygen }).unwrap();
+    assert!(
+        said(&s, "aromatic_missing").is_none(),
+        "four double bonds use up four equivalents, there is no ring at all"
+    );
+}
+
+#[test]
+fn of_equivalent_carbons_one_that_is_reached_is_enough() {
+    let Some(s) = ready() else { return };
+    s.work_through();
+    let (one, other) = (s.atom(117.32).id, s.atom(163.11).id);
+    let state = s.app.state().unwrap();
+    let used: Vec<Id> = state
+        .all::<Link>()
+        .filter(|l| l.kind == LinkKind::Hmbc && l.status == LinkStatus::Used && l.a.contains(&other))
+        .map(|l| l.id.clone())
+        .collect();
+    let held = Command::LinksSet { links: used, status: Some(LinkStatus::Held), a: None, b: None, reach: None };
+    s.run(held).unwrap();
+    assert!(said(&s, "unreached").unwrap().1.contains(&other));
+    s.app
+        .change(|desk| {
+            desk.record(&desk_core::model::Actor::Human, Command::AtomsRenumber {}, None, |tx| {
+                for id in [&one, &other] {
+                    let mut atom = tx.get::<desk_core::model::Atom>(id).cloned().unwrap();
+                    atom.equivalent = Some("pair".into());
+                    tx.put(atom);
+                }
+                Ok(desk_core::exec::Done::new(desk_core::text::Text::new("made equal", "gleichgesetzt")))
+            })
+        })
+        .unwrap();
+    assert!(said(&s, "unreached").is_none());
+}
+
 #[test]
 fn peroxides_and_small_rings_are_pointed_out() {
     let Some(s) = ready() else { return };

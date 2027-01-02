@@ -143,6 +143,7 @@
 }
 .formula-from {
   margin: 2px 0 0;
+  overflow-wrap: anywhere;
 }
 /* Beside the answers it belongs to, and closer to them than the next question. */
 .reason {
@@ -374,6 +375,21 @@
   display: flex;
   flex-shrink: 0;
   gap: 6px;
+}
+/* Names of files come without spaces as well, and there may be many. The answers stay in sight. */
+.formula-question p,
+.ai-formula p {
+  max-height: 9em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.formula-question .guide-actions,
+.ai-formula .guide-actions {
+  max-height: 9em;
+  overflow: auto;
+}
+.ai-formula .guide-actions {
+  flex-wrap: wrap;
 }
 .formula-question .guide-actions {
   flex-wrap: wrap;

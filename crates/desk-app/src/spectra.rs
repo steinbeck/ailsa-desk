@@ -368,22 +368,37 @@ pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt
     let (mut ready, mut failed) = (Vec::new(), Vec::new());
     let mut looked_at = BTreeSet::new();
     let all: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    let mut handed = Vec::new();
     for path in &all {
         match look_into(path) {
             Ok(mut one) => {
                 look_for_formulas(app, path, &all, &mut one, &mut looked_at);
                 ready.push(one);
             }
-            Err(not) => failed.push(*not),
+            Err(not) => match crate::formula_file::handed_over(path) {
+                Some(formula) => handed.push(formula),
+                None => failed.push(*not),
+            },
         }
     }
-    let Some(last) = ready.pop() else {
+    // Several samples chosen at once, and a formula in the folder of only some of them.
+    if ready.iter().any(|r| r.report.formulas.is_empty()) {
+        for one in ready.iter_mut().flat_map(|r| &mut r.report.formulas).filter(|f| !f.beside) {
+            one.unclear = true;
+        }
+    }
+    let Some(mut last) = ready.pop() else {
         return Err(match failed.len() {
+            0 if !handed.is_empty() => Refusal::invalid(text!(
+                "That is a molecular formula and no spectrum. Open it together with the spectra, or enter it.",
+                "Das ist eine Summenformel und kein Spektrum. Öffne sie zusammen mit den Spektren, oder trage sie ein."
+            )),
             0 => Refusal::invalid(text!("Nothing was chosen.", "Es wurde nichts ausgewählt.")),
             1 => failed.remove(0).refusal,
             _ => none_opened(&failed),
         });
     };
+    last.report.formulas.extend(handed);
     for one in ready {
         put_in(app, actor, one, &[])?;
     }

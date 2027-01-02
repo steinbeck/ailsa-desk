@@ -261,6 +261,26 @@ fn two_questions_are_never_open_at_once() {
     assert!(!desk.journal().contains("What is the molecular formula?"), "{}", desk.journal());
 }
 
+/// Stopped while its question was held back: the record does not claim it was asked.
+#[test]
+fn a_question_that_was_held_back_is_not_in_the_record() {
+    let plant = call("ask_user", &json!({ "question": "Is it from a plant?" }));
+    let formula = call("ask_user", &json!({ "question": "What is the molecular formula?" }));
+    let service = Service::start(Options::default(), [Reply::Calls(vec![plant]), Reply::Calls(vec![formula])]);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let id = desk.start();
+    desk.wait(&id, "the question", asks);
+    desk.human(in_dispute(&desk));
+    wait_until("the second request", || service.asked().len() == 2);
+    std::thread::sleep(Duration::from_millis(300));
+    desk.ask("ai.stop", json!({})).unwrap();
+    assert_eq!(desk.end(&id).state, AiState::Stopped);
+    assert!(!desk.journal().contains("What is the molecular formula?"), "{}", desk.journal());
+    let refused = desk.ask("ai.review", json!({ "service": "claude_api" })).unwrap_err();
+    assert_eq!(refused.code, "formula_open", "no run of any kind");
+}
+
 /// The formula of a file is a step of the app, and an AI at work hears of it all the same.
 #[test]
 fn an_ai_at_work_hears_of_a_formula_the_app_took() {

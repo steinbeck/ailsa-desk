@@ -31,6 +31,15 @@ export const aiTexts = define({
     en: "Without it no structure can be searched. Left empty, the AI asks you for it or for an exact mass.",
     de: "Ohne sie lässt sich keine Struktur suchen. Bleibt das Feld leer, fragt Dich die KI danach oder nach einer exakten Masse.",
   },
+  "ai.otherFirst": {
+    en: "Another question is still open behind this window. Answer that one first, then an AI can start.",
+    de: "Hinter diesem Fenster ist noch eine andere Frage offen. Beantworte zuerst die, dann kann eine KI beginnen.",
+  },
+  "ai.toQuestion": { en: "Go to the question", de: "Zur Frage" },
+  "ai.oneAtWork": {
+    en: "An AI is working on this case. Another one can start when it has finished.",
+    de: "Eine KI arbeitet an diesem Fall. Eine andere kann beginnen, wenn sie fertig ist.",
+  },
   "ai.asksNext": {
     en: "It has a question for you. It comes after the one that is open now.",
     de: "Sie hat eine Frage an Dich. Die kommt nach der, die gerade offen ist.",

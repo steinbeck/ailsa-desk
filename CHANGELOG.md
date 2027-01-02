@@ -11,19 +11,23 @@ readable.
 - A molecular formula in a file beside the spectra counts without a question. If exactly one is stated there, it is in the field at once, with
   the name of the file below it; write another one over it, remove it or undo the step whenever you like. A formula you entered is never
   replaced. If files disagree with each other or with your entry, the app asks once and shows every possibility. It still asks if only a
-  structure lies there, and if the file may belong to another sample.
+  structure lies there, and if the file may belong to another sample that lies there as well.
 - Never are two questions open at once, and each stands in one place, the line at the top. An AI starts only after the app has its answer about
   the formula, and what the app is asking, an AI does not ask as well.
-- An AI cannot change the molecular formula it was given, not even with your agreement. If the spectra do not fit it, it says which signals
+- An AI cannot change a molecular formula that is entered, not even with your agreement. If the spectra do not fit it, it says which signals
   speak against it, and you decide.
 
 ### Added
 
 - If no molecular formula is known, the window that starts an AI has a field for it.
 - The doubts name three things more: carbons without hydrogen that no used correlation reaches, with what is held back there; no aromatic ring in
-  any candidate although six or more carbons lie between 110 and 160 ppm; O–O bonds and rings of three or four atoms in the first
-  candidate.
+  any candidate although the shifts call for one and even the first candidate fits badly; O–O bonds and rings of three or four atoms in the
+  first candidate.
 - An AI hears once when four fifths of the limit of its run are used, so that it says what it knows before the run ends.
+
+### Fixed
+
+- A structure file whose first line is empty, as most programs write it, was taken for unreadable, and so its formula was not offered.
 
 ## [0.1.3] - 2027-01-01
 

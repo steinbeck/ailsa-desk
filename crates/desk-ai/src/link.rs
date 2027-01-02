@@ -645,7 +645,12 @@ impl Link {
         if self.inner().question.is_some() {
             return ToolOutput::error("Another question is still open. Ask one at a time.");
         }
-        if self.until_the_app_has_its_answer(cancel, &mut alive).await && !self.is_stopped() {
+        let waited = self.until_the_app_has_its_answer(cancel, &mut alive).await;
+        if self.is_stopped() || cancel.0.is_cancelled() {
+            // It was never put, so the record does not claim it.
+            return ToolOutput::error("The run was stopped before the question was put.");
+        }
+        if waited {
             // Often it was the same question.
             return ToolOutput::text(
                 "Your question was not put: the app was asking the user something itself, and they have answered that now. Look at \

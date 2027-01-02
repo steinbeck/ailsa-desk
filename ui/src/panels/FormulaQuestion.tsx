@@ -7,7 +7,8 @@ import { run } from "../core/client";
 import { prettyIon } from "../core/formula";
 import { declineOffers, takeOffer, useFormulaOffers, whereFrom } from "../core/formulaOffers";
 import { attempt } from "../core/notice";
-import { useIsPast, useSample } from "../core/project";
+import { useAll, useIsPast, useSample } from "../core/project";
+import type { FormulaOffer } from "../generated/FormulaOffer";
 import { useT } from "../i18n";
 import { Button } from "../parts";
 
@@ -39,18 +40,21 @@ export function FormulaQuestion({ className, children }: { className: string; ch
   const t = useT();
   const sample = useSample();
   const { offers } = useFormulaOffers();
+  const sources = useAll("source");
+  const where = (o: FormulaOffer) =>
+    whereFrom(o, sources.length > 1 ? sources.find(s => s.id === o.source)?.name : undefined);
   const [first] = offers;
   if (!first) return null;
   const entered = sample?.formula ? prettyIon(sample.formula, sample.charge) : null;
-  const named = (formula: string, where: string) => t("offer.at", { formula, where });
+  const named = (formula: string, place: string) => t("offer.at", { formula, where: place });
   const only = offers.length === 1 && !entered;
   const about = only
-    ? t(first.files.every(f => f.structure) ? "offer.drawn" : "offer.stands", { file: whereFrom(first) })
+    ? t(first.files.every(f => f.structure) ? "offer.drawn" : "offer.stands", { file: where(first) })
     : [
         ...(entered
           ? [named(entered, sample?.formula_file ? t("offer.file", { file: sample.formula_file }) : t("offer.entered"))]
           : []),
-        ...offers.map(o => named(prettyIon(o.formula, o.charge), whereFrom(o))),
+        ...offers.map(o => named(prettyIon(o.formula, o.charge), where(o))),
       ].join("; ");
   return (
     <section className={className} aria-label={t("offer.title")} role="alert">

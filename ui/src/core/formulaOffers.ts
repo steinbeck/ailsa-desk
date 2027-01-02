@@ -35,13 +35,15 @@ export const takeOffer = ({ source, offer }: FormulaOffer): Promise<unknown> =>
 
 export const declineOffers = (): Promise<unknown> => attempt(run("sample.decline_formulas", {}));
 
-/** Where a formula stands: the files by name, and how it was got from them. */
-export function whereFrom({ files }: FormulaOffer): string {
+/** Where a formula stands: the files by name, and how it was got from them. `folder` where several were opened: files in them may have the
+    same name. */
+export function whereFrom({ files }: FormulaOffer, folder?: string): string {
   const shown = files.slice(0, 3).map(f => {
     const name = tr("offer.file", { file: f.path });
     const drawn = f.structure ? tr("offer.structure", { file: name }) : name;
     return f.beside ? tr("offer.beside", { file: drawn }) : drawn;
   });
   if (files.length > shown.length) shown.push(tr("offer.more", { n: files.length - shown.length }));
-  return shown.join(", ");
+  const all = shown.join(", ");
+  return folder ? tr("offer.of", { file: all, folder }) : all;
 }

@@ -13,15 +13,15 @@ export const title = "One formula counts without a question, and never are two q
 const SAMPLES = resolve(import.meta.dirname, "../../crates/spectro-io/tests/data/bruker");
 
 /** A folder as people have them: numbered measurements, and beside them small text files. */
-function sample(files) {
-  const folder = join(mkdtempSync(join(tmpdir(), "Messung ")), "sample 7");
+function sample(files, name = "sample 7") {
+  const folder = join(mkdtempSync(join(tmpdir(), "Messung ")), name);
   mkdirSync(folder);
   for (const [number, from] of [
     ["1", "xwinnmr-fid/1"],
     ["2", "processed-little-endian/1"],
   ])
     cpSync(join(SAMPLES, from), join(folder, number), { recursive: true });
-  for (const [name, content] of Object.entries(files)) writeFileSync(join(folder, name), content);
+  for (const [file, content] of Object.entries(files)) writeFileSync(join(folder, file), content);
   return folder;
 }
 
@@ -129,6 +129,16 @@ export default async function flow({ start, step, shot, standIn }) {
     assert.equal(await field.inputValue(), "C₁₀H₁₆O₂");
   });
 
+  await step("files of the same name in two folders are told apart", async () => {
+    await fresh();
+    await open(sample({ "formula.txt": "C10H16O2" }, "sample 7"));
+    await until("the first formula", async () => (await field.inputValue()) === "C₁₀H₁₆O₂");
+    await open(sample({ "formula.txt": "C10H14O2" }, "sample 8"));
+    await question.waitFor();
+    assert.match(await question.innerText(), /sample 8/);
+    await shot(page, "two-folders");
+  });
+
   await step("an entry and a file that disagree: the entry stays until somebody decides", async () => {
     await fresh();
     await field.click();
@@ -156,6 +166,16 @@ export default async function flow({ start, step, shot, standIn }) {
         .getByPlaceholder(/C14H18O2/)
         .waitFor();
       await shot(page, "start-without-formula");
+      // What cannot be a formula is explained where it was written.
+      const own = page.locator(".window").getByPlaceholder(/C14H18O2/);
+      await own.fill("C10H15O2");
+      await page.locator(".ai-agree").click();
+      await button(/^(Start|Beginnen)$/).click();
+      await page.locator(".window .alarm").waitFor();
+      assert.match(await page.locator(".window .alarm").innerText(), /C10H15O2/);
+      await shot(page, "impossible-formula");
+      await own.fill("");
+      await page.locator(".ai-agree").click();
       await page.locator(".ai-agree").click();
       await button(/^(Start|Beginnen)$/).click();
       await until("the question of the AI", async () => (await bar.getAttribute("data-state")) === "asking");

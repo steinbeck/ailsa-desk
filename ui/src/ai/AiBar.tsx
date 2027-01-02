@@ -277,9 +277,9 @@ export function GuideOrAi({ guide }: { guide: ReactNode }): ReactNode {
   const starting = useStage(s => s.dialog === "ai");
   const live = run !== null && isLive(run);
   const mayAsk = useTurn("ai", live && run.state.state === "asking");
-  const formula = useTurn("formula", disputed && !starting);
+  const formula = useTurn("formula", disputed);
   const asked = useIsAsked();
-  if (formula) {
+  if (formula && !starting) {
     return (
       <FormulaQuestion className="guide formula-question">
         {live ? (

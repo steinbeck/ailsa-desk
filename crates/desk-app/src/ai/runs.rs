@@ -540,6 +540,9 @@ impl App {
     /// Starts an AI that tries to refute a conclusion. It sees the data, the entries and the conclusion, but none of the
     /// reasons an AI gave for them, and it can change nothing except record its verdict.
     pub fn ai_review(self: &Arc<Self>, wanted: Look) -> Result<Id, Refusal> {
+        if formula_file::is_asking(self) {
+            return Err(formula_file::first_the_answer());
+        }
         let state = self.state()?;
         let standing = match &wanted.conclusion {
             Some(id) => state.get::<Conclusion>(id).filter(|c| !c.withdrawn),
@@ -672,7 +675,7 @@ impl App {
     pub fn ai_resume(self: &Arc<Self>, wanted: Resume) -> Result<Id, Refusal> {
         let id = wanted.run;
         let before = self.state()?.get::<AiRun>(&id).cloned().ok_or_else(|| Refusal::not_found(&id))?;
-        if before.role == AiRole::Solver && formula_file::is_asking(self) {
+        if formula_file::is_asking(self) {
             return Err(formula_file::first_the_answer());
         }
         let service = wanted.service.unwrap_or_else(|| before.service.clone());

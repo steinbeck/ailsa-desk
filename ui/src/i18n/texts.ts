@@ -83,6 +83,7 @@ const main = define({
   "offer.file": { en: "in the file “{file}”", de: "in der Datei „{file}“" },
   "offer.structure": { en: "from the structure {file}", de: "aus der Struktur {file}" },
   "offer.beside": { en: "{file} beside the opened data", de: "{file} neben den geöffneten Daten" },
+  "offer.of": { en: "{file} of “{folder}”", de: "{file} von „{folder}“" },
   "offer.more": { en: "and {n} more", de: "und {n} weitere" },
   "offer.take": { en: "Take it", de: "Übernehmen" },
   "offer.takeThis": { en: "Take {formula}", de: "{formula} übernehmen" },
