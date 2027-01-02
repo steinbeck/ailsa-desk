@@ -718,8 +718,8 @@
    "title": "Seen at a glance",
    "behaviour": "The app points out carbons without hydrogen that no used correlation reaches, a missing aromatic ring although the shifts call for one, and O–O bonds or rings of three and four atoms in the first candidate.",
    "check": "Each brought about on purpose in the app, and the example, which has none of them.",
-   "passes": false,
-   "evidence": "Not looked at yet by a reviewer."
+   "passes": true,
+   "evidence": "At 823e2133 each hint was brought about on purpose: a carbonyl carbon without a correlation, phenol and toluene with the benzene ring excluded by an entry, an epoxide, a four-membered ring and a peroxide; the atoms named were the right ones. The example, acetophenone, a furan, a quinone and a polyene with their right structures have no false hint. The hint about the ring stays away if any candidate counts as aromatic, as the rule says."
   },
   {
    "id": "lookup-01",
@@ -966,8 +966,8 @@
    "title": "One question at a time",
    "behaviour": "Never are two questions to the person open at once, and each stands in one place. What the app asks or the data state, an AI does not ask. An AI cannot change the formula it was given.",
    "check": "Every place listed in docs/dev/questions.md brought about in the app, alone and together with another.",
-   "passes": false,
-   "evidence": "Not looked at yet by a reviewer."
+   "passes": true,
+   "evidence": "At 823e2133, with a stand-in AI and a program from outside: the questions of app, AI and program and the window that starts an AI, alone and in combination, came one after the other, a question held back appeared after the one before it or after the window was closed, and no run got stuck. Only the question before a file is replaced stands over an open one, which cannot be pressed meanwhile, as documented. An AI could not change an entered formula, whether from a file, typed, confirmed or its own, nor by repeating it first. The dialogs of the system were not looked at; the question about new versions was brought about in the browser with a substitute for the updater."
   },
   {
    "id": "project-01",

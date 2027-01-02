@@ -391,10 +391,19 @@
 .ai-formula .guide-actions {
   flex-wrap: wrap;
 }
+.formula-question p {
+  flex: 1 1 12em;
+}
+/* What the buttons say is the answer, so it is never cut off; the names of the files give way. */
 .formula-question .guide-actions {
   flex-wrap: wrap;
-  flex-shrink: 1;
+  flex: 0 0 auto;
   justify-content: flex-end;
+  max-width: 60%;
+}
+.formula-question .guide-actions > *,
+.ai-formula .guide-actions > * {
+  flex-shrink: 0;
 }
 .start-example {
   display: flex;

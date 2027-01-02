@@ -382,7 +382,8 @@ pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt
         }
     }
     // Several samples chosen at once, and a formula in the folder of only some of them.
-    if ready.iter().any(|r| r.report.formulas.is_empty()) {
+    let of_methods = ready.iter().all(|r| crate::formula_file::names_a_method(r.source.name()));
+    if !of_methods && ready.iter().any(|r| r.report.formulas.is_empty()) {
         for one in ready.iter_mut().flat_map(|r| &mut r.report.formulas).filter(|f| !f.beside) {
             one.unclear = true;
         }

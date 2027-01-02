@@ -348,6 +348,63 @@ fn a_file_handed_over_with_the_spectra_was_meant() {
     assert!(b.app.import_report(&source).unwrap().others.is_empty(), "it was read");
 }
 
+/// Whoever pulls the contents of a folder over names every file in it, the one about the solvent as well.
+#[test]
+fn a_solvent_handed_over_with_the_spectra_is_none_the_less_one() {
+    for (name, content) in [("solvent.txt", "CHCl3"), ("solvent.txt", "C3H7NO"), ("info.txt", "CHCl3")] {
+        let b = empty();
+        let sample = folder(b.folder.path(), &[(name, content)]);
+        let paths = ["1", "2", name].map(|n| sample.join(n).to_string_lossy().into_owned()).to_vec();
+        b.run(Command::DataImport { paths });
+        assert!(offers(&b).is_empty() && sample_formula(&b).is_empty(), "{name} {content}");
+    }
+    let b = empty();
+    let sample = folder(b.folder.path(), &[("info.txt", "C7H8")]);
+    let paths = ["1", "2", "info.txt"].map(|n| sample.join(n).to_string_lossy().into_owned()).to_vec();
+    b.run(Command::DataImport { paths });
+    assert_eq!((sample_formula(&b), waiting(&b).len()), (String::new(), 1), "toluene, or the solvent");
+}
+
+fn sample_formula(b: &Bench) -> String {
+    sample(b).formula
+}
+
+/// Asked where it is in doubt, and only there.
+#[test]
+fn several_folders_of_one_sample_are_no_dispute() {
+    // Two samples' folders that say the same.
+    let b = empty();
+    let alpha = folder(b.folder.path(), &[("formula.txt", "C10H14O2")]);
+    copy(&alpha, &alpha.parent().unwrap().join("sample-8"));
+    import(&b, alpha.parent().unwrap());
+    assert_eq!(taken(&b).0, "C10H14O2");
+    // One folder for each method, and the formula in one of them; or in a folder of its own.
+    for place in ["NMR/formula.txt", "Details/formula.txt"] {
+        let b = empty();
+        let numbered = folder(b.folder.path(), &[]);
+        let whole = b.folder.path().join("thing");
+        copy(&numbered, &whole.join("NMR"));
+        std::fs::create_dir_all(whole.join("MS")).unwrap();
+        let spectrum =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spectro-io/tests/data/mzml/made-up-plain/plain.mzML");
+        std::fs::copy(spectrum, whole.join("MS/plain.mzML")).unwrap();
+        let file = whole.join(place);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "C10H14O2").unwrap();
+        import(&b, &whole);
+        assert_eq!(taken(&b).0, "C10H14O2", "{place}");
+    }
+    // The spectra of one method opened alone, and the formula beside both.
+    let b = empty();
+    let numbered = folder(b.folder.path(), &[]);
+    let whole = b.folder.path().join("thing");
+    copy(&numbered, &whole.join("NMR"));
+    std::fs::create_dir_all(whole.join("MS")).unwrap();
+    std::fs::write(whole.join("formula.txt"), "C10H14O2").unwrap();
+    import(&b, &whole.join("NMR"));
+    assert_eq!(taken(&b).0, "C10H14O2");
+}
+
 #[test]
 fn a_solvent_is_not_the_substance() {
     for (name, content) in [("solvent.txt", "C3H7NO"), ("Lösungsmittel.txt", "C3H6O")] {

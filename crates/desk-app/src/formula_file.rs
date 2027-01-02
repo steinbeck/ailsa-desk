@@ -347,15 +347,29 @@ pub fn within(chem: &Chem, source: &dyn Source, measured: &[String]) -> Found {
             found.text(path, content.as_deref(), false);
         }
     }
+    let stated = found.formulas.clone();
     for one in &mut found.formulas {
-        one.unclear |= !covers(&one.path, measured);
+        let same = |f: &&FoundFormula| f.formula == one.formula && f.charge == one.charge;
+        let paths: Vec<String> = stated.iter().filter(same).map(|f| f.path.clone()).collect();
+        one.unclear |= !cover(&paths, measured);
     }
     found
 }
 
-/// True if everything measured lies where this file speaks for it: in its folder or below. In a folder with several samples the formula
-/// beside one of them says nothing about the others.
-fn covers(path: &str, measured: &[String]) -> bool {
+/// Folders called like these tell methods apart and not samples.
+const METHODS: &[&str] = &[
+    "nmr", "ms", "hrms", "lrms", "lcms", "gcms", "esims", "eims", "ir", "ftir", "atr", "atrir", "raman", "uv", "uvvis",
+    "1d", "2d", "1h", "13c", "proton", "carbon", "dept", "apt", "cosy", "tocsy", "noesy", "roesy", "hsqc", "hmqc",
+    "hmbc",
+];
+
+pub fn names_a_method(name: &str) -> bool {
+    let plain: String = name.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+    METHODS.contains(&plain.as_str())
+}
+
+/// The folder a file speaks for: its own, with everything below.
+fn place_of<'a>(path: &'a str, measured: &'a [String]) -> &'a str {
     let mut place = folder(path);
     // A file within a measurement belongs to the sample as that measurement does.
     if let Some(inside) =
@@ -363,22 +377,45 @@ fn covers(path: &str, measured: &[String]) -> bool {
     {
         place = folder(inside);
     }
-    place.is_empty() || measured.iter().all(|m| m.starts_with(&format!("{place}/")))
+    // A folder that holds no measurement, such as `Details`, speaks for the one it lies in.
+    while !place.is_empty() && !measured.iter().any(|m| m.starts_with(&format!("{place}/"))) {
+        place = folder(place);
+    }
+    place
 }
 
-/// A small text file that was handed over together with the spectra and holds a formula: it was meant.
+/// True if what is measured at `m` is of the sample this place belongs to.
+fn speaks_for(place: &str, m: &str) -> bool {
+    let beside = || {
+        let above = folder(place);
+        let rest = if above.is_empty() { Some(m) } else { m.strip_prefix(above).and_then(|r| r.strip_prefix('/')) };
+        let other = rest.and_then(|r| r.split('/').next());
+        names_a_method(name(place)) && other.is_some_and(names_a_method)
+    };
+    place.is_empty() || m.starts_with(&format!("{place}/")) || beside()
+}
+
+/// True if the files that state one formula speak for everything measured. In a folder with several samples the formula beside one of
+/// them says nothing about the others.
+fn cover(paths: &[String], measured: &[String]) -> bool {
+    let places: Vec<&str> = paths.iter().map(|p| place_of(p, measured)).collect();
+    measured.iter().all(|m| places.iter().any(|p| speaks_for(p, m)))
+}
+
+/// A small text file that was handed over together with the spectra. It was meant, so it speaks for all of them; but whoever pulls over
+/// everything in a folder hands over the file about the solvent as well.
 pub fn handed_over(path: &Path) -> Option<FoundFormula> {
     let small = std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() <= MOST_BYTES);
     let content = std::fs::read(path).ok().filter(|_| small)?;
-    let Reading::Formula(formula, charge) = read(&content) else { return None };
-    let (path, formula) = (path.file_name()?.to_string_lossy().into_owned(), formula.to_string());
-    Some(FoundFormula { path, formula, charge, structure: false, beside: false, unclear: false })
+    let mut found = Found::default();
+    found.text(&path.file_name()?.to_string_lossy(), Some(&content), false);
+    found.formulas.pop()
 }
 
 /// Looks at the small files beside what was opened. Structures there may belong to anything and are left alone. A folder is
 /// looked at once, however many of its measurements were chosen. `all` is everything that is opened together. Whatever else with data
-/// lies there may be another sample, and the file may mean that one. Only numbered measurements beside a numbered one (`single`) are
-/// those of the same sample.
+/// lies there may be another sample, and the file may mean that one. Only numbered measurements beside a numbered one (`single`), and
+/// folders called after methods beside one another, are of the same sample.
 pub fn beside(opened: &Path, all: &[PathBuf], single: bool, looked_at: &mut BTreeSet<PathBuf>) -> Found {
     let mut found = Found::default();
     let Ok(opened) = opened.canonicalize() else { return found };
@@ -389,7 +426,10 @@ pub fn beside(opened: &Path, all: &[PathBuf], single: bool, looked_at: &mut BTre
     let Ok(list) = std::fs::read_dir(folder) else { return found };
     let all: Vec<PathBuf> = all.iter().filter_map(|p| p.canonicalize().ok()).collect();
     let is_number = |name: &str| !name.is_empty() && name.chars().all(|c| c.is_ascii_digit());
-    let numbered = single && opened.file_name().is_some_and(|n| is_number(&n.to_string_lossy()));
+    let called = opened.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let kin = |name: &str| {
+        (single && is_number(&called) && is_number(name)) || (names_a_method(&called) && names_a_method(name))
+    };
     let mut wanted: Vec<(String, PathBuf)> = Vec::new();
     let mut others = false;
     for item in list.flatten().take(MOST_FILES * 10) {
@@ -398,7 +438,7 @@ pub fn beside(opened: &Path, all: &[PathBuf], single: bool, looked_at: &mut BTre
         others |= !name.starts_with('.')
             && !all.contains(&item.path())
             && (is_folder || holds_data(&name))
-            && !(numbered && is_folder && is_number(&name));
+            && !(is_folder && kin(&name));
         let small = item.metadata().is_ok_and(|m| m.is_file() && m.len() > 0 && m.len() <= MOST_BYTES);
         if small && !name.starts_with('.') && item.path() != opened {
             wanted.push((name, item.path()));

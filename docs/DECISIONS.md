@@ -321,7 +321,8 @@ formula. If all files that hold nothing but a formula agree, the import takes it
 the field names the file, and writing another formula over it or removing it needs no more than that. An entered formula is never replaced.
 A person is asked, once and with all possibilities, where files disagree with each other or with the entry, where somebody turned this formula
 down before, and where the file may mean another sample: it lies beside what was opened and other data lie there too (numbered measurements
-beside a numbered one are of the same sample), or several samples were opened and it stands with one of them. Also if it is the formula of
+beside a numbered one are of the same sample, and so are folders called after methods, `NMR` beside `MS`), or several samples were opened and
+it stands with only some of them. Also if it is the formula of
 a common solvent in a file whose name promises nothing. And always where it comes from a structure (`.mol`, `.sdf`): the structure
 would be the solution, so nothing of it is used but the formula, and an AI does not hear of it. The text
 of a file is data: it counts only if a formula is all it holds, and nothing else of it is kept or shown. The name of the file an AI never
