@@ -368,8 +368,20 @@ pub fn names_a_method(name: &str) -> bool {
     METHODS.contains(&plain.as_str())
 }
 
-/// The folder a file speaks for: its own, with everything below.
-fn place_of<'a>(path: &'a str, measured: &'a [String]) -> &'a str {
+/// True if what lies side by side in this folder looks like samples: several, and neither numbered nor called after methods.
+fn holds_samples(place: &str, measured: &[String]) -> bool {
+    let below = |m: &'_ String| -> Option<String> {
+        let rest = if place.is_empty() { m.as_str() } else { m.strip_prefix(place)?.strip_prefix('/')? };
+        rest.split('/').next().map(str::to_owned)
+    };
+    let names: BTreeSet<String> = measured.iter().filter_map(below).filter(|n| !n.is_empty()).collect();
+    let is_number = |n: &String| n.chars().all(|c| c.is_ascii_digit());
+    let stem = |n: &String| n.rsplit_once('.').map_or_else(|| n.clone(), |(stem, _)| stem.to_owned());
+    names.len() > 1 && !names.iter().all(is_number) && !names.iter().all(|n| names_a_method(&stem(n)))
+}
+
+/// The folder a file speaks for: its own, with everything below. None where that cannot be told.
+fn place_of<'a>(path: &'a str, measured: &'a [String]) -> Option<&'a str> {
     let mut place = folder(path);
     // A file within a measurement belongs to the sample as that measurement does.
     if let Some(inside) =
@@ -377,11 +389,12 @@ fn place_of<'a>(path: &'a str, measured: &'a [String]) -> &'a str {
     {
         place = folder(inside);
     }
-    // A folder that holds no measurement, such as `Details`, speaks for the one it lies in.
+    // A folder that holds no measurement, such as `Details`, speaks for the one it lies in. Among samples it may be one more of them.
+    let own = place;
     while !place.is_empty() && !measured.iter().any(|m| m.starts_with(&format!("{place}/"))) {
         place = folder(place);
     }
-    place
+    (place == own || !holds_samples(place, measured)).then_some(place)
 }
 
 /// True if what is measured at `m` is of the sample this place belongs to.
@@ -398,12 +411,12 @@ fn speaks_for(place: &str, m: &str) -> bool {
 /// True if the files that state one formula speak for everything measured. In a folder with several samples the formula beside one of
 /// them says nothing about the others.
 fn cover(paths: &[String], measured: &[String]) -> bool {
-    let places: Vec<&str> = paths.iter().map(|p| place_of(p, measured)).collect();
+    let places: Vec<&str> = paths.iter().filter_map(|p| place_of(p, measured)).collect();
     measured.iter().all(|m| places.iter().any(|p| speaks_for(p, m)))
 }
 
-/// A small text file that was handed over together with the spectra. It was meant, so it speaks for all of them; but whoever pulls over
-/// everything in a folder hands over the file about the solvent as well.
+/// A small text file that was handed over together with the spectra. It was meant; but whoever pulls over everything in a folder hands
+/// over the file about the solvent as well.
 pub fn handed_over(path: &Path) -> Option<FoundFormula> {
     let small = std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() <= MOST_BYTES);
     let content = std::fs::read(path).ok().filter(|_| small)?;

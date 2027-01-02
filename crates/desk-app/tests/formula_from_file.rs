@@ -405,6 +405,48 @@ fn several_folders_of_one_sample_are_no_dispute() {
     assert_eq!(taken(&b).0, "C10H14O2");
 }
 
+/// Whatever is opened together: a formula that speaks for only some of it is asked about.
+#[test]
+fn a_formula_of_one_sample_among_several_is_asked_about() {
+    let several = |b: &Bench, folders: &[&str], file: &str| -> PathBuf {
+        let all = b.folder.path().join("all");
+        let numbered = folder(b.folder.path(), &[]);
+        folders.iter().for_each(|f| copy(&numbered, &all.join(f)));
+        std::fs::create_dir_all(all.join(file).parent().unwrap()).unwrap();
+        std::fs::write(all.join(file), "C10H14O2").unwrap();
+        all
+    };
+    let chosen = |b: &Bench, all: &Path, names: &[&str]| {
+        let paths = names.iter().map(|n| all.join(n).to_string_lossy().into_owned()).collect();
+        b.run(Command::DataImport { paths });
+        (sample(b).formula, waiting(b).len())
+    };
+    let asked = (String::new(), 1);
+    // Folders of one method, but of two samples.
+    let b = empty();
+    let all = several(&b, &["Alpha/NMR", "Beta/NMR"], "Alpha/NMR/formula.txt");
+    assert_eq!(chosen(&b, &all, &["Alpha/NMR", "Beta/NMR"]), asked);
+    // Single measurements of two samples, and the formula beside those of one.
+    let b = empty();
+    let all = several(&b, &["Alpha", "Beta"], "Alpha/formula.txt");
+    assert_eq!(chosen(&b, &all, &["Alpha/1", "Alpha/2", "Beta/1", "Beta/2"]), asked);
+    // The same, with that file chosen as well.
+    let b = empty();
+    let all = several(&b, &["Alpha", "Beta"], "Alpha/formula.txt");
+    assert_eq!(chosen(&b, &all, &["Alpha/1", "Alpha/2", "Alpha/formula.txt", "Beta/1", "Beta/2"]), asked);
+    // A third sample of which there is only the formula.
+    let b = empty();
+    let all = several(&b, &["Alpha", "Beta"], "Gamma/formula.txt");
+    assert_eq!(chosen(&b, &all, &[""]), asked);
+    // And where it speaks for all of it, it is not.
+    let b = empty();
+    let all = several(&b, &["Alpha", "Beta"], "Alpha/formula.txt");
+    assert_eq!(chosen(&b, &all, &["Alpha/1", "Alpha/2"]), ("C10H14O2".into(), 0));
+    let b = empty();
+    let all = several(&b, &["NMR", "MS"], "NMR/formula.txt");
+    assert_eq!(chosen(&b, &all, &["NMR", "MS"]), ("C10H14O2".into(), 0));
+}
+
 #[test]
 fn a_solvent_is_not_the_substance() {
     for (name, content) in [("solvent.txt", "C3H7NO"), ("Lösungsmittel.txt", "C3H6O")] {
