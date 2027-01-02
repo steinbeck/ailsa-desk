@@ -440,6 +440,72 @@ def _(c, said):
 
 
 @rule(
+    r"No used correlation leads to (.*), (a carbon|carbons) without hydrogen\. (?:It|They) can sit anywhere the other entries leave room\.",
+    r"Keine verwendete Korrelation führt zu (.*), (einem Kohlenstoff|Kohlenstoffen) ohne Wasserstoff\. (?:Er kann|Sie können) überall sitzen, wo die anderen Einträge Platz lassen\.",
+)
+def _(c, names, how_many):
+    used = [l for l in c.project.all("link") if l["kind"] == "hmbc" and l["status"] == "used"]
+    if not used:
+        return "without a used HMBC correlation this says nothing"
+    carbons = {a["id"]: a for a in c.project.atoms if a["element"] == "C"}
+    led_to = {i for l in used for i in l["a"]}
+    groups = {carbons[i]["equivalent"] for i in led_to if i in carbons} - {None}
+    joined = {b[x] for b in c.project.all("bond") for x, y in (("a", "b"), ("b", "a")) if b[y] in carbons}
+    drawn = {a["is"] for f in c.project.all("fragment") if f["mode"] == "required" for a in f["atoms"]}
+    bare = [
+        i
+        for i, a in carbons.items()
+        if a["hydrogens"]["allowed"] == [0] and i not in led_to | joined | drawn and a["equivalent"] not in groups
+    ]
+    return first_wrong((len(bare) == 1) == (how_many in ("a carbon", "einem Kohlenstoff")) or "one or several", c.compare_list(names, [c.project.called(i) for i in bare]))
+
+
+@rule(
+    r"(?:No candidate|None of the best candidates) has an aromatic ring, although (\d+) carbons lie between 110 and 160 ppm\. An entry may exclude it\.",
+    r"(?:Kein Kandidat|Keiner der besten Kandidaten) hat einen aromatischen Ring, obwohl (\d+) Kohlenstoffe zwischen 110 und 160 ppm liegen\. Womöglich schließt ihn ein Eintrag aus\.",
+)
+def _(c, n):
+    there = [a for a in c.project.atoms if a["element"] == "C" and a["shift"] is not None and 110 <= a["shift"] <= 160 and min(a["hydrogens"]["allowed"]) < 2]
+    # RDKit writes the atoms of aromatic rings with small letters.
+    aromatic = [b["smiles"] for b in c.best if re.search(r"(?<![A-Z])[cnops]", b["smiles"])]
+    return first_wrong(equal(n, len(there)), not aromatic or f"{aromatic[0]} has one")
+
+
+def small_rings(bonds):
+    """Every ring of three or four atoms, tried out over all neighbours."""
+    near = {}
+    for bond in bonds:
+        for a in bond:
+            near.setdefault(a, set()).update(bond - {a})
+    paths = [(a, b, c) for a in near for b in near[a] for c in near[b] - {a}]
+    threes = {frozenset(p) for p in paths if p[2] in near[p[0]]}
+    fours = {frozenset((*p, d)) for p in paths for d in (near[p[2]] & near[p[0]]) - set(p)}
+    return threes, fours
+
+
+@rule(
+    r"(?:The first candidate|Candidate (\d+)) has (.*)\. That occurs but is rare, and the search takes it wherever the entries leave room\.",
+    r"(?:Der erste Kandidat|Kandidat (\d+)) hat (.*)\. Das kommt vor, ist aber selten, und die Suche nimmt es überall, wo die Einträge Platz lassen\.",
+)
+def _(c, place, said):
+    by_label = {a["label"]: a["id"] for a in c.project.atoms}
+    oxygens = {a["id"] for a in c.project.atoms if a["element"] == "O"}
+    threes, fours = small_rings(c.structure.bonds)
+    there = threes | fours | {b for b in c.structure.bonds if b <= oxygens and len(b) == 2}
+    named = []
+    for size, words in re.findall(r"(three|four|drei|vier) (?:atoms|Atomen) \(([^)]*)\)", said):
+        ring = frozenset(by_label.get(x) for x in words.split(", "))
+        if ring not in (threes if size in ("three", "drei") else fours):
+            return f"{words} is no such ring"
+        named.append(ring)
+    for a, b in re.findall(r"O–O[^(]*\((\S+?)–(\S+?)\)", said):
+        named.append(frozenset((by_label.get(a), by_label.get(b))))
+    more = re.search(r" (?:and|und) (\d+) (?:more|weitere)$", said)
+    total = len(named) + (int(more[1]) if more else 0)
+    return first_wrong(about(c, place), set(named) <= there or "not in the structure", total == len(there) or f"{total} instead of {len(there)}")
+
+
+@rule(
     r"(\d+) correlations? fits? several atoms and leaves? that open: (.*)\.",
     r"(\d+) Korrelation(?:en)? pass(?:t|en) zu mehreren Atomen und l(?:ä|a)ss(?:t|en) das offen: (.*)\.",
 )
