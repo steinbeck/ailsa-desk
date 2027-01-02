@@ -61,7 +61,10 @@ export default async function flow({ start, step, shot, standIn }) {
   };
   const fresh = async () => {
     await ask(page, "project.new", null);
-    await until("an empty project", async () => (await field.inputValue()) === "" && !(await page.locator(".chip").count()));
+    await until(
+      "an empty project",
+      async () => (await field.inputValue()) === "" && !(await page.locator(".chip").count()),
+    );
   };
 
   await step("a formula beside the spectra is in the field at once, with the file it is from", async () => {
@@ -101,7 +104,8 @@ export default async function flow({ start, step, shot, standIn }) {
     await open(sample({ "formula.txt": "C10H16O2", "formula-old.txt": "C10H14O2" }));
     await question.waitFor();
     const words = await question.innerText();
-    for (const part of ["C₁₀H₁₆O₂", "C₁₀H₁₄O₂", "formula.txt", "formula-old.txt"]) assert.ok(words.includes(part), words);
+    for (const part of ["C₁₀H₁₆O₂", "C₁₀H₁₄O₂", "formula.txt", "formula-old.txt"])
+      assert.ok(words.includes(part), words);
     assert.equal(await field.inputValue(), "");
     const asked = await alone(/Which molecular formula is right|Welche Summenformel stimmt/);
     await shot(page, "which");
@@ -114,7 +118,10 @@ export default async function flow({ start, step, shot, standIn }) {
     await alone(/Which molecular formula is right|Welche Summenformel stimmt/);
     assert.equal(await button(/^(Start|Beginnen)$/).count(), 0, "it could be started without an answer");
     await shot(page, "first-this");
-    await page.locator(".ai-formula").getByRole("button", { name: /C₁₀H₁₆O₂/ }).click();
+    await page
+      .locator(".ai-formula")
+      .getByRole("button", { name: /C₁₀H₁₆O₂/ })
+      .click();
     await button(/^(Start|Beginnen)$/).waitFor();
     assert.equal(await question.count(), 0);
     await shot(page, "then-the-rest");
@@ -144,7 +151,10 @@ export default async function flow({ start, step, shot, standIn }) {
       await page.locator(".chip").first().waitFor();
       await button(/^(AI…|KI…)$/).click();
       await page.locator(".ai-kinds li").first().waitFor({ timeout: 30_000 });
-      await page.locator(".window").getByPlaceholder(/C14H18O2/).waitFor();
+      await page
+        .locator(".window")
+        .getByPlaceholder(/C14H18O2/)
+        .waitFor();
       await shot(page, "start-without-formula");
       await page.locator(".ai-agree").click();
       await button(/^(Start|Beginnen)$/).click();
