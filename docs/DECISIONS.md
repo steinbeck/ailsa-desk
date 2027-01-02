@@ -518,3 +518,4 @@ when the review arrived: searches and their results outside undo, equivalent ato
 - 2026-12-29: the data for process-18 are named in `docs/dev/processing.md`: the example, anethole, galanthamine and ibuprofen, because these are
   public and their structures known. The wording, "the example and the four development sets", stays; with the example
   counted among them these are four sets and not five.
+- 2027-01-02: three entries added for 0.1.4 (formula beside the data, one question at a time, seen at a glance). Nothing else changed.

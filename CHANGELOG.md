@@ -20,6 +20,10 @@ readable.
 ### Added
 
 - If no molecular formula is known, the window that starts an AI has a field for it.
+- The doubts name three things more: carbons without hydrogen that no used correlation reaches, with what is held back there; no aromatic ring in
+  any candidate although six or more carbons lie between 110 and 160 ppm; O–O bonds and rings of three or four atoms in the first
+  candidate.
+- An AI hears once when four fifths of the limit of its run are used, so that it says what it knows before the run ends.
 
 ## [0.1.3] - 2027-01-01
 
