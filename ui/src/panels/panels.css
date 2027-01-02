@@ -144,16 +144,6 @@
 .formula-from {
   margin: 2px 0 0;
 }
-.formula-offer {
-  margin: 6px 0;
-  padding: 6px 8px;
-  border: 1px solid var(--rule);
-  background: var(--panel-raised);
-}
-.formula-offer p {
-  margin: 0 0 4px;
-  overflow-wrap: anywhere;
-}
 /* Beside the answers it belongs to, and closer to them than the next question. */
 .reason {
   margin-block: -5px 0;
@@ -384,6 +374,11 @@
   display: flex;
   flex-shrink: 0;
   gap: 6px;
+}
+.formula-question .guide-actions {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  justify-content: flex-end;
 }
 .start-example {
   display: flex;

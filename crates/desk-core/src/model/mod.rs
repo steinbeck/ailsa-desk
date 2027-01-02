@@ -219,7 +219,7 @@ pub struct Sample {
     /// Molecular formula in Hill order, `C10H14O`; empty while unknown.
     pub formula: String,
     pub formula_origin: Option<Origin>,
-    /// Name of the file a person took the formula from, if it was not typed.
+    /// Name of the file the formula is from, if it was not typed. Whether the app or a person took it, `formula_origin` says.
     #[serde(default)]
     pub formula_file: Option<String>,
     /// Formulas of files that a person turned down: `f1#0` is the first one the import `f1` found.

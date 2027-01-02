@@ -36,6 +36,8 @@ pub struct Host {
     pub tools: Arc<dyn Tools>,
     /// What the user changed since this was last called, in words for the model; none if nothing.
     pub news: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    /// The app itself is asking the user something at this moment. Until they have answered, the AI asks nothing.
+    pub asking: Arc<dyn Fn() -> bool + Send + Sync>,
     /// The model begins a new answer and has everything before it that was handed out by `news`. Until then a second call
     /// of the same answer may still rest on the older picture.
     pub turn: Arc<dyn Fn() + Send + Sync>,
@@ -252,6 +254,10 @@ impl Run {
     /// what they did. False if none is open.
     pub fn done_instead(&self, what: impl FnOnce() -> Option<String>) -> bool {
         self.link.as_ref().is_some_and(|link| link.done_instead(what))
+    }
+    /// Something in the project changed. Whoever waits for that looks again.
+    pub fn changed(&self) {
+        self.with(Link::changed);
     }
     /// The user agrees to what the AI wants to change, or not. False if it does not wait for that.
     pub fn decide(&self, verdict: Verdict) -> bool {

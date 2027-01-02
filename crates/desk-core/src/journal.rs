@@ -1,6 +1,6 @@
 //! The record of everything that happened, and undo, redo and withdrawal derived from it.
 
-use crate::command::Recorded;
+use crate::command::{Command, Recorded};
 use crate::model::{Actor, Entity, Id};
 use crate::state::{Change, Mismatch, State};
 use crate::text::Text;
@@ -47,6 +47,15 @@ pub struct Entry {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub agreed: bool,
+}
+
+impl Entry {
+    /// Something an AI at work has to hear of. What the app notes about itself is none; the formula it read from a file is.
+    fn is_news(&self) -> bool {
+        let of_the_case =
+            self.actor != Actor::App || matches!(self.command.known(), Some(Command::FormulaFromFile { .. }));
+        of_the_case && self.command.is_about_the_case()
+    }
 }
 
 /// Why a step could not be taken back.
@@ -236,9 +245,7 @@ impl Journal {
     /// What others than `actor` changed after `step`: the news for an AI that comes back. Only what
     /// is about the case.
     pub fn since<'a>(&'a self, step: u64, actor: &'a Actor) -> impl Iterator<Item = &'a Entry> {
-        self.entries.iter().filter(move |e| {
-            e.step > step && !e.actor.is_same(actor) && e.actor != Actor::App && e.command.is_about_the_case()
-        })
+        self.entries.iter().filter(move |e| e.step > step && !e.actor.is_same(actor) && e.is_news())
     }
 }
 

@@ -197,6 +197,89 @@ fn doing_it_in_the_app_answers_a_question_in_words() {
     assert_eq!(notes, ["C9H10O2 it is."]);
 }
 
+/// One measurement and beside it files that disagree about the formula.
+fn in_dispute(desk: &Desk) -> Command {
+    let samples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spectro-io/tests/data/bruker/xwinnmr-fid/1");
+    let folder = desk.folder.path().join("sample-7");
+    std::fs::create_dir_all(folder.join("1")).unwrap();
+    for name in ["acqus", "fid"] {
+        std::fs::copy(samples.join(name), folder.join("1").join(name)).unwrap();
+    }
+    std::fs::write(folder.join("formula.txt"), "C10H14O2").unwrap();
+    std::fs::write(folder.join("formula-old.txt"), "C10H16O2").unwrap();
+    Command::DataImport { paths: vec![folder.to_string_lossy().into_owned()] }
+}
+
+fn take_first(desk: &Desk) {
+    let offer = desk.ask("formula.offers", json!(null)).unwrap()[0].clone();
+    let args = json!({ "source": offer["source"], "offer": offer["offer"] });
+    desk.ask("run", json!({ "command": { "cmd": "sample.formula_from_file", "args": args } })).unwrap();
+}
+
+/// What the app asks itself is answered before an AI begins, so that the two never ask at once.
+#[test]
+fn no_ai_begins_while_the_app_asks_for_the_formula() {
+    let service = Service::start(Options::default(), []);
+    let desk = desk(Some(&service));
+    desk.human(in_dispute(&desk));
+    desk.agree("claude_api");
+    let refused = desk.ask("ai.start", json!({ "service": "claude_api" })).unwrap_err();
+    assert_eq!(refused.code, "formula_open");
+    assert!(service.seen().is_empty());
+    take_first(&desk);
+    let id = desk.start();
+    assert_eq!(desk.end(&id).state, AiState::Finished);
+}
+
+/// The dispute arises while the AI is at work, and it asks at that moment: its question waits, and is not put at all once the
+/// person has answered the app.
+#[test]
+fn two_questions_are_never_open_at_once() {
+    let plant = call("ask_user", &json!({ "question": "Is it from a plant?" }));
+    let formula = call("ask_user", &json!({ "question": "What is the molecular formula?" }));
+    let replies = [Reply::Calls(vec![plant]), Reply::Calls(vec![formula]), Reply::Calls(vec![note("I have it.")])];
+    let service = Service::start(Options::default(), replies);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let id = desk.start();
+    desk.wait(&id, "the question", asks);
+    // Opening data answers it, and now the app has something to ask.
+    desk.human(in_dispute(&desk));
+    wait_until("the second request", || service.asked().len() == 2);
+    let end = Instant::now() + Duration::from_millis(600);
+    while Instant::now() < end {
+        let state = desk.run(&id).state;
+        assert!(service.asked().len() == 2 && state.is_live(), "{state:?}");
+        assert!(!matches!(&state, AiState::Asking { question, .. } if question.contains("formula")), "{state:?}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    take_first(&desk);
+    assert_eq!(desk.end(&id).state, AiState::Finished);
+    let told = results(&service, 2);
+    assert!(told[0].starts_with("Your question was not put"), "{}", told[0]);
+    assert!(told[0].contains("took the molecular formula from a file"), "{}", told[0]);
+    assert!(!desk.journal().contains("What is the molecular formula?"), "{}", desk.journal());
+}
+
+/// The formula of a file is a step of the app, and an AI at work hears of it all the same.
+#[test]
+fn an_ai_at_work_hears_of_a_formula_the_app_took() {
+    let plant = call("ask_user", &json!({ "question": "Is it from a plant?" }));
+    let look = call("case_look", &json!({}));
+    let service = Service::start(Options::default(), [Reply::Calls(vec![plant]), Reply::Calls(vec![look])]);
+    let desk = desk(Some(&service));
+    desk.agree("claude_api");
+    let id = desk.start();
+    desk.wait(&id, "the question", asks);
+    let command = in_dispute(&desk);
+    std::fs::write(desk.folder.path().join("sample-7/formula-old.txt"), "C10H14O2").unwrap();
+    desk.human(command);
+    assert_eq!(desk.end(&id).state, AiState::Finished);
+    let told = (1..service.asked().len()).flat_map(|n| results(&service, n)).collect::<Vec<_>>().join("\n");
+    assert!(told.contains("app: took the molecular formula from a file beside the measured data"), "{told}");
+    assert!(told.contains("Formula C10H14O2 (from a file beside the measured data)"), "{told}");
+}
+
 /// An agreement is not given by working on: only a clear yes or no answers it.
 #[test]
 fn working_on_is_no_agreement() {
@@ -978,14 +1061,12 @@ fn asks(s: &AiState) -> bool {
 fn the_question_says_what_would_change_and_why() {
     let bond = json!({ "links": ["l1"], "status": "used", "why": "The cross-peak is as strong as its neighbours." });
     let methyl = json!({ "atom": "a1", "hydrogens": [3], "why": "Three protons by the integral." });
-    let formula = json!({ "formula": "C3H6O", "why": "The mass fits better." });
     let gone = json!({ "atoms": ["a2"], "why": "It is the solvent." });
     let service = Service::start(
         Options::default(),
         [
             Reply::Calls(vec![call("links_set", &bond)]),
             Reply::Calls(vec![call("atoms_set", &methyl)]),
-            Reply::Calls(vec![call("sample_set", &formula)]),
             Reply::Calls(vec![call("atoms_remove", &gone)]),
         ],
     );
@@ -1037,8 +1118,6 @@ fn the_question_says_what_would_change_and_why() {
         let changes = wish(run).changes;
         changes.iter().map(|c| format!("{}: {} → {}", c.what.de, c.before.de, c.after.de)).collect::<Vec<_>>()
     };
-    let asked = german("the formula", |c| matches!(c, Command::SampleSet { .. }));
-    assert_eq!(asked, ["Summenformel: C2H6O → C3H6O"]);
     let asked = german("the carbon", |c| matches!(c, Command::AtomsRemove { .. }));
     assert_eq!(asked[0], "C bei 163.11 ppm: CH2, sp3 → gelöscht");
     desk.end(&id);

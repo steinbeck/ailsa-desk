@@ -1,4 +1,4 @@
-/** Molecular formulas that files beside the measured data state. They wait for an answer; nothing is taken without one. */
+/** Molecular formulas that files state and that are in dispute: the core takes the one all files agree on by itself. */
 import { useEffect } from "react";
 import { create } from "zustand";
 import type { FormulaOffer } from "../generated/FormulaOffer";

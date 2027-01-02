@@ -76,8 +76,8 @@ const QUESTIONS: &[Question] = &[
         input: none,
         answer: |t, _, _| {
             let state = t.state()?;
-            let waiting = !crate::formula_file::offers(&t.app, &state)?.is_empty();
-            Ok(ToolOutput::text(describe::overview(&state, waiting)))
+            let asking = !crate::formula_file::offers(&t.app, &state)?.is_empty();
+            Ok(ToolOutput::text(describe::overview(&state, asking)))
         },
     },
     Question {

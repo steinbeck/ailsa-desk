@@ -316,21 +316,33 @@ before, and the app says what it assumed. *Why:* the distribution of the values 
 WebBook it took the valleys for bands. Heights in such curves count from where least is absorbed, and in UV/Vis the noise is how far
 a point lies off its neighbours: the bands are so broad that the usual measure took their shape for noise.
 
-**D-127 A formula in a file is offered, never taken.** Beside the measured data often lies a text file with the molecular formula, or a
-structure. The import looks for both and keeps the formula and the name of the file in its report; a person takes it or turns it down
-(`sample.formula_from_file`, `sample.decline_formulas`, neither open to an AI). The text is data: a file counts only if a formula is all it
-holds, and nothing else of it is kept or shown. Of a structure only the formula is worked out, because the structure would be the
-solution. Before the answer an AI hears that a file states a formula, so that it can ask for the answer, but not which one; the name of the
-file it never hears, because that may be the name of the compound. The folder above is looked at only if the opened one has no formula, and
-only for text files. *Why:* the file was passed over, the AI cannot read files and should not, and so people were asked for what they
-had put beside the data.
+**D-127 One formula beside the data counts without a question.** Beside the measured data often lies a text file with the molecular
+formula. If all files that hold nothing but a formula agree, the import takes it, as a step of the app that can be taken back by itself;
+the field names the file, and writing another formula over it or removing it needs no more than that. An entered formula is never replaced.
+A person is asked, once and with all possibilities, where files disagree with each other or with the entry, where the file lies above the
+opened folder and other samples lie there too, where somebody turned this formula down before, and always where it comes from a structure
+(`.mol`, `.sdf`): the structure would be the solution, so nothing of it is used but the formula, and an AI does not hear of it. The text
+of a file is data: it counts only if a formula is all it holds, and nothing else of it is kept or shown. The name of the file an AI never
+hears, because that may be the name of the compound. Whoever types a formula has answered for all files. *Why:* this replaces "a
+formula in a file is offered, never taken" (29 December 2026 to 2 January 2027). Whoever puts the formula beside the spectra has said it;
+asking again cost a click each time and, worse, led to two questions about the same thing, one of the app and one of the AI. The risk, a
+wrong file nobody looks at, is met by naming the source at the field, in the record and in the report, and by asking where the file
+may mean another sample. *Rejected:* taking it from a structure as well, because such a file is often a guess.
 
 **D-128 Doing it in the app answers a question in words.** A question of the AI usually asks for a step only a person may take: the
 molecular formula, a peak, a decision. Whoever takes that step in the app has answered, and the run goes on with what was done instead of
 an answer in words. An agreement to a command is not given this way: there only a clear yes or no counts, because working on says nothing
-about the command that waits. The AI's own steps never answer its question. Before a run starts, a formula that a file offers (D-127) is
-shown in the start window with its two buttons, so it can be settled before the AI asks. *Why:* on Linux the AI asked for the formula and
+about the command that waits. The AI's own steps never answer its question. *Why:* on Linux the AI asked for the formula and
 pointed at the offer; the formula was taken and the run stood still, because only `ai.say` filled the answer.
+
+**D-129 Never two questions at once, and what the data say is not asked.** Everything that waits for a person has one place and one turn;
+the first keeps its place until it is answered (`docs/dev/questions.md` lists them all). No AI begins while the app asks which formula is right, and
+if the dispute arises during a run, the question of the AI is held back in the core and not put at all once the person has answered: it was
+mostly the same one. Solvent and kinds of experiments count as the data state them. A molecular formula the AI was given, by a person or
+by a file, it cannot change, not even with agreement: it says which signals speak against it and why, and a person changes it. What an AI entered
+itself it may correct. *Why:* in 0.1.3 the offer of the app and the question of the AI stood there together, about the same formula. An
+instruction alone would not do, because an AI may not follow it. *Rejected:* keeping the wish to change a formula as a question with yes and no;
+everything rests on the formula, and a click on "yes" is given too easily for that.
 
 **D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
 verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.

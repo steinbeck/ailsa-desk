@@ -162,7 +162,7 @@ candidate has it. While a search is running, `live` and the events of its job te
 | `journal_text` | `style`, `positions` | `JournalText`: text for the supporting information, and what does not add up |
 | `export` | `export`: `Export`, `path` | writes a file; the ending of the name chooses the format. `Text` if the file could not hold everything, otherwise null |
 | `project.save_clean` | `path` | `Cleaned`: writes a copy without AI transcripts and names from the files; what may still name something |
-| `formula.offers` | | `FormulaOffer[]`: molecular formulas that files beside the measured data state, other than the one entered, and that nobody has answered yet |
+| `formula.offers` | | `FormulaOffer[]`: molecular formulas that files state, other than the one entered, and that nobody has answered yet. The one all files agree on is not among them: the import takes it. As long as the list is not empty, `ai.start` and `ai.resume` refuse with `formula_open` |
 | `import.report` | `source` | `ImportReport`: what was found in an imported folder, what could not be read and why, and files opened together with it that failed |
 | `record.structure` | | `FromFile` or null: the structure of the NMReDATA record the project began with, with the assignment of the project |
 

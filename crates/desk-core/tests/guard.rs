@@ -151,7 +151,11 @@ fn settings_and_formula_of_a_person_stay() {
     let formula =
         |f: &str| Command::SampleSet { formula: Some(f.into()), charge: None, solvent: None, exact_mass: None };
     by_hand(&mut desk, formula("C10H14O"));
-    assert_eq!(code(by_ai(&mut desk, formula("C10H16O"))), "human_decision");
+    // Not even with agreement: an AI says what does not fit, and a person changes it.
+    assert_eq!(code(by_ai(&mut desk, formula("C10H16O"))), "not_allowed");
+    let ion = Command::SampleSet { formula: None, charge: Some(1), solvent: None, exact_mass: None };
+    assert_eq!(code(by_ai(&mut desk, ion)), "not_allowed");
+    assert!(by_ai(&mut desk, formula("C10H14O")).is_ok(), "the same one again changes nothing");
     let solvent = Command::SampleSet { formula: None, charge: None, solvent: Some("CDCl3".into()), exact_mass: None };
     assert!(by_ai(&mut desk, solvent).is_ok());
     let settings = |time: Option<u32>, long: Option<u8>| Command::SearchSet {
@@ -167,6 +171,15 @@ fn settings_and_formula_of_a_person_stay() {
     by_hand(&mut desk, settings(Some(77), None));
     assert!(by_ai(&mut desk, settings(None, Some(1))).is_ok());
     assert_eq!(code(by_ai(&mut desk, settings(Some(5), None))), "human_decision");
+}
+
+#[test]
+fn a_formula_of_its_own_an_ai_may_correct() {
+    let mut desk = desk();
+    let formula =
+        |f: &str| Command::SampleSet { formula: Some(f.into()), charge: None, solvent: None, exact_mass: None };
+    assert!(by_ai(&mut desk, formula("C10H14O")).is_ok());
+    assert!(by_ai(&mut desk, formula("C10H16O")).is_ok());
 }
 
 #[test]

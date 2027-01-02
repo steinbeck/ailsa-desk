@@ -219,6 +219,11 @@ pub fn given(case: &Case, history: &History) -> Vec<Claim> {
                 "Die Summenformel stammt aus der Datei „{}“; ein Mensch hat sie übernommen.";
                 state.sample().formula_file.unwrap_or_default()
             ),
+            Origin::Measured if state.sample().formula_file.is_some() => text!(
+                "The molecular formula comes from the file “{}” beside the measured data; the app took it from there.",
+                "Die Summenformel stammt aus der Datei „{}“ bei den Messdaten; die App hat sie dort übernommen.";
+                state.sample().formula_file.unwrap_or_default()
+            ),
             Origin::Human => {
                 text!("A person entered the molecular formula.", "Die Summenformel hat ein Mensch eingetragen.")
             }

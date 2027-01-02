@@ -9,12 +9,12 @@ import { request, run } from "../core/client";
 import { useFormulaOffers } from "../core/formulaOffers";
 import { attempt } from "../core/notice";
 import { usePreferences } from "../core/preferences";
-import { useAll } from "../core/project";
+import { useAll, useSample } from "../core/project";
 import { openDialog, useStage } from "../core/stage";
 import type { Needs } from "../generated/Needs";
 import { language, said, useT } from "../i18n";
 import { useConclusion } from "../panels/Conclude";
-import { FormulaOffers } from "../panels/FormulaOffers";
+import { FormulaQuestion } from "../panels/FormulaQuestion";
 import { Button } from "../parts";
 import { Choose } from "../parts/Choose";
 import { Window } from "../parts/Window";
@@ -34,7 +34,9 @@ export function AiStartWindow() {
 }
 
 function StartForm({ reviews }: { reviews: boolean }) {
-  const { offers: fromFiles } = useFormulaOffers();
+  const disputed = useFormulaOffers(s => s.offers.length > 0) && !reviews;
+  const unknown = !useSample()?.formula && !reviews;
+  const [formula, setFormula] = useState("");
   const t = useT();
   const { services, usual } = usePreferences(p => p.ai);
   const conclusion = useConclusion();
@@ -80,6 +82,11 @@ function StartForm({ reviews }: { reviews: boolean }) {
   const start = async () => {
     if (!needs) return;
     setBusy(true);
+    // Said here, the AI need not ask for it.
+    if (unknown && formula.trim() && !(await attempt(run("sample.set", { formula })))) {
+      setBusy(false);
+      return;
+    }
     const { recipient, address, kinds } = needs;
     const allowed = needs.agreed || needs.here || (await attempt(run("consent.give", { recipient, address, kinds })));
     const limits = limitsFrom(amount, priced);
@@ -105,6 +112,18 @@ function StartForm({ reviews }: { reviews: boolean }) {
           <Button look="primary" onPress={() => openDialog("settings", "ai")}>
             {t("ai.setUp")}
           </Button>
+        </div>
+      </div>
+    );
+  }
+  if (disputed) {
+    // One question at a time, and this one comes first: what the AI does rests on it.
+    return (
+      <div className="conclude ai-begin">
+        <p>{t("ai.formulaFirst")}</p>
+        <FormulaQuestion className="ai-formula" />
+        <div className="conclude-end">
+          <Button onPress={() => openDialog(null)}>{t("cancel")}</Button>
         </div>
       </div>
     );
@@ -167,6 +186,21 @@ function StartForm({ reviews }: { reviews: boolean }) {
         </div>
         {offer ? <p className="small soft">{said(offer.says)}</p> : null}
       </div>
+      {unknown ? (
+        <div>
+          <label className="ai-limit">
+            {t("ai.formula")}
+            <input
+              className="ai-first-formula"
+              value={formula}
+              onChange={e => setFormula(e.target.value)}
+              placeholder={t("sample.formulaHint")}
+              spellCheck={false}
+            />
+          </label>
+          <p className="small soft">{t("ai.formulaHint")}</p>
+        </div>
+      ) : null}
       {needs ? <Leaves needs={needs} /> : null}
       <OtherAgreements besides={needs} />
       {reviews ? null : (
@@ -186,12 +220,6 @@ function StartForm({ reviews }: { reviews: boolean }) {
           <p className="small soft">{t("ai.costUnknown")}</p>
         ) : null}
       </div>
-      {fromFiles.length > 0 && !reviews ? (
-        <section className="ai-formula" aria-label={t("offer.title")}>
-          <p className="attention">{t("ai.formulaFirst")}</p>
-          <FormulaOffers />
-        </section>
-      ) : null}
       <div className="conclude-end">
         {needs && !needs.agreed ? (
           <Checkbox className="check ai-agree" isSelected={agrees} onChange={setAgrees}>

@@ -1,9 +1,11 @@
 //! A molecular formula that lies beside the measured data: in a small text file that holds nothing else, or in a structure.
 //!
-//! It is offered and never taken silently. The text of such a file is data: it is compared with the one form a formula has, and
-//! whatever is more than that makes the file unusable. Nothing of it is kept but the formula and the name of the file, and
-//! before a person agreed an AI hears neither of them. Of a structure only the formula is worked out. The structure would be the
-//! solution, so it is not kept, not shown and not compared with anything.
+//! The one formula all files state counts without a question, as a step of the app that can be taken back. A person is asked once
+//! where files, or a file and the entry, disagree, where a file may belong to another sample, and always where the formula comes
+//! from a structure. An entered formula is never replaced. The text of such a file is data: it is compared with the one form a
+//! formula has, and whatever is more than that makes the file unusable. Nothing of it is kept but the formula and the name of the
+//! file. The name an AI never hears. Of a structure only the formula is worked out. The structure would be the solution, so it is
+//! not kept, not shown and not compared with anything.
 
 use crate::app::App;
 use crate::chem::{Chem, ChemError};
@@ -34,6 +36,11 @@ const MOST_STRUCTURE: u64 = 1_000_000;
 /// So many files are looked at; a folder with more of them holds something else.
 const MOST_FILES: usize = 400;
 const MOST_STRUCTURES: usize = 5;
+/// Files that can hold the measurements of a sample of their own.
+const DATA: &[&str] = &[
+    "zip", "7z", "rar", "tar", "gz", "tgz", "dx", "jdx", "jcamp", "jdf", "nmrml", "mzml", "nmredata", "mnova", "ft1",
+    "ft2",
+];
 
 /// A formula a file states, as the report of an import keeps it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -45,6 +52,9 @@ pub struct FoundFormula {
     pub structure: bool,
     /// The file lies beside the folder that was opened, not in it.
     pub beside: bool,
+    /// Other samples may lie there as well, and it could mean one of them.
+    #[serde(default)]
+    pub unclear: bool,
 }
 
 /// A formula waiting for the answer of a person, with every file that states it.
@@ -166,6 +176,10 @@ fn is_structure(path: &str) -> bool {
     name(path).rsplit_once('.').is_some_and(|(_, e)| e.eq_ignore_ascii_case("mol") || e.eq_ignore_ascii_case("sdf"))
 }
 
+fn holds_data(name: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(_, e)| DATA.iter().any(|d| e.eq_ignore_ascii_case(d)))
+}
+
 /// Few enough carbons and a word of the laboratory looks like a formula: `CHCl3`, `CO`. Without a name that promises one, a
 /// formula has to be that of a substance somebody would elucidate.
 fn stands_alone(formula: &Formula) -> bool {
@@ -186,7 +200,8 @@ impl Found {
         match content.map_or(Reading::Other, read) {
             Reading::Formula(formula, charge) if promises(path) || stands_alone(&formula) => {
                 let formula = formula.to_string();
-                self.formulas.push(FoundFormula { path: path.to_owned(), formula, charge, structure: false, beside });
+                let path = path.to_owned();
+                self.formulas.push(FoundFormula { path, formula, charge, structure: false, beside, unclear: false });
             }
             Reading::Impossible(formula) if promises(path) => self.unusable.push(unusable(text!(
                 "no closed-shell molecule has the formula {}",
@@ -205,7 +220,8 @@ impl Found {
             Ok(list) => {
                 for (formula, charge) in list {
                     let formula = formula.to_string();
-                    let one = FoundFormula { path: path.to_owned(), formula, charge, structure: true, beside: false };
+                    let path = path.to_owned();
+                    let one = FoundFormula { path, formula, charge, structure: true, beside: false, unclear: false };
                     if !self.formulas.contains(&one) {
                         self.formulas.push(one);
                     }
@@ -306,8 +322,9 @@ pub fn within(chem: &Chem, source: &dyn Source, measured: &[String]) -> Found {
 }
 
 /// Looks at the small files beside what was opened. Structures there may belong to anything and are left alone. A folder is
-/// looked at once, however many of its measurements were chosen.
-pub fn beside(opened: &Path, looked_at: &mut BTreeSet<PathBuf>) -> Found {
+/// looked at once, however many of its measurements were chosen. `all` is everything that is opened together. Around one
+/// measurement (`single`) lie the others of the same sample; around a whole sample there may be other samples.
+pub fn beside(opened: &Path, all: &[PathBuf], single: bool, looked_at: &mut BTreeSet<PathBuf>) -> Found {
     let mut found = Found::default();
     let Ok(opened) = opened.canonicalize() else { return found };
     let Some(folder) = opened.parent() else { return found };
@@ -315,9 +332,12 @@ pub fn beside(opened: &Path, looked_at: &mut BTreeSet<PathBuf>) -> Found {
         return found;
     }
     let Ok(list) = std::fs::read_dir(folder) else { return found };
+    let all: Vec<PathBuf> = all.iter().filter_map(|p| p.canonicalize().ok()).collect();
     let mut wanted: Vec<(String, PathBuf)> = Vec::new();
+    let mut others = false;
     for item in list.flatten().take(MOST_FILES * 10) {
         let name = item.file_name().to_string_lossy().into_owned();
+        others |= !name.starts_with('.') && !all.contains(&item.path()) && (item.path().is_dir() || holds_data(&name));
         let small = item.metadata().is_ok_and(|m| m.is_file() && m.len() > 0 && m.len() <= MOST_BYTES);
         if small && !name.starts_with('.') && item.path() != opened {
             wanted.push((name, item.path()));
@@ -331,6 +351,9 @@ pub fn beside(opened: &Path, looked_at: &mut BTreeSet<PathBuf>) -> Found {
             found.text(&name, Some(&content), true);
         }
     }
+    for one in &mut found.formulas {
+        one.unclear = others && !single;
+    }
     found
 }
 
@@ -339,51 +362,125 @@ fn key(source: &Id, offer: usize) -> String {
     format!("{source}#{offer}")
 }
 
-/// Formulas of files that differ from the one entered and that nobody has answered yet, one for each formula.
-pub fn offers(app: &App, state: &State) -> Result<Vec<FormulaOffer>, Refusal> {
-    let sample = state.sample();
-    let mut list: Vec<FormulaOffer> = Vec::new();
+/// A formula as the report of an import keeps it, with its place there.
+struct Stated {
+    source: Id,
+    offer: usize,
+    found: FoundFormula,
+}
+
+impl Stated {
+    fn is(&self, formula: &str, charge: i8) -> bool {
+        self.found.formula == formula && self.found.charge == charge
+    }
+    fn is_declined(&self, sample: &Sample) -> bool {
+        sample.formulas_declined.contains(&key(&self.source, self.offer))
+    }
+    /// Differs from the entry, and nobody has said anything about it.
+    fn waits(&self, sample: &Sample) -> bool {
+        !self.is(&sample.formula, sample.charge) && !self.is_declined(sample)
+    }
+}
+
+/// Everything the files of this project state.
+fn stated(app: &App, state: &State) -> Result<Vec<Stated>, Refusal> {
+    let mut list = Vec::new();
     for source in state.all::<SourceFiles>() {
-        for (n, one) in app.import_report(&source.id)?.formulas.into_iter().enumerate() {
-            let answered = sample.formulas_declined.contains(&key(&source.id, n));
-            if answered || (one.formula == sample.formula && one.charge == sample.charge) {
-                continue;
-            }
-            if let Some(same) = list.iter_mut().find(|o| o.formula == one.formula && o.charge == one.charge) {
-                if !same.files.iter().any(|f| f.path == one.path) {
-                    same.files.push(one);
-                }
-                continue;
-            }
-            list.push(FormulaOffer {
-                source: source.id.clone(),
-                offer: u32::try_from(n).unwrap_or(u32::MAX),
-                formula: one.formula.clone(),
-                charge: one.charge,
-                files: vec![one],
-            });
+        for (offer, found) in app.import_report(&source.id)?.formulas.into_iter().enumerate() {
+            list.push(Stated { source: source.id.clone(), offer, found });
         }
     }
     Ok(list)
 }
 
-/// Turns down whatever is still waiting.
-fn decline_all(app: &App, state: &State, sample: &mut Sample) -> Result<usize, Refusal> {
-    let mut count = 0;
-    for source in state.all::<SourceFiles>() {
-        for (n, one) in app.import_report(&source.id)?.formulas.iter().enumerate() {
-            let key = key(&source.id, n);
-            let other = one.formula != sample.formula || one.charge != sample.charge;
-            if other && !sample.formulas_declined.contains(&key) {
-                sample.formulas_declined.push(key);
-                count += 1;
+/// Formulas of files that differ from the one entered and that nobody has answered yet, one for each formula. As long as there
+/// is one, the app is asking, and nobody else asks (see `docs/dev/questions.md`).
+pub fn offers(app: &App, state: &State) -> Result<Vec<FormulaOffer>, Refusal> {
+    let sample = state.sample();
+    let mut list: Vec<FormulaOffer> = Vec::new();
+    for one in stated(app, state)?.into_iter().filter(|s| s.waits(&sample)) {
+        if let Some(same) = list.iter_mut().find(|o| one.is(&o.formula, o.charge)) {
+            if !same.files.iter().any(|f| f.path == one.found.path) {
+                same.files.push(one.found);
             }
+            continue;
         }
+        list.push(FormulaOffer {
+            source: one.source,
+            offer: u32::try_from(one.offer).unwrap_or(u32::MAX),
+            formula: one.found.formula.clone(),
+            charge: one.found.charge,
+            files: vec![one.found],
+        });
     }
-    Ok(count)
+    Ok(list)
 }
 
-/// Takes the formula of a file. The person has seen the others as well, so those are answered with it.
+/// True while the app asks the person which formula is right.
+pub fn is_asking(app: &App) -> bool {
+    app.state().and_then(|state| offers(app, &state)).is_ok_and(|list| !list.is_empty())
+}
+
+/// What an AI hears that wants something the answer decides.
+pub fn first_the_answer() -> Refusal {
+    Refusal {
+        code: "formula_open".into(),
+        text: text!(
+            "The app is asking which molecular formula is right. That is answered first.",
+            "Die App fragt gerade, welche Summenformel stimmt. Erst kommt die Antwort darauf."
+        ),
+    }
+}
+
+/// After an import: the one formula all files agree on counts without a question. It is a step of the app and says where it
+/// comes from. Not taken are a formula that only a structure or a file of doubtful belonging states, and one that was turned
+/// down before.
+pub fn settle(app: &Arc<App>) -> Result<(), Refusal> {
+    let state = app.state()?;
+    let sample = state.sample();
+    if !sample.formula.is_empty() {
+        return Ok(());
+    }
+    let all = stated(app, &state)?;
+    let waiting: Vec<&Stated> = all.iter().filter(|s| s.waits(&sample)).collect();
+    let Some(one) = waiting.iter().find(|s| !s.found.structure && !s.found.unclear) else { return Ok(()) };
+    let same = |s: &Stated| s.is(&one.found.formula, one.found.charge);
+    if waiting.iter().all(|s| same(s)) && !all.iter().any(|s| same(s) && s.is_declined(&sample)) {
+        let offer = u32::try_from(one.offer).unwrap_or(u32::MAX);
+        take(app, &Actor::App, None, &one.source, offer)?;
+    }
+    Ok(())
+}
+
+/// Turns down whatever differs from the entry and is still waiting.
+fn decline_all(stated: &[Stated], sample: &mut Sample) -> usize {
+    let keys: Vec<String> = stated.iter().filter(|s| s.waits(sample)).map(|s| key(&s.source, s.offer)).collect();
+    let count = keys.len();
+    sample.formulas_declined.extend(keys);
+    count
+}
+
+/// Somebody enters a formula or its charge. A person has seen what the files state, in the field or in the question, so they have
+/// answered with it. An AI does not answer for them.
+pub fn entered(app: &Arc<App>, actor: &Actor, command: Command, why: Option<String>) -> Result<Receipt, Refusal> {
+    let stated = stated(app, &*app.state()?)?;
+    if matches!(actor, Actor::Ai { .. }) && is_asking(app) {
+        return Err(first_the_answer());
+    }
+    let person = *actor == Actor::Human;
+    app.change(|desk| {
+        desk.run_with(actor, command, why, |tx, _| {
+            let sample = tx.get::<Sample>(&"sample".into()).cloned();
+            if let Some(mut sample) = sample.filter(|_| person)
+                && decline_all(&stated, &mut sample) > 0
+            {
+                tx.put(sample);
+            }
+        })
+    })
+}
+
+/// Takes the formula of a file. Whoever chooses has seen the others as well, so those are answered with it.
 pub fn take(app: &Arc<App>, actor: &Actor, why: Option<String>, source: &Id, offer: u32) -> Result<Receipt, Refusal> {
     let state = app.state()?;
     let report = app.import_report(source)?;
@@ -396,10 +493,11 @@ pub fn take(app: &Arc<App>, actor: &Actor, why: Option<String>, source: &Id, off
     let mut sample = state.sample();
     sample.formula.clone_from(&one.formula);
     sample.charge = one.charge;
-    sample.formula_origin = Some(Origin::of(actor));
+    // Nobody is quoted with what the app read off a file by itself.
+    sample.formula_origin = Some(if *actor == Actor::App { Origin::Measured } else { Origin::of(actor) });
     sample.formula_file = Some(name(&one.path).to_owned());
     sample.formulas_declined.retain(|k| *k != key(source, offer as usize));
-    decline_all(app, &state, &mut sample)?;
+    decline_all(&stated(app, &state)?, &mut sample);
     let shown = with_charge(&one.formula, one.charge);
     let file = name(&one.path);
     let text = if one.structure {
@@ -417,7 +515,7 @@ pub fn take(app: &Arc<App>, actor: &Actor, why: Option<String>, source: &Id, off
 pub fn decline(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Receipt, Refusal> {
     let state = app.state()?;
     let mut sample = state.sample();
-    if decline_all(app, &state, &mut sample)? == 0 {
+    if decline_all(&stated(app, &state)?, &mut sample) == 0 {
         return Err(Refusal::invalid(text!(
             "No file states another molecular formula.",
             "Keine Datei nennt eine andere Summenformel."

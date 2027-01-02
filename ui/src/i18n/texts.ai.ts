@@ -23,9 +23,19 @@ export const aiTexts = define({
     de: "Herkunft, vermutete Stoffklasse, woran Du zweifelst. Nenne den Namen nicht, wenn Du eine unabhängige Antwort willst.",
   },
   "ai.formulaFirst": {
-    en: "A file beside your measured data states a molecular formula. Settle that here: an AI may not take it for you, and without a formula no structure can be searched.",
-    de: "Eine Datei neben Deinen Messdaten nennt eine Summenformel. Kläre das hier: Eine KI darf sie nicht für Dich übernehmen, und ohne Formel lässt sich keine Struktur suchen.",
+    en: "One question about your data first. Only structures with this formula are searched, so the AI starts after that.",
+    de: "Zuerst eine Frage zu Deinen Daten. Gesucht werden nur Strukturen mit dieser Formel, deshalb beginnt die KI danach.",
   },
+  "ai.formula": { en: "Molecular formula", de: "Summenformel" },
+  "ai.formulaHint": {
+    en: "Without it no structure can be searched. Left empty, the AI asks you for it or for an exact mass.",
+    de: "Ohne sie lässt sich keine Struktur suchen. Bleibt das Feld leer, fragt Dich die KI danach oder nach einer exakten Masse.",
+  },
+  "ai.asksNext": {
+    en: "It has a question for you. It comes after the one that is open now.",
+    de: "Sie hat eine Frage an Dich. Die kommt nach der, die gerade offen ist.",
+  },
+  "ai.stopAi": { en: "Stop the AI", de: "KI beenden" },
   "ai.limit": { en: "Stop at", de: "Beenden bei" },
   "ai.limitUsd": { en: "US dollars", de: "US-Dollar" },
   "ai.limitTokens": { en: "thousand tokens", de: "Tausend Token" },

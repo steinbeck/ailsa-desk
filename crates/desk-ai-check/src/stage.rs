@@ -163,6 +163,7 @@ impl Stage {
         let (news, events, lines) = (self.news.clone(), self.events.clone(), self.lines.clone());
         let (told, began) = (self.order.clone(), self.order.clone());
         Host {
+            asking: Arc::new(|| false),
             tools: self.bench.clone(),
             news: Arc::new(move || {
                 let news = news.lock().unwrap().take();

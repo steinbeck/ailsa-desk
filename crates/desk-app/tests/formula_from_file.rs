@@ -1,4 +1,5 @@
-//! A molecular formula in a file beside the measured data is offered to the person, and only what they accept counts.
+//! A molecular formula in a file beside the measured data counts without a question. The app asks once where files, or a file and
+//! the entry, disagree, and always where the formula comes from a structure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod bench;
@@ -8,7 +9,7 @@ use desk_ai::{Call, Tools};
 use desk_app::ai::tools::{Access, CaseTools};
 use desk_app::output::clean;
 use desk_core::command::Command;
-use desk_core::model::{Actor, Sample, SourceFiles, Spectrum};
+use desk_core::model::{Actor, Origin, Sample, SourceFiles, Spectrum};
 use desk_core::store::Store;
 use serde_json::{Value, json};
 use std::io::Write;
@@ -99,24 +100,93 @@ fn hears(b: &Bench, tool: &str) -> String {
     answer.text
 }
 
+/// The formula that counts, and the file it is from.
+fn taken(b: &Bench) -> (String, Option<String>) {
+    let now = sample(b);
+    (now.formula, now.formula_file)
+}
+
 #[test]
-fn a_formula_beside_the_measurements_is_offered_and_taken_only_on_demand() {
+fn a_formula_beside_the_measurements_counts_without_a_question() {
     let b = opened(&[("molecularformula.txt", "C10H14O2\n")]);
     assert!(b.app.state().unwrap().all::<Spectrum>().count() >= 2);
-    assert_eq!(waiting(&b), one("C10H14O2", "molecularformula.txt"));
-    assert_eq!(sample(&b).formula, "", "nothing is taken silently");
-    take(&b, 0);
-    let now = sample(&b);
-    assert_eq!((now.formula.as_str(), now.formula_file.as_deref()), ("C10H14O2", Some("molecularformula.txt")));
-    assert!(now.formula_origin.unwrap().is_decision(), "a person stands behind it, so no AI changes it unasked");
+    assert_eq!(taken(&b), ("C10H14O2".into(), Some("molecularformula.txt".into())));
+    assert_eq!(sample(&b).formula_origin, Some(Origin::Measured), "no person is quoted with it");
     assert!(offers(&b).is_empty());
-    let said = b.app.with_desk(|d| Ok(d.journal().entries().last().unwrap().text.clone())).unwrap();
+    let (who, said) = b
+        .app
+        .with_desk(|d| {
+            let last = d.journal().entries().last().unwrap();
+            Ok((last.actor.clone(), last.text.clone()))
+        })
+        .unwrap();
+    assert_eq!(who, Actor::App);
     assert_eq!(said.en, "Took the formula C10H14O2 from the file “molecularformula.txt”");
     assert_eq!(said.de, "Summenformel C10H14O2 aus der Datei „molecularformula.txt“ übernommen");
-    // Whoever types another one has not got it from the file.
+
+    // It is a step of its own: taking it back leaves the spectra, and then it is offered.
+    b.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
+    assert_eq!(taken(&b), (String::new(), None));
+    assert!(b.app.state().unwrap().all::<Spectrum>().count() >= 2);
+    assert_eq!(waiting(&b), one("C10H14O2", "molecularformula.txt"));
+    take(&b, 0);
+    assert_eq!(sample(&b).formula_origin, Some(Origin::Human), "now a person stands behind it");
+}
+
+#[test]
+fn whoever_types_a_formula_has_answered() {
+    let b = opened(&[("molecularformula.txt", "C10H14O2\n")]);
     enter(&b, "C9H10O");
-    assert_eq!(sample(&b).formula_file, None);
-    assert_eq!(waiting(&b).len(), 1, "now they disagree, and that is asked");
+    assert_eq!(taken(&b), ("C9H10O".into(), None));
+    assert!(offers(&b).is_empty(), "they saw the other one in the field");
+    // The same for an empty field, and a later look at the same folder does not fill it again.
+    let b = opened(&[("molecularformula.txt", "C10H14O2\n")]);
+    enter(&b, "");
+    assert_eq!(taken(&b), (String::new(), None));
+    assert!(offers(&b).is_empty());
+    import(&b, &b.folder.path().join("measured/sample-7"));
+    assert_eq!(taken(&b), (String::new(), None));
+    assert_eq!(waiting(&b).len(), 1, "opened once more it is worth a question, but not more");
+    // While files disagree, typing one settles it as well.
+    let b = opened(&[("formula-old.txt", "C10H14O2"), ("formula.txt", "C10H16O2")]);
+    enter(&b, "C10H18O2");
+    assert!(offers(&b).is_empty());
+    let b = opened(&[("formula-old.txt", "C10H14O2"), ("formula.txt", "C10H16O2")]);
+    enter(&b, "C10H16O2");
+    assert!(offers(&b).is_empty());
+}
+
+/// The AI is at work here and has heard of everything so far.
+fn admit(b: &Bench) {
+    b.app
+        .with_desk(|d| {
+            let last = d.journal().last_step();
+            d.guard().saw("ai1", last);
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn an_ai_never_changes_the_formula_it_was_given() {
+    let b = opened(&[("molecularformula.txt", "C10H14O2\n")]);
+    let set = |formula: &str| {
+        let ai = Actor::Ai { run: "ai1".into(), model: "test".into() };
+        admit(&b);
+        let tools = CaseTools::new(Arc::clone(&b.app), ai, Access::Solve);
+        tools.call("sample.set", json!({ "formula": formula, "why": "The mass fits better." }), &Call::alone())
+    };
+    let refused = set("C9H10O");
+    assert!(refused.is_error && refused.text.contains("say"), "{}", refused.text);
+    assert_eq!(sample(&b).formula, "C10H14O2");
+    // While the app asks which one is right, an AI does not answer for the person.
+    let b = opened(&[("formula-old.txt", "C10H14O2"), ("formula.txt", "C10H16O2")]);
+    let ai = Actor::Ai { run: "ai1".into(), model: "test".into() };
+    admit(&b);
+    let tools = CaseTools::new(Arc::clone(&b.app), ai, Access::Solve);
+    let input = json!({ "formula": "C10H14O2", "why": "It fits the spectra." });
+    assert!(tools.call("sample.set", input, &Call::alone()).is_error);
+    assert_eq!(sample(&b).formula, "");
 }
 
 #[test]
@@ -124,18 +194,18 @@ fn ways_people_write_it() {
     for content in ["Summenformel:\nC10H14O2\n", "\n\nC10H14O2", "C10 H14 O2", "C 10 H 14 O 2\r\n", "Formula: C₁₀H₁₄O₂"]
     {
         let b = opened(&[("Summenformel.txt", content)]);
-        assert_eq!(waiting(&b), one("C10H14O2", "Summenformel.txt"), "{content:?}");
+        assert_eq!(taken(&b), ("C10H14O2".into(), Some("Summenformel.txt".into())), "{content:?}");
     }
     // The content is enough, whatever the file is called.
     let b = opened(&[("read me first", "C10H14O2")]);
-    assert_eq!(waiting(&b), one("C10H14O2", "read me first"));
+    assert_eq!(taken(&b), ("C10H14O2".into(), Some("read me first".into())));
 }
 
 #[test]
 fn prose_is_passed_over_and_said_once_where_the_name_promised_a_formula() {
     let prose = "The substance was isolated from the leaves and is probably an ester.";
     let b = opened(&[("formula.txt", prose), ("notes.txt", prose), ("solvent.txt", "CHCl3")]);
-    assert!(offers(&b).is_empty());
+    assert!(offers(&b).is_empty() && sample(&b).formula.is_empty());
     let unusable = unusable(&b);
     assert_eq!(unusable.len(), 1, "{unusable:?}");
     assert_eq!(unusable[0].0, "formula.txt");
@@ -145,6 +215,7 @@ fn prose_is_passed_over_and_said_once_where_the_name_promised_a_formula() {
 #[test]
 fn files_that_disagree_are_asked_about() {
     let b = opened(&[("formula-old.txt", "C10H14O2"), ("formula.txt", "C10H16O2"), ("again.txt", "C10H16O2")]);
+    assert_eq!(sample(&b).formula, "", "nothing is taken where files disagree");
     let both = waiting(&b);
     assert_eq!(both.len(), 2, "{both:?}");
     assert!(both.contains(&("C10H16O2".into(), vec!["formula.txt".into(), "again.txt".into()])), "{both:?}");
@@ -181,13 +252,13 @@ fn archives_and_the_folder_above_are_looked_at_and_measurements_are_not() {
     let b = empty();
     let inner = folder(b.folder.path(), &[("molecularformula.txt", "C10H14O2")]);
     import(&b, &inner.join("1"));
-    assert_eq!(waiting(&b), one("C10H14O2", "molecularformula.txt"));
-    assert_eq!(offers(&b)[0]["files"][0]["beside"], true);
+    assert_eq!(taken(&b), ("C10H14O2".into(), Some("molecularformula.txt".into())));
     // All of them at once: the folder is asked once.
     let b = empty();
     let paths = ["1", "2"].map(|n| inner.join(n).to_string_lossy().into_owned());
     b.run(Command::DataImport { paths: paths.to_vec() });
-    assert_eq!(offers(&b)[0]["files"].as_array().unwrap().len(), 1);
+    assert_eq!(taken(&b).0, "C10H14O2");
+    assert!(offers(&b).is_empty());
 
     // In an archive, with the folder in it.
     let b = empty();
@@ -207,13 +278,36 @@ fn archives_and_the_folder_above_are_looked_at_and_measurements_are_not() {
     }
     zip.finish().unwrap();
     import(&b, &archive);
-    assert_eq!(waiting(&b), one("C10H14O2", "sample-7/molecularformula.txt"));
+    assert_eq!(taken(&b), ("C10H14O2".into(), Some("molecularformula.txt".into())));
 
     // A measurement has files of its own; what stands in one of them says nothing about the substance.
     let b = opened(&[("1/pdata/1/title", "C10H14O2"), ("1/comment", "C10H14O2")]);
-    assert!(offers(&b).is_empty(), "{:?}", waiting(&b));
+    assert!(offers(&b).is_empty() && sample(&b).formula.is_empty(), "{:?}", waiting(&b));
     let b = opened(&[("1/formula.txt", "C10H14O2")]);
-    assert_eq!(waiting(&b), one("C10H14O2", "1/formula.txt"), "unless its name says so");
+    assert_eq!(taken(&b), ("C10H14O2".into(), Some("formula.txt".into())), "unless its name says so");
+}
+
+/// A file beside the folder of a sample can mean another sample that lies there as well.
+#[test]
+fn beside_several_samples_the_app_asks() {
+    let b = empty();
+    let sample_7 = folder(b.folder.path(), &[]);
+    std::fs::write(sample_7.parent().unwrap().join("formula.txt"), "C10H14O2").unwrap();
+    import(&b, &sample_7);
+    assert_eq!(taken(&b), ("C10H14O2".into(), Some("formula.txt".into())), "nothing else there can be meant");
+
+    for other in ["sample-8/1/fid", "sample-8.zip", "sample-8.jdx"] {
+        let b = empty();
+        let sample_7 = folder(b.folder.path(), &[]);
+        let above = sample_7.parent().unwrap();
+        std::fs::write(above.join("formula.txt"), "C10H14O2").unwrap();
+        std::fs::create_dir_all(above.join(other).parent().unwrap()).unwrap();
+        std::fs::write(above.join(other), [0u8; 400]).unwrap();
+        import(&b, &sample_7);
+        assert_eq!(taken(&b), (String::new(), None), "{other}");
+        assert_eq!(waiting(&b), one("C10H14O2", "formula.txt"), "{other}");
+        assert_eq!(offers(&b)[0]["files"][0]["beside"], true);
+    }
 }
 
 /// The text of a file is data. An AI hears neither what stands in it nor how the file is called.
@@ -233,14 +327,16 @@ fn instructions_in_the_file_reach_nobody() {
         }
     }
 
-    let b = opened(&[(name, "C10H16O")]);
+    // While files disagree, the app asks, and the AI hears only that.
+    let b = opened(&[(name, "C10H16O"), ("old formula of thujone.txt", "C10H18O")]);
     let before = hears(&b, "case.look");
     assert!(before.starts_with("Formula unknown"), "{before}");
-    assert!(before.contains("has not answered yet"), "{before}");
-    assert!(!before.contains("C10H16O") && !before.contains("thujone"), "{before}");
-    take(&b, 0);
+    assert!(before.contains("The app is asking the user which molecular formula is right"), "{before}");
+    assert!(!before.contains("C10H1") && !before.contains("thujone"), "{before}");
+
+    let b = opened(&[(name, "C10H16O")]);
     let after = hears(&b, "case.look");
-    let said = "Formula C10H16O (set by USER, who took it from a file beside the measured data)";
+    let said = "Formula C10H16O (from a file beside the measured data)";
     assert!(after.starts_with(said), "{after}");
     let history = hears(&b, "record.look");
     assert!(history.contains("took the molecular formula from a file"), "{history}");
@@ -250,7 +346,6 @@ fn instructions_in_the_file_reach_nobody() {
 #[test]
 fn a_copy_without_names_does_not_name_the_file() {
     let b = opened(&[("formula of thujone.txt", "C10H16O")]);
-    take(&b, 0);
     b.app.change(|desk| desk.undo(&Actor::Human)).unwrap();
     b.app.change(|desk| desk.redo(&Actor::Human)).unwrap();
     let path = b.folder.path().join("clean.ailsadesk");
@@ -278,6 +373,9 @@ fn of_a_structure_only_the_formula_is_used() {
     import(&b, &folder);
     assert_eq!(waiting(&b), vec![("C4H8O2".to_owned(), vec!["again.sdf".to_owned(), "ethyl acetate.mol".to_owned()])]);
     assert_eq!(offers(&b)[0]["files"][0]["structure"], true);
+    assert_eq!(sample(&b).formula, "", "of a structure nothing is taken without a person");
+    let said = hears(&b, "case.look");
+    assert!(said.contains("asking the user") && !said.contains("structure in") && !said.contains("C4H8O2"), "{said}");
     take(&b, 0);
     let state = b.app.state().unwrap();
     assert_eq!(state.sample().formula, "C4H8O2");
@@ -290,4 +388,19 @@ fn of_a_structure_only_the_formula_is_used() {
     }
     let said = hears(&b, "case.look") + &hears(&b, "record.look");
     assert!(!said.contains("acetate") && !said.contains("structure in"), "{said}");
+}
+
+#[test]
+fn a_structure_beside_a_formula_file_can_only_contradict_it() {
+    let Some(b) = bench::with_chemistry() else { return };
+    let agreeing = folder(b.folder.path(), &[("ethyl acetate.mol", STRUCTURE), ("formula.txt", "C4H8O2")]);
+    import(&b, &agreeing);
+    assert_eq!(taken(&b), ("C4H8O2".into(), Some("formula.txt".into())));
+    assert!(offers(&b).is_empty());
+
+    let Some(b) = bench::with_chemistry() else { return };
+    let other = folder(b.folder.path(), &[("ethyl acetate.mol", STRUCTURE), ("formula.txt", "C4H10O2")]);
+    import(&b, &other);
+    assert_eq!(taken(&b), (String::new(), None));
+    assert_eq!(waiting(&b).len(), 2);
 }

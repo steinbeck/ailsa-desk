@@ -9,7 +9,10 @@ import { language, said, tr, useT } from "../i18n";
 import { Button, Disclose } from "../parts";
 import { Icon } from "../parts/icons";
 
-const useKnown = create<{ recent: readonly Known[]; unsaved: readonly Known[] }>(() => ({ recent: [], unsaved: [] }));
+export const useKnown = create<{ recent: readonly Known[]; unsaved: readonly Known[] }>(() => ({
+  recent: [],
+  unsaved: [],
+}));
 
 const load = () => request<{ recent: Known[]; unsaved: Known[] }>("projects").then(useKnown.setState, () => {});
 const change = async (method: string, path: string) => {

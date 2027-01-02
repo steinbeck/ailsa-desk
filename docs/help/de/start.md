@@ -12,7 +12,7 @@ Neu hier? Die [Tour](action:tour.start) löst mit Dir in etwa zehn Minuten einen
 
 Zieh den Ordner vom Spektrometer auf das Fenster oder wähle **Spektren öffnen…**. Unter Windows und Linux sind es zwei Wege, **Ordner öffnen…** und **Dateien öffnen…**, weil die Dialoge dort nur eines von beidem anbieten. Ein ganzer Probenordner geht ebenso wie ein einzelnes Experiment, ein ZIP-Archiv oder eine einzelne Datei. Die Dateien bleiben, wo sie sind, und werden nie verändert; das Projekt behält eine Kopie.
 
-Am nützlichsten sind ¹³C, DEPT-135 oder ein editiertes HSQC, ¹H, HSQC, COSY und HMBC. Dazu brauchst Du die Summenformel, zum Beispiel aus der hochaufgelösten Massenspektrometrie. Steht sie allein in einer kleinen Textdatei neben den Spektren oder liegt dort eine Struktur (`.mol`, `.sdf`), bietet die App die Formel unter dem Feld dafür an, und Du entscheidest. Von einer Struktur verwendet sie nur die Formel.
+Am nützlichsten sind ¹³C, DEPT-135 oder ein editiertes HSQC, ¹H, HSQC, COSY und HMBC. Dazu brauchst Du die Summenformel, zum Beispiel aus der hochaufgelösten Massenspektrometrie. Steht sie allein in einer kleinen Textdatei neben den Spektren, übernimmt die App sie von dort und nennt die Datei unter dem Feld. Du kannst jederzeit eine andere hineinschreiben oder sie entfernen. Steht in Dateien Verschiedenes oder etwas anderes als das, was Du eingetragen hast, fragt die App einmal. Sie fragt auch, wenn dort nur eine Struktur (`.mol`, `.sdf`) liegt, und verwendet davon nur die Formel.
 
 ## Die nächste Frage
 

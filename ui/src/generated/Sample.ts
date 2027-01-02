@@ -9,7 +9,7 @@ export type Sample = { id: Id,
  */
 formula: string, formula_origin: Origin | null, 
 /**
- * Name of the file a person took the formula from, if it was not typed.
+ * Name of the file the formula is from, if it was not typed. Whether the app or a person took it, `formula_origin` says.
  */
 formula_file: string | null, 
 /**

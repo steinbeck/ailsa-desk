@@ -20,7 +20,7 @@ What concerns the user is implemented once, in `link.rs`, for all services:
 | | |
 |---|---|
 | Pause, taking over | the next tool call waits, and so does the next request; what is running is finished |
-| Question | the tool `ask_user`; the next message of the user is the answer, and so is a step the user takes in the app instead (D-128) |
+| Question | the tool `ask_user`; the next message of the user is the answer, and so is a step the user takes in the app instead (D-128). While the app itself asks something, the question is not put (`Host::asking`, [questions.md](questions.md)) |
 | Wish | a tool can ask the user to agree to one command (`Call::wish`); only `decide` answers it, a message does not |
 | Message | goes to the model with the next tool result, or begins another turn |
 | News | what the user changed is appended to the next tool result; the app supplies the words |
@@ -108,6 +108,8 @@ each request, wait for `stopped` beside everything else, and give each failure i
 `crates/desk-ai-check/tests/network.rs` with it.
 
 ## Asking before a decision of a person is changed
+
+The molecular formula is not among these: an AI that was given one cannot change it, with or without agreement (D-129).
 
 The core refuses such a command with `human_decision` and keeps the changes it would have made (`Desk::objected`).
 `desk-app/src/ai/wish.rs` puts them into words, `Wish` carries them with the reason to the window, and the same command goes
