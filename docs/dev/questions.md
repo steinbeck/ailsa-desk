@@ -6,9 +6,9 @@ Where the app or an AI waits for somebody, and the rules for it (decisions D-127
    them, and open to correction at any time.
 2. **Never two questions at once, and each in one place.** The first keeps its place until it is answered, the others wait.
 3. **What the app asks or knows, an AI does not ask.** While the app asks, `ask_user` and wishes of an AI are held back in the core
-   (`Link::until_the_app_has_its_answer`), and no run begins (`formula_open`).
-4. **An AI does not change what it was given.** If the formula does not fit the spectra, it says so with the reason. `sample.set` refuses the
-   change, and no agreement is asked for.
+   (`Link::until_the_app_has_its_answer`), and no run begins, neither one that works nor one that reviews (`formula_open`).
+4. **An AI does not change a formula that is entered,** whoever entered it. If it does not fit the spectra, it says so with the reason. `sample.set`
+   refuses the change, and no agreement is asked for.
 
 ## Every place
 
@@ -20,7 +20,7 @@ Waiting means: something does not go on, or a row of questions does not, before 
 | An AI: a question in words (`ask_user`) | the line at the top (`ai/AiBar.tsx`). Answered in words, or by doing in the app what it asks for | queue; held back in the core while the app asks |
 | An AI: agreement to change what a person decided | the line at the top. Only a clear yes or no counts | the same |
 | A program from outside: admission to this project | below the line at the top (`outside/Question.tsx`) | queue |
-| The start of an AI: agreement to what is sent, limit, a missing formula | one window that the person opened | the guide is silent meanwhile |
+| The start of an AI: agreement to what is sent, limit, a missing formula | one window that the person opened | queue: meanwhile nobody else asks. If a question was open before, the window says so and asks nothing |
 | A file would be replaced, unsaved work deleted | a window of its own over everything, about what the person has just pressed | answered before anything else can be pressed |
 | Whether the app may look for new versions | the start screen, once | after an interrupted project has been dealt with |
 | Dialogs of the system: open, save | the system | as above |

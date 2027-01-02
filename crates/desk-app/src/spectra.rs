@@ -1,6 +1,7 @@
 //! Spectra of the open project: taking them in, reading them again, and handing them to the interface.
 
 use crate::app::{App, lock};
+use crate::formula_file::FoundFormula;
 use crate::phase::{Outcome, Vendor, phase};
 use desk_core::command::Command;
 use desk_core::desk::Receipt;
@@ -368,22 +369,32 @@ pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt
     let (mut ready, mut failed) = (Vec::new(), Vec::new());
     let mut looked_at = BTreeSet::new();
     let all: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    let mut handed = Vec::new();
     for path in &all {
         match look_into(path) {
             Ok(mut one) => {
                 look_for_formulas(app, path, &all, &mut one, &mut looked_at);
                 ready.push(one);
             }
-            Err(not) => failed.push(*not),
+            Err(not) => match crate::formula_file::handed_over(path) {
+                Some(formula) => handed.push((path.clone(), formula)),
+                None => failed.push(*not),
+            },
         }
     }
-    let Some(last) = ready.pop() else {
+    doubt_what_is_partial(&mut ready, &mut handed);
+    let Some(mut last) = ready.pop() else {
         return Err(match failed.len() {
+            0 if !handed.is_empty() => Refusal::invalid(text!(
+                "That is a molecular formula and no spectrum. Open it together with the spectra, or enter it.",
+                "Das ist eine Summenformel und kein Spektrum. Öffne sie zusammen mit den Spektren, oder trage sie ein."
+            )),
             0 => Refusal::invalid(text!("Nothing was chosen.", "Es wurde nichts ausgewählt.")),
             1 => failed.remove(0).refusal,
             _ => none_opened(&failed),
         });
     };
+    last.report.formulas.extend(handed.into_iter().map(|(_, formula)| formula));
     for one in ready {
         put_in(app, actor, one, &[])?;
     }
@@ -397,6 +408,8 @@ pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt
 
 /// What a file or folder holds, before anything of it is in the project. Measured values are not kept here.
 struct Ready {
+    /// What was chosen.
+    opened: PathBuf,
     source: Box<dyn Source>,
     /// Files the readers needed.
     used: BTreeSet<String>,
@@ -405,6 +418,29 @@ struct Ready {
     report: ImportReport,
     /// Where measurements and records were found.
     measured: Vec<String>,
+}
+
+/// Of several things opened at once each needs a formula that speaks for it: within it, beside it, or handed over from the same folder.
+/// If one has none, the formula of the others may be that of another sample.
+fn doubt_what_is_partial(ready: &mut [Ready], handed: &mut [(PathBuf, FoundFormula)]) {
+    let place = |path: &std::path::Path| path.parent().map(PathBuf::from);
+    let places: BTreeSet<_> = ready.iter().map(|r| place(&r.opened)).collect();
+    // Folders called after methods, side by side, are of one sample.
+    if places.len() == 1 && ready.iter().all(|r| crate::formula_file::names_a_method(r.source.name())) {
+        return;
+    }
+    let found_beside = ready.iter().filter(|r| r.report.formulas.iter().any(|f| f.beside)).map(|r| place(&r.opened));
+    let beside: BTreeSet<_> = found_beside.chain(handed.iter().map(|(path, _)| place(path))).collect();
+    let speaks_for = |r: &Ready| {
+        !r.report.formulas.is_empty()
+            || beside.contains(&place(&r.opened))
+            || handed.iter().any(|(path, _)| path.starts_with(&r.opened))
+    };
+    if ready.iter().all(speaks_for) {
+        return;
+    }
+    let all = ready.iter_mut().flat_map(|r| &mut r.report.formulas).chain(handed.iter_mut().map(|(_, f)| f));
+    all.for_each(|f| f.unclear = true);
 }
 
 /// Whoever puts the formula beside the data has said it once. In the folder first; above it only if there is none.
@@ -499,7 +535,7 @@ fn look_into(path: &std::path::Path) -> Result<Ready, Box<NotOpened>> {
     }
     let used = std::mem::take(&mut *lock(&remembering.read));
     drop(remembering);
-    Ok(Ready { source, used, incoming, records, report, measured })
+    Ok(Ready { opened: path.to_owned(), source, used, incoming, records, report, measured })
 }
 
 /// `failed`: what was chosen together with this one and could not be opened.

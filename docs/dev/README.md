@@ -37,6 +37,8 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [lsd-behaviour.md](lsd-behaviour.md) | how LSD 3.5.3 really behaves: exit codes, limits, traps |
 | [processing.md](processing.md) | methods for processing and measuring, compared with vendors' spectra, with gaps |
 | [performance.md](performance.md) | how fast the app is, how that is measured, and what is not |
+| [skill-comparison.md](skill-comparison.md) | the AILSA skill, source of the strategy, rule by rule: what became of each |
+| [strategy-comparison.md](strategy-comparison.md) | old and new instructions of the AI on the same data: rules, bar, results |
 | [proposals.md](proposals.md) | how atoms and correlations are proposed, measured on 34 known structures, with gaps |
 | [tolerances.md](tolerances.md) | limits for all comparisons, fixed before the code was written |
 | [BLIND-TEST.md](../BLIND-TEST.md) | protocol of the blind test of the AI, and its [results](../BLIND-TEST-RESULTS.md) |

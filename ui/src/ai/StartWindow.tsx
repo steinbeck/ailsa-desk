@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { Checkbox } from "react-aria-components";
 import { check, useAccess } from "../around/access";
 import { useOffers } from "../around/offers";
-import { review, saidBefore } from "../core/ai";
-import { request, run } from "../core/client";
+import { isLive, review, saidBefore, useRun } from "../core/ai";
+import { useFirst, useTurn } from "../core/asking";
+import { Refused, request, run } from "../core/client";
 import { useFormulaOffers } from "../core/formulaOffers";
 import { attempt } from "../core/notice";
 import { usePreferences } from "../core/preferences";
@@ -34,9 +35,15 @@ export function AiStartWindow() {
 }
 
 function StartForm({ reviews }: { reviews: boolean }) {
-  const disputed = useFormulaOffers(s => s.offers.length > 0) && !reviews;
+  const disputed = useFormulaOffers(s => s.offers.length > 0);
+  // As long as this stands there nobody else asks, and whoever asked before it goes first.
+  useTurn("start", true);
+  const first = useFirst();
+  const running = useRun();
+  const working = running !== null && isLive(running);
   const unknown = !useSample()?.formula && !reviews;
   const [formula, setFormula] = useState("");
+  const [wrong, setWrong] = useState<string | null>(null);
   const t = useT();
   const { services, usual } = usePreferences(p => p.ai);
   const conclusion = useConclusion();
@@ -82,10 +89,15 @@ function StartForm({ reviews }: { reviews: boolean }) {
   const start = async () => {
     if (!needs) return;
     setBusy(true);
-    // Said here, the AI need not ask for it.
-    if (unknown && formula.trim() && !(await attempt(run("sample.set", { formula })))) {
-      setBusy(false);
-      return;
+    // Said here, the AI need not ask for it. What is wrong with it is said here as well, the line at the top lies behind the window.
+    if (unknown && formula.trim()) {
+      try {
+        await run("sample.set", { formula });
+      } catch (error) {
+        setWrong(error instanceof Refused ? said(error.text) : String(error));
+        setBusy(false);
+        return;
+      }
     }
     const { recipient, address, kinds } = needs;
     const allowed = needs.agreed || needs.here || (await attempt(run("consent.give", { recipient, address, kinds })));
@@ -111,6 +123,18 @@ function StartForm({ reviews }: { reviews: boolean }) {
           <Button onPress={() => openDialog(null)}>{t("cancel")}</Button>
           <Button look="primary" onPress={() => openDialog("settings", "ai")}>
             {t("ai.setUp")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  if (first === "ai" || first === "visitor") {
+    return (
+      <div className="conclude ai-begin">
+        <p>{t("ai.otherFirst")}</p>
+        <div className="conclude-end">
+          <Button look="primary" onPress={() => openDialog(null)}>
+            {t("ai.toQuestion")}
           </Button>
         </div>
       </div>
@@ -193,12 +217,22 @@ function StartForm({ reviews }: { reviews: boolean }) {
             <input
               className="ai-first-formula"
               value={formula}
-              onChange={e => setFormula(e.target.value)}
+              onChange={e => {
+                setFormula(e.target.value);
+                setWrong(null);
+              }}
+              aria-invalid={wrong !== null}
               placeholder={t("sample.formulaHint")}
               spellCheck={false}
             />
           </label>
-          <p className="small soft">{t("ai.formulaHint")}</p>
+          {wrong ? (
+            <p className="small alarm" role="alert">
+              {wrong}
+            </p>
+          ) : (
+            <p className="small soft">{t("ai.formulaHint")}</p>
+          )}
         </div>
       ) : null}
       {needs ? <Leaves needs={needs} /> : null}
@@ -220,6 +254,7 @@ function StartForm({ reviews }: { reviews: boolean }) {
           <p className="small soft">{t("ai.costUnknown")}</p>
         ) : null}
       </div>
+      {working ? <p className="attention">{t("ai.oneAtWork")}</p> : null}
       <div className="conclude-end">
         {needs && !needs.agreed ? (
           <Checkbox className="check ai-agree" isSelected={agrees} onChange={setAgrees}>
@@ -230,7 +265,9 @@ function StartForm({ reviews }: { reviews: boolean }) {
         <Button onPress={() => openDialog(null)}>{t("cancel")}</Button>
         <Button
           look="primary"
-          isDisabled={busy || !chosen || !needs || (reviews && !conclusion) || !(needs.agreed || needs.here || agrees)}
+          isDisabled={
+            busy || working || !chosen || !needs || (reviews && !conclusion) || !(needs.agreed || needs.here || agrees)
+          }
           onPress={() => void start()}
         >
           {t(reviews ? "ai.reviewStart" : "ai.start")}

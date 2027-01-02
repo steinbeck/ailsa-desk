@@ -136,6 +136,29 @@ fn raising_a_limit_lets_a_paused_run_go_on() {
     assert_eq!(run.wait(LONG), Some(StopCause::Finished));
 }
 
+/// A run that is cut off at its limit has declared nothing. So it hears once, in time, that little is left.
+#[test]
+fn near_its_limit_a_run_is_told_once() {
+    let calls = || [state(), state(), state(), state()];
+    let service = Service::start(Options::default(), calls());
+    let stage = Stage::default();
+    let run = stage.start(claude_api(&service.address), plan("claude-opus-5-6"));
+    assert_eq!(run.wait(LONG), Some(StopCause::Finished));
+    assert!(!service.asked().iter().any(|a| a.raw.contains("[Limit]")), "without a limit there is nothing to say");
+    let each = run.usage().counted() / service.asked().len() as u64;
+
+    let service = Service::start(Options::default(), calls());
+    let stage = Stage::default();
+    let mut tight = plan("claude-opus-5-6");
+    // After the second request nine tenths of it are used, and the third is just possible.
+    tight.limit_tokens = Some(each * 2 * 10 / 9);
+    stage.play(claude_api(&service.address), tight);
+    let asked = service.asked();
+    let said = asked.last().unwrap().raw.matches("[Limit]").count();
+    assert_eq!(said, 1, "{}", asked.last().unwrap().raw);
+    assert!(!asked[1].raw.contains("[Limit]"), "not before it is nearly over");
+}
+
 #[test]
 fn an_answer_begins_only_when_the_news_have_been_sent() {
     let both = Reply::Calls(vec![("project_state", "{}".into()), ("links_set", r#"{"id":"l1"}"#.into())]);

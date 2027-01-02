@@ -172,6 +172,12 @@ fn promises(path: &str) -> bool {
     name.contains("formula") || name.contains("formel")
 }
 
+/// The name of the file speaks of the solvent.
+fn names_a_solvent(path: &str) -> bool {
+    let name = name(path).to_lowercase();
+    ["solvent", "lösungsmittel", "loesungsmittel", "lösemittel", "loesemittel"].iter().any(|w| name.contains(w))
+}
+
 fn is_structure(path: &str) -> bool {
     name(path).rsplit_once('.').is_some_and(|(_, e)| e.eq_ignore_ascii_case("mol") || e.eq_ignore_ascii_case("sdf"))
 }
@@ -186,6 +192,13 @@ fn stands_alone(formula: &Formula) -> bool {
     formula.count("C") >= 3 && formula.count("H") > 0
 }
 
+/// Common solvents with three carbons or more: acetone, DMF, THF, dioxane and ethyl acetate, pyridine, benzene, toluene, pentane to
+/// hexane, ethers, propanol and butanol. In a file whose name promises nothing such a formula can be either.
+const SOLVENTS: &[&str] = &[
+    "C3H6O", "C3H7NO", "C4H8O", "C4H8O2", "C5H5N", "C6H6", "C7H8", "C5H12", "C6H12", "C6H14", "C4H10O", "C5H12O",
+    "C3H8O",
+];
+
 /// What was found, and what looked like it and cannot be used.
 #[derive(Debug, Default)]
 pub struct Found {
@@ -198,10 +211,12 @@ impl Found {
     fn text(&mut self, path: &str, content: Option<&[u8]>, beside: bool) {
         let unusable = |what: Text| Unread { path: path.to_owned(), what, advice: None };
         match content.map_or(Reading::Other, read) {
+            Reading::Formula(..) if names_a_solvent(path) && !promises(path) => {}
             Reading::Formula(formula, charge) if promises(path) || stands_alone(&formula) => {
                 let formula = formula.to_string();
+                let unclear = !promises(path) && SOLVENTS.contains(&formula.as_str());
                 let path = path.to_owned();
-                self.formulas.push(FoundFormula { path, formula, charge, structure: false, beside, unclear: false });
+                self.formulas.push(FoundFormula { path, formula, charge, structure: false, beside, unclear });
             }
             Reading::Impossible(formula) if promises(path) => self.unusable.push(unusable(text!(
                 "no closed-shell molecule has the formula {}",
@@ -235,14 +250,28 @@ impl Found {
 /// The formula of each molecule in a molfile or SDF. Nothing else of the answer is used.
 fn of_structures(chem: &Chem, content: &[u8]) -> Result<Vec<(Formula, i8)>, Text> {
     let text = spectro_io::bytes::text(content);
-    let blocks: Vec<&str> = text.split("$$$$").filter(|b| !b.trim().is_empty()).collect();
+    // Between two records only the end of a line belongs to the separator. The first line of a molfile is its name and may be empty, in
+    // the first record as well.
+    let after = |(n, block): (usize, &'_ str)| -> usize {
+        if n == 0 {
+            0
+        } else if block.starts_with("\r\n") {
+            2
+        } else {
+            usize::from(block.starts_with('\n'))
+        }
+    };
+    let blocks: Vec<&str> = text
+        .split("$$$$")
+        .enumerate()
+        .map(|(n, block)| block.get(after((n, block))..).unwrap_or(block))
+        .filter(|b| !b.trim().is_empty())
+        .collect();
     if blocks.len() > MOST_STRUCTURES {
         return Err(text!("a collection of structures", "eine Sammlung von Strukturen"));
     }
     let mut found = Vec::new();
     for block in blocks {
-        // Between two records only the end of a line belongs to the separator; the first line of a molfile may be empty.
-        let block = block.strip_prefix("\r\n").or_else(|| block.strip_prefix('\n')).unwrap_or(block);
         let answer = chem.call("mol.from_molblock", json!({ "molblock": block }), Duration::from_secs(20));
         let answer = answer.map_err(|e| match e {
             ChemError::Call { .. } => {
@@ -318,12 +347,88 @@ pub fn within(chem: &Chem, source: &dyn Source, measured: &[String]) -> Found {
             found.text(path, content.as_deref(), false);
         }
     }
+    let stated = found.formulas.clone();
+    for one in &mut found.formulas {
+        let same = |f: &&FoundFormula| f.formula == one.formula && f.charge == one.charge;
+        let paths: Vec<String> = stated.iter().filter(same).map(|f| f.path.clone()).collect();
+        one.unclear |= !cover(&paths, measured);
+    }
     found
 }
 
+/// Folders called like these tell methods apart and not samples.
+const METHODS: &[&str] = &[
+    "nmr", "ms", "hrms", "lrms", "lcms", "gcms", "esims", "eims", "ir", "ftir", "atr", "atrir", "raman", "uv", "uvvis",
+    "1d", "2d", "1h", "13c", "proton", "carbon", "dept", "apt", "cosy", "tocsy", "noesy", "roesy", "hsqc", "hmqc",
+    "hmbc",
+];
+
+pub fn names_a_method(name: &str) -> bool {
+    let plain: String = name.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+    METHODS.contains(&plain.as_str())
+}
+
+/// True if what lies side by side in this folder looks like samples: several, and neither numbered nor called after methods.
+fn holds_samples(place: &str, measured: &[String]) -> bool {
+    let below = |m: &'_ String| -> Option<String> {
+        let rest = if place.is_empty() { m.as_str() } else { m.strip_prefix(place)?.strip_prefix('/')? };
+        rest.split('/').next().map(str::to_owned)
+    };
+    let names: BTreeSet<String> = measured.iter().filter_map(below).filter(|n| !n.is_empty()).collect();
+    let is_number = |n: &String| n.chars().all(|c| c.is_ascii_digit());
+    let stem = |n: &String| n.rsplit_once('.').map_or_else(|| n.clone(), |(stem, _)| stem.to_owned());
+    names.len() > 1 && !names.iter().all(is_number) && !names.iter().all(|n| names_a_method(&stem(n)))
+}
+
+/// The folder a file speaks for: its own, with everything below. None where that cannot be told.
+fn place_of<'a>(path: &'a str, measured: &'a [String]) -> Option<&'a str> {
+    let mut place = folder(path);
+    // A file within a measurement belongs to the sample as that measurement does.
+    if let Some(inside) =
+        measured.iter().find(|m| !m.is_empty() && (place == *m || place.starts_with(&format!("{m}/"))))
+    {
+        place = folder(inside);
+    }
+    // A folder that holds no measurement, such as `Details`, speaks for the one it lies in. Among samples it may be one more of them.
+    let own = place;
+    while !place.is_empty() && !measured.iter().any(|m| m.starts_with(&format!("{place}/"))) {
+        place = folder(place);
+    }
+    (place == own || !holds_samples(place, measured)).then_some(place)
+}
+
+/// True if what is measured at `m` is of the sample this place belongs to.
+fn speaks_for(place: &str, m: &str) -> bool {
+    let beside = || {
+        let above = folder(place);
+        let rest = if above.is_empty() { Some(m) } else { m.strip_prefix(above).and_then(|r| r.strip_prefix('/')) };
+        let other = rest.and_then(|r| r.split('/').next());
+        names_a_method(name(place)) && other.is_some_and(names_a_method)
+    };
+    place.is_empty() || m.starts_with(&format!("{place}/")) || beside()
+}
+
+/// True if the files that state one formula speak for everything measured. In a folder with several samples the formula beside one of
+/// them says nothing about the others.
+fn cover(paths: &[String], measured: &[String]) -> bool {
+    let places: Vec<&str> = paths.iter().filter_map(|p| place_of(p, measured)).collect();
+    measured.iter().all(|m| places.iter().any(|p| speaks_for(p, m)))
+}
+
+/// A small text file that was handed over together with the spectra. It was meant; but whoever pulls over everything in a folder hands
+/// over the file about the solvent as well.
+pub fn handed_over(path: &Path) -> Option<FoundFormula> {
+    let small = std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() <= MOST_BYTES);
+    let content = std::fs::read(path).ok().filter(|_| small)?;
+    let mut found = Found::default();
+    found.text(&path.file_name()?.to_string_lossy(), Some(&content), false);
+    found.formulas.pop()
+}
+
 /// Looks at the small files beside what was opened. Structures there may belong to anything and are left alone. A folder is
-/// looked at once, however many of its measurements were chosen. `all` is everything that is opened together. Around one
-/// measurement (`single`) lie the others of the same sample; around a whole sample there may be other samples.
+/// looked at once, however many of its measurements were chosen. `all` is everything that is opened together. Whatever else with data
+/// lies there may be another sample, and the file may mean that one. Only numbered measurements beside a numbered one (`single`), and
+/// folders called after methods beside one another, are of the same sample.
 pub fn beside(opened: &Path, all: &[PathBuf], single: bool, looked_at: &mut BTreeSet<PathBuf>) -> Found {
     let mut found = Found::default();
     let Ok(opened) = opened.canonicalize() else { return found };
@@ -333,11 +438,20 @@ pub fn beside(opened: &Path, all: &[PathBuf], single: bool, looked_at: &mut BTre
     }
     let Ok(list) = std::fs::read_dir(folder) else { return found };
     let all: Vec<PathBuf> = all.iter().filter_map(|p| p.canonicalize().ok()).collect();
+    let is_number = |name: &str| !name.is_empty() && name.chars().all(|c| c.is_ascii_digit());
+    let called = opened.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let kin = |name: &str| {
+        (single && is_number(&called) && is_number(name)) || (names_a_method(&called) && names_a_method(name))
+    };
     let mut wanted: Vec<(String, PathBuf)> = Vec::new();
     let mut others = false;
     for item in list.flatten().take(MOST_FILES * 10) {
         let name = item.file_name().to_string_lossy().into_owned();
-        others |= !name.starts_with('.') && !all.contains(&item.path()) && (item.path().is_dir() || holds_data(&name));
+        let is_folder = item.path().is_dir();
+        others |= !name.starts_with('.')
+            && !all.contains(&item.path())
+            && (is_folder || holds_data(&name))
+            && !(is_folder && kin(&name));
         let small = item.metadata().is_ok_and(|m| m.is_file() && m.len() > 0 && m.len() <= MOST_BYTES);
         if small && !name.starts_with('.') && item.path() != opened {
             wanted.push((name, item.path()));
@@ -352,7 +466,7 @@ pub fn beside(opened: &Path, all: &[PathBuf], single: bool, looked_at: &mut BTre
         }
     }
     for one in &mut found.formulas {
-        one.unclear = others && !single;
+        one.unclear |= others;
     }
     found
 }
@@ -520,6 +634,10 @@ pub fn decline(app: &Arc<App>, actor: &Actor, why: Option<String>) -> Result<Rec
             "No file states another molecular formula.",
             "Keine Datei nennt eine andere Summenformel."
         )));
+    }
+    // Whoever keeps the one that is there has decided for it, whoever entered it.
+    if !sample.formula.is_empty() {
+        sample.formula_origin = Some(Origin::of(actor));
     }
     let text =
         text!("Turned down the molecular formula stated in a file", "Summenformel aus einer Datei nicht übernommen");

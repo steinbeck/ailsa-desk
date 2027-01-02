@@ -176,6 +176,10 @@ fn an_ai_never_changes_the_formula_it_was_given() {
         let tools = CaseTools::new(Arc::clone(&b.app), ai, Access::Solve);
         tools.call("sample.set", json!({ "formula": formula, "why": "The mass fits better." }), &Call::alone())
     };
+    // The same one again is no change, and it stays the one from the file.
+    assert!(!set("C10H14O2").is_error);
+    assert_eq!(sample(&b).formula_origin, Some(Origin::Measured));
+    assert_eq!(taken(&b).1.as_deref(), Some("molecularformula.txt"));
     let refused = set("C9H10O");
     assert!(refused.is_error && refused.text.contains("say"), "{}", refused.text);
     assert_eq!(sample(&b).formula, "C10H14O2");
@@ -287,6 +291,188 @@ fn archives_and_the_folder_above_are_looked_at_and_measurements_are_not() {
     assert_eq!(taken(&b), ("C10H14O2".into(), Some("formula.txt".into())), "unless its name says so");
 }
 
+/// One spectrum of several that lie side by side: a file there can mean any of them, unless they are numbered as one sample.
+#[test]
+fn beside_a_single_spectrum_other_samples_may_lie() {
+    let bruker = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spectro-io/tests/data/bruker/xwinnmr-fid/1");
+    let jcamp = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spectro-io/tests/data/jcamp/infrared/ir.dx");
+    let folders = ["Alpha 1H", "Beta 1H"];
+    let files = ["Sample A.jdx", "Sample B.jdx"];
+    for (names, is_folder) in [(folders, true), (files, false)] {
+        let b = empty();
+        let place = b.folder.path().join("all");
+        std::fs::create_dir_all(&place).unwrap();
+        for name in names {
+            if is_folder { copy(&bruker, &place.join(name)) } else { drop(std::fs::copy(&jcamp, place.join(name))) }
+        }
+        std::fs::write(place.join("Beta formula.txt"), "C10H14O2").unwrap();
+        import(&b, &place.join(names[0]));
+        assert_eq!(taken(&b), (String::new(), None), "{names:?}");
+        assert_eq!(waiting(&b), one("C10H14O2", "Beta formula.txt"), "{names:?}");
+    }
+}
+
+/// A folder with two samples, and the formula of one of them.
+#[test]
+fn the_formula_of_one_sample_does_not_count_for_its_neighbour() {
+    let b = empty();
+    let alpha = folder(b.folder.path(), &[]);
+    let beta = alpha.parent().unwrap().join("sample-8");
+    copy(&alpha, &beta);
+    std::fs::write(beta.join("formula.txt"), "C10H14O2").unwrap();
+    import(&b, alpha.parent().unwrap());
+    assert_eq!((taken(&b).0, waiting(&b).len()), (String::new(), 1));
+    // Both chosen at once say no more.
+    let b = empty();
+    let paths = [&alpha, &beta].map(|p| p.to_string_lossy().into_owned()).to_vec();
+    b.run(Command::DataImport { paths });
+    assert_eq!((taken(&b).0, waiting(&b).len()), (String::new(), 1));
+    // The one it belongs to, alone.
+    let b = empty();
+    import(&b, &beta);
+    assert_eq!(taken(&b).0, "C10H14O2");
+}
+
+#[test]
+fn a_file_handed_over_with_the_spectra_was_meant() {
+    let b = empty();
+    let sample = folder(b.folder.path(), &[]);
+    std::fs::create_dir_all(sample.parent().unwrap().join("sample-8")).unwrap();
+    let text = sample.parent().unwrap().join("formula.txt");
+    std::fs::write(&text, "C10H14O2").unwrap();
+    let paths = [&sample, &text].map(|p| p.to_string_lossy().into_owned()).to_vec();
+    b.run(Command::DataImport { paths });
+    assert_eq!(taken(&b), ("C10H14O2".into(), Some("formula.txt".into())));
+    assert!(unusable(&b).is_empty(), "{:?}", unusable(&b));
+    let source = b.app.state().unwrap().all::<SourceFiles>().next().unwrap().id.clone();
+    assert!(b.app.import_report(&source).unwrap().others.is_empty(), "it was read");
+}
+
+/// Whoever pulls the contents of a folder over names every file in it, the one about the solvent as well.
+#[test]
+fn a_solvent_handed_over_with_the_spectra_is_none_the_less_one() {
+    for (name, content) in [("solvent.txt", "CHCl3"), ("solvent.txt", "C3H7NO"), ("info.txt", "CHCl3")] {
+        let b = empty();
+        let sample = folder(b.folder.path(), &[(name, content)]);
+        let paths = ["1", "2", name].map(|n| sample.join(n).to_string_lossy().into_owned()).to_vec();
+        b.run(Command::DataImport { paths });
+        assert!(offers(&b).is_empty() && sample_formula(&b).is_empty(), "{name} {content}");
+    }
+    let b = empty();
+    let sample = folder(b.folder.path(), &[("info.txt", "C7H8")]);
+    let paths = ["1", "2", "info.txt"].map(|n| sample.join(n).to_string_lossy().into_owned()).to_vec();
+    b.run(Command::DataImport { paths });
+    assert_eq!((sample_formula(&b), waiting(&b).len()), (String::new(), 1), "toluene, or the solvent");
+}
+
+fn sample_formula(b: &Bench) -> String {
+    sample(b).formula
+}
+
+/// Asked where it is in doubt, and only there.
+#[test]
+fn several_folders_of_one_sample_are_no_dispute() {
+    // Two samples' folders that say the same.
+    let b = empty();
+    let alpha = folder(b.folder.path(), &[("formula.txt", "C10H14O2")]);
+    copy(&alpha, &alpha.parent().unwrap().join("sample-8"));
+    import(&b, alpha.parent().unwrap());
+    assert_eq!(taken(&b).0, "C10H14O2");
+    // One folder for each method, and the formula in one of them; or in a folder of its own.
+    for place in ["NMR/formula.txt", "Details/formula.txt"] {
+        let b = empty();
+        let numbered = folder(b.folder.path(), &[]);
+        let whole = b.folder.path().join("thing");
+        copy(&numbered, &whole.join("NMR"));
+        std::fs::create_dir_all(whole.join("MS")).unwrap();
+        let spectrum =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spectro-io/tests/data/mzml/made-up-plain/plain.mzML");
+        std::fs::copy(spectrum, whole.join("MS/plain.mzML")).unwrap();
+        let file = whole.join(place);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "C10H14O2").unwrap();
+        import(&b, &whole);
+        assert_eq!(taken(&b).0, "C10H14O2", "{place}");
+    }
+    // The spectra of one method opened alone, and the formula beside both.
+    let b = empty();
+    let numbered = folder(b.folder.path(), &[]);
+    let whole = b.folder.path().join("thing");
+    copy(&numbered, &whole.join("NMR"));
+    std::fs::create_dir_all(whole.join("MS")).unwrap();
+    std::fs::write(whole.join("formula.txt"), "C10H14O2").unwrap();
+    import(&b, &whole.join("NMR"));
+    assert_eq!(taken(&b).0, "C10H14O2");
+}
+
+/// Whatever is opened together: a formula that speaks for only some of it is asked about.
+#[test]
+fn a_formula_of_one_sample_among_several_is_asked_about() {
+    let several = |b: &Bench, folders: &[&str], file: &str| -> PathBuf {
+        let all = b.folder.path().join("all");
+        let numbered = folder(b.folder.path(), &[]);
+        folders.iter().for_each(|f| copy(&numbered, &all.join(f)));
+        std::fs::create_dir_all(all.join(file).parent().unwrap()).unwrap();
+        std::fs::write(all.join(file), "C10H14O2").unwrap();
+        all
+    };
+    let chosen = |b: &Bench, all: &Path, names: &[&str]| {
+        let paths = names.iter().map(|n| all.join(n).to_string_lossy().into_owned()).collect();
+        b.run(Command::DataImport { paths });
+        (sample(b).formula, waiting(b).len())
+    };
+    let asked = (String::new(), 1);
+    // Folders of one method, but of two samples.
+    let b = empty();
+    let all = several(&b, &["Alpha/NMR", "Beta/NMR"], "Alpha/NMR/formula.txt");
+    assert_eq!(chosen(&b, &all, &["Alpha/NMR", "Beta/NMR"]), asked);
+    // Single measurements of two samples, and the formula beside those of one.
+    let b = empty();
+    let all = several(&b, &["Alpha", "Beta"], "Alpha/formula.txt");
+    assert_eq!(chosen(&b, &all, &["Alpha/1", "Alpha/2", "Beta/1", "Beta/2"]), asked);
+    // The same, with that file chosen as well.
+    let b = empty();
+    let all = several(&b, &["Alpha", "Beta"], "Alpha/formula.txt");
+    assert_eq!(chosen(&b, &all, &["Alpha/1", "Alpha/2", "Alpha/formula.txt", "Beta/1", "Beta/2"]), asked);
+    // A third sample of which there is only the formula.
+    let b = empty();
+    let all = several(&b, &["Alpha", "Beta"], "Gamma/formula.txt");
+    assert_eq!(chosen(&b, &all, &[""]), asked);
+    // And where it speaks for all of it, it is not.
+    let b = empty();
+    let all = several(&b, &["Alpha", "Beta"], "Alpha/formula.txt");
+    assert_eq!(chosen(&b, &all, &["Alpha/1", "Alpha/2"]), ("C10H14O2".into(), 0));
+    let b = empty();
+    let all = several(&b, &["NMR", "MS"], "NMR/formula.txt");
+    assert_eq!(chosen(&b, &all, &["NMR", "MS"]), ("C10H14O2".into(), 0));
+}
+
+#[test]
+fn a_solvent_is_not_the_substance() {
+    for (name, content) in [("solvent.txt", "C3H7NO"), ("Lösungsmittel.txt", "C3H6O")] {
+        let b = opened(&[(name, content)]);
+        assert!(offers(&b).is_empty() && sample(&b).formula.is_empty(), "{name}");
+    }
+    // Without a word about it, it may be either.
+    let b = opened(&[("notes.txt", "C3H6O")]);
+    assert_eq!((taken(&b).0, waiting(&b).len()), (String::new(), 1));
+    let b = opened(&[("formula.txt", "C3H6O")]);
+    assert_eq!(taken(&b).0, "C3H6O");
+}
+
+/// An AI entered a formula, a file says something else, and the person keeps the one that is there: now it is theirs.
+#[test]
+fn a_formula_a_person_kept_is_theirs() {
+    let b = empty();
+    let ai = Actor::Ai { run: "ai1".into(), model: "test".into() };
+    admit(&b);
+    let command = Command::SampleSet { formula: Some("C9H10O".into()), charge: None, solvent: None, exact_mass: None };
+    b.app.run(&ai, command, Some("From the exact mass.".into())).unwrap();
+    import(&b, &folder(b.folder.path(), &[("formula.txt", "C10H14O2")]));
+    b.run(Command::FormulasDecline {});
+    assert_eq!(sample(&b).formula_origin, Some(Origin::Human));
+}
+
 /// A file beside the folder of a sample can mean another sample that lies there as well.
 #[test]
 fn beside_several_samples_the_app_asks() {
@@ -374,6 +560,14 @@ fn of_a_structure_only_the_formula_is_used() {
     assert_eq!(waiting(&b), vec![("C4H8O2".to_owned(), vec!["again.sdf".to_owned(), "ethyl acetate.mol".to_owned()])]);
     assert_eq!(offers(&b)[0]["files"][0]["structure"], true);
     assert_eq!(sample(&b).formula, "", "of a structure nothing is taken without a person");
+    // Programs that draw leave the first line of a molfile empty.
+    let Some(nameless) = bench::with_chemistry() else { return };
+    let drawn = STRUCTURE.replacen("ethyl acetate", "", 1);
+    let there = self::folder(nameless.folder.path(), &[("a.mol", &drawn), ("formula.txt", "C10H14O2")]);
+    import(&nameless, &there);
+    assert!(unusable(&nameless).is_empty(), "{:?}", unusable(&nameless));
+    assert_eq!((taken(&nameless).0, waiting(&nameless).len()), (String::new(), 2), "they disagree");
+
     let said = hears(&b, "case.look");
     assert!(said.contains("asking the user") && !said.contains("structure in") && !said.contains("C4H8O2"), "{said}");
     take(&b, 0);

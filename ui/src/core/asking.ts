@@ -6,7 +6,8 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 
-export type Asker = "ai" | "formula" | "visitor";
+/** `start`: the window that starts an AI. The person opened it, but it asks for an agreement, so nobody else may meanwhile. */
+export type Asker = "ai" | "formula" | "visitor" | "start";
 
 /** The order after one begins to want an answer, or no longer does. */
 export function arranged(queue: readonly Asker[], who: Asker, wants: boolean): readonly Asker[] {
@@ -27,6 +28,9 @@ export function useTurn(who: Asker, wants: boolean): boolean {
   useEffect(() => () => arrange(who, false), [who]);
   return useQueue(s => s.queue[0] === who) && wants;
 }
+
+/** Who has the turn. */
+export const useFirst = (): Asker | null => useQueue(s => s.queue[0] ?? null);
 
 /** True while somebody waits for an answer. */
 export const useIsAsked = (): boolean => useQueue(s => s.queue.length > 0);

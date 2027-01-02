@@ -319,9 +319,12 @@ a point lies off its neighbours: the bands are so broad that the usual measure t
 **D-127 One formula beside the data counts without a question.** Beside the measured data often lies a text file with the molecular
 formula. If all files that hold nothing but a formula agree, the import takes it, as a step of the app that can be taken back by itself;
 the field names the file, and writing another formula over it or removing it needs no more than that. An entered formula is never replaced.
-A person is asked, once and with all possibilities, where files disagree with each other or with the entry, where the file lies above the
-opened folder and other samples lie there too, where somebody turned this formula down before, and always where it comes from a structure
-(`.mol`, `.sdf`): the structure would be the solution, so nothing of it is used but the formula, and an AI does not hear of it. The text
+A person is asked, once and with all possibilities, where files disagree with each other or with the entry, where somebody turned this formula
+down before, and where the file may mean another sample: it lies beside what was opened and other data lie there too (numbered measurements
+beside a numbered one are of the same sample, and so are folders called after methods, `NMR` beside `MS`), or several things were
+opened and it speaks for only some of them: everything opened needs a formula within it, beside it or handed over with it. Also if it is the formula of
+a common solvent in a file whose name promises nothing. And always where it comes from a structure (`.mol`, `.sdf`): the structure
+would be the solution, so nothing of it is used but the formula, and an AI does not hear of it. The text
 of a file is data: it counts only if a formula is all it holds, and nothing else of it is kept or shown. The name of the file an AI never
 hears, because that may be the name of the compound. Whoever types a formula has answered for all files. *Why:* this replaces "a
 formula in a file is offered, never taken" (29 December 2026 to 2 January 2027). Whoever puts the formula beside the spectra has said it;
@@ -338,11 +341,26 @@ pointed at the offer; the formula was taken and the run stood still, because onl
 **D-129 Never two questions at once, and what the data say is not asked.** Everything that waits for a person has one place and one turn;
 the first keeps its place until it is answered (`docs/dev/questions.md` lists them all). No AI begins while the app asks which formula is right, and
 if the dispute arises during a run, the question of the AI is held back in the core and not put at all once the person has answered: it was
-mostly the same one. Solvent and kinds of experiments count as the data state them. A molecular formula the AI was given, by a person or
-by a file, it cannot change, not even with agreement: it says which signals speak against it and why, and a person changes it. What an AI entered
-itself it may correct. *Why:* in 0.1.3 the offer of the app and the question of the AI stood there together, about the same formula. An
+mostly the same one. Solvent and kinds of experiments count as the data state them. Once a molecular formula is entered, an AI cannot change it, not
+even with agreement: it says which signals speak against it and why, and a person changes it. That holds for one it entered itself as well,
+because that may be what the person told it, and naming a formula once more does not make it the AI's own. *Why:* in 0.1.3 the offer of the app and the question of the AI stood there together, about the same formula. An
 instruction alone would not do, because an AI may not follow it. *Rejected:* keeping the wish to change a formula as a question with yes and no;
 everything rests on the formula, and a click on "yes" is given too easily for that.
+
+**D-130 The AILSA skill is the source of the strategy.** What the AI is told about the chemistry comes from the skill (version 0.3.6), rule by rule
+in `docs/dev/skill-comparison.md`: taken over, already there, enforced by the core, or left out with the reason. Where the two contradict each
+other the page says both sides and what was decided; in all twelve cases the reading of the app stayed, in six of them with an addition
+from the skill. `tools/skill.py` reports every week, and before a release, when the skill has moved on. On five development cases the new
+instructions were as good as the old ones, with a bar set before (`docs/dev/strategy-comparison.md`): five of five right on both sides, a quarter of the hard
+conditions, more structures left, more time. *Why:* the specification had called
+it useful material only, and so an AI here worked without what had been learned there. *Rejected:* copying its text, which speaks to a team of agents that
+write files; and making it part of the app, because then a change there would change results here without a look.
+
+**D-131 What the core can see, the instructions do not ask for.** Three findings of the skill became checks: carbons without hydrogen that no used
+correlation reaches, no aromatic ring although six or more carbons lie at 110 to 160 ppm and even the first candidate fits badly, and O–O bonds or
+rings of three and four atoms in the structure spoken of. The second one rests on the fit because polyenes and quinones have such carbons and no
+aromatic ring; a reviewer found three right structures accused of lacking one. They are cautions with a place to look at, no verdicts, and people see them as well. And an AI hears once, from 80 % of its
+limit on, that the run will end: one that is cut off has declared nothing, however far it was.
 
 **D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
 verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
@@ -506,3 +524,4 @@ when the review arrived: searches and their results outside undo, equivalent ato
 - 2026-12-29: the data for process-18 are named in `docs/dev/processing.md`: the example, anethole, galanthamine and ibuprofen, because these are
   public and their structures known. The wording, "the example and the four development sets", stays; with the example
   counted among them these are four sets and not five.
+- 2027-01-02: three entries added for 0.1.4 (formula beside the data, one question at a time, seen at a glance). Nothing else changed.

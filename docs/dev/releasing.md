@@ -8,6 +8,7 @@
    refuses to touch the notes of a version that has a tag, so step 1 comes first.
    In `CHANGELOG.md` the date takes the place of "not yet released". *Unreleased* has to be
    empty: look whether a merge has brought back entries that stand under the version already.
+   `python3 tools/skill.py` says whether the source of the instructions for the AI has moved on since they were compared with it.
 3. Merge into `main` and wait until all checks are green.
 4. Dry run: *Actions → Release → Run workflow* on `main`, or `gh workflow run release.yml --ref main`. Its summary lists every file.
 5. `git tag v0.2.0 && git push origin v0.2.0`

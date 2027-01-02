@@ -4,7 +4,7 @@
 use desk_core::command::Command;
 use desk_core::desk::{Desk, Receipt};
 use desk_core::exec::Refusal;
-use desk_core::model::{Actor, Atom, Hybrid, Id, Link, LinkKind, LinkStatus};
+use desk_core::model::{Actor, Atom, Hybrid, Id, Link, LinkKind, LinkStatus, Origin};
 use desk_core::store::Store;
 
 fn desk() -> Desk {
@@ -173,13 +173,30 @@ fn settings_and_formula_of_a_person_stay() {
     assert_eq!(code(by_ai(&mut desk, settings(Some(5), None))), "human_decision");
 }
 
+/// Whoever entered it: the formula may be what the person said in words, and naming it once more makes it nobody else's.
 #[test]
-fn a_formula_of_its_own_an_ai_may_correct() {
+fn an_ai_enters_a_formula_once_and_never_changes_one() {
+    let sample = |desk: &Desk| desk.state().sample();
+    let set = |f: &str, solvent: Option<&str>| Command::SampleSet {
+        formula: Some(f.into()),
+        charge: None,
+        solvent: solvent.map(Into::into),
+        exact_mass: None,
+    };
     let mut desk = desk();
-    let formula =
-        |f: &str| Command::SampleSet { formula: Some(f.into()), charge: None, solvent: None, exact_mass: None };
-    assert!(by_ai(&mut desk, formula("C10H14O")).is_ok());
-    assert!(by_ai(&mut desk, formula("C10H16O")).is_ok());
+    assert!(by_ai(&mut desk, set("C10H14O", None)).is_ok(), "there was none");
+    assert_eq!(code(by_ai(&mut desk, set("C10H16O", None))), "not_allowed");
+    assert_eq!(code(by_ai(&mut desk, set("", None))), "not_allowed");
+
+    // Found by a reviewer: the same formula, sent along with a solvent, made it the AI's own, and then it could be changed.
+    let mut desk = self::desk();
+    by_hand(&mut desk, set("C10H14O", None));
+    assert!(by_ai(&mut desk, set("C10H14O", Some("CDCl3"))).is_ok());
+    assert_eq!(sample(&desk).formula_origin, Some(Origin::Human));
+    assert_eq!(sample(&desk).solvent.as_deref(), Some("CDCl3"));
+    assert_eq!(code(by_ai(&mut desk, set("C10H16O", None))), "not_allowed");
+    by_hand(&mut desk, set("C10H16O", None));
+    assert_eq!(sample(&desk).formula, "C10H16O", "a person may at any time");
 }
 
 #[test]
