@@ -13,8 +13,8 @@ use case_engine::insight::{compare, next_evidence, support};
 use case_engine::problem::{LinkKind as Kind, Statement};
 use desk_core::model::named::Named;
 use desk_core::model::{
-    Atom, Conclusion, EngineRun, Id, Link, LinkKind, LinkStatus, Origin, Peak, PeakRole, Range, SearchOutcome,
-    Spectrum, SpectrumKind,
+    Atom, Bond, Conclusion, EngineRun, Fragment, FragmentUse, Id, Link, LinkKind, LinkStatus, Origin, Peak, PeakRole,
+    Range, SearchOutcome, Spectrum, SpectrumKind,
 };
 use desk_core::problem_of::{LONG_RANGE_REACH, Posed, pose};
 use desk_core::state::State;
@@ -93,6 +93,12 @@ pub enum CheckKind {
     /// Correlations with strong cross-peaks that somebody rejected.
     StrongRejected,
     Ambiguous,
+    /// Carbons without hydrogen that no used correlation reaches.
+    Unreached,
+    /// The shifts call for an aromatic ring and no candidate has one.
+    AromaticMissing,
+    /// An O–O bond or a ring of three or four atoms in the structure spoken of.
+    RareGroup,
     Unsupported,
     Assumed,
     /// Atoms taken with their usual number of bonds although another one is common and possible, and nobody said so.
@@ -220,6 +226,8 @@ pub fn of(state: &State, result: &Result<'_>) -> Vec<Check> {
     // A wrong shift may be why the fit is bad, or why it is good.
     shifts(&view, &mut list);
     fit(&view, &mut list);
+    aromatic_missing(&view, &mut list);
+    rare_groups(&view, &mut list);
     separation(&view, &mut list);
     // What follows compares the entries with the structures, atom by atom.
     if result.stored.follows_entries() {
@@ -227,6 +235,7 @@ pub fn of(state: &State, result: &Result<'_>) -> Vec<Check> {
         long_range(&view, &mut list);
         evidence(&view, &mut list);
     }
+    unreached(&view, &mut list);
     data(&view, &mut list);
     general(&view, &mut list);
     list.sort_by_key(|c| c.weight);
@@ -623,6 +632,176 @@ fn fit(view: &View<'_>, list: &mut Vec<Check>) {
             unknown.into_iter().cloned().collect(),
         ));
     }
+}
+
+/// Carbons between these shifts, in ppm, can belong to an aromatic ring.
+const RING_CARBONS: [f64; 2] = [110.0, 160.0];
+/// So many of them call for one. Four may be two C=C.
+const RING_CARBONS_LEAST: usize = 6;
+
+/// Carbons without hydrogen that no used correlation reaches and no entered bond holds. They can sit anywhere, so they multiply
+/// the candidates, and nothing measured speaks for their place in the first one.
+fn unreached(view: &View<'_>, list: &mut Vec<Check>) {
+    let links: Vec<&Link> = view.state.all::<Link>().filter(|l| l.kind == LinkKind::Hmbc).collect();
+    if !links.iter().any(|l| l.status == LinkStatus::Used) {
+        return;
+    }
+    let reached = |id: &Id| links.iter().any(|l| l.status == LinkStatus::Used && l.a.contains(id));
+    let is_carbon = |id: &Id| view.state.get::<Atom>(id).is_some_and(|a| a.element == "C");
+    let bonded = |id: &Id| {
+        let to_carbon = |b: &Bond| (b.a == *id && is_carbon(&b.b)) || (b.b == *id && is_carbon(&b.a));
+        let required = |f: &&Fragment| f.mode == FragmentUse::Required;
+        view.state.all::<Bond>().any(to_carbon)
+            || view.state.all::<Fragment>().filter(required).any(|f| f.atoms.iter().any(|a| a.is.as_ref() == Some(id)))
+    };
+    let atoms = desk_core::exec::in_order(view.state.all::<Atom>().collect());
+    let bare: Vec<&Atom> = atoms
+        .into_iter()
+        .filter(|a| a.element == "C" && a.hydrogens.allowed == [0] && !reached(&a.id) && !bonded(&a.id))
+        .collect();
+    if bare.is_empty() {
+        return;
+    }
+    let name = |a: &Atom| a.shift.map_or_else(|| a.label.clone(), |s| format!("{} ({})", a.label, ppm(s)));
+    let (en, de) = both(&bare.iter().map(|a| name(a)).collect::<Vec<_>>());
+    let held: Vec<&&Link> =
+        links.iter().filter(|l| l.status == LinkStatus::Held && bare.iter().any(|a| l.a.contains(&a.id))).collect();
+    let next = if held.is_empty() {
+        text!(
+            "Look along this place in the HMBC once more, down to the noise.",
+            "Sieh im HMBC noch einmal entlang dieser Stelle nach, bis ans Rauschen."
+        )
+    } else {
+        let (en, de) = both(&held.iter().map(|l| view.link(l)).collect::<Vec<_>>());
+        text!("Look first at what is held back there: {en}.", "Sieh Dir zuerst an, was dort zurückgehalten ist: {de}.")
+    };
+    let refs = bare.iter().map(|a| a.id.clone()).chain(held.iter().map(|l| l.id.clone())).collect();
+    list.push(check(
+        CheckKind::Unreached,
+        Weight::Caution,
+        if bare.len() == 1 {
+            text!(
+                "No used correlation leads to {en}, a carbon without hydrogen. It can sit anywhere the other entries leave room.",
+                "Keine verwendete Korrelation führt zu {de}, einem Kohlenstoff ohne Wasserstoff. Er kann überall sitzen, wo die anderen Einträge Platz lassen."
+            )
+        } else {
+            text!(
+                "No used correlation leads to {en}, carbons without hydrogen. They can sit anywhere the other entries leave room.",
+                "Keine verwendete Korrelation führt zu {de}, Kohlenstoffen ohne Wasserstoff. Sie können überall sitzen, wo die anderen Einträge Platz lassen."
+            )
+        },
+        Some(next),
+        refs,
+    ));
+}
+
+/// The shifts call for an aromatic ring and no candidate has one: an entry may exclude it.
+fn aromatic_missing(view: &View<'_>, list: &mut Vec<Check>) {
+    let items = &view.result.ranked.items;
+    let sample = view.state.sample();
+    let twice = case_engine::formula::Formula::parse(&sample.formula)
+        .map_or(0, |f| f.unsaturation_doubled(i32::from(sample.charge)));
+    if items.is_empty() || twice < 8 || items.iter().any(|c| c.bonds.iter().any(|b| b.aromatic)) {
+        return;
+    }
+    let [from, to] = RING_CARBONS;
+    let atoms = desk_core::exec::in_order(view.state.all::<Atom>().collect());
+    let ring: Vec<&Atom> =
+        atoms.into_iter().filter(|a| a.element == "C" && a.shift.is_some_and(|s| (from..=to).contains(&s))).collect();
+    if ring.len() < RING_CARBONS_LEAST {
+        return;
+    }
+    let all = items.len() >= view.result.stored.candidates.len();
+    let (which_en, which_de) = if all {
+        ("No candidate", "Kein Kandidat")
+    } else {
+        ("None of the best candidates", "Keiner der besten Kandidaten")
+    };
+    let n = ring.len();
+    list.push(check(
+        CheckKind::AromaticMissing,
+        Weight::Caution,
+        text!(
+            "{which_en} has an aromatic ring, although {n} carbons lie between {from:.0} and {to:.0} ppm. An entry may exclude it.",
+            "{which_de} hat einen aromatischen Ring, obwohl {n} Kohlenstoffe zwischen {from:.0} und {to:.0} ppm liegen. Womöglich schließt ihn ein Eintrag aus."
+        ),
+        Some(text!(
+            "Search once with a longer correlation allowed, and look at the correlations between these carbons: couplings over four bonds occur in such rings.",
+            "Suche einmal mit einer erlaubten längeren Korrelation und sieh Dir die Korrelationen zwischen diesen Kohlenstoffen an: In solchen Ringen gibt es Kopplungen über vier Bindungen."
+        )),
+        ring.iter().map(|a| a.id.clone()).collect(),
+    ));
+}
+
+/// O–O bonds and rings of three or four atoms in the structure spoken of. They occur, but something should speak for them.
+fn rare_groups(view: &View<'_>, list: &mut Vec<Check>) {
+    let Some((first, [name_en, name_de, _])) = view.subject() else { return };
+    let n = first.atoms.len();
+    let mut near = vec![BTreeSet::new(); n];
+    for bond in &first.bonds {
+        let (a, b) = (bond.a as usize, bond.b as usize);
+        if a < n && b < n {
+            near[a].insert(b);
+            near[b].insert(a);
+        }
+    }
+    let name = |i: usize| {
+        let atom = &first.atoms[i];
+        atom.id.as_ref().map_or_else(|| atom.element.clone(), |id| view.label(id))
+    };
+    let mut found: Vec<Text> = Vec::new();
+    let mut about: BTreeSet<usize> = BTreeSet::new();
+    let is_oxygen = |i: usize| first.atoms[i].element == "O";
+    for (a, around) in near.iter().enumerate() {
+        for &b in around.iter().filter(|b| **b > a && is_oxygen(a) && is_oxygen(**b)) {
+            found.push(text!("an O–O bond ({}–{})", "eine O–O-Bindung ({}–{})"; name(a), name(b)));
+            about.extend([a, b]);
+        }
+    }
+    // Each ring once: from its lowest atom, and the way round that begins with the lower neighbour.
+    let mut rings: Vec<Vec<usize>> = Vec::new();
+    for (a, around) in near.iter().enumerate() {
+        for &b in around.iter().filter(|b| **b > a) {
+            for &c in near[b].iter().filter(|c| **c > a) {
+                if c > b && near[c].contains(&a) {
+                    rings.push(vec![a, b, c]);
+                }
+                for &d in near[c].iter().filter(|d| **d > b && **d != c) {
+                    if near[d].contains(&a) {
+                        rings.push(vec![a, b, c, d]);
+                    }
+                }
+            }
+        }
+    }
+    for ring in rings {
+        let names = ring.iter().map(|i| name(*i)).collect::<Vec<_>>().join(", ");
+        found.push(if ring.len() == 3 {
+            text!("a ring of three atoms ({names})", "einen Ring aus drei Atomen ({names})")
+        } else {
+            text!("a ring of four atoms ({names})", "einen Ring aus vier Atomen ({names})")
+        });
+        about.extend(ring);
+    }
+    if found.is_empty() {
+        return;
+    }
+    let en = listed(&found.iter().map(|t| t.en.clone()).collect::<Vec<_>>(), "and", "more");
+    let de = listed(&found.iter().map(|t| t.de.clone()).collect::<Vec<_>>(), "und", "weitere");
+    let (subject_en, subject_de) = (capital(&name_en), capital(&name_de));
+    list.push(check(
+        CheckKind::RareGroup,
+        Weight::Caution,
+        text!(
+            "{subject_en} has {en}. That occurs but is rare, and the search takes it wherever the entries leave room.",
+            "{subject_de} hat {de}. Das kommt vor, ist aber selten, und die Suche nimmt es überall, wo die Einträge Platz lassen."
+        ),
+        Some(text!(
+            "Say which shift or correlation speaks for it, or look for the entry that forces it.",
+            "Sag, welche Verschiebung oder Korrelation dafür spricht, oder suche den Eintrag, der es erzwingt."
+        )),
+        about.into_iter().filter_map(|i| first.atoms[i].id.clone()).collect(),
+    ));
 }
 
 /// Whether the shifts compared with the prediction are those that were measured, and whether every carbon has one.

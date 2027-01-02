@@ -29,6 +29,8 @@ const SIGN_OF_LIFE: Duration = Duration::from_secs(20);
 const OVERTAKEN: Duration = Duration::from_secs(5);
 /// How long a tool may take to notice that it was stopped.
 const GRACE: Duration = Duration::from_secs(5);
+/// From this part of a limit on the AI is told once that the run will end.
+const NEARLY: f64 = 0.8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Hold {
@@ -60,6 +62,8 @@ struct Inner {
     usage: Usage,
     limit_usd: Option<f64>,
     limit_tokens: Option<u64>,
+    /// The AI has heard that little is left of the present limit.
+    warned: bool,
     /// Why the run is to stop; the first reason counts.
     wanted: Option<StopCause>,
     ended: Option<StopCause>,
@@ -187,6 +191,7 @@ impl Link {
                 usage,
                 limit_usd: plan.limit_usd,
                 limit_tokens: plan.limit_tokens,
+                warned: false,
                 wanted: None,
                 ended: None,
                 published: None,
@@ -298,6 +303,7 @@ impl Link {
         let mut inner = self.inner();
         inner.limit_usd = usd;
         inner.limit_tokens = tokens;
+        inner.warned = false;
     }
 
     /// Ends the run for this reason, unless it is already ending for another.
@@ -409,6 +415,25 @@ impl Link {
         }
     }
 
+    /// Said once for each limit: a run that ends at it without a word has shown nothing, however far it was.
+    fn nearly_over(&self) -> Option<String> {
+        let mut inner = self.inner();
+        let cost = inner.limit_usd.zip(inner.usage.cost_usd).map(|(most, used)| used / most);
+        // Counts of tokens are far below what a float holds exactly.
+        #[allow(clippy::cast_precision_loss)]
+        let tokens = inner.limit_tokens.map(|most| inner.usage.counted() as f64 / most as f64);
+        let part = cost.into_iter().chain(tokens).fold(0.0, f64::max);
+        if inner.warned || part < NEARLY || part >= 1.0 {
+            return None;
+        }
+        inner.warned = true;
+        Some(format!(
+            "[Limit] {:.0} % of what the user allows for this run is used; at 100 % it ends at once. Begin nothing large any more. \
+             Declare what you know now, with what is open, also if it is undecided.",
+            part * 100.0
+        ))
+    }
+
     fn over_limit(&self) -> Option<Limit> {
         let inner = self.inner();
         let cost = inner.limit_usd.is_some_and(|most| inner.usage.cost_usd.is_some_and(|c| c >= most));
@@ -475,6 +500,9 @@ impl Link {
             && let Some(news) = (self.host.news)()
         {
             append(&mut text, &format!("[Changed by the user since your last call]\n{news}"));
+        }
+        if let Some(words) = self.nearly_over() {
+            append(&mut text, &words);
         }
         self.write(Line::Result {
             call: id.to_owned(),

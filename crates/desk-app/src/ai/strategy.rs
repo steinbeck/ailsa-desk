@@ -43,7 +43,8 @@ mod tests {
         for text in [SOLVER, REVIEWER] {
             for word in text.split('`').skip(1).step_by(2).filter(|w| w.contains('.') || w.contains('_')) {
                 let name = word.split([' ', ':']).next().unwrap_or(word);
-                assert!(known(name) || ["long_range"].contains(&name), "{name}");
+                // Fields of a command stand in back quotes as well.
+                assert!(known(name) || ["long_range", "forbidden_rings"].contains(&name), "{name}");
             }
             assert!(text.contains("{language}"));
         }
