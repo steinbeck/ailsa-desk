@@ -349,7 +349,9 @@ everything rests on the formula, and a click on "yes" is given too easily for th
 **D-130 The AILSA skill is the source of the strategy.** What the AI is told about the chemistry comes from the skill (version 0.3.6), rule by rule
 in `docs/dev/skill-comparison.md`: taken over, already there, enforced by the core, or left out with the reason. Where the two contradict each
 other the page says both sides and what was decided; in all twelve cases the reading of the app stayed, in six of them with an addition
-from the skill. `tools/skill.py` reports every week, and before a release, when the skill has moved on. *Why:* the specification had called
+from the skill. `tools/skill.py` reports every week, and before a release, when the skill has moved on. On five development cases the new
+instructions were as good as the old ones, with a bar set before (`docs/dev/strategy-comparison.md`): five of five right on both sides, a quarter of the hard
+conditions, more structures left, more time. *Why:* the specification had called
 it useful material only, and so an AI here worked without what had been learned there. *Rejected:* copying its text, which speaks to a team of agents that
 write files; and making it part of the app, because then a change there would change results here without a look.
 
