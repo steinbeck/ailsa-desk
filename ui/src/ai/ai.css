@@ -115,6 +115,15 @@
 .ai-limit input {
   width: 7em;
 }
+.ai-limit .ai-first-formula {
+  width: 15em;
+}
+/* The question about the formula, alone in the window. */
+.ai-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 /* As tall as its content where there is room: what is sent and what is not are to be seen without scrolling. */
 .window:has(.ai-begin) {
   height: auto;

@@ -19,6 +19,7 @@ Start with [ARCHITECTURE.md](../ARCHITECTURE.md) and [CONTRIBUTING.md](../../CON
 | [adding-an-engine.md](adding-an-engine.md) | connecting another structure generator |
 | [ai.md](ai.md) | AI runs, services, the MCP bridge, connecting another service |
 | [interface.md](interface.md) | working on the window: folders, rules, texts |
+| [questions.md](questions.md) | where the app or an AI waits for a person, and why never two questions are open |
 | [interaction.md](interaction.md) | what wheel, drag and keys do, and why |
 | [lookup.md](lookup.md) | search for known compounds, and why it stands apart |
 | [output.md](output.md) | pictures, report, text for journals, tables, structures |

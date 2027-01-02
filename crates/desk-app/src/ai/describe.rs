@@ -75,17 +75,19 @@ fn shifts(list: &[f64]) -> String {
 }
 
 /// Formula, spectra and how far the case is.
-/// `waiting`: a file beside the measured data states a formula nobody has answered to. What it states is not told.
-pub fn overview(state: &State, waiting: bool) -> String {
+/// `asking`: files state formulas and the app asks the person which one is right. What they state is not told.
+pub fn overview(state: &State, asking: bool) -> String {
     let mut out = String::new();
     let sample = state.sample();
     let formula = if sample.formula.is_empty() { "unknown" } else { &sample.formula };
     let _ = write!(out, "Formula {formula}");
     if let Some(origin) = &sample.formula_origin {
         // Not the name of the file: it may be that of the compound.
-        let file =
-            if sample.formula_file.is_some() { ", who took it from a file beside the measured data" } else { "" };
-        let _ = write!(out, " (set by {}{file})", by(origin));
+        let _ = match (origin, &sample.formula_file) {
+            (Origin::Measured, Some(_)) => write!(out, " (from a file beside the measured data)"),
+            (_, Some(_)) => write!(out, " (set by {}, who took it from a file beside the measured data)", by(origin)),
+            (_, None) => write!(out, " (set by {})", by(origin)),
+        };
     }
     if sample.charge != 0 {
         let _ = write!(out, ", charge {}", sample.charge);
@@ -95,12 +97,10 @@ pub fn overview(state: &State, waiting: bool) -> String {
             write!(out, ", double bond equivalents {}", f64::from(f.unsaturation_doubled(sample.charge.into())) / 2.0);
     }
     let _ = writeln!(out, ". Solvent {}.", words::solvent(sample.solvent.as_deref()));
-    if waiting {
-        let which = if sample.formula.is_empty() { "a molecular formula" } else { "another molecular formula" };
-        let _ = writeln!(
-            out,
-            "A file beside the measured data states {which}. The user has not answered yet whether it is right: ask them to accept \
-             or decline it below the field for the formula."
+    if asking {
+        out.push_str(
+            "The app is asking the user which molecular formula is right. Do not ask them as well, and do not enter one. Go on with \
+             what does not depend on it.\n",
         );
     }
     if let Some(mass) = &sample.exact_mass {

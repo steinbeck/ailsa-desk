@@ -4,7 +4,7 @@ order: 13
 places:
 words: KI, Künstliche Intelligenz, Claude, Claude Code, Ollama, OpenAI, MCP, Agent, Datenschutz, Zustimmung, Schlüssel, Abo, Grenze, Prompt
 ---
-Alles in dieser App geht ohne KI. Wenn Du eine möchtest, arbeitet sie mit denselben Schritten wie Du, und jeder ihrer Schritte steht im [Verlauf](record.md). Du kannst sie anhalten, übernehmen oder zurücknehmen, was sie getan hat. Was Du entschieden hast, ändert sie nicht, ohne zu fragen.
+Alles in dieser App geht ohne KI. Wenn Du eine möchtest, arbeitet sie mit denselben Schritten wie Du, und jeder ihrer Schritte steht im [Verlauf](record.md). Du kannst sie anhalten, übernehmen oder zurücknehmen, was sie getan hat. Was Du entschieden hast, ändert sie nicht, ohne zu fragen. Die Summenformel ändert sie nie: Passen die Spektren nicht dazu, sagt sie Dir, warum.
 
 Richte einen Dienst in den [Einstellungen](action:settings) ein und starte ihn dann im Projekt.
 

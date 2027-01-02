@@ -9,9 +9,8 @@ use desk_core::journal::{Entry, EntryKind};
 pub fn solvent(text: Option<&str>) -> String {
     match text.map(str::trim).filter(|t| !t.is_empty()) {
         None => "unknown".into(),
-        Some(text) => crate::solvents::known(text).unwrap_or_else(|| {
-            "unknown (something is entered that is no solvent known to this app; ask the user)".into()
-        }),
+        Some(text) => crate::solvents::known(text)
+            .unwrap_or_else(|| "unknown to this app (its lines in the 13C spectrum may show which one it is)".into()),
     }
 }
 

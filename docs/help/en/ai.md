@@ -4,7 +4,7 @@ order: 13
 places:
 words: AI, artificial intelligence, Claude, Claude Code, Ollama, OpenAI, MCP, agent, privacy, consent, agreement, key, subscription, limit, prompt
 ---
-Everything in this app works without an AI. If you want one, it works with the same steps as you, and every step it takes is in the [record](record.md). You can pause it, take over, or undo what it did. What you decided, it does not change without asking.
+Everything in this app works without an AI. If you want one, it works with the same steps as you, and every step it takes is in the [record](record.md). You can pause it, take over, or undo what it did. What you decided, it does not change without asking. The molecular formula it never changes: if the spectra do not fit it, it tells you why.
 
 Set up a service in the [settings](action:settings), then start it in the project.
 

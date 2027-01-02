@@ -9,6 +9,7 @@ use super::services::{self, Destination, Limits, Service};
 use super::strategy::{self, Strategy};
 use super::tools::{Access, Answer, AskPerson, CaseTools};
 use crate::app::{App, Event, lock};
+use crate::formula_file;
 use desk_ai::transcript::{ImageRef, Line, Record, Speaker};
 use desk_ai::{Call, Host, Past, Plan, Run, RunEvent, ToolOutput, ToolSpec, Tools, Verdict};
 use desk_core::command::Command;
@@ -397,6 +398,10 @@ fn host(app: &Arc<App>, going: &Arc<Going>) -> Host {
             let (app, going) = with(going);
             Arc::new(move || going.news(&*app.upgrade()?))
         },
+        asking: {
+            let app = Arc::downgrade(app);
+            Arc::new(move || app.upgrade().is_some_and(|app| formula_file::is_asking(&app)))
+        },
         turn: {
             let (app, going) = with(going);
             Arc::new(move || {
@@ -514,6 +519,9 @@ impl App {
 
     /// Starts an AI that works on the case. Returns the run at once.
     pub fn ai_start(self: &Arc<Self>, wanted: Start) -> Result<Id, Refusal> {
+        if formula_file::is_asking(self) {
+            return Err(formula_file::first_the_answer());
+        }
         let ready = Ready::new(self, &self.service_or_usual(wanted.service), wanted.model, wanted.effort)?;
         let language = self.language(wanted.language);
         let message = match wanted.message.filter(|m| !m.trim().is_empty()) {
@@ -664,6 +672,9 @@ impl App {
     pub fn ai_resume(self: &Arc<Self>, wanted: Resume) -> Result<Id, Refusal> {
         let id = wanted.run;
         let before = self.state()?.get::<AiRun>(&id).cloned().ok_or_else(|| Refusal::not_found(&id))?;
+        if before.role == AiRole::Solver && formula_file::is_asking(self) {
+            return Err(formula_file::first_the_answer());
+        }
         let service = wanted.service.unwrap_or_else(|| before.service.clone());
         let (model, effort) = if service == before.service {
             (wanted.model.or(Some(before.model.clone())), wanted.effort.or(before.effort.clone()))
@@ -929,6 +940,7 @@ impl App {
             }
             // A question in words often asks for a step in the app. Whoever takes it has answered.
             run.done_instead(|| g.news(self));
+            run.changed();
         }
     }
 

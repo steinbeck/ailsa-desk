@@ -6,6 +6,21 @@ readable.
 
 ## [Unreleased]
 
+### Changed
+
+- A molecular formula in a file beside the spectra counts without a question. If exactly one is stated there, it is in the field at once, with
+  the name of the file below it; write another one over it, remove it or undo the step whenever you like. A formula you entered is never
+  replaced. If files disagree with each other or with your entry, the app asks once and shows every possibility. It still asks if only a
+  structure lies there, and if the file may belong to another sample.
+- Never are two questions open at once, and each stands in one place, the line at the top. An AI starts only after the app has its answer about
+  the formula, and what the app is asking, an AI does not ask as well.
+- An AI cannot change the molecular formula it was given, not even with your agreement. If the spectra do not fit it, it says which signals
+  speak against it, and you decide.
+
+### Added
+
+- If no molecular formula is known, the window that starts an AI has a field for it.
+
 ## [0.1.3] - 2027-01-01
 
 ### Fixed

@@ -367,11 +367,11 @@ fn none_opened(failed: &[NotOpened]) -> Refusal {
 pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt, Refusal> {
     let (mut ready, mut failed) = (Vec::new(), Vec::new());
     let mut looked_at = BTreeSet::new();
-    for path in paths {
-        let path = PathBuf::from(path);
-        match look_into(&path) {
+    let all: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    for path in &all {
+        match look_into(path) {
             Ok(mut one) => {
-                look_for_formulas(app, &path, &mut one, &mut looked_at);
+                look_for_formulas(app, path, &all, &mut one, &mut looked_at);
                 ready.push(one);
             }
             Err(not) => failed.push(*not),
@@ -387,7 +387,12 @@ pub fn import(app: &Arc<App>, actor: &Actor, paths: &[String]) -> Result<Receipt
     for one in ready {
         put_in(app, actor, one, &[])?;
     }
-    put_in(app, actor, last, &failed)
+    let receipt = put_in(app, actor, last, &failed)?;
+    // Only now, because several files and folders may speak about one sample. The spectra are in whatever comes of it.
+    if let Err(refusal) = crate::formula_file::settle(app) {
+        crate::diagnostics::note(app, "formula", &refusal.code, &refusal.text.en, &[]);
+    }
+    Ok(receipt)
 }
 
 /// What a file or folder holds, before anything of it is in the project. Measured values are not kept here.
@@ -403,12 +408,20 @@ struct Ready {
 }
 
 /// Whoever puts the formula beside the data has said it once. In the folder first; above it only if there is none.
-fn look_for_formulas(app: &App, path: &std::path::Path, ready: &mut Ready, looked_at: &mut BTreeSet<PathBuf>) {
+fn look_for_formulas(
+    app: &App,
+    path: &std::path::Path,
+    all: &[PathBuf],
+    ready: &mut Ready,
+    looked_at: &mut BTreeSet<PathBuf>,
+) {
     let mut found = crate::formula_file::within(&app.chem, ready.source.as_ref(), &ready.measured);
     let used = u32::try_from(found.formulas.len() + found.unusable.len()).unwrap_or(u32::MAX);
     ready.report.ignored = ready.report.ignored.saturating_sub(used);
     if found.formulas.is_empty() {
-        let above = crate::formula_file::beside(path, looked_at);
+        // One measurement, and not the folder or archive of a sample.
+        let single = ready.measured.iter().all(|m| m.is_empty() || m == ready.source.name());
+        let above = crate::formula_file::beside(path, all, single, looked_at);
         found.formulas = above.formulas;
         found.unusable.extend(above.unusable);
     }

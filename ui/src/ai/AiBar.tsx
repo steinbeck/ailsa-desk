@@ -2,13 +2,16 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { ToggleButton } from "react-aria-components";
 import { decide, follow, goOn, handBack, isLive, pause, resume, say, stop, takeOver, useAi, useRun } from "../core/ai";
+import { useIsAsked, useTurn } from "../core/asking";
+import { useFormulaOffers } from "../core/formulaOffers";
 import { useProject } from "../core/project";
-import { openDialog } from "../core/stage";
+import { openDialog, useStage } from "../core/stage";
 import { quotaSaid } from "../core/when";
 import type { AiRun } from "../generated/AiRun";
 import type { Wish } from "../generated/Wish";
 import { type Key, said, tr, useT } from "../i18n";
 import { texts } from "../i18n/texts";
+import { FormulaQuestion } from "../panels/FormulaQuestion";
 import { Button } from "../parts";
 import { Icon } from "../parts/icons";
 import { Cost, RaiseLimit } from "./Limit";
@@ -50,7 +53,16 @@ export function explained(run: AiRun): string | null {
   }
 }
 
-export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): ReactNode {
+export function AiBar({
+  run,
+  putAside,
+  mayAsk,
+}: {
+  run: AiRun;
+  putAside: () => void;
+  /** Nobody else is asking. */
+  mayAsk: boolean;
+}): ReactNode {
   const t = useT();
   const { said: words, tool, thought, retrying, follow: following } = useAi();
   const state = run.state.state;
@@ -58,8 +70,8 @@ export function AiBar({ run, putAside }: { run: AiRun; putAside: () => void }): 
   const live = isLive(run);
   useMinutes(state === "quota_used_up");
   const [limiting, setLimiting] = useState(false);
-  if (run.state.state === "asking") return <Question run={run} />;
-  const why = explained(run);
+  if (run.state.state === "asking" && mayAsk) return <Question run={run} />;
+  const why = state === "asking" ? t("ai.asksNext") : explained(run);
   const busy = retrying ? t("ai.waiting") : tool ? doing(tool) : thought ? t("ai.thinking") : "";
   return (
     <section className="ai-bar" data-state={state} aria-label={t("ai.running")}>
@@ -253,15 +265,35 @@ function Question({ run }: { run: AiRun }) {
   );
 }
 
-/** The guide, unless an AI is at work or has just ended. */
+/** The line at the top: the one question that is open, or the AI at work, or the guide. */
 export function GuideOrAi({ guide }: { guide: ReactNode }): ReactNode {
+  const t = useT();
   const run = useRun();
   const [aside, setAside] = useState<string | null>(null);
   // Who looks back is asked nothing, but a run that goes on in the meantime can be stopped.
   const past = useProject(s => s.past !== null);
-  if (past && !(run && isLive(run))) return <span className="guide" />;
-  if (!run || (run.id === aside && !isLive(run))) return guide;
-  return <AiBar run={run} putAside={() => setAside(run.id)} />;
+  const disputed = useFormulaOffers(s => s.offers.length > 0) && !past;
+  // The window that starts an AI puts this question itself, and has a field for a formula that is missing.
+  const starting = useStage(s => s.dialog === "ai");
+  const live = run !== null && isLive(run);
+  const mayAsk = useTurn("ai", live && run.state.state === "asking");
+  const formula = useTurn("formula", disputed && !starting);
+  const asked = useIsAsked();
+  if (formula) {
+    return (
+      <FormulaQuestion className="guide formula-question">
+        {live ? (
+          <Button small look="quiet" hint={t("ai.stopHint")} onPress={() => void stop()}>
+            {t("ai.stopAi")}
+          </Button>
+        ) : null}
+      </FormulaQuestion>
+    );
+  }
+  if (run && (live || (run.id !== aside && !past))) {
+    return <AiBar run={run} putAside={() => setAside(run.id)} mayAsk={mayAsk} />;
+  }
+  return past || asked || starting ? <span className="guide" /> : guide;
 }
 
 /** A line below the record, while a run is going on. */

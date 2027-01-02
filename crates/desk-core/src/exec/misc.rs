@@ -2,7 +2,8 @@
 
 use super::{Context, Done, Refusal, Result, counted, find, remove_with_dependants};
 use crate::model::{
-    Atom, ExactMass, Id, Kind, Note, Origin, Peak, PeakRole, Project, SourceFiles, Spectrum, SpectrumKind, Stored,
+    Actor, Atom, ExactMass, Id, Kind, Note, Origin, Peak, PeakRole, Project, Sample, SourceFiles, Spectrum,
+    SpectrumKind, Stored,
 };
 use crate::state::Transaction;
 use crate::text;
@@ -53,7 +54,8 @@ pub fn sample_set(
     solvent: &Option<String>,
     exact_mass: &Option<ExactMass>,
 ) -> Result {
-    let mut sample = tx.get(&"sample".into()).cloned().unwrap_or_else(|| tx.base().sample());
+    let mut sample: Sample = tx.get(&"sample".into()).cloned().unwrap_or_else(|| tx.base().sample());
+    let given = (sample.formula.clone(), sample.charge);
     let mut said = Vec::new();
     let (formula, written) = match formula {
         Some(text) => {
@@ -101,6 +103,19 @@ pub fn sample_set(
             sample.formula_origin = Some(cx.origin());
             said.push(text!("formula {}", "Summenformel {}"; with_charge(&sample.formula, sample.charge)));
         }
+    }
+    // What an AI entered itself it may correct.
+    let own =
+        tx.get::<Sample>(&"sample".into()).and_then(|s| s.formula_origin.as_ref()).is_some_and(Origin::is_from_ai);
+    if matches!(cx.actor, Actor::Ai { .. })
+        && !given.0.is_empty()
+        && !own
+        && given != (sample.formula.clone(), sample.charge)
+    {
+        return Err(Refusal::not_allowed(text!(
+            "The molecular formula was given with the data or by the user, and only people change it. If the spectra do not fit it, say which signals speak against it and why, and go on with what does not depend on it.",
+            "Die Summenformel kam mit den Daten oder vom Nutzer, und nur Menschen ändern sie. Passen die Spektren nicht dazu, sag, welche Signale warum dagegen sprechen, und arbeite an dem weiter, was nicht davon abhängt."
+        )));
     }
     if let Ok(formula) = Formula::parse(&sample.formula)
         && (charge.is_some() || !said.is_empty())

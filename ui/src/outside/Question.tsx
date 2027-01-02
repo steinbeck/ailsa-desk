@@ -1,4 +1,6 @@
-/** A program from outside waits for an answer. The question stays until it is answered or the program gives up. */
+/** A program from outside waits for an answer. The question stays until it is answered or the program gives up. If somebody
+    else is asking already, it comes after that. */
+import { useTurn } from "../core/asking";
 import { said, useT } from "../i18n";
 import { Button } from "../parts";
 import { admit, decline, useVisitors } from "./state";
@@ -6,7 +8,8 @@ import { admit, decline, useVisitors } from "./state";
 export function VisitorQuestion() {
   const t = useT();
   const visitor = useVisitors(s => s.all.find(v => v.needs !== null));
-  if (!visitor?.needs) return null;
+  const mine = useTurn("visitor", visitor !== undefined);
+  if (!visitor?.needs || !mine) return null;
   return (
     <section className="visitor" role="alert">
       <div>

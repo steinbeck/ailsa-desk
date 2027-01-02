@@ -11,4 +11,8 @@ structure: boolean,
 /**
  * The file lies beside the folder that was opened, not in it.
  */
-beside: boolean, };
+beside: boolean, 
+/**
+ * Other samples may lie there as well, and it could mean one of them.
+ */
+unclear: boolean, };

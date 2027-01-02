@@ -8,12 +8,15 @@ import { language, said, useT } from "../i18n";
 import { Button } from "../parts";
 import { OnOff } from "../parts/fields";
 import { Window } from "../parts/Window";
+import { useKnown } from "./RecentList";
 
 /** Asked once, on the start screen. Until it is answered nothing goes over the network. */
 export function UpdateQuestion() {
   const t = useT();
   const open = usePreferences(s => s.updates.check) === null;
-  if (!open || !shell.updates) return null;
+  // One thing at a time: work that was interrupted comes first.
+  const interrupted = useKnown(s => s.unsaved.some(p => p.interrupted));
+  if (!open || interrupted || !shell.updates) return null;
   const answer = (check: boolean) => {
     answered(check);
     void setPreferences({ updates: { check } });

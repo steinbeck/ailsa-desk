@@ -132,8 +132,10 @@ fn ask_spec() -> ToolSpec {
     ToolSpec {
         name: ASK.into(),
         description: "Asks the user a question and waits for the answer. Use it when only a person can decide, for \
-                      example about the origin of the sample or a measurement that could be made. Ask one question at a \
-                      time, understandable without knowing what you did before, and say what depends on the answer."
+                      example about the origin of the sample or a measurement that could be made. Never for what \
+                      `case.look` states (formula, solvent, kinds of experiments) or what the app is asking the user itself. \
+                      Ask one question at a time, understandable without knowing what you did before, and say what depends \
+                      on the answer."
             .into(),
         input: json!({
             "type": "object",
@@ -272,6 +274,11 @@ impl Link {
         }
         self.bell.send_replace(());
         true
+    }
+
+    /// Something in the project changed: an answer to a question of the app may be in it.
+    pub(crate) fn changed(&self) {
+        self.bell.send_replace(());
     }
 
     /// The user agrees to what the AI wants to change, or not. False if it does not want anything.
@@ -571,6 +578,23 @@ impl Link {
         }
     }
 
+    /// Waits while the app itself asks the user something: two questions are never open at once. True if it did wait.
+    async fn until_the_app_has_its_answer(&self, cancel: &Cancel, mut alive: impl FnMut()) -> bool {
+        let mut bell = self.bell.subscribe();
+        let mut waited = false;
+        // Not under the lock: the app looks into the project to answer.
+        while !self.is_stopped() && !cancel.0.is_cancelled() && (self.host.asking)() {
+            waited = true;
+            tokio::select! {
+                _ = bell.changed() => {}
+                () = self.stopped() => {}
+                () = cancel.0.cancelled() => {}
+                () = tokio::time::sleep(SIGN_OF_LIFE) => alive(),
+            }
+        }
+        waited
+    }
+
     /// Puts a question to the user and waits for the answer. None if there is no answer to come.
     async fn question(&self, question: Question, cancel: &Cancel, alive: impl FnMut()) -> Option<Answer> {
         let _open = {
@@ -586,12 +610,19 @@ impl Link {
         }
     }
 
-    async fn ask(&self, input: &Value, cancel: &Cancel, alive: impl FnMut()) -> ToolOutput {
+    async fn ask(&self, input: &Value, cancel: &Cancel, mut alive: impl FnMut()) -> ToolOutput {
         let Some(text) = input.get("question").and_then(Value::as_str).map(str::trim).filter(|q| !q.is_empty()) else {
             return ToolOutput::error("`question` is missing.");
         };
         if self.inner().question.is_some() {
             return ToolOutput::error("Another question is still open. Ask one at a time.");
+        }
+        if self.until_the_app_has_its_answer(cancel, &mut alive).await && !self.is_stopped() {
+            // Often it was the same question.
+            return ToolOutput::text(
+                "Your question was not put: the app was asking the user something itself, and they have answered that now. Look at \
+                 the case again, and ask only if you still need to.",
+            );
         }
         self.write(Line::Question { text: text.to_owned(), wish: None });
         match self.question(Question { text: text.to_owned(), wants: None }, cancel, alive).await {
@@ -602,7 +633,8 @@ impl Link {
             Some(Answer::Done(what)) => {
                 self.write(Line::Answer { text: format!("Did it in the app: {what}") });
                 ToolOutput::text(format!(
-                    "The user did not answer in words. Instead they did this in the app:\n{what}\nLook at the case again.                      If this answers your question, go on; if not, ask once more."
+                    "The user did not answer in words. Instead they did this in the app:\n{what}\nLook at the case again. \
+                     If this answers your question, go on; if not, ask once more."
                 ))
             }
             _ => ToolOutput::error("The run was stopped before the user answered."),
@@ -610,10 +642,11 @@ impl Link {
     }
 
     /// Asks the user to agree to a command that changes what a person decided.
-    async fn agreement(&self, wish: Wish, cancel: &Cancel, alive: impl FnMut()) -> Option<Verdict> {
+    async fn agreement(&self, wish: Wish, cancel: &Cancel, mut alive: impl FnMut()) -> Option<Verdict> {
         if self.inner().question.is_some() {
             return None;
         }
+        self.until_the_app_has_its_answer(cancel, &mut alive).await;
         let text = wish.text.en.clone();
         let wish = Box::new(wish);
         self.write(Line::Question { text: text.clone(), wish: Some(wish.clone()) });

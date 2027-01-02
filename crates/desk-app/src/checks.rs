@@ -1248,14 +1248,14 @@ fn data(view: &View<'_>, list: &mut Vec<Check>) {
     if !sample.formula.is_empty() && sample.exact_mass.is_none() {
         let by = match sample.formula_origin {
             Some(Origin::Ai { .. }) => text!("The AI entered the formula", "Die Summenformel stammt von der KI"),
-            Some(Origin::Imported { .. } | Origin::Measured) => {
-                text!("The formula comes from the data", "Die Summenformel stammt aus den Daten")
-            }
             _ if sample.formula_file.is_some() => {
                 text!(
                     "The formula comes from a file beside the data",
                     "Die Summenformel stammt aus einer Datei neben den Daten"
                 )
+            }
+            Some(Origin::Imported { .. } | Origin::Measured) => {
+                text!("The formula comes from the data", "Die Summenformel stammt aus den Daten")
             }
             _ => text!("The formula was entered by hand", "Die Summenformel wurde von Hand eingetragen"),
         };

@@ -301,6 +301,9 @@ impl App {
                 return crate::formula_file::take(self, actor, why, source, *offer);
             }
             Command::FormulasDecline {} => return crate::formula_file::decline(self, actor, why),
+            Command::SampleSet { formula, charge, .. } if formula.is_some() || charge.is_some() => {
+                return crate::formula_file::entered(self, actor, command, why);
+            }
             Command::PeaksPick { spectrum, min_snr, region } => {
                 return measure::pick(self, actor, why, spectrum, *min_snr, region.as_ref());
             }
