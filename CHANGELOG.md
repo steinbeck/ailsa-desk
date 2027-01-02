@@ -6,6 +6,8 @@ readable.
 
 ## [Unreleased]
 
+## [0.1.4] - 2027-01-02
+
 ### Changed
 
 - A molecular formula in a file beside the spectra counts without a question. If exactly one is stated there, it is in the field at once, with
@@ -16,6 +18,11 @@ readable.
   the formula, and what the app is asking, an AI does not ask as well.
 - An AI cannot change a molecular formula that is entered, not even with your agreement. If the spectra do not fit it, it says which signals
   speak against it, and you decide.
+
+- The AI works by the strategy of the AILSA skill (version 0.3.6). What became of each of its rules, and how the new instructions did beside the old
+  ones, is in [docs/dev/skill-comparison.md](docs/dev/skill-comparison.md) and
+  [docs/dev/strategy-comparison.md](docs/dev/strategy-comparison.md): five of five cases right with both, fewer fixed conditions, more
+  candidates left, longer runs.
 
 ### Added
 
@@ -349,7 +356,8 @@ For everybody who built the app from source before. **These concern work you may
 Reported errors are [issues](https://github.com/steinbeck/ailsa-desk/issues); what is not read stands in
 [file-formats.md](docs/file-formats.md).
 
-[Unreleased]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.3...main
+[Unreleased]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.4...main
+[0.1.4]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/steinbeck/ailsa-desk/compare/v0.1.0...v0.1.1
