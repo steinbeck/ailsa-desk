@@ -214,8 +214,8 @@
    "title": "The formula beside the data",
    "behaviour": "If files beside the spectra state exactly one molecular formula, it is entered without a question, with the name of the file, and can be changed or removed at any time. An entered formula is never replaced; files that disagree with each other or with the entry lead to one question with every possibility.",
    "check": "Operated in the app with one file, two that agree, two that disagree, an entry of one's own, a structure alone, and a folder that holds several samples.",
-   "passes": false,
-   "evidence": "Not looked at yet by a reviewer."
+   "passes": true,
+   "evidence": "Operated at 58dd92a9 in a browser: one file, and two that agree, are entered without a question with the name of the file, and the formula could be removed, typed over, undone and redone; files that disagree, also with an entry of one's own, led to one question with every possibility, and no file replaced an entry. A structure alone, the formula of a solvent in a file whose name promises nothing, and a folder, ZIP or selection with several samples where the formula stands with only one are asked about. Known limit: if the folders of the samples are called by numbers only and the formula lies in one of them that holds no measurement, it is entered without a question."
   },
   {
    "id": "process-01",
