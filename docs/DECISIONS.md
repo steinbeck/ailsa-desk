@@ -344,6 +344,18 @@ itself it may correct. *Why:* in 0.1.3 the offer of the app and the question of 
 instruction alone would not do, because an AI may not follow it. *Rejected:* keeping the wish to change a formula as a question with yes and no;
 everything rests on the formula, and a click on "yes" is given too easily for that.
 
+**D-130 The AILSA skill is the source of the strategy.** What the AI is told about the chemistry comes from the skill (version 0.3.6), rule by rule
+in `docs/dev/skill-comparison.md`: taken over, already there, enforced by the core, or left out with the reason. Where the two contradict each
+other the page says both sides and what was decided; in all twelve cases the reading of the app stayed, in six of them with an addition
+from the skill. `tools/skill.py` reports every week, and before a release, when the skill has moved on. *Why:* the specification had called
+it useful material only, and so an AI here worked without what had been learned there. *Rejected:* copying its text, which speaks to a team of agents that
+write files; and making it part of the app, because then a change there would change results here without a look.
+
+**D-131 What the core can see, the instructions do not ask for.** Three findings of the skill became checks: carbons without hydrogen that no used
+correlation reaches, no aromatic ring although six or more carbons lie at 110 to 160 ppm, and O–O bonds or rings of three and four atoms in the
+structure spoken of. They are cautions with a place to look at, no verdicts, and people see them as well. And an AI hears once, from 80 % of its
+limit on, that the run will end: one that is cut off has declared nothing, however far it was.
+
 **D-122 A conclusion says whether a second AI has checked it, and one that was refuted does not look like one that holds.** The gravest
 verdict counts, whichever came last. The conclusion stays until a person withdraws it: an AI refutes, it does not decide.
 

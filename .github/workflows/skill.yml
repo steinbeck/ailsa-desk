@@ -1,0 +1,26 @@
+# Looks once a week whether the AILSA skill, the source of the strategy in strategy/, has moved on since it was compared. A red run means
+# exactly that and nothing else; it does not stand in the way of a change. What to do is in strategy/README.md.
+name: Skill
+
+on:
+  schedule:
+    - cron: "11 5 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skill
+
+jobs:
+  compare:
+    name: Newer than compared?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/skill.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

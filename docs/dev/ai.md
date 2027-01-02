@@ -25,7 +25,7 @@ What concerns the user is implemented once, in `link.rs`, for all services:
 | Message | goes to the model with the next tool result, or begins another turn |
 | News | what the user changed is appended to the next tool result; the app supplies the words |
 | Turn | `Host::turn` tells when the model begins an answer and has read everything handed out before. Two calls in one answer rest on the same picture, so news in the result of the first do not count for the second |
-| Limits | checked before each request and each tool call; an answer is only allowed to become as long as the rest of the money lasts |
+| Limits | from 80 % on the AI is told once; checked before each request and each tool call; an answer is only allowed to become as long as the rest of the money lasts |
 | Model | the name in each answer is compared with the one chosen; another one ends the run |
 | Transcript | one JSON object per line, cleaned of keys; a run is continued from it |
 
